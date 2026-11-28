@@ -512,12 +512,13 @@
     {
       "n": "38",
       "relevance": "tenure",
-      "bearsOn": "The minister may issue a lease on terms, including an option to purchase; a grazing lease's terms decide what forest work it allows on the leased ground.",
+      "bearsOn": "The minister may issue a lease on terms, including an option to purchase; a grazing lease's terms decide what forest work it allows on the leased ground, and a clause needing the lessee's consent or restricting the work is one of those terms.",
       "review": "rule",
       "coveredBy": [
         "bc.crown-grazing@1.0.0:lease-terms",
         "bc.crown-grazing@1.0.0:lease-not-crown-range",
-        "ground:land-act-lease"
+        "ground:land-act-lease",
+        "bc.crown-grazing@1.4.0:lease-clause"
       ],
       "topics": [
         "crown-land",

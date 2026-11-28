@@ -56,7 +56,7 @@ export function bookFromDisk() {
     topics: (read('catalogue/topics.json') as LawTopicsFile).topics,
     orders: catalogue.filter((s) => s.areas),
     areas: read('catalogue/admin-areas.json') as AdminAreasFile,
-    sources: catalogue.map((s) => ({ id: s.id, title: s.title, url: s.url, order: isOrder(s.id) })),
+    sources: catalogue.map((s) => ({ id: s.id, title: s.title, url: s.url, order: isOrder(s.id), kind: s.kind })),
   })
 }
 

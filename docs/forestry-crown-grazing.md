@@ -1,6 +1,6 @@
 # Crown grazing, agriculture reserve areas and reforestation in the block planner
 
-Step 5's **Crown grazing and reforestation** section asks whether a block on grazing land, or in one of the 2006 Omineca agriculture development areas (ADAs) or settlement reserve areas (SRAs), can be cut. The test is that the stand must come back. The rules are the `bc.crown-grazing` pack (`packages/legal-rules/instruments/bc-crown-grazing.json`, `rules/bc/crown-grazing.json`), release 1.2.0; 1.0.0 and 1.1.0 stay installed, and a review saved with one opens on it with its answers. The record is `RangeReview` (`review/rangeReview.ts`), kept for one block in one schedule.
+Step 5's **Crown grazing and reforestation** section asks whether a block on grazing land, or in one of the 2006 Omineca agriculture development areas (ADAs) or settlement reserve areas (SRAs), can be cut. The test is that the stand must come back. The rules are the `bc.crown-grazing` pack (`packages/legal-rules/instruments/bc-crown-grazing.json`, `rules/bc/crown-grazing.json`), release 1.4.0; 1.0.0 to 1.3.0 stay installed, and a review saved with one opens on it with its answers. The record is `RangeReview` (`review/rangeReview.ts`), kept for one block in one schedule.
 
 The record is keyed to the schedule's resolved shape and harvest year. If either changes, the old answers are shown as out of date and fresh ones are asked for. A schedule with no planned harvest can review silviculture on an existing opening; record the original harvest and its dates in the evidence.
 
@@ -52,7 +52,7 @@ This is why a block that cannot be reforested should not be cut. Each step was r
 
 Next to that chain, the pack reviews the grazing tenures the work touches:
 
-- the lease's terms and the grazing policy's review with the lessee;
+- the lease's terms (Land Act §§11, 38), and a clause in it that needs the lessee's consent or restricts the work (§38), with the 2004 grazing policy's review with the lessee read beside them, never as a rule;
 - the Range Act agreement and its approved range plan (FRPA §§32–35);
 - range developments, which need the minister's written authorization (FRPA §51);
 - natural range barriers (FRPA §48), with the measure an FSP must specify (FPPR §18).
@@ -117,7 +117,7 @@ What relieves or narrows the duty is never asked as a question that clears a fin
 | `ada-sra-part-a`, `ada-sra-part-b-basis`, `ada-sra-part-c1`, `ada-sra-part-c`, `ada-sra-referral`, `ada-sra-deviation`, `ada-sra-tenure`, `ada-sra-excluded` | Order Parts A–E, II                   | The part's own condition                                                                 |
 | `free-growing`, `permanent-grazing-opening`                                                                                                                  | FRPA §29                              | The duty applies; part of the net area is to be kept open for grazing                    |
 | `lease-not-crown-range`, `designation-not-lease`                                                                                                             | Range Act §§1, 3, FPPR §44(3)(d)      | A Land Act lease, or a §17 designated use area, on ground with the duty                  |
-| `lease-terms`, `lease-review-with-lessee`, `lease-conflict`                                                                                                  | Land Act §§11, 38; grazing policy §11 | A grazing lease covers the area                                                          |
+| `lease-terms`, `lease-clause`                                                                                                                                | Land Act §§11, 38                     | A grazing lease covers the area                                                          |
 | `range-plan`, `range-development`, `natural-barrier`, `restricted-activity`, `fsp-ada-strategy`                                                              | FRPA §§32–35, 51, 48, 20.21–20.22     | The tenure, the development, the barrier or the plan clause is affected                  |
 
 ## Sources, as read
@@ -133,7 +133,7 @@ What relieves or narrows the duty is never asked as a question that clears a fin
 | [LWBC Land Policy: Grazing](https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/grazing_lands_policy_2004.pdf), effective 15 November 2004                                                                                          | §11 (timber on grazing leases), §§11.1–11.2 (consent)                                                                                | 24 November 2026 |
 | [Land Use Operational Policy: Reserves, Withdrawals, Notations and Prohibitions](https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/reserves.pdf), effective 23 November 2021, amended 9 May 2024                                  | §§1–3, 5.4 (conditional withdrawal), the Tantalis subtypes                                                                           | 24 November 2026 |
 
-Policy is not law. The grazing policy is cited for how the Crown handles timber on a lease, and a later version may exist. The order names the Ministry of Agriculture and Lands and the Ministry of Forests and Range; the review reads them as today's agriculture and forests ministries, and the reviewer confirms who now administers each step. The order's maps are stamped as a visual representation not to be used for legal purposes.
+Policy is not law. Since release 1.4.0 no rule rests on the grazing policy: no Act or regulation requires the review with the lessee, so that rule (`lease-review-with-lessee`) was dropped, and the consent rule rests on the lease's own terms (Land Act §38, `lease-clause`, which replaced `lease-conflict`). The policy is read beside both lease findings for how the Crown handles timber on a lease, and a later version may exist. The order names the Ministry of Agriculture and Lands and the Ministry of Forests and Range; the review reads them as today's agriculture and forests ministries, and the reviewer confirms who now administers each step. The order's maps are stamped as a visual representation not to be used for legal purposes.
 
 ## Examples in British Columbia
 

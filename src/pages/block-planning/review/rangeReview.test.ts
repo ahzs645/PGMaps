@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import raw from '../../../../packages/legal-rules/packs/bc-crown-grazing.json'
 import raw110 from '../../../../packages/legal-rules/packs/bc-crown-grazing-v1.1.0.json'
+import raw130 from '../../../../packages/legal-rules/packs/bc-crown-grazing-v1.3.0.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { parsePack, type Claim } from '../../../../packages/legal-rules/src/contract'
 import { removeBlock, removeSchedule, saveRangeReview, setEntry } from '../edits'
@@ -154,8 +155,9 @@ describe('Crown grazing rules', () => {
     expect(findings({ ...duty, 'land-act-lease': true })).toMatchObject({
       'lease-not-crown-range': 'review_required',
       'lease-terms': 'review_required',
-      'lease-review-with-lessee': 'review_required',
     })
+    // No law requires a review with the lessee: 1.4.0 keeps the policy's request beside the lease terms.
+    expect(findings({ ...duty, 'land-act-lease': true })['lease-review-with-lessee']).toBeUndefined()
   })
 
   it('reads a section 17 grazing designation as a Land Act designation, not a lease or an exemption', () => {
@@ -209,7 +211,7 @@ describe('Crown grazing rules', () => {
       }),
     ).toMatchObject({
       'lease-terms': 'review_required',
-      'lease-conflict': 'review_required',
+      'lease-clause': 'review_required',
       'range-development': 'review_required',
       'natural-barrier': 'review_required',
       'restricted-activity': 'review_required',
@@ -217,7 +219,7 @@ describe('Crown grazing rules', () => {
   })
 
   it('asks no §44(3) purpose or §46.11 question: each is an exception on the rules it relieves', () => {
-    expect(pack.version).toBe('1.3.0')
+    expect(pack.version).toBe('1.4.0')
     expect(pack.facts.some((f) => f.id === 'exempt-purpose')).toBe(false)
     for (const id of ['opening-tolerance', 'intermediate-cut-stocking', 'exclusive-range', 'not-exclusive'])
       expect(pack.rules.some((r) => r.id === id)).toBe(false)
@@ -240,6 +242,24 @@ describe('Crown grazing rules', () => {
     expect(tested.some((c) => c.fact.startsWith('opening-'))).toBe(false)
   })
 
+  it('rests 1.4.0’s lease rules on the Land Act, with the 2004 grazing policy only beside them', () => {
+    const kept = parsePack(raw130)
+    expect(kept.rules.find((r) => r.id === 'lease-conflict')?.source).toBe('grazing-policy')
+    const sourceOf = (id: string) => pack.rules.find((r) => r.id === id)?.source
+    // The review with the lessee rests on no Act or regulation: dropped, its request kept as context.
+    expect(sourceOf('lease-review-with-lessee')).toBeUndefined()
+    expect(sourceOf('lease-conflict')).toBeUndefined()
+    expect(sourceOf('lease-terms')).toBe('land-act')
+    const clause = pack.rules.find((r) => r.id === 'lease-clause')!
+    expect([clause.source, clause.provision]).toEqual(['land-act', '38'])
+    expect(clause.finding).not.toMatch(/compl|policy/i)
+    for (const id of ['lease-terms', 'lease-clause'])
+      expect(pack.rules.find((r) => r.id === id)?.context?.map((c) => c.source)).toEqual(['grazing-policy'])
+    expect(pack.rules.every((r) => r.source !== 'grazing-policy' && r.source !== 'crown-land-reserves-policy')).toBe(
+      true,
+    )
+  })
+
   it('marks a later legal assessment date as outside the verified source window', () => {
     expect(new Set(Object.values(findings({}, '2027-01-01')))).toEqual(new Set(['outside_source_window']))
   })
@@ -251,7 +271,7 @@ describe('Grazing reviews saved with release 1.1.0', () => {
     const block = initial.blocks[0]
     const { record } = rangeReviewFor(initial, block)
     expect(record.review.selected).toEqual([RANGE_RELEASE])
-    expect(RANGE_RELEASE).toBe('bc.crown-grazing@1.3.0')
+    expect(RANGE_RELEASE).toBe('bc.crown-grazing@1.4.0')
     const exempt = '(d) land used exclusively for grazing or hay under a Range Act agreement'
     const answers = {
       'section-29-scope': true,

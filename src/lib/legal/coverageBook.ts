@@ -18,12 +18,15 @@ import {
   type OrderLinks,
   type SectionState,
 } from './coverage'
+import { isSourceKind, SOURCE_GROUP, SOURCE_GROUP_LABEL, SOURCE_GROUP_ORDER, type SourceGroup } from './sourceKinds'
 
 export interface BookSource {
   id: string
   title: string
   url: string
   order: boolean
+  /** The catalogue kind (`sourceKinds.ts`), which sets the heading the source is listed under. */
+  kind?: string
 }
 
 export interface BookInput {
@@ -55,6 +58,23 @@ export function coverageBook({ reviews, index, sources, packs, priority, topics,
     return i < 0 ? priority.length + (source(id)?.order ? 1 : 0) : i
   }
   const ordered = [...reviews].sort((a, b) => rank(a.source) - rank(b.source) || a.source.localeCompare(b.source))
+  // Acts, Regulations, Orders, and Policy and letters, each a heading of its own.
+  const groupOf = (id: string): SourceGroup | undefined => {
+    const kind = source(id)?.kind
+    return isSourceKind(kind) ? SOURCE_GROUP[kind] : undefined
+  }
+  const byGroup = <T>(items: T[], id: (item: T) => string | undefined) =>
+    [...SOURCE_GROUP_ORDER, undefined]
+      .map((group) => ({
+        group,
+        label: group ? SOURCE_GROUP_LABEL[group] : 'Sources not in the catalogue',
+        items: items.filter((x) => {
+          const sid = id(x)
+          return (sid ? groupOf(sid) : undefined) === group
+        }),
+      }))
+      .filter((g) => g.items.length)
+  const urlSource = (url: string | undefined) => sources.find((x) => x.url === url?.replace(/#.*$/, ''))?.id
   const state = (r: CoverageReview, n: string) =>
     sectionState(
       index.get(sectionKey(r.source, n)),
@@ -94,15 +114,22 @@ export function coverageBook({ reviews, index, sources, packs, priority, topics,
   )
 
   out.push('## Summary', '')
-  out.push('| Source | Sections | A rule | A screen | Gap: high | Gap: medium | Gap: low | Not about a block |')
-  out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
-  for (const r of ordered) {
-    const c = counts(r)
-    out.push(
-      `| [${cell(title(r.source))}](#${anchor(title(r.source))}) | ${r.sections.length} | ${c.rule} | ${c.screen} | ${c['gap-high']} | ${c['gap-medium']} | ${c['gap-low']} | ${c.outside + c.unreviewed} |`,
-    )
+  out.push(
+    'By kind of instrument: Acts, regulations and orders are law; policy and letters bind nobody on their own, so no rule rests on them and they are read only beside a finding.',
+    '',
+  )
+  for (const { label: heading, items } of byGroup(ordered, (r) => r.source)) {
+    out.push(`### ${heading}`, '')
+    out.push('| Source | Sections | A rule | A screen | Gap: high | Gap: medium | Gap: low | Not about a block |')
+    out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
+    for (const r of items) {
+      const c = counts(r)
+      out.push(
+        `| [${cell(title(r.source))}](#${anchor(title(r.source))}) | ${r.sections.length} | ${c.rule} | ${c.screen} | ${c['gap-high']} | ${c['gap-medium']} | ${c['gap-low']} | ${c.outside + c.unreviewed} |`,
+      )
+    }
+    out.push('')
   }
-  out.push('')
 
   out.push('## Open gaps', '')
   out.push(
@@ -173,22 +200,59 @@ export function coverageBook({ reviews, index, sources, packs, priority, topics,
   )
 
   out.push('## Rules by instrument', '')
+  out.push(
+    'The newest release of each instrument, its rules under the kind of instrument each cites. A release that cites several kinds of source is listed under each. Policy and letters raise no finding: they are listed beside the findings they inform.',
+    '',
+  )
   const latest = new Map<string, Pack>()
   for (const p of packs) if (!latest.has(p.id) || newer(p.version, latest.get(p.id)!.version)) latest.set(p.id, p)
-  for (const p of [...latest.values()].sort((a, b) => a.id.localeCompare(b.id))) {
-    out.push(`### ${cell(p.title)} (\`${p.id}\` ${p.version})`, '')
-    out.push('| Rule | Cites | Source |', '| --- | --- | --- |')
-    for (const r of p.rules) {
-      const s = p.sources.find((x) => x.id === r.source)
-      out.push(`| ${cell(r.title)} (\`${r.id}\`) | ${cell(r.provision)} | ${cell(s?.title)} |`)
+  const shipped = [...latest.values()].sort((a, b) => a.id.localeCompare(b.id))
+  const sourceUrl = (p: Pack, id: string) => p.sources.find((x) => x.id === id)?.url
+  const ruleRows = shipped.flatMap((p) => p.rules.map((r) => ({ p, r })))
+  for (const { group, label: heading, items } of byGroup(ruleRows, ({ p, r }) => urlSource(sourceUrl(p, r.source)))) {
+    out.push(`### ${heading}`, '')
+    if (group === 'policy')
+      out.push('Rules resting on policy or a letter, shipped before the owner’s decision of 28 November 2026:', '')
+    for (const p of shipped) {
+      const rows = items.filter((x) => x.p === p)
+      if (!rows.length) continue
+      out.push(`#### ${cell(p.title)} (\`${p.id}\` ${p.version})`, '')
+      out.push('| Rule | Cites | Source |', '| --- | --- | --- |')
+      for (const { r } of rows) {
+        const s = p.sources.find((x) => x.id === r.source)
+        out.push(`| ${cell(r.title)} (\`${r.id}\`) | ${cell(r.provision)} | ${cell(s?.title)} |`)
+      }
+      out.push('')
     }
+  }
+  const beside = shipped.flatMap((p) =>
+    p.rules.flatMap((r) => (r.context ?? []).map((c) => ({ p, r, c, s: p.sources.find((x) => x.id === c.source) }))),
+  )
+  if (beside.length) {
+    if (!ruleRows.some(({ p, r }) => groupOf(urlSource(sourceUrl(p, r.source)) ?? '') === 'policy'))
+      out.push(`### ${SOURCE_GROUP_LABEL.policy}`, '')
+    out.push('Read beside a finding, never as its basis:', '')
+    out.push(
+      '| Beside the finding | Of | Policy or letter | Provision | What it adds |',
+      '| --- | --- | --- | --- | --- |',
+    )
+    for (const { p, r, c, s: src } of beside)
+      out.push(
+        `| ${cell(r.title)} (\`${r.id}\`) | \`${p.id}\` ${p.version} | ${cell(src?.title)} | ${cell(c.provision)} | ${cell(c.note)} |`,
+      )
     out.push('')
   }
 
   out.push('## Source by source', '')
-  for (const r of ordered) {
+  for (const { label: heading, items } of byGroup(ordered, (r) => r.source)) {
+    out.push(`### ${heading}`, '')
+    for (const r of items) sourceSection(r)
+  }
+  return out.join('\n')
+
+  function sourceSection(r: CoverageReview) {
     const src = source(r.source)
-    out.push(`### ${cell(title(r.source))}`, '')
+    out.push(`#### ${cell(title(r.source))}`, '')
     out.push(
       `\`${r.source}\` · [${src?.order ? 'Signed order' : 'BC Laws'}](${src?.url ?? ''}) · read ${r.reviewedOn}`,
       '',
@@ -211,7 +275,6 @@ export function coverageBook({ reviews, index, sources, packs, priority, topics,
     const rest = r.sections.filter((s) => !SHOWN.includes(state(r, s.n))).map((s) => s.n)
     if (rest.length) out.push(`Not about a block: ${rest.join(', ')}.`, '')
   }
-  return out.join('\n')
 }
 
 /** GitHub's heading anchor: lower case, punctuation dropped, spaces as hyphens. */

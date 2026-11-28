@@ -25,7 +25,12 @@ const TOPICS: Record<string, TopicDef[]> = {
       label: 'Reforesting the harvested ground (FRPA §29, FPPR §44(3))',
       sections: ['29', '44', '1', '91', '46.2', '46.11'],
     },
-    { id: 'lease', label: 'Land Act grazing lease', sections: ['11', '11.2'] },
+    {
+      id: 'lease',
+      label: 'Land Act grazing lease (§§11, 38)',
+      sections: ['11', '11.2'],
+      rules: ['lease-terms', 'lease-clause'],
+    },
     { id: 'designation', label: 'Land Act reserves and designated use areas (§§15–17)', sections: ['15', '17'] },
     { id: 'range-plan', label: 'Range Act agreement, range plan and developments', sections: ['32', '51'] },
     { id: 'mitigation', label: 'Forest plan clauses and range barriers', sections: ['20.21', '20.22', '48'] },
