@@ -1,5 +1,8 @@
 """Offline source-reader checks: scope, printed dates and paragraph references."""
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import import_bclaws_pdf_versions as reader
 
@@ -78,6 +81,19 @@ class SectionIndex(unittest.TestCase):
     def test_fails_if_a_contents_section_is_missing(self):
         with self.assertRaisesRegex(ValueError, "missing from the body"):
             reader.index_text(TEXT.replace("    33     (1)", "    XX     (1)"), "bc.fppr")
+
+    def test_never_overwrites_a_different_source_sharing_the_window(self):
+        url = reader.versions.BASE + "document/id/crbc/crbc/14_2004_pit_2023_06_26"
+        report, _ = reader.capture({"id": "bc.fppr"}, url, b"%PDF-fixture", TEXT)
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp) / "stored.json"
+            reader.refuse_replacement(out, report)
+            out.write_text(json.dumps(report))
+            reader.refuse_replacement(out, report)
+            for changed in ({"method": "archived-consolidation-xml"}, {"version": {"pdfSha256": "another hash"}}):
+                out.write_text(json.dumps({**report, **changed}))
+                with self.assertRaisesRegex(ValueError, "different edition or format"):
+                    reader.refuse_replacement(out, report)
 
     def test_retains_the_whole_source_separately_from_its_operative_index(self):
         url = reader.versions.BASE + "document/id/crbc/crbc/14_2004_pit_2023_06_26"

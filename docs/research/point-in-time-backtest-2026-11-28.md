@@ -96,3 +96,37 @@ coverage gaps and new regression evidence are documented in
 run and has not been rewritten to imply a new result. Repeating the original 22-case run
 requires its externally held facts and dates; those inputs were not available for this
 follow-up. A checked replay command now accepts them without committing case evidence.
+
+### June–December 2018 regulation follow-up
+
+The [whole King's Printer FPPR PDF](https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/14_2004_pit_2018_06_25)
+(104 pages, SHA-256 `da3077a714e0eafc2e6d79fabf1084cef45416a4493cb9b7836693a1711e0132`)
+prints **June 25–December 9, 2018**, inclusive. Its §1 supplies the agreement-holder
+and fish-stream definitions. Its §52(1) table (printed page 60, PDF page 68)
+shows at least 20% for the higher category and at least 10% for the lower one,
+so the new practice release does not raise the basal-retention finding at
+exactly those percentages. This does not date the operator change before June 25.
+
+New practice, land-status and FPPR crossing releases select that whole-source
+window. The land-status release also passes the citing-section checks for the
+companion Acts and regulations; it does not simply reuse the regulation date
+as proof of the Acts. Date selection and the threshold are tested with invented
+inputs. The old replay counts above are unchanged.
+
+A [December 10, 2018–February 4, 2021 whole PDF](https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/14_2004_pit_2018_12_10)
+also exists. Its window has the same storage key as an installed XML source.
+The importer refuses to replace that source, preserving its existing citations.
+Before filling December 10–30 for practices, compare all cited clauses,
+including the visually checked table, and record the PDF as independent
+evidence without replacing the XML. Land status after December 9 additionally
+needs its own companion-source window checks. January 1–June 24 for practices,
+the July 2015 Forest Act and pre-September 2016 water Act gaps remain separate.
+
+To locate the missing whole Acts for the April–July 2024 permit gap, the
+[King's Printer](https://www.bclaws.gov.bc.ca/contact-us.html) can be asked for
+publisher-issued copies of FRPA, S.B.C. 2002, c. 69 and Forest Act, R.S.B.C.
+1996, c. 157 **as in force on June 15, 2024**, with version identifiers and reuse
+terms. Confirm each cited section across April 1–July 14 rather than treating a
+single edition date as proof of the whole window. [Prince George Courthouse Library](https://www.courthouselibrary.ca/about-us/locations-contact-information/prince-george)
+also offers on-site access to [Quickscribe](https://www.courthouselibrary.ca/how-we-can-help/legislation-case-law/subscription-databases/quickscribe)
+as a comparison and locator. No enquiry was sent.

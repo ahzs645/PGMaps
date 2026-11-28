@@ -222,6 +222,18 @@ def capture(source: dict, url: str, data: bytes, text: str) -> tuple[dict, dict]
     return report, row
 
 
+def refuse_replacement(out: Path, report: dict) -> None:
+    """A printed PDF window can share a key with an already installed XML source."""
+    if not out.exists():
+        return
+    previous = json.loads(out.read_text(encoding="utf-8"))
+    version = previous.get("version", {})
+    if (previous.get("method") != "point-in-time-pdf"
+            or previous.get("officialUrl") != report["officialUrl"]
+            or version.get("pdfSha256") != report["version"]["pdfSha256"]):
+        raise ValueError("Existing source has a different edition or format; refusing to replace " + out.name)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source", required=True)
@@ -246,6 +258,7 @@ def main() -> int:
     window = row["inForce"]
     key = f"{source['id']}.{window['from']}_{window['through']}"
     out = versions.VERSIONS / (key + ".sections.json")
+    refuse_replacement(out, report)
     out.write_text(versions.bclaws.dump(report), encoding="utf-8")
     path = versions.HISTORY / f"{source['id']}.history.json"
     history = json.loads(path.read_text())

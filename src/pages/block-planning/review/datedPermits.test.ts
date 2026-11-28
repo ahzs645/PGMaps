@@ -11,8 +11,8 @@ const read = (file: string) => JSON.parse(readFileSync(new URL(file, root), 'utf
 const library = readdirSync(new URL('packs/', root))
   .filter((file) => file.endsWith('.json'))
   .map((file) => parsePack(read('packs/' + file)))
-const selected = (date: string, id = 'bc.forest-permits') => {
-  const key = releasesOn(date, profile.blockReleases, library).find((entry) => entry.startsWith(id + '@'))
+const selected = (date: string, id = 'bc.forest-permits', releases = profile.blockReleases) => {
+  const key = releasesOn(date, releases, library).find((entry) => entry.startsWith(id + '@'))
   return library.find((pack) => releaseKey(pack) === key)!
 }
 const run = (pack: Pack, date: string, answers: Record<string, Scalar>) =>
@@ -265,5 +265,40 @@ describe('dated forest permits', () => {
     }
     const moved = changeReviewDate(review, '2023-07-14', profile.blockReleases, library)
     expect(moved.sets[releaseKey(before)].facts).toEqual([])
+  })
+})
+
+describe('2018 FPPR whole PDF releases', () => {
+  it('selects each dated release only on its confirmed dates', () => {
+    for (const date of ['2018-06-25', '2018-12-09']) {
+      expect(selected(date, 'bc.fppr').version).toBe('1.3.20180625')
+      expect(selected(date, 'bc.land-status').version).toBe('1.1.20180625')
+      expect(selected(date, 'bc.fppr-crossings', profile.crossingReleases).version).toBe('1.0.20180625')
+    }
+    expect(selected('2018-06-24', 'bc.fppr').version).toBe('1.3.0')
+    expect(selected('2018-06-24', 'bc.land-status').version).toBe('1.1.20170307')
+    expect(selected('2018-06-24', 'bc.fppr-crossings', profile.crossingReleases).version).toBe('1.0.20160229')
+    expect(selected('2018-12-10', 'bc.fppr-crossings', profile.crossingReleases).version).toBe('1.0.20181210')
+    expect(selected('2018-12-10', 'bc.fppr').version).toBe('1.3.0')
+    expect(selected('2018-12-10', 'bc.land-status').version).toBe('1.1.0')
+  })
+
+  it('uses at least 20% and 10% for the printed §52(1) table', () => {
+    const date = '2018-06-25'
+    const pack = selected(date, 'bc.fppr')
+    const standing = (riparianClass: string, pct: number) =>
+      run(pack, date, {
+        applicable: true,
+        'minor-rmz': true,
+        'riparian-class': riparianClass,
+        'basal-pct': pct,
+      }).findings.find((finding) => finding.rule === 'basal-retention')?.status
+    for (const [riparian, min] of [
+      ['S2', 20],
+      ['S4', 10],
+    ] as const) {
+      expect(standing(riparian, min - 0.1)).toBe('review_required')
+      expect(standing(riparian, min)).not.toBe('review_required')
+    }
   })
 })

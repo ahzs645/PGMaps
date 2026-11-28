@@ -85,6 +85,13 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   await expect(oldGrowthBefore).toHaveCount(0)
   await expect(selectedRelease('bc.omineca.old-growth', '1.3.20221221')).toBeVisible()
 
+  // The whole June 2018 regulation closes only its printed window.
+  await assessmentDate.fill('2018-06-24')
+  await expect(selectedRelease('bc.fppr', '1.3.0').getByTestId('release-date-gap')).toBeVisible()
+  await assessmentDate.fill('2018-06-25')
+  await expect(selectedRelease('bc.fppr', '1.3.20180625')).toBeVisible()
+  await expect(selectedRelease('bc.land-status', '1.1.20180625')).toBeVisible()
+
   // The original Mackenzie Map #1 and Table 2 never offer the 2010 calculator in a dated review.
   await assessmentDate.fill('2010-10-06')
   await expect(selectedRelease('bc.mackenzie.biodiversity', '1.2.20080501')).toBeVisible()

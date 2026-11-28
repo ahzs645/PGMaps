@@ -40,6 +40,22 @@
       "description": "Dated release: 1.1.0's rules as the law stood from 2017-03-07 to 2018-06-24, read in BC Laws' archived consolidations. The Forest Act then said a woodlot licence \"give[s]\" and a tree farm licence \"grant[s]\" the exclusive right (\"must\" came in 2024), with the same effect."
     },
     {
+      "version": "1.1.20180625",
+      "file": "bc-land-status-v1.1.20180625.json",
+      "coverage": {
+        "from": "2018-06-25",
+        "through": "2018-12-09"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2017-11-02_2019-03-31",
+        "forest-act": "bc.forest-act.2017-11-02_2017-12-11",
+        "wlppr": "bc.wlppr.2017-12-31_2023-06-25",
+        "instrument": "bc.fppr.2018-06-25_2018-12-09",
+        "pmfla": "bc.pmfla.2017-11-02_2024-04-24"
+      },
+      "description": "Dated release from June 25 through December 9, 2018, using the whole King’s Printer point-in-time FPPR PDF. Uses this edition’s agreement-holder definition and the dated companion enactments for the land-status checks."
+    },
+    {
       "version": "1.1.20190401",
       "file": "bc-land-status-v1.1.20190401.json",
       "coverage": {

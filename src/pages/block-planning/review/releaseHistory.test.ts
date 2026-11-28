@@ -64,11 +64,11 @@ describe('choosing a release by the review date', () => {
 
   it('keeps a date no stored text covers outside every window, never moved to another release', () => {
     // The FPPR's riparian table changed between the 2017 and 2018 consolidations on a date the
-    // point-in-time record does not give: no release of the FPPR pack covers 2018.
-    const on = releasesOn('2018-08-02', profile.blockReleases, library)
+    // point-in-time record does not give: the June PDF does not prove the threshold on June 24.
+    const on = releasesOn('2018-06-24', profile.blockReleases, library)
     expect(on).toContain('bc.fppr@1.3.0')
     const report = assess(
-      '2018-08-02',
+      '2018-06-24',
       on.map(byKey),
       on.map((k) => ({
         format: 'pgmaps-legal-facts/v1' as const,
@@ -78,7 +78,7 @@ describe('choosing a release by the review date', () => {
         facts: [],
       })),
     )
-    expect(dateGaps('2018-08-02', report.releases).map((g) => releaseKey(g.pack))).toContain('bc.fppr@1.3.0')
+    expect(dateGaps('2018-06-24', report.releases).map((g) => releaseKey(g.pack))).toContain('bc.fppr@1.3.0')
   })
 
   it('leaves a forest operations plan rule out of a date before the regime existed', () => {
