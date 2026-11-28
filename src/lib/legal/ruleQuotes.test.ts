@@ -5,13 +5,14 @@ import { citedSpan, findSection, quoteFound, type LawSource } from './lawText'
 import { orderProvision, orderQuoteFound, parseOrderText, type OrderText } from './orderText'
 import { orderRefs, parseProvision } from './provisions'
 import { exceptionKey, MAX_RULE_QUOTE_CHARS, type RuleQuotesFile } from './ruleQuotes'
+import { hasOrderText } from './sourceKinds'
 
 const root = new URL('../../../packages/legal-rules/', import.meta.url)
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
 const catalogue = read('catalogue/sources.json').sources as { id: string; url: string; kind: string }[]
 const byUrl = new Map<string, string>()
 for (const s of catalogue) if (!byUrl.has(s.url)) byUrl.set(s.url, s.id)
-const isOrder = (id: string) => ['regional_order', 'guidance'].includes(catalogue.find((s) => s.id === id)?.kind ?? '')
+const isOrder = (id: string) => hasOrderText(catalogue.find((s) => s.id === id)?.kind)
 const statutes = new Map<string, LawSource>(
   readdirSync(new URL('catalogue/generated/', root))
     .filter((n) => n.endsWith('.sections.json'))

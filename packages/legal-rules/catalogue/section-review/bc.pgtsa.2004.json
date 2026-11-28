@@ -94,9 +94,10 @@
       "bearsOn": "Old forest must be maintained on the CFLB of each merged BEC unit at no less than the percentage in Tables 1 to 3, subject to section D; a block that harvests old forest draws that balance down.",
       "review": "code",
       "coveredBy": [
-        "ground:pg-biodiversity"
+        "ground:pg-biodiversity",
+        "bc.omineca.old-growth@1.3.0:cofa-old-forest"
       ],
-      "gapNote": "Old forest module (oldForest/*) projects old forest per unit and schedule against the table percentages, with D.1-D.4 handled as stated in docs/forestry-old-forest.md.",
+      "gapNote": "Old forest module (oldForest/*) projects old forest per unit and schedule against the table percentages, with D.1-D.4 handled as stated in docs/forestry-old-forest.md. Old growth 1.3.0’s cofa-old-forest cites it for a block in a candidate old forest area, with the 2022 letter beside it as context; the margin is the module’s, not the rule’s.",
       "topics": [
         "old-growth",
         "landscape-biodiversity"

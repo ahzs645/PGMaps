@@ -6,6 +6,7 @@ import { citedSpan, findSection, fold, quoteBlock, type LawSection, type LawSour
 import { orderPageUrl, orderProvision, type OrderText } from '@/lib/legal/orderText'
 import { loadRuleQuotes, quotesFor } from '@/lib/legal/ruleQuotes'
 import { bcLawsSectionUrl, orderRefs, parseProvision, type ProvisionRef } from '@/lib/legal/provisions'
+import { hasOrderText } from '@/lib/legal/sourceKinds'
 import { cn } from '@/lib/utils'
 
 /** What a citation points at: the pack's source (its document address and title) and the provision. */
@@ -39,7 +40,7 @@ type Loaded =
       )[]
     }
 
-const isOrderKind = (kind?: string) => kind === 'regional_order' || kind === 'guidance'
+const isOrderKind = hasOrderText
 
 /** Reads the citation's sources and sections; nothing loads until a preview opens. */
 function useCitation(citation: Citation | null): Loaded {

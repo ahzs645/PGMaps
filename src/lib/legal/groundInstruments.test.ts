@@ -198,7 +198,13 @@ describe('the ground instrument catalogue', () => {
     }
     expect(cofa.reach.harvest.state).toBe('conditions')
     expect(dpg.reach.harvest.state).toBe('unknown')
-    expect(oldGrowthPack.rules.some((r) => r.id === 'cofa' && r.source === 'pgtsa-loe')).toBe(true)
+    // The letter binds nobody: the rule rests on the 2004 order's Objective A, with the letter beside it.
+    const rule = oldGrowthPack.rules.find((r) => r.id === 'cofa-old-forest') as {
+      source: string
+      context?: { source: string }[]
+    }
+    expect(rule.source).toBe('instrument')
+    expect(rule.context?.length && rule.context.every((c) => c.source === 'pgtsa-loe')).toBe(true)
   })
 
   it('cites only provisions the letter of expectations transcribes', async () => {

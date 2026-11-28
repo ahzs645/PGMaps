@@ -16,13 +16,14 @@ import {
   type LawTopicsFile,
   type OrderLinks,
 } from './coverage'
+import { hasOrderText } from './sourceKinds'
 
 const root = new URL('../../../packages/legal-rules/', import.meta.url)
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
 const catalogue = read('catalogue/sources.json').sources as { id: string; url: string; kind: string }[]
 const byUrl = new Map<string, string>()
 for (const s of catalogue) if (!byUrl.has(s.url)) byUrl.set(s.url, s.id)
-const isOrder = (id: string) => ['regional_order', 'guidance'].includes(catalogue.find((s) => s.id === id)?.kind ?? '')
+const isOrder = (id: string) => hasOrderText(catalogue.find((s) => s.id === id)?.kind)
 const packs = readdirSync(new URL('packs/', root))
   .filter((n) => n.endsWith('.json'))
   .map((n) => parsePack(read('packs/' + n)))
@@ -54,7 +55,7 @@ describe('citationIndex', () => {
 describe('orders', () => {
   const sources = read('catalogue/sources.json').sources as (OrderLinks & { kind: string })[]
   const areas: AdminAreasFile = read('catalogue/admin-areas.json')
-  const orders = sources.filter((s) => ['regional_order', 'guidance'].includes(s.kind) || s.areas)
+  const orders = sources.filter((s) => hasOrderText(s.kind) || s.areas)
   it('places every order in the natural resource districts it covers, saying how', () => {
     const wrong: string[] = []
     for (const o of orders) {

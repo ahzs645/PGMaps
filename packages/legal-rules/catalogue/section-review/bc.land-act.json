@@ -1122,13 +1122,13 @@
     {
       "n": "93.8",
       "relevance": "landscape",
-      "bearsOn": "Objectives set under Forest Practices Code Act ss. 3 to 5 for resource management zones, landscape units or sensitive areas continue as §93.4 objectives; the 2004 Prince George TSA biodiversity order and the 2001 to 2003 OGMA orders bind through this section.",
+      "bearsOn": "Objectives set under Forest Practices Code Act ss. 3 to 5 for resource management zones, landscape units or sensitive areas continue as §93.4 objectives; the 2004 Prince George TSA biodiversity order, the 2004 provincial non-spatial old growth order, the 2001 to 2003 OGMA orders and the 2005 and 2006 Robson Valley landscape unit orders bind through this section.",
       "review": "screen",
       "coveredBy": [
         "ground:ogma"
       ],
       "gapPriority": "low",
-      "gapNote": "The OGMA screen now cites s. 93.8, and the Omineca old growth pack holds the rules of the Dome/Slim, Humbug and Obo/Fox orders it continues.",
+      "gapNote": "The OGMA screen cites s. 93.8, and the Omineca old growth pack holds the rules of the Dome/Slim, Humbug, Obo/Fox and Robson Valley orders and the provincial non-spatial order it continues. FRPA s. 181 does not continue landscape unit objectives: its s. 180 lists no landscape units.",
       "encodable": "spatial",
       "proposedFacts": [
         "Does the block or its road overlap an old growth management area or other objective established under the Forest Practices Code and continued under Land Act §93.8?",

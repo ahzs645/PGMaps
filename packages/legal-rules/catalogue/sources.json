@@ -94,6 +94,8 @@
       "id": "bc.lwbc.grazing-policy.2004",
       "title": "LWBC Land Policy: Grazing, effective 15 November 2004",
       "kind": "guidance",
+      "form": "policy",
+      "issuer": "Land and Water British Columbia",
       "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/grazing_lands_policy_2004.pdf",
       "sourceStatus": "identified",
       "legalReview": "not-completed",
@@ -128,6 +130,8 @@
       "id": "bc.crown-land.reserves-policy.2021",
       "title": "Land Use Operational Policy: Reserves, Withdrawals, Notations and Prohibitions",
       "kind": "guidance",
+      "form": "policy",
+      "issuer": "Assistant Deputy Minister, Reconciliation, Lands and Natural Resource Policy, Ministry of Water, Land and Resource Stewardship",
       "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/reserves.pdf",
       "sourceStatus": "identified",
       "legalReview": "not-completed",
@@ -191,6 +195,8 @@
       "id": "bc.pgtsa.policy.2005",
       "title": "Prince George TSA Landscape Biodiversity Objectives Implementation Policy, revised December 2005",
       "kind": "guidance",
+      "form": "policy",
+      "issuer": "Ministry of Sustainable Resource Management (published with the 2004 order)",
       "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-biodiversity-order/princegeorge_tsa_fpc_20oct2004.pdf",
       "sourceStatus": "identified",
       "legalReview": "not-completed",
@@ -530,6 +536,170 @@
         {
           "source": "bc.land-act",
           "provision": "93.4"
+        }
+      ]
+    },
+    {
+      "id": "bc.provincial.non-spatial-old-growth.2004",
+      "title": "Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004",
+      "kind": "provincial_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/biodiv-hab-mngt/bc_non-spatial_old_growth_fpc_30jun2004.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "effective": "2004-06-30",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "RCB",
+          "RKB",
+          "RNO",
+          "ROM",
+          "RSK",
+          "RSC",
+          "RTO",
+          "RWC"
+        ],
+        "districts": [
+          "DCC",
+          "DCK",
+          "DCR",
+          "DCS",
+          "DFN",
+          "DKA",
+          "DKM",
+          "DMH",
+          "DMK",
+          "DND",
+          "DNI",
+          "DOS",
+          "DPC",
+          "DPG",
+          "DQC",
+          "DQU",
+          "DSC",
+          "DSE",
+          "DSI",
+          "DSQ",
+          "DSS",
+          "DVA"
+        ],
+        "basis": "Spatial: the landscape units its Appendix 1, Table 1 lists, by identifier in DataBC's landscape unit layer (WHSE_LAND_USE_PLANNING.RMP_LANDSCAPE_UNIT_SVW, LANDSCAPE_UNIT_PROVID), over the natural resource districts each shrunk 1 km (742 of its 852 units still in the layer; DPG 79, DMK 79, DVA 80); read from DataBC on 28 November 2026. A later order replaces it where it sets old forest objectives (B), as the Prince George TSA, Mackenzie and Robson Valley orders do, so a district here says only that a listed unit lies in it."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.cef.old-growth-protocol.2017",
+      "title": "Interim Assessment Protocol for Old Growth Forest in British Columbia, version 1.1, December 2017",
+      "kind": "guidance",
+      "form": "protocol",
+      "issuer": "Provincial Old Growth Forest Technical Working Group, Ministry of Forests, Lands, Natural Resource Operations and Rural Development (Cumulative Effects Framework)",
+      "url": "https://www2.gov.bc.ca/assets/gov/environment/natural-resource-stewardship/cumulative-effects/interim_old_growth_protocol_v11_jan2018_final.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "binding": false,
+      "areas": {
+        "scope": "province",
+        "basis": "The protocol applies across the province."
+      },
+      "enabling": [
+        {
+          "text": "A Cumulative Effects Framework assessment protocol, interim approval by the natural resource sector assistant deputy ministers; not an enactment"
+        }
+      ]
+    },
+    {
+      "id": "bc.robson-valley.ogma-kinbasket.2005",
+      "title": "Order to Establish the East Kinbasket, West Kinbasket, Hugh Allan, Foster and Dawson Landscape Unit Objectives, 26 May 2005",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley-srmp/legal_order_to_establish_eastwest_kinbasket_hugh_allan_foster_and_dawson_landscape_unit_objectives.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2005-05-26",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Named: the order's landscape units are in the Headwaters Forest District (the Robson Valley), today in the Prince George Natural Resource District; DataBC's landscape unit layer places them in DPG (read 28 November 2026)."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.robson-valley.ogma-north.2006",
+      "title": "Order to Establish the Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench and Goat Landscape Unit Objectives, 30 January 2006",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley-srmp/order_to_establish_the_crescent_spur_lower_morkillcushing_forgetmenot_upper_morkill_north_trench_and_goat_landscape_unit_objectives.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2006-01-30",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Named: the order's landscape units are in the Headwaters Forest District (the Robson Valley), today in the Prince George Natural Resource District; DataBC's landscape unit layer places them in DPG (read 28 November 2026)."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.robson-valley.ogma-kiwa-canoe.2006",
+      "title": "Order to Establish the Kiwa-Tete and Canoe Landscape Unit Objectives, 30 January 2006",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley-srmp/legal_order_to_establish_kiwa-tete__canoe_landscape_unit_objectives.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2006-01-30",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Named: the order's landscape units are in the Headwaters Forest District (the Robson Valley), today in the Prince George Natural Resource District; DataBC's landscape unit layer places them in DPG (read 28 November 2026)."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
         }
       ]
     },
@@ -1260,6 +1430,8 @@
       "id": "bc.pgtsa.loe.2022",
       "title": "District Managers' Letter of Expectations for implementing the Prince George TSA biodiversity order, 21 December 2022",
       "kind": "guidance",
+      "form": "letter",
+      "issuer": "Prince George and Stuart Nechako district managers, Ministry of Forests",
       "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-biodiversity-order/district_managers_loe_for_impementation_of_the_pg_tsa_order.pdf",
       "sourceStatus": "identified",
       "legalReview": "not-completed",
@@ -1280,7 +1452,8 @@
         {
           "text": "A letter of expectations from the Prince George and Stuart Nechako district managers; not an enactment"
         }
-      ]
+      ],
+      "binding": false
     }
   ]
 }

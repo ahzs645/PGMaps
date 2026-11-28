@@ -537,6 +537,33 @@
               "additionalProperties": false
             }
           },
+          "context": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9.-]*$"
+                },
+                "provision": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "source",
+                "provision",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
           "finding": {
             "type": "string",
             "minLength": 1

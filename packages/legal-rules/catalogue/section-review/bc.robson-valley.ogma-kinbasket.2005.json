@@ -1,0 +1,159 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.robson-valley.ogma-kinbasket.2005",
+  "reviewedOn": "2026-11-28",
+  "method": "Each provision read in full by a machine-assisted reviewer against the packs and the ground catalogue as of this date; not a legal review.",
+  "sections": [
+    {
+      "n": "Establishment",
+      "relevance": "definitions",
+      "bearsOn": "Establishes the East and West Kinbasket, Hugh Allan, Foster and Dawson landscape units and replaces the 2004 provincial non-spatial old growth objectives for them.",
+      "review": "n/a",
+      "topics": [
+        "landscape-biodiversity",
+        "old-growth",
+        "objectives"
+      ]
+    },
+    {
+      "n": "Objective 1.0",
+      "relevance": "landscape",
+      "bearsOn": "Sets old growth by variant as the mapped OGMAs; a block meets it by leaving them intact.",
+      "review": "partial",
+      "coveredBy": [
+        "ground:ogma"
+      ],
+      "gapPriority": "low",
+      "gapNote": "The OGMA screen draws the OGMAs; the reviewer names the order (ogma-order), as DataBC’s enabling document link answers 404.",
+      "encodable": "spatial",
+      "topics": [
+        "old-growth",
+        "landscape-biodiversity"
+      ]
+    },
+    {
+      "n": "Objective 1.0 cutting",
+      "relevance": "block",
+      "bearsOn": "Limits cutting in an OGMA to what is absolutely necessary for insect or disease control because of a threat to adjacent areas.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:rv-kinbasket-cutting",
+        "ground:ogma"
+      ],
+      "topics": [
+        "old-growth",
+        "salvage-and-forest-health",
+        "harvest-authority"
+      ]
+    },
+    {
+      "n": "Objective 1.0(a)",
+      "relevance": "block",
+      "bearsOn": "Small sanitation intrusions need no notification.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:rv-kinbasket-removal"
+      ],
+      "gapPriority": "low",
+      "gapNote": "Below the (b) shares nothing is raised; the order does not size a small intrusion.",
+      "topics": [
+        "old-growth",
+        "salvage-and-forest-health"
+      ]
+    },
+    {
+      "n": "Objective 1.0(b)",
+      "relevance": "block",
+      "bearsOn": "Removal of more than 10% of an OGMA under 50 ha, or 5% of one over 50 ha, needs written notification and a qualified professional’s evaluation, and a replacement OGMA if it fails.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:rv-kinbasket-removal"
+      ],
+      "gapPriority": "low",
+      "gapNote": "The order says neither for an OGMA of exactly 50 ha; the rule raises nothing there. The office it names no longer exists, so the finding asks for its successor.",
+      "topics": [
+        "old-growth",
+        "salvage-and-forest-health",
+        "exemptions-and-variances"
+      ]
+    },
+    {
+      "n": "Objective 1.0 natural damage",
+      "relevance": "landscape",
+      "bearsOn": "An OGMA damaged by fire, flood or insects is evaluated and may be replaced.",
+      "review": "none",
+      "gapPriority": "low",
+      "gapNote": "Not a block test; a replacement OGMA would appear in the legal OGMA layer.",
+      "topics": [
+        "old-growth",
+        "salvage-and-forest-health",
+        "fire"
+      ]
+    },
+    {
+      "n": "Objective 1.0 roads",
+      "relevance": "roads",
+      "bearsOn": "No permanent or temporary roads in an OGMA unless there is no other practicable option; a road built in one is deactivated, rehabilitated and planted as soon as possible.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:rv-kinbasket-road"
+      ],
+      "topics": [
+        "old-growth",
+        "roads"
+      ]
+    },
+    {
+      "n": "Objective 2.0",
+      "relevance": "landscape",
+      "bearsOn": "OGMAs inside caribou high-zone winter range take that range’s objectives.",
+      "review": "partial",
+      "coveredBy": [
+        "ground:uwr"
+      ],
+      "gapPriority": "low",
+      "gapNote": "The winter range screen reads the range; nothing joins the two.",
+      "encodable": "spatial",
+      "topics": [
+        "wildlife",
+        "old-growth"
+      ]
+    },
+    {
+      "n": "Objective 3.0",
+      "relevance": "block",
+      "bearsOn": "Riparian wildlife movement corridors: at most 30% of a segment under 3 m green-up, no contiguous clearcut or opening over 200 m along it, 40% basal area kept, roads only without another practicable option, and notice when more than 30% of a segment is removed.",
+      "review": "none",
+      "gapPriority": "medium",
+      "gapNote": "No rule or layer: the corridors are on the order’s Map 9, not in a public layer PGMaps reads.",
+      "encodable": "spatial",
+      "topics": [
+        "riparian",
+        "wildlife",
+        "roads"
+      ]
+    },
+    {
+      "n": "Effective date",
+      "relevance": "landscape",
+      "bearsOn": "FDPs and FSPs submitted after the effective date must be consistent with it; Category A cutblocks approved by then are unaffected.",
+      "review": "n/a",
+      "topics": [
+        "plans",
+        "objectives"
+      ]
+    },
+    {
+      "n": "Table 1",
+      "relevance": "block",
+      "bearsOn": "Corridor widths by stream: enhanced riparian width added to the Code riparian management area.",
+      "review": "none",
+      "gapPriority": "medium",
+      "gapNote": "Not tested; see Objective 3.0.",
+      "topics": [
+        "riparian",
+        "wildlife"
+      ]
+    }
+  ]
+}
