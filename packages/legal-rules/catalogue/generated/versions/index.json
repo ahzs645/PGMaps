@@ -1,0 +1,536 @@
+{
+  "versions": [
+    {
+      "key": "bc.forest-act.2016-03-10_2016-11-27",
+      "sourceId": "bc.forest-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol30/consol30/96157_00_multi",
+      "consolidation": {
+        "collection": "consol30",
+        "title": "Consolidation 30 - September 7, 2016",
+        "date": "2016-09-07"
+      },
+      "inForce": {
+        "from": "2016-03-10",
+        "through": "2016-11-27"
+      }
+    },
+    {
+      "key": "bc.forest-act.2017-11-02_2017-12-11",
+      "sourceId": "bc.forest-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol32/consol32/96157_00_multi",
+      "consolidation": {
+        "collection": "consol32",
+        "title": "Consolidation 32 - December 6, 2017",
+        "date": "2017-12-06"
+      },
+      "inForce": {
+        "from": "2017-11-02",
+        "through": "2017-12-11"
+      }
+    },
+    {
+      "key": "bc.forest-act.2020-08-14_2021-02-04",
+      "sourceId": "bc.forest-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol36/consol36/96157_00_multi",
+      "consolidation": {
+        "collection": "consol36",
+        "title": "Consolidation 36 - December 2, 2020",
+        "date": "2020-12-02"
+      },
+      "inForce": {
+        "from": "2020-08-14",
+        "through": "2021-02-04"
+      }
+    },
+    {
+      "key": "bc.forest-act.2021-06-17_2021-11-24",
+      "sourceId": "bc.forest-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol37/consol37/96157_00_multi",
+      "consolidation": {
+        "collection": "consol37",
+        "title": "Consolidation 37 - July 14, 2021",
+        "date": "2021-07-14"
+      },
+      "inForce": {
+        "from": "2021-06-17",
+        "through": "2021-11-24"
+      }
+    },
+    {
+      "key": "bc.forest-act.2021-11-25_2023-03-29",
+      "sourceId": "bc.forest-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol40/consol40/96157_00_multi",
+      "consolidation": {
+        "collection": "consol40",
+        "title": "Consolidation 40 - December 1, 2022",
+        "date": "2022-12-01"
+      },
+      "inForce": {
+        "from": "2021-11-25",
+        "through": "2023-03-29"
+      }
+    },
+    {
+      "key": "bc.fppr.2014-09-22_2016-02-28",
+      "sourceId": "bc.fppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo98/loo98/14_2004",
+      "consolidation": {
+        "collection": "loo98",
+        "title": "Consolidation 98 - December 31, 2015",
+        "date": "2015-12-31"
+      },
+      "inForce": {
+        "from": "2014-09-22",
+        "through": "2016-02-28"
+      }
+    },
+    {
+      "key": "bc.fppr.2016-02-29_2017-04-25",
+      "sourceId": "bc.fppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo101/loo101/14_2004",
+      "consolidation": {
+        "collection": "loo101",
+        "title": "Consolidation 101 - December 31, 2016",
+        "date": "2016-12-31"
+      },
+      "inForce": {
+        "from": "2016-02-29",
+        "through": "2017-04-25"
+      }
+    },
+    {
+      "key": "bc.fppr.2017-12-31_2018-06-24",
+      "sourceId": "bc.fppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo103/loo103/14_2004",
+      "consolidation": {
+        "collection": "loo103",
+        "title": "December 31, 2017",
+        "date": "2017-12-31"
+      },
+      "inForce": {
+        "from": "2017-12-31",
+        "through": "2018-06-24"
+      }
+    },
+    {
+      "key": "bc.fppr.2018-12-10_2021-02-04",
+      "sourceId": "bc.fppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo106/loo106/14_2004",
+      "consolidation": {
+        "collection": "loo106",
+        "title": "December 31, 2020",
+        "date": "2020-12-31"
+      },
+      "inForce": {
+        "from": "2018-12-10",
+        "through": "2021-02-04"
+      }
+    },
+    {
+      "key": "bc.fppr.2021-03-11_2023-02-09",
+      "sourceId": "bc.fppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo108/loo108/14_2004",
+      "consolidation": {
+        "collection": "loo108",
+        "title": "December 31, 2022",
+        "date": "2022-12-31"
+      },
+      "inForce": {
+        "from": "2021-03-11",
+        "through": "2023-02-09"
+      }
+    },
+    {
+      "key": "bc.frpa.2016-02-29_2017-11-01",
+      "sourceId": "bc.frpa",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol30/consol30/00_02069_01",
+      "consolidation": {
+        "collection": "consol30",
+        "title": "Consolidation 30 - September 7, 2016",
+        "date": "2016-09-07"
+      },
+      "inForce": {
+        "from": "2016-02-29",
+        "through": "2017-11-01"
+      }
+    },
+    {
+      "key": "bc.frpa.2017-11-02_2019-03-31",
+      "sourceId": "bc.frpa",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol32/consol32/00_02069_01",
+      "consolidation": {
+        "collection": "consol32",
+        "title": "Consolidation 32 - December 6, 2017",
+        "date": "2017-12-06"
+      },
+      "inForce": {
+        "from": "2017-11-02",
+        "through": "2019-03-31"
+      }
+    },
+    {
+      "key": "bc.frpa.2019-04-01_2021-11-24",
+      "sourceId": "bc.frpa",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol37/consol37/00_02069_01",
+      "consolidation": {
+        "collection": "consol37",
+        "title": "Consolidation 37 - July 14, 2021",
+        "date": "2021-07-14"
+      },
+      "inForce": {
+        "from": "2019-04-01",
+        "through": "2021-11-24"
+      }
+    },
+    {
+      "key": "bc.frpa.2021-11-25_2023-03-29",
+      "sourceId": "bc.frpa",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol40/consol40/00_02069_01",
+      "consolidation": {
+        "collection": "consol40",
+        "title": "Consolidation 40 - December 1, 2022",
+        "date": "2022-12-01"
+      },
+      "inForce": {
+        "from": "2021-11-25",
+        "through": "2023-03-29"
+      }
+    },
+    {
+      "key": "bc.gar.2023-12-11_2025-12-31",
+      "sourceId": "bc.gar",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo111/loo111/582_2004",
+      "consolidation": {
+        "collection": "loo111",
+        "title": "December 31, 2025",
+        "date": "2025-12-31"
+      },
+      "inForce": {
+        "from": "2023-12-11",
+        "through": "2025-12-31"
+      }
+    },
+    {
+      "key": "bc.mineral-tenure-act.2016-01-01_2017-12-06",
+      "sourceId": "bc.mineral-tenure-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol30/consol30/00_96292_01",
+      "consolidation": {
+        "collection": "consol30",
+        "title": "Consolidation 30 - September 7, 2016",
+        "date": "2016-09-07"
+      },
+      "inForce": {
+        "from": "2016-01-01",
+        "through": "2017-12-06"
+      }
+    },
+    {
+      "key": "bc.mineral-tenure-act.2019-01-01_2019-05-29",
+      "sourceId": "bc.mineral-tenure-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol34/consol34/00_96292_01",
+      "consolidation": {
+        "collection": "consol34",
+        "title": "Consolidation 34 - January 2, 2019",
+        "date": "2019-01-02"
+      },
+      "inForce": {
+        "from": "2019-01-01",
+        "through": "2019-05-29"
+      }
+    },
+    {
+      "key": "bc.mineral-tenure-act.2019-11-28_2023-03-29",
+      "sourceId": "bc.mineral-tenure-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol40/consol40/00_96292_01",
+      "consolidation": {
+        "collection": "consol40",
+        "title": "Consolidation 40 - December 1, 2022",
+        "date": "2022-12-01"
+      },
+      "inForce": {
+        "from": "2019-11-28",
+        "through": "2023-03-29"
+      }
+    },
+    {
+      "key": "bc.mines-act.2016-05-19_2017-02-26",
+      "sourceId": "bc.mines-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol30/consol30/00_96293_01",
+      "consolidation": {
+        "collection": "consol30",
+        "title": "Consolidation 30 - September 7, 2016",
+        "date": "2016-09-07"
+      },
+      "inForce": {
+        "from": "2016-05-19",
+        "through": "2017-02-26"
+      }
+    },
+    {
+      "key": "bc.mines-act.2017-02-27_2020-08-13",
+      "sourceId": "bc.mines-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol34/consol34/00_96293_01",
+      "consolidation": {
+        "collection": "consol34",
+        "title": "Consolidation 34 - January 2, 2019",
+        "date": "2019-01-02"
+      },
+      "inForce": {
+        "from": "2017-02-27",
+        "through": "2020-08-13"
+      }
+    },
+    {
+      "key": "bc.mines-act.2020-08-14_2023-03-29",
+      "sourceId": "bc.mines-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol40/consol40/00_96293_01",
+      "consolidation": {
+        "collection": "consol40",
+        "title": "Consolidation 40 - December 1, 2022",
+        "date": "2022-12-01"
+      },
+      "inForce": {
+        "from": "2020-08-14",
+        "through": "2023-03-29"
+      }
+    },
+    {
+      "key": "bc.pmfl-council-matters-regulation.2014-06-30_2016-02-28",
+      "sourceId": "bc.pmfl-council-matters-regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo98/loo98/10_372_2004",
+      "consolidation": {
+        "collection": "loo98",
+        "title": "Consolidation 98 - December 31, 2015",
+        "date": "2015-12-31"
+      },
+      "inForce": {
+        "from": "2014-06-30",
+        "through": "2016-02-28"
+      }
+    },
+    {
+      "key": "bc.pmfl-council-matters-regulation.2016-02-29_2025-12-31",
+      "sourceId": "bc.pmfl-council-matters-regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo111/loo111/10_372_2004",
+      "consolidation": {
+        "collection": "loo111",
+        "title": "December 31, 2025",
+        "date": "2025-12-31"
+      },
+      "inForce": {
+        "from": "2016-02-29",
+        "through": "2025-12-31"
+      }
+    },
+    {
+      "key": "bc.pmfl-council-regulation.2014-07-01_2016-09-06",
+      "sourceId": "bc.pmfl-council-regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo98/loo98/11_182_2007",
+      "consolidation": {
+        "collection": "loo98",
+        "title": "Consolidation 98 - December 31, 2015",
+        "date": "2015-12-31"
+      },
+      "inForce": {
+        "from": "2014-07-01",
+        "through": "2016-09-06"
+      }
+    },
+    {
+      "key": "bc.pmfl-council-regulation.2016-12-31_2019-06-30",
+      "sourceId": "bc.pmfl-council-regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo104/loo104/11_182_2007",
+      "consolidation": {
+        "collection": "loo104",
+        "title": "December 31, 2018",
+        "date": "2018-12-31"
+      },
+      "inForce": {
+        "from": "2016-12-31",
+        "through": "2019-06-30"
+      }
+    },
+    {
+      "key": "bc.pmfl-council-regulation.2023-01-24_2025-12-31",
+      "sourceId": "bc.pmfl-council-regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo111/loo111/11_182_2007",
+      "consolidation": {
+        "collection": "loo111",
+        "title": "December 31, 2025",
+        "date": "2025-12-31"
+      },
+      "inForce": {
+        "from": "2023-01-24",
+        "through": "2025-12-31"
+      }
+    },
+    {
+      "key": "bc.pmfl-regulation.2015-12-18_2025-12-31",
+      "sourceId": "bc.pmfl-regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo111/loo111/12_371_2004",
+      "consolidation": {
+        "collection": "loo111",
+        "title": "December 31, 2025",
+        "date": "2025-12-31"
+      },
+      "inForce": {
+        "from": "2015-12-18",
+        "through": "2025-12-31"
+      }
+    },
+    {
+      "key": "bc.pmfla.2016-01-01_2017-11-01",
+      "sourceId": "bc.pmfla",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol30/consol30/00_03080_01",
+      "consolidation": {
+        "collection": "consol30",
+        "title": "Consolidation 30 - September 7, 2016",
+        "date": "2016-09-07"
+      },
+      "inForce": {
+        "from": "2016-01-01",
+        "through": "2017-11-01"
+      }
+    },
+    {
+      "key": "bc.pmfla.2017-11-02_2024-04-24",
+      "sourceId": "bc.pmfla",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol40/consol40/00_03080_01",
+      "consolidation": {
+        "collection": "consol40",
+        "title": "Consolidation 40 - December 1, 2022",
+        "date": "2022-12-01"
+      },
+      "inForce": {
+        "from": "2017-11-02",
+        "through": "2024-04-24"
+      }
+    },
+    {
+      "key": "bc.water-sustainability-act.2016-09-07_2016-09-07",
+      "sourceId": "bc.water-sustainability-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol30/consol30/14015",
+      "consolidation": {
+        "collection": "consol30",
+        "title": "Consolidation 30 - September 7, 2016",
+        "date": "2016-09-07"
+      },
+      "inForce": {
+        "from": "2016-09-07",
+        "through": "2016-09-07"
+      }
+    },
+    {
+      "key": "bc.water-sustainability-act.2018-10-31_2019-02-21",
+      "sourceId": "bc.water-sustainability-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol34/consol34/14015",
+      "consolidation": {
+        "collection": "consol34",
+        "title": "Consolidation 34 - January 2, 2019",
+        "date": "2019-01-02"
+      },
+      "inForce": {
+        "from": "2018-10-31",
+        "through": "2019-02-21"
+      }
+    },
+    {
+      "key": "bc.water-sustainability-act.2022-06-02_2023-03-29",
+      "sourceId": "bc.water-sustainability-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol40/consol40/14015",
+      "consolidation": {
+        "collection": "consol40",
+        "title": "Consolidation 40 - December 1, 2022",
+        "date": "2022-12-01"
+      },
+      "inForce": {
+        "from": "2022-06-02",
+        "through": "2023-03-29"
+      }
+    },
+    {
+      "key": "bc.water-sustainability-regulation.2016-12-07_2017-03-30",
+      "sourceId": "bc.water-sustainability-regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo101/loo101/36_2016",
+      "consolidation": {
+        "collection": "loo101",
+        "title": "Consolidation 101 - December 31, 2016",
+        "date": "2016-12-31"
+      },
+      "inForce": {
+        "from": "2016-12-07",
+        "through": "2017-03-30"
+      }
+    },
+    {
+      "key": "bc.water-sustainability-regulation.2018-12-03_2019-02-18",
+      "sourceId": "bc.water-sustainability-regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo104/loo104/36_2016",
+      "consolidation": {
+        "collection": "loo104",
+        "title": "December 31, 2018",
+        "date": "2018-12-31"
+      },
+      "inForce": {
+        "from": "2018-12-03",
+        "through": "2019-02-18"
+      }
+    },
+    {
+      "key": "bc.water-sustainability-regulation.2022-04-01_2023-02-09",
+      "sourceId": "bc.water-sustainability-regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo108/loo108/36_2016",
+      "consolidation": {
+        "collection": "loo108",
+        "title": "December 31, 2022",
+        "date": "2022-12-31"
+      },
+      "inForce": {
+        "from": "2022-04-01",
+        "through": "2023-02-09"
+      }
+    },
+    {
+      "key": "bc.wlppr.2015-09-08_2016-02-28",
+      "sourceId": "bc.wlppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo98/loo98/21_2004",
+      "consolidation": {
+        "collection": "loo98",
+        "title": "Consolidation 98 - December 31, 2015",
+        "date": "2015-12-31"
+      },
+      "inForce": {
+        "from": "2015-09-08",
+        "through": "2016-02-28"
+      }
+    },
+    {
+      "key": "bc.wlppr.2016-12-31_2017-01-30",
+      "sourceId": "bc.wlppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo101/loo101/21_2004",
+      "consolidation": {
+        "collection": "loo101",
+        "title": "Consolidation 101 - December 31, 2016",
+        "date": "2016-12-31"
+      },
+      "inForce": {
+        "from": "2016-12-31",
+        "through": "2017-01-30"
+      }
+    },
+    {
+      "key": "bc.wlppr.2017-12-31_2023-06-25",
+      "sourceId": "bc.wlppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo108/loo108/21_2004",
+      "consolidation": {
+        "collection": "loo108",
+        "title": "December 31, 2022",
+        "date": "2022-12-31"
+      },
+      "inForce": {
+        "from": "2017-12-31",
+        "through": "2023-06-25"
+      }
+    }
+  ]
+}
