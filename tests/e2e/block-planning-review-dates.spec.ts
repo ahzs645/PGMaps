@@ -55,13 +55,17 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   await expect(review.getByRole('region', { name: 'BC land status of a block' })).toBeVisible()
   await expect(review.getByTestId('review-date-gaps')).toHaveCount(0)
 
-  // A permit's issue date, years before any release: every rule is not assessed, never "does not apply".
-  await review.getByLabel('Legal assessment date').fill('2016-06-01')
-  await expect(review.getByTestId('review-date-gaps')).toContainText('cover the legal assessment date 2016-06-01')
+  // A permit's issue date before any stored version of the law: every rule is not assessed, never "does not apply".
+  await review.getByLabel('Legal assessment date').fill('2003-06-01')
+  await expect(review.getByTestId('review-date-gaps')).toContainText('cover the legal assessment date 2003-06-01')
   const land = review.getByRole('region', { name: 'BC land status of a block' })
-  await expect(land.getByTestId('release-date-gap')).toContainText('covers 2026-11-17 to 2026-11-27')
   await expect(land.getByTestId('release-date-gap')).toContainText('law as it stood then')
   await expect(land).toContainText('0 do not apply · 12 not assessed on this date')
+
+  // A date a dated release covers: land status is reviewed under the law as it stood then, with no gap.
+  await review.getByLabel('Legal assessment date').fill('2016-06-01')
+  await expect(land.getByTestId('release-date-gap')).toHaveCount(0)
+  await expect(land).not.toContainText('not assessed on this date')
 
   // Back to a covered date, the notice goes.
   await review.getByLabel('Legal assessment date').fill('2026-11-27')
