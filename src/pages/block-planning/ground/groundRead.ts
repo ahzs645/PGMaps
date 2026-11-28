@@ -1,9 +1,10 @@
 /**
  * "On this ground": every legal instrument the catalogue lists (`groundInstruments.ts`) read against
- * a block's footprint on the reviewer's click. Each layer is read once by the shared reader
- * (`src/lib/legal/groundLayerRead.ts`, which the visual quality page's land status checks use too):
- * by the footprint's own parts (`INTERSECTS` per part, by POST; by each part's hull for a layer of a
- * few very detailed polygons), never its box; its records are shared out to the catalogue's
+ * a block's footprint on the reviewer's click, `GROUND_READ_CONCURRENCY` layers at a time. Each
+ * layer is read once by the shared reader (`src/lib/legal/groundLayerRead.ts`, which the visual
+ * quality page's land status checks use too): by the footprint's own parts (`INTERSECTS`, the parts
+ * together as one MULTIPOLYGON, by POST; by each part's hull for a layer of a few very detailed
+ * polygons), never its box; its records are shared out to the catalogue's
  * instruments by their conditions. A context layer, which holds no instrument, is not read here. An area record is clipped to the footprint in BC Albers with the old forest
  * calculation's overlays; a line is measured and a point counted inside the footprint and within the
  * layer's stated margin of it, read against the footprint grown by that margin. Then the precedent
@@ -32,7 +33,7 @@ import {
   type Points,
 } from '@/lib/legal/groundLayerRead'
 import type { Shape } from '../plan'
-import { keepFields, type Fetch } from '../wfsReads'
+import { keepFields, type Fetch, type PartGrouping } from '../wfsReads'
 
 export { keepFields, valueText }
 import { readPrecedent, PRECEDENT_RADIUS_METRES, type PrecedentRegion } from './precedent'
@@ -124,6 +125,23 @@ export function describeFeature(layer: GroundLayer, p: Record<string, unknown>, 
 type LayerAnswer<G = Shape> = GroundLayerAnswer<G>
 
 /**
+ * Two records in the order DataBC sorts them by the layer's key (numbers by value, text by code
+ * point): the last tie-break of every list measured here, so a list never depends on the order the
+ * records were read in. A footprint read part by part got them part after part, read with its parts
+ * together it gets them in key order; for one part the two are the same, and so is this.
+ */
+export function byLayerKey(layer: GroundLayer) {
+  return (a: { properties: Record<string, unknown> }, b: { properties: Record<string, unknown> }) => {
+    const x = a.properties[layer.key]
+    const y = b.properties[layer.key]
+    if (typeof x === 'number' && typeof y === 'number') return x - y
+    const sx = valueText(x) ?? ''
+    const sy = valueText(y) ?? ''
+    return sx < sy ? -1 : sx > sy ? 1 : 0
+  }
+}
+
+/**
  * A line or point instrument's share of a layer's records, measured inside the footprint and within
  * the layer's margin of it. Exported for the tests.
  */
@@ -146,7 +164,7 @@ export function measureNear(
     const kept = lines
       .map((r, i) => ({ r, m: each[i] }))
       .filter(({ m }) => m.nearM >= MIN_NEAR_LENGTH_M)
-      .sort((a, b) => b.m.nearM - a.m.nearM)
+      .sort((a, b) => b.m.nearM - a.m.nearM || byLayerKey(layer)(a.r, b.r))
     const joined = kept.length
       ? overlay.lines(
           footprint,
@@ -175,7 +193,7 @@ export function measureNear(
   const kept = points
     .map((r, i) => ({ r, c: counts[i] }))
     .filter(({ c }) => c.nearCount > 0)
-    .sort((a, b) => b.c.insideCount - a.c.insideCount || b.c.nearCount - a.c.nearCount)
+    .sort((a, b) => b.c.insideCount - a.c.insideCount || b.c.nearCount - a.c.nearCount || byLayerKey(layer)(a.r, b.r))
   return {
     features: kept.map(({ r, c }) => ({
       ...describeFeature(layer, r.properties, readOn),
@@ -210,9 +228,15 @@ export function measureInstrument(
     rows.map((r) => r.geometry),
   )
   const touching = rows
-    .map((r, i) => ({ ...describeFeature(layer, r.properties, readOn), geometry: r.geometry, overlapHa: eachHa[i] }))
+    .map((r, i) => ({
+      row: r,
+      ...describeFeature(layer, r.properties, readOn),
+      geometry: r.geometry,
+      overlapHa: eachHa[i],
+    }))
     .filter((f) => f.overlapHa >= MIN_GROUND_OVERLAP_HA)
-    .sort((a, b) => b.overlapHa - a.overlapHa || a.id.localeCompare(b.id))
+    .sort((a, b) => b.overlapHa - a.overlapHa || a.id.localeCompare(b.id) || byLayerKey(layer)(a.row, b.row))
+    .map(({ row: _row, ...f }) => f)
   const kept = touching.filter((f) => f.overlapHa >= SLIVER_HA)
   const slivers = touching
     .filter((f) => f.overlapHa < SLIVER_HA)
@@ -235,9 +259,53 @@ export function measureInstrument(
   }
 }
 
-export type GroundStage = { kind: 'layer'; layer: GroundLayer } | { kind: 'precedent'; step: string }
+export type GroundStage =
+  | {
+      kind: 'layer'
+      layer: GroundLayer
+      /** Layers whose read had ended when this one started, of `total`. */
+      done: number
+      total: number
+    }
+  | { kind: 'precedent'; step: string }
 
-/** Reads every layer against one footprint, one after another so a cancel stops at once. */
+/**
+ * Layers read at once. Each layer's read is its own and the results are measured in the
+ * catalogue's order, so reading several at once changes no answer; four keeps a block's read below
+ * a browser's six connections to one host.
+ */
+export const GROUND_READ_CONCURRENCY = 4
+
+/**
+ * `run` over every item, at most `limit` at once, the results in the items' order. The first
+ * rejection (a cancel: `run` keeps every other failure as a result) stops new items starting and is
+ * thrown once the items started have settled.
+ */
+export async function inLanes<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length)
+  let next = 0
+  const failures: unknown[] = []
+  const lane = async () => {
+    while (!failures.length && next < items.length) {
+      const i = next++
+      try {
+        out[i] = await run(items[i])
+      } catch (error) {
+        failures.push(error)
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, lane))
+  if (failures.length) throw failures[0]
+  return out
+}
+
+type LayerOutcome = { answer: LayerAnswer<Shape | Lines | Points> } | { message: string }
+
+/**
+ * Reads every layer against one footprint, `concurrency` at a time, then measures them in the
+ * catalogue's order. A cancel stops every read at once.
+ */
 export async function readGroundInstruments({
   footprint,
   block,
@@ -251,6 +319,8 @@ export async function readGroundInstruments({
   onProgress,
   catalogue = GROUND_CATALOGUE,
   radiusM = PRECEDENT_RADIUS_METRES,
+  grouping,
+  concurrency = GROUND_READ_CONCURRENCY,
 }: {
   footprint: Shape
   block: string
@@ -265,39 +335,54 @@ export async function readGroundInstruments({
   onProgress?: (stage: GroundStage) => void
   catalogue?: GroundCatalogue
   radiusM?: number
+  /** How the footprint's parts are put into reads (`GROUND_PART_GROUPING` unless given). */
+  grouping?: PartGrouping
+  /** Layers read at once (`GROUND_READ_CONCURRENCY` unless given). */
+  concurrency?: number
 }): Promise<GroundRead> {
   const { footprintHa } = overlay.measure(footprint, [])
   const reads: GroundInstrumentRead[] = []
   const regions: PrecedentRegion[] = []
   const context: GroundContextRead[] = []
-  for (const layer of catalogue.layers) {
-    const instruments = layerInstruments(layer, catalogue)
-    // A context layer holds no instrument and no reach: it is read whole for what lies under the
-    // block, which the land status review offers as a candidate, and measured like an instrument.
-    if (!instruments.length) {
-      onProgress?.({ kind: 'layer', layer })
-      context.push(await readContext(layer, footprint, footprintHa, fetch, signal, overlay, readOn))
-      continue
-    }
-    onProgress?.({ kind: 'layer', layer })
-    let answer: LayerAnswer<Shape | Lines | Points>
+  const total = catalogue.layers.length
+  let done = 0
+  const outcomes = await inLanes(catalogue.layers, concurrency, async (layer): Promise<LayerOutcome> => {
+    onProgress?.({ kind: 'layer', layer, done, total })
     try {
-      answer = await readGroundLayer({
+      // A context layer holds no instrument and is read whole.
+      const answer = await readGroundLayer({
         layer,
-        instruments,
+        instruments: layerInstruments(layer, catalogue),
         footprint,
         fetch,
         signal,
         grow: overlay.grow,
         cap: MAX_GROUND_FEATURES,
+        grouping,
       })
+      return { answer }
     } catch (e) {
       if (aborted(signal, e)) throw e
-      const message = e instanceof Error && e.message ? e.message.slice(0, 2000) : 'The read failed.'
-      for (const x of instruments)
-        reads.push({ instrument: x.id, status: 'failed', message, features: [], coveredHa: 0 })
-      continue
+      return { message: e instanceof Error && e.message ? e.message.slice(0, 2000) : 'The read failed.' }
+    } finally {
+      done++
     }
+  })
+  catalogue.layers.forEach((layer, k) => {
+    const outcome = outcomes[k]
+    const instruments = layerInstruments(layer, catalogue)
+    // A context layer holds no instrument and no reach: it is read whole for what lies under the
+    // block, which the land status review offers as a candidate, and measured like an instrument.
+    if (!instruments.length) {
+      context.push(measureContext(layer, outcome, footprint, footprintHa, overlay, readOn))
+      return
+    }
+    if (!('answer' in outcome)) {
+      for (const x of instruments)
+        reads.push({ instrument: x.id, status: 'failed', message: outcome.message, features: [], coveredHa: 0 })
+      return
+    }
+    const { answer } = outcome
     // Each record goes to the first instrument whose conditions it meets, as the catalogue orders them.
     const shares = shareRows(instruments, answer.rows)
     const incomplete =
@@ -335,7 +420,7 @@ export async function readGroundInstruments({
       for (const f of features)
         regions.push({ instrument: x.id, feature: f.id, effective: f.effective ?? null, geometry: f.geometry })
     }
-  }
+  })
   const precedent = regions.length
     ? await readPrecedent({
         footprint,
@@ -365,17 +450,24 @@ export async function readGroundInstruments({
 }
 
 /** One context layer on the footprint, its records measured as an instrument's are; a failure is recorded, never none. */
-async function readContext(
+function measureContext(
   layer: GroundLayer,
+  outcome: LayerOutcome,
   footprint: Shape,
   footprintHa: number,
-  fetch: Fetch,
-  signal: AbortSignal | undefined,
   overlay: GroundOverlay,
   readOn: string,
-): Promise<GroundContextRead> {
+): GroundContextRead {
+  const failed = (message: string): GroundContextRead => ({
+    layer: layer.id,
+    status: 'failed',
+    message,
+    features: [],
+    coveredHa: 0,
+  })
+  if (!('answer' in outcome)) return failed(outcome.message)
+  const { answer } = outcome
   try {
-    const answer = await readGroundLayer({ layer, instruments: [], footprint, fetch, signal, cap: MAX_GROUND_FEATURES })
     const { features, coveredHa, slivers } = measureInstrument(
       layer,
       answer.rows as LayerAnswer['rows'],
@@ -395,8 +487,6 @@ async function readContext(
       slivers,
     }
   } catch (e) {
-    if (aborted(signal, e)) throw e
-    const message = e instanceof Error && e.message ? e.message.slice(0, 2000) : 'The read failed.'
-    return { layer: layer.id, status: 'failed', message, features: [], coveredHa: 0 }
+    return failed(e instanceof Error && e.message ? e.message.slice(0, 2000) : 'The read failed.')
   }
 }

@@ -341,15 +341,18 @@ describe('reading the instruments on a block', () => {
   it('reads each layer once by the footprint, shares it out by instrument and measures each on the block', async () => {
     const { read, asked } = await readSample()
     const layerReads = asked.filter((b) => GROUND_CATALOGUE.layers.some((l) => l.typeName === b.get('typeNames')))
-    // Every layer once, in the catalogue's order; a context layer (treaty land, reserves, national
-    // parks, landscape units) is read whole for the review's candidates and kept apart from the instruments.
+    // Every layer once; a context layer (treaty land, reserves, national parks, landscape units) is read
+    // whole for the review's candidates and kept apart from the instruments.
     expect(GROUND_CATALOGUE.layers.filter((l) => l.context).map((l) => l.id)).toEqual([
       'treaty-lands',
       'indian-reserves',
       'national-parks',
       'landscape-units',
     ])
-    expect(layerReads.map((b) => b.get('typeNames'))).toEqual(GROUND_CATALOGUE.layers.map((l) => l.typeName))
+    // Read several at once, so in no fixed order; measured in the catalogue's.
+    expect(layerReads.map((b) => b.get('typeNames')).sort()).toEqual(
+      GROUND_CATALOGUE.layers.map((l) => l.typeName).sort(),
+    )
     expect(read.context?.map((c) => [c.layer, c.status])).toEqual([
       ['treaty-lands', 'read'],
       ['indian-reserves', 'read'],
