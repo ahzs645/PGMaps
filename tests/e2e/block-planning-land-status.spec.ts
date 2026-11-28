@@ -100,4 +100,15 @@ test('land status offers what the ground read maps, answers only on Use, and tak
   // FRPA's reach is settled as not triggered; four findings, and nothing left to answer. Outside an
   // area-based licence its holder's exclusive right does not apply.
   await expect(land).toContainText('4 need review · 0 need an answer · 3 not triggered · 5 do not apply')
+
+  // The review is listed by kind of instrument. Land status's WLPPR rule continues under Regulations,
+  // and policy and letters raise nothing: they stand beside the findings they inform.
+  const kinds = review.getByTestId('review-kind')
+  await expect(kinds.locator('h4')).toHaveText(['Acts', 'Regulations', 'Orders', 'Policy and letters'])
+  await expect(kinds.filter({ has: page.locator('h4', { hasText: 'Acts' }) })).toContainText(
+    'rules also under Regulations',
+  )
+  const policy = review.locator('[data-testid="review-kind"][data-kind="policy"]')
+  await expect(policy).toContainText('bind nobody on their own and raise no finding')
+  await expect(policy.getByTestId('review-beside-findings')).toBeVisible()
 })

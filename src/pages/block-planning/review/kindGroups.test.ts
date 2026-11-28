@@ -4,6 +4,7 @@ import oldGrowthRaw from '../../../../packages/legal-rules/packs/bc-omineca-old-
 import grazingRaw from '../../../../packages/legal-rules/packs/bc-crown-grazing.json'
 import grazing130Raw from '../../../../packages/legal-rules/packs/bc-crown-grazing-v1.3.0.json'
 import fpprRaw from '../../../../packages/legal-rules/packs/bc-fppr.json'
+import waterRaw from '../../../../packages/legal-rules/packs/bc-water-crossings.json'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { parsePack, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
@@ -58,6 +59,17 @@ describe('a review grouped by kind of instrument', () => {
     // The land question is read by FRPA's reach and the WLPPR's: asked under Acts only.
     expect(asked(acts).map((q) => q.fact.id)).toContain('land')
     expect(asked(regulations).map((q) => q.fact.id)).not.toContain('land')
+  })
+
+  it('keeps a question the release asks across provisions under its whole case, on its first heading', () => {
+    const water = parsePack(waterRaw)
+    const groups = kindGroups(review([water], { 'bc.water-crossings': { 'stream-changes': true } }), 'Whole crossing')
+    expect(headings(groups)).toEqual(['Acts', 'Regulations'])
+    const whole = groups[0].releases[0].sections.find((s) => s.topic.id === 'whole')
+    expect(whole?.topic.label).toBe('Whole crossing')
+    expect(whole?.questions.map((q) => q.fact.id)).toContain('stream-changes')
+    const later = groups[1].releases[0].sections.flatMap((s) => s.questions.map((q) => q.fact.id))
+    expect(later).not.toContain('stream-changes')
   })
 
   it('keeps every finding once, so a release’s counts mean what they meant', () => {

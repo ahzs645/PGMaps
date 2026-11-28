@@ -6,7 +6,8 @@
  * A rule's kind is its cited source's, read from the catalogue every time (`sourceKinds.ts`), never
  * stored. A release that cites several kinds of source (land status cites FRPA, the Forest Act, the
  * PMFLA and the WLPPR) has its rules under more than one heading. A question goes under the first
- * heading among the rules that ask it, so it is asked once. Policy and letters raise no finding
+ * heading among the rules that ask it, so it is asked once, and one the release asks across
+ * provisions stays under its whole case there. Policy and letters raise no finding
  * (`sourceKinds.test.ts`): under that heading each rule's `context` is shown beside the finding it
  * informs, with the heading that finding sits under. A rule of a kept release shipped before that
  * decision may still rest on policy; it stays under Policy and letters, where it was shipped.
@@ -24,7 +25,7 @@ import {
   type SourceKind,
 } from '@/lib/legal/sourceKinds'
 import type { Finding, Question } from './questions'
-import { topicSections, WHOLE_CASE, type TopicSection } from './topics'
+import { groupQuestions, topicSections, WHOLE_CASE, type TopicSection } from './topics'
 
 /** A heading: one of the four kinds, or a source the catalogue does not hold (an installed release's). */
 export type ReviewGroup = SourceGroup | 'uncatalogued'
@@ -94,6 +95,12 @@ export function kindGroups(
         .filter((g): g is ReviewGroup => !!g)
         .sort((a, b) => rank(a) - rank(b))[0] ?? home
     const shown = present.length ? present : [home]
+    // A question the release's whole case holds (its rules span provisions) stays there under its heading.
+    const shared = new Set(
+      groupQuestions(pack, questions, caseLabel)
+        .filter((g) => g.topic.id === WHOLE_CASE.id)
+        .flatMap((g) => g.questions.map((q) => q.fact.id)),
+    )
     for (const group of shown) {
       const subset: Pack = { ...pack, rules: pack.rules.filter((r) => of.get(r.id) === group) }
       groups.get(group)!.releases.push({
@@ -105,6 +112,7 @@ export function kindGroups(
           questions.filter((q) => questionGroup(q) === group),
           findings.filter((f) => of.get(f.rule) === group),
           caseLabel,
+          shared,
         ),
       })
     }
