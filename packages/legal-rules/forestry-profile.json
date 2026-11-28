@@ -24,13 +24,23 @@
     "bc.fppr@1.3.20181231",
     "bc.fppr@1.3.20140630",
     "bc.forest-permits@1.4.0",
+    "bc.forest-permits@1.4.20240715",
+    "bc.forest-permits@1.4.20230715",
+    "bc.forest-permits@1.4.20230626",
+    "bc.forest-permits@1.4.20210311",
+    "bc.forest-permits@1.4.20140530",
     "bc.forest-operations@1.0.0",
     "bc.forest-operations@1.0.20140530",
     "bc.omineca.old-growth@1.3.0",
+    "bc.omineca.old-growth@1.3.20221221",
+    "bc.omineca.old-growth@1.3.20180101",
+    "bc.omineca.old-growth@1.3.20140530",
     "bc.omineca.visual-quality@1.1.0",
     "bc.omineca.visual-quality@1.1.20140422",
     "bc.mackenzie.biodiversity@1.2.0",
-    "bc.block-crossings@1.1.0"
+    "bc.mackenzie.biodiversity@1.2.20101007",
+    "bc.block-crossings@1.1.0",
+    "bc.block-crossings@1.1.20160907"
   ],
   "crossingReleases": [
     "bc.water-crossings@2.0.0",
@@ -43,5 +53,8 @@
     "bc.fppr-crossings@1.0.20160229",
     "bc.fppr-crossings@1.0.20140630"
   ],
-  "releases": ["bc.fppr@1.3.0", "bc.pgtsa.biodiversity@1.3.0"]
+  "releases": [
+    "bc.fppr@1.3.0",
+    "bc.pgtsa.biodiversity@1.3.0"
+  ]
 }

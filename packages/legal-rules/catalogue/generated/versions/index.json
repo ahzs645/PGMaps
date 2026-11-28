@@ -71,6 +71,34 @@
       }
     },
     {
+      "key": "bc.forest-act.2023-09-01_2023-11-29",
+      "sourceId": "bc.forest-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol41/consol41/96157_00_multi",
+      "consolidation": {
+        "collection": "consol41",
+        "title": "Consolidation 41 - September 13, 2023",
+        "date": "2023-09-13"
+      },
+      "inForce": {
+        "from": "2023-09-01",
+        "through": "2023-11-29"
+      }
+    },
+    {
+      "key": "bc.forest-act.2024-07-15_2026-05-20",
+      "sourceId": "bc.forest-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol43/consol43/96157_00_multi",
+      "consolidation": {
+        "collection": "consol43",
+        "title": "Consolidation 43 - October 15, 2024",
+        "date": "2024-10-15"
+      },
+      "inForce": {
+        "from": "2024-07-15",
+        "through": "2026-05-20"
+      }
+    },
+    {
       "key": "bc.fppr.2014-09-22_2016-02-28",
       "sourceId": "bc.fppr",
       "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo98/loo98/14_2004",
@@ -141,6 +169,62 @@
       }
     },
     {
+      "key": "bc.fppr.2023-06-26_2023-07-14",
+      "sourceId": "bc.fppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/14_2004_pit_2023_06_26",
+      "consolidation": {
+        "collection": "pit-2023-06-26",
+        "date": "2023-06-26",
+        "title": "Point in time 2023-06-26 to 2023-07-14"
+      },
+      "inForce": {
+        "from": "2023-06-26",
+        "through": "2023-07-14"
+      }
+    },
+    {
+      "key": "bc.fppr.2023-07-15_2024-03-10",
+      "sourceId": "bc.fppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo109/loo109/14_2004",
+      "consolidation": {
+        "collection": "loo109",
+        "title": "December 31, 2023",
+        "date": "2023-12-31"
+      },
+      "inForce": {
+        "from": "2023-07-15",
+        "through": "2024-03-10"
+      }
+    },
+    {
+      "key": "bc.fppr.2024-04-01_2024-07-14",
+      "sourceId": "bc.fppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/14_2004_pit_2024_04_01",
+      "consolidation": {
+        "collection": "pit-2024-04-01",
+        "date": "2024-04-01",
+        "title": "Point in time 2024-04-01 to 2024-07-14"
+      },
+      "inForce": {
+        "from": "2024-04-01",
+        "through": "2024-07-14"
+      }
+    },
+    {
+      "key": "bc.fppr.2024-07-15_2025-10-26",
+      "sourceId": "bc.fppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo110/loo110/14_2004",
+      "consolidation": {
+        "collection": "loo110",
+        "title": "December 31, 2024",
+        "date": "2024-12-31"
+      },
+      "inForce": {
+        "from": "2024-07-15",
+        "through": "2025-10-26"
+      }
+    },
+    {
       "key": "bc.frpa.2016-02-29_2017-11-01",
       "sourceId": "bc.frpa",
       "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol30/consol30/00_02069_01",
@@ -197,6 +281,34 @@
       }
     },
     {
+      "key": "bc.frpa.2023-09-01_2023-11-29",
+      "sourceId": "bc.frpa",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol41/consol41/00_02069_01",
+      "consolidation": {
+        "collection": "consol41",
+        "title": "Consolidation 41 - September 13, 2023",
+        "date": "2023-09-13"
+      },
+      "inForce": {
+        "from": "2023-09-01",
+        "through": "2023-11-29"
+      }
+    },
+    {
+      "key": "bc.frpa.2024-07-15_2025-12-31",
+      "sourceId": "bc.frpa",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol43/consol43/00_02069_01",
+      "consolidation": {
+        "collection": "consol43",
+        "title": "Consolidation 43 - October 15, 2024",
+        "date": "2024-10-15"
+      },
+      "inForce": {
+        "from": "2024-07-15",
+        "through": "2025-12-31"
+      }
+    },
+    {
       "key": "bc.gar.2023-12-11_2025-12-31",
       "sourceId": "bc.gar",
       "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo111/loo111/582_2004",
@@ -208,6 +320,20 @@
       "inForce": {
         "from": "2023-12-11",
         "through": "2025-12-31"
+      }
+    },
+    {
+      "key": "bc.land-act.2014-05-30_2014-12-10",
+      "sourceId": "bc.land-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol26/consol26/00_96245_01",
+      "consolidation": {
+        "collection": "consol26",
+        "title": "Consolidation 26 - May 30, 2014",
+        "date": "2014-05-30"
+      },
+      "inForce": {
+        "from": "2014-05-30",
+        "through": "2014-12-10"
       }
     },
     {

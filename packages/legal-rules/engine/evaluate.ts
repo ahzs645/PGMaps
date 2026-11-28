@@ -51,24 +51,24 @@ function test(expression: Expression, p: Pack, facts: FactSet) {
   const result = groups.includes(true) ? true : groups.includes(null) ? null : false
   return { result, trace }
 }
-/** 1.1.0 added a claimed exception to a raised finding; a 1.0.0 assessment reads the same. */
-export const ENGINE_VERSION = '1.1.0'
-export const READABLE_ENGINE_VERSIONS = ['1.0.0', '1.1.0']
+/** 1.1.1 dates a recorded decision against the assessment; older inputs still import and recalculate. */
+export const ENGINE_VERSION = '1.1.1'
+export const READABLE_ENGINE_VERSIONS = ['1.0.0', '1.1.0', '1.1.1']
 
 /**
  * Where a claimed exception stands. `not_supported`: the answers contradict its own conditions;
  * `unanswered`: its conditions wait on an answer; `pending`: it needs a decision not yet on file;
- * `decided`: that decision is recorded; `relied_on`: an exception that holds by law, with nothing
+ * `decided`: that decision is recorded on or before the assessment date; `relied_on`: an exception that holds by law, with nothing
  * contradicting it. The reviewer's claim and the evidence decide; the finding is never cleared.
  */
 export type ExceptionStanding = 'relied_on' | 'unanswered' | 'not_supported' | 'pending' | 'decided'
 
-function claimedException(r: Rule, p: Pack, facts: FactSet) {
+function claimedException(r: Rule, p: Pack, facts: FactSet, date: string) {
   const claim = facts.claims?.find((c) => c.rule === r.id)
   const exception = claim && r.exceptions?.find((x) => x.id === claim.exception)
   if (!claim || !exception) return undefined
   const condition = exception.when ? test(exception.when, p, facts) : undefined
-  const decided = !!claim.decision?.by.trim() && !!claim.decision?.date
+  const decided = !!claim.decision?.by.trim() && !!claim.decision?.date && claim.decision.date <= date
   const standing: ExceptionStanding =
     condition?.result === false
       ? 'not_supported'
@@ -122,7 +122,7 @@ export function assess(date: string, packs: Pack[], inputs: FactSet[]) {
           scope,
           condition,
         }
-      const exception = claimedException(r, p, facts)
+      const exception = claimedException(r, p, facts, date)
       return {
         ...row,
         status: 'review_required' as const,

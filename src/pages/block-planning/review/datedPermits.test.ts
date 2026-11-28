@@ -1,0 +1,238 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import profile from '../../../../packages/legal-rules/forestry-profile.json'
+import { assess } from '../../../../packages/legal-rules/engine/evaluate'
+import { parsePack, releaseKey, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
+import type { ReviewCase } from '../plan'
+import { changeReviewDate, releasesOn } from './releaseHistory'
+
+const root = new URL('../../../../packages/legal-rules/', import.meta.url)
+const read = (file: string) => JSON.parse(readFileSync(new URL(file, root), 'utf8'))
+const library = readdirSync(new URL('packs/', root))
+  .filter((file) => file.endsWith('.json'))
+  .map((file) => parsePack(read('packs/' + file)))
+const selected = (date: string, id = 'bc.forest-permits') => {
+  const key = releasesOn(date, profile.blockReleases, library).find((entry) => entry.startsWith(id + '@'))
+  return library.find((pack) => releaseKey(pack) === key)!
+}
+const run = (pack: Pack, date: string, answers: Record<string, Scalar>) =>
+  assess(
+    date,
+    [pack],
+    [
+      {
+        format: 'pgmaps-legal-facts/v1',
+        pack: pack.id,
+        version: pack.version,
+        source: 'Historical permit boundary test',
+        facts: Object.entries(answers).map(([id, value]) => ({ id, value })),
+      },
+    ],
+  ).releases[0]
+const rule = (pack: Pack, id: string) => pack.rules.find((entry) => entry.id === id)!
+const tenure = 'A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut'
+
+describe('dated forest permits', () => {
+  it('selects the earlier law on each boundary without silently extending a missing whole-text interval', () => {
+    for (const [date, version] of [
+      ['2014-05-30', '1.4.20140530'],
+      ['2021-03-10', '1.4.20140530'],
+      ['2021-03-11', '1.4.20210311'],
+      ['2023-06-25', '1.4.20210311'],
+      ['2023-06-26', '1.4.20230626'],
+      ['2023-07-14', '1.4.20230626'],
+      ['2023-07-15', '1.4.20230715'],
+      ['2024-03-31', '1.4.20230715'],
+      ['2024-07-15', '1.4.20240715'],
+      ['2025-12-31', '1.4.20240715'],
+      ['2026-11-17', '1.4.0'],
+    ])
+      expect(selected(date).version, date).toBe(version)
+    for (const date of ['2014-05-29', '2024-04-01', '2024-07-14', '2026-01-01', '2026-11-16']) {
+      const pack = selected(date)
+      expect(pack.version, date).toBe('1.4.0')
+      expect(
+        run(pack, date, { tenure, fdu: false }).findings.every((entry) => entry.status === 'outside_source_window'),
+        date,
+      ).toBe(true)
+    }
+  })
+
+  it('asks no FOM, new cutting permit or FOP questions before their provisions commenced', () => {
+    for (const date of ['2016-11-16', '2021-03-11', '2023-07-14', '2023-07-15', '2024-03-31']) {
+      const pack = selected(date)
+      expect(
+        pack.rules.map((entry) => entry.id),
+        date,
+      ).not.toEqual(expect.arrayContaining(['fom', 'fom-review', 'fom-window']))
+      for (const id of ['fom', 'fom-review', 'fom-window', 'permit-refusal', 'fop', 'cutting-permit'])
+        expect(
+          pack.rules.some((entry) => entry.id === id),
+          `${date}: ${id}`,
+        ).toBe(false)
+      for (const id of ['fom-published', 'fom-report', 'fom-review-days', 'fom-years', 'fop-held', 'cutting-permit'])
+        expect(
+          pack.facts.some((entry) => entry.id === id),
+          `${date}: ${id}`,
+        ).toBe(false)
+      // The linked landscape question remains metadata, but it cannot exclude older FSP duties.
+      expect(
+        pack.rules
+          .flatMap((entry) => entry.scope?.flat() ?? [])
+          .some((condition) => condition.fact === 'landscape-area'),
+      ).toBe(false)
+    }
+    const after = selected('2024-07-15')
+    expect(after.rules.map((entry) => entry.id)).toEqual(
+      expect.arrayContaining(['fom', 'fom-review', 'fom-window', 'fop', 'cutting-permit']),
+    )
+    expect(
+      run(after, '2024-07-15', { tenure, 'landscape-area': 'No', 'fom-published': false }).findings.find(
+        (entry) => entry.rule === 'fom',
+      )?.status,
+    ).toBe('review_required')
+  })
+
+  it('uses the former section 21 duty and replacement exception on an older block date', () => {
+    const pack = selected('2017-11-16')
+    expect(rule(pack, 'fsp-results').provision).toBe('21(1)–(3)')
+    expect(rule(pack, 'fsp-results').exceptions?.[0].provision).toBe('21(2), (2.1), (2.2)')
+    const answers = {
+      tenure,
+      fdu: true,
+      'fsp-standing': 'It is in its term',
+      'fsp-landscape': 'Yes, and the design falls short of it',
+    }
+    const finding = run(pack, '2017-11-16', answers).findings.find((entry) => entry.rule === 'fsp-results')
+    expect(finding?.status).toBe('review_required')
+    expect(finding?.provision).toBe('21(1)–(3)')
+    expect(rule(pack, 'fsp-results').actions[0].description).not.toContain('20.23')
+    expect(pack.facts.find((entry) => entry.id === 'fsp-replacement')?.label).not.toContain('forest operations plan')
+    expect(rule(selected('2024-07-15'), 'fsp-results').provision).toBe('20.22(1)–(3), 20.23')
+  })
+
+  it('shows an older FDU failure without applying the later permit-application prohibition', () => {
+    const pack = selected('2020-01-01')
+    const finding = run(pack, '2020-01-01', { tenure, fdu: false }).findings.find((entry) => entry.rule === 'fdu')
+    expect(finding?.status).toBe('review_required')
+    expect(rule(pack, 'fdu').finding).toContain('Before harvesting timber or constructing roads')
+    expect(rule(pack, 'fdu').finding).not.toContain('apply for a cutting')
+  })
+
+  it('keeps the community salvage site-plan exception until repeal and starts special purpose areas on commencement', () => {
+    const before = selected('2023-07-14')
+    const after = selected('2023-07-15')
+    expect(rule(before, 'site-plan').exceptions?.find((entry) => entry.id === 'fppr-33-cutblock')?.label).toContain(
+      'community salvage licence',
+    )
+    expect(rule(after, 'site-plan').exceptions?.find((entry) => entry.id === 'fppr-33-cutblock')?.label).not.toContain(
+      'community salvage licence',
+    )
+    expect(before.rules.some((entry) => entry.id === 'spa-licence')).toBe(false)
+    expect(before.facts.some((entry) => entry.id === 'spa')).toBe(false)
+    const report = run(after, '2023-07-15', { spa: true, 'spa-new-road': true })
+    expect(report.findings.filter((entry) => entry.status === 'review_required').map((entry) => entry.rule)).toEqual(
+      expect.arrayContaining(['spa-licence', 'spa-road']),
+    )
+  })
+
+  it('requires a fresh answer to the former-law FSP question while retaining the independently stated design shortfall', () => {
+    const current = selected(profile.assessmentDate)
+    const review: ReviewCase = {
+      selected: [releaseKey(current)],
+      date: profile.assessmentDate,
+      sets: {
+        [releaseKey(current)]: {
+          format: 'pgmaps-legal-facts/v1',
+          pack: current.id,
+          version: current.version,
+          source: 'Entered review',
+          facts: [
+            { id: 'tenure', value: tenure },
+            { id: 'fdu', value: true },
+            { id: 'fsp-standing', value: 'It is in its term' },
+            { id: 'fsp-landscape', value: 'Yes, and the design falls short of it' },
+            { id: 'fsp-replacement', value: true },
+          ],
+        },
+      },
+    }
+    const moved = changeReviewDate(review, '2017-11-16', profile.blockReleases, library)
+    const historical = selected('2017-11-16')
+    const facts = moved.sets[releaseKey(historical)].facts
+    expect(facts.map((entry) => entry.id)).toEqual(['fdu', 'fsp-landscape'])
+    expect(moved.sets[releaseKey(current)]).toEqual(review.sets[releaseKey(current)])
+  })
+
+  it('keeps the independent 60 ha cutblock finding assessable on an older block date', () => {
+    const date = '2017-11-16'
+    const pack = selected(date, 'bc.fppr')
+    const result = run(pack, date, { applicable: true, holder: true, minor: false, region: 'Omineca', nar: 75 })
+    expect(result.findings.find((entry) => entry.rule === 'limit-60')?.status).toBe('review_required')
+    expect(selected(date).version).toBe('1.4.20140530')
+  })
+
+  it('does not treat an unqualified replacement answer as clearing a plan preserved by section 20.23', () => {
+    const current = selected(profile.assessmentDate)
+    const review: ReviewCase = {
+      selected: [releaseKey(current)],
+      date: profile.assessmentDate,
+      sets: {
+        [releaseKey(current)]: {
+          format: 'pgmaps-legal-facts/v1',
+          pack: current.id,
+          version: current.version,
+          source: 'Entered review',
+          facts: [{ id: 'fsp-replacement', value: true }],
+          claims: [{ rule: 'fsp-results', exception: 'replaced' }],
+        },
+      },
+    }
+    const moved = changeReviewDate(review, '2024-07-15', profile.blockReleases, library)
+    const historical = selected('2024-07-15')
+    expect(moved.sets[releaseKey(historical)].facts).toEqual([])
+    expect(moved.sets[releaseKey(historical)].claims).toBeUndefined()
+    const replacement = rule(historical, 'fsp-results').exceptions?.find((entry) => entry.id === 'replaced')
+    expect(replacement?.provision).toBe('20.22(4), 20.23')
+    expect(replacement?.evidence).toEqual(
+      expect.arrayContaining([
+        'The applicable plan at that date and why §20.23 does not preserve the earlier provision for these activities',
+      ]),
+    )
+    expect(rule(historical, 'fsp-results').actions[0].description).toContain(
+      'A later amendment or replacement alone does not displace',
+    )
+  })
+
+  it('asks the former licence and agreement types and applies their earlier FSP duties', () => {
+    const before = selected('2023-07-14')
+    const after = selected('2023-07-15')
+    const later = selected('2024-07-15')
+    for (const value of ['A community salvage licence', 'A pulpwood agreement']) {
+      expect(before.facts.find((entry) => entry.id === 'tenure')?.choices).toContain(value)
+      expect(
+        run(before, '2023-07-14', { tenure: value, fdu: false }).findings.find((entry) => entry.rule === 'fdu')?.status,
+      ).toBe('review_required')
+    }
+    expect(after.facts.find((entry) => entry.id === 'tenure')?.choices).toContain('A pulpwood agreement')
+    expect(after.facts.find((entry) => entry.id === 'tenure')?.choices).not.toContain('A community salvage licence')
+    expect(later.facts.find((entry) => entry.id === 'tenure')?.choices).not.toContain('A pulpwood agreement')
+    // The historical answer types are not inferred from the current catch-all choice.
+    const current = selected(profile.assessmentDate)
+    const review: ReviewCase = {
+      selected: [releaseKey(current)],
+      date: profile.assessmentDate,
+      sets: {
+        [releaseKey(current)]: {
+          format: 'pgmaps-legal-facts/v1',
+          pack: current.id,
+          version: current.version,
+          source: 'Entered review',
+          facts: [{ id: 'tenure', value: 'Another licence or permit' }],
+        },
+      },
+    }
+    const moved = changeReviewDate(review, '2023-07-14', profile.blockReleases, library)
+    expect(moved.sets[releaseKey(before)].facts).toEqual([])
+  })
+})

@@ -1,0 +1,16 @@
+{
+  "base": "bc-mackenzie-biodiversity.json",
+  "historical": true,
+  "releases": [
+    {
+      "version": "1.2.20101007",
+      "file": "bc-mackenzie-biodiversity-v1.2.20101007.json",
+      "coverage": {
+        "from": "2010-10-07",
+        "through": "2026-11-16"
+      },
+      "texts": {},
+      "description": "Dated release: the signed 2008 order with the 2010 replacement map and Table 2, from the amendment’s effective date of 7 October 2010 (Gazette notice). The 23 September signature does not bring it into force. The original 2008 table is not assessed by this release."
+    }
+  ]
+}

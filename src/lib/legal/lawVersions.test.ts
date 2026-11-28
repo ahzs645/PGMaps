@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parsePack, type Pack } from '../../../packages/legal-rules/src/contract'
 import type { LawSource } from './lawText'
-import { textWindow, type LawHistory } from './lawVersions'
+import { readsPastText, textWindow, type LawHistory } from './lawVersions'
 import { parseProvision } from './provisions'
 import { exceptionKey, quotesFor, type RuleQuotesFile } from './ruleQuotes'
 
@@ -15,6 +15,7 @@ const catalogue = read('catalogue/sources.json').sources as {
   kind: string
   civix?: unknown
   signedOn?: string
+  effectiveOn?: string
 }[]
 const index = read('catalogue/generated/versions/index.json').versions as {
   key: string
@@ -43,11 +44,14 @@ describe('stored past versions', () => {
     )
     expect(files.map((n) => n.replace('.sections.json', '')).sort()).toEqual(index.map((v) => v.key).sort())
     for (const v of index) {
-      const text: LawSource & { version: { xmlSha256: string; inForce: { from: string; through: string } } } = read(
-        `catalogue/generated/versions/${v.key}.sections.json`,
-      )
+      const text: LawSource & {
+        version: { xmlSha256?: string; pdfSha256?: string; inForce: { from: string; through: string } }
+      } = read(`catalogue/generated/versions/${v.key}.sections.json`)
       const row = history(v.sourceId).consolidations.find((r) => r.collection === v.consolidation.collection)
-      expect(row?.xmlSha256, v.key).toBe(text.version.xmlSha256)
+      const checksum = row?.method === 'point-in-time-pdf' ? row.pdfSha256 : row?.xmlSha256
+      expect(checksum, v.key).toMatch(/^[a-f0-9]{64}$/)
+      expect(checksum, v.key).toBe(text.version.pdfSha256 ?? text.version.xmlSha256)
+      expect(text.officialUrl, v.key).toBe(row?.documentUrl)
       expect(Object.fromEntries(text.sections.map((s) => [s.number, fingerprint(s.blocks)]))).toEqual(row?.sections)
       // Named by the dates its whole text was in force.
       const whole = textWindow(history(v.sourceId), v.consolidation.date)
@@ -78,19 +82,20 @@ function citedSections(p: Pack, sourceId: string) {
   return [...out]
 }
 
-const dated = packs.filter((p) => p.sources.some((s) => versionByUrl.has(s.url)))
+const dated = packs.filter((p) => readsPastText(p, new Set(versionByUrl.keys())))
 
 describe('dated releases', () => {
   it('ships some', () => expect(dated.length).toBeGreaterThan(0))
 
-  it('reads every statute and regulation in a past version, and an order only from the day it was made', () => {
+  it('reads every statute and regulation in a past version, and an order only from its effective date', () => {
     const wrong: string[] = []
     for (const p of dated)
       for (const s of p.sources) {
         const entry = byUrl.get(s.url)
         if (entry?.civix) wrong.push(`${p.id}@${p.version} reads ${entry.id} as it stands today`)
-        if (entry?.signedOn && entry.signedOn > p.coverage.from)
-          wrong.push(`${p.id}@${p.version} starts ${p.coverage.from}, before ${entry.id} was made`)
+        const effectiveOn = entry?.effectiveOn ?? entry?.signedOn
+        if (effectiveOn && effectiveOn > p.coverage.from)
+          wrong.push(`${p.id}@${p.version} starts ${p.coverage.from}, before ${entry?.id} took effect`)
       }
     expect(wrong).toEqual([])
   })

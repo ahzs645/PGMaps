@@ -283,7 +283,17 @@ def window(history: dict, at: str, sections: list[str] | None = None) -> dict:
     added by a Part, an enactment brought into force), the change fell between the two consolidations
     and its date is unknown: the window then stops at the last consolidation that prints the same text.
     """
-    rows = [r for r in history["consolidations"] if r.get("sections")]
+    # A whole point-in-time PDF supplies its own printed period. Its extracted blocks have a
+    # different layout from CiviX XML, so never compare their fingerprints as XML neighbours.
+    dated_pdf = next((r for r in history["consolidations"]
+                      if r["date"] == at and r.get("method") == "point-in-time-pdf"), None)
+    if dated_pdf:
+        span = dated_pdf.get("inForce")
+        if not span or not span["from"] <= at <= span["through"]:
+            raise ValueError(f"{history['sourceId']} has no valid printed PDF window dated {at}")
+        return {**span, "basis": {"from": "printed whole PDF period", "through": "printed whole PDF period"},
+                "consolidations": [dated_pdf["collection"]]}
+    rows = [r for r in history["consolidations"] if r.get("sections") and r.get("method") != "point-in-time-pdf"]
     here = next(r for r in rows if r["date"] == at)
     names = sections if sections is not None else sorted(set().union(*(r["sections"] for r in rows)))
     same = lambda r: all(r["sections"].get(n) == here["sections"].get(n) for n in names)

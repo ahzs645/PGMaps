@@ -41,6 +41,21 @@ class VersionsTest(unittest.TestCase):
         w = mod.window(h, "2015-01-01", ["64"])
         self.assertEqual((w["from"], w["through"]), ("2015-01-01", "2016-01-01"))
 
+    def test_pdf_layout_never_becomes_an_xml_amendment_date(self):
+        h = history([("a", "2023-12-31", {"14": "xml"}), ("b", "2024-12-31", {"14": "xml"})], {})
+        h["sourceId"] = "bc.fppr"
+        h["consolidations"].insert(1, {
+            "collection": "pit-2024-04-01", "date": "2024-04-01", "method": "point-in-time-pdf",
+            "inForce": {"from": "2024-04-01", "through": "2024-07-14"}, "sections": {"14": "pdf-layout"},
+        })
+        xml = mod.window(h, "2023-12-31", ["14"])
+        self.assertEqual((xml["from"], xml["through"]), ("2023-12-31", "2024-12-31"))
+        pdf = mod.window(h, "2024-04-01", ["14"])
+        self.assertEqual((pdf["from"], pdf["through"]), ("2024-04-01", "2024-07-14"))
+        del h["consolidations"][1]["inForce"]
+        with self.assertRaisesRegex(ValueError, "printed PDF window"):
+            mod.window(h, "2024-04-01")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { GROUND_CATALOGUE } from '@/lib/legal/groundInstruments'
 import raw from '../../../../packages/legal-rules/packs/bc-land-status.json'
 import { parsePack } from '../../../../packages/legal-rules/src/contract'
 import { parseGroundRead, type GroundContextRead, type GroundInstrumentRead, type GroundRead } from '../ground/record'
@@ -54,10 +55,12 @@ function read({
     footprint: 'sig',
     readOn: '2026-11-27',
     footprintHa: FOOTPRINT_HA,
-    catalogue: '1.6.0',
+    catalogue: GROUND_CATALOGUE.version,
     instruments: [
       instrument('private-land', privateHa, failed.includes('private-land') ? 'failed' : 'read'),
-      ...(withUnsettled ? [instrument(UNSETTLED_PARCELS, unsettledHa)] : []),
+      ...(withUnsettled
+        ? [instrument(UNSETTLED_PARCELS, unsettledHa, failed.includes(UNSETTLED_PARCELS) ? 'failed' : 'read')]
+        : []),
       ...(withFederal
         ? [instrument(FEDERAL_PARCELS, federalHa, failed.includes(FEDERAL_PARCELS) ? 'failed' : 'read')]
         : []),
@@ -69,8 +72,10 @@ function read({
       ? {
           context: [
             context('indian-reserves', reserveHa, failed.includes('indian-reserves') ? 'failed' : 'read'),
-            ...(withParks ? [context('national-parks', parkHa)] : []),
-            context('treaty-lands', treatyHa),
+            ...(withParks
+              ? [context('national-parks', parkHa, failed.includes('national-parks') ? 'failed' : 'read')]
+              : []),
+            context('treaty-lands', treatyHa, failed.includes('treaty-lands') ? 'failed' : 'read'),
           ],
         }
       : {}),
@@ -181,6 +186,134 @@ describe('land status candidates', () => {
     expect(land.value).toBe(LAND.both)
     expect(land.basis).toMatch(/agent of the government owns, so it is private land/)
     expect(landCandidates(read({ privateHa: 0.19 }))!.offers.find((o) => o.fact === 'land')!.basis).not.toMatch(/agent/)
+  })
+
+  it('counts Local Government parcels as private land and names only the owner type beside the offer', () => {
+    for (const [ha, expected] of [
+      [40, LAND.private],
+      [10, LAND.both],
+    ] as const) {
+      const r = read({ privateHa: ha })
+      const parcels = r.instruments.find((i) => i.instrument === 'private-land')!
+      parcels.features = [{ ...parcels.features[0], name: 'Local Government · Subdivision' }]
+      const land = landCandidates(r)!.offers.find((o) => o.fact === 'land')!
+      expect(land.value).toBe(expected)
+      expect(land.basis).toContain('ParcelMap BC owner type: Local Government')
+      expect(land.basis).toContain('private land under the Forest Act')
+    }
+  })
+
+  it('offers no land for First Nations ownership alone, and explains that the title decides', () => {
+    const r = read({ unsettledHa: 40, privateHa: 40 })
+    r.instruments.find((i) => i.instrument === UNSETTLED_PARCELS)!.features[0].name = 'First Nations · Subdivision'
+    const c = landCandidates(r)!
+    expect(c.offers.some((o) => o.fact === 'land')).toBe(false)
+    expect(c.notes.join(' ')).toContain('First Nations ownership')
+    expect(c.notes.join(' ')).toContain('fee-simple land owned by a First Nation')
+    expect(c.notes.join(' ')).toContain('the title decides whether this is private land')
+    // The unknown prevents both Crown and private candidates even where private parcels overlap.
+    r.instruments.find((i) => i.instrument === 'private-land')!.coveredHa = 0
+    expect(offer(r, 'land')).toBeUndefined()
+  })
+
+  it('keeps reserve and treaty answers ahead of First Nations ownership and notes partial coverage', () => {
+    for (const [contextLayer, expected] of [
+      ['indian-reserves', LAND.federal],
+      ['treaty-lands', LAND.treaty],
+    ] as const) {
+      const r = read({ unsettledHa: 40 })
+      r.instruments.find((i) => i.instrument === UNSETTLED_PARCELS)!.features[0].name = 'First Nations · Subdivision'
+      r.context = r.context!.map((c) => (c.layer === contextLayer ? context(contextLayer, 40) : c))
+      expect(offer(r, 'land')).toBe(expected)
+      r.context = r.context.map((c) => (c.layer === contextLayer ? context(contextLayer, 8) : c))
+      expect(offer(r, 'land')).toBeUndefined()
+      expect(landCandidates(r)!.notes.join(' ')).toContain('20% of the block')
+    }
+  })
+
+  it('does not choose between whole federal or reserve coverage and whole treaty coverage', () => {
+    for (const areas of [
+      { federalHa: 40, treatyHa: 40 },
+      { reserveHa: 40, treatyHa: 40 },
+    ]) {
+      const r = read(areas)
+      expect(offer(r, 'land')).toBeUndefined()
+      expect(landCandidates(r)!.notes.join(' ')).toContain('Federal and treaty land are both mapped')
+    }
+    // Two sources identifying the same federal land are supporting evidence, not conflicting regimes.
+    expect(offer(read({ reserveHa: 40, federalHa: 40 }), 'land')).toBe(LAND.federal)
+  })
+
+  it('offers no whole-block land answer where full jurisdiction coverage conflicts with a different partial jurisdiction', () => {
+    for (const areas of [
+      { reserveHa: 40, treatyHa: 8 },
+      { reserveHa: 8, treatyHa: 40 },
+    ]) {
+      const r = read(areas)
+      expect(offer(r, 'land')).toBeUndefined()
+      expect(landCandidates(r)!.notes.join(' ')).toContain('check the treaty, reserve and title records')
+    }
+    // The common sliver screen still distinguishes a boundary touch from a second land regime.
+    expect(offer(read({ reserveHa: 40, treatyHa: 0.0006 }), 'land')).toBe(LAND.federal)
+    expect(offer(read({ reserveHa: 0.0006, treatyHa: 40 }), 'land')).toBe(LAND.treaty)
+  })
+
+  it('requires current owner-type reads and every relevant layer before offering land', () => {
+    for (const catalogue of ['1.6.0', '1.7.0']) {
+      const r = { ...read(), catalogue }
+      expect(offer(r, 'land')).toBeUndefined()
+      expect(landCandidates(r)!.notes.join(' ')).toContain(
+        'read the ground again for Local Government and First Nations parcels',
+      )
+      // The ownership change does not suppress separate licence-area candidates.
+      expect(offer(r, 'licence-area')).toBe(NO_LICENCE_AREA)
+    }
+    for (const failed of [
+      'private-land',
+      UNSETTLED_PARCELS,
+      FEDERAL_PARCELS,
+      'indian-reserves',
+      'national-parks',
+      'treaty-lands',
+    ]) {
+      const r = read({ unsettledHa: 40, failed: [failed] })
+      r.instruments.find((i) => i.instrument === UNSETTLED_PARCELS)!.features[0].name = 'First Nations · Subdivision'
+      expect(offer(r, 'land')).toBeUndefined()
+      expect(landCandidates(r)!.notes.join(' ')).toContain('Not read:')
+    }
+  })
+
+  it('leaves tiny First Nations and Local Government overlaps as boundary notes', () => {
+    for (const [id, ownerType, args] of [
+      [UNSETTLED_PARCELS, 'First Nations', { unsettledHa: 0.0006 }],
+      ['private-land', 'Local Government', { privateHa: 0.0006 }],
+    ] as const) {
+      const r = read(args)
+      r.instruments.find((i) => i.instrument === id)!.features[0].name = `${ownerType} · Subdivision`
+      expect(offer(r, 'land')).toBe(LAND.crown)
+      expect(landCandidates(r)!.notes.join(' ')).toContain('only 6 m²')
+      // At the shared 100 m² threshold the parcel is no longer just a boundary touch.
+      const threshold = read(id === UNSETTLED_PARCELS ? { unsettledHa: 0.01 } : { privateHa: 0.01 })
+      threshold.instruments.find((i) => i.instrument === id)!.features[0].name = `${ownerType} · Subdivision`
+      expect(offer(threshold, 'land')).toBe(id === UNSETTLED_PARCELS ? undefined : LAND.both)
+    }
+  })
+
+  it('offers no land from truncated ownership or jurisdiction reads, even if the kept records are empty', () => {
+    for (const id of [
+      'private-land',
+      UNSETTLED_PARCELS,
+      FEDERAL_PARCELS,
+      'indian-reserves',
+      'national-parks',
+      'treaty-lands',
+    ]) {
+      const r = read()
+      const layer = r.instruments.find((i) => i.instrument === id) ?? r.context!.find((c) => c.layer === id)!
+      layer.status = 'truncated'
+      expect(offer(r, 'land')).toBeUndefined()
+      expect(landCandidates(r)!.notes.join(' ')).toContain('No land is offered until those records are read in full')
+    }
   })
 
   it('offers federal land from Federal parcels or a national park covering the block, as from a reserve', () => {

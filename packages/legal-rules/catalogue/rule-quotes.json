@@ -4138,6 +4138,399 @@
           "quote": "S1-A or S1-B stream ; >20 | S2 stream ; >20 | S3 stream ; >20 | S4 stream ; >10 | S5 stream ; >10"
         }
       ]
+    },
+    "bc.forest-permits@1.4.20140530": {
+      "fdu": [
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "Before the holder of a licence or an agreement harvests timber or constructs a road on land to which the licence or agreement applies, the holder, subject to section 4, must"
+        }
+      ],
+      "fdu#earlier-permit": [
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "Despite subsection (1), the holder of a licence or an agreement referred to in that subsection may harvest timber or construct roads on an area that is subject to a cutting permit or road permit issued before"
+        }
+      ],
+      "fdu#section-4-purpose": [
+        {
+          "source": "bc.frpa",
+          "provision": "4",
+          "quote": "A person is not required to prepare a forest stewardship plan under section 3 (1) or (2) for timber to be harvested or roads to be constructed if the timber harvesting or the road construction"
+        }
+      ],
+      "fsp-results": [
+        {
+          "source": "bc.frpa",
+          "provision": "21",
+          "quote": "The holder of a forest stewardship plan or a woodlot licence plan must ensure that the intended results specified in the plan are achieved and the strategies described in the plan are carried out."
+        }
+      ],
+      "fsp-results#replaced": [
+        {
+          "source": "bc.frpa",
+          "provision": "21",
+          "quote": "there is no provision in another plan applicable to that holder for the same area to which the expired plan applied, that is identified as being a replacement for the result, strategy or other provision."
+        }
+      ],
+      "site-plan#fppr-33-cutblock": [
+        {
+          "source": "bc.fppr",
+          "provision": "33",
+          "quote": "the prescribed circumstances, in which the holder of a forest stewardship plan need not prepare a site plan in accordance with section 10 (1) (a) of the Act, are"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "33",
+          "quote": "the holder is the holder of a community salvage licence."
+        }
+      ]
+    },
+    "bc.forest-permits@1.4.20210311": {
+      "fdu": [
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "Before the holder of a licence or an agreement harvests timber or constructs a road on land to which the licence or agreement applies, the holder, subject to section 4, must"
+        }
+      ],
+      "fdu#earlier-permit": [
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "Despite subsection (1), the holder of a licence or an agreement referred to in that subsection may harvest timber or construct roads on an area that is subject to a cutting permit or road permit issued before"
+        }
+      ],
+      "fdu#section-4-purpose": [
+        {
+          "source": "bc.frpa",
+          "provision": "4",
+          "quote": "A person is not required to prepare a forest stewardship plan under section 3 (1) or (2) for timber to be harvested or roads to be constructed if the timber harvesting or the road construction"
+        }
+      ],
+      "fsp-results": [
+        {
+          "source": "bc.frpa",
+          "provision": "21",
+          "quote": "The holder of a forest stewardship plan or a woodlot licence plan must ensure that the intended results specified in the plan are achieved and the strategies described in the plan are carried out."
+        }
+      ],
+      "fsp-results#replaced": [
+        {
+          "source": "bc.frpa",
+          "provision": "21",
+          "quote": "there is no provision in another plan applicable to that holder for the same area to which the expired plan applied, that is identified as being a replacement for the result, strategy or other provision."
+        }
+      ],
+      "site-plan#fppr-33-cutblock": [
+        {
+          "source": "bc.fppr",
+          "provision": "33",
+          "quote": "the prescribed circumstances, in which the holder of a forest stewardship plan need not prepare a site plan in accordance with section 10 (1) (a) of the Act, are"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "33",
+          "quote": "the holder is the holder of a community salvage licence."
+        }
+      ]
+    },
+    "bc.forest-permits@1.4.20230626": {
+      "fdu": [
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "Before the holder of a licence or an agreement harvests timber or constructs a road on land to which the licence or agreement applies, the holder, subject to section 4, must"
+        }
+      ],
+      "fdu#earlier-permit": [
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "Despite subsection (1), the holder of a licence or an agreement referred to in that subsection may harvest timber or construct roads on an area that is subject to a cutting permit or road permit issued before"
+        }
+      ],
+      "fdu#section-4-purpose": [
+        {
+          "source": "bc.frpa",
+          "provision": "4",
+          "quote": "A person is not required to prepare a forest stewardship plan under section 3 (1) or (2) for timber to be harvested or roads to be constructed if the timber harvesting or the road construction"
+        }
+      ],
+      "fsp-results": [
+        {
+          "source": "bc.frpa",
+          "provision": "21",
+          "quote": "The holder of a forest stewardship plan or a woodlot licence plan must ensure that the intended results specified in the plan are achieved and the strategies described in the plan are carried out."
+        }
+      ],
+      "fsp-results#replaced": [
+        {
+          "source": "bc.frpa",
+          "provision": "21",
+          "quote": "there is no provision in another plan applicable to that holder for the same area to which the expired plan applied, that is identified as being a replacement for the result, strategy or other provision."
+        }
+      ],
+      "site-plan#fppr-33-cutblock": [
+        {
+          "source": "bc.fppr",
+          "provision": "33",
+          "quote": "the prescribed circumstances, in which the holder of a forest stewardship plan need not prepare a site plan in accordance with section 10 (1) (a) of the Act, are"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "33",
+          "quote": "the holder is the holder of a community salvage licence."
+        }
+      ]
+    },
+    "bc.forest-permits@1.4.20230715": {
+      "fdu": [
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "Before the holder of a licence or an agreement harvests timber or constructs a road on land to which the licence or agreement applies, the holder, subject to section 4, must"
+        }
+      ],
+      "fdu#earlier-permit": [
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "Despite subsection (1), the holder of a licence or an agreement referred to in that subsection may harvest timber or construct roads on an area that is subject to a cutting permit or road permit issued before"
+        }
+      ],
+      "fdu#section-4-purpose": [
+        {
+          "source": "bc.frpa",
+          "provision": "4",
+          "quote": "A person is not required to prepare a forest stewardship plan under section 3 (1) or (2) for timber to be harvested or roads to be constructed if the timber harvesting or the road construction"
+        }
+      ],
+      "fsp-results": [
+        {
+          "source": "bc.frpa",
+          "provision": "21",
+          "quote": "The holder of a forest stewardship plan or a woodlot licence plan must ensure that the intended results specified in the plan are achieved and the strategies described in the plan are carried out."
+        }
+      ],
+      "fsp-results#replaced": [
+        {
+          "source": "bc.frpa",
+          "provision": "21",
+          "quote": "there is no provision in another plan applicable to that holder for the same area to which the expired plan applied, that is identified as being a replacement for the result, strategy or other provision."
+        }
+      ]
+    },
+    "bc.forest-permits@1.4.20240715": {
+      "cutting-permit#authorized-without": [
+        {
+          "source": "bc.forest-act",
+          "provision": "52.02",
+          "quote": "Subsections (1) and (2) do not apply to the extent that harvesting without a cutting permit is specifically authorized under this Act or another enactment."
+        }
+      ],
+      "cutting-permit": [
+        {
+          "source": "bc.forest-act",
+          "provision": "52.02",
+          "quote": "The holder of a forest licence or an area-based licence must not harvest the allowable annual cut available except as authorized under a cutting permit issued under this Part."
+        }
+      ],
+      "fdu#earlier-permit": [
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "The holder of an agreement is exempt from subsection (1) (c) and (d) if the holder harvests timber or constructs roads in an area of land that is subject to a cutting permit or road permit issued before"
+        }
+      ],
+      "fdu#section-4-purpose": [
+        {
+          "source": "bc.frpa",
+          "provision": "4",
+          "quote": "If a forest stewardship plan held by the holder of an agreement referred to in section 3 (1) or by the timber sales manager referred to in section 3 (2) does not apply to an area outside the forest development unit to which the plan pertains"
+        }
+      ],
+      "fdu": [
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "If land subject to an agreement is located outside a forest landscape area, the holder of the agreement must not do any of the following unless the holder holds an approved forest stewardship plan that includes a forest development unit that contains the land:"
+        }
+      ],
+      "fdu-identifies": [
+        {
+          "source": "bc.fppr",
+          "provision": "14",
+          "quote": "A person required to prepare a forest stewardship plan must ensure that the plan identifies for the forest development units specified under subsection (1) those things described in subsection (3) that"
+        }
+      ],
+      "fom#section-4-purpose": [
+        {
+          "source": "bc.frpa",
+          "provision": "15.1",
+          "quote": "Subsections (1) to (3) do not apply to an application for a cutting permit or road permit if timber is to be harvested under the cutting permit or roads are to be constructed under the road permit, as applicable, only for the following purposes:"
+        }
+      ],
+      "fom": [
+        {
+          "source": "bc.frpa",
+          "provision": "15.1",
+          "quote": "Subject to subsection (4) of this section and section 15.3, the holder of a forest stewardship plan may apply for a cutting permit or a road permit to construct a road only if the requirements under subsections (2) and (3) have been met."
+        }
+      ],
+      "fom-review#shorter-period": [
+        {
+          "source": "bc.fppr",
+          "provision": "34.2",
+          "quote": "a lesser number of days after that date that the minister may determine if the minister considers that the lesser number of days is necessary in order to respond to risks relating to the environment, forest health or wildfire."
+        }
+      ],
+      "fom-review": [
+        {
+          "source": "bc.fppr",
+          "provision": "34.2",
+          "quote": "30 days after that date, if no lesser number of days is determined under subparagraph (ii)"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "34.2",
+          "quote": "The review period for a forest operations map must not begin until the notice required under subsection (1) in relation to the map has been published both on a publicly accessible website and at least once in a newspaper."
+        }
+      ],
+      "fom-window": [
+        {
+          "source": "bc.fppr",
+          "provision": "34.5",
+          "quote": "For the purposes of section 15.1 (3) (b) of the Act, a holder of a forest stewardship plan who intends to rely on a forest operations map for the purposes of applying for a cutting permit or road permit must apply for the cutting permit or road permit, as applicable"
+        }
+      ],
+      "fop": [
+        {
+          "source": "bc.forest-act",
+          "provision": "52.05",
+          "quote": "the cutting permit area is located in a forest landscape area and either of the following applies: the applicant does not hold a forest operations plan, as required under the Forest and Range Practices Act, that applies to the cutting permit area;"
+        },
+        {
+          "source": "bc.forest-act",
+          "provision": "117",
+          "quote": "the road permit area is located in a forest landscape area and either of the following applies: the applicant does not hold a forest operations plan, as required under the Forest and Range Practices Act, that applies to the road permit area;"
+        }
+      ],
+      "fsp-results#replaced": [
+        {
+          "source": "bc.frpa",
+          "provision": "20.22",
+          "quote": "that other plan includes a provision that is identified as being a replacement for the result, strategy or other provision to which the obligation relates."
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "20.23",
+          "quote": "the plan, as it read on that date, continues to apply in relation to the activities carried out under the permit in the portion despite any subsequent amendment, replacement or expiration of the plan:"
+        }
+      ],
+      "fsp-results": [
+        {
+          "source": "bc.frpa",
+          "provision": "20.22",
+          "quote": "The holder of a forest stewardship plan or woodlot licence plan must do the following: ensure that the intended results specified in the plan are achieved;"
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "20.22",
+          "quote": "carry out the strategies described in the plan;"
+        }
+      ],
+      "permit-refusal#section-4-purpose": [
+        {
+          "source": "bc.frpa",
+          "provision": "4",
+          "quote": "If a forest stewardship plan held by the holder of an agreement referred to in section 3 (1) or by the timber sales manager referred to in section 3 (2) does not apply to an area outside the forest development unit to which the plan pertains"
+        }
+      ],
+      "permit-refusal": [
+        {
+          "source": "bc.forest-act",
+          "provision": "52.05",
+          "quote": "the cutting permit area is located outside a forest landscape area and one or more of the following applies: the applicant does not hold a forest stewardship plan or woodlot licence plan, as required under the Forest and Range Practices Act, in relation to the cutting permit area;"
+        },
+        {
+          "source": "bc.forest-act",
+          "provision": "117",
+          "quote": "the road permit area is located outside a forest landscape area and one or more of the following apply: the applicant does not hold a forest stewardship plan or woodlot licence plan, as required under the Forest and Range Practices Act, in relation to the road permit area;"
+        }
+      ],
+      "site-plan": [
+        {
+          "source": "bc.frpa",
+          "provision": "10",
+          "quote": "Except in prescribed circumstances, the holder of a forest stewardship plan must prepare a site plan in accordance with prescribed requirements for any"
+        }
+      ],
+      "spa-licence#fltc-purpose": [
+        {
+          "source": "bc.forest-act",
+          "provision": "209",
+          "quote": "An authorized official may enter into or issue a licence or permit that grants rights exercisable in a special purpose area if the licence or permit is one of the following:"
+        }
+      ],
+      "spa-licence#special-purposes": [
+        {
+          "source": "bc.forest-act",
+          "provision": "223",
+          "quote": "The following provisions do not apply in relation to an area-based licence if the area-based licence is a licence entered into for special purposes:"
+        }
+      ],
+      "spa-licence": [
+        {
+          "source": "bc.forest-act",
+          "provision": "209",
+          "quote": "Except as authorized under subsection (2), an authorized official must not enter into or issue any of the following licences or permits if the licence or permit would grant rights exercisable in a special purpose area:"
+        }
+      ],
+      "spa-road#earlier-licence": [
+        {
+          "source": "bc.forest-act",
+          "provision": "215",
+          "quote": "the road is necessary to carry out timber harvesting under a forestry licence to cut entered into before the effective date of the designation;"
+        }
+      ],
+      "spa-road#no-interference": [
+        {
+          "source": "bc.forest-act",
+          "provision": "215",
+          "quote": "the road does not significantly interfere with the purpose or purposes of the special purpose area;"
+        }
+      ],
+      "spa-road#purpose-licence": [
+        {
+          "source": "bc.forest-act",
+          "provision": "215",
+          "quote": "the road is necessary to carry out timber harvesting under a forestry licence to cut entered into for a purpose described in section 209 (2) (a) [restriction on entering into or amending certain other licences or permits];"
+        }
+      ],
+      "spa-road": [
+        {
+          "source": "bc.forest-act",
+          "provision": "215",
+          "quote": "After the effective date of the designation of an area as a special purpose area, and except as authorized under subsection (2), an authorized official must not, under a road permit or special use permit, authorize the holder of the permit to construct a road in the special purpose area."
+        }
+      ],
+      "site-plan#fppr-33-cutblock": [
+        {
+          "source": "bc.fppr",
+          "provision": "33",
+          "quote": "the prescribed circumstances, in which the holder of a forest stewardship plan need not prepare a site plan in accordance with section 10 (1) (a) of the Act, are"
+        }
+      ],
+      "site-plan#fppr-33-road": [
+        {
+          "source": "bc.fppr",
+          "provision": "33",
+          "quote": "a prescribed circumstance, in which the holder of a forest stewardship plan need not prepare a site plan in accordance with section 10 (1) (b) of the Act, is that timber harvesting associated with a road referred to in that provision is limited to removal of timber to improve safety for road users by"
+        }
+      ]
     }
   }
 }

@@ -125,6 +125,48 @@ describe('changing the date of a case', () => {
     expect(changeReviewDate(chosen, '2016-11-16', profile.blockReleases, library).selected).toContain('bc.fppr@1.2.0')
   })
 
+  it('does not carry an answer to a question with changed wording or linkage, even with the same answer type', () => {
+    const from = byKey('bc.fppr@1.3.0')
+    for (const field of ['label', 'sameAs'] as const) {
+      const to = structuredClone(byKey('bc.fppr@1.3.20140630'))
+      const question = to.facts.find((f) => f.id === 'applicable')!
+      if (field === 'label') question.label = 'Does the earlier definition make the regulation applicable here?'
+      else question.sameAs = 'bc.land-status:woodlot-holder'
+      const carried = carryAnswers(start, from, to)
+      expect(carried.sets[releaseKey(to)].facts).toEqual([{ id: 'nar', value: 75, evidence: 'Measured' }])
+      expect(carried.sets[releaseKey(from)]).toEqual(start.sets[releaseKey(from)])
+    }
+  })
+
+  it('keeps an explicit historical answer and every current answer through a date round trip', () => {
+    const old = structuredClone(byKey('bc.fppr@1.3.20140630'))
+    old.facts.find((f) => f.id === 'applicable')!.label =
+      'Was this person an agreement holder under the earlier definition?'
+    const oldKey = releaseKey(old)
+    const prior: ReviewCase = {
+      ...start,
+      sets: {
+        ...start.sets,
+        [oldKey]: {
+          format: 'pgmaps-legal-facts/v1',
+          pack: old.id,
+          version: old.version,
+          source: 'Earlier review',
+          facts: [{ id: 'applicable', value: false, evidence: 'Earlier title and licence checked' }],
+        },
+      },
+    }
+    const versions = library.map((p) => (releaseKey(p) === oldKey ? old : p))
+    const moved = changeReviewDate(prior, '2016-11-16', profile.blockReleases, versions)
+    expect(moved.sets[oldKey].facts).toEqual([
+      { id: 'applicable', value: false, evidence: 'Earlier title and licence checked' },
+      { id: 'nar', value: 75, evidence: 'Measured' },
+    ])
+    const back = changeReviewDate(moved, profile.assessmentDate, profile.blockReleases, versions)
+    expect(back.sets['bc.fppr@1.3.0']).toEqual(start.sets['bc.fppr@1.3.0'])
+    expect(back.sets[oldKey]).toEqual(moved.sets[oldKey])
+  })
+
   it('carries no claim to a rule or exception the other release lacks', () => {
     const from = byKey('bc.fppr@1.3.0')
     const to = byKey('bc.fppr@1.3.20140630')
@@ -144,5 +186,37 @@ describe('changing the date of a case', () => {
     expect(carried.map((c) => c.exception)).not.toContain('fop-exemption')
     for (const c of carried)
       expect(to.rules.find((r) => r.id === c.rule)?.exceptions?.some((x) => x.id === c.exception)).toBe(true)
+  })
+
+  it('carries only unchanged exception terms and leaves existing historical claims untouched', () => {
+    const from = byKey('bc.fppr@1.3.0')
+    const to = byKey('bc.fppr@1.3.20140630')
+    const claim = { rule: 'adjacency', exception: 'fsp-result', rationale: 'The approved plan result' }
+    const claimed: ReviewCase = {
+      ...start,
+      sets: { ...start.sets, [releaseKey(from)]: { ...start.sets[releaseKey(from)], claims: [claim] } },
+    }
+    expect(carryAnswers(claimed, from, to).sets[releaseKey(to)].claims).toEqual([claim])
+    for (const field of ['label', 'provision', 'kind', 'decidedBy', 'scope', 'parameter'] as const) {
+      const changed = structuredClone(to)
+      const rule = changed.rules.find((r) => r.id === claim.rule)!
+      const exception = rule.exceptions!.find((e) => e.id === claim.exception)!
+      if (field === 'kind') exception.kind = 'by-law'
+      else if (field === 'scope') rule.scope = [[{ fact: 'applicable', op: 'eq', value: false }]]
+      else if (field === 'parameter') changed.parameters.find((p) => p.id === 'limit-60')!.value = 50
+      else exception[field] = 'Different historical terms'
+      const carried = carryAnswers(claimed, from, changed)
+      expect(carried.sets[releaseKey(changed)].claims, field).toBeUndefined()
+      expect(carried.sets[releaseKey(from)].claims).toEqual([claim])
+      const earlierClaim = { ...claim, rationale: 'Already reviewed against the earlier text' }
+      const withEarlier = {
+        ...claimed,
+        sets: {
+          ...claimed.sets,
+          [releaseKey(changed)]: { ...carried.sets[releaseKey(changed)], claims: [earlierClaim] },
+        },
+      }
+      expect(carryAnswers(withEarlier, from, changed).sets[releaseKey(changed)].claims).toEqual([earlierClaim])
+    }
   })
 })

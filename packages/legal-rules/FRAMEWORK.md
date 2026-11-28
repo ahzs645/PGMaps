@@ -30,7 +30,7 @@ To ship another pack in PGMaps, add its JSON file to `packages/legal-rules/packs
 
 Every fact set identifies the target pack and exact version. Fields are local to that release, so two instruments can both use an identifier such as `applicable` without sharing a decision. Fact imports update the supplied IDs and preserve other case facts for the same release. An explicit `null` replaces earlier evidence with an unknown value. The input source and optional per-fact evidence are recorded. A complete assessment import restores the saved case.
 
-A fact set may also carry `claims`: for one raised rule at most, the exception the reviewer relies on, with a rationale, evidence rows (label, reference, date) and, for a decision, who decided, when and its reference. A claim is the reviewer's record, never a fact. The evaluator leaves the rule raised and reports the exception beside it with its standing: *relied on*, *to answer* (its conditions wait on an answer), *not supported* (the answers contradict them), *pending a decision* or *decided*. Assessments carry `engineVersion` 1.1.0 from this change; 1.0.0 assessments still import.
+A fact set may also carry `claims`: for one raised rule at most, the exception the reviewer relies on, with a rationale, evidence rows (label, reference, date) and, for a decision, who decided, when and its reference. A claim is the reviewer's record, never a fact. The evaluator leaves the rule raised and reports the exception beside it with its standing: *relied on*, *to answer* (its conditions wait on an answer), *not supported* (the answers contradict them), *pending a decision* or *decided*. Engine 1.1.0 introduced claims; 1.1.1 additionally keeps a decision pending until its recorded decision date is on or before the assessment date. Neither standing clears the finding. Assessments from 1.0.0 and 1.1.0 still import and are recalculated from their kept evidence.
 
 The evaluator distinguishes excluded scope, uncovered dates, missing evidence, an untriggered condition and a triggered review. An unknown operand propagates unless another known operand resolves the conjunction or disjunction. An untriggered screen addresses only the cited rule. A reported action describes the next review step and carries no approval authority.
 
@@ -53,6 +53,20 @@ npx vitest run packages/legal-rules/tests/evaluate.test.ts
 ```
 
 The runtime contract is `src/contract.ts`, the pure evaluator is `engine/evaluate.ts`, and the browser registry is `../../src/pages/legal-workbench/registry.ts`. The CLI prints the reproducible assessment to standard output and reports malformed input with a nonzero exit code.
+
+## Replay externally held permit and harvest cases
+
+`backtest-dates.ts` uses the block planner's own release selection, question/claim transfer and evaluator. It does not fetch maps, infer missing dates or invent answers. Keep the input and output outside the repository:
+
+```sh
+node --import tsx scripts/legal-rules/backtest-dates.ts /private/cases.json /private/results.json
+```
+
+The input has `format: "pgmaps-dated-backtest/v1"` and a `cases` array. Each numbered case has `caseNumber`, `dates` (`permit` and/or `harvest`, ISO dates), and `passes`. `passes.record` is required; `passes.reviewer` is optional. Each pass holds `block` and optional `crossings`. A block or crossing is a planner `ReviewCase`: `selected` release keys, its original `date`, and `sets` keyed by release key, containing the original `pgmaps-legal-facts/v1` evidence. Case numbers must be unique. Missing date kinds are listed in the result, never filled in.
+
+The output records the engine version, selected release and its window for every case/date/pass, the baseline date and release being compared, answered fact counts, rule statuses and claimed-exception standings. Finding-status changes and exception-standing changes are reported separately, so a decision moving from decided to pending is visible even while the finding stays raised. It omits the case evidence, free-text source and decision references. CLI failures return a nonzero exit status and a fixed message without printing supplied identifiers, validation paths or private file paths. `outside_source_window` and `absent_in_release` mean different things; neither means a finding was cleared. A manually selected release absent from the profile retains the planner's existing behavior and is not automatically changed. Save the original input alongside the result when reproducing a run.
+
+The original 22-block back-test inputs were kept outside Git and are not supplied by this command. Its synthetic regression verifies replay behavior; it is not a rerun of those harvested blocks.
 
 ## Law text, quotes and coverage
 

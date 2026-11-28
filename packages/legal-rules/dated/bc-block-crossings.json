@@ -1,0 +1,18 @@
+{
+  "base": "bc-block-crossings.json",
+  "historical": true,
+  "releases": [
+    {
+      "version": "1.1.20160907",
+      "file": "bc-block-crossings-v1.1.20160907.json",
+      "coverage": {
+        "from": "2016-09-07",
+        "through": "2026-11-16"
+      },
+      "texts": {
+        "water-sustainability-act": "bc.water-sustainability-act.2016-09-07_2016-09-07"
+      },
+      "description": "Dated release: Water Sustainability Act section 11, unchanged from the whole archived consolidation of 7 September 2016 through the whole text confirmed current to 24 November 2026. This release stops on 16 November before the existing current release. The first date is the earliest stored consolidation, not the Act’s commencement; earlier dates are not assessed."
+    }
+  ]
+}

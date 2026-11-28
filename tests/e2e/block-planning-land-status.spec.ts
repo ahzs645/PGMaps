@@ -29,14 +29,16 @@ const PARCEL = {
   },
 }
 
-async function stubDataBc(page: Page) {
+async function stubDataBc(page: Page, ownerType = 'Private') {
   const asked: string[] = []
   await page.route('https://openmaps.gov.bc.ca/geo/pub/wfs*', async (route: Route) => {
     const body = new URLSearchParams(route.request().postData() ?? new URL(route.request().url()).search)
     const layer = body.get('typeNames') ?? ''
     asked.push(layer)
     const features =
-      layer === 'pub:WHSE_CADASTRE.PMBC_PARCEL_FABRIC_POLY_SVW' && !Number(body.get('startIndex')) ? [PARCEL] : []
+      layer === 'pub:WHSE_CADASTRE.PMBC_PARCEL_FABRIC_POLY_SVW' && !Number(body.get('startIndex'))
+        ? [{ ...PARCEL, properties: { ...PARCEL.properties, OWNER_TYPE: ownerType } }]
+        : []
     await route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({ type: 'FeatureCollection', features }),
@@ -47,12 +49,12 @@ async function stubDataBc(page: Page) {
 
 const question = (review: Locator, start: RegExp) => review.getByRole('combobox', { name: start })
 
-test('land status offers what the ground read maps, answers only on Use, and takes FRPA off private land', async ({
+test('Local Government land is offered as private, answers only on Use, and takes FRPA off private land', async ({
   page,
 }) => {
   test.setTimeout(150_000)
   await page.setViewportSize({ width: 1440, height: 1000 })
-  const asked = await stubDataBc(page)
+  const asked = await stubDataBc(page, 'Local Government')
   await page.goto('/dev/forestry/block-planning?interface=guided')
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review' }).click()
@@ -75,6 +77,7 @@ test('land status offers what the ground read maps, answers only on Use, and tak
   // The offer is a candidate: nothing is answered until Use.
   const landOffer = land.getByTestId('land-offer-land')
   await expect(landOffer).toContainText('Private land')
+  await expect(landOffer).toContainText('ParcelMap BC owner type: Local Government')
   await expect(landOffer).toContainText('PID 000-000-001')
   await expect(question(land, /^What land is the block on\?/)).toHaveText(/Not answered/)
   await landOffer.getByRole('button', { name: 'Use' }).click()
@@ -111,4 +114,28 @@ test('land status offers what the ground read maps, answers only on Use, and tak
   const policy = review.locator('[data-testid="review-kind"][data-kind="policy"]')
   await expect(policy).toContainText('bind nobody on their own and raise no finding')
   await expect(policy.getByTestId('review-beside-findings')).toBeVisible()
+})
+
+test('First Nations ownership without reserve or treaty coverage offers no land and asks for title evidence', async ({
+  page,
+}) => {
+  test.setTimeout(150_000)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await stubDataBc(page, 'First Nations')
+  await page.goto('/dev/forestry/block-planning?interface=guided')
+  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await page.getByRole('tab', { name: 'Review' }).click()
+  const review = page.getByTestId('block-planning-block-review')
+  const land = review.getByRole('region', { name: 'BC land status of a block' })
+  await page.getByRole('button', { name: /^On this ground/ }).click()
+  await page
+    .getByTestId('block-planning-ground')
+    .getByRole('button', { name: 'Read the instruments on this ground' })
+    .click()
+  const landOffer = land.getByTestId('land-offer-land')
+  await expect(landOffer).toContainText('First Nations ownership')
+  await expect(landOffer).toContainText('the title decides whether this is private land')
+  await expect(landOffer).toContainText('no land is offered')
+  await expect(landOffer.getByRole('button', { name: 'Use' })).toHaveCount(0)
+  await expect(question(land, /^What land is the block on\?/)).toHaveText(/Not answered/)
 })

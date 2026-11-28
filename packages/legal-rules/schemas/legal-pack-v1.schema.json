@@ -89,6 +89,19 @@
       ],
       "additionalProperties": false
     },
+    "historical": {
+      "type": "object",
+      "properties": {
+        "baseVersion": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        }
+      },
+      "required": [
+        "baseVersion"
+      ],
+      "additionalProperties": false
+    },
     "sources": {
       "minItems": 1,
       "type": "array",

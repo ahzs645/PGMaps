@@ -86,3 +86,13 @@ Nothing here says a block complied.
 1. Read the whole-version PDFs where no consolidation holds the version (the FPPR from 25 June 2018, the Forest Act from 28 July 2015), keeping the extracted text with the PDF's address and checksum and saying it came from the PDF. That covers cases 2 and 18 on those dates, case 20's issue date, and, once the 2018 PDF shows which table s. 52 printed, part of the FPPR's 2018 gap.
 2. Dated releases for the four packs left alone, once the other branch is merged.
 3. Store the Water Act (in force until 29 February 2016) before covering crossings before then; until it is stored the water crossing pack starts on 7 September 2016.
+
+## Follow-up implementation
+
+The four held-aside packs now have dated specifications and releases; Local Government
+and First Nations parcels are also handled. Source windows, the COFA cutoff, remaining
+coverage gaps and new regression evidence are documented in
+[the follow-up](dated-forestry-followup-2026-11-28.md). The table above records the original
+run and has not been rewritten to imply a new result. Repeating the original 22-case run
+requires its externally held facts and dates; those inputs were not available for this
+follow-up. A checked replay command now accepts them without committing case evidence.

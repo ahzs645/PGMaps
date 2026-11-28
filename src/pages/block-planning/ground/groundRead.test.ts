@@ -463,6 +463,42 @@ describe('reading the instruments on a block', () => {
     expect(both.precedent?.rows.find((r) => r.instrument === 'private-land')).toBeDefined()
   })
 
+  it('reads both additional owner types through the shared parcel query and discards owner names', async () => {
+    const layer = 'pub:WHSE_CADASTRE.PMBC_PARCEL_FABRIC_POLY_SVW'
+    for (const ownerType of ['Local Government', 'First Nations']) {
+      const { read, asked } = await readSample({
+        [layer]: [
+          feature(
+            {
+              PARCEL_FABRIC_POLY_ID: 50,
+              PID_FORMATTED: '000-000-050',
+              PARCEL_CLASS: 'Subdivision',
+              OWNER_TYPE: ownerType,
+              OWNER_NAME: 'An owner name that must not be kept',
+            },
+            WIDE,
+          ),
+        ],
+      })
+      const query = asked.find((q) => q.get('typeNames') === layer)!
+      expect(query.get('CQL_FILTER')).toContain("'Local Government'")
+      expect(query.get('CQL_FILTER')).toContain("'First Nations'")
+      expect(query.get('propertyName')).not.toContain('OWNER_NAME')
+      const target = ownerType === 'Local Government' ? 'private-land' : 'parcel-owner-unsettled'
+      expect(instrument(read, target).features[0].name).toBe(`${ownerType} · Subdivision`)
+      expect(JSON.stringify(read)).not.toContain('An owner name that must not be kept')
+      const candidates = landCandidates(read)!
+      const land = candidates.offers.find((o) => o.fact === 'land')
+      if (ownerType === 'Local Government') {
+        expect(land?.value).toBe(LAND.private)
+        expect(land?.basis).toContain('ParcelMap BC owner type: Local Government')
+      } else {
+        expect(land).toBeUndefined()
+        expect(candidates.notes.join(' ')).toContain('the title decides whether this is private land')
+      }
+    }
+  })
+
   it('says Not read for a layer DataBC did not answer, for every instrument it holds', async () => {
     const { read } = await readSample()
     for (const id of ['uwr-no-harvest', 'uwr-conditional']) {
