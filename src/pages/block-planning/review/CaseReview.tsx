@@ -254,6 +254,18 @@ function FindingRow({
             <span className="font-medium">{ACTION_KIND[a.kind]}:</span> {a.description}
           </p>
         ))}
+      {/* Policy or a letter read beside the finding: never its legal basis, and it binds nobody on its own. */}
+      {rule.context?.map((c, i) => {
+        const source = pack.sources.find((s) => s.id === c.source)!
+        return (
+          <p key={`context-${i}`} className="text-muted-foreground">
+            <span className="font-medium">Beside it, not law:</span> {c.note}{' '}
+            <Suspense fallback={<span>{c.provision}</span>}>
+              <ProvisionLink citation={{ sourceUrl: source.url, sourceTitle: source.title, provision: c.provision }} />
+            </Suspense>
+          </p>
+        )
+      })}
       <ExceptionClaim pack={pack} rule={rule} finding={finding} signals={signals} onChange={onClaim} />
       {stages.map(([heading, stage]) => (
         <div key={heading} className="space-y-1">

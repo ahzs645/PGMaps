@@ -33,7 +33,14 @@
             "type": "string"
           },
           "kind": {
-            "type": "string"
+            "enum": [
+              "statute",
+              "regulation",
+              "regional_order",
+              "provincial_order",
+              "guidance"
+            ],
+            "description": "Acts (statute), regulations, orders (regional_order, provincial_order) and ministry policy and letters (guidance), which bind nobody on their own."
           },
           "url": {
             "type": "string",
@@ -93,6 +100,23 @@
                 }
               }
             }
+          },
+          "form": {
+            "enum": [
+              "letter",
+              "policy",
+              "protocol",
+              "guidebook"
+            ],
+            "description": "For guidance only: what the policy or letter is."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "For guidance only: the office that issued it, never a person."
+          },
+          "binding": {
+            "type": "boolean",
+            "description": "False for guidance: policy and letters bind nobody on their own."
           }
         }
       }

@@ -1281,6 +1281,13 @@
           "quote": "Retain all timber within the Old Growth Management Area, as shown on the attached map titled Schedule A Map."
         }
       ],
+      "cofa": [
+        {
+          "source": "bc.pgtsa.loe.2022",
+          "provision": "PG DM ¶2",
+          "quote": "It is my expectation that the COFAs will be respected as no harvest areas."
+        }
+      ],
       "cofa#variance": [
         {
           "source": "bc.pgtsa.loe.2022",
@@ -1293,11 +1300,11 @@
           "quote": "An alternative area of ecological importance of equal or greater value has been identified."
         }
       ],
-      "cofa": [
+      "cofa-old-forest": [
         {
-          "source": "bc.pgtsa.loe.2022",
-          "provision": "PG DM ¶2",
-          "quote": "It is my expectation that the COFAs will be respected as no harvest areas."
+          "source": "bc.pgtsa.2004",
+          "provision": "A",
+          "quote": "Old Forest Retention Objective Maintain old forest on the Crown Forest Land Base (CFLB) by merged biogeoclimatic"
         }
       ],
       "cofa-summary": [
@@ -1391,6 +1398,93 @@
           "quote": "- Limit timber harvesting within the sensitive area to a maximum of 10% of the commercial forest area"
         }
       ],
+      "nsog-old-retention": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "A.2",
+          "quote": "licensees1 must maintain old forest by"
+        },
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "A.2",
+          "quote": "biogeoclimatic variant2 within each landscape unit according to the age of old forest and"
+        }
+      ],
+      "nsog-old-retention#category-a": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "B",
+          "quote": "This Order does not affect Category A cutblocks approved pursuant to the Forest Practices"
+        }
+      ],
+      "nsog-old-retention#draft-ogmas": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "A.8",
+          "quote": "delegate may specify in writing that these draft old growth management areas meet the"
+        }
+      ],
+      "nsog-old-retention#earlier-plan": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "C",
+          "quote": "This Order does not apply to spatially located old growth management areas or non-"
+        },
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "C",
+          "quote": "spatial old growth objectives established in a higher-level plan prior to the effective date"
+        }
+      ],
+      "nsog-old-retention#islands-trust": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "Order III",
+          "quote": "area’ as per the Islands Trust Act with the exception of Gambier and Anvil Island."
+        }
+      ],
+      "nsog-old-retention#low-emphasis-reduction": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "A.5",
+          "quote": "in Tables 1-4 may be reduced by up to 2/3, to the extent necessary to address impacts on"
+        }
+      ],
+      "nsog-old-retention#pilot-area": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "A.9",
+          "quote": "For the area encompassed by the Fort St John, Riverside and Stillwater pilot project"
+        }
+      ],
+      "nsog-old-retention#recruitment-strategy": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "A.7",
+          "quote": "A recruitment strategy approved by the Minister of Sustainable Resource Management or"
+        }
+      ],
+      "nsog-old-retention#small-community-forest": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "Order III",
+          "quote": "community forest agreement that is less than 600 hectares, or to areas defined as the ‘trust"
+        }
+      ],
+      "nsog-old-retention#woodlot": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "Order III",
+          "quote": "This Order does not apply to land contained within a woodlot licence, an area contained in a"
+        }
+      ],
+      "nsog-old-retention#younger-stands": [
+        {
+          "source": "bc.provincial.non-spatial-old-growth.2004",
+          "provision": "A.6",
+          "quote": "equal or better conservation benefits would result, stands less than the age of old, and"
+        }
+      ],
       "obo-fox-retention": [
         {
           "source": "bc.mackenzie.obo-fox.2002",
@@ -1398,18 +1492,96 @@
           "quote": "Wildlife tree patch retention targets, as determined using Table 3, will be applied to all openings / cutblocks"
         }
       ],
-      "weissener": [
-        {
-          "source": "bc.mackenzie.obo-fox.2002",
-          "provision": "2.A.a",
-          "quote": "not allowing timber harvesting within 200 metres (slope distance) of Weissener Lake indicated in Table 4"
-        }
-      ],
       "ogma-other-order": [
         {
           "source": "bc.land-act",
           "provision": "93.4",
           "quote": "For the purposes of the Forest and Range Practices Act, the minister by order may establish objectives for the use and management of"
+        }
+      ],
+      "rv-kinbasket-cutting": [
+        {
+          "source": "bc.robson-valley.ogma-kinbasket.2005",
+          "provision": "Objective 1.0 cutting",
+          "quote": "Cutting trees within OGMAs, is limited to circumstances where it is absolutely necessary for"
+        }
+      ],
+      "rv-kinbasket-removal": [
+        {
+          "source": "bc.robson-valley.ogma-kinbasket.2005",
+          "provision": "Objective 1.0(b)",
+          "quote": "(b) where more than 10% of an OGMA is proposed for removal and where the OGMA is"
+        },
+        {
+          "source": "bc.robson-valley.ogma-kinbasket.2005",
+          "provision": "Objective 1.0(b)",
+          "quote": "less than 50 hectares in size, or, where more than 5% of an OGMA is proposed for"
+        }
+      ],
+      "rv-kinbasket-road": [
+        {
+          "source": "bc.robson-valley.ogma-kinbasket.2005",
+          "provision": "Objective 1.0 roads",
+          "quote": "Construction of permanent or temporary roads are not to be undertaken in OGMAs unless"
+        }
+      ],
+      "rv-kiwa-canoe-cutting": [
+        {
+          "source": "bc.robson-valley.ogma-kiwa-canoe.2006",
+          "provision": "Objective 1.0 cutting",
+          "quote": "Cutting trees within OGMAs, is limited to circumstances where it is absolutely necessary for"
+        }
+      ],
+      "rv-kiwa-canoe-removal": [
+        {
+          "source": "bc.robson-valley.ogma-kiwa-canoe.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "(b)where more than 10% of an OGMA is proposed for removal where the OGMA is less"
+        },
+        {
+          "source": "bc.robson-valley.ogma-kiwa-canoe.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "than 50 hectares in size, or, where more than 5% of an OGMA is proposed for removal"
+        }
+      ],
+      "rv-kiwa-canoe-road": [
+        {
+          "source": "bc.robson-valley.ogma-kiwa-canoe.2006",
+          "provision": "Objective 1.0 roads",
+          "quote": "Construction of permanent or temporary roads are not to be undertaken in OGMAs unless"
+        }
+      ],
+      "rv-north-cutting": [
+        {
+          "source": "bc.robson-valley.ogma-north.2006",
+          "provision": "Objective 1.0 cutting",
+          "quote": "Cutting trees within OGMAs, is limited to circumstances where it is absolutely necessary for"
+        }
+      ],
+      "rv-north-removal": [
+        {
+          "source": "bc.robson-valley.ogma-north.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "(b)where more than 10% of an OGMA is proposed for removal where the OGMA is less"
+        },
+        {
+          "source": "bc.robson-valley.ogma-north.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "than 50 hectares in size, or, where more than 5% of an OGMA is proposed for removal"
+        }
+      ],
+      "rv-north-road": [
+        {
+          "source": "bc.robson-valley.ogma-north.2006",
+          "provision": "Objective 1.0 roads",
+          "quote": "Construction of permanent or temporary roads are not to be undertaken in OGMAs unless"
+        }
+      ],
+      "weissener": [
+        {
+          "source": "bc.mackenzie.obo-fox.2002",
+          "provision": "2.A.a",
+          "quote": "not allowing timber harvesting within 200 metres (slope distance) of Weissener Lake indicated in Table 4"
         }
       ]
     },

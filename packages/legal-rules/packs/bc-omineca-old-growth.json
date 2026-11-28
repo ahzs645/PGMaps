@@ -1,12 +1,12 @@
 {
   "format": "pgmaps-legal-pack/v1",
   "id": "bc.omineca.old-growth",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "title": "Omineca old growth and sensitive area orders",
-  "description": "Block screens for the legal old growth management areas and sensitive areas set by Omineca land use orders (Dome and Slim, Humbug, the 2010 Mackenzie spatial order, the Ancient Forest Trail, and any other order, whose own text this release does not hold), the Mugaha Marsh sensitive area, the Obo River and Fox landscape units, and the Prince George candidate old forest areas the district managers expect to be left unharvested.",
+  "description": "Block screens for the legal old growth management areas and sensitive areas set by Omineca land use orders (Dome and Slim, Humbug, the 2010 Mackenzie spatial order, the Ancient Forest Trail, the three Robson Valley landscape unit orders of 2005 and 2006, and any other order, whose own text this release does not hold), the 2004 provincial non-spatial old growth order where no later order sets old forest objectives, the Mugaha Marsh sensitive area, the Obo River and Fox landscape units, and the Prince George candidate old forest areas, read against the 2004 Prince George TSA order with the district managers’ letter beside them.",
   "coverage": {
     "from": "2026-11-17",
-    "through": "2026-11-27"
+    "through": "2026-11-28"
   },
   "facts": [
     {
@@ -19,6 +19,9 @@
         "Humbug landscape unit (2003 order)",
         "Mackenzie spatial order (2010)",
         "Ancient Forest Trail (2009 order)",
+        "Robson Valley: East or West Kinbasket, Hugh Allan, Foster or Dawson (2005 order)",
+        "Robson Valley: Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench or Goat (2006 order)",
+        "Robson Valley: Kiwa-Tete or Canoe (2006 order)",
         "Another order"
       ]
     },
@@ -60,18 +63,16 @@
       "min": 0
     },
     {
+      "id": "ogma-removal-percent",
+      "label": "Share of the OGMA’s area this proposal would remove",
+      "type": "number",
+      "unit": "%",
+      "min": 0,
+      "max": 100
+    },
+    {
       "id": "cofa",
       "label": "Does the block or its road overlap a candidate old forest area (COFA) in the Prince George TSA?",
-      "type": "boolean"
-    },
-    {
-      "id": "cofa-replacement",
-      "label": "Has an alternative area of equal or greater ecological value been identified to replace the incursion?",
-      "type": "boolean"
-    },
-    {
-      "id": "cofa-summary",
-      "label": "Was the incursion in the licensee’s (or BC Timber Sales’) annual summary of requested variances, before the permit application?",
       "type": "boolean"
     },
     {
@@ -100,6 +101,37 @@
     {
       "id": "weissener",
       "label": "Does the block reach within 250 m (slope distance) of Weissener Lake?",
+      "type": "boolean"
+    },
+    {
+      "id": "nsog-listed",
+      "label": "Is the block in a landscape unit the 2004 provincial non-spatial old growth order lists (its Appendix 1, Table 1)?",
+      "type": "boolean"
+    },
+    {
+      "id": "nsog-later-order",
+      "label": "Does a later order set old forest objectives for the block’s part of that landscape unit (in the Omineca, the Prince George TSA order, the Mackenzie order or a Robson Valley landscape unit order)?",
+      "type": "boolean"
+    },
+    {
+      "id": "nsog-emphasis",
+      "label": "The landscape unit’s biodiversity emphasis in the order’s Appendix 1, Table 1",
+      "type": "choice",
+      "choices": [
+        "Low",
+        "Intermediate",
+        "High",
+        "Multiple"
+      ]
+    },
+    {
+      "id": "nsog-cuts-old",
+      "label": "Does the block harvest old forest: stands older than the order’s age of old for the variant’s natural disturbance type (Tables 1–4, Appendix 3)?",
+      "type": "boolean"
+    },
+    {
+      "id": "nsog-at-or-below",
+      "label": "With the block harvested, would old forest in the block’s biogeoclimatic variant across the landscape unit be at or below the percentage Tables 1–4 give for the unit’s emphasis (the order requires more than it)?",
       "type": "boolean"
     }
   ],
@@ -172,6 +204,42 @@
       "title": "District managers' letter of expectations, Prince George TSA order, 2022",
       "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-biodiversity-order/district_managers_loe_for_impementation_of_the_pg_tsa_order.pdf",
       "asOf": "2026-11-27"
+    },
+    {
+      "id": "rv-kinbasket",
+      "title": "East Kinbasket, West Kinbasket, Hugh Allan, Foster and Dawson landscape unit order, 2005",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley-srmp/legal_order_to_establish_eastwest_kinbasket_hugh_allan_foster_and_dawson_landscape_unit_objectives.pdf",
+      "asOf": "2026-11-28"
+    },
+    {
+      "id": "rv-north",
+      "title": "Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench and Goat landscape unit order, 2006",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley-srmp/order_to_establish_the_crescent_spur_lower_morkillcushing_forgetmenot_upper_morkill_north_trench_and_goat_landscape_unit_objectives.pdf",
+      "asOf": "2026-11-28"
+    },
+    {
+      "id": "rv-kiwa-canoe",
+      "title": "Kiwa-Tete and Canoe landscape unit order, 2006",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley-srmp/legal_order_to_establish_kiwa-tete__canoe_landscape_unit_objectives.pdf",
+      "asOf": "2026-11-28"
+    },
+    {
+      "id": "provincial-old-growth",
+      "title": "Provincial non-spatial old growth order, 2004",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/biodiv-hab-mngt/bc_non-spatial_old_growth_fpc_30jun2004.pdf",
+      "asOf": "2026-11-28"
+    },
+    {
+      "id": "instrument",
+      "title": "Prince George TSA biodiversity order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-biodiversity-order/princegeorge_tsa_fpc_20oct2004.pdf",
+      "asOf": "2004-10-20"
+    },
+    {
+      "id": "og-protocol",
+      "title": "Interim Assessment Protocol for Old Growth Forest in BC, v1.1, 2017 (policy, not law)",
+      "url": "https://www2.gov.bc.ca/assets/gov/environment/natural-resource-stewardship/cumulative-effects/interim_old_growth_protocol_v11_jan2018_final.pdf",
+      "asOf": "2026-11-28"
     },
     {
       "id": "land-act",
@@ -478,6 +546,13 @@
           "kind": "review",
           "description": "Reduce the disturbance in the OGMA, or move the block or road out of it."
         }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.4",
+          "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+        }
       ]
     },
     {
@@ -543,6 +618,480 @@
       ]
     },
     {
+      "id": "rv-kinbasket-cutting",
+      "title": "Cutting in a Robson Valley OGMA without a forest health need",
+      "source": "rv-kinbasket",
+      "provision": "Objective 1.0 cutting",
+      "scope": [
+        [
+          {
+            "fact": "ogma-order",
+            "op": "eq",
+            "value": "Robson Valley: East or West Kinbasket, Hugh Allan, Foster or Dawson (2005 order)"
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "ogma-forest-health",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      ],
+      "finding": "The order maintains the mapped OGMAs and limits cutting trees in them to what is absolutely necessary for insect or disease infestation control because of a forest health threat to adjacent areas. The answers give no such need.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Map the overlap against the order’s landscape unit map and the legal OGMA layer, and move the boundary out of the OGMA."
+        }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.4",
+          "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+        }
+      ]
+    },
+    {
+      "id": "rv-kinbasket-removal",
+      "title": "Removal over the order’s share of a Robson Valley OGMA",
+      "source": "rv-kinbasket",
+      "provision": "Objective 1.0(b)",
+      "scope": [
+        [
+          {
+            "fact": "ogma-order",
+            "op": "eq",
+            "value": "Robson Valley: East or West Kinbasket, Hugh Allan, Foster or Dawson (2005 order)"
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "ogma-forest-health",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "ogma-area",
+            "op": "lt",
+            "value": {
+              "parameter": "small-ogma"
+            }
+          },
+          {
+            "fact": "ogma-removal-percent",
+            "op": "gt",
+            "value": {
+              "parameter": "small-ogma-share"
+            }
+          }
+        ],
+        [
+          {
+            "fact": "ogma-forest-health",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "ogma-area",
+            "op": "gt",
+            "value": {
+              "parameter": "small-ogma"
+            }
+          },
+          {
+            "fact": "ogma-removal-percent",
+            "op": "gt",
+            "value": {
+              "parameter": "large-ogma-share"
+            }
+          }
+        ]
+      ],
+      "finding": "Forest health cutting proposes to remove more than 10% of an OGMA under 50 ha, or more than 5% of one over 50 ha. The order then requires written notification to the Ministry of Sustainable Resource Management’s Planning Manager, and an evaluation by a qualified professional of whether the OGMA can still meet old growth objectives; if it cannot, a suitable replacement OGMA is established. Small sanitation intrusions below those shares need no notification (Objective 1.0(a)).",
+      "actions": [
+        {
+          "kind": "submit",
+          "description": "Send the written notification to the office that now holds the role the order names, with the OGMA, its gross area and the share to be removed."
+        },
+        {
+          "kind": "review",
+          "description": "Have a qualified professional evaluate whether the OGMA still meets old growth objectives, and record the replacement OGMA if it does not."
+        }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.4",
+          "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+        }
+      ]
+    },
+    {
+      "id": "rv-kinbasket-road",
+      "title": "Road in a Robson Valley OGMA",
+      "source": "rv-kinbasket",
+      "provision": "Objective 1.0 roads",
+      "scope": [
+        [
+          {
+            "fact": "ogma-order",
+            "op": "eq",
+            "value": "Robson Valley: East or West Kinbasket, Hugh Allan, Foster or Dawson (2005 order)"
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "ogma-road",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "ogma-road-alternative",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "finding": "Permanent or temporary roads are not built in these OGMAs unless there is no other practicable option, and a road built in one is deactivated, rehabilitated and planted as soon as possible. The answers say another option exists.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Record the road options considered and why the route through the OGMA is needed, or reroute it."
+        }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.4",
+          "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+        }
+      ]
+    },
+    {
+      "id": "rv-north-cutting",
+      "title": "Cutting in a Robson Valley OGMA without a forest health need",
+      "source": "rv-north",
+      "provision": "Objective 1.0 cutting",
+      "scope": [
+        [
+          {
+            "fact": "ogma-order",
+            "op": "eq",
+            "value": "Robson Valley: Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench or Goat (2006 order)"
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "ogma-forest-health",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      ],
+      "finding": "The order maintains the mapped OGMAs and limits cutting trees in them to what is absolutely necessary for insect or disease infestation control because of a forest health threat to adjacent areas. The answers give no such need.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Map the overlap against the order’s landscape unit map and the legal OGMA layer, and move the boundary out of the OGMA."
+        }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.4",
+          "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+        }
+      ]
+    },
+    {
+      "id": "rv-north-removal",
+      "title": "Removal over the order’s share of a Robson Valley OGMA",
+      "source": "rv-north",
+      "provision": "Objective 1.0(b)",
+      "scope": [
+        [
+          {
+            "fact": "ogma-order",
+            "op": "eq",
+            "value": "Robson Valley: Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench or Goat (2006 order)"
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "ogma-forest-health",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "ogma-area",
+            "op": "lt",
+            "value": {
+              "parameter": "small-ogma"
+            }
+          },
+          {
+            "fact": "ogma-removal-percent",
+            "op": "gt",
+            "value": {
+              "parameter": "small-ogma-share"
+            }
+          }
+        ],
+        [
+          {
+            "fact": "ogma-forest-health",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "ogma-area",
+            "op": "gt",
+            "value": {
+              "parameter": "small-ogma"
+            }
+          },
+          {
+            "fact": "ogma-removal-percent",
+            "op": "gt",
+            "value": {
+              "parameter": "large-ogma-share"
+            }
+          }
+        ]
+      ],
+      "finding": "Forest health cutting proposes to remove more than 10% of an OGMA under 50 ha, or more than 5% of one over 50 ha. The order then requires written notification to the Integrated Land Management Bureau’s Northern Region Manager, Client Services, and an evaluation by a qualified professional of whether the OGMA can still meet old growth objectives; if it cannot, a suitable replacement OGMA is established. Small sanitation intrusions below those shares need no notification (Objective 1.0(a)).",
+      "actions": [
+        {
+          "kind": "submit",
+          "description": "Send the written notification to the office that now holds the role the order names, with the OGMA, its gross area and the share to be removed."
+        },
+        {
+          "kind": "review",
+          "description": "Have a qualified professional evaluate whether the OGMA still meets old growth objectives, and record the replacement OGMA if it does not."
+        }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.4",
+          "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+        }
+      ]
+    },
+    {
+      "id": "rv-north-road",
+      "title": "Road in a Robson Valley OGMA",
+      "source": "rv-north",
+      "provision": "Objective 1.0 roads",
+      "scope": [
+        [
+          {
+            "fact": "ogma-order",
+            "op": "eq",
+            "value": "Robson Valley: Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench or Goat (2006 order)"
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "ogma-road",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "ogma-road-alternative",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "finding": "Permanent or temporary roads are not built in these OGMAs unless there is no other practicable option, and a road built in one is deactivated, rehabilitated and planted as soon as possible. The answers say another option exists.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Record the road options considered and why the route through the OGMA is needed, or reroute it."
+        }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.4",
+          "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+        }
+      ]
+    },
+    {
+      "id": "rv-kiwa-canoe-cutting",
+      "title": "Cutting in a Robson Valley OGMA without a forest health need",
+      "source": "rv-kiwa-canoe",
+      "provision": "Objective 1.0 cutting",
+      "scope": [
+        [
+          {
+            "fact": "ogma-order",
+            "op": "eq",
+            "value": "Robson Valley: Kiwa-Tete or Canoe (2006 order)"
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "ogma-forest-health",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      ],
+      "finding": "The order maintains the mapped OGMAs and limits cutting trees in them to what is absolutely necessary for insect or disease infestation control because of a forest health threat to adjacent areas. The answers give no such need.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Map the overlap against the order’s landscape unit map and the legal OGMA layer, and move the boundary out of the OGMA."
+        }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.4",
+          "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+        }
+      ]
+    },
+    {
+      "id": "rv-kiwa-canoe-removal",
+      "title": "Removal over the order’s share of a Robson Valley OGMA",
+      "source": "rv-kiwa-canoe",
+      "provision": "Objective 1.0(b)",
+      "scope": [
+        [
+          {
+            "fact": "ogma-order",
+            "op": "eq",
+            "value": "Robson Valley: Kiwa-Tete or Canoe (2006 order)"
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "ogma-forest-health",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "ogma-area",
+            "op": "lt",
+            "value": {
+              "parameter": "small-ogma"
+            }
+          },
+          {
+            "fact": "ogma-removal-percent",
+            "op": "gt",
+            "value": {
+              "parameter": "small-ogma-share"
+            }
+          }
+        ],
+        [
+          {
+            "fact": "ogma-forest-health",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "ogma-area",
+            "op": "gt",
+            "value": {
+              "parameter": "small-ogma"
+            }
+          },
+          {
+            "fact": "ogma-removal-percent",
+            "op": "gt",
+            "value": {
+              "parameter": "large-ogma-share"
+            }
+          }
+        ]
+      ],
+      "finding": "Forest health cutting proposes to remove more than 10% of an OGMA under 50 ha, or more than 5% of one over 50 ha. The order then requires written notification to the Integrated Land Management Bureau’s Northern Region Client Services Manager, and an evaluation by a qualified professional of whether the OGMA can still meet old growth objectives; if it cannot, a suitable replacement OGMA is established. Small sanitation intrusions below those shares need no notification (Objective 1.0(a)).",
+      "actions": [
+        {
+          "kind": "submit",
+          "description": "Send the written notification to the office that now holds the role the order names, with the OGMA, its gross area and the share to be removed."
+        },
+        {
+          "kind": "review",
+          "description": "Have a qualified professional evaluate whether the OGMA still meets old growth objectives, and record the replacement OGMA if it does not."
+        }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.4",
+          "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+        }
+      ]
+    },
+    {
+      "id": "rv-kiwa-canoe-road",
+      "title": "Road in a Robson Valley OGMA",
+      "source": "rv-kiwa-canoe",
+      "provision": "Objective 1.0 roads",
+      "scope": [
+        [
+          {
+            "fact": "ogma-order",
+            "op": "eq",
+            "value": "Robson Valley: Kiwa-Tete or Canoe (2006 order)"
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "ogma-road",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "ogma-road-alternative",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "finding": "Permanent or temporary roads are not built in these OGMAs unless there is no other practicable option, and a road built in one is deactivated, rehabilitated and planted as soon as possible. The answers say another option exists.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Record the road options considered and why the route through the OGMA is needed, or reroute it."
+        }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.4",
+          "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+        }
+      ]
+    },
+    {
       "id": "ogma-other-order",
       "title": "Legal OGMA under an order this release does not hold",
       "source": "land-act",
@@ -571,13 +1120,20 @@
           "kind": "review",
           "description": "Find the order the legal OGMA layer names as its enabling document, read its objectives for harvesting and roads in the OGMA, and record how the block meets them or move the boundary out of the OGMA."
         }
+      ],
+      "context": [
+        {
+          "source": "og-protocol",
+          "provision": "5.3",
+          "note": "The province’s old growth assessment compares incursions with a look-up table of the limits each OGMA order sets; that table was not found published (28 November 2026)."
+        }
       ]
     },
     {
-      "id": "cofa",
+      "id": "cofa-old-forest",
       "title": "Candidate old forest area (Prince George TSA)",
-      "source": "pgtsa-loe",
-      "provision": "PG DM ¶2",
+      "source": "instrument",
+      "provision": "A",
       "when": [
         [
           {
@@ -587,62 +1143,203 @@
           }
         ]
       ],
-      "finding": "The district managers expect candidate old forest areas to be left unharvested; any incursion needs a variance with a replacement area. This is a letter of expectations, not an order, and the 2004 order's objectives remain the legal test.",
+      "finding": "The block or its road takes ground from a candidate old forest area (COFA). The legal test is the 2004 Prince George TSA order’s old forest retention objective (Objective A), whose minimums the COFAs were mapped to meet; Review → Old forest calculates it. The district managers’ 2022 letter, read beside this finding, expects COFAs to be left unharvested, any incursion varied by the district manager with a replacement area of equal or greater ecological value and forecast in the annual summary of requested variances. The letter binds nobody on its own.",
       "actions": [
         {
-          "kind": "obtain-approval",
-          "description": "Seek the district manager's variance and identify the replacement area before the block proceeds, or move it out of the COFA."
+          "kind": "review",
+          "description": "Check the old forest margin over Objective A’s minimum for the block’s merged BEC unit, and record the old forest the block takes from the COFA."
+        },
+        {
+          "kind": "review",
+          "description": "Where the letter is followed, record the district manager’s variance, the replacement area and the annual summary entry; or move the block out of the COFA."
         }
       ],
-      "exceptions": [
+      "context": [
         {
-          "id": "variance",
-          "label": "A district manager’s variance to the no-harvest expectation, the impact unavoidable and a replacement area of equal or greater ecological value identified (PG DM ¶4)",
+          "source": "pgtsa-loe",
+          "provision": "PG DM ¶2",
+          "note": "The district managers expect COFAs to be respected as no harvest areas."
+        },
+        {
           "source": "pgtsa-loe",
           "provision": "PG DM ¶4",
-          "kind": "decision",
-          "decidedBy": "The district manager",
-          "when": [
-            [
-              {
-                "fact": "cofa-replacement",
-                "op": "eq",
-                "value": true
-              }
-            ]
-          ],
-          "evidence": [
-            "The rationale, supported by current science",
-            "The replacement area",
-            "The variance"
-          ]
+          "note": "A district manager may consider a variance where the impact cannot be avoided and an alternative area of equal or greater ecological value is identified."
+        },
+        {
+          "source": "pgtsa-loe",
+          "provision": "PG DM annual: variance summary",
+          "note": "Every incursion, whatever its size, is to be forecast in the annual summary of requested variances."
         }
       ]
     },
     {
-      "id": "cofa-summary",
-      "title": "COFA incursion in the annual variance summary",
-      "source": "pgtsa-loe",
-      "provision": "PG DM annual: variance summary",
-      "when": [
+      "id": "nsog-old-retention",
+      "title": "Old forest under the provincial non-spatial order",
+      "source": "provincial-old-growth",
+      "provision": "A.2",
+      "scope": [
         [
           {
-            "fact": "cofa",
+            "fact": "nsog-listed",
             "op": "eq",
             "value": true
           },
           {
-            "fact": "cofa-summary",
+            "fact": "nsog-later-order",
             "op": "eq",
             "value": false
           }
         ]
       ],
-      "finding": "Every incursion into a COFA, whatever its size, needs approval, and is forecast in the annual summary of requested variances before the permit application.",
+      "when": [
+        [
+          {
+            "fact": "nsog-cuts-old",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "nsog-at-or-below",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "finding": "Where no later order sets old forest objectives, the 2004 provincial non-spatial order requires licensees (holders of a forest stewardship plan) to maintain old forest by biogeoclimatic variant within each landscape unit it lists at more than the percentage its Tables 1–4 give for the unit’s biodiversity emphasis and the variant’s natural disturbance type. The answers say the block harvests old forest where the variant would be at or below that percentage. The order’s text and the forest stewardship plan’s results or strategies for it decide; nothing here says the order is met or not.",
       "actions": [
         {
-          "kind": "submit",
-          "description": "Add the block and road, with their planned boundaries and the COFA area they take, to the annual summary of requested variances with the rationale."
+          "kind": "review",
+          "description": "Read the landscape unit’s emphasis in Appendix 1, Table 1, the variant’s natural disturbance type in Appendix 3 and its age of old and percentage in Tables 1–4, and record the old forest in the variant across the landscape unit before and after the block."
+        },
+        {
+          "kind": "review",
+          "description": "Record what the forest stewardship plan specifies for these objectives, or move the block off the old forest."
+        }
+      ],
+      "exceptions": [
+        {
+          "id": "woodlot",
+          "label": "Land in a woodlot licence: the order does not apply to it (Order III)",
+          "source": "provincial-old-growth",
+          "provision": "Order III",
+          "kind": "by-law",
+          "evidence": [
+            "The woodlot licence and its area"
+          ]
+        },
+        {
+          "id": "small-community-forest",
+          "label": "An area in a community forest agreement of less than 600 ha: the order does not apply to it (Order III)",
+          "source": "provincial-old-growth",
+          "provision": "Order III",
+          "kind": "by-law",
+          "evidence": [
+            "The community forest agreement and its area"
+          ]
+        },
+        {
+          "id": "islands-trust",
+          "label": "The Islands Trust’s trust area, except Gambier and Anvil Islands: the order does not apply to it (Order III)",
+          "source": "provincial-old-growth",
+          "provision": "Order III",
+          "kind": "by-law"
+        },
+        {
+          "id": "earlier-plan",
+          "label": "Spatial OGMAs or non-spatial old growth objectives a higher-level plan set before 30 June 2004: the order does not apply to them (C)",
+          "source": "provincial-old-growth",
+          "provision": "C",
+          "kind": "by-law",
+          "evidence": [
+            "The higher-level plan and its old growth objectives or OGMAs"
+          ]
+        },
+        {
+          "id": "category-a",
+          "label": "A Category A cutblock approved under the Forest Practices Code on or before 30 June 2004 (B)",
+          "source": "provincial-old-growth",
+          "provision": "B",
+          "kind": "by-law",
+          "evidence": [
+            "The forest development plan and the cutblock’s approval date"
+          ]
+        },
+        {
+          "id": "low-emphasis-reduction",
+          "label": "In a low emphasis landscape unit, the percentage reduced by up to two thirds to the extent needed to address timber supply impacts (A.5)",
+          "source": "provincial-old-growth",
+          "provision": "A.5",
+          "kind": "by-law",
+          "when": [
+            [
+              {
+                "fact": "nsog-emphasis",
+                "op": "eq",
+                "value": "Low"
+              }
+            ]
+          ],
+          "evidence": [
+            "The reduced percentage",
+            "The timber supply impact it addresses"
+          ]
+        },
+        {
+          "id": "younger-stands",
+          "label": "In an intermediate or high emphasis landscape unit, younger stands, preferably mature, counted where equal or better conservation benefits are demonstrated (A.6)",
+          "source": "provincial-old-growth",
+          "provision": "A.6",
+          "kind": "by-law",
+          "when": [
+            [
+              {
+                "fact": "nsog-emphasis",
+                "op": "in",
+                "value": [
+                  "Intermediate",
+                  "High"
+                ]
+              }
+            ]
+          ],
+          "evidence": [
+            "The demonstration of equal or better conservation benefits",
+            "The stands counted"
+          ]
+        },
+        {
+          "id": "recruitment-strategy",
+          "label": "A recruitment strategy the minister or delegate approved, where old forest is short in the variant or after an epidemic or catastrophic natural event (A.7)",
+          "source": "provincial-old-growth",
+          "provision": "A.7",
+          "kind": "decision",
+          "decidedBy": "The minister responsible for the order (in 2004, the Minister of Sustainable Resource Management) or the minister’s delegate",
+          "evidence": [
+            "The approved recruitment strategy"
+          ]
+        },
+        {
+          "id": "draft-ogmas",
+          "label": "Draft OGMAs the minister or delegate specified in writing as meeting the order’s intent, retained or managed for old forest values (A.8)",
+          "source": "provincial-old-growth",
+          "provision": "A.8",
+          "kind": "decision",
+          "decidedBy": "The minister responsible for the order or the minister’s delegate, in writing",
+          "evidence": [
+            "The written specification (in the Robson Valley, the 31 May 2005 letter under section 8 for South Trench’s draft OGMAs)",
+            "The draft OGMAs and how they are retained or managed"
+          ]
+        },
+        {
+          "id": "pilot-area",
+          "label": "In the Fort St. John, Riverside or Stillwater pilot project area, the plan sections the minister or delegate specified in writing (A.9)",
+          "source": "provincial-old-growth",
+          "provision": "A.9",
+          "kind": "decision",
+          "decidedBy": "The minister responsible for the order or the minister’s delegate, in writing",
+          "evidence": [
+            "The written specification"
+          ]
         }
       ]
     },

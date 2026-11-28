@@ -48,6 +48,12 @@ const exception = z.strictObject({
   when: expression.optional(),
   evidence: z.array(title).min(1).optional(),
 })
+/**
+ * Ministry policy or a letter read beside a finding (a district manager's letter, a protocol): never
+ * the rule's legal basis, which is always its own `source`. It binds nobody on its own, and `note`
+ * says what it adds.
+ */
+const context = z.strictObject({ source: id, provision: title, note: title })
 const rule = z.strictObject({
   id,
   title,
@@ -56,6 +62,7 @@ const rule = z.strictObject({
   scope: expression.optional(),
   when: expression,
   exceptions: z.array(exception).min(1).optional(),
+  context: z.array(context).min(1).optional(),
   finding: title,
   actions: z.array(
     z.strictObject({
@@ -82,6 +89,7 @@ export type Pack = z.infer<typeof packSchema>
 export type Fact = Pack['facts'][number]
 export type Rule = Pack['rules'][number]
 export type RuleException = z.infer<typeof exception>
+export type RuleContext = z.infer<typeof context>
 export type Predicate = z.infer<typeof predicate>
 export type Expression = z.infer<typeof expression>
 export const releaseKey = (p: Pick<Pack, 'id' | 'version'>) => p.id + '@' + p.version
@@ -157,6 +165,8 @@ export function parsePack(value: unknown): Pack {
   for (const r of p.rules) {
     if (!p.sources.some((s) => s.id === r.source)) throw Error('Unknown source: ' + r.source)
     unique(r.exceptions ?? [], (x) => x.id, 'exception of ' + r.id)
+    for (const c of r.context ?? [])
+      if (!p.sources.some((s) => s.id === c.source)) throw Error('Unknown source: ' + c.source)
     for (const x of r.exceptions ?? []) {
       if (!p.sources.some((s) => s.id === x.source)) throw Error('Unknown source: ' + x.source)
       if (x.kind === 'decision' && !x.decidedBy) throw Error('A decision names who decides: ' + r.id + '#' + x.id)

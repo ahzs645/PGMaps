@@ -12,6 +12,7 @@ import { citedSpan, findSection, type LawSource } from '../../src/lib/legal/lawT
 import { orderProvision, type OrderText } from '../../src/lib/legal/orderText'
 import { orderRefs, parseProvision } from '../../src/lib/legal/provisions'
 import { exceptionKey, MAX_RULE_QUOTE_CHARS, type RuleQuote, type RuleQuotesFile } from '../../src/lib/legal/ruleQuotes'
+import { hasOrderText } from '../../src/lib/legal/sourceKinds'
 import { parsePack } from '../../packages/legal-rules/src/contract'
 
 const root = new URL('../../packages/legal-rules/', import.meta.url)
@@ -48,7 +49,7 @@ function trim(text: string) {
 export function startingQuotes(sourceUrl: string, provision: string): RuleQuote[] {
   const own = byUrl.get(sourceUrl)
   if (!own) return []
-  const isOrder = ['regional_order', 'guidance'].includes(kindOf(own) ?? '')
+  const isOrder = hasOrderText(kindOf(own))
   // An order's provision may be cited by its own id ("Strategy 1b", "PG DM ¶2") before any reading of it.
   const refs = isOrder
     ? [{ kind: 'order' as const, provision }, ...orderRefs(provision)]

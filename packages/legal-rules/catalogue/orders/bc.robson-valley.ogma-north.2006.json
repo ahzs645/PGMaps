@@ -1,0 +1,108 @@
+{
+  "format": "pgmaps-order-text/v1",
+  "source": "bc.robson-valley.ogma-north.2006",
+  "title": "Order to Establish the Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench and Goat Landscape Unit Objectives, effective 30 January 2006",
+  "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley-srmp/order_to_establish_the_crescent_spur_lower_morkillcushing_forgetmenot_upper_morkill_north_trench_and_goat_landscape_unit_objectives.pdf",
+  "madeUnder": "Forest Practices Code of British Columbia Act s. 4(1) (landscape units) and s. 4(2) (objectives); continued as a Land Act s. 93.4 objective by Land Act s. 93.8",
+  "made": "2006-01-30",
+  "transcribedFrom": "signed PDF, text layer checked against the pages",
+  "transcribedOn": "2026-11-28",
+  "notes": [
+    "Signed by the Regional Executive Director, Northern Region Client Services Division, Integrated Land Management Bureau, Ministry of Agriculture and Lands; the signature line names an office, which is all PGMaps keeps.",
+    "Prevails over: replaces the 2004 provincial non-spatial old growth objectives for Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench and Goat (Establishment).",
+    "DataBC's legal OGMA layer (RMP_OGMA_LEGAL_CURRENT_SVW) links these OGMAs to an enabling document at www2.gov.bc.ca/assets/download/, which answered 404 on 28 November 2026; the order was matched to its OGMAs by landscape unit and legalisation date, and the province's 2023 Robson Valley old growth report (s. 3.1) names it."
+  ],
+  "provisions": [
+    {
+      "id": "Establishment",
+      "heading": "Landscape units established, and the provincial order replaced for them",
+      "page": 1,
+      "quotes": [
+        "Pursuant to section 4 (1) of the Forest Practices Code of British Columbia Act (the Act), the",
+        "These objectives replace objectives established in the Order Establishing Provincial Non-"
+      ]
+    },
+    {
+      "id": "Objective 1.0",
+      "heading": "Old growth by maintaining the mapped OGMAs",
+      "page": 1,
+      "quotes": [
+        "Meet the distribution of old growth for each Landscape Unit / Biogeoclimatic",
+        "Unit (variant) by maintaining the old growth management areas (OGMAs) as shown on each"
+      ]
+    },
+    {
+      "id": "Objective 1.0 cutting",
+      "heading": "Cutting in OGMAs only for insect or disease control",
+      "page": 1,
+      "quotes": [
+        "Cutting trees within OGMAs, is limited to circumstances where it is absolutely necessary for",
+        "insect or disease infestation control because of a forest health threat to adjacent areas."
+      ]
+    },
+    {
+      "id": "Objective 1.0(a)",
+      "heading": "Small sanitation intrusions need no notification",
+      "page": 1,
+      "quotes": [
+        "(a) small intrusions are acceptable for sanitation purposes and no notification to the"
+      ]
+    },
+    {
+      "id": "Objective 1.0(b)",
+      "heading": "Removal over 10% (under 50 ha) or 5% (over 50 ha): notification, evaluation, replacement",
+      "page": 1,
+      "quotes": [
+        "(b)where more than 10% of an OGMA is proposed for removal where the OGMA is less",
+        "than 50 hectares in size, or, where more than 5% of an OGMA is proposed for removal",
+        "Agriculture and Lands, Integrated Land Management Bureau, Northern Region Manager",
+        "biodiversity. If it is determined to fail in this regard, than a suitable replacement OGMA"
+      ]
+    },
+    {
+      "id": "Objective 1.0 natural damage",
+      "heading": "An OGMA damaged by natural events is evaluated",
+      "page": 1,
+      "quotes": [
+        "When an OGMA is damaged or destroyed by natural events (for example; fire, flood, insect",
+        "then a suitable replacement OGMA may be"
+      ]
+    },
+    {
+      "id": "Objective 1.0 roads",
+      "heading": "No roads in OGMAs without no other practicable option",
+      "page": 2,
+      "quotes": [
+        "Construction of permanent or temporary roads are not to be undertaken in OGMAs unless",
+        "there are no other practicable options. Any roads that are built in OGMAs must be"
+      ]
+    },
+    {
+      "id": "Objective 1.0 fire",
+      "heading": "Fire suppression and fuel management in OGMAs",
+      "page": 2,
+      "quotes": [
+        "Fire suppression and fuel management options shall be permitted within OGMAs for the"
+      ]
+    },
+    {
+      "id": "Objective 2.0",
+      "heading": "OGMAs in caribou winter range take its objectives",
+      "page": 2,
+      "quotes": [
+        "Where OGMAs fall within declared Ungulate Winter Range-Caribou High,",
+        "objectives specific to that Ungulate Winter Range will apply to the OGMAs."
+      ]
+    },
+    {
+      "id": "Effective date",
+      "heading": "Effective date, Category A cutblocks and forest stewardship plans",
+      "page": 2,
+      "quotes": [
+        "This Order does not affect any Category A cutblocks approved pursuant to the Forest",
+        "that Act, all forest stewardship plans submitted after the effective date must be consistent",
+        "This Order takes effect on, January 30, 2006."
+      ]
+    }
+  ]
+}

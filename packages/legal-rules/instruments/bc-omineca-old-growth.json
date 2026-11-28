@@ -1,12 +1,12 @@
 {
   "format": "pgmaps-legal-pack/v1",
   "id": "bc.omineca.old-growth",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "title": "Omineca old growth and sensitive area orders",
-  "description": "Block screens for the legal old growth management areas and sensitive areas set by Omineca land use orders (Dome and Slim, Humbug, the 2010 Mackenzie spatial order, the Ancient Forest Trail, and any other order, whose own text this release does not hold), the Mugaha Marsh sensitive area, the Obo River and Fox landscape units, and the Prince George candidate old forest areas the district managers expect to be left unharvested.",
+  "description": "Block screens for the legal old growth management areas and sensitive areas set by Omineca land use orders (Dome and Slim, Humbug, the 2010 Mackenzie spatial order, the Ancient Forest Trail, the three Robson Valley landscape unit orders of 2005 and 2006, and any other order, whose own text this release does not hold), the 2004 provincial non-spatial old growth order where no later order sets old forest objectives, the Mugaha Marsh sensitive area, the Obo River and Fox landscape units, and the Prince George candidate old forest areas, read against the 2004 Prince George TSA order with the district managers’ letter beside them.",
   "coverage": {
     "from": "2026-11-17",
-    "through": "2026-11-27"
+    "through": "2026-11-28"
   },
   "facts": [
     {
@@ -19,6 +19,9 @@
         "Humbug landscape unit (2003 order)",
         "Mackenzie spatial order (2010)",
         "Ancient Forest Trail (2009 order)",
+        "Robson Valley: East or West Kinbasket, Hugh Allan, Foster or Dawson (2005 order)",
+        "Robson Valley: Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench or Goat (2006 order)",
+        "Robson Valley: Kiwa-Tete or Canoe (2006 order)",
         "Another order"
       ]
     },
@@ -60,18 +63,16 @@
       "min": 0
     },
     {
+      "id": "ogma-removal-percent",
+      "label": "Share of the OGMA’s area this proposal would remove",
+      "type": "number",
+      "unit": "%",
+      "min": 0,
+      "max": 100
+    },
+    {
       "id": "cofa",
       "label": "Does the block or its road overlap a candidate old forest area (COFA) in the Prince George TSA?",
-      "type": "boolean"
-    },
-    {
-      "id": "cofa-replacement",
-      "label": "Has an alternative area of equal or greater ecological value been identified to replace the incursion?",
-      "type": "boolean"
-    },
-    {
-      "id": "cofa-summary",
-      "label": "Was the incursion in the licensee’s (or BC Timber Sales’) annual summary of requested variances, before the permit application?",
       "type": "boolean"
     },
     {
@@ -100,6 +101,37 @@
     {
       "id": "weissener",
       "label": "Does the block reach within 250 m (slope distance) of Weissener Lake?",
+      "type": "boolean"
+    },
+    {
+      "id": "nsog-listed",
+      "label": "Is the block in a landscape unit the 2004 provincial non-spatial old growth order lists (its Appendix 1, Table 1)?",
+      "type": "boolean"
+    },
+    {
+      "id": "nsog-later-order",
+      "label": "Does a later order set old forest objectives for the block’s part of that landscape unit (in the Omineca, the Prince George TSA order, the Mackenzie order or a Robson Valley landscape unit order)?",
+      "type": "boolean"
+    },
+    {
+      "id": "nsog-emphasis",
+      "label": "The landscape unit’s biodiversity emphasis in the order’s Appendix 1, Table 1",
+      "type": "choice",
+      "choices": [
+        "Low",
+        "Intermediate",
+        "High",
+        "Multiple"
+      ]
+    },
+    {
+      "id": "nsog-cuts-old",
+      "label": "Does the block harvest old forest: stands older than the order’s age of old for the variant’s natural disturbance type (Tables 1–4, Appendix 3)?",
+      "type": "boolean"
+    },
+    {
+      "id": "nsog-at-or-below",
+      "label": "With the block harvested, would old forest in the block’s biogeoclimatic variant across the landscape unit be at or below the percentage Tables 1–4 give for the unit’s emphasis (the order requires more than it)?",
       "type": "boolean"
     }
   ],
@@ -138,6 +170,12 @@
     "sources/bc/mugaha-marsh-order.json",
     "sources/bc/obo-fox-order.json",
     "sources/bc/pgtsa-loe.json",
+    "sources/bc/robson-valley-kinbasket-order.json",
+    "sources/bc/robson-valley-north-order.json",
+    "sources/bc/robson-valley-kiwa-canoe-order.json",
+    "sources/bc/provincial-old-growth-order.json",
+    "sources/bc/prince-george-tsa-order.json",
+    "sources/bc/cef-old-growth-protocol.json",
     "sources/bc/land-act.json"
   ],
   "ruleFiles": [

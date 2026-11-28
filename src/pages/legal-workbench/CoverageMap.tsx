@@ -24,6 +24,7 @@ import {
   type SectionState,
 } from '@/lib/legal/coverage'
 import { catalogueIdForUrl, catalogueSource, catalogueSources } from '@/lib/legal/lawLibrary'
+import { hasOrderText } from '@/lib/legal/sourceKinds'
 import { cn } from '@/lib/utils'
 import adminAreas from '../../../packages/legal-rules/catalogue/admin-areas.json'
 import topicsFile from '../../../packages/legal-rules/catalogue/topics.json'
@@ -65,7 +66,7 @@ const ORDERS: OrderLinks[] = catalogueSources.filter((s) => s.areas)
 const UNDER = ordersUnder(ORDERS)
 const shortTitle = (id: string) => catalogueSource(id)?.title.replace(/,.*$/, '') ?? id
 const enablingText = (e: Enabling) => (e.source ? `${shortTitle(e.source)} s. ${e.provision}` : (e.text ?? ''))
-const isOrder = (id: string) => ['regional_order', 'guidance'].includes(catalogueSource(id)?.kind ?? '')
+const isOrder = (id: string) => hasOrderText(catalogueSource(id)?.kind)
 /** Statutes and regulations first, in the order a planner meets them, then the orders. */
 const PRIORITY = ['bc.fppr', 'bc.frpa', 'bc.gar', 'bc.forest-act', 'bc.land-act', 'bc.range-act', 'bc.rppr', 'bc.ipma']
 
