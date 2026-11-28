@@ -202,6 +202,20 @@ function ringsApart(a: { ring: Printed; box: Box }, b: { ring: Printed; box: Box
  * Asking a group is asking each of its rings: the same records.
  */
 export function partGroups(shape: Shape, byHull = false, grouping: PartGrouping = PER_PART): Position[][][] {
+  // Kept per shape: a ground read asks for the same footprint's groups for every layer, and the
+  // test between two large interlocking parts is quadratic in their vertices.
+  const key = `${byHull}|${grouping.maxParts}|${grouping.maxVertices}`
+  const known = groupsKept.get(shape)?.get(key)
+  if (known) return known
+  const made = makeGroups(shape, byHull, grouping)
+  if (!groupsKept.has(shape)) groupsKept.set(shape, new Map())
+  groupsKept.get(shape)!.set(key, made)
+  return made
+}
+
+const groupsKept = new WeakMap<Shape, Map<string, Position[][][]>>()
+
+function makeGroups(shape: Shape, byHull: boolean, grouping: PartGrouping): Position[][][] {
   const groups: { rings: Position[][]; shapes: { ring: Printed; box: Box }[]; vertices: number }[] = []
   for (const poly of shapeParts(shape)) {
     const ring = byHull ? hullRing(poly[0]) : poly[0]
