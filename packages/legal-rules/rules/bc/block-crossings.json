@@ -1,7 +1,7 @@
 [
   {
-    "id": "list-crossings",
-    "title": "Changes in and about a stream · one crossing at a time",
+    "id": "crossing-authority",
+    "title": "Changes in and about a stream · each crossing's authority",
     "source": "water-sustainability-act",
     "provision": "11(2)",
     "when": [
@@ -10,19 +10,14 @@
           "fact": "stream-changes",
           "op": "eq",
           "value": true
-        },
-        {
-          "fact": "crossings-listed",
-          "op": "eq",
-          "value": false
         }
       ]
     ],
-    "finding": "Changes in and about a stream may only be made in accordance with a change approval, the regulations, an authorization or an order, and each crossing rests on its own. On these answers the block makes changes in and about a stream that are not yet listed, so no crossing’s authority has been reviewed.",
+    "finding": "Changes in and about a stream may only be made in accordance with a change approval, the regulations, an authorization or an order. On these answers the block makes such changes, so each one needs its own authority: the block's standing under Stream crossings is the worst of its crossings', and a change made where no crossing is listed has not been reviewed.",
     "actions": [
       {
         "kind": "review",
-        "description": "List each crossing the block’s roads and harvesting make under Stream crossings, with its role and structure, and answer its questions there."
+        "description": "Answer each crossing the block's roads and harvesting make under Stream crossings, with its role and structure; list any change not yet there."
       }
     ]
   }

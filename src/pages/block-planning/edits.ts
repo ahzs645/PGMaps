@@ -31,6 +31,7 @@ import {
   type Placed,
 } from './crossings/candidates'
 import { mergeSightings, type CrossingSighting } from './crossings/dating'
+import { packOf, sameStream } from './crossings/sameStream'
 import { setFact } from './review/caseEdits'
 import { setLinkedFact } from './review/linkedFacts'
 import { accepts, releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
@@ -641,3 +642,34 @@ export const applyReceivedAsClaimEvidence = (
 /** Adds a received value to its crossing's evidence, kind `received`. */
 export const applyReceivedAsCrossingEvidence = (plan: Plan, record: string, value: string, today: string): UseResult =>
   applyValueAsCrossingEvidence(plan, record, value, today)
+
+/**
+ * Copies `record`'s stream answers into the crossings on the same stream that have none, each under
+ * its own release with a note naming the crossing it came from. Never overwrites an answer.
+ */
+export function copyStreamAnswers(plan: Plan, key: string, library: Pack[]): Plan {
+  const record = plan.crossings?.find((c) => c.key === key)
+  const stream = record && sameStream(plan, record, library)
+  if (!record || !stream) return plan
+  const reviews = new Map<string, ReviewCase>()
+  for (const answer of stream.answers)
+    for (const other of answer.to) {
+      const review = reviews.get(other.key) ?? other.review
+      const theirs = packOf(review, library, answer.pack.id)!
+      reviews.set(
+        other.key,
+        setFact(
+          review,
+          theirs,
+          answer.fact,
+          answer.value,
+          `Copied from crossing ${record.label}, on the same mapped stream (blue line key ${stream.blueLineKey})`,
+        ),
+      )
+    }
+  if (!reviews.size) return plan
+  return {
+    ...plan,
+    crossings: plan.crossings!.map((c) => (reviews.has(c.key) ? { ...c, review: reviews.get(c.key)! } : c)),
+  }
+}

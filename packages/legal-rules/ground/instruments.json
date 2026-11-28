@@ -1,6 +1,6 @@
 {
   "format": "pgmaps-ground-instruments/v1",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "readOn": "2026-11-27",
   "sourceLabels": {
     "bc.land-act": "Land Act",
@@ -1582,6 +1582,75 @@
       "date": null,
       "dateNote": "The layer gives no date the reserve was set apart; the Canada Lands Survey Records do.",
       "context": "Listed for what lies under a block: the visual quality page's land status checks read it. No instrument here has reach cells, because the Indian Act and the federal reserve records were not read for this catalogue; the planner's On this ground reads it with no reach, for the land status review's candidates, and no cell may be given for it until they are."
+    },
+    {
+      "id": "national-parks",
+      "title": "National parks (Canada Lands Survey)",
+      "typeName": "pub:WHSE_ADMIN_BOUNDARIES.CLAB_NATIONAL_PARKS",
+      "geometryField": "GEOMETRY",
+      "key": "NATIONAL_PARK_ID",
+      "catalogue": "https://catalogue.data.gov.bc.ca/dataset/88e61a14-19a0-46ab-bdae-f68401d3d0fb",
+      "fields": ["NATIONAL_PARK_ID", "CLAB_ID", "ENGLISH_NAME"],
+      "geometry": "area",
+      "feature": {
+        "id": {
+          "label": "National park",
+          "fields": ["CLAB_ID"],
+          "fallback": "NATIONAL_PARK_ID"
+        },
+        "name": ["ENGLISH_NAME"],
+        "details": [],
+        "identifiers": [
+          {
+            "label": "National park",
+            "field": "ENGLISH_NAME"
+          },
+          {
+            "label": "Canada Lands id",
+            "field": "CLAB_ID"
+          }
+        ]
+      },
+      "date": null,
+      "dateNote": "The layer gives no date the park was established; the Canada National Parks Act's schedules do.",
+      "context": "Listed for what lies under a block: the land status review offers federal land from it, beside federal parcels and Indian reserves. No instrument here has reach cells, because the Canada National Parks Act was not read for this catalogue; the planner's On this ground reads it with no reach, for the land status review's candidates, and no cell may be given for it until it is."
+    },
+    {
+      "id": "landscape-units",
+      "title": "Landscape units",
+      "typeName": "pub:WHSE_LAND_USE_PLANNING.RMP_LANDSCAPE_UNIT_SVW",
+      "geometryField": "GEOMETRY",
+      "key": "LANDSCAPE_UNIT_ID",
+      "catalogue": "https://catalogue.data.gov.bc.ca/dataset/11277e35-d8be-47e4-bb1f-c38e393179c6",
+      "fields": ["LANDSCAPE_UNIT_ID", "LANDSCAPE_UNIT_PROVID", "LANDSCAPE_UNIT_NAME", "BIODIVERSITY_EMPHASIS_OPTION"],
+      "geometry": "area",
+      "feature": {
+        "id": {
+          "label": "Landscape unit",
+          "fields": ["LANDSCAPE_UNIT_PROVID"],
+          "fallback": "LANDSCAPE_UNIT_ID"
+        },
+        "name": ["LANDSCAPE_UNIT_NAME"],
+        "details": [
+          {
+            "label": "Biodiversity emphasis",
+            "field": "BIODIVERSITY_EMPHASIS_OPTION"
+          }
+        ],
+        "identifiers": [
+          {
+            "label": "Landscape unit",
+            "field": "LANDSCAPE_UNIT_NAME"
+          },
+          {
+            "label": "Provincial id",
+            "field": "LANDSCAPE_UNIT_PROVID"
+          }
+        ]
+      },
+      "date": null,
+      "dateNote": "The layer records when a boundary changed, not when a unit was established; the order naming it does.",
+      "context": "Listed for which orders reach a block: the block review offers from it whether the block is in a landscape unit an order names (the Mackenzie order's units and its Wildlands units, the Obo River and Fox landscape units). A landscape unit is a planning unit, not an instrument: the orders that name it hold the rules, and their packs ask whether they reach the block, so it has no reach cells."
     }
   ],
   "instruments": [
@@ -3931,6 +4000,86 @@
         "holder": "The natural resource district (no owner is read or contacted from this screen)",
         "channel": "The natural resource district, quoting the PID or plan",
         "ask": "Whether the parcel is Crown land or private land, and whether its timber is reserved to the government"
+      },
+      "facts": []
+    },
+    {
+      "id": "federal-land",
+      "label": "Federal land (ParcelMap BC)",
+      "layer": "private",
+      "where": [
+        {
+          "field": "OWNER_TYPE",
+          "in": ["Federal"]
+        }
+      ],
+      "statute": {
+        "source": "bc.forest-act",
+        "provision": "s. 1"
+      },
+      "note": "Parcels ParcelMap BC types Federal: land the government of Canada holds. An Indian reserve is read from the Canada Lands Survey's own layer, and a national park from its national parks layer, beside it.",
+      "binds": {
+        "kind": "none",
+        "note": "Federal land is not Crown land as the Forest Act defines it: its Crown land is the Land Act's, land vested in the government, which the Act defines as the government of British Columbia. No provincial disposition reaches it. What may be done on it is federal law's and the administering department's, which this catalogue does not hold.",
+        "cites": [
+          {
+            "source": "bc.forest-act",
+            "provision": "s. 1 \"Crown land\", \"government\", \"private land\""
+          }
+        ]
+      },
+      "reach": {
+        "harvest": {
+          "state": "unknown",
+          "note": "A Crown timber disposition reaches Crown timber, which is the province's; timber on federal land is not. Whether and how it may be cut is federal law's and the administering department's to say, and this catalogue does not hold it.",
+          "cites": [
+            {
+              "source": "bc.forest-act",
+              "provision": "s. 1 \"Crown land\", \"Crown timber\""
+            }
+          ]
+        },
+        "replant": {
+          "state": "unknown",
+          "note": "FRPA's free-growing duty follows a harvest under its plans on Crown land and on private land in an area-based licence; federal land is neither the province's Crown land nor, under the Forest Act, in such a licence by that reading. The administering department decides.",
+          "cites": [
+            {
+              "source": "bc.forest-act",
+              "provision": "s. 1 \"Crown land\", \"private land\""
+            },
+            {
+              "source": "bc.frpa",
+              "provision": "s. 29"
+            }
+          ]
+        },
+        "roads": {
+          "state": "unknown",
+          "note": "A road on federal land needs the administering department's permission; a provincial road permit or tenure is for Crown land.",
+          "cites": [
+            {
+              "source": "bc.forest-act",
+              "provision": "s. 1 \"Crown land\", \"government\""
+            }
+          ]
+        },
+        "grazing": {
+          "state": "unknown",
+          "note": "Crown range is the province's Crown land; a Range Act agreement does not reach federal land. Federal law decides grazing there.",
+          "cites": [
+            {
+              "source": "bc.range-act",
+              "provision": "s. 1 \"Crown range\""
+            }
+          ]
+        }
+      },
+      "terms": {
+        "public": false,
+        "where": "The parcel's title or the federal administration and control record, and the administering department",
+        "holder": "The natural resource district (no owner is read or contacted from this screen)",
+        "channel": "The natural resource district, quoting the PID or plan",
+        "ask": "Whether the parcel is federal land, which department administers it, and whether the block should be redrawn off it"
       },
       "facts": []
     },

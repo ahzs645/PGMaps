@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import raw from '../../../../packages/legal-rules/packs/bc-land-status.json'
 import { parsePack } from '../../../../packages/legal-rules/src/contract'
 import { parseGroundRead, type GroundContextRead, type GroundInstrumentRead, type GroundRead } from '../ground/record'
-import { LAND, LICENCE_AREAS, landCandidates, NO_LICENCE_AREA, UNSETTLED_PARCELS } from './landCandidates'
+import {
+  FEDERAL_PARCELS,
+  LAND,
+  LICENCE_AREAS,
+  landCandidates,
+  NO_LICENCE_AREA,
+  UNSETTLED_PARCELS,
+} from './landCandidates'
 
 const FOOTPRINT_HA = 40
 const feature = (id: string, ha: number) => ({
@@ -30,7 +37,11 @@ function read({
   privateHa = 0,
   unsettledHa = 0,
   withUnsettled = true,
+  federalHa = 0,
+  withFederal = true,
   reserveHa = 0,
+  parkHa = 0,
+  withParks = true,
   treatyHa = 0,
   licences = {} as Record<string, number>,
   failed = [] as string[],
@@ -47,6 +58,9 @@ function read({
     instruments: [
       instrument('private-land', privateHa, failed.includes('private-land') ? 'failed' : 'read'),
       ...(withUnsettled ? [instrument(UNSETTLED_PARCELS, unsettledHa)] : []),
+      ...(withFederal
+        ? [instrument(FEDERAL_PARCELS, federalHa, failed.includes(FEDERAL_PARCELS) ? 'failed' : 'read')]
+        : []),
       ...LICENCE_AREAS.map((l) =>
         instrument(l.instrument, licences[l.instrument] ?? 0, failed.includes(l.instrument) ? 'failed' : 'read'),
       ),
@@ -55,6 +69,7 @@ function read({
       ? {
           context: [
             context('indian-reserves', reserveHa, failed.includes('indian-reserves') ? 'failed' : 'read'),
+            ...(withParks ? [context('national-parks', parkHa)] : []),
             context('treaty-lands', treatyHa),
           ],
         }
@@ -142,7 +157,7 @@ describe('land status candidates', () => {
 
   it('keeps the context layers through a saved plan, and opens a read without them', () => {
     const saved = parseGroundRead(JSON.parse(JSON.stringify(read({ reserveHa: 40 }))))
-    expect(saved.context?.map((c) => c.layer)).toEqual(['indian-reserves', 'treaty-lands'])
+    expect(saved.context?.map((c) => c.layer)).toEqual(['indian-reserves', 'national-parks', 'treaty-lands'])
     expect(parseGroundRead(JSON.parse(JSON.stringify(read({ withContext: false })))).context).toBeUndefined()
   })
 
@@ -166,5 +181,33 @@ describe('land status candidates', () => {
     expect(land.value).toBe(LAND.both)
     expect(land.basis).toMatch(/agent of the government owns, so it is private land/)
     expect(landCandidates(read({ privateHa: 0.19 }))!.offers.find((o) => o.fact === 'land')!.basis).not.toMatch(/agent/)
+  })
+
+  it('offers federal land from Federal parcels or a national park covering the block, as from a reserve', () => {
+    const parcels = read({ federalHa: 40 })
+    expect(offer(parcels, 'land')).toBe(LAND.federal)
+    expect(landCandidates(parcels)!.offers.find((o) => o.fact === 'land')!.basis).toMatch(
+      /^Federal parcels cover the block \(ParcelMap BC: /,
+    )
+    expect(offer(read({ parkHa: 40 }), 'land')).toBe(LAND.federal)
+    // A reserve that is also a Federal parcel covers the block once: shares are never added.
+    expect(offer(read({ federalHa: 20, reserveHa: 20 }), 'land')).toBeUndefined()
+    // Federal land and private parcels on one block: the federal part is noted, no land is offered.
+    const mixed = landCandidates(read({ federalHa: 10, privateHa: 30 }))!
+    expect(mixed.offers.some((o) => o.fact === 'land')).toBe(false)
+    expect(mixed.notes.join(' ')).toContain('Federal parcels cover 25% of the block: these packs do not assess it')
+  })
+
+  it('offers no land while federal parcels or national parks were not read, and never Crown land', () => {
+    const failed = landCandidates(read({ failed: [FEDERAL_PARCELS] }))!
+    expect(failed.offers.some((o) => o.fact === 'land')).toBe(false)
+    expect(failed.notes.join(' ')).toContain('Not read: federal parcels')
+    for (const old of [read({ withFederal: false }), read({ withParks: false })]) {
+      const c = landCandidates(old)!
+      expect(c.offers.some((o) => o.fact === 'land')).toBe(false)
+      expect(c.notes.join(' ')).toMatch(/read the ground again/)
+    }
+    // A sliver of a federal parcel is the boundaries meeting.
+    expect(offer(read({ federalHa: 0.0004 }), 'land')).toBe(LAND.crown)
   })
 })

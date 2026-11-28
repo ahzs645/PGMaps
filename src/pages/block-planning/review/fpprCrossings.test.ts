@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import raw from '../../../../packages/legal-rules/packs/bc-fppr-crossings.json'
 import blockRaw from '../../../../packages/legal-rules/packs/bc-block-crossings.json'
+import blockV1Raw from '../../../../packages/legal-rules/packs/bc-block-crossings-v1.0.0.json'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import {
@@ -15,6 +16,7 @@ import { ruleTopic } from './topics'
 
 const pack = parsePack(raw)
 const blockPack = parsePack(blockRaw)
+const blockV1 = parsePack(blockV1Raw)
 type Answers = Record<string, Scalar>
 
 function run(answers: Answers, claims: Claim[] = [], p: Pack = pack) {
@@ -205,15 +207,21 @@ describe('FPPR at a stream crossing', () => {
 })
 
 describe('Stream crossings on the block', () => {
-  it('keeps the block’s one question, and raises a stream change whose crossings are not listed', () => {
+  it('keeps the block’s one question, and raises WSA §11(2) on a stream change, not on whether crossings are listed', () => {
     expect(profile.blockReleases).toContain(releaseKey(blockPack))
+    expect(blockPack.version).toBe('1.1.0')
     expect(asked({}, [], blockPack)).toEqual(['stream-changes'])
-    expect(statusOf({ 'stream-changes': false }, 'list-crossings', blockPack)).toBe('condition_not_triggered')
-    expect(asked({ 'stream-changes': true }, [], blockPack)).toEqual(['crossings-listed'])
-    expect(statusOf({ 'stream-changes': true, 'crossings-listed': false }, 'list-crossings', blockPack)).toBe(
-      'review_required',
-    )
-    expect(statusOf({ 'stream-changes': true, 'crossings-listed': true }, 'list-crossings', blockPack)).toBe(
+    expect(statusOf({ 'stream-changes': false }, 'crossing-authority', blockPack)).toBe('condition_not_triggered')
+    // A stream change asks nothing more of the block: each crossing's authority is its own review.
+    expect(asked({ 'stream-changes': true }, [], blockPack)).toEqual([])
+    expect(blockPack.facts.map((f) => f.id)).toEqual(['stream-changes'])
+    expect(statusOf({ 'stream-changes': true }, 'crossing-authority', blockPack)).toBe('review_required')
+  })
+
+  it('keeps release 1.0.0, which asked whether the crossings were listed, for saved reviews', () => {
+    expect(profile.blockReleases).not.toContain(releaseKey(blockV1))
+    expect(asked({ 'stream-changes': true }, [], blockV1)).toEqual(['crossings-listed'])
+    expect(statusOf({ 'stream-changes': true, 'crossings-listed': true }, 'list-crossings', blockV1)).toBe(
       'condition_not_triggered',
     )
   })

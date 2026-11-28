@@ -5,12 +5,59 @@ import type { Plan, ReviewCase } from '../plan'
 import { groundReadCurrent, groundReadOf } from '../ground/record'
 import { setFact } from './caseEdits'
 import { landCandidates, LAND_STATUS_INSTRUMENT, MINERAL_TENURE_INSTRUMENT, type LandOffer } from './landCandidates'
+import { orderAreaCandidates } from './orderAreaCandidates'
 
 const READ_FIRST =
-  'Read On this ground, below, for mapped private parcels, reserves, treaty land, licence areas and mineral tenures.'
+  'Read On this ground, below, for mapped private and federal parcels, reserves, national parks, treaty land, licence areas and mineral tenures.'
+const READ_AREAS_FIRST =
+  'Read On this ground, below, for the landscape units, legal objectives and candidate old forest areas mapped on the block.'
+
+/** A mapped candidate with **Use**, which answers the question and records what the answer rests on. */
+function OfferLine({
+  testId,
+  readOn,
+  shown,
+  basis,
+  answered,
+  onUse,
+  notes,
+}: {
+  testId: string
+  readOn: string
+  shown?: string
+  basis?: string
+  answered: boolean
+  onUse: () => void
+  notes: string[]
+}) {
+  return (
+    <span className="block space-y-1" data-testid={testId}>
+      {shown !== undefined && (
+        <span className="flex flex-wrap items-center gap-2">
+          <span>
+            Mapped ({readOn}): <strong>{shown}</strong>. {basis}.
+          </span>
+          {answered ? (
+            <span className="text-muted-foreground">Answered</span>
+          ) : (
+            <Button size="sm" variant="outline" onClick={onUse}>
+              Use
+            </Button>
+          )}
+        </span>
+      )}
+      {notes.map((n) => (
+        <span key={n} className="block text-muted-foreground">
+          {n}
+        </span>
+      ))}
+    </span>
+  )
+}
 
 /**
- * The land status and mineral title questions' hints: what the block's current ground read offers,
+ * The land status and mineral title questions' hints, and those of the questions asking whether an
+ * order covering part of the region reaches the block: what the block's current ground read offers,
  * each with **Use**, which answers the question and records what the answer rests on. Nothing is
  * answered without it.
  */
@@ -32,14 +79,19 @@ export function landOfferHints({
   const selected = (id: string) => library.find((p) => p.id === id && review.selected.includes(releaseKey(p)))
   const pack = selected(LAND_STATUS_INSTRUMENT)
   const mining = selected(MINERAL_TENURE_INSTRUMENT)
-  if (!pack && !mining) return {}
   const read = groundReadOf(plan, block, schedule)
   const current = read && groundReadCurrent(plan, read) ? read : undefined
+  const stale = read && !current ? 'The block shape changed since the ground was read. ' : ''
+  const areas = areaHints()
+  if (!pack && !mining) return areas
   const candidates = landCandidates(current)
-  if (!candidates) {
-    const stale = read ? 'The block shape changed since the ground was read. ' : ''
-    return { land: stale + READ_FIRST, 'licence-area': stale + READ_FIRST, 'mineral-title': stale + READ_FIRST }
-  }
+  if (!candidates)
+    return {
+      ...areas,
+      land: stale + READ_FIRST,
+      'licence-area': stale + READ_FIRST,
+      'mineral-title': stale + READ_FIRST,
+    }
   const hint = (fact: LandOffer['fact'], target: Pack) => {
     const answered = review.sets[releaseKey(target)]?.facts.find((f) => f.id === fact)?.value
     const offer = candidates.offers.find((o) => o.fact === fact)
@@ -52,36 +104,22 @@ export function landOfferHints({
     )
     const shown = typeof offer?.value === 'boolean' ? (offer.value ? 'Yes' : 'No') : offer?.value
     return (
-      <span className="block space-y-1" data-testid={`land-offer-${fact}`}>
-        {offer && (
-          <span className="flex flex-wrap items-center gap-2">
-            <span>
-              Mapped ({candidates.readOn}): <strong>{shown}</strong>. {offer.basis}.
-            </span>
-            {answered === offer.value ? (
-              <span className="text-muted-foreground">Answered</span>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  onChange(setFact(review, target, fact, offer.value, `Mapped on ${candidates.readOn}: ${offer.basis}`))
-                }
-              >
-                Use
-              </Button>
-            )}
-          </span>
-        )}
-        {notes.map((n) => (
-          <span key={n} className="block text-muted-foreground">
-            {n}
-          </span>
-        ))}
-      </span>
+      <OfferLine
+        testId={`land-offer-${fact}`}
+        readOn={candidates.readOn}
+        shown={offer ? shown : undefined}
+        basis={offer?.basis}
+        answered={answered === offer?.value}
+        onUse={() =>
+          offer &&
+          onChange(setFact(review, target, fact, offer.value, `Mapped on ${candidates.readOn}: ${offer.basis}`))
+        }
+        notes={notes}
+      />
     )
   }
   return {
+    ...areas,
     ...(mining
       ? {
           'mineral-title': hint('mineral-title', mining),
@@ -100,5 +138,46 @@ export function landOfferHints({
       'timber-reserved': 'In the Crown grant and the title. ParcelMap BC holds no reservation.',
       'adjacent-crown': 'Read the parcels round the block on the map, or the survey plan.',
     }
+  }
+
+  /**
+   * Whether an order that covers only part of the region reaches the block (`orderAreaCandidates`):
+   * the Mackenzie order and its Wildlands units, the Obo River and Fox order, Mugaha Marsh and the
+   * Prince George COFAs, each under the release the review uses.
+   */
+  function areaHints(): Partial<Record<string, ReactNode>> {
+    const area = orderAreaCandidates(current)
+    const targets = [
+      ['bc.mackenzie.biodiversity', ['applies', 'wildlands']],
+      ['bc.omineca.old-growth', ['obo-fox', 'mugaha', 'cofa']],
+    ] as const
+    const hints: Partial<Record<string, ReactNode>> = {}
+    for (const [instrument, facts] of targets) {
+      const target = selected(instrument)
+      if (!target || !target.facts.some((f) => f.id === facts[0])) continue
+      for (const fact of facts) {
+        if (!target.facts.some((f) => f.id === fact)) continue
+        if (!area) {
+          hints[fact] = stale + READ_AREAS_FIRST
+          continue
+        }
+        const offer = area.offers.find((o) => o.instrument === instrument && o.fact === fact)
+        const answered = review.sets[releaseKey(target)]?.facts.find((f) => f.id === fact)?.value
+        hints[fact] = (
+          <OfferLine
+            testId={`area-offer-${fact}`}
+            readOn={area.readOn}
+            shown={offer ? (offer.value ? 'Yes' : 'No') : undefined}
+            basis={offer?.basis}
+            answered={offer !== undefined && answered === offer.value}
+            onUse={() =>
+              offer && onChange(setFact(review, target, fact, offer.value, `Mapped on ${area.readOn}: ${offer.basis}`))
+            }
+            notes={area.notes[`${instrument}:${fact}`] ?? []}
+          />
+        )
+      }
+    }
+    return hints
   }
 }

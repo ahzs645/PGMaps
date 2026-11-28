@@ -1,7 +1,7 @@
 {
   "format": "pgmaps-legal-pack/v1",
   "id": "bc.forest-permits",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "title": "BC cutting and road permits",
   "description": "Whether a block and its roads can be applied for and harvested: the forest stewardship plan and its forest development unit, the plan's results and strategies the block must achieve, the site plan, the forest operations map and its review, the cutting permit, a forest operations plan in a forest landscape area, and special purpose areas. The minister decides every permit; these rules say what the law requires first, and list the exceptions it makes.",
   "coverage": {
@@ -43,12 +43,17 @@
     },
     {
       "id": "fdu-feature",
-      "label": "Is the cutblock in a fisheries sensitive watershed, a lakeshore management zone, a mapped L1 lake area, an ungulate winter range, a wildlife habitat area, a scenic area, a community watershed, an old growth management area, or an area closed to harvest by another enactment (FPPR §14(3))?",
+      "label": "Is the cutblock in an area On this ground maps: a fisheries sensitive watershed, an ungulate winter range, a wildlife habitat area, a scenic area, a community watershed or a legal old growth management area (FPPR §14(3))?",
+      "type": "boolean"
+    },
+    {
+      "id": "fdu-feature-unmapped",
+      "label": "Is the cutblock in an area no public layer maps: a lakeshore management zone, a lake area the minister designated L1, or an area closed to harvest by another enactment (FPPR §14(3))?",
       "type": "boolean"
     },
     {
       "id": "fdu-feature-shown",
-      "label": "Does the forest stewardship plan identify that area for the forest development unit (FPPR §14(2))?",
+      "label": "Does the forest stewardship plan identify, for the forest development unit, each such area the cutblock is in (FPPR §14(2))?",
       "type": "boolean"
     },
     {
@@ -343,6 +348,18 @@
         [
           {
             "fact": "fdu-feature",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "fdu-feature-shown",
+            "op": "eq",
+            "value": false
+          }
+        ],
+        [
+          {
+            "fact": "fdu-feature-unmapped",
             "op": "eq",
             "value": true
           },

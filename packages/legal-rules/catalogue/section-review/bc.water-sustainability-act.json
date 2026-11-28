@@ -123,10 +123,10 @@
       "coveredBy": [
         "bc.water-crossings@2.0.0:change-authority",
         "bc.water-crossings@2.0.0:approval-terms",
-        "bc.block-crossings@1.0.0:list-crossings"
+        "bc.block-crossings@1.1.0:crossing-authority"
       ],
       "gapPriority": "low",
-      "gapNote": "The block review asks once whether the block’s roads or harvesting change a stream and whether every crossing is listed (bc.block-crossings); each listed crossing is then asked which authority it rests on (WSR s. 39(2), a change s. 39(1) lists, or a change approval, authorization or order), and one with none is raised under its own name. Crossings are entered by the reviewer: none is read from the road designer’s register or from mapped roads and streams yet, so a crossing the reviewer does not list is not asked about.",
+      "gapNote": "The block review asks once whether the block’s roads or harvesting change a stream (bc.block-crossings); a yes raises s. 11(2) for the block, whose standing under Stream crossings is the worst of its crossings. Each listed crossing is then asked which authority it rests on (WSR s. 39(2), a change s. 39(1) lists, or a change approval, authorization or order), and one with none is raised under its own name. Whether every crossing is listed is the planner's workflow, shown beside the question, never a finding (release 1.0.0 raised one on it). Crossings are added by the reviewer, from entry, the road designer's register or mapped roads and streams; a crossing the reviewer does not list is not asked about.",
       "encodable": "reviewer-question",
       "topics": [
         "stream-crossings-and-culverts",

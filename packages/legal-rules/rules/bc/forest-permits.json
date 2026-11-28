@@ -106,6 +106,18 @@
           "op": "eq",
           "value": false
         }
+      ],
+      [
+        {
+          "fact": "fdu-feature-unmapped",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "fdu-feature-shown",
+          "op": "eq",
+          "value": false
+        }
       ]
     ],
     "finding": "The forest stewardship plan must identify, for the forest development unit, each such area in effect 4 months before the plan or amendment was submitted; this one is not shown.",

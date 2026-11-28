@@ -5,6 +5,7 @@ import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import permitsPack from '../../../../packages/legal-rules/packs/bc-forest-permits.json'
 import permitsEarlier from '../../../../packages/legal-rules/packs/bc-forest-permits-v1.1.0.json'
 import permitsSaved from '../../../../packages/legal-rules/packs/bc-forest-permits-v1.2.0.json'
+import permitsV13 from '../../../../packages/legal-rules/packs/bc-forest-permits-v1.3.0.json'
 import operationsPack from '../../../../packages/legal-rules/packs/bc-forest-operations.json'
 import { questions } from './questions'
 import { ruleTopic } from './topics'
@@ -57,7 +58,7 @@ describe('the permit pack 1.2.0: the FSP’s results for an ordinary block (FRPA
   it('keeps 1.1.0 for saved reviews and moves the block profile to 1.2.0', () => {
     expect(parsePack(permitsEarlier).version).toBe('1.1.0')
     expect(parsePack(permitsEarlier).rules.some((r) => r.id === 'fsp-results')).toBe(false)
-    expect(profile.blockReleases).toContain('bc.forest-permits@1.3.0')
+    expect(profile.blockReleases).toContain('bc.forest-permits@1.4.0')
     expect(profile.blockReleases).not.toContain('bc.forest-permits@1.1.0')
     expect(profile.blockReleases).not.toContain('bc.forest-permits@1.2.0')
   })
@@ -195,9 +196,9 @@ describe('the permit pack 1.3.0: when a site plan is not required (FPPR §33)', 
     const earlier = parsePack(permitsSaved)
     expect(earlier.version).toBe('1.2.0')
     expect(earlier.rules.find((r) => r.id === 'site-plan')?.exceptions).toBeUndefined()
-    expect(permits.version).toBe('1.3.0')
+    expect(parsePack(permitsV13).version).toBe('1.3.0')
     // Only the exceptions and the action's words changed: the rule's scope and trigger are 1.2.0's.
-    const now = permits.rules.find((r) => r.id === 'site-plan')!
+    const now = parsePack(permitsV13).rules.find((r) => r.id === 'site-plan')!
     const then = earlier.rules.find((r) => r.id === 'site-plan')!
     expect([now.scope, now.when, now.provision]).toEqual([then.scope, then.when, then.provision])
   })
@@ -217,5 +218,47 @@ describe('the permit pack 1.3.0: when a site plan is not required (FPPR §33)', 
     })
     expect(claimed.status('site-plan')).toBe('review_required')
     expect(claimed.standing('site-plan')).toBe('relied_on')
+  })
+})
+
+describe('the permit pack 1.4.0: the areas an FSP identifies, mapped and not (FPPR §14(2)–(3))', () => {
+  it('keeps 1.3.0 for saved reviews, with one question for every kind of area', () => {
+    const earlier = parsePack(permitsV13)
+    expect(earlier.facts.some((f) => f.id === 'fdu-feature-unmapped')).toBe(false)
+    expect(profile.blockReleases).not.toContain('bc.forest-permits@1.3.0')
+    expect(permits.version).toBe('1.4.0')
+  })
+
+  it('asks the areas On this ground maps apart from those no public layer maps', () => {
+    const mapped = permits.facts.find((f) => f.id === 'fdu-feature')!.label
+    const unmapped = permits.facts.find((f) => f.id === 'fdu-feature-unmapped')!.label
+    for (const kind of ['fisheries sensitive watershed', 'ungulate winter range', 'scenic area', 'community watershed'])
+      expect(mapped).toContain(kind)
+    expect(mapped).not.toMatch(/lakeshore|L1/)
+    for (const kind of ['lakeshore management zone', 'L1', 'closed to harvest by another enactment'])
+      expect(unmapped).toContain(kind)
+    // Both are asked once the plan applies; neither answer is derived from the other.
+    const asked = run(permits, licensee).open
+    expect(asked).toEqual(expect.arrayContaining(['fdu-feature', 'fdu-feature-unmapped']))
+    expect(run(permits, { ...licensee, 'fdu-feature': false }).open).toContain('fdu-feature-unmapped')
+  })
+
+  it('raises an area of either kind that the plan does not identify, and nothing when neither is there', () => {
+    expect(
+      run(permits, { ...licensee, 'fdu-feature': false, 'fdu-feature-unmapped': false }).status('fdu-identifies'),
+    ).toBe('condition_not_triggered')
+    const unmappedOnly = { ...licensee, 'fdu-feature': false, 'fdu-feature-unmapped': true }
+    expect(run(permits, unmappedOnly).open).toContain('fdu-feature-shown')
+    expect(run(permits, { ...unmappedOnly, 'fdu-feature-shown': false }).status('fdu-identifies')).toBe(
+      'review_required',
+    )
+    expect(
+      run(permits, {
+        ...licensee,
+        'fdu-feature': true,
+        'fdu-feature-unmapped': false,
+        'fdu-feature-shown': false,
+      }).status('fdu-identifies'),
+    ).toBe('review_required')
   })
 })

@@ -292,6 +292,7 @@
       "why": "A third or more of assessed crossings in the three districts sit away from any modelled stream; only the ground shows them.",
       "channels": ["field-survey", "holder", "bcts-business-area"],
       "facts": [
+        { "pack": "bc.block-crossings", "fact": "stream-changes" },
         { "pack": "bc.block-crossings", "fact": "crossings-listed" },
         { "pack": "bc.fppr", "fact": "bank-tributary" }
       ]

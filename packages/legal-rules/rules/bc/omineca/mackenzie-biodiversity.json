@@ -111,6 +111,15 @@
     "title": "Wildlands landscape unit",
     "source": "order",
     "provision": "Guidance 6",
+    "scope": [
+      [
+        {
+          "fact": "applies",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
     "when": [
       [
         {

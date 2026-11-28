@@ -34,6 +34,7 @@ import { CROSSING_STANDING_WORDS, crossingRollup, type CrossingAssessment, type 
 import { unreviewedCandidates } from './candidates'
 import { CrossingEvidencePanel } from './CrossingEvidence'
 import { CrossingReads } from './CrossingReads'
+import { SameStreamOffer } from './SameStreamOffer'
 import { datingBracket, REPLACED_QUESTION } from './dating'
 
 export const CROSSING_STANDING_TONE: Record<CrossingStanding, BadgeTone> = {
@@ -214,6 +215,7 @@ function CrossingDetail({
       </div>
       <TextEntry label="Note" multiline value={record.note ?? ''} onCommit={(note) => change({ note })} />
       <CrossingEvidencePanel plan={plan} record={record} library={library} edit={edit} keepPacks={keepPacks} />
+      <SameStreamOffer plan={plan} record={record} library={library} edit={edit} />
       <CaseReview
         library={library}
         instruments={[...CROSSING_INSTRUMENTS]}

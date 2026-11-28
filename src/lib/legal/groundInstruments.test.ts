@@ -158,7 +158,7 @@ describe('the ground instrument catalogue', () => {
 
   it('names every layer by an instrument, but a context layer, which no instrument names and which says why', () => {
     const context = GROUND_CATALOGUE.layers.filter((l) => l.context)
-    expect(context.map((l) => l.id)).toEqual(['treaty-lands', 'indian-reserves'])
+    expect(context.map((l) => l.id)).toEqual(['treaty-lands', 'indian-reserves', 'national-parks', 'landscape-units'])
     for (const l of context) expect(l.context!.length, l.id).toBeGreaterThan(80)
     const named = structuredClone(raw) as { instruments: { id: string; layer: string }[] }
     // The OGMA instrument tests no field, so only the context rule can refuse it.
@@ -353,5 +353,22 @@ describe('the ground instrument catalogue', () => {
     const x = GROUND_CATALOGUE.instruments.find((i) => i.id === 'federal-critical-habitat')!
     expect(ACTIVITIES.map((a) => x.reach[a].state)).toEqual(['unknown', 'unknown', 'unknown', 'unknown'])
     expect(x.reach.harvest.cites.map((c) => c.provision)).toContain('s. 61(1), (2)')
+  })
+
+  it('reads federal parcels from ParcelMap BC as their own instrument, every cell unknown, apart from private land', () => {
+    const federal = GROUND_CATALOGUE.instruments.find((i) => i.id === 'federal-land')!
+    const privateLand = GROUND_CATALOGUE.instruments.find((i) => i.id === 'private-land')!
+    expect(federal.layer).toBe('private')
+    expect(federal.binds.kind).toBe('none')
+    expect(ACTIVITIES.map((a) => federal.reach[a].state)).toEqual(['unknown', 'unknown', 'unknown', 'unknown'])
+    expect(matches(federal.where, { OWNER_TYPE: 'Federal' })).toBe(true)
+    expect(matches(privateLand.where, { OWNER_TYPE: 'Federal' })).toBe(false)
+    expect(matches(federal.where, { OWNER_TYPE: 'First Nations' })).toBe(false)
+    const parcels = GROUND_CATALOGUE.instruments.filter((i) => i.layer === 'private')
+    expect(layerCql(parcels)).toContain("'Federal'")
+    // The parcel layer never asks for an owner's name.
+    expect(GROUND_CATALOGUE.layers.find((l) => l.id === 'private')!.fields.join()).not.toMatch(/NAME/)
+    // National parks are a context layer: no instrument has cells for them until the Act is read.
+    expect(GROUND_CATALOGUE.layers.find((l) => l.id === 'national-parks')!.context).toMatch(/Canada National Parks Act/)
   })
 })

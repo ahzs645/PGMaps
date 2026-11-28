@@ -1,9 +1,9 @@
 {
   "format": "pgmaps-legal-pack/v1",
   "id": "bc.mackenzie.biodiversity",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "Mackenzie landscape biodiversity order",
-  "description": "The 2008 Mackenzie non-spatial landscape biodiversity objectives as amended in 2010: old forest and old interior forest retention by landscape unit and biogeoclimatic group, the younger-stand allowance, and the Wildlands landscape units. The margins are the reviewer's answers; Review → Mackenzie old forest calculates each Table 2 row from DataBC's VRI as evidence shown beside them, never as the answer.",
+  "description": "The 2008 Mackenzie non-spatial landscape biodiversity objectives as amended in 2010: old forest and old interior forest retention by landscape unit and biogeoclimatic group, the younger-stand allowance, and the Wildlands landscape units. Whether the order reaches the block is asked first, of the part of the block on the ground it applies to, so a block outside the district is asked nothing more and a block split across Crown land, a woodlot or a community forest is answered for its part on the order's ground. The margins are the reviewer's answers; Review → Mackenzie old forest calculates each Table 2 row from DataBC's VRI as evidence shown beside them, never as the answer.",
   "coverage": {
     "from": "2026-11-17",
     "through": "2026-11-27"
@@ -11,12 +11,12 @@
   "facts": [
     {
       "id": "applies",
-      "label": "Does the order apply to the block: Crown land in the Mackenzie Forest District, outside woodlots, research forests and community forests of 600 ha or less?",
+      "label": "Does any part of the block lie on ground the order applies to: Crown land in the Mackenzie Forest District, outside woodlots, research forests and community forests of 600 ha or less (1.2)? Answer the questions below for that part.",
       "type": "boolean"
     },
     {
       "id": "old-margin",
-      "label": "Old forest in the block's unit and group after the harvest, minus the 2010 Table 2 target",
+      "label": "Old forest in the unit and group of the block's part on the order's ground, after the harvest, minus the 2010 Table 2 target",
       "type": "number",
       "unit": "percentage points"
     },
@@ -179,6 +179,15 @@
       "title": "Wildlands landscape unit",
       "source": "order",
       "provision": "Guidance 6",
+      "scope": [
+        [
+          {
+            "fact": "applies",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
       "when": [
         [
           {
