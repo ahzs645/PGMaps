@@ -1,0 +1,35 @@
+{
+  "base": "bc-forest-operations.json",
+  "releases": [
+    {
+      "version": "1.0.20140530",
+      "file": "bc-forest-operations-v1.0.20140530.json",
+      "coverage": {
+        "from": "2014-05-30",
+        "through": "2024-03-31"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2021-11-25_2023-03-29",
+        "instrument": "bc.fppr.2021-03-11_2023-02-09"
+      },
+      "description": "Dated release: from 2014-05-30 to 2024-03-31 neither FRPA Part 2's forest operations plans (ss. 2.35–2.49) nor FPPR Part 2.1 (ss. 4.11–4.59) was in the stored consolidations, so no rule of 1.0.0 is in this release: none of its provisions was in force.",
+      "leaveOut": {
+        "rules": [
+          "fop-required",
+          "fop-listed",
+          "fop-amendment",
+          "fop-year",
+          "schedule",
+          "schedule-year",
+          "public-review",
+          "review-notice",
+          "rights-notice",
+          "rights-extension",
+          "engagement",
+          "site-level-plan",
+          "fop-requirements"
+        ]
+      }
+    }
+  ]
+}

@@ -24,10 +24,18 @@ const packs: Pack[] = readdirSync(new URL('packs/', root))
 const sourceFiles = readdirSync(new URL('sources/bc/', root)).map(
   (n) => read('sources/bc/' + n) as { catalogue: string; citation: { id: string; url: string } },
 )
+/** A dated release cites a past version of the law, which the version index ties to its catalogue source. */
+const pastVersions = new Map(
+  (read('catalogue/generated/versions/index.json').versions as { url: string; sourceId: string }[]).map((v) => [
+    v.url,
+    v.sourceId,
+  ]),
+)
 const catalogueOf = (pack: Pack, sourceId: string) => {
   const cited = pack.sources.find((s) => s.id === sourceId)!
   const file = sourceFiles.find((f) => f.citation.id === cited.id && f.citation.url === cited.url)
-  return catalogue.find((c) => c.id === file?.catalogue)
+  const id = file?.catalogue ?? pastVersions.get(cited.url)
+  return catalogue.find((c) => c.id === id)
 }
 
 /**

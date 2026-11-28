@@ -18,13 +18,20 @@ export interface RuleQuotesFile {
   notice: string
   /** Pack id → rule id (or `exceptionKey` for one of its exceptions) → quotes. */
   rules: Record<string, Record<string, RuleQuote[]>>
+  /**
+   * A dated release's own quotes, by release key (`bc.fppr@1.3.20140630`) and rule id, for a rule the
+   * past text words differently. Every other rule of the release shares the instrument's quotes,
+   * checked against the past text it cites.
+   */
+  releases?: Record<string, Record<string, RuleQuote[]>>
 }
 
 /** A statute quote stays short enough to read as the reason, not as the section. */
 export const MAX_RULE_QUOTE_CHARS = 320
 
-export const quotesFor = (file: RuleQuotesFile | null, packId: string, ruleId: string) =>
-  file?.rules[packId]?.[ruleId] ?? []
+/** A rule's quotes; with a release's `version`, that release's own quotes first. */
+export const quotesFor = (file: RuleQuotesFile | null, packId: string, ruleId: string, version?: string) =>
+  (version ? file?.releases?.[`${packId}@${version}`]?.[ruleId] : undefined) ?? file?.rules[packId]?.[ruleId] ?? []
 
 /** The key an exception's quotes are kept under, beside its rule's: "limit-60#basal-retention". */
 export const exceptionKey = (ruleId: string, exceptionId: string) => `${ruleId}#${exceptionId}`

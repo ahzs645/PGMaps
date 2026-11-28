@@ -66,6 +66,8 @@ Run from the PGMaps repository root using Python 3.10+:
 python3 scripts/legal-rules/import_bclaws.py --source bc.frpa
 python3 scripts/legal-rules/import_bclaws.py --source bc.fppr
 python3 scripts/legal-rules/import_bclaws.py --source bc.gar
+python3 scripts/legal-rules/import_bclaws_versions.py --source bc.fppr --history --cache /path/outside/the/repo
+python3 scripts/legal-rules/import_bclaws_versions.py --source bc.fppr --store 2016-12-31 --cache /path/outside/the/repo
 python3 -m unittest discover -s scripts/legal-rules -p 'test_*.py'
 npx vitest run packages/legal-rules/tests
 ```
@@ -74,6 +76,13 @@ The importer uses official CiviX XML, not HTML scraping, and emits **every secti
 (with its section number, title, hierarchy and normalized-text SHA256). This supports
 change detection and provision-by-provision extraction queues. It does **not**
 automatically turn legislative language into executable obligations.
+
+`import_bclaws_versions.py` stores the law as it stood earlier: `--history` indexes BC Laws'
+archived consolidations of a source (`consol<N>` for Acts, `loo<N>` for regulations) and the
+change dates its point-in-time record lists, and `--store` writes one consolidation whole to
+`catalogue/generated/versions/`, named by the dates its text was in force. Dated releases built
+from `dated/` read those versions; see [the planner contract](../../docs/forestry-patch-scenarios.md),
+**The law as it stood on an earlier date**.
 
 For offline testing, pass `--xml /path/to/snapshot.xml --min-sections 1`; never
 describe a tiny fixture as an indexed complete statute.

@@ -22,6 +22,7 @@ import { crossingsOf } from '../crossings/record'
 import { assessCase } from '../crossings/standing'
 import type { Plan, ReviewCase } from '../plan'
 import { openFacts, type Finding } from '../review/questions'
+import { currentReleases } from '../review/releaseHistory'
 import { bctsPlanOf, CHANNEL_CATALOGUE, channelOf, gapKindOf, gapKindOfFact, type GapKind } from './channels'
 import { recordIdsOf } from './record'
 
@@ -56,7 +57,7 @@ export const gapId = (kind: GapKind, block: string, schedule: string, crossing?:
 
 /** The block's review as the review step shows it: its own, or a fresh one on the block releases. */
 export const blockReviewOf = (plan: Pick<Plan, 'reviews'>, block: string): ReviewCase =>
-  plan.reviews[block] ?? { selected: [...profile.blockReleases], date: profile.assessmentDate, sets: {} }
+  plan.reviews[block] ?? { selected: currentReleases(profile.blockReleases), date: profile.assessmentDate, sets: {} }
 
 const unanswered = (facts: FactSet, id: string) => !facts.facts.some((f) => f.id === id && f.value !== null)
 

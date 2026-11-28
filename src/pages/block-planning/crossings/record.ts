@@ -18,6 +18,7 @@ import { list, object, text, type JsonObject } from '@/lib/jsonGuards'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import type { FactSet } from '../../../../packages/legal-rules/src/contract'
 import { entryOf, shapeOf, type Block, type Plan, type ReviewCase } from '../plan'
+import { currentReleases } from '../review/releaseHistory'
 import { shapeSignature } from '../records'
 import { parseSightings, type CrossingSighting } from './dating'
 import { parseAliases, type CrossingAlias } from './key'
@@ -118,7 +119,7 @@ export interface CrossingRecord {
 }
 
 /** The releases a new crossing is reviewed under. */
-export const CROSSING_RELEASES: readonly string[] = profile.crossingReleases
+export const CROSSING_RELEASES: readonly string[] = currentReleases(profile.crossingReleases)
 const instrumentOf = (key: string) => key.slice(0, key.lastIndexOf('@'))
 /** The instruments a crossing case may use: those of the crossing releases, never a block's. */
 export const CROSSING_INSTRUMENTS: readonly string[] = [...new Set(CROSSING_RELEASES.map(instrumentOf))]

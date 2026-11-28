@@ -12,6 +12,7 @@ import {
   type Scalar,
 } from '../../../../packages/legal-rules/src/contract'
 import { questions } from './questions'
+import { currentReleases } from './releaseHistory'
 import { ruleTopic } from './topics'
 
 const pack = parsePack(raw)
@@ -51,7 +52,7 @@ const passage = { 'authorized-person': true, 'activity-passage-effect': true }
 
 describe('FPPR at a stream crossing', () => {
   it('is a crossing release beside the water pack, and never a block release', () => {
-    expect(profile.crossingReleases).toEqual(['bc.water-crossings@2.0.0', releaseKey(pack)])
+    expect(currentReleases(profile.crossingReleases)).toEqual(['bc.water-crossings@2.0.0', releaseKey(pack)])
     expect(profile.blockReleases.some((k) => k.startsWith(pack.id + '@'))).toBe(false)
     expect(pack.rules.map((r) => [r.id, r.provision])).toEqual([
       ['crossing-build', '55(1)'],

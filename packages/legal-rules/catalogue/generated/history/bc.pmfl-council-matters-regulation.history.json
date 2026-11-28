@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "1.0.0",
+  "sourceId": "bc.pmfl-council-matters-regulation",
+  "officialUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/372_2004",
+  "method": "archived-consolidation-xml",
+  "retrievedAt": "2026-11-28T19:23:06.992644+00:00",
+  "legalStatus": "DATES AND SECTION FINGERPRINTS ONLY — NO TEXT, NO SECTIONS INTERPRETED",
+  "pointInTime": {
+    "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/372_2004_pit",
+    "xmlSha256": "88081a2444db5521ace9b69e9acae382b5da7bd21e8713f019523387a7b0d37a",
+    "changes": {
+      "2014-06-30": [
+        "1"
+      ],
+      "2016-02-29": [
+        "1"
+      ]
+    }
+  },
+  "licence": {
+    "name": "King's Printer Licence – British Columbia",
+    "url": "https://www.bclaws.gov.bc.ca/standards/Licence.html",
+    "notice": "These materials contain information that has been derived from information originally made available by the Province of British Columbia at: http://www.bclaws.gov.bc.ca and this information is being used in accordance with the King's Printer Licence – British Columbia available at: https://www.bclaws.gov.bc.ca/standards/Licence.html. They have not, however, been produced in affiliation with, or with the endorsement of, the Province of British Columbia and THESE MATERIALS ARE NOT AN OFFICIAL VERSION."
+  },
+  "consolidations": [
+    {"collection":"loo93","title":"Consolidation 93 - April 22, 2014","date":"2014-04-22","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo93/loo93/10_372_2004","xmlSha256":"f2b4868a22a4e41dc6f8efd2006d806c3221929668e45d63209ed63b53d751bf","sectionCount":5,"sections":{"1":"7c5fa5edc0505a89","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo94","title":"Consolidation 94 - August 26, 2014","date":"2014-08-26","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo94/loo94/10_372_2004","xmlSha256":"4c3c1ab3773e7786c0203e5a878ee21f6da1f0d0a3d2b8cd6e4767536483353c","sectionCount":5,"sections":{"1":"e2c7600b0fa62321","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo95","title":"Consolidation 95 - December 31, 2014","date":"2014-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo95/loo95/10_372_2004","xmlSha256":"7f0e9c937a7f00f412fc5eba65cdaded7082f631110575db16af8e48a7c5a72c","sectionCount":5,"sections":{"1":"e2c7600b0fa62321","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo96","title":"Consolidation 96 - May 5, 2015","date":"2015-05-05","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo96/loo96/10_372_2004","xmlSha256":"4c3c1ab3773e7786c0203e5a878ee21f6da1f0d0a3d2b8cd6e4767536483353c","sectionCount":5,"sections":{"1":"e2c7600b0fa62321","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo97","title":"Consolidation 97 - September 8, 2015","date":"2015-09-08","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo97/loo97/10_372_2004","xmlSha256":"7f0e9c937a7f00f412fc5eba65cdaded7082f631110575db16af8e48a7c5a72c","sectionCount":5,"sections":{"1":"e2c7600b0fa62321","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo98","title":"Consolidation 98 - December 31, 2015","date":"2015-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo98/loo98/10_372_2004","xmlSha256":"7f0e9c937a7f00f412fc5eba65cdaded7082f631110575db16af8e48a7c5a72c","sectionCount":5,"sections":{"1":"e2c7600b0fa62321","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo99","title":"Consolidation 99 - May 3, 2016","date":"2016-05-03","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo99/loo99/10_372_2004","xmlSha256":"fcaf42659ba78a301c86929d1fed36a7d0a3d8ee294b7cf025e2129befa351fd","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo100","title":"Consolidation 100 - September 6, 2016","date":"2016-09-06","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo100/loo100/10_372_2004","xmlSha256":"fcaf42659ba78a301c86929d1fed36a7d0a3d8ee294b7cf025e2129befa351fd","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo101","title":"Consolidation 101 - December 31, 2016","date":"2016-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo101/loo101/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo102","title":"Consolidation 102 - April 25, 2017","date":"2017-04-25","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo102/loo102/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo103","title":"December 31, 2017","date":"2017-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo103/loo103/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo104","title":"December 31, 2018","date":"2018-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo104/loo104/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo105","title":"December 31, 2019","date":"2019-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo105/loo105/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo106","title":"December 31, 2020","date":"2020-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo106/loo106/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo107","title":"December 31, 2021","date":"2021-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo107/loo107/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo108","title":"December 31, 2022","date":"2022-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo108/loo108/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo109","title":"December 31, 2023","date":"2023-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo109/loo109/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo110","title":"December 31, 2024","date":"2024-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo110/loo110/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}},
+    {"collection":"loo111","title":"December 31, 2025","date":"2025-12-31","documentUrl":"https://www.bclaws.gov.bc.ca/civix/document/id/loo111/loo111/10_372_2004","xmlSha256":"44301ddc44943a28008dd653993dd7f17356b79fa1bcd2a862c619b13ef39d1d","sectionCount":5,"sections":{"1":"79adcc77325d7bbc","2":"785c871359698742","3":"a0d8328faf165a2d","4":"f896d5c103f537de","5":"37ef79816c528992"}}
+  ]
+}

@@ -1,0 +1,88 @@
+# Reviewing a block under the law as it stood: back-test, 28 November 2026
+
+The block planner could review a block only under the law as it stood in November 2026: every release covered a window of a few days, so a review dated to a harvested block's permit issue date assessed nothing. This note records how the law as it stood earlier was stored, the dated releases built from it, and what the back-test of 27 November 2026 shows when its 22 harvested blocks are reviewed on their permit's issue date and on the date harvest started. The cases are numbered as in that back-test; their openings, licences and places stay out of the repository.
+
+The rules are in [the planner contract](../forestry-patch-scenarios.md), **The law as it stood on an earlier date**.
+
+## Where the earlier law comes from
+
+BC Laws keeps three things for a past date. Only the first is used.
+
+| What | Address | Used? |
+| --- | --- | --- |
+| Archived consolidations, whole, as XML | `civix/document/id/consol<N>/consol<N>/<id>/xml` for Acts (about twice a year since 1997, consolidation 46 is 7 July 2026); `loo<N>/loo<N>/<id>/xml` for regulations (three times a year to April 2017, then each 31 December, to 31 December 2025) | Yes: every stored version |
+| Point-in-time pages, `<id>_pit` | `civix/document/id/complete/statreg/<id>_pit/xml` | Only the dates of each change and the sections it names, to bound a window. Its "BEFORE amended" text is never stitched into a stored version |
+| Whole-version PDFs | `civix/document/id/crbc/crbc/<id>_pit_<yyyy_mm_dd>` | Not yet. Needed only where no consolidation holds a version (below) |
+
+A consolidation lists a regulation under the Act it is made under; some carry a numbered prefix there (the Private Managed Forest Land Council Regulation is `11_182_2007`), which the importer finds by walking that Act's folder. An Act's id in a consolidation carries `00_` (`00_02069_01`), and the Forest Act is read whole as `96157_00_multi`. The Water Sustainability Act is in no consolidation before it came into force.
+
+Histories were read for the 13 statutes and regulations the in-scope packs cite: FRPA, the FPPR, the Forest Act, the WLPPR, the Private Managed Forest Land Act and its three regulations, the Mineral Tenure Act, the Mines Act, the Government Actions Regulation, and the Water Sustainability Act and Regulation (19 or 20 consolidations each, 2014 to 2026; 812 kB of fingerprints, no text). Thirty-eight whole versions were stored, the ones the back-test's dates need (9.9 MB).
+
+Older consolidations print a space before punctuation after an inline element ("the Forest Act ;"); the importer drops it, so the words compare with today's text and quotes match. One real difference looked like formatting and is not: the FPPR's s. 52(1) table printed ">20" and ">10" until the 2017 consolidation and "≥20" from the 2018 one.
+
+## How a window is bounded
+
+A dated release covers only the dates on which every section its instrument's releases cite printed the words of the version it reads. A recorded change to one of those sections ends a window. A change the point-in-time record does not list is known only to fall between two consolidations, and the days between them stay uncovered. Three such gaps matter here:
+
+- **The FPPR's s. 52 table, 2018.** The change from ">" to "≥" is in no point-in-time note. The FPPR pack's rules cite s. 52, so no FPPR release covers 1 January to 30 December 2018.
+- **The FPPR's definitions, 25 June to 9 December 2018.** Section 1 changed on both dates, and no consolidation falls between them: the version exists only as the PDF `14_2004_pit_2018_06_25`. The land status pack (which quotes "agreement holder") and the FPPR crossing pack (which reads "fish stream") are uncovered there.
+- **The Forest Act, 28 July to 17 December 2015.** Sections 22.2 and 43.55 changed on 28 July and s. 1 on 18 December; no consolidation falls between. The land status pack is uncovered there.
+
+The Water Sustainability Act came into force on 29 February 2016 but first appears in the consolidation of 7 September 2016, and nothing earlier confirms its words, so the water crossing pack starts on 7 September 2016.
+
+## The releases added
+
+Each is a shipped release's rules read in the past versions named. The patch number is the date the window opens.
+
+| Release | Window | Text read | Rules | What the past text changes |
+| --- | --- | --- | --- | --- |
+| `bc.fppr@1.3.20140630` | 2014-06-30 to 2017-12-31 | FPPR as at 31 Dec 2017 | 26 of 30 | Sections 4.33, 4.44, 4.51 and 34.6 were not in the regulation: the shortened public review, amendment and map screens are out, and so is every §4.51 exemption. Section 52(1)'s table said "more than" 20% or 10%, so `basal-retention` is raised at exactly the figure, with its own quote |
+| `bc.fppr@1.3.20181231` | 2018-12-31 to 2021-03-10 | FPPR as at 31 Dec 2020 | 26 of 30 | The same four rules and the §4.51 exemptions out |
+| `bc.fppr@1.3.20210311` | 2021-03-11 to 2024-03-31 | FPPR as at 31 Dec 2022 | 26 of 30 | The same |
+| `bc.fppr-crossings@1.0.2014…–1.0.2021…` (4) | 2014-06-30 to 2018-06-24; 2018-12-10 to 2023-06-25 | FPPR | 7 of 7 | §4.51's exemption out. The fish stream definition and ss. 55–57, 72, 73 print the same words |
+| `bc.land-status@1.1.2016…–1.1.2021…` (6) | 2016-02-29 to 2018-06-24; 2019-04-01 to 2023-06-25 | Forest Act, FRPA, FPPR, PMFLA, WLPPR | 12 of 12 | Until April 2024 the Forest Act said a woodlot licence "give[s]" and a tree farm licence "grant[s]" the exclusive right, where it now says "must": the same effect, quoted as printed. Before 7 March 2017 there was no reduction for BCTS licences (ss. 45(1)(f.2), 43.3(1)(g.3)), so those two exceptions are out of the first release |
+| `bc.mineral-tenure@1.0.20150401`, `1.0.20170307` | 2015-04-01 to 2020-08-13 | Forest Act, Mineral Tenure Act, Mines Act | 5 of 5 | Until 14 August 2020 the Mines Act gave the permit and the written exemption to the chief inspector, not the chief permitting officer: `pit-permit` says so, with its own quote |
+| `bc.mineral-tenure@1.0.20200814` | 2020-08-14 to 2023-07-14 | The same | 5 of 5 | None |
+| `bc.private-managed-forest@1.0.20140701`, `1.0.20160229` | 2014-07-01 to 2019-06-30 | The three PMFL regulations | 13 of 14 | The Council Regulation's s. 14.1 (drinking water) came into force on 1 July 2019: `drinking-water` is out |
+| `bc.private-managed-forest@1.0.20190701` | 2019-07-01 to 2025-12-31 | The same | 14 of 14 | None |
+| `bc.woodlot-practices@1.0.20150505`, `1.0.20160229` | 2015-05-05 to 2023-06-25 | WLPPR | 20 of 20 | Section 39(1)(h) did not yet name a trail-based recreation area: the exception is worded and quoted as printed |
+| `bc.forest-operations@1.0.20140530` | 2014-05-30 to 2024-03-31 | FRPA and FPPR | 0 of 13 | Neither FRPA's forest operations plans (ss. 2.35–2.49) nor FPPR Part 2.1 was in any consolidation to March 2024. The release has no rules: none of its provisions was law on those dates |
+| `bc.omineca.visual-quality@1.1.20140422` | 2014-04-22 to 2025-12-31 | GAR and FPPR; the 2005 and 2006 orders | 10 of 10 | None. The orders were made in 2005 and 2006 |
+| `bc.water-crossings@2.0.2016…–2.0.2019…` (3) | 2016-09-07 to 2023-08-31 | Water Sustainability Act and Regulation | 18 of 18 | None. Section 39 of the Regulation changed in paragraphs no rule cites |
+
+Packs left alone, as asked, and the dated releases they would need:
+
+- **`bc.forest-permits` 1.4.0** (changed on `claude/review-questions`). It cites FRPA ss. 3, 4, 10, 15.1, 20.22, 20.23, FPPR ss. 14, 33, 34.2, 34.5 and Forest Act ss. 52.02, 52.05, 117, 209, 215, 223. FRPA s. 15.1 and FPPR ss. 34.2 and 34.5 (forest operations maps) and Forest Act ss. 52.02, 209 and 215 need checking for when they came in; FRPA s. 3 changed in 2023 and 2024, and FPPR s. 14 on 11 March 2021.
+- **`bc.mackenzie.biodiversity` 1.2.0** (same branch). Its orders date from 2008 and 2010, so a dated release needs only the window those orders set.
+- **`bc.block-crossings` 1.1.0** (same branch). Water Sustainability Act s. 11 is unchanged since the Act's first consolidation, so one release from 7 September 2016 would cover the back-test.
+- **`bc.omineca.old-growth`** (left alone). Its orders date from 2001 to 2010, but its COFA rules rest on the 2022 letter of expectations and so did not exist before it.
+
+## The back-test, reviewed on its own dates
+
+Each case's answers from the earlier back-test (pass A, the record; pass B, a careful reviewer) were given to the release the date picks; an answer moves only to a release that asks the same question the same way. Case 12's harvesting authority was not found, so it has a harvest date and no issue date. Case 22's permit was issued in 1999, under the Forest Practices Code.
+
+How many of the 43 review dates each pack assessed (it was 0 of 43 for every pack before):
+
+| Pack | Assessed | Not assessed, and why |
+| --- | --- | --- |
+| Land status | 39 | Case 20's issue date (Forest Act, 2015 gap); case 2's harvest and case 18's issue date (FPPR definitions, version only as PDF); case 22's issue date (before FRPA) |
+| Woodlot practices, private managed forest, mineral tenure, forest operations, visual quality | 42 each | Case 22's issue date |
+| FPPR | 36 | The six dates in 2018 (cases 2, 7, 9 twice, 18, 19: the s. 52 table's unrecorded change); case 22's issue date |
+| Cutting and road permits, old growth, Mackenzie biodiversity, stream crossings on the block | 0 | Left alone (above) |
+| Water crossings, per crossing | 45 of 46 crossing-dates | Case 7's issue date (June 2016, before the Act's first consolidation) |
+| FPPR at a crossing | 38 of 46 | The 2018 definitions window (cases 2 and 18) |
+
+What changes against a review on 17 November 2026, both passes:
+
+- **No finding is raised or cleared by the older text.** In every case and on every date, the rules raised under the dated releases are the same as under the current ones: case 1 and others still raise `limit-60` (cutblock size) on their dates, and the visual quality findings stay where the order applies. The differences in the older text fall on facts the back-test does not give: a riparian basal area of exactly 20% or 10%, a claimed §4.51 exemption, a BCTS reduction claimed before March 2017, a Mines Act exemption.
+- **Packs with no dated release still say so.** On the cases' own dates the old growth, permit, Mackenzie and block crossing packs read *Not assessed on this date*, as every pack did before, so case 1's `cofa` finding is not shown for its dates; it is not cleared either.
+- **Exceptions a past date did not have are no longer offered.** Every FPPR rule loses its §4.51 exemption before April 2024, and the forest operations plan pack raises nothing before then, because the regime did not exist.
+- **Case 22.** Its 1999 permit date is *Not assessed* for every pack: the Forest Practices Code is not stored, as decided. Its 2016 harvest date is assessed like the others.
+
+Nothing here says a block complied.
+
+## Next steps
+
+1. Read the whole-version PDFs where no consolidation holds the version (the FPPR from 25 June 2018, the Forest Act from 28 July 2015), keeping the extracted text with the PDF's address and checksum and saying it came from the PDF. That covers cases 2 and 18 on those dates, case 20's issue date, and, once the 2018 PDF shows which table s. 52 printed, part of the FPPR's 2018 gap.
+2. Dated releases for the four packs left alone, once the other branch is merged.
+3. Store the Water Act (in force until 29 February 2016) before covering crossings before then; until it is stored the water crossing pack starts on 7 September 2016.

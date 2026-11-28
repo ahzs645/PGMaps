@@ -1,0 +1,231 @@
+{
+  "base": "bc-woodlot-practices.json",
+  "releases": [
+    {
+      "version": "1.0.20150505",
+      "file": "bc-woodlot-practices-v1.0.20150505.json",
+      "coverage": {
+        "from": "2015-05-05",
+        "through": "2016-02-28"
+      },
+      "texts": {
+        "wlppr": "bc.wlppr.2015-09-08_2016-02-28"
+      },
+      "description": "Dated release: 1.0.0's rules as the law stood from 2015-05-05 to 2016-02-28, read in BC Laws' archived consolidation. Section 39(1)(h) did not yet name a trail-based recreation area.",
+      "rules": {
+        "reserve-zone-trees": {
+          "id": "reserve-zone-trees",
+          "title": "No trees cut, modified or removed in a riparian reserve zone",
+          "source": "wlppr",
+          "provision": "39(1)–(2)",
+          "scope": [
+            [
+              {
+                "fact": "land",
+                "op": "in",
+                "value": ["Crown land", "Private land", "Both Crown and private land"]
+              },
+              {
+                "fact": "licence-area",
+                "op": "eq",
+                "value": "A woodlot licence"
+              },
+              {
+                "fact": "woodlot-holder",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "riparian-reserve",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "exceptions": [
+            {
+              "id": "plan",
+              "label": "The woodlot licence plan specifies the cutting, modification or removal, as an alternative performance requirement (§§39(1), 13(1)(e))",
+              "source": "wlppr",
+              "provision": "39(1)",
+              "kind": "by-law",
+              "evidence": ["The plan’s provision and the location it applies to"]
+            },
+            {
+              "id": "safety",
+              "label": "Felling or modifying a safety hazard, with no other practicable option (§39(1)(a))",
+              "source": "wlppr",
+              "provision": "39(1)(a)",
+              "kind": "by-law",
+              "evidence": ["The hazard and the options considered"]
+            },
+            {
+              "id": "windfirm",
+              "label": "Topping or pruning a tree that is not wind firm (§39(1)(b))",
+              "source": "wlppr",
+              "provision": "39(1)(b)",
+              "kind": "by-law",
+              "evidence": ["The tree and why it is not wind firm"]
+            },
+            {
+              "id": "crossing-yarding",
+              "label": "A stream crossing, a full suspension yarding corridor or guyline tiebacks (§39(1)(c)–(e))",
+              "source": "wlppr",
+              "provision": "39(1)(c)–(e)",
+              "kind": "by-law",
+              "evidence": ["The crossing, corridor or tiebacks and the trees they take"]
+            },
+            {
+              "id": "damaged",
+              "label": "A sanitation treatment, or a tree windthrown or damaged by fire, insects, disease or other causes, without a material adverse impact on the zone (§39(1)(f)–(g))",
+              "source": "wlppr",
+              "provision": "39(1)(f)–(g)",
+              "kind": "by-law",
+              "evidence": ["The damage or treatment, and why the zone is not harmed"]
+            },
+            {
+              "id": "recreation",
+              "label": "An interpretive forest site, recreation site, recreation facility or recreation trail (§39(1)(h))",
+              "source": "wlppr",
+              "provision": "39(1)(h)",
+              "kind": "by-law",
+              "evidence": ["The site or trail and its authority"]
+            },
+            {
+              "id": "workers-compensation",
+              "label": "Only as needed to conform to the Workers Compensation Act and its regulations (§2(9))",
+              "source": "wlppr",
+              "provision": "2(9)",
+              "kind": "by-law",
+              "evidence": ["The safety requirement and why the practice could not also be met"]
+            }
+          ],
+          "finding": "Trees in a riparian reserve zone may not be cut, modified or removed unless the woodlot licence plan specifies it or the work is limited to one of the listed purposes; a tree felled, topped, pruned or modified for one of them may be removed only if removing it will not have a material adverse effect on the reserve zone.",
+          "actions": [
+            {
+              "kind": "implement",
+              "description": "Keep the block’s boundary and falling out of every reserve zone, and record any tree taken for a listed purpose."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "1.0.20160229",
+      "file": "bc-woodlot-practices-v1.0.20160229.json",
+      "coverage": {
+        "from": "2016-02-29",
+        "through": "2023-06-25"
+      },
+      "texts": {
+        "wlppr": "bc.wlppr.2017-12-31_2023-06-25"
+      },
+      "description": "Dated release: 1.0.0's rules as the law stood from 2016-02-29 to 2023-06-25, read in BC Laws' archived consolidation. Section 39(1)(h) did not yet name a trail-based recreation area.",
+      "rules": {
+        "reserve-zone-trees": {
+          "id": "reserve-zone-trees",
+          "title": "No trees cut, modified or removed in a riparian reserve zone",
+          "source": "wlppr",
+          "provision": "39(1)–(2)",
+          "scope": [
+            [
+              {
+                "fact": "land",
+                "op": "in",
+                "value": ["Crown land", "Private land", "Both Crown and private land"]
+              },
+              {
+                "fact": "licence-area",
+                "op": "eq",
+                "value": "A woodlot licence"
+              },
+              {
+                "fact": "woodlot-holder",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "riparian-reserve",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "exceptions": [
+            {
+              "id": "plan",
+              "label": "The woodlot licence plan specifies the cutting, modification or removal, as an alternative performance requirement (§§39(1), 13(1)(e))",
+              "source": "wlppr",
+              "provision": "39(1)",
+              "kind": "by-law",
+              "evidence": ["The plan’s provision and the location it applies to"]
+            },
+            {
+              "id": "safety",
+              "label": "Felling or modifying a safety hazard, with no other practicable option (§39(1)(a))",
+              "source": "wlppr",
+              "provision": "39(1)(a)",
+              "kind": "by-law",
+              "evidence": ["The hazard and the options considered"]
+            },
+            {
+              "id": "windfirm",
+              "label": "Topping or pruning a tree that is not wind firm (§39(1)(b))",
+              "source": "wlppr",
+              "provision": "39(1)(b)",
+              "kind": "by-law",
+              "evidence": ["The tree and why it is not wind firm"]
+            },
+            {
+              "id": "crossing-yarding",
+              "label": "A stream crossing, a full suspension yarding corridor or guyline tiebacks (§39(1)(c)–(e))",
+              "source": "wlppr",
+              "provision": "39(1)(c)–(e)",
+              "kind": "by-law",
+              "evidence": ["The crossing, corridor or tiebacks and the trees they take"]
+            },
+            {
+              "id": "damaged",
+              "label": "A sanitation treatment, or a tree windthrown or damaged by fire, insects, disease or other causes, without a material adverse impact on the zone (§39(1)(f)–(g))",
+              "source": "wlppr",
+              "provision": "39(1)(f)–(g)",
+              "kind": "by-law",
+              "evidence": ["The damage or treatment, and why the zone is not harmed"]
+            },
+            {
+              "id": "recreation",
+              "label": "An interpretive forest site, recreation site, recreation facility or recreation trail (§39(1)(h))",
+              "source": "wlppr",
+              "provision": "39(1)(h)",
+              "kind": "by-law",
+              "evidence": ["The site or trail and its authority"]
+            },
+            {
+              "id": "workers-compensation",
+              "label": "Only as needed to conform to the Workers Compensation Act and its regulations (§2(9))",
+              "source": "wlppr",
+              "provision": "2(9)",
+              "kind": "by-law",
+              "evidence": ["The safety requirement and why the practice could not also be met"]
+            }
+          ],
+          "finding": "Trees in a riparian reserve zone may not be cut, modified or removed unless the woodlot licence plan specifies it or the work is limited to one of the listed purposes; a tree felled, topped, pruned or modified for one of them may be removed only if removing it will not have a material adverse effect on the reserve zone.",
+          "actions": [
+            {
+              "kind": "implement",
+              "description": "Keep the block’s boundary and falling out of every reserve zone, and record any tree taken for a listed purpose."
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

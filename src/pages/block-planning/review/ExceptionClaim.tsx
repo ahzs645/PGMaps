@@ -148,7 +148,7 @@ export function ExceptionClaim({
                   sourceUrl: chosen.source.url,
                   sourceTitle: chosen.source.title,
                   provision: chosen.provision,
-                  rule: { pack: pack.id, id: exceptionKey(rule.id, chosen.id) },
+                  rule: { pack: pack.id, id: exceptionKey(rule.id, chosen.id), version: pack.version },
                 }}
               />
             </Suspense>

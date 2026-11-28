@@ -23,7 +23,8 @@ import {
   type OrderLinks,
   type SectionState,
 } from '@/lib/legal/coverage'
-import { catalogueIdForUrl, catalogueSource, catalogueSources } from '@/lib/legal/lawLibrary'
+import { catalogueIdForUrl, catalogueSource, catalogueSources, lawVersions } from '@/lib/legal/lawLibrary'
+import { readsPastText } from '@/lib/legal/lawVersions'
 import { hasOrderText } from '@/lib/legal/sourceKinds'
 import { cn } from '@/lib/utils'
 import adminAreas from '../../../packages/legal-rules/catalogue/admin-areas.json'
@@ -95,7 +96,12 @@ export default function CoverageMap() {
       live = false
     }
   }, [])
-  const index = useMemo(() => citationIndex(defaults, ground.instruments as never, catalogueIdForUrl, isOrder), [])
+  // What the rules reach today: a dated release reads a past version of the law.
+  const index = useMemo(() => {
+    const past = new Set(lawVersions.map((v) => v.url))
+    const current = defaults.filter((p) => !readsPastText(p, past))
+    return citationIndex(current, ground.instruments as never, catalogueIdForUrl, isOrder)
+  }, [])
   if (!reviews) return <p className="text-sm text-muted-foreground">Reading the review…</p>
   const ordered = [...reviews].sort((a, b) => {
     const pa = PRIORITY.indexOf(a.source)
