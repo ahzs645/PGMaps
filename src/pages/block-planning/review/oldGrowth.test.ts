@@ -5,7 +5,7 @@ import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import raw from '../../../../packages/legal-rules/packs/bc-omineca-old-growth.json'
 import saved from '../../../../packages/legal-rules/packs/bc-omineca-old-growth-v1.1.0.json'
 import kept from '../../../../packages/legal-rules/packs/bc-omineca-old-growth-v1.2.0.json'
-import { findingCounts } from './questions'
+import { findingCounts, questions } from './questions'
 import { ruleTopic } from './topics'
 
 const pack = parsePack(raw)
@@ -121,13 +121,41 @@ describe('old growth 1.3.0', () => {
   })
 
   it('reads a COFA against the 2004 order, with the district managers’ letter beside it and not as its basis', () => {
-    expect(raised(pack, { cofa: true })).toEqual(['cofa-old-forest'])
+    expect(raised(pack, { 'pg-tsa': true, cofa: true })).toEqual(['cofa-old-forest'])
     const rule = pack.rules.find((r) => r.id === 'cofa-old-forest')!
     expect(pack.sources.find((s) => s.id === rule.source)?.url).toContain('princegeorge_tsa_fpc_20oct2004')
     expect(rule.exceptions).toBeUndefined()
     expect(rule.context?.map((c) => c.source)).toEqual(['pgtsa-loe', 'pgtsa-loe', 'pgtsa-loe'])
     expect(pack.rules.some((r) => r.id === 'cofa' || r.id === 'cofa-summary')).toBe(false)
     expect(raised(previous, { cofa: true, 'cofa-summary': false })).toEqual(['cofa', 'cofa-summary'])
+  })
+
+  it('asks first which district or TSA the block is in, and the Mugaha, Obo–Fox and COFA questions only there', () => {
+    const open = (answers: Record<string, Scalar>) =>
+      questions(pack, run(pack, answers).facts, run(pack, answers).findings, new Set())
+        .filter((q) => q.state === 'open')
+        .map((q) => q.fact.id)
+    // With nothing answered, the district and the TSA are asked; the areas inside them are not.
+    const first = open({})
+    expect(first).toEqual(expect.arrayContaining(['mackenzie-district', 'pg-tsa']))
+    for (const id of ['mugaha', 'obo-fox', 'cofa', 'mugaha-share', 'weissener']) expect(first).not.toContain(id)
+    // A Prince George block: the COFA question, never Mugaha or Obo–Fox.
+    const pg = open({ 'mackenzie-district': false, 'pg-tsa': true })
+    expect(pg).toContain('cofa')
+    for (const id of ['mugaha', 'obo-fox']) expect(pg).not.toContain(id)
+    // A Mackenzie block: Mugaha and Obo–Fox, never the COFA.
+    const mk = open({ 'mackenzie-district': true, 'pg-tsa': false })
+    expect(mk).toEqual(expect.arrayContaining(['mugaha', 'obo-fox']))
+    expect(mk).not.toContain('cofa')
+    // Outside both, the gates settle every one of those rules as not applying, and nothing is raised.
+    const outside = run(pack, { 'mackenzie-district': false, 'pg-tsa': false })
+    const gated = ['cofa-old-forest', 'mugaha-share', 'mugaha-reserve', 'obo-fox-retention', 'weissener']
+    for (const id of gated) expect(outside.findings.find((f) => f.rule === id)?.status, id).toBe('outside_scope')
+    // A yes to the area itself still raises its rules, as before.
+    expect(raised(pack, { 'mackenzie-district': true, 'obo-fox': true })).toContain('obo-fox-retention')
+    expect(raised(pack, { 'mackenzie-district': false, 'obo-fox': true })).not.toContain('obo-fox-retention')
+    // The gates are this release's alone; 1.2.0 is kept as it was.
+    expect(previous.facts.some((f) => f.id === 'mackenzie-district' || f.id === 'pg-tsa')).toBe(false)
   })
 
   it('files every new rule under a topic', () => {

@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parsePack, type Pack } from '../../../packages/legal-rules/src/contract'
+import profile from '../../../packages/legal-rules/forestry-profile.json'
+import { RANGE_RELEASE } from '../../pages/block-planning/review/rangeReview'
 import { GUIDANCE_FORMS, hasOrderText, isLaw, SOURCE_GROUP, SOURCE_KINDS, type SourceKind } from './sourceKinds'
 
 const root = new URL('../../../packages/legal-rules/', import.meta.url)
@@ -40,9 +42,9 @@ const catalogueOf = (pack: Pack, sourceId: string) => {
 
 /**
  * Rules shipped before the owner's decision of 28 November 2026 that rest on policy or a letter. A kept
- * release is never changed, so these stay as they were shipped; a new release of either pack must move
- * them to `context`. Crown grazing's lease rules rest on the 2004 grazing policy and wait for its next
- * release. Nothing may be added to this list.
+ * release is never changed, so these stay as they were shipped, for reviews saved with them; every
+ * release in use has moved them to `context` (old growth 1.3.0, crown grazing 1.4.0), which the next
+ * test checks. Nothing may be added to this list, and an entry goes when its kept release is removed.
  */
 const SHIPPED_BEFORE_THE_DECISION = [
   'bc.crown-grazing@1.0.0:lease-review-with-lessee',
@@ -101,6 +103,25 @@ describe('source kinds', () => {
           if (!isLaw(catalogueOf(p, x.source)?.kind)) found.push(`${p.id}@${p.version}:${r.id}#${x.id}`)
       }
     expect(found.sort()).toEqual([...SHIPPED_BEFORE_THE_DECISION].sort())
+  })
+
+  it('rests no rule of a release in use on policy or a letter', () => {
+    const inUse = new Set([...profile.blockReleases, ...profile.crossingReleases, ...profile.releases, RANGE_RELEASE])
+    expect(SHIPPED_BEFORE_THE_DECISION.filter((key) => inUse.has(key.split(':')[0]))).toEqual([])
+    for (const key of inUse)
+      expect(
+        packs.some((p) => `${p.id}@${p.version}` === key),
+        key,
+      ).toBe(true)
+  })
+
+  it('reads the 2004 grazing policy only beside crown grazing 1.4.0’s lease findings', () => {
+    const pack = packs.find((p) => p.id === 'bc.crown-grazing' && p.version === '1.4.0')!
+    const beside = pack.rules.flatMap((r) => (r.context ?? []).map((c) => [r.id, catalogueOf(pack, c.source)?.id]))
+    expect(beside).toEqual([
+      ['lease-terms', 'bc.lwbc.grazing-policy.2004'],
+      ['lease-clause', 'bc.lwbc.grazing-policy.2004'],
+    ])
   })
 
   it('reads the district managers’ letter and the old growth protocol only beside old growth 1.3.0’s findings', () => {

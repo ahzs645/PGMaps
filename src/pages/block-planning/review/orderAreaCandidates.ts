@@ -3,7 +3,8 @@
  * ask whether an order covering only part of the region reaches the block: a candidate answer, with
  * the mapped records it rests on, for the Mackenzie landscape biodiversity order (`applies`, its
  * Wildlands units), the Obo River and Fox order, the Mugaha Marsh sensitive area and the Prince
- * George candidate old forest areas. A candidate is never an answer: the reviewer's **Use** sets the
+ * George candidate old forest areas, and, through `oldGrowthCandidates.ts`, the old growth release's
+ * district and TSA gates, the provincial order's listed unit and emphasis, and a legal OGMA's order. A candidate is never an answer: the reviewer's **Use** sets the
  * fact. A layer that was not read offers nothing and says so; nothing mapped is offered as "nothing
  * mapped", never as proof, because the layers are records of the orders, not the orders.
  *
@@ -17,6 +18,7 @@
 import { MACKENZIE_UNITS, DROPPED_IN_2010 } from '../oldForest/mackenzieUnits'
 import { SLIVER_HA, type GroundContextRead, type GroundFeature, type GroundRead } from '../ground/record'
 import { WHOLE_SHARE_PERCENT } from './landCandidates'
+import { oldGrowthCandidates } from './oldGrowthCandidates'
 
 export const MACKENZIE_INSTRUMENT = 'bc.mackenzie.biodiversity'
 export const OLD_GROWTH_INSTRUMENT = 'bc.omineca.old-growth'
@@ -56,7 +58,8 @@ export interface AreaOffer {
   /** The instrument whose fact it answers. */
   instrument: string
   fact: string
-  value: boolean
+  /** A yes or no, or a choice's text (`ogma-order`, `nsog-emphasis`). */
+  value: boolean | string
   /** What the offer rests on, as the read holds it. */
   basis: string
 }
@@ -238,5 +241,11 @@ export function orderAreaCandidates(read: GroundRead | undefined): AreaCandidate
         : 'No candidate old forest area is mapped on the block; its road was not read',
     })
   }
+
+  // The old growth release's district and TSA gates, the provincial order's unit, and a legal OGMA's order.
+  const oldGrowth = oldGrowthCandidates(read)
+  offers.push(...oldGrowth.offers.map((o) => ({ instrument: OLD_GROWTH_INSTRUMENT, ...o })))
+  for (const [fact, texts] of Object.entries(oldGrowth.notes))
+    for (const text of texts) note(OLD_GROWTH_INSTRUMENT, fact, text)
   return { readOn: read.readOn, offers, notes }
 }

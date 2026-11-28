@@ -276,6 +276,13 @@
           "quote": "For older leases (granted prior to November 2004) where consent is required and it is withheld by the lessee"
         }
       ],
+      "lease-clause": [
+        {
+          "source": "bc.land-act",
+          "provision": "38",
+          "quote": "The minister may issue a lease of Crown land subject to the terms and reservations the minister considers advisable, including an option to purchase the land."
+        }
+      ],
       "lease-not-crown-range": [
         {
           "source": "bc.range-act",

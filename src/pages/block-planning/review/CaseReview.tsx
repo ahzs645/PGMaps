@@ -24,6 +24,7 @@ import { recordLinkedAnswer, setLinkedFact, sharedQuestion, type SharedQuestion 
 import { changeReviewDate, PROFILE_RELEASES } from './releaseHistory'
 import { dateGaps, dateGapText, findingCounts, questions, type Finding, type Question } from './questions'
 import type { ExceptionSignal } from './tenureSignals'
+import { isActive, kindGroups, REVIEW_GROUP_LABEL, type BesideItem } from './kindGroups'
 import { topicSections } from './topics'
 import { describeCheck, formatValue, STANDING_WORDS, STATUS_WORDS, type Status } from './wording'
 
@@ -305,6 +306,51 @@ function FindingRow({
   )
 }
 
+/**
+ * Policy and letters beside the findings they inform: each names the finding, its status and the
+ * heading it sits under, so a reviewer sees which findings come from law and which text is guidance.
+ * Beside a finding that is settled, it is folded away.
+ */
+function BesideFindings({ items }: { items: BesideItem[] }) {
+  const row = (b: BesideItem, i: number) => (
+    <li key={`${b.pack.id}:${b.finding.rule}:${i}`} className="space-y-0.5 rounded bg-muted p-1.5">
+      <p>
+        <span className="font-medium">Beside “{b.finding.title}”</span>{' '}
+        <Badge tone={STATUS_TONE[b.finding.status]} size="sm">
+          {STATUS_WORDS[b.finding.status]}
+        </Badge>{' '}
+        <span className="text-muted-foreground">
+          {b.pack.title}, under {REVIEW_GROUP_LABEL[b.findingGroup]}
+        </span>
+      </p>
+      <p>
+        {b.context.note}{' '}
+        <Suspense fallback={<span>{b.context.provision}</span>}>
+          <ProvisionLink
+            citation={{ sourceUrl: b.source.url, sourceTitle: b.source.title, provision: b.context.provision }}
+          />
+        </Suspense>
+      </p>
+    </li>
+  )
+  const active = items.filter((b) => isActive(b.finding))
+  const settled = items.filter((b) => !isActive(b.finding))
+  return (
+    <div className="space-y-1 text-xs" data-testid="review-beside-findings">
+      {active.length > 0 ? (
+        <ul className="space-y-1">{active.map(row)}</ul>
+      ) : (
+        <p className="text-muted-foreground">No finding they inform needs review or an answer.</p>
+      )}
+      {settled.length > 0 && (
+        <DisclosureRow title={`Beside settled rules (${settled.length})`} summary="Not triggered, or not applying">
+          <ul className="space-y-1">{settled.map(row)}</ul>
+        </DisclosureRow>
+      )}
+    </div>
+  )
+}
+
 export interface CaseReviewProps {
   /** Every release this browser has: built in and installed on the legal rules page. */
   library: Pack[]
@@ -367,6 +413,25 @@ export function CaseReview({
       const measured = new Set((release.pack.spatialBindings ?? []).map((b) => b.fact))
       return [releaseKey(release.pack), questions(release.pack, release.facts, release.findings, measured)] as const
     }),
+  )
+  // Under four headings by the kind of instrument each rule rests on (`kindGroups.ts`).
+  const releaseOf = new Map((report?.releases ?? []).map((r) => [r.pack, r]))
+  const groups = kindGroups(
+    (report?.releases ?? []).map((r) => ({
+      pack: r.pack,
+      questions: askedBy.get(releaseKey(r.pack))!,
+      findings: r.findings,
+    })),
+    caseLabel,
+  )
+  // The flowchart lists every provision of the release, whatever heading it is under.
+  const chartTopicsOf = new Map(
+    (report?.releases ?? []).map((r) => [
+      r.pack,
+      topicSections(r.pack, askedBy.get(releaseKey(r.pack))!, r.findings, caseLabel)
+        .filter((x) => x.findings.length)
+        .map((x) => ({ id: x.topic.id, label: x.topic.label, rules: x.findings.map((f) => f.rule) })),
+    ]),
   )
   const listed = (pack: Pack, id: string) =>
     !!askedBy.get(releaseKey(pack))?.some((q) => q.fact.id === id && q.state !== 'measured')
@@ -470,146 +535,185 @@ export function CaseReview({
           </span>
         </InlineAlert>
       )}
-      {report?.releases.map((release) => {
-        const asked = askedBy.get(releaseKey(release.pack))!
-        const counts = findingCounts(release.findings)
-        const gap = gaps.find((g) => g.pack === release.pack)
-        const value = (fact: Fact) => release.facts.facts.find((f) => f.id === fact.id)?.value ?? null
-        const sections = topicSections(release.pack, asked, release.findings, caseLabel)
-        const answers = Object.fromEntries(release.facts.facts.map((f) => [f.id, f.value]))
-        const chartTopics = sections
-          .filter((x) => x.findings.length)
-          .map((x) => ({ id: x.topic.id, label: x.topic.label, rules: x.findings.map((f) => f.rule) }))
-        return (
-          <section key={releaseKey(release.pack)} className="space-y-1" aria-label={release.pack.title}>
-            <p className="text-xs font-medium">
-              {release.pack.title} {release.pack.version}
-              <span className="font-normal text-muted-foreground">
-                {' '}
-                · {counts.review} need review
-                {counts.exception ? ` (${counts.exception} relying on an exception)` : ''} · {counts.open} need an
-                answer · {counts.clear} not triggered · {counts.notApplicable} do not apply
-                {counts.outsideDates ? ` · ${counts.outsideDates} not assessed on this date` : ''}
-              </span>
+      {groups.map((group) => (
+        <section
+          key={group.group}
+          className="space-y-2 border-t pt-2"
+          aria-label={group.label}
+          data-testid="review-kind"
+          data-kind={group.group}
+        >
+          <h4 className="text-xs font-semibold tracking-wide uppercase text-muted-foreground">{group.label}</h4>
+          {group.group === 'policy' && (
+            <p className="text-xs text-muted-foreground">
+              Policy and letters bind nobody on their own and raise no finding. Each is shown beside the finding it
+              informs, which rests on the law named there.
             </p>
-            {gap && (
-              <InlineAlert tone="warning">
-                <span data-testid="release-date-gap">{dateGapText(gap)}</span>
-              </InlineAlert>
-            )}
-            {!asked.some((q) => waiting(release.pack, q)) && (
-              <p className="text-xs text-muted-foreground">No rule is waiting on an answer.</p>
-            )}
-            {sections.map(({ topic, questions: asks, findings }) => {
-              const open = asks.filter((q) => waiting(release.pack, q))
-              const rest = asks.filter((q) => !open.includes(q))
-              const active = findings.filter((f) => f.status === 'review_required' || f.status === 'missing_evidence')
-              const reviewing = findings.filter((f) => f.status === 'review_required').length
-              // Not assessed on this date: listed in the open, never folded among the settled rules.
-              const unassessed = findings.filter((f) => f.status === 'outside_source_window')
-              const settled = findings.filter((f) => !active.includes(f) && f.status !== 'outside_source_window')
-              // A question asked under another instrument, and not yet answered there, is not answered here.
-              const askedElsewhere = rest.filter((q) => {
-                const shared = q.state === 'open' ? linked(release.pack, q) : null
-                return shared?.kind === 'elsewhere' && shared.value === null
-              }).length
-              const summary =
-                [
-                  open.length ? `${open.length} to answer` : '',
-                  reviewing ? `${reviewing} need${reviewing === 1 ? 's' : ''} review` : '',
-                  unassessed.length ? `${unassessed.length} not assessed on this date` : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ') ||
-                (findings.length
-                  ? 'Settled'
-                  : [
-                      rest.length > askedElsewhere ? `${rest.length - askedElsewhere} answered` : '',
-                      askedElsewhere ? `${askedElsewhere} asked under another instrument` : '',
+          )}
+          {group.releases.map(({ pack, first, alsoUnder, sections }) => {
+            const release = releaseOf.get(pack)!
+            const asked = askedBy.get(releaseKey(pack))!
+            const counts = findingCounts(release.findings)
+            const gap = gaps.find((g) => g.pack === pack)
+            const facts = release.facts
+            const value = (fact: Fact) => facts.facts.find((f) => f.id === fact.id)?.value ?? null
+            const answers = Object.fromEntries(facts.facts.map((f) => [f.id, f.value]))
+            const chartTopics = chartTopicsOf.get(pack)!
+            const elsewhere = alsoUnder.map((g) => REVIEW_GROUP_LABEL[g]).join(' and ')
+            const Wrap = first ? 'section' : 'div'
+            return (
+              <Wrap
+                key={`${group.group}:${releaseKey(pack)}`}
+                className="space-y-1"
+                // The release is a named region once, under its first heading; a later heading continues it.
+                aria-label={first ? pack.title : undefined}
+                data-release={releaseKey(pack)}
+              >
+                <p className="text-xs font-medium">
+                  {pack.title} {pack.version}
+                  {first ? (
+                    <span className="font-normal text-muted-foreground">
+                      {' '}
+                      · {counts.review} need review
+                      {counts.exception ? ` (${counts.exception} relying on an exception)` : ''} · {counts.open} need an
+                      answer · {counts.clear} not triggered · {counts.notApplicable} do not apply
+                      {counts.outsideDates ? ` · ${counts.outsideDates} not assessed on this date` : ''}
+                      {elsewhere ? ` · rules also under ${elsewhere}` : ''}
+                    </span>
+                  ) : (
+                    <span className="font-normal text-muted-foreground">
+                      {' '}
+                      · its rules resting on {group.label.toLowerCase()}; its summary is under{' '}
+                      {REVIEW_GROUP_LABEL[alsoUnder[0]]}
+                    </span>
+                  )}
+                </p>
+                {first && gap && (
+                  <InlineAlert tone="warning">
+                    <span data-testid="release-date-gap">{dateGapText(gap)}</span>
+                  </InlineAlert>
+                )}
+                {first && !asked.some((q) => waiting(pack, q)) && (
+                  <p className="text-xs text-muted-foreground">No rule is waiting on an answer.</p>
+                )}
+                {sections.map(({ topic, questions: asks, findings }) => {
+                  const open = asks.filter((q) => waiting(pack, q))
+                  const rest = asks.filter((q) => !open.includes(q))
+                  const active = findings.filter(
+                    (f) => f.status === 'review_required' || f.status === 'missing_evidence',
+                  )
+                  const reviewing = findings.filter((f) => f.status === 'review_required').length
+                  // Not assessed on this date: listed in the open, never folded among the settled rules.
+                  const unassessed = findings.filter((f) => f.status === 'outside_source_window')
+                  const settled = findings.filter((f) => !active.includes(f) && f.status !== 'outside_source_window')
+                  // A question asked under another instrument, and not yet answered there, is not answered here.
+                  const askedElsewhere = rest.filter((q) => {
+                    const shared = q.state === 'open' ? linked(pack, q) : null
+                    return shared?.kind === 'elsewhere' && shared.value === null
+                  }).length
+                  const summary =
+                    [
+                      open.length ? `${open.length} to answer` : '',
+                      reviewing ? `${reviewing} need${reviewing === 1 ? 's' : ''} review` : '',
+                      unassessed.length ? `${unassessed.length} not assessed on this date` : '',
                     ]
                       .filter(Boolean)
-                      .join(' · '))
-              return (
-                <ToolDisclosure
-                  // A provision that comes to need an answer or a review opens again, so a question
-                  // the last answer unlocked is never hidden in a folded section.
-                  key={`${topic.id}:${open.length > 0 || reviewing > 0}`}
-                  label={topic.label}
-                  summary={summary}
-                  defaultOpen={open.length > 0 || reviewing > 0}
-                  toggleProps={{ 'data-topic': topic.id }}
-                  contentClassName="space-y-2"
-                >
-                  {findings.length > 0 && (
-                    <div className="flex justify-end">
-                      <Suspense fallback={null}>
-                        <DecisionFlowchart
-                          pack={release.pack}
-                          answers={answers}
-                          topics={chartTopics}
-                          initialTopic={topic.id}
-                          triggerLabel="Decision flowchart"
-                        />
-                      </Suspense>
-                    </div>
-                  )}
-                  {open.map((q) => answer(release.pack, q, value(q.fact)))}
-                  {rest.length > 0 && open.length > 0 && (
-                    <p className="text-2xs font-medium text-muted-foreground">Answered</p>
-                  )}
-                  {rest.map((q) =>
-                    q.state === 'measured' ? (
-                      <p key={q.fact.id} className="text-xs">
-                        <span className="font-medium">{q.fact.label}:</span> {formatValue(q.fact, value(q.fact))}
-                        <span className="block text-muted-foreground">
-                          Measured by the planner · {release.facts.facts.find((f) => f.id === q.fact.id)?.evidence}
-                        </span>
-                      </p>
-                    ) : (
-                      answer(release.pack, q, value(q.fact))
-                    ),
-                  )}
-                  {active.map((f) => (
-                    <FindingRow
-                      key={f.rule}
-                      pack={release.pack}
-                      finding={f}
-                      facts={release.facts}
-                      date={review.date}
-                      signals={signals}
-                      onClaim={(claim) => onChange(setClaim(review, release.pack, f.rule, claim))}
-                    />
-                  ))}
-                  {unassessed.map((f) => (
-                    <FindingRow
-                      key={f.rule}
-                      pack={release.pack}
-                      finding={f}
-                      facts={release.facts}
-                      date={review.date}
-                      onClaim={(claim) => onChange(setClaim(review, release.pack, f.rule, claim))}
-                    />
-                  ))}
-                  {settled.length > 0 && (
-                    <DisclosureRow title={`Settled rules (${settled.length})`} summary="Not triggered, or not applying">
-                      {settled.map((f) => (
+                      .join(' · ') ||
+                    (findings.length
+                      ? 'Settled'
+                      : [
+                          rest.length > askedElsewhere ? `${rest.length - askedElsewhere} answered` : '',
+                          askedElsewhere ? `${askedElsewhere} asked under another instrument` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · '))
+                  return (
+                    <ToolDisclosure
+                      // A provision that comes to need an answer or a review opens again, so a question
+                      // the last answer unlocked is never hidden in a folded section.
+                      key={`${topic.id}:${open.length > 0 || reviewing > 0}`}
+                      label={topic.label}
+                      summary={summary}
+                      defaultOpen={open.length > 0 || reviewing > 0}
+                      toggleProps={{ 'data-topic': topic.id }}
+                      contentClassName="space-y-2"
+                    >
+                      {findings.length > 0 && (
+                        <div className="flex justify-end">
+                          <Suspense fallback={null}>
+                            <DecisionFlowchart
+                              pack={pack}
+                              answers={answers}
+                              topics={chartTopics}
+                              initialTopic={topic.id}
+                              triggerLabel="Decision flowchart"
+                            />
+                          </Suspense>
+                        </div>
+                      )}
+                      {open.map((q) => answer(pack, q, value(q.fact)))}
+                      {rest.length > 0 && open.length > 0 && (
+                        <p className="text-2xs font-medium text-muted-foreground">Answered</p>
+                      )}
+                      {rest.map((q) =>
+                        q.state === 'measured' ? (
+                          <p key={q.fact.id} className="text-xs">
+                            <span className="font-medium">{q.fact.label}:</span> {formatValue(q.fact, value(q.fact))}
+                            <span className="block text-muted-foreground">
+                              Measured by the planner · {facts.facts.find((f) => f.id === q.fact.id)?.evidence}
+                            </span>
+                          </p>
+                        ) : (
+                          answer(pack, q, value(q.fact))
+                        ),
+                      )}
+                      {active.map((f) => (
                         <FindingRow
                           key={f.rule}
-                          pack={release.pack}
+                          pack={pack}
                           finding={f}
-                          facts={release.facts}
+                          facts={facts}
                           date={review.date}
-                          onClaim={(claim) => onChange(setClaim(review, release.pack, f.rule, claim))}
+                          signals={signals}
+                          onClaim={(claim) => onChange(setClaim(review, pack, f.rule, claim))}
                         />
                       ))}
-                    </DisclosureRow>
-                  )}
-                </ToolDisclosure>
-              )
-            })}
-          </section>
-        )
-      })}
+                      {unassessed.map((f) => (
+                        <FindingRow
+                          key={f.rule}
+                          pack={pack}
+                          finding={f}
+                          facts={facts}
+                          date={review.date}
+                          onClaim={(claim) => onChange(setClaim(review, pack, f.rule, claim))}
+                        />
+                      ))}
+                      {settled.length > 0 && (
+                        <DisclosureRow
+                          title={`Settled rules (${settled.length})`}
+                          summary="Not triggered, or not applying"
+                        >
+                          {settled.map((f) => (
+                            <FindingRow
+                              key={f.rule}
+                              pack={pack}
+                              finding={f}
+                              facts={facts}
+                              date={review.date}
+                              onClaim={(claim) => onChange(setClaim(review, pack, f.rule, claim))}
+                            />
+                          ))}
+                        </DisclosureRow>
+                      )}
+                    </ToolDisclosure>
+                  )
+                })}
+              </Wrap>
+            )
+          })}
+          {group.beside.length > 0 && <BesideFindings items={group.beside} />}
+        </section>
+      ))}
     </div>
   )
 }

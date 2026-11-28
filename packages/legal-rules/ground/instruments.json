@@ -1650,7 +1650,7 @@
       },
       "date": null,
       "dateNote": "The layer records when a boundary changed, not when a unit was established; the order naming it does.",
-      "context": "Listed for which orders reach a block: the block review offers from it whether the block is in a landscape unit an order names (the Mackenzie order's units and its Wildlands units, the Obo River and Fox landscape units). A landscape unit is a planning unit, not an instrument: the orders that name it hold the rules, and their packs ask whether they reach the block, so it has no reach cells."
+      "context": "Listed for which orders reach a block: the block review offers from it whether the block is in a landscape unit an order names (the Mackenzie order’s units and its Wildlands units, the Obo River and Fox landscape units, the 2004 provincial non-spatial old growth order’s Appendix 1, Table 1 with the unit’s printed emphasis) and whether it is in the Mackenzie district, by the district Table 1’s transcription places the unit in. A landscape unit is a planning unit, not an instrument: the orders that name it hold the rules, and their packs ask whether they reach the block, so it has no reach cells."
     }
   ],
   "instruments": [
@@ -2801,6 +2801,10 @@
         {
           "pack": "bc.pgtsa.biodiversity",
           "fact": "patch-unachievable"
+        },
+        {
+          "pack": "bc.omineca.old-growth",
+          "fact": "pg-tsa"
         }
       ]
     },
@@ -2996,7 +3000,12 @@
         "channel": "The natural resource district",
         "ask": "The order establishing the OGMA and what it allows inside it"
       },
-      "facts": []
+      "facts": [
+        {
+          "pack": "bc.omineca.old-growth",
+          "fact": "ogma-order"
+        }
+      ]
     },
     {
       "id": "uwr-no-harvest",

@@ -25,7 +25,12 @@ const TOPICS: Record<string, TopicDef[]> = {
       label: 'Reforesting the harvested ground (FRPA §29, FPPR §44(3))',
       sections: ['29', '44', '1', '91', '46.2', '46.11'],
     },
-    { id: 'lease', label: 'Land Act grazing lease', sections: ['11', '11.2'] },
+    {
+      id: 'lease',
+      label: 'Land Act grazing lease (§§11, 38)',
+      sections: ['11', '11.2'],
+      rules: ['lease-terms', 'lease-clause'],
+    },
     { id: 'designation', label: 'Land Act reserves and designated use areas (§§15–17)', sections: ['15', '17'] },
     { id: 'range-plan', label: 'Range Act agreement, range plan and developments', sections: ['32', '51'] },
     { id: 'mitigation', label: 'Forest plan clauses and range barriers', sections: ['20.21', '20.22', '48'] },
@@ -301,7 +306,13 @@ export interface QuestionGroup {
  * Questions by the topic of the rules that ask them. A question rules of more than one topic ask
  * (applicability, the holder, the region) goes first, under the whole case.
  */
-export function groupQuestions(pack: Pack, questions: Question[], caseLabel = WHOLE_CASE.label): QuestionGroup[] {
+export function groupQuestions(
+  pack: Pack,
+  questions: Question[],
+  caseLabel = WHOLE_CASE.label,
+  /** Facts asked under the whole case whatever this pack's rules say: shared beyond them (`kindGroups.ts`). */
+  shared: ReadonlySet<string> = new Set(),
+): QuestionGroup[] {
   const groups = new Map<string, QuestionGroup>()
   for (const q of questions) {
     const topics = new Map(
@@ -313,7 +324,8 @@ export function groupQuestions(pack: Pack, questions: Question[], caseLabel = WH
           return [t.id, t] as const
         }),
     )
-    const topic = topics.size === 1 ? [...topics.values()][0] : { ...WHOLE_CASE, label: caseLabel }
+    const topic =
+      topics.size === 1 && !shared.has(q.fact.id) ? [...topics.values()][0] : { ...WHOLE_CASE, label: caseLabel }
     const group = groups.get(topic.id) ?? { topic, questions: [] }
     group.questions.push(q)
     groups.set(topic.id, group)
@@ -337,9 +349,10 @@ export function topicSections(
   questions: Question[],
   findings: Finding[],
   caseLabel = WHOLE_CASE.label,
+  shared: ReadonlySet<string> = new Set(),
 ): TopicSection[] {
   const sections = new Map<string, TopicSection>()
-  for (const group of groupQuestions(pack, questions, caseLabel))
+  for (const group of groupQuestions(pack, questions, caseLabel, shared))
     sections.set(group.topic.id, { topic: group.topic, questions: group.questions, findings: [] })
   for (const finding of findings) {
     const rule = pack.rules.find((r) => r.id === finding.rule)
