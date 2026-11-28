@@ -66,7 +66,9 @@ function Cell({ cell, what }: { cell: ReachCell; what: string }) {
 }
 
 const stageText = (stage: GroundStage) =>
-  stage.kind === 'layer' ? `Reading ${stage.layer.title.toLowerCase()}…` : `Reading RESULTS precedent: ${stage.step}…`
+  stage.kind === 'layer'
+    ? `Reading ${stage.layer.title.toLowerCase()}… (${stage.done} of ${stage.total} layers read)`
+    : `Reading RESULTS precedent: ${stage.step}…`
 
 /**
  * Step 5's "On this ground": on the reviewer's click, every instrument the catalogue lists read on

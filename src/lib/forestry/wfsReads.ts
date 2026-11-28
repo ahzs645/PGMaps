@@ -93,13 +93,134 @@ export const quote = (s: string) => `'${s.replace(/'/g, "''")}'`
 export const shapeParts = (shape: Shape): Position[][][] =>
   shape.type === 'Polygon' ? [shape.coordinates] : shape.coordinates
 
+const ringWkt = (ring: Position[]) => `((${ring.map(([x, y]) => `${x.toFixed(5)} ${y.toFixed(5)}`).join(',')}))`
+
 /** One outer ring as CQL WKT, rounded to about a metre. Holes are left out: the clip later is exact. */
 export function ringFilter(geometryField: string, ring: Position[]) {
-  const wkt = ring.map(([x, y]) => `${x.toFixed(5)} ${y.toFixed(5)}`).join(',')
-  return `INTERSECTS(${geometryField},SRID=4326;POLYGON((${wkt})))`
+  return `INTERSECTS(${geometryField},SRID=4326;POLYGON${ringWkt(ring)})`
 }
 
-/** Every record touching any part of the shape, once each by `keyOf`. */
+/**
+ * Several outer rings asked as one: a ring alone is `ringFilter`'s POLYGON, several a MULTIPOLYGON
+ * (one spatial test). Asking the same as an OR of INTERSECTS was no faster and timed DataBC out (504).
+ * The rings must not overlap, or the MULTIPOLYGON is not valid: `partGroups` keeps their boxes apart.
+ */
+export function ringsFilter(geometryField: string, rings: Position[][]) {
+  if (rings.length === 1) return ringFilter(geometryField, rings[0])
+  return `INTERSECTS(${geometryField},SRID=4326;MULTIPOLYGON(${rings.map(ringWkt).join(',')}))`
+}
+
+/**
+ * How a footprint's parts are put together into reads (`partGroups`). Per part (`PER_PART`) is how
+ * every reader asked before 28 November 2026, and what a grouped read falls back to.
+ */
+export interface PartGrouping {
+  /** Most parts one read asks for. */
+  maxParts: number
+  /** Most ring vertices one read sends. A part with more than this is read on its own. */
+  maxVertices: number
+}
+
+export const PER_PART: PartGrouping = { maxParts: 1, maxVertices: Infinity }
+
+/**
+ * A read of the parts together sends at most this many vertices: DataBC answered a MULTIPOLYGON of
+ * 5,470 vertices (a 110 kB filter) in 3 s on 28 November 2026, the same records as part by part.
+ */
+export const MAX_READ_VERTICES = 5000
+
+export const TOGETHER: PartGrouping = { maxParts: Infinity, maxVertices: MAX_READ_VERTICES }
+
+type Box = [number, number, number, number]
+/** A ring as the filter prints it, in units of 1e-5 degree: whole numbers, so every test below is exact. */
+const printed = (ring: Position[]) => ring.map(([x, y]) => [Math.round(x * 1e5), Math.round(y * 1e5)] as const)
+type Printed = ReturnType<typeof printed>
+const boxOf = (ring: Printed): Box => {
+  const b: Box = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const [x, y] of ring) {
+    b[0] = Math.min(b[0], x)
+    b[1] = Math.min(b[1], y)
+    b[2] = Math.max(b[2], x)
+    b[3] = Math.max(b[3], y)
+  }
+  return b
+}
+const boxesApart = (a: Box, b: Box) => a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]
+const orient = (a: readonly number[], b: readonly number[], c: readonly number[]) =>
+  Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+const onSegment = (a: readonly number[], b: readonly number[], p: readonly number[]) =>
+  Math.min(a[0], b[0]) <= p[0] &&
+  p[0] <= Math.max(a[0], b[0]) &&
+  Math.min(a[1], b[1]) <= p[1] &&
+  p[1] <= Math.max(a[1], b[1])
+/** Whether two segments share any point, touching included. */
+function segmentsMeet(a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[]) {
+  const o1 = orient(a, b, c)
+  const o2 = orient(a, b, d)
+  const o3 = orient(c, d, a)
+  const o4 = orient(c, d, b)
+  if (o1 !== o2 && o3 !== o4) return true
+  return (
+    (o1 === 0 && onSegment(a, b, c)) ||
+    (o2 === 0 && onSegment(a, b, d)) ||
+    (o3 === 0 && onSegment(c, d, a)) ||
+    (o4 === 0 && onSegment(c, d, b))
+  )
+}
+/** Whether a point lies inside a ring (even-odd); a point on the ring is caught by `segmentsMeet` first. */
+function inside(p: readonly number[], ring: Printed) {
+  let hit = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) hit = !hit
+  }
+  return hit
+}
+/**
+ * Whether two rings, as printed, share no point: no edges meeting or touching, and neither inside
+ * the other. Rings apart make a valid MULTIPOLYGON.
+ */
+function ringsApart(a: { ring: Printed; box: Box }, b: { ring: Printed; box: Box }) {
+  if (boxesApart(a.box, b.box)) return true
+  for (let i = 1; i < a.ring.length; i++) {
+    const p = a.ring[i - 1]
+    const q = a.ring[i]
+    const segment: Box = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]
+    if (boxesApart(segment, b.box)) continue
+    for (let j = 1; j < b.ring.length; j++) if (segmentsMeet(p, q, b.ring[j - 1], b.ring[j])) return false
+  }
+  return !inside(a.ring[0], b.ring) && !inside(b.ring[0], a.ring)
+}
+
+/**
+ * The rings a shape is read by (each part's outer ring, or its convex hull with `byHull`), put
+ * together into reads: in part order, each ring joins the first group whose rings are all apart from
+ * its own as the filter prints them (no edge meeting or touching, neither inside the other) and that
+ * stays within `grouping`'s limits, else starts a group. So a group is a valid MULTIPOLYGON: parts
+ * that touch once rounded, and hulls of interlocking parts, which can overlap, are read apart.
+ * Asking a group is asking each of its rings: the same records.
+ */
+export function partGroups(shape: Shape, byHull = false, grouping: PartGrouping = PER_PART): Position[][][] {
+  const groups: { rings: Position[][]; shapes: { ring: Printed; box: Box }[]; vertices: number }[] = []
+  for (const poly of shapeParts(shape)) {
+    const ring = byHull ? hullRing(poly[0]) : poly[0]
+    const own = { ring: printed(ring), box: boxOf(printed(ring)) }
+    const group = groups.find(
+      (g) =>
+        g.rings.length < grouping.maxParts &&
+        g.vertices + ring.length <= grouping.maxVertices &&
+        g.shapes.every((other) => ringsApart(other, own)),
+    )
+    if (group) {
+      group.rings.push(ring)
+      group.shapes.push(own)
+      group.vertices += ring.length
+    } else groups.push({ rings: [ring], shapes: [own], vertices: ring.length })
+  }
+  return groups.map((g) => g.rings)
+}
+
 /** The convex hull of a ring (Andrew's monotone chain), closed. It holds the ring, so it asks for more, never less. */
 export function hullRing(ring: Position[]): Position[] {
   const pts = [...new Map(ring.map(([x, y]) => [`${x},${y}`, [x, y] as Position])).values()].sort(
@@ -123,7 +244,8 @@ export function hullRing(ring: Position[]): Position[] {
  * Every record touching any part of the shape, once each by `keyOf`. `byHull` asks with each part's
  * convex hull instead of its ring: for a layer of a few very detailed polygons (TFLs), where the
  * server times out intersecting a 6,974-vertex part with a 32,214-vertex licence, and the clip later
- * is exact either way.
+ * is exact either way. `grouping` puts parts together into one read (`partGroups`); by default each
+ * part is read on its own, as before.
  */
 export async function readAcrossParts(
   shape: Shape,
@@ -131,11 +253,11 @@ export async function readAcrossParts(
   geometryField: string,
   keyOf: (f: RawFeature) => string,
   byHull = false,
+  grouping: PartGrouping = PER_PART,
 ): Promise<RawFeature[]> {
   const kept = new Map<string, RawFeature>()
-  for (const poly of shapeParts(shape))
-    for (const f of await read(ringFilter(geometryField, byHull ? hullRing(poly[0]) : poly[0]), kept.size))
-      kept.set(keyOf(f), f)
+  for (const rings of partGroups(shape, byHull, grouping))
+    for (const f of await read(ringsFilter(geometryField, rings), kept.size)) kept.set(keyOf(f), f)
   return [...kept.values()]
 }
 

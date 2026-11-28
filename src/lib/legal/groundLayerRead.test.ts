@@ -1,6 +1,6 @@
 import type { MultiPolygon, Polygon } from 'geojson'
 import { describe, expect, it } from 'vitest'
-import type { Fetch } from '@/lib/forestry/wfsReads'
+import { PER_PART, type Fetch } from '@/lib/forestry/wfsReads'
 import { GROUND_CATALOGUE } from './groundInstruments'
 import { layerInstruments, MAX_EXCLUDED_KEYS, readGroundLayer, seenClause, shareRows } from './groundLayerRead'
 
@@ -33,19 +33,13 @@ function stub(features: unknown[]) {
 }
 
 describe('reading a ground catalogue layer', () => {
-  it("reads each part by its own ring, keeps a record once, and cuts it to the catalogue's fields", async () => {
+  it("reads the parts together by their own rings, keeps a record once, and cuts it to the catalogue's fields", async () => {
     const uwr = layer('uwr')
-    const { asked, fetch } = stub([
-      {
-        geometry: box(-122.5, 54, 0.02),
-        properties: {
-          UNGULATE_WINTER_RANGE_ID: 5,
-          UWR_NUMBER: 'u-7-022',
-          TIMBER_HARVEST_CODE: 'NO HARVEST ZONE',
-          X: 1,
-        },
-      },
-    ])
+    const range = {
+      geometry: box(-122.5, 54, 0.02),
+      properties: { UNGULATE_WINTER_RANGE_ID: 5, UWR_NUMBER: 'u-7-022', TIMBER_HARVEST_CODE: 'NO HARVEST ZONE', X: 1 },
+    }
+    const { asked, fetch } = stub([range])
     const answer = await readGroundLayer({
       layer: uwr,
       instruments: layerInstruments(uwr),
@@ -53,12 +47,15 @@ describe('reading a ground catalogue layer', () => {
       fetch,
       cap: 500,
     })
-    expect(asked).toHaveLength(2)
-    expect(asked.map((a) => a.get('typeNames'))).toEqual([uwr.typeName, uwr.typeName])
+    // The two parts' boxes are apart: one MULTIPOLYGON, one request.
+    expect(asked).toHaveLength(1)
+    expect(asked.map((a) => a.get('typeNames'))).toEqual([uwr.typeName])
     expect(asked[0].get('sortBy')).toBe('UNGULATE_WINTER_RANGE_ID')
     expect(asked[0].get('propertyName')!.split(',')).toEqual([...uwr.fields, 'GEOMETRY'])
-    // Every instrument the layer holds, joined by OR beside the part's ring.
-    expect(asked[0].get('CQL_FILTER')).toMatch(/^INTERSECTS\(GEOMETRY,SRID=4326;POLYGON\(\(.*\)\)\) AND \(\(/)
+    // Every instrument the layer holds, joined by OR beside the parts' rings.
+    expect(asked[0].get('CQL_FILTER')).toMatch(
+      /^INTERSECTS\(GEOMETRY,SRID=4326;MULTIPOLYGON\(\(\(-122\.50000 54\.00000,.*\)\),\(\(-122\.40000 54\.00000,.*\)\)\)\) AND \(\(/,
+    )
     expect(asked[0].get('CQL_FILTER')).toContain("TIMBER_HARVEST_CODE IN ('CONDITIONAL HARVEST ZONE')")
     expect(answer).toEqual({
       status: 'read',
@@ -70,6 +67,21 @@ describe('reading a ground catalogue layer', () => {
       ],
     })
     expect(shareRows(layerInstruments(uwr), answer.rows).get('uwr-no-harvest')).toHaveLength(1)
+    // Part by part, as before: one request a part, each by its own POLYGON, and the same answer.
+    const byPart = stub([range])
+    const perPart = await readGroundLayer({
+      layer: uwr,
+      instruments: layerInstruments(uwr),
+      footprint: twoParts,
+      fetch: byPart.fetch,
+      cap: 500,
+      grouping: PER_PART,
+    })
+    expect(byPart.asked.map((a) => a.get('CQL_FILTER')!.slice(0, 35))).toEqual([
+      'INTERSECTS(GEOMETRY,SRID=4326;POLYG',
+      'INTERSECTS(GEOMETRY,SRID=4326;POLYG',
+    ])
+    expect(perPart).toEqual(answer)
   })
 
   it('reads a context layer whole, and refuses an instrument for it', async () => {
@@ -271,28 +283,68 @@ describe('a layer read only inside its gates', () => {
     expect(answer).toEqual({ status: 'read', rows: [], outsideGates: true })
   })
 
-  it('asks a footprint of many parts part by part without geometry, and stops at the first part inside a gate', async () => {
+  it('asks a footprint of many parts together without geometry, and part by part only when asked to', async () => {
     const parts: MultiPolygon = {
       type: 'MultiPolygon',
       coordinates: [0, 1, 2, 3].map((i) => box(-122.5 + i * 0.05, 54, 0.01).coordinates),
     }
-    const many = (fetch: Fetch) =>
-      readGroundLayer({ layer: pine, instruments: layerInstruments(pine), footprint: parts, fetch, cap: 500 })
-    // Every part meets the TSA: one gate request, not one a part.
-    const inside = byLayer({
-      [TSA]: [{ geometry: null, properties: { TSA_NUMBER_DESCRIPTION: 'Prince George TSA' } }],
-      [pine.typeName]: [stand],
-    })
+    const many = (fetch: Fetch, grouping?: typeof PER_PART) =>
+      readGroundLayer({ layer: pine, instruments: layerInstruments(pine), footprint: parts, fetch, cap: 500, grouping })
+    const inGate = { [TSA]: [{ geometry: null, properties: { TSA_NUMBER_DESCRIPTION: 'Prince George TSA' } }] }
+    // Together: the gate and the layer asked once each, by all four parts.
+    const inside = byLayer({ ...inGate, [pine.typeName]: [stand] })
     await many(inside.fetch)
-    expect(inside.asked.map((a) => a.get('typeNames'))).toEqual([TSA, ...parts.coordinates.map(() => pine.typeName)])
-    // Outside every gate: each gate asked once a part, none with its geometry.
+    expect(inside.asked.map((a) => a.get('typeNames'))).toEqual([TSA, pine.typeName])
+    for (const a of inside.asked) expect(a.get('CQL_FILTER')).toMatch(/^INTERSECTS\(GEOMETRY,SRID=4326;MULTIPOLYGON\(/)
+    // Outside every gate: each gate asked once, none with its geometry.
     const outside = byLayer({})
     expect((await many(outside.fetch)).outsideGates).toBe(true)
-    expect(outside.asked.map((a) => a.get('typeNames'))).toEqual([TSA, TSA, TSA, TSA, TFL, TFL, TFL, TFL])
-    expect(outside.asked.map((a) => a.get('propertyName'))).toEqual([
-      ...Array(4).fill('TSA_NUMBER_DESCRIPTION'),
-      ...Array(4).fill('FOREST_FILE_ID'),
+    expect(outside.asked.map((a) => a.get('typeNames'))).toEqual([TSA, TFL])
+    expect(outside.asked.map((a) => a.get('propertyName'))).toEqual(['TSA_NUMBER_DESCRIPTION', 'FOREST_FILE_ID'])
+    // Part by part, the first part inside a gate ends the asking; outside, each gate is asked once a part.
+    const insideByPart = byLayer({ ...inGate, [pine.typeName]: [stand] })
+    await many(insideByPart.fetch, PER_PART)
+    expect(insideByPart.asked.map((a) => a.get('typeNames'))).toEqual([
+      TSA,
+      ...parts.coordinates.map(() => pine.typeName),
     ])
+    const outsideByPart = byLayer({})
+    expect((await many(outsideByPart.fetch, PER_PART)).outsideGates).toBe(true)
+    expect(outsideByPart.asked.map((a) => a.get('typeNames'))).toEqual([TSA, TSA, TSA, TSA, TFL, TFL, TFL, TFL])
+  })
+
+  it('asks a gate part by part when DataBC does not answer it with the parts together', async () => {
+    const parts: MultiPolygon = {
+      type: 'MultiPolygon',
+      coordinates: [0, 1].map((i) => box(-122.5 + i * 0.05, 54, 0.01).coordinates),
+    }
+    const asked: string[] = []
+    const fetch: Fetch = async (_url, init) => {
+      const body = new URLSearchParams(init?.body)
+      const filter = body.get('CQL_FILTER') ?? ''
+      asked.push(`${body.get('typeNames')} ${filter.includes('MULTIPOLYGON') ? 'together' : 'part'}`)
+      if (filter.includes('MULTIPOLYGON')) return { ok: false, status: 504, json: async () => ({}) }
+      const features =
+        body.get('typeNames') === TSA
+          ? [{ geometry: null, properties: { TSA_NUMBER_DESCRIPTION: 'Quesnel TSA' } }]
+          : [stand]
+      return { ok: true, status: 200, json: async () => ({ type: 'FeatureCollection', features }) }
+    }
+    const answer = await readGroundLayer({
+      layer: pine,
+      instruments: layerInstruments(pine),
+      footprint: parts,
+      fetch,
+      cap: 500,
+    })
+    expect(asked).toEqual([
+      `${TSA} together`,
+      `${TSA} part`,
+      `${pine.typeName} together`,
+      `${pine.typeName} part`,
+      `${pine.typeName} part`,
+    ])
+    expect(answer.rows.map((r) => r.properties.FEATURE_ID)).toEqual([7])
   })
 
   it('throws when a gate is not answered, so the layer reads Not read, never none', async () => {
@@ -302,7 +354,7 @@ describe('a layer read only inside its gates', () => {
 })
 
 describe('a footprint of many parts', () => {
-  it('never asks a later part for a record an earlier part already gave', async () => {
+  it('never asks a later read for a record an earlier one already gave', async () => {
     const fdu = layer('fsp-fdu')
     const parts: MultiPolygon = {
       type: 'MultiPolygon',
@@ -334,6 +386,7 @@ describe('a footprint of many parts', () => {
       footprint: parts,
       fetch,
       cap: 500,
+      grouping: PER_PART,
     })
     expect(answer.rows.map((r) => r.properties.OBJECTID)).toEqual([7, 8])
     expect(asked[0]).not.toContain('NOT (')

@@ -5,7 +5,9 @@
  *
  * The layer is read by the footprint's own parts (`INTERSECTS` with each part's outer ring, by POST,
  * through `src/lib/forestry/wfsReads.ts`; by each part's hull for a layer of a few very detailed
- * polygons), never its box, with every instrument's conditions joined by OR (a context layer, which
+ * polygons), never its box: the parts together as one MULTIPOLYGON (`GROUND_PART_GROUPING`), asked
+ * again part by part where that read fails or stops at its cap, so the records kept are the parts'
+ * own. Every instrument's conditions are joined by OR (a context layer, which
  * no instrument names, is read whole). A line or point layer is read against the footprint grown by
  * its stated margin. A layer with gates (`within`, the FPPR's listed pine areas) is read only where
  * the footprint meets a gate's record, each gate asked the same way. Every record is cut to the
@@ -18,13 +20,15 @@
  */
 import type { LineString, MultiLineString, MultiPoint, Point } from 'geojson'
 import {
-  hullRing,
   keepFields,
+  partGroups,
+  PER_PART,
   readAcrossParts,
-  ringFilter,
-  shapeParts,
+  ringsFilter,
+  TOGETHER,
   wfsRead,
   type Fetch,
+  type PartGrouping,
   type RawFeature,
   type Shape,
 } from '@/lib/forestry/wfsReads'
@@ -74,38 +78,71 @@ export interface GroundLayerAnswer<G = GroundGeometry> {
 }
 
 /**
+ * How *On this ground* puts a footprint's parts into reads: together, as one MULTIPOLYGON a read
+ * (`partGroups`). A block of fourteen parts took 131 s part by part on 28 November 2026, nearly all of
+ * it four layers DataBC answers in about 3 s a request whatever the shape (parks, development units,
+ * TFLs, the visual inventory); together it asks each layer once. A grouped read that DataBC does not
+ * answer, or that comes back past its cap, is asked again part by part, so what is kept is exactly
+ * what the parts give.
+ */
+export const GROUND_PART_GROUPING: PartGrouping = TOGETHER
+
+const aborted = (signal: AbortSignal | undefined, e: unknown) =>
+  Boolean(signal?.aborted) || (e instanceof Error && e.name === 'AbortError')
+
+/** Whether a grouping asks any read for more than one part of the shape. */
+const groups = (footprint: Shape, byHull: boolean, grouping: PartGrouping) =>
+  partGroups(footprint, byHull, grouping).some((rings) => rings.length > 1)
+
+/**
  * Whether the footprint meets a record of any of the layer's gates, asked in order by the
- * footprint's own parts (each part's ring, or its hull for a `byHull` gate); the first record found
- * ends it. Only the gate's own field is asked for, never its geometry: a gate is a TSA or a TFL, and
- * asking with its shape sent the whole Prince George TSA (5.3 MB) once per part, 75 MB for a block of
- * fourteen parts in the back-test of 27 November 2026. Nothing of its records is kept. A gate DataBC
- * does not answer throws, as the layer's read would.
+ * footprint's own parts (each part's ring, or its hull for a `byHull` gate, put together by
+ * `grouping`); the first record found ends it. Only the gate's own field is asked for, never its
+ * geometry: a gate is a TSA or a TFL, and asking with its shape sent the whole Prince George TSA
+ * (5.3 MB) once per part, 75 MB for a block of fourteen parts in the back-test of 27 November 2026.
+ * Nothing of its records is kept. A gate DataBC does not answer throws, as the layer's read would;
+ * asked with parts together, it is first asked again part by part.
  */
 export async function withinGates({
   layer,
   footprint,
   fetch,
   signal,
+  grouping = GROUND_PART_GROUPING,
 }: {
   layer: GroundLayer
   footprint: Shape
   fetch: Fetch
   signal?: AbortSignal
+  grouping?: PartGrouping
 }): Promise<boolean> {
-  for (const gate of layer.within?.any ?? [])
-    for (const part of shapeParts(footprint)) {
-      const { features } = await wfsRead({
-        fetch,
-        signal,
-        layer: gate.typeName,
-        filter: `${ringFilter(gate.geometryField, gate.byHull === true ? hullRing(part[0]) : part[0])} AND ${conditionCql({ field: gate.field, in: gate.in })}`,
-        propertyName: gate.field,
-        sortBy: gate.field,
-        cap: 1,
-      })
-      if (features.some((f) => gate.in.includes(valueText(keepFields(f.properties, [gate.field])[gate.field]) ?? '')))
-        return true
+  for (const gate of layer.within?.any ?? []) {
+    const byHull = gate.byHull === true
+    const ask = async (by: PartGrouping) => {
+      for (const rings of partGroups(footprint, byHull, by)) {
+        const { features } = await wfsRead({
+          fetch,
+          signal,
+          layer: gate.typeName,
+          filter: `${ringsFilter(gate.geometryField, rings)} AND ${conditionCql({ field: gate.field, in: gate.in })}`,
+          propertyName: gate.field,
+          sortBy: gate.field,
+          cap: 1,
+        })
+        if (features.some((f) => gate.in.includes(valueText(keepFields(f.properties, [gate.field])[gate.field]) ?? '')))
+          return true
+      }
+      return false
     }
+    let inside: boolean
+    try {
+      inside = await ask(grouping)
+    } catch (e) {
+      if (aborted(signal, e) || !groups(footprint, byHull, grouping)) throw e
+      inside = await ask(PER_PART)
+    }
+    if (inside) return true
+  }
   return false
 }
 
@@ -122,6 +159,7 @@ export async function readGroundLayer({
   signal,
   grow,
   cap,
+  grouping = GROUND_PART_GROUPING,
 }: {
   layer: GroundLayer
   /** The instruments to read the layer for; empty only for a context layer. */
@@ -132,45 +170,62 @@ export async function readGroundLayer({
   /** The footprint grown by `metres`, WGS84: needed only for a line or point layer. */
   grow?: (footprint: Shape, metres: number) => Shape
   cap: number
+  /** How the footprint's parts are put into reads; `PER_PART` asks each part on its own, as before. */
+  grouping?: PartGrouping
 }): Promise<GroundLayerAnswer> {
   if (!layer.context && !instruments.length) throw Error(`No instrument reads ${layer.id}.`)
   if (layer.context && instruments.length) throw Error(`${layer.id} is a context layer: no instrument reads it.`)
   if (instruments.some((x) => x.layer !== layer.id)) throw Error(`An instrument given is not read from ${layer.id}.`)
   if (layer.near && !grow) throw Error(`${layer.id} is read within ${layer.near.metres} m: pass grow.`)
-  if (layer.within && !(await withinGates({ layer, footprint, fetch, signal })))
+  if (layer.within && !(await withinGates({ layer, footprint, fetch, signal, grouping })))
     return { status: 'read', rows: [], outsideGates: true }
   const where = instruments.length ? layerCql(instruments) : null
   const asked = layer.near && grow ? grow(footprint, layer.near.metres + NEAR_READ_SLACK_METRES) : footprint
-  let truncated = false
-  // Records already kept from an earlier part are not asked for again (`seenClause`).
-  const seen: unknown[] = []
-  const raw = await readAcrossParts(
-    asked,
-    async (intersects) => {
-      const exclude = seenClause(layer.key, seen)
-      const answer = await wfsRead({
-        fetch,
-        signal,
-        layer: layer.typeName,
-        filter: [intersects, where, exclude].filter(Boolean).join(' AND '),
-        propertyName: [...layer.fields, layer.geometryField].join(','),
-        sortBy: layer.key,
-        cap,
-      })
-      truncated ||= answer.truncated
-      const kept = answer.features.map((f) => ({ ...f, properties: keepFields(f.properties, layer.fields) }))
-      for (const f of kept) seen.push(f.properties[layer.key])
-      return kept
-    },
-    layer.geometryField,
-    (f) => valueText(f.properties[layer.key]) ?? JSON.stringify(f.properties),
-    layer.byHull === true,
-  )
-  if (raw.length > cap) truncated = true
+  const byHull = layer.byHull === true
+  const read = async (by: PartGrouping) => {
+    let truncated = false
+    // Records already kept from an earlier read are not asked for again (`seenClause`).
+    const seen: unknown[] = []
+    const raw = await readAcrossParts(
+      asked,
+      async (intersects) => {
+        const exclude = seenClause(layer.key, seen)
+        const answer = await wfsRead({
+          fetch,
+          signal,
+          layer: layer.typeName,
+          filter: [intersects, where, exclude].filter(Boolean).join(' AND '),
+          propertyName: [...layer.fields, layer.geometryField].join(','),
+          sortBy: layer.key,
+          cap,
+        })
+        truncated ||= answer.truncated
+        const kept = answer.features.map((f) => ({ ...f, properties: keepFields(f.properties, layer.fields) }))
+        for (const f of kept) seen.push(f.properties[layer.key])
+        return kept
+      },
+      layer.geometryField,
+      (f) => valueText(f.properties[layer.key]) ?? JSON.stringify(f.properties),
+      byHull,
+      by,
+    )
+    return { raw, truncated: truncated || raw.length > cap }
+  }
+  // Parts asked together give the same records as part by part, unless the read stops at its cap:
+  // then which are kept would depend on how the parts were put together, so it is asked part by part.
+  const together = groups(asked, byHull, grouping)
+  let answer: Awaited<ReturnType<typeof read>>
+  try {
+    answer = await read(grouping)
+  } catch (e) {
+    if (aborted(signal, e) || !together) throw e
+    answer = await read(PER_PART)
+  }
+  if (answer.truncated && together) answer = await read(PER_PART)
   const kind = ofKind(layer)
   return {
-    status: truncated ? 'truncated' : 'read',
-    rows: raw
+    status: answer.truncated ? 'truncated' : 'read',
+    rows: answer.raw
       .slice(0, cap)
       .filter((f) => kind(f.geometry))
       .map((f) => ({ properties: f.properties, geometry: f.geometry as GroundGeometry })),
