@@ -884,6 +884,15 @@
     "title": "Candidate old forest area (Prince George TSA)",
     "source": "instrument",
     "provision": "A",
+    "scope": [
+      [
+        {
+          "fact": "pg-tsa",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
     "when": [
       [
         {
@@ -1101,6 +1110,11 @@
     "scope": [
       [
         {
+          "fact": "mackenzie-district",
+          "op": "eq",
+          "value": true
+        },
+        {
           "fact": "mugaha",
           "op": "eq",
           "value": true
@@ -1134,6 +1148,11 @@
     "scope": [
       [
         {
+          "fact": "mackenzie-district",
+          "op": "eq",
+          "value": true
+        },
+        {
           "fact": "mugaha",
           "op": "eq",
           "value": true
@@ -1165,6 +1184,11 @@
     "scope": [
       [
         {
+          "fact": "mackenzie-district",
+          "op": "eq",
+          "value": true
+        },
+        {
           "fact": "obo-fox",
           "op": "eq",
           "value": true
@@ -1195,6 +1219,11 @@
     "provision": "2.A.a",
     "scope": [
       [
+        {
+          "fact": "mackenzie-district",
+          "op": "eq",
+          "value": true
+        },
         {
           "fact": "obo-fox",
           "op": "eq",

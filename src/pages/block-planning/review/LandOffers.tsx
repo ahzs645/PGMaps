@@ -10,7 +10,7 @@ import { orderAreaCandidates } from './orderAreaCandidates'
 const READ_FIRST =
   'Read On this ground, below, for mapped private and federal parcels, reserves, national parks, treaty land, licence areas and mineral tenures.'
 const READ_AREAS_FIRST =
-  'Read On this ground, below, for the landscape units, legal objectives and candidate old forest areas mapped on the block.'
+  'Read On this ground, below, for the landscape units, legal objectives, legal OGMAs and candidate old forest areas mapped on the block.'
 
 /** A mapped candidate with **Use**, which answers the question and records what the answer rests on. */
 function OfferLine({
@@ -142,19 +142,23 @@ export function landOfferHints({
 
   /**
    * Whether an order that covers only part of the region reaches the block (`orderAreaCandidates`):
-   * the Mackenzie order and its Wildlands units, the Obo River and Fox order, Mugaha Marsh and the
-   * Prince George COFAs, each under the release the review uses.
+   * the Mackenzie order and its Wildlands units, the old growth release's district and TSA gates, the
+   * Obo River and Fox order, Mugaha Marsh, the Prince George COFAs, a legal OGMA's order and the
+   * provincial order's listed unit and emphasis, each under the release the review uses.
    */
   function areaHints(): Partial<Record<string, ReactNode>> {
     const area = orderAreaCandidates(current)
     const targets = [
       ['bc.mackenzie.biodiversity', ['applies', 'wildlands']],
-      ['bc.omineca.old-growth', ['obo-fox', 'mugaha', 'cofa']],
+      [
+        'bc.omineca.old-growth',
+        ['mackenzie-district', 'obo-fox', 'mugaha', 'pg-tsa', 'cofa', 'ogma-order', 'nsog-listed', 'nsog-emphasis'],
+      ],
     ] as const
     const hints: Partial<Record<string, ReactNode>> = {}
     for (const [instrument, facts] of targets) {
       const target = selected(instrument)
-      if (!target || !target.facts.some((f) => f.id === facts[0])) continue
+      if (!target) continue
       for (const fact of facts) {
         if (!target.facts.some((f) => f.id === fact)) continue
         if (!area) {
@@ -167,7 +171,7 @@ export function landOfferHints({
           <OfferLine
             testId={`area-offer-${fact}`}
             readOn={area.readOn}
-            shown={offer ? (offer.value ? 'Yes' : 'No') : undefined}
+            shown={offer ? (typeof offer.value === 'string' ? offer.value : offer.value ? 'Yes' : 'No') : undefined}
             basis={offer?.basis}
             answered={offer !== undefined && answered === offer.value}
             onUse={() =>

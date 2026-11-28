@@ -71,8 +71,18 @@
       "max": 100
     },
     {
+      "id": "pg-tsa",
+      "label": "Is the block in the Prince George TSA, the area the 2004 Prince George TSA biodiversity order covers?",
+      "type": "boolean"
+    },
+    {
       "id": "cofa",
       "label": "Does the block or its road overlap a candidate old forest area (COFA) in the Prince George TSA?",
+      "type": "boolean"
+    },
+    {
+      "id": "mackenzie-district",
+      "label": "Is the block in the Mackenzie Natural Resource District, where the Mugaha Marsh (2001) and Obo River and Fox (2002) orders apply?",
       "type": "boolean"
     },
     {
@@ -1134,6 +1144,15 @@
       "title": "Candidate old forest area (Prince George TSA)",
       "source": "instrument",
       "provision": "A",
+      "scope": [
+        [
+          {
+            "fact": "pg-tsa",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
       "when": [
         [
           {
@@ -1351,6 +1370,11 @@
       "scope": [
         [
           {
+            "fact": "mackenzie-district",
+            "op": "eq",
+            "value": true
+          },
+          {
             "fact": "mugaha",
             "op": "eq",
             "value": true
@@ -1384,6 +1408,11 @@
       "scope": [
         [
           {
+            "fact": "mackenzie-district",
+            "op": "eq",
+            "value": true
+          },
+          {
             "fact": "mugaha",
             "op": "eq",
             "value": true
@@ -1415,6 +1444,11 @@
       "scope": [
         [
           {
+            "fact": "mackenzie-district",
+            "op": "eq",
+            "value": true
+          },
+          {
             "fact": "obo-fox",
             "op": "eq",
             "value": true
@@ -1445,6 +1479,11 @@
       "provision": "2.A.a",
       "scope": [
         [
+          {
+            "fact": "mackenzie-district",
+            "op": "eq",
+            "value": true
+          },
           {
             "fact": "obo-fox",
             "op": "eq",
