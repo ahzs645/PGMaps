@@ -67,6 +67,33 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   await expect(land.getByTestId('release-date-gap')).toHaveCount(0)
   await expect(land).not.toContainText('not assessed on this date')
 
+  // One checked historical date selects all four newly dated packs, not today's versions.
+  const assessmentDate = review.getByLabel('Legal assessment date')
+  const selectedRelease = (id: string, version: string) => review.locator(`section[data-release="${id}@${version}"]`)
+  await assessmentDate.fill('2022-12-20')
+  const oldGrowthBefore = selectedRelease('bc.omineca.old-growth', '1.3.20180101')
+  for (const release of [
+    selectedRelease('bc.forest-permits', '1.4.20210311'),
+    selectedRelease('bc.mackenzie.biodiversity', '1.2.20101007'),
+    selectedRelease('bc.block-crossings', '1.1.20160907'),
+    oldGrowthBefore,
+  ]) {
+    await expect(release).toBeVisible()
+    await expect(release.getByTestId('release-date-gap')).toHaveCount(0)
+  }
+  await assessmentDate.fill('2022-12-21')
+  await expect(oldGrowthBefore).toHaveCount(0)
+  await expect(selectedRelease('bc.omineca.old-growth', '1.3.20221221')).toBeVisible()
+
+  // A permit-specific gap must not silently use a nearby version or hide the other packs.
+  await assessmentDate.fill('2024-04-01')
+  await expect(selectedRelease('bc.forest-permits', '1.4.0').getByTestId('release-date-gap')).toBeVisible()
+  await expect(selectedRelease('bc.mackenzie.biodiversity', '1.2.20101007')).toBeVisible()
+  await assessmentDate.fill('2024-07-15')
+  const permits = selectedRelease('bc.forest-permits', '1.4.20240715')
+  await expect(permits).toBeVisible()
+  await expect(permits.getByTestId('release-date-gap')).toHaveCount(0)
+
   // Back to a covered date, the notice goes.
   await review.getByLabel('Legal assessment date').fill('2026-11-27')
   await expect(review.getByTestId('review-date-gaps')).toHaveCount(0)
