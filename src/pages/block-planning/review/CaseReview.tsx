@@ -21,6 +21,7 @@ import type { ReviewCase } from '../plan'
 import { chooseRelease, instrumentOf, setClaim } from './caseEdits'
 import { ExceptionClaim, STANDING_TONE } from './ExceptionClaim'
 import { recordLinkedAnswer, setLinkedFact, sharedQuestion, type SharedQuestion } from './linkedFacts'
+import { changeReviewDate, PROFILE_RELEASES } from './releaseHistory'
 import { dateGaps, dateGapText, findingCounts, questions, type Finding, type Question } from './questions'
 import type { ExceptionSignal } from './tenureSignals'
 import { topicSections } from './topics'
@@ -242,7 +243,7 @@ function FindingRow({
               sourceUrl: finding.source.url,
               sourceTitle: finding.source.title,
               provision: finding.provision,
-              rule: { pack: pack.id, id: rule.id },
+              rule: { pack: pack.id, id: rule.id, version: pack.version },
             }}
           />
         </Suspense>
@@ -414,7 +415,10 @@ export function CaseReview({
                 value={chosen}
                 options={[
                   { value: '', label: 'Not used' },
-                  ...releases.map((p) => ({ value: releaseKey(p), label: `Release ${p.version}` })),
+                  ...releases.map((p) => ({
+                    value: releaseKey(p),
+                    label: `Release ${p.version} · ${p.coverage.from === p.coverage.through ? p.coverage.from : `${p.coverage.from} to ${p.coverage.through}`}`,
+                  })),
                 ]}
                 onValueChange={(key) =>
                   onChange(chooseRelease(review, instrument, releases.find((p) => releaseKey(p) === key) ?? null))
@@ -428,7 +432,9 @@ export function CaseReview({
             type="date"
             className={FORM_INPUT_CLASS}
             value={review.date}
-            onChange={(e) => e.target.value && onChange({ ...review, date: e.target.value })}
+            onChange={(e) =>
+              e.target.value && onChange(changeReviewDate(review, e.target.value, PROFILE_RELEASES, library))
+            }
           />
         </FormField>
       </div>

@@ -1,0 +1,139 @@
+{
+  "base": "bc-mineral-tenure.json",
+  "releases": [
+    {
+      "version": "1.0.20150401",
+      "file": "bc-mineral-tenure-v1.0.20150401.json",
+      "coverage": {
+        "from": "2015-04-01",
+        "through": "2017-03-06"
+      },
+      "texts": {
+        "mineral-tenure-act": "bc.mineral-tenure-act.2016-01-01_2017-12-06",
+        "forest-act": "bc.forest-act.2016-03-10_2016-11-27",
+        "mines-act": "bc.mines-act.2016-05-19_2017-02-26"
+      },
+      "description": "Dated release: 1.0.0's rules as the law stood from 2015-04-01 to 2017-03-06, read in BC Laws' archived consolidations. Until 14 August 2020 the Mines Act gave the permit, and the written exemption, to the chief inspector, not the chief permitting officer.",
+      "rules": {
+        "pit-permit": {
+          "id": "pit-permit",
+          "title": "A pit or quarry for road gravel or rock is a mine",
+          "source": "mines-act",
+          "provision": "10(1)",
+          "when": [
+            [
+              {
+                "fact": "pit",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "finding": "The Mines Act counts a place dug to produce rock, sand or gravel as a mine, and producing them as mining activity, with no exception for a forest road. Before work in, on or about it, the person must hold a permit from the chief inspector, filing a plan of the work and a program to protect and reclaim the land and watercourses, unless a regulation exempts the class of person or work or the chief inspector exempts the person in writing. The regulations and the Health, Safety and Reclamation Code are not stored, so which pits are exempt is not assessed here.",
+          "actions": [
+            {
+              "kind": "obtain-approval",
+              "description": "Hold the Mines Act permit for the pit or quarry, or record the regulation or written exemption that means none is needed."
+            }
+          ],
+          "exceptions": [
+            {
+              "id": "regulation",
+              "label": "A regulation exempts the class of person, or the class of work, from holding a permit, and the chief inspector has not required one (§10(1.1)–(1.2))",
+              "source": "mines-act",
+              "provision": "10(1.1)",
+              "kind": "by-law",
+              "evidence": [
+                "The regulation and the class it exempts",
+                "That the chief inspector has not required a permit"
+              ]
+            },
+            {
+              "id": "officer",
+              "label": "The chief inspector exempted the person in writing because of the nature of the work (§10(2))",
+              "source": "mines-act",
+              "provision": "10(2)",
+              "kind": "decision",
+              "decidedBy": "The chief inspector",
+              "evidence": ["The written exemption and its terms"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "1.0.20170307",
+      "file": "bc-mineral-tenure-v1.0.20170307.json",
+      "coverage": {
+        "from": "2017-03-07",
+        "through": "2020-08-13"
+      },
+      "texts": {
+        "mineral-tenure-act": "bc.mineral-tenure-act.2019-01-01_2019-05-29",
+        "forest-act": "bc.forest-act.2017-11-02_2017-12-11",
+        "mines-act": "bc.mines-act.2017-02-27_2020-08-13"
+      },
+      "description": "Dated release: 1.0.0's rules as the law stood from 2017-03-07 to 2020-08-13, read in BC Laws' archived consolidations. Until 14 August 2020 the Mines Act gave the permit, and the written exemption, to the chief inspector, not the chief permitting officer.",
+      "rules": {
+        "pit-permit": {
+          "id": "pit-permit",
+          "title": "A pit or quarry for road gravel or rock is a mine",
+          "source": "mines-act",
+          "provision": "10(1)",
+          "when": [
+            [
+              {
+                "fact": "pit",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "finding": "The Mines Act counts a place dug to produce rock, sand or gravel as a mine, and producing them as mining activity, with no exception for a forest road. Before work in, on or about it, the person must hold a permit from the chief inspector, filing a plan of the work and a program to protect and reclaim the land and watercourses, unless a regulation exempts the class of person or work or the chief inspector exempts the person in writing. The regulations and the Health, Safety and Reclamation Code are not stored, so which pits are exempt is not assessed here.",
+          "actions": [
+            {
+              "kind": "obtain-approval",
+              "description": "Hold the Mines Act permit for the pit or quarry, or record the regulation or written exemption that means none is needed."
+            }
+          ],
+          "exceptions": [
+            {
+              "id": "regulation",
+              "label": "A regulation exempts the class of person, or the class of work, from holding a permit, and the chief inspector has not required one (§10(1.1)–(1.2))",
+              "source": "mines-act",
+              "provision": "10(1.1)",
+              "kind": "by-law",
+              "evidence": [
+                "The regulation and the class it exempts",
+                "That the chief inspector has not required a permit"
+              ]
+            },
+            {
+              "id": "officer",
+              "label": "The chief inspector exempted the person in writing because of the nature of the work (§10(2))",
+              "source": "mines-act",
+              "provision": "10(2)",
+              "kind": "decision",
+              "decidedBy": "The chief inspector",
+              "evidence": ["The written exemption and its terms"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "1.0.20200814",
+      "file": "bc-mineral-tenure-v1.0.20200814.json",
+      "coverage": {
+        "from": "2020-08-14",
+        "through": "2023-07-14"
+      },
+      "texts": {
+        "mineral-tenure-act": "bc.mineral-tenure-act.2019-11-28_2023-03-29",
+        "forest-act": "bc.forest-act.2021-06-17_2021-11-24",
+        "mines-act": "bc.mines-act.2020-08-14_2023-03-29"
+      },
+      "description": "Dated release: 1.0.0's rules as the law stood from 2020-08-14 to 2023-07-14, read in BC Laws' archived consolidations."
+    }
+  ]
+}

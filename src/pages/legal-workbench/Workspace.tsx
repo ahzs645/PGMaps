@@ -21,6 +21,7 @@ import {
 import profile from '../../../packages/legal-rules/forestry-profile.json'
 import example from '../../../packages/legal-rules/examples/water-monitoring.json'
 import { defaults, loadLibrary, installPacks } from './registry'
+import { currentReleases } from '../block-planning/review/releaseHistory'
 
 const CoverageMap = lazy(() => import('./CoverageMap'))
 
@@ -80,7 +81,7 @@ function FactField({ fact, value, onChange }: { fact: Fact; value?: Scalar; onCh
   )
 }
 export const emptyReview = (regional = true): ReviewCase => ({
-  selected: regional ? profile.releases : profile.blockReleases,
+  selected: currentReleases(regional ? profile.releases : profile.blockReleases),
   sets: {},
   date: profile.assessmentDate,
 })

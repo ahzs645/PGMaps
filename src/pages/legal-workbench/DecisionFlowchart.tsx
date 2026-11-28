@@ -359,7 +359,7 @@ function Detail({
                       sourceUrl: from.url,
                       sourceTitle: from.title,
                       provision: x.provision,
-                      rule: { pack: pack.id, id: exceptionKey(rule.id, x.id) },
+                      rule: { pack: pack.id, id: exceptionKey(rule.id, x.id), version: pack.version },
                     }}
                   />
                 </li>
@@ -376,7 +376,7 @@ function Detail({
           sourceUrl: source.url,
           sourceTitle: source.title,
           provision: rule.provision,
-          quotes: quotesFor(quotes, pack.id, rule.id).map((q) => q.quote),
+          quotes: quotesFor(quotes, pack.id, rule.id, pack.version).map((q) => q.quote),
         }}
       />
     </div>

@@ -14,6 +14,7 @@ import {
   type OrderLinks,
 } from '../../src/lib/legal/coverage'
 import { coverageBook } from '../../src/lib/legal/coverageBook'
+import { readsPastText } from '../../src/lib/legal/lawVersions'
 
 const root = new URL('../../packages/legal-rules/', import.meta.url)
 export const BOOK = new URL('../../docs/legal-coverage-book.md', import.meta.url)
@@ -39,10 +40,15 @@ export function bookFromDisk() {
   for (const s of catalogue) if (!byUrl.has(s.url)) byUrl.set(s.url, s.id)
   const isOrder = (id: string) =>
     ['regional_order', 'guidance'].includes(catalogue.find((s) => s.id === id)?.kind ?? '')
+  // Dated releases read past versions of the law; the book is about what the rules reach today.
+  const past = new Set<string>(
+    (read('catalogue/generated/versions/index.json').versions as { url: string }[]).map((v) => v.url),
+  )
   const packs = readdirSync(new URL('packs/', root))
     .filter((n) => n.endsWith('.json'))
     .sort()
     .map((n) => parsePack(read('packs/' + n)))
+    .filter((p) => !readsPastText(p, past))
   const reviews: CoverageReview[] = readdirSync(new URL('catalogue/section-review/', root))
     .filter((n) => n.endsWith('.json'))
     .sort()

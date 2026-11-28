@@ -1,0 +1,115 @@
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { parsePack, type Pack } from '../../../packages/legal-rules/src/contract'
+import type { LawSource } from './lawText'
+import { textWindow, type LawHistory } from './lawVersions'
+import { parseProvision } from './provisions'
+import { exceptionKey, quotesFor, type RuleQuotesFile } from './ruleQuotes'
+
+const root = new URL('../../../packages/legal-rules/', import.meta.url)
+const read = (path: string) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
+const catalogue = read('catalogue/sources.json').sources as {
+  id: string
+  url: string
+  kind: string
+  civix?: unknown
+  signedOn?: string
+}[]
+const index = read('catalogue/generated/versions/index.json').versions as {
+  key: string
+  sourceId: string
+  url: string
+  consolidation: { collection: string; date: string }
+  inForce: { from: string; through: string }
+}[]
+const history = (id: string): LawHistory => read(`catalogue/generated/history/${id}.history.json`)
+const packs: Pack[] = readdirSync(new URL('packs/', root))
+  .filter((n) => n.endsWith('.json'))
+  .map((n) => parsePack(read('packs/' + n)))
+const quotes: RuleQuotesFile = read('catalogue/rule-quotes.json')
+const byUrl = new Map(catalogue.map((s) => [s.url, s]))
+const versionByUrl = new Map(index.map((v) => [v.url, v]))
+const fingerprint = (blocks: { text: string }[]) =>
+  createHash('sha256')
+    .update(blocks.map((b) => b.text).join(' '))
+    .digest('hex')
+    .slice(0, 16)
+
+describe('stored past versions', () => {
+  it('lists every stored version, each the consolidation its history read, word for word', () => {
+    const files = readdirSync(new URL('catalogue/generated/versions/', root)).filter((n) =>
+      n.endsWith('.sections.json'),
+    )
+    expect(files.map((n) => n.replace('.sections.json', '')).sort()).toEqual(index.map((v) => v.key).sort())
+    for (const v of index) {
+      const text: LawSource & { version: { xmlSha256: string; inForce: { from: string; through: string } } } = read(
+        `catalogue/generated/versions/${v.key}.sections.json`,
+      )
+      const row = history(v.sourceId).consolidations.find((r) => r.collection === v.consolidation.collection)
+      expect(row?.xmlSha256, v.key).toBe(text.version.xmlSha256)
+      expect(Object.fromEntries(text.sections.map((s) => [s.number, fingerprint(s.blocks)]))).toEqual(row?.sections)
+      // Named by the dates its whole text was in force.
+      const whole = textWindow(history(v.sourceId), v.consolidation.date)
+      expect([v.key, v.inForce]).toEqual([
+        `${v.sourceId}.${whole.from}_${whole.through}`,
+        { from: whole.from, through: whole.through },
+      ])
+    }
+  })
+})
+
+/** The sections a release cites in one catalogue source: its rules, their exceptions and their quotes. */
+function citedSections(p: Pack, sourceId: string) {
+  const out = new Set<string>()
+  const of = (id: string) => {
+    const url = p.sources.find((s) => s.id === id)!.url
+    return versionByUrl.get(url)?.sourceId ?? byUrl.get(url)?.id
+  }
+  for (const r of p.rules) {
+    for (const c of [r, ...(r.exceptions ?? [])]) {
+      const from = of(c.source)
+      for (const ref of parseProvision(c.provision, from))
+        if (ref.kind === 'section' && (ref.source ?? from) === sourceId) out.add(ref.section)
+    }
+    for (const key of [r.id, ...(r.exceptions ?? []).map((x) => exceptionKey(r.id, x.id))])
+      for (const q of quotesFor(quotes, p.id, key, p.version)) if (q.source === sourceId) out.add(q.provision)
+  }
+  return [...out]
+}
+
+const dated = packs.filter((p) => p.sources.some((s) => versionByUrl.has(s.url)))
+
+describe('dated releases', () => {
+  it('ships some', () => expect(dated.length).toBeGreaterThan(0))
+
+  it('reads every statute and regulation in a past version, and an order only from the day it was made', () => {
+    const wrong: string[] = []
+    for (const p of dated)
+      for (const s of p.sources) {
+        const entry = byUrl.get(s.url)
+        if (entry?.civix) wrong.push(`${p.id}@${p.version} reads ${entry.id} as it stands today`)
+        if (entry?.signedOn && entry.signedOn > p.coverage.from)
+          wrong.push(`${p.id}@${p.version} starts ${p.coverage.from}, before ${entry.id} was made`)
+      }
+    expect(wrong).toEqual([])
+  })
+
+  it('covers only dates on which every section it cites printed the words of the version it reads', () => {
+    const wrong: string[] = []
+    for (const p of dated)
+      for (const s of p.sources) {
+        const v = versionByUrl.get(s.url)
+        if (!v) continue
+        // Every release of the instrument counts: a section a dated release leaves out because it
+        // did not exist yet must still not exist on any date the release covers.
+        const sections = [...new Set(packs.filter((x) => x.id === p.id).flatMap((x) => citedSections(x, v.sourceId)))]
+        const w = textWindow(history(v.sourceId), v.consolidation.date, sections)
+        if (p.coverage.from < w.from || p.coverage.through > w.through)
+          wrong.push(
+            `${p.id}@${p.version} covers ${p.coverage.from} to ${p.coverage.through}; ${v.key} prints its sections ${w.from} to ${w.through}`,
+          )
+      }
+    expect(wrong).toEqual([])
+  })
+})

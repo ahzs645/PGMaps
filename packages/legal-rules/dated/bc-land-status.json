@@ -1,0 +1,107 @@
+{
+  "base": "bc-land-status.json",
+  "releases": [
+    {
+      "version": "1.1.20160229",
+      "file": "bc-land-status-v1.1.20160229.json",
+      "coverage": {
+        "from": "2016-02-29",
+        "through": "2017-03-06"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2016-02-29_2017-11-01",
+        "forest-act": "bc.forest-act.2016-03-10_2016-11-27",
+        "wlppr": "bc.wlppr.2016-12-31_2017-01-30",
+        "instrument": "bc.fppr.2016-02-29_2017-04-25",
+        "pmfla": "bc.pmfla.2016-01-01_2017-11-01"
+      },
+      "description": "Dated release: 1.1.0's rules as the law stood from 2016-02-29 to 2017-03-06, read in BC Laws' archived consolidations. The Forest Act then said a woodlot licence \"give[s]\" and a tree farm licence \"grant[s]\" the exclusive right (\"must\" came in 2024), with the same effect. Sections 45(1)(f.2) and 43.3(1)(g.3), the reductions for BCTS licences, came into force on 7 March 2017 and are left out.",
+      "leaveOut": {
+        "exceptions": {
+          "woodlot-exclusive": ["bcts-reduction"],
+          "community-forest-exclusive": ["bcts-reduction"]
+        }
+      }
+    },
+    {
+      "version": "1.1.20170307",
+      "file": "bc-land-status-v1.1.20170307.json",
+      "coverage": {
+        "from": "2017-03-07",
+        "through": "2018-06-24"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2017-11-02_2019-03-31",
+        "forest-act": "bc.forest-act.2017-11-02_2017-12-11",
+        "wlppr": "bc.wlppr.2017-12-31_2023-06-25",
+        "instrument": "bc.fppr.2017-12-31_2018-06-24",
+        "pmfla": "bc.pmfla.2017-11-02_2024-04-24"
+      },
+      "description": "Dated release: 1.1.0's rules as the law stood from 2017-03-07 to 2018-06-24, read in BC Laws' archived consolidations. The Forest Act then said a woodlot licence \"give[s]\" and a tree farm licence \"grant[s]\" the exclusive right (\"must\" came in 2024), with the same effect."
+    },
+    {
+      "version": "1.1.20190401",
+      "file": "bc-land-status-v1.1.20190401.json",
+      "coverage": {
+        "from": "2019-04-01",
+        "through": "2021-02-04"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2019-04-01_2021-11-24",
+        "forest-act": "bc.forest-act.2020-08-14_2021-02-04",
+        "wlppr": "bc.wlppr.2017-12-31_2023-06-25",
+        "instrument": "bc.fppr.2018-12-10_2021-02-04",
+        "pmfla": "bc.pmfla.2017-11-02_2024-04-24"
+      },
+      "description": "Dated release: 1.1.0's rules as the law stood from 2019-04-01 to 2021-02-04, read in BC Laws' archived consolidations. The Forest Act then said a woodlot licence \"give[s]\" and a tree farm licence \"grant[s]\" the exclusive right (\"must\" came in 2024), with the same effect."
+    },
+    {
+      "version": "1.1.20210205",
+      "file": "bc-land-status-v1.1.20210205.json",
+      "coverage": {
+        "from": "2021-02-05",
+        "through": "2021-03-10"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2021-11-25_2023-03-29",
+        "forest-act": "bc.forest-act.2021-06-17_2021-11-24",
+        "wlppr": "bc.wlppr.2017-12-31_2023-06-25",
+        "instrument": "bc.fppr.2018-12-10_2021-02-04",
+        "pmfla": "bc.pmfla.2017-11-02_2024-04-24"
+      },
+      "description": "Dated release: 1.1.0's rules as the law stood from 2021-02-05 to 2021-03-10, read in BC Laws' archived consolidations. The Forest Act then said a woodlot licence \"give[s]\" and a tree farm licence \"grant[s]\" the exclusive right (\"must\" came in 2024), with the same effect."
+    },
+    {
+      "version": "1.1.20210311",
+      "file": "bc-land-status-v1.1.20210311.json",
+      "coverage": {
+        "from": "2021-03-11",
+        "through": "2021-11-24"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2019-04-01_2021-11-24",
+        "forest-act": "bc.forest-act.2021-06-17_2021-11-24",
+        "wlppr": "bc.wlppr.2017-12-31_2023-06-25",
+        "instrument": "bc.fppr.2021-03-11_2023-02-09",
+        "pmfla": "bc.pmfla.2017-11-02_2024-04-24"
+      },
+      "description": "Dated release: 1.1.0's rules as the law stood from 2021-03-11 to 2021-11-24, read in BC Laws' archived consolidations. The Forest Act then said a woodlot licence \"give[s]\" and a tree farm licence \"grant[s]\" the exclusive right (\"must\" came in 2024), with the same effect."
+    },
+    {
+      "version": "1.1.20211125",
+      "file": "bc-land-status-v1.1.20211125.json",
+      "coverage": {
+        "from": "2021-11-25",
+        "through": "2023-06-25"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2021-11-25_2023-03-29",
+        "forest-act": "bc.forest-act.2021-11-25_2023-03-29",
+        "wlppr": "bc.wlppr.2017-12-31_2023-06-25",
+        "instrument": "bc.fppr.2021-03-11_2023-02-09",
+        "pmfla": "bc.pmfla.2017-11-02_2024-04-24"
+      },
+      "description": "Dated release: 1.1.0's rules as the law stood from 2021-11-25 to 2023-06-25, read in BC Laws' archived consolidations. The Forest Act then said a woodlot licence \"give[s]\" and a tree farm licence \"grant[s]\" the exclusive right (\"must\" came in 2024), with the same effect."
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "base": "bc-fppr-crossings.json",
+  "releases": [
+    {
+      "version": "1.0.20140630",
+      "file": "bc-fppr-crossings-v1.0.20140630.json",
+      "coverage": {
+        "from": "2014-06-30",
+        "through": "2016-02-28"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2014-09-22_2016-02-28"
+      },
+      "description": "Dated release: 1.0.0's rules as the law stood from 2014-06-30 to 2016-02-28, read in BC Laws' archived consolidation. Section 4.51 was not yet in the regulation, so its exemption is left out.",
+      "leaveOut": {
+        "exceptions": {
+          "crossing-build": ["fop-exemption"],
+          "crossing-removal": ["fop-exemption"],
+          "fish-passage-activity": ["fop-exemption"],
+          "fish-passage-crossing": ["fop-exemption"],
+          "fish-habitat": ["fop-exemption"]
+        }
+      }
+    },
+    {
+      "version": "1.0.20160229",
+      "file": "bc-fppr-crossings-v1.0.20160229.json",
+      "coverage": {
+        "from": "2016-02-29",
+        "through": "2018-06-24"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2017-12-31_2018-06-24"
+      },
+      "description": "Dated release: 1.0.0's rules as the law stood from 2016-02-29 to 2018-06-24, read in BC Laws' archived consolidation. Section 4.51 was not yet in the regulation, so its exemption is left out.",
+      "leaveOut": {
+        "exceptions": {
+          "crossing-build": ["fop-exemption"],
+          "crossing-removal": ["fop-exemption"],
+          "fish-passage-activity": ["fop-exemption"],
+          "fish-passage-crossing": ["fop-exemption"],
+          "fish-habitat": ["fop-exemption"]
+        }
+      }
+    },
+    {
+      "version": "1.0.20181210",
+      "file": "bc-fppr-crossings-v1.0.20181210.json",
+      "coverage": {
+        "from": "2018-12-10",
+        "through": "2021-03-10"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2018-12-10_2021-02-04"
+      },
+      "description": "Dated release: 1.0.0's rules as the law stood from 2018-12-10 to 2021-03-10, read in BC Laws' archived consolidation. Section 4.51 was not yet in the regulation, so its exemption is left out.",
+      "leaveOut": {
+        "exceptions": {
+          "crossing-build": ["fop-exemption"],
+          "crossing-removal": ["fop-exemption"],
+          "fish-passage-activity": ["fop-exemption"],
+          "fish-passage-crossing": ["fop-exemption"],
+          "fish-habitat": ["fop-exemption"]
+        }
+      }
+    },
+    {
+      "version": "1.0.20210311",
+      "file": "bc-fppr-crossings-v1.0.20210311.json",
+      "coverage": {
+        "from": "2021-03-11",
+        "through": "2023-06-25"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2021-03-11_2023-02-09"
+      },
+      "description": "Dated release: 1.0.0's rules as the law stood from 2021-03-11 to 2023-06-25, read in BC Laws' archived consolidation. Section 4.51 was not yet in the regulation, so its exemption is left out.",
+      "leaveOut": {
+        "exceptions": {
+          "crossing-build": ["fop-exemption"],
+          "crossing-removal": ["fop-exemption"],
+          "fish-passage-activity": ["fop-exemption"],
+          "fish-passage-crossing": ["fop-exemption"],
+          "fish-habitat": ["fop-exemption"]
+        }
+      }
+    }
+  ]
+}

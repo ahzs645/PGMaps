@@ -9,6 +9,7 @@ import { defaults } from '../../legal-workbench/registry'
 import { saveRangeReview } from '../edits'
 import { periodYears, type Plan, type RangeReview, type ReviewCase } from '../plan'
 import { extraPacks } from '../review/caseEdits'
+import { currentReleases } from '../review/releaseHistory'
 import { CaseReview, useLibrary } from '../review/CaseReview'
 import { GroundInstruments } from '../ground/GroundInstruments'
 import { MackenzieOldForestSection } from '../MackenzieOldForestSection'
@@ -38,7 +39,8 @@ const area = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const freshCase = (selected: string[]): ReviewCase => ({ selected, date: profile.assessmentDate, sets: {} })
 export const landscapeCase = (plan: Plan) =>
   plan.landscape.review ?? freshCase(profile.releases.filter((k) => k.startsWith(ORDER_INSTRUMENT + '@')))
-export const blockCase = (plan: Plan, id: string) => plan.reviews[id] ?? freshCase(profile.blockReleases)
+export const blockCase = (plan: Plan, id: string) =>
+  plan.reviews[id] ?? freshCase(currentReleases(profile.blockReleases))
 
 /** Step 5: the order's landscape review with its two D.5 pathways, then the selected block's rules. */
 export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, openExport }: StepProps) {

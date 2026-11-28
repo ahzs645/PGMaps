@@ -76,7 +76,8 @@ export const packSchema = z.strictObject({
   sources: z.array(z.strictObject({ id, title, url: z.url({ protocol: /^https?$/ }), asOf: date })).min(1),
   facts: z.array(fact).min(1),
   parameters: z.array(z.strictObject({ id, value: scalar, unit: title.optional() })),
-  rules: z.array(rule).min(1),
+  // A dated release may hold none: on its dates no provision its instrument's rules cite was in force.
+  rules: z.array(rule),
 })
 export type Pack = z.infer<typeof packSchema>
 export type Fact = Pack['facts'][number]

@@ -1,0 +1,199 @@
+{
+  "base": "bc-fppr-planning-1.3.0.json",
+  "releases": [
+    {
+      "version": "1.3.20140630",
+      "file": "bc-fppr-planning-1.3.20140630.json",
+      "coverage": {
+        "from": "2014-06-30",
+        "through": "2017-12-31"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2017-12-31_2018-06-24"
+      },
+      "description": "Dated release: 1.3.0's rules as the law stood from 2014-06-30 to 2017-12-31, read in BC Laws' archived consolidation. Sections 4.33, 4.44, 4.51 and 34.6 were not yet in the regulation, so the forest operations plan screens and every §4.51 exemption are left out. Section 52(1)'s table then printed the basal area to be retained as more than 20% and more than 10% (\">20\", \">10\"), where it now prints \"at least\"; basal-retention is raised at exactly the figure.",
+      "leaveOut": {
+        "rules": ["short-floor", "short-review", "amendment", "map-retention"],
+        "exceptions": {
+          "limit-40": ["fop-exemption"],
+          "limit-60": ["fop-exemption"],
+          "adjacency": ["fop-exemption"],
+          "retention-period": ["fop-exemption"],
+          "retention-block": ["fop-exemption"],
+          "sensitive-soil": ["fop-exemption"],
+          "other-soil": ["fop-exemption"],
+          "roadside-soil": ["fop-exemption"],
+          "overlap-soil": ["fop-exemption"],
+          "access": ["fop-exemption"],
+          "wt-harvest": ["fop-exemption"],
+          "width-47-area": ["fop-exemption"],
+          "width-48-area": ["fop-exemption"],
+          "width-49-area": ["fop-exemption"],
+          "width-47-reserve": ["fop-exemption"],
+          "width-48-reserve": ["fop-exemption"],
+          "width-49-reserve": ["fop-exemption"],
+          "width-47-management": ["fop-exemption"],
+          "width-48-management": ["fop-exemption"],
+          "width-49-management": ["fop-exemption"],
+          "pine-secondary": ["fop-exemption"],
+          "bank-stability": ["fop-exemption"]
+        }
+      },
+      "rules": {
+        "basal-retention": {
+          "id": "basal-retention",
+          "title": "Standing basal area in riparian management zone",
+          "provision": "52(1)",
+          "source": "instrument",
+          "scope": [
+            [
+              {
+                "fact": "applicable",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact": "minor-rmz",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact": "riparian-class",
+                "op": "in",
+                "value": [
+                  "S1-A",
+                  "S1-B",
+                  "S2",
+                  "S3",
+                  "S4",
+                  "S5",
+                  "W1",
+                  "W2",
+                  "W3",
+                  "W4",
+                  "W5",
+                  "L1-A",
+                  "L1-B",
+                  "L2",
+                  "L3",
+                  "L4"
+                ]
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "riparian-class",
+                "op": "in",
+                "value": ["S1-A", "S1-B", "S2", "S3"]
+              },
+              {
+                "fact": "basal-pct",
+                "op": "lte",
+                "value": 20
+              }
+            ],
+            [
+              {
+                "fact": "riparian-class",
+                "op": "in",
+                "value": ["S4", "S5", "W1", "W2", "W3", "W4", "W5", "L1-A", "L1-B", "L2", "L3", "L4"]
+              },
+              {
+                "fact": "basal-pct",
+                "op": "lte",
+                "value": 10
+              }
+            ]
+          ],
+          "finding": "Standing basal area is not more than the applicable table percentage: the table then printed \"more than\" (>20, >10), not \"at least\".",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Verify the preharvest denominator and representativeness under (1)(b). Review stream-bank stability under §52(2), including applicable S6 sites."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "version": "1.3.20181231",
+      "file": "bc-fppr-planning-1.3.20181231.json",
+      "coverage": {
+        "from": "2018-12-31",
+        "through": "2021-03-10"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2018-12-10_2021-02-04"
+      },
+      "description": "Dated release: 1.3.0's rules as the law stood from 2018-12-31 to 2021-03-10, read in BC Laws' archived consolidation. Sections 4.33, 4.44, 4.51 and 34.6 were not yet in the regulation, so the forest operations plan screens and every §4.51 exemption are left out.",
+      "leaveOut": {
+        "rules": ["short-floor", "short-review", "amendment", "map-retention"],
+        "exceptions": {
+          "limit-40": ["fop-exemption"],
+          "limit-60": ["fop-exemption"],
+          "adjacency": ["fop-exemption"],
+          "retention-period": ["fop-exemption"],
+          "retention-block": ["fop-exemption"],
+          "sensitive-soil": ["fop-exemption"],
+          "other-soil": ["fop-exemption"],
+          "roadside-soil": ["fop-exemption"],
+          "overlap-soil": ["fop-exemption"],
+          "access": ["fop-exemption"],
+          "wt-harvest": ["fop-exemption"],
+          "width-47-area": ["fop-exemption"],
+          "width-48-area": ["fop-exemption"],
+          "width-49-area": ["fop-exemption"],
+          "width-47-reserve": ["fop-exemption"],
+          "width-48-reserve": ["fop-exemption"],
+          "width-49-reserve": ["fop-exemption"],
+          "width-47-management": ["fop-exemption"],
+          "width-48-management": ["fop-exemption"],
+          "width-49-management": ["fop-exemption"],
+          "pine-secondary": ["fop-exemption"],
+          "bank-stability": ["fop-exemption"]
+        }
+      }
+    },
+    {
+      "version": "1.3.20210311",
+      "file": "bc-fppr-planning-1.3.20210311.json",
+      "coverage": {
+        "from": "2021-03-11",
+        "through": "2024-03-31"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2021-03-11_2023-02-09"
+      },
+      "description": "Dated release: 1.3.0's rules as the law stood from 2021-03-11 to 2024-03-31, read in BC Laws' archived consolidation. Sections 4.33, 4.44, 4.51 and 34.6 were not yet in the regulation, so the forest operations plan screens and every §4.51 exemption are left out.",
+      "leaveOut": {
+        "rules": ["short-floor", "short-review", "amendment", "map-retention"],
+        "exceptions": {
+          "limit-40": ["fop-exemption"],
+          "limit-60": ["fop-exemption"],
+          "adjacency": ["fop-exemption"],
+          "retention-period": ["fop-exemption"],
+          "retention-block": ["fop-exemption"],
+          "sensitive-soil": ["fop-exemption"],
+          "other-soil": ["fop-exemption"],
+          "roadside-soil": ["fop-exemption"],
+          "overlap-soil": ["fop-exemption"],
+          "access": ["fop-exemption"],
+          "wt-harvest": ["fop-exemption"],
+          "width-47-area": ["fop-exemption"],
+          "width-48-area": ["fop-exemption"],
+          "width-49-area": ["fop-exemption"],
+          "width-47-reserve": ["fop-exemption"],
+          "width-48-reserve": ["fop-exemption"],
+          "width-49-reserve": ["fop-exemption"],
+          "width-47-management": ["fop-exemption"],
+          "width-48-management": ["fop-exemption"],
+          "width-49-management": ["fop-exemption"],
+          "pine-secondary": ["fop-exemption"],
+          "bank-stability": ["fop-exemption"]
+        }
+      }
+    }
+  ]
+}

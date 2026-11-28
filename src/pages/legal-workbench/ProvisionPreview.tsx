@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { catalogueIdForUrl, catalogueSource, loadOrder, loadStatute } from '@/lib/legal/lawLibrary'
+import { catalogueIdForUrl, catalogueSource, lawVersionForUrl, loadOrder, loadStatute } from '@/lib/legal/lawLibrary'
 import { citedSpan, findSection, fold, quoteBlock, type LawSection, type LawSource } from '@/lib/legal/lawText'
 import { orderPageUrl, orderProvision, type OrderText } from '@/lib/legal/orderText'
 import { loadRuleQuotes, quotesFor } from '@/lib/legal/ruleQuotes'
@@ -15,8 +15,8 @@ export interface Citation {
   provision: string
   /** Words the rule quotes, word for word (`catalogue/rule-quotes.json`); marked in the text. */
   quotes?: string[]
-  /** The rule cited, when the quotes are to be read from `rule-quotes.json` here. */
-  rule?: { pack: string; id: string }
+  /** The rule cited, when the quotes are to be read from `rule-quotes.json` here; `version` for a dated release's own. */
+  rule?: { pack: string; id: string; version?: string }
 }
 
 type Loaded =
@@ -52,7 +52,10 @@ function useCitation(citation: Citation | null): Loaded {
   useEffect(() => {
     if (!citation) return
     let live = true
-    const own = catalogueIdForUrl(citation.sourceUrl)
+    // A dated release cites a whole past version: its sections are read from that version's text.
+    const version = lawVersionForUrl(citation.sourceUrl)
+    const own = version?.sourceId ?? catalogueIdForUrl(citation.sourceUrl)
+    const textOf = (id: string) => (version && id === version.sourceId ? version.key : id)
     const kind = own ? catalogueSource(own)?.kind : undefined
     void (async () => {
       // An order's provision cited by its own id ("Objective 2(b)") is that provision alone.
@@ -88,7 +91,7 @@ function useCitation(citation: Citation | null): Loaded {
         }
         if (seen.has(key)) continue
         seen.add(key)
-        const source = await loadStatute(id)
+        const source = await loadStatute(textOf(id))
         const section = source ? findSection(source, ref.section) : undefined
         const entry = catalogueSource(id)
         if (source && section)
@@ -96,7 +99,10 @@ function useCitation(citation: Citation | null): Loaded {
             kind: 'section',
             key,
             source,
-            title: entry?.title ?? id,
+            title:
+              version && id === version.sourceId
+                ? `${entry?.title ?? id}, as at ${version.consolidation.date}`
+                : (entry?.title ?? id),
             section,
             subs: ref.sub ? [ref.sub] : [],
             terms: ref.term ? [ref.term] : [],
@@ -106,7 +112,12 @@ function useCitation(citation: Citation | null): Loaded {
             kind: 'missing',
             key,
             label: `${entry?.title ?? id}, s. ${ref.section}${ref.sub}`,
-            url: entry ? bcLawsSectionUrl(entry.url, ref.section) : citation.sourceUrl,
+            url:
+              version && id === version.sourceId
+                ? version.url
+                : entry
+                  ? bcLawsSectionUrl(entry.url, ref.section)
+                  : citation.sourceUrl,
           })
       }
       if (live) setLoaded(parts.length ? { state: 'ready', parts } : { state: 'none' })
@@ -208,16 +219,17 @@ export function ProvisionText({ citation }: { citation: Citation }) {
   const [ruleQuotes, setRuleQuotes] = useState<string[]>([])
   const rulePack = citation.rule?.pack
   const ruleId = citation.rule?.id
+  const ruleVersion = citation.rule?.version
   useEffect(() => {
     if (!rulePack || !ruleId) return
     let live = true
     loadRuleQuotes()
-      .then((file) => live && setRuleQuotes(quotesFor(file, rulePack, ruleId).map((q) => q.quote)))
+      .then((file) => live && setRuleQuotes(quotesFor(file, rulePack, ruleId, ruleVersion).map((q) => q.quote)))
       .catch(() => undefined)
     return () => {
       live = false
     }
-  }, [rulePack, ruleId])
+  }, [rulePack, ruleId, ruleVersion])
   const quotes = citation.quotes ?? ruleQuotes
   if (loaded.state === 'loading') return <p className="text-xs text-muted-foreground">Reading the provision…</p>
   if (loaded.state === 'none')
