@@ -19,9 +19,14 @@ export interface ConsolidationRow {
   documentUrl: string | null
   xmlSha256?: string
   pdfSha256?: string
-  method?: 'archived-consolidation-xml' | 'point-in-time-pdf' | 'current-whole-xml-confirmation'
+  method?:
+    | 'archived-consolidation-xml'
+    | 'point-in-time-pdf'
+    | 'current-whole-xml-confirmation'
+    | 'verified-consolidation-pdf'
   /** A whole point-in-time PDF prints its own period of effect on the document. */
   inForce?: { from: string; through: string }
+  confirmedSections?: { through: string; sections: Record<string, string> }
   sectionCount?: number
   /** Section number → the first 16 hex characters of the SHA-256 of its printed blocks. */
   sections?: Record<string, string>
@@ -49,16 +54,32 @@ const dayBefore = (iso: string) => {
  * omitted) with the same words. A recorded change with no section named ("*") bounds every window.
  */
 export function textWindow(history: LawHistory, at: string, sections?: readonly string[]): TextWindow {
-  const datedPdf = history.consolidations.find((r) => r.date === at && r.method === 'point-in-time-pdf')
+  const isPdf = (r: ConsolidationRow) => r.method === 'point-in-time-pdf' || r.method === 'verified-consolidation-pdf'
+  const datedPdf = history.consolidations.find((r) => r.date === at && isPdf(r))
   if (datedPdf) {
     const span = datedPdf.inForce
     if (!span || span.from > at || span.through < at)
       throw Error(`${history.sourceId} has no valid printed PDF window dated ${at}`)
-    return { ...span, consolidations: [datedPdf.collection] }
+    const confirmation = datedPdf.confirmedSections
+    const through =
+      datedPdf.method === 'verified-consolidation-pdf' &&
+      sections?.length &&
+      confirmation &&
+      confirmation.through > span.through &&
+      sections.every((id) => /^[a-f0-9]{64}$/.test(confirmation.sections[id] ?? '')) &&
+      !Object.entries(history.pointInTime.changes).some(
+        ([day, ids]) =>
+          day > span.from &&
+          day <= confirmation.through &&
+          (ids.includes('*') || ids.some((id) => sections.includes(id))),
+      )
+        ? confirmation.through
+        : span.through
+    return { from: span.from, through, consolidations: [datedPdf.collection] }
   }
   // PDF extraction and CiviX XML have different block/table formatting. A difference in those
   // hashes is not evidence that the law changed; PDF periods use their own printed dates above.
-  const rows = history.consolidations.filter((r) => r.sections && r.method !== 'point-in-time-pdf')
+  const rows = history.consolidations.filter((r) => r.sections && !isPdf(r))
   const i = rows.findIndex((r) => r.date === at)
   if (i < 0) throw Error(`${history.sourceId} has no consolidation dated ${at}`)
   const here = rows[i].sections!

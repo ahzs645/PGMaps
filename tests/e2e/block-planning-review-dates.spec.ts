@@ -85,6 +85,14 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   await expect(oldGrowthBefore).toHaveCount(0)
   await expect(selectedRelease('bc.omineca.old-growth', '1.3.20221221')).toBeVisible()
 
+  // The original Mackenzie Map #1 and Table 2 never offer the 2010 calculator in a dated review.
+  await assessmentDate.fill('2010-10-06')
+  await expect(selectedRelease('bc.mackenzie.biodiversity', '1.2.20080501')).toBeVisible()
+  await expect(page.getByText('Historical records needed', { exact: true })).toBeVisible()
+  await assessmentDate.fill('2010-10-07')
+  await expect(selectedRelease('bc.mackenzie.biodiversity', '1.2.20101007')).toBeVisible()
+  await expect(page.getByText('Historical records needed', { exact: true })).toHaveCount(0)
+
   // A permit-specific gap must not silently use a nearby version or hide the other packs.
   await assessmentDate.fill('2024-04-01')
   await expect(selectedRelease('bc.forest-permits', '1.4.0').getByTestId('release-date-gap')).toBeVisible()
@@ -93,6 +101,15 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   const permits = selectedRelease('bc.forest-permits', '1.4.20240715')
   await expect(permits).toBeVisible()
   await expect(permits.getByTestId('release-date-gap')).toHaveCount(0)
+
+  await assessmentDate.fill('2026-01-01')
+  await expect(selectedRelease('bc.forest-permits', '1.4.20260101')).toBeVisible()
+  await assessmentDate.fill('2026-05-20')
+  await expect(selectedRelease('bc.forest-permits', '1.4.20260101')).toBeVisible()
+  await assessmentDate.fill('2026-05-21')
+  const contractLogging = selectedRelease('bc.forest-permits', '1.4.20260521')
+  await expect(contractLogging).toBeVisible()
+  await expect(contractLogging.getByTestId('release-date-gap')).toHaveCount(0)
 
   // Back to a covered date, the notice goes.
   await review.getByLabel('Legal assessment date').fill('2026-11-27')

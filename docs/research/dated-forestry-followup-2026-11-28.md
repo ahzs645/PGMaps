@@ -11,14 +11,14 @@ Every newly dated pack names its kept base release in `historical.baseVersion`.
 This also marks packs that cite only fixed order PDFs, so they do not inflate the
 current law coverage book or map. Existing published pack files are unchanged.
 The profile selects the dated release holding a review's date. Unsupported dates
-remain *Not assessed on this date*.
+remain _Not assessed on this date_.
 
-| Instrument | New dated coverage | Treatment of later law or context |
-| --- | --- | --- |
-| Forest permits | Five dated releases, from 2014-05-30 through 2025-12-31, with an explicit 2024 gap | Former FRPA s. 21 keeps the earlier FSP duty; newer FOM, permit and special purpose provisions are omitted before their commencement. |
-| Mackenzie biodiversity | 2010-10-07 through 2026-11-16 | Uses the effective 2010 amendment and its Table 2; it is not applied before commencement. |
-| Block crossings | 2016-09-07 through 2026-11-16 | WSA s. 11 is read from the unchanged whole archived text. |
-| Old growth | Three releases from 2014-05-30 through 2026-11-16 | COFA rule and question omitted before 2022-12-21; the December 2017 protocol appears as context only from 2018-01-01. |
+| Instrument             | New dated coverage                                                                  | Treatment of later law or context                                                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Forest permits         | Seven dated releases, from 2014-05-30 through 2026-11-16, with an explicit 2024 gap | Former FRPA s. 21 keeps the earlier FSP duty; newer FOM, permit and special purpose provisions are omitted before their commencement.   |
+| Mackenzie biodiversity | 2008-05-01 through 2026-11-16, split at 2010-10-07                                  | The original release requires manual evidence from the original Map #1 and Table 2. The 2010 replacement starts on Gazette publication. |
+| Block crossings        | 2016-09-07 through 2026-11-16                                                       | WSA s. 11 is read from the unchanged whole archived text.                                                                               |
+| Old growth             | Three releases from 2014-05-30 through 2026-11-16                                   | COFA rule and question omitted before 2022-12-21; the December 2017 protocol appears as context only from 2018-01-01.                   |
 
 The forest permit chronology, provisions and quote decisions are in
 [Forest permit history](../forestry-permits-history.md). The order, Gazette and
@@ -30,11 +30,12 @@ Those documents link the primary texts and explain each coverage limit.
 - Forest permit coverage leaves 2024-04-01 through 2024-07-14 uncovered because a
   whole FRPA and Forest Act text for that interval has not been stored. A complete
   FPPR PDF for the interval is captured, but it cannot establish the other Acts.
-- Forest permit dates in 2026 before the current release also remain uncovered.
-  FPPR s. 14 changed on 2026-01-01; the annual XML archive ends on 2025-12-31
-  and a whole official 2026 point-in-time PDF was not available.
-- The original pre-amendment Mackenzie Table 2 needs its own release before
-  2010-10-07. The current amended table must not be backdated to 2008.
+- The two added 2026 permit releases distinguish January's FPPR §14(4)
+  repeal from the May 21 contract logging authorization changes. The checked
+  archive windows are for cited sections; not all sections of the Acts or
+  regulation were the same throughout those windows.
+- The original Mackenzie release supports evidence entered manually. It does
+  not produce a 2008 calculation from modern geometry, inventory or Table 2.
 - Old growth's lower boundary is the first usable whole Land Act archive in the
   current indexer. Earlier orders did exist; that does not establish an earlier
   complete statutory source for this pack.

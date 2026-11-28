@@ -45,10 +45,15 @@ describe('dated forest permits', () => {
       ['2024-03-31', '1.4.20230715'],
       ['2024-07-15', '1.4.20240715'],
       ['2025-12-31', '1.4.20240715'],
+      ['2026-01-01', '1.4.20260101'],
+      ['2026-02-10', '1.4.20260101'],
+      ['2026-05-20', '1.4.20260101'],
+      ['2026-05-21', '1.4.20260521'],
+      ['2026-11-16', '1.4.20260521'],
       ['2026-11-17', '1.4.0'],
     ])
       expect(selected(date).version, date).toBe(version)
-    for (const date of ['2014-05-29', '2024-04-01', '2024-07-14', '2026-01-01', '2026-11-16']) {
+    for (const date of ['2014-05-29', '2024-04-01', '2024-07-14']) {
       const pack = selected(date)
       expect(pack.version, date).toBe('1.4.0')
       expect(
@@ -56,6 +61,32 @@ describe('dated forest permits', () => {
         date,
       ).toBe(true)
     }
+  })
+
+  it('screens May contract logging under its own plan date and map duty rather than the ordinary permit rule', () => {
+    const cla = 'BC Timber Sales, under a contract logging authorization'
+    const before = selected('2026-05-20')
+    expect(before.facts.find((f) => f.id === 'tenure')?.choices).not.toContain(cla)
+    expect(before.rules.some((r) => r.id.startsWith('cla-'))).toBe(false)
+    const after = selected('2026-05-21')
+    expect(after.facts.find((f) => f.id === 'tenure')?.choices).toContain(cla)
+    const answers = {
+      tenure: cla,
+      'landscape-area': 'Yes',
+      'fop-held': false,
+      'cla-operational-plan': false,
+      'cla-plan-dated': false,
+      'cla-map-duty': true,
+      'cla-map-published': false,
+    }
+    const active = (fields: Record<string, Scalar>) =>
+      run(after, '2026-05-21', fields)
+        .findings.filter((f) => f.status === 'review_required')
+        .map((f) => f.rule)
+    expect(active(answers)).toEqual(['cla-operational-plan', 'cla-plan-dated', 'cla-fom-publication'])
+    expect(active({ ...answers, 'cla-map-duty': false })).toEqual(['cla-operational-plan', 'cla-plan-dated'])
+    expect(active({ ...answers, tenure })).toContain('fop')
+    expect(active({ ...answers, tenure }).some((id) => id.startsWith('cla-'))).toBe(false)
   })
 
   it('asks no FOM, new cutting permit or FOP questions before their provisions commenced', () => {

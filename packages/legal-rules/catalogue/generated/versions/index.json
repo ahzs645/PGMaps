@@ -99,6 +99,20 @@
       }
     },
     {
+      "key": "bc.forest-act.2026-05-28_2026-11-24",
+      "sourceId": "bc.forest-act",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol46/consol46/96157_00_multi",
+      "consolidation": {
+        "collection": "consol46",
+        "title": "Consolidation 46 - July 7, 2026",
+        "date": "2026-07-07"
+      },
+      "inForce": {
+        "from": "2026-05-28",
+        "through": "2026-11-24"
+      }
+    },
+    {
       "key": "bc.fppr.2014-09-22_2016-02-28",
       "sourceId": "bc.fppr",
       "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo98/loo98/14_2004",
@@ -225,6 +239,20 @@
       }
     },
     {
+      "key": "bc.fppr.2026-01-01_2026-02-10",
+      "sourceId": "bc.fppr",
+      "url": "https://free.bcpublications.ca/civix/document/id/crbc/crbc/14_2004",
+      "consolidation": {
+        "collection": "verified-fppr-pdf-2026-02-10",
+        "date": "2026-02-10",
+        "title": "FPPR whole consolidation current to February 10, 2026"
+      },
+      "inForce": {
+        "from": "2026-01-01",
+        "through": "2026-02-10"
+      }
+    },
+    {
       "key": "bc.frpa.2016-02-29_2017-11-01",
       "sourceId": "bc.frpa",
       "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol30/consol30/00_02069_01",
@@ -306,6 +334,20 @@
       "inForce": {
         "from": "2024-07-15",
         "through": "2025-12-31"
+      }
+    },
+    {
+      "key": "bc.frpa.2026-05-21_2026-11-24",
+      "sourceId": "bc.frpa",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/consol46/consol46/00_02069_01",
+      "consolidation": {
+        "collection": "consol46",
+        "title": "Consolidation 46 - July 7, 2026",
+        "date": "2026-07-07"
+      },
+      "inForce": {
+        "from": "2026-05-21",
+        "through": "2026-11-24"
       }
     },
     {

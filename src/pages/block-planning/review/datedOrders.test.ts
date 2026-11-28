@@ -4,7 +4,7 @@ import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { parsePack, releaseKey, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
 import { readsPastText, textWindow, type LawHistory } from '../../../lib/legal/lawVersions'
-import { releasesOn } from './releaseHistory'
+import { carryAnswers, releasesOn } from './releaseHistory'
 
 const root = new URL('../../../../packages/legal-rules/', import.meta.url)
 const read = (file: string) => JSON.parse(readFileSync(new URL(file, root), 'utf8'))
@@ -37,20 +37,65 @@ const raised = (pack: Pack, date: string, answers: Record<string, Scalar>) =>
 describe('dated Mackenzie biodiversity', () => {
   const id = 'bc.mackenzie.biodiversity'
 
-  it('starts the amended Table 2 on its Gazette commencement, not its signature or the original order', () => {
-    const before = selected(id, '2010-10-06')
+  it('starts the original order on its first Gazette date, not the date signed', () => {
+    const before = selected(id, '2008-04-30')
     expect(before.version).toBe('1.2.0')
     expect(
-      run(before, '2010-10-06', { applies: true, 'old-margin': -1 }).findings.every(
+      run(before, '2008-04-30', { applies: true, 'old-margin': -1 }).findings.every(
         (finding) => finding.status === 'outside_source_window',
       ),
     ).toBe(true)
+    const on = selected(id, '2008-05-01')
+    expect(on.version).toBe('1.2.20080501')
+    expect(on.sources.map((source) => source.id)).toEqual(['order'])
+    expect(on.rules.find((rule) => rule.id === 'old-shortfall')?.provision).toBe('Objective 2')
+    expect(on.facts.find((fact) => fact.id === 'applies')?.label).toContain('Category A')
+    expect(raised(on, '2008-05-01', { applies: true, 'old-margin': -1 })).toContain('old-shortfall')
+    expect(raised(on, '2008-05-01', { applies: false, 'old-margin': -1 })).toEqual([])
+  })
+
+  it('switches Table 2 at Gazette commencement, not on the amendment signature date', () => {
+    const before = selected(id, '2010-10-06')
+    expect(before.version).toBe('1.2.20080501')
+    expect(raised(before, '2010-10-06', { applies: true, 'old-margin': -1 })).toContain('old-shortfall')
     const on = selected(id, '2010-10-07')
     expect(on.version).toBe('1.2.20101007')
     expect(raised(on, '2010-10-07', { applies: true, 'old-margin': -1 })).toContain('old-shortfall')
     expect(on.rules.find((rule) => rule.id === 'old-shortfall')?.source).toBe('amendment')
     // The dated marker also recognizes a release containing fixed order PDFs only.
     expect(readsPastText(on, new Set())).toBe(true)
+  })
+
+  it('does not transfer modern answers to the historical map and table, or vice versa', () => {
+    const old = selected(id, '2010-10-06')
+    const updated = selected(id, '2010-10-07')
+    for (const [from, to] of [
+      [old, updated],
+      [updated, old],
+    ]) {
+      const key = releaseKey(from)
+      const review = {
+        selected: [key],
+        date: from.coverage.from,
+        sets: {
+          [key]: {
+            format: 'pgmaps-legal-facts/v1' as const,
+            pack: from.id,
+            version: from.version,
+            source: 'Recorded evidence for a different table and map',
+            facts: [
+              { id: 'applies', value: true },
+              { id: 'old-margin', value: -12 },
+              { id: 'interior-margin', value: -8 },
+              { id: 'younger-share', value: 17 },
+              { id: 'conservation-benefit', value: true },
+              { id: 'wildlands', value: true },
+            ],
+          },
+        },
+      }
+      expect(carryAnswers(review, from, to).sets[releaseKey(to)]?.facts).toEqual([])
+    }
   })
 
   it('still asks the order’s applicability before raising a shortfall on an earlier review', () => {

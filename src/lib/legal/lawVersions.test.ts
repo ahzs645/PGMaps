@@ -38,6 +38,21 @@ const fingerprint = (blocks: { text: string }[]) =>
     .slice(0, 16)
 
 describe('stored past versions', () => {
+  it('extends only the FPPR sections verified across the February PDF and November XML', () => {
+    const h = history('bc.fppr')
+    const date = '2026-02-10'
+    expect(textWindow(h, date).through).toBe('2026-02-10')
+    expect(textWindow(h, date, ['14', '33', '34.2', '34.5']).through).toBe('2026-11-17')
+    expect(textWindow(h, date, ['14', '64']).through).toBe('2026-02-10')
+    expect(
+      textWindow(
+        { ...h, pointInTime: { ...h.pointInTime, changes: { ...h.pointInTime.changes, '2026-06-01': ['14'] } } },
+        date,
+        ['14'],
+      ).through,
+    ).toBe('2026-02-10')
+  })
+
   it('lists every stored version, each the consolidation its history read, word for word', () => {
     const files = readdirSync(new URL('catalogue/generated/versions/', root)).filter((n) =>
       n.endsWith('.sections.json'),
@@ -48,7 +63,7 @@ describe('stored past versions', () => {
         version: { xmlSha256?: string; pdfSha256?: string; inForce: { from: string; through: string } }
       } = read(`catalogue/generated/versions/${v.key}.sections.json`)
       const row = history(v.sourceId).consolidations.find((r) => r.collection === v.consolidation.collection)
-      const checksum = row?.method === 'point-in-time-pdf' ? row.pdfSha256 : row?.xmlSha256
+      const checksum = row?.pdfSha256 ?? row?.xmlSha256
       expect(checksum, v.key).toMatch(/^[a-f0-9]{64}$/)
       expect(checksum, v.key).toBe(text.version.pdfSha256 ?? text.version.xmlSha256)
       expect(text.officialUrl, v.key).toBe(row?.documentUrl)

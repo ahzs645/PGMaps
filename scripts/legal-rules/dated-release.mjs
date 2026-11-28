@@ -26,6 +26,15 @@ export function datedRelease(base, spec, release, versions, name = spec.base, so
   for (const [id, fact] of Object.entries(release.facts ?? {}))
     if (fact.id !== id) throw Error(`${prefix}: replacement fact ${id} changes its identifier`)
 
+  const additions = (rows, kept, kind) => {
+    const seen = new Set(kept.map((row) => row.id))
+    for (const row of rows ?? []) {
+      if (seen.has(row.id)) throw Error(`${prefix}: added ${kind} ${row.id} already exists`)
+      seen.add(row.id)
+    }
+    return rows ?? []
+  }
+
   const sources = base.sources.map((s) => {
     const key = release.texts[s.id]
     if (!key) return s
@@ -36,7 +45,7 @@ export function datedRelease(base, spec, release, versions, name = spec.base, so
       throw Error(`${prefix}: ${key} is ${v.sourceId}, not the cited source ${sourceId}`)
     return { ...s, url: v.url, asOf: v.consolidation.date }
   })
-  const rules = base.rules
+  const rules = [...base.rules, ...additions(release.addRules, base.rules, 'rule')]
     .filter((r) => !leaveOut.has(r.id))
     .map((r) => release.rules?.[r.id] ?? r)
     .map((r) => {
@@ -63,13 +72,15 @@ export function datedRelease(base, spec, release, versions, name = spec.base, so
   return {
     ...base,
     version: release.version,
-    description: `${base.description} ${release.description}`,
+    description: release.replaceDescription ? release.description : `${base.description} ${release.description}`,
     coverage: release.coverage,
     // New fixed-order releases need explicit provenance: their unchanged PDF URLs alone cannot
     // distinguish a dated release from the current one. Kept releases are not rewritten.
     ...(spec.historical ? { historical: { baseVersion: base.version } } : {}),
     sources: sources.filter((s) => used.has(s.id) || release.texts[s.id]),
-    facts: base.facts.filter((f) => !omittedFacts.has(f.id)).map((f) => release.facts?.[f.id] ?? f),
+    facts: [...base.facts, ...additions(release.addFacts, base.facts, 'fact')]
+      .filter((f) => !omittedFacts.has(f.id))
+      .map((f) => release.facts?.[f.id] ?? f),
     parameters: base.parameters.filter((p) => !omittedParameters.has(p.id)),
     rules,
   }

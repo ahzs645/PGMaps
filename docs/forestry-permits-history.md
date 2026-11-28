@@ -11,6 +11,8 @@ Reviewed against the stored whole BC Laws texts on 28 November 2026. The dated s
 | `1.4.20230626` | 2023-06-26–2023-07-14  | The whole official point-in-time FPPR PDF supplies the short interval missing from the annual XML archives. The community salvage licence site-plan exception remains.                 |
 | `1.4.20230715` | 2023-07-15–2024-03-31  | Forest Act Part 15 special purpose area rules begin. The community salvage licence provisions have been repealed. FSP compliance still rests on former FRPA §21.                       |
 | `1.4.20240715` | 2024-07-15–2025-12-31  | FOM, new cutting permit and forest landscape/FOP rules are now present. FRPA §20.22 replaces the former §21 duty, and §20.23 protects the applicable plan at the relevant permit date. |
+| `1.4.20260101` | 2026-01-01–2026-05-20  | FPPR §14(4) repealed. The FDU screen still reads §§14(1)–(3); no previous finding relied on former §14(4).                                                                             |
+| `1.4.20260521` | 2026-05-21–2026-11-16  | Separate BC Timber Sales contract logging authorization checks for operational plan, preserved plan date and the operating-period map.                                                 |
 
 These are **cited-section windows**, which may extend beyond the whole instrument's most recent amendment date. The history reader verifies the union of sections cited by all releases of this instrument against section fingerprints and the official point-in-time amendment dates. A change elsewhere in an Act does not, by itself, end the window for an unchanged cited section. A differently extracted PDF is not compared against XML hashes as if formatting differences were a legal amendment.
 
@@ -35,7 +37,7 @@ The [FRPA point-in-time record](https://www.bclaws.gov.bc.ca/civix/document/id/c
 | FRPA forest operations map provisions, including §15.1; B.C. Reg. 163/2023                                            | 2024-04-01     | No FOM rule or question appears before commencement.                                  |
 | FRPA §3 and the forest landscape plan regime; 2021-37-35 / B.C. Reg. 219/2024                                         | 2024-07-15     | The forest landscape area condition enters the rule scopes only in the later release. |
 | Former FRPA §21 repealed; 2021-37-44 / B.C. Reg. 219/2024                                                             | 2024-07-15     | Earlier releases use §21; the later release uses §§20.22–20.23.                       |
-| FRPA §3(2), timber sales manager activities; 2026-14-14                                                               | 2026-05-21     | Do not extend an older release across this change without a new whole-text reading.   |
+| FRPA §3(2), timber sales manager activities; 2026-14-14                                                               | 2026-05-21     | New contract logging authorization release uses the July whole Acts.                  |
 
 The pre-July-2024 releases retain the `landscape-area` fact as unused linkage metadata because another instrument links to it across installed releases. None of their rule scopes or conditions reads it. It cannot suppress an earlier FSP duty. The historical wording of `fsp-standing` and `fsp-replacement` differs from the current questions, so their answers require a fresh historical assessment instead of being silently copied when the date changes.
 
@@ -76,11 +78,81 @@ python scripts/legal-rules/import_bclaws_pdf_versions.py --source bc.fppr --from
 python -m unittest discover -s scripts/legal-rules -p 'test_import_bclaws_pdf_versions.py' -v
 ```
 
+## 2026: whole text, cross-format comparison and the May change
+
+The King's Printer's [February FPPR PDF](https://free.bcpublications.ca/civix/document/id/crbc/crbc/14_2004)
+has 135 pages. It is an unofficial whole consolidation current to February 10,
+2026, and prints January 1, 2026 as its last amendment. The checked PDF has
+SHA-256 `c980191a8d4616198e8cd0603d7de9c55451b73953a68624aa6deba3b7d1b9a6`.
+The alternate host matters: this address is unversioned and can serve a later
+edition. The importer rejects a changed edition rather than relabelling it.
+The full extraction, source URL and fingerprint are stored; the PDF bytes are
+not in the repository.
+
+This is not a printed point-in-time span. Its whole index is bounded by the
+January amendment and February currency dates. For §§14, 33, 34.2 and 34.5 only,
+the importer compares operative clause labels and text with the
+[November whole XML and HTML](https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/14_2004),
+confirmed current to November 17, 2026. It normalizes typography and whitespace,
+not wording, and checks the [point-in-time record](https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/14_2004_pit)
+for later changes to those sections. It records the confirmation hashes and
+falls back to the narrower whole-text window for any set of provisions outside
+the verified set. No other regulation sections receive later coverage from this
+comparison. Section 14(4) is repealed in the February edition; §§14(1)–(3),
+33, 34.2 and 34.5 retain the permit screen's quoted terms.
+
+The January release keeps the earlier whole statutory citations for unchanged
+cited provisions. The [January 2 FRPA](https://www.bclaws.gov.bc.ca/civix/document/id/consol45/consol45/00_02069_01)
+fingerprints corroborate those provisions; the repeal of FRPA §7 is separate and
+not a rule in this pack. The May release uses the whole July 7
+[FRPA](https://www.bclaws.gov.bc.ca/civix/document/id/consol46/consol46/00_02069_01)
+and [Forest Act](https://www.bclaws.gov.bc.ca/civix/document/id/consol46/consol46/96157_00_multi).
+Whole current XML confirmations dated November 24 and the Acts'
+[FRPA](https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/02069_pit)
+and [Forest Act](https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96157_pit)
+point-in-time records bound just the cited provisions across the installed
+range. The Forest Act's later May 28 **whole-text** boundary is not assigned
+retroactively to unrelated sections; its cited contract logging provisions
+were in force on May 21.
+
+The May release gives contract logging authorizations their own tenure choice.
+It checks the timber sales manager's required operational plan (Forest Act
+§§51.1–51.2; FRPA §§3(2), 2.35(3)), the applicable plan preserved on the
+authorization's issue or relevant area-addition date (FRPA §20.23(3)), and the
+operating-period map duty (FRPA §§15.2–15.3). The map finding is not a permit
+refusal, and a claimed exemption does not clear it automatically. It does not
+transfer a saved generic tenure answer to the new set of choices. Neither the
+original approved plan nor the authorization is inferred from map data.
+
+Reproduce the source indexing with a cache containing the pinned FPPR edition
+and confirmation, or the exact same publisher responses:
+
+```sh
+python scripts/legal-rules/import_fppr_2026_consolidation.py --cache /path/to/cache
+python scripts/legal-rules/confirm_bclaws_history.py --source bc.frpa --cache /path/to/cache
+python scripts/legal-rules/confirm_bclaws_history.py --source bc.forest-act --cache /path/to/cache
+python scripts/legal-rules/import_bclaws_versions.py --source bc.frpa --store 2026-07-07 --cache /path/to/cache
+python scripts/legal-rules/import_bclaws_versions.py --source bc.forest-act --store 2026-07-07 --cache /path/to/cache
+node scripts/legal-rules/build-packs.mjs --check
+```
+
+The existing current `1.4.0` release still starts November 17 and remains
+immutable. Carrying the new authorization checks and the preserved-plan
+wording into a new current release, including detailed FOP content and contract
+terms if desired, is a separate follow-up.
+
 ## Explicit remaining gaps
 
 **1 April–14 July 2024:** the complete FPPR PDF is available, but the stored XML archive has no matching whole FRPA or Forest Act consolidation. The official Acts' point-in-time pages provide amendment notes and earlier fragments; those are enough to date a change but are not a whole law copy. This interval remains unassessed. It must not be covered by stretching the March release across commencement or the July release backwards across a different regime.
 
-**1 January–16 November 2026:** the final dated release stops before the FPPR §14 amendment. Further whole-text readings and, where necessary, separate releases are needed to cover the January and May 2026 changes. The existing current release starts on 17 November 2026. Its mutable current URL is not repackaged as an archival source.
+The original URLs for the two missing whole Acts were checked in the archived
+consolidations (March 11 and October 15, 2024 fall on opposite sides of the gap).
+The BC Publications date-suffixed whole-PDF routes tried for both Acts did not
+resolve. The [commencement Gazette](https://www.bclaws.gov.bc.ca/civix/document/id/lc/bcgaz2/v67n05_62-2024)
+is good date evidence, not a substitute for a consolidation. Find a whole
+publisher-issued copy for **each** Act, index it, review the early-FOM regime
+with former FRPA §21, and test all three boundaries. Do not close this gap by
+affixing amendment fragments to another edition.
 
 Dates before 30 May 2014 likewise remain outside this pack's stored coverage. These gaps report “Not assessed on this date”; they are not cleared findings.
 
