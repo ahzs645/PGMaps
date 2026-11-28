@@ -92,6 +92,12 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   await expect(selectedRelease('bc.fppr', '1.3.20180625')).toBeVisible()
   await expect(selectedRelease('bc.land-status', '1.1.20180625')).toBeVisible()
 
+  await assessmentDate.fill('2018-12-10')
+  await expect(selectedRelease('bc.fppr', '1.3.20181210')).toBeVisible()
+  await expect(selectedRelease('bc.land-status', '1.1.20181210')).toBeVisible()
+  await assessmentDate.fill('2018-12-31')
+  await expect(selectedRelease('bc.fppr', '1.3.20181231')).toBeVisible()
+
   // The original Mackenzie Map #1 and Table 2 never offer the 2010 calculator in a dated review.
   await assessmentDate.fill('2010-10-06')
   await expect(selectedRelease('bc.mackenzie.biodiversity', '1.2.20080501')).toBeVisible()

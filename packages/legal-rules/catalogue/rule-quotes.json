@@ -5112,6 +5112,86 @@
           "quote": "has a slope gradient of less than 20%, unless the watercourse"
         }
       ]
+    },
+    "bc.fppr@1.3.20181210": {
+      "adjacency": [
+        {
+          "source": "bc.fppr",
+          "provision": "65",
+          "quote": "An agreement holder other than a holder of a minor tenure must not harvest timber on a new cutblock, unless"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "65",
+          "quote": "An agreement holder other than a holder of a minor tenure must not harvest timber on a new cutblock, unless"
+        }
+      ],
+      "bank-stability": [
+        {
+          "source": "bc.fppr",
+          "provision": "52",
+          "quote": "must retain enough trees adjacent to the stream to maintain the stream bank or channel stability"
+        }
+      ],
+      "basal-retention": [
+        {
+          "source": "bc.fppr",
+          "provision": "52",
+          "quote": "A holder of a minor tenure who fells trees in a cutblock within a riparian management zone of a class described in Column 1 must ensure that"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "52",
+          "quote": "S2 stream ≥ 20 S3 stream ≥ 20 S4 stream ≥ 10 S5 stream ≥ 10"
+        }
+      ]
+    },
+    "bc.land-status@1.1.20181210": {
+      "woodlot-exclusive": [
+        {
+          "source": "bc.forest-act",
+          "provision": "45",
+          "quote": "subject to the provisions of this Act, give to its holder the exclusive right to harvest timber on the Crown land referred to in paragraph (b), for its term,"
+        }
+      ],
+      "woodlot-exclusive#other-provision": [
+        {
+          "source": "bc.forest-act",
+          "provision": "45",
+          "quote": "subject to the provisions of this Act, give to its holder the exclusive right to harvest timber"
+        }
+      ],
+      "tfl-exclusive": [
+        {
+          "source": "bc.forest-act",
+          "provision": "35",
+          "quote": "subject to this Act and the licence, grant to its holder the exclusive right to harvest from the tree farm licence area during the term of the tree farm licence one or both of the following:"
+        }
+      ],
+      "tfl-exclusive#other-provision": [
+        {
+          "source": "bc.forest-act",
+          "provision": "35",
+          "quote": "subject to this Act and the licence, grant to its holder the exclusive right to harvest"
+        }
+      ],
+      "woodlot-wlppr": [
+        {
+          "source": "bc.wlppr",
+          "provision": "2",
+          "quote": "this regulation applies only to a woodlot licence holder"
+        },
+        {
+          "source": "bc.wlppr",
+          "provision": "2",
+          "quote": "Unless this regulation specifically provides otherwise, the Forest Planning and Practices Regulation, except for section 1.2, does not apply to a person referred to in subsection (1)."
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "1",
+          "quote": "“agreement holder” means a holder of an agreement under the Forest Act, other than a woodlot licence"
+        }
+      ]
     }
   }
 }

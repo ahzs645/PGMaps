@@ -56,6 +56,22 @@
       "description": "Dated release from June 25 through December 9, 2018, using the whole King’s Printer point-in-time FPPR PDF. Uses this edition’s agreement-holder definition and the dated companion enactments for the land-status checks."
     },
     {
+      "version": "1.1.20181210",
+      "file": "bc-land-status-v1.1.20181210.json",
+      "coverage": {
+        "from": "2018-12-10",
+        "through": "2019-03-31"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2017-11-02_2019-03-31",
+        "forest-act": "bc.forest-act.2017-11-02_2017-12-11",
+        "wlppr": "bc.wlppr.2017-12-31_2023-06-25",
+        "instrument": "bc.fppr.2018-12-10_2021-02-04-pit-pdf",
+        "pmfla": "bc.pmfla.2017-11-02_2024-04-24"
+      },
+      "description": "Dated release from December 10, 2018 through March 31, 2019. The whole December FPPR PDF supplies the agreement-holder text and the other historical sources cover the companion provisions. The April 1 release remains unchanged."
+    },
+    {
       "version": "1.1.20190401",
       "file": "bc-land-status-v1.1.20190401.json",
       "coverage": {

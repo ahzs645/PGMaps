@@ -53,9 +53,21 @@ const dayBefore = (iso: string) => {
  * The window over which the consolidation dated `at` prints `sections` (all its sections when
  * omitted) with the same words. A recorded change with no section named ("*") bounds every window.
  */
-export function textWindow(history: LawHistory, at: string, sections?: readonly string[]): TextWindow {
+export function textWindow(
+  history: LawHistory,
+  at: string,
+  sections?: readonly string[],
+  collection?: string,
+): TextWindow {
   const isPdf = (r: ConsolidationRow) => r.method === 'point-in-time-pdf' || r.method === 'verified-consolidation-pdf'
-  const datedPdf = history.consolidations.find((r) => r.date === at && isPdf(r))
+  const datedPdf = history.consolidations.find(
+    (r) =>
+      r.date === at &&
+      isPdf(r) &&
+      (collection
+        ? r.collection === collection
+        : !history.consolidations.some((s) => s.date === at && s.sections && !isPdf(s))),
+  )
   if (datedPdf) {
     const span = datedPdf.inForce
     if (!span || span.from > at || span.through < at)
@@ -80,7 +92,7 @@ export function textWindow(history: LawHistory, at: string, sections?: readonly 
   // PDF extraction and CiviX XML have different block/table formatting. A difference in those
   // hashes is not evidence that the law changed; PDF periods use their own printed dates above.
   const rows = history.consolidations.filter((r) => r.sections && !isPdf(r))
-  const i = rows.findIndex((r) => r.date === at)
+  const i = rows.findIndex((r) => r.date === at && (!collection || r.collection === collection))
   if (i < 0) throw Error(`${history.sourceId} has no consolidation dated ${at}`)
   const here = rows[i].sections!
   const names = sections ?? [...new Set(rows.flatMap((r) => Object.keys(r.sections!)))]

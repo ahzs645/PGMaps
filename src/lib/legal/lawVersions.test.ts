@@ -69,9 +69,12 @@ describe('stored past versions', () => {
       expect(text.officialUrl, v.key).toBe(row?.documentUrl)
       expect(Object.fromEntries(text.sections.map((s) => [s.number, fingerprint(s.blocks)]))).toEqual(row?.sections)
       // Named by the dates its whole text was in force.
-      const whole = textWindow(history(v.sourceId), v.consolidation.date)
+      const whole = textWindow(history(v.sourceId), v.consolidation.date, undefined, v.consolidation.collection)
+      const baseKey = `${v.sourceId}.${whole.from}_${whole.through}`
+      const sibling = index.find((item) => item.key === baseKey)
+      const parallelPdf = row?.method === 'point-in-time-pdf' && sibling?.url !== v.url
       expect([v.key, v.inForce]).toEqual([
-        `${v.sourceId}.${whole.from}_${whole.through}`,
+        parallelPdf ? `${baseKey}-pit-pdf` : baseKey,
         { from: whole.from, through: whole.through },
       ])
     }
@@ -124,7 +127,7 @@ describe('dated releases', () => {
         // Every release of the instrument counts: a section a dated release leaves out because it
         // did not exist yet must still not exist on any date the release covers.
         const sections = [...new Set(packs.filter((x) => x.id === p.id).flatMap((x) => citedSections(x, v.sourceId)))]
-        const w = textWindow(history(v.sourceId), v.consolidation.date, sections)
+        const w = textWindow(history(v.sourceId), v.consolidation.date, sections, v.consolidation.collection)
         if (p.coverage.from < w.from || p.coverage.through > w.through)
           wrong.push(
             `${p.id}@${p.version} covers ${p.coverage.from} to ${p.coverage.through}; ${v.key} prints its sections ${w.from} to ${w.through}`,

@@ -169,6 +169,20 @@
       }
     },
     {
+      "key": "bc.fppr.2018-12-10_2021-02-04-pit-pdf",
+      "sourceId": "bc.fppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/14_2004_pit_2018_12_10",
+      "consolidation": {
+        "collection": "pit-2018-12-10",
+        "date": "2018-12-10",
+        "title": "Point in time 2018-12-10 to 2021-02-04"
+      },
+      "inForce": {
+        "from": "2018-12-10",
+        "through": "2021-02-04"
+      }
+    },
+    {
       "key": "bc.fppr.2018-12-10_2021-02-04",
       "sourceId": "bc.fppr",
       "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo106/loo106/14_2004",

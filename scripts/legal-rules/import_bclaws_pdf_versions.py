@@ -240,6 +240,8 @@ def main() -> int:
     p.add_argument("--from", dest="start", required=True)
     p.add_argument("--cache", required=True, type=Path)
     p.add_argument("--no-index", action="store_true")
+    p.add_argument("--keep-parallel", action="store_true",
+                   help="Store the dated PDF beside an existing same-window XML archive, with a distinct key")
     args = p.parse_args()
     if args.source != "bc.fppr":
         p.error("whole PDF section indexing currently supports only bc.fppr")
@@ -258,6 +260,10 @@ def main() -> int:
     window = row["inForce"]
     key = f"{source['id']}.{window['from']}_{window['through']}"
     out = versions.VERSIONS / (key + ".sections.json")
+    if args.keep_parallel:
+        if not out.exists() or json.loads(out.read_text(encoding="utf-8")).get("method") != "archived-consolidation-xml":
+            raise ValueError("Parallel PDF storage requires the existing XML for this same date key")
+        out = versions.VERSIONS / (key + "-pit-pdf.sections.json")
     refuse_replacement(out, report)
     out.write_text(versions.bclaws.dump(report), encoding="utf-8")
     path = versions.HISTORY / f"{source['id']}.history.json"

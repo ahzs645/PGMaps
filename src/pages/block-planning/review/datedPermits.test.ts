@@ -279,26 +279,30 @@ describe('2018 FPPR whole PDF releases', () => {
     expect(selected('2018-06-24', 'bc.land-status').version).toBe('1.1.20170307')
     expect(selected('2018-06-24', 'bc.fppr-crossings', profile.crossingReleases).version).toBe('1.0.20160229')
     expect(selected('2018-12-10', 'bc.fppr-crossings', profile.crossingReleases).version).toBe('1.0.20181210')
-    expect(selected('2018-12-10', 'bc.fppr').version).toBe('1.3.0')
-    expect(selected('2018-12-10', 'bc.land-status').version).toBe('1.1.0')
+    for (const date of ['2018-12-10', '2018-12-30']) {
+      expect(selected(date, 'bc.fppr').version).toBe('1.3.20181210')
+      expect(selected(date, 'bc.land-status').version).toBe('1.1.20181210')
+    }
+    expect(selected('2018-12-31', 'bc.fppr').version).toBe('1.3.20181231')
+    expect(selected('2019-03-31', 'bc.land-status').version).toBe('1.1.20181210')
+    expect(selected('2019-04-01', 'bc.land-status').version).toBe('1.1.20190401')
   })
 
   it('uses at least 20% and 10% for the printed §52(1) table', () => {
-    const date = '2018-06-25'
-    const pack = selected(date, 'bc.fppr')
-    const standing = (riparianClass: string, pct: number) =>
-      run(pack, date, {
+    const standing = (date: string, riparianClass: string, pct: number) =>
+      run(selected(date, 'bc.fppr'), date, {
         applicable: true,
         'minor-rmz': true,
         'riparian-class': riparianClass,
         'basal-pct': pct,
       }).findings.find((finding) => finding.rule === 'basal-retention')?.status
-    for (const [riparian, min] of [
-      ['S2', 20],
-      ['S4', 10],
-    ] as const) {
-      expect(standing(riparian, min - 0.1)).toBe('review_required')
-      expect(standing(riparian, min)).not.toBe('review_required')
-    }
+    for (const date of ['2018-06-25', '2018-12-10'])
+      for (const [riparian, min] of [
+        ['S2', 20],
+        ['S4', 10],
+      ] as const) {
+        expect(standing(date, riparian, min - 0.1)).toBe('review_required')
+        expect(standing(date, riparian, min)).not.toBe('review_required')
+      }
   })
 })

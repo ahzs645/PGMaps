@@ -114,13 +114,20 @@ as proof of the Acts. Date selection and the threshold are tested with invented
 inputs. The old replay counts above are unchanged.
 
 A [December 10, 2018–February 4, 2021 whole PDF](https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/14_2004_pit_2018_12_10)
-also exists. Its window has the same storage key as an installed XML source.
-The importer refuses to replace that source, preserving its existing citations.
-Before filling December 10–30 for practices, compare all cited clauses,
-including the visually checked table, and record the PDF as independent
-evidence without replacing the XML. Land status after December 9 additionally
-needs its own companion-source window checks. January 1–June 24 for practices,
-the July 2015 Forest Act and pre-September 2016 water Act gaps remain separate.
+(105 pages, SHA-256 `faa416cda20528fa22a468dfb15ecfa75301320b8b325112e12bdc3b1b76a6b9`)
+also prints those same §52(1) thresholds. It shares the whole-window dates of an
+installed XML source, so the importer saves it under a distinct `-pit-pdf`
+key; it never replaces installed XML. Date and quote validation explicitly
+use the edition linked by each release. The December practice release ends
+December 30 before the existing release resumes. The December land-status
+release runs through March 31, 2019, after also verifying its companion
+sources. The December 10 FPPR crossing release already existed and is unchanged.
+
+January 1–June 24, 2018 still needs a reliable whole FPPR edition before the
+operator change can be dated. Guessed date-suffixed publisher URLs for 2017-12-31
+and 2018-01-01 returned 404; that is not proof that a print edition does not
+exist. The July 2015 Forest Act and pre-September 2016 water Act gaps remain
+separate. Their probed whole-PDF routes also returned 404.
 
 To locate the missing whole Acts for the April–July 2024 permit gap, the
 [King's Printer](https://www.bclaws.gov.bc.ca/contact-us.html) can be asked for

@@ -276,7 +276,7 @@ def day(iso: str, delta: int) -> str:
     return (date.fromisoformat(iso) + timedelta(days=delta)).isoformat()
 
 
-def window(history: dict, at: str, sections: list[str] | None = None) -> dict:
+def window(history: dict, at: str, sections: list[str] | None = None, collection: str | None = None) -> dict:
     """The dates the text printed at consolidation `at` was in force: the whole text, or only `sections`.
 
     A boundary is a change date the point-in-time record lists (for those sections, or the whole
@@ -286,8 +286,11 @@ def window(history: dict, at: str, sections: list[str] | None = None) -> dict:
     """
     # A whole point-in-time PDF supplies its own printed period. Its extracted blocks have a
     # different layout from CiviX XML, so never compare their fingerprints as XML neighbours.
-    dated_pdf = next((r for r in history["consolidations"]
-                      if r["date"] == at and r.get("method") in ("point-in-time-pdf", "verified-consolidation-pdf")), None)
+    def is_pdf(row):
+        return row.get("method") in ("point-in-time-pdf", "verified-consolidation-pdf")
+    has_other = any(r["date"] == at and r.get("sections") and not is_pdf(r) for r in history["consolidations"])
+    dated_pdf = next((r for r in history["consolidations"] if r["date"] == at and is_pdf(r)
+                      and (r["collection"] == collection if collection else not has_other)), None)
     if dated_pdf:
         span = dated_pdf.get("inForce")
         if not span or not span["from"] <= at <= span["through"]:
@@ -307,7 +310,7 @@ def window(history: dict, at: str, sections: list[str] | None = None) -> dict:
             basis = {"from": "printed whole PDF period", "through": "printed whole PDF period"}
         return {**span, "through": through, "basis": basis, "consolidations": [dated_pdf["collection"]]}
     rows = [r for r in history["consolidations"] if r.get("sections") and r.get("method") not in ("point-in-time-pdf", "verified-consolidation-pdf")]
-    here = next(r for r in rows if r["date"] == at)
+    here = next(r for r in rows if r["date"] == at and (not collection or r["collection"] == collection))
     names = sections if sections is not None else sorted(set().union(*(r["sections"] for r in rows)))
     same = lambda r: all(r["sections"].get(n) == here["sections"].get(n) for n in names)
     touches = lambda listed: sections is None or "*" in listed or any(n in listed for n in names)
