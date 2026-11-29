@@ -3,7 +3,8 @@
 28 November 2026. This records the follow-up to the four packs held aside in the
 [original dated back-test](point-in-time-backtest-2026-11-28.md), together with the
 Local Government and First Nations parcel fix. It records implementation and
-synthetic regression evidence. The original 22 cases were not available to this run.
+synthetic regression evidence, and the rerun of the original 22 cases
+([below](#the-original-22-cases-rerun)).
 
 ## What changed
 
@@ -80,9 +81,62 @@ engine 1.1.1 recalculates older readable assessments from their kept evidence.
 
 The original record-only and reviewer passes covered 22 cases, 43 block dates and
 46 crossing dates. The original note deliberately kept their identifiers and input
-facts outside Git. Those inputs were not present in the available workspace or
-connected files. Consequently this change does **not** claim a new result for those
-22 cases, a count of newly assessed original cases, or a change to case 1's finding.
+facts outside Git, and they were not in this pull request's workspace. They were
+later found in the working folder of the session that ran the original back-test,
+and the replay below was run there. Case identifiers, dates and answers stay outside
+the repository; only counts are given here.
+
+### The original 22 cases, rerun
+
+The 27 November back-test's two passes (the record-only answers and the reviewer's)
+were put in the replay's input with each case's permit and harvest dates. Each block's
+answers were first carried from the releases it was answered under to the profile the
+point-in-time replay ran on (commit c8860b6), by the planner's own answer transfer:
+all 294 block answers carried. Crown grazing's 26 answers belong to the grazing
+review, not a block release, and were left out. The run used the documented command
+with `--original-profile --expect-original-counts`, and the count check passed: 22
+cases, 43 block dates and 46 crossing dates in each pass, 178 rows. Both passes chose
+the same release on every row, and no exception standing changed.
+
+Block dates assessed, out of 43 (record pass; the reviewer pass is the same):
+
+| Instrument | Before this change (`main`) | With this change |
+| --- | ---: | ---: |
+| Forest permits | 0 | 42 |
+| Omineca old growth | 0 | 42 |
+| Mackenzie biodiversity | 0 | 42 |
+| Block crossings | 0 | 36 |
+| FPPR practices | 36 | 38 |
+| Land status | 39 | 41 |
+| FPPR at a crossing (of 46 crossing dates) | 38 | 46 |
+
+Forest operations, woodlot practices, private managed forest, mineral tenure and
+visual quality were already assessed on 42 dates and are unchanged; water crossings
+stays at 45 of 46. Every newly assessed case is one of the 22: all 22 for permits, old
+growth and Mackenzie, 20 for block crossings and 2 each for the 2018 FPPR, land status
+and FPPR crossing releases.
+
+What the newly assessed dates show:
+
+- **Findings raised.** Water Sustainability Act s. 11(2) (`crossing-authority`) on 7
+  block dates, where the record answered that the block changes a stream, and the FPPR's
+  60 ha limit (`limit-60`) on the 2 dates the June and December 2018 releases now cover.
+- **Questions, not findings, for permits, old growth and Mackenzie.** Nothing is raised
+  on their newly assessed dates: their rules wait on answers (168, 1,051 and 168 rule
+  dates). The dated releases ask several questions in other words than the releases
+  the cases were answered under (permits' list of agreements, Mackenzie's `applies`
+  now asking about the part of the block on the order's ground, old growth's new
+  Robson Valley and non-spatial order rules), and only a question asked the same way
+  carries its answer. That is the transfer rule working as written; a reviewer would
+  answer them again.
+- **Case 1's COFA finding.** On both of its dates (2019 and 2021) the old growth release
+  is 1.3.20180101, which has no COFA rule, so the finding is *absent in the release*:
+  not raised and not cleared.
+- **Still not assessed.** 11 block dates leave at least one instrument uncovered: the
+  1999 permit date (every instrument; it predates FRPA), six more 2015–2016 dates for
+  block crossings (before the first archived Water Sustainability Act, 7 September
+  2016), four February–May 2018 dates for FPPR practices (the early-2018 gap), and one
+  2015 date for land status.
 
 The 60 ha cutblock limit is `bc.fppr` rule `limit-60`. It already had a historical
 release; it is not a rule newly introduced by the forest permit pack. The new
@@ -99,8 +153,7 @@ The [framework guide](../../packages/legal-rules/FRAMEWORK.md) defines the input
 The command uses the same release selection, answer transfer and evaluator as the
 planner; preserves record/reviewer passes and block/crossing assessments; reports
 missing dates and uncovered releases; and excludes identifiers and free-text
-evidence from the output. Its paths must be outside the repository. Supplying the
-original cases is the remaining requirement for the exact requested rerun.
+evidence from the output. Its paths must be outside the repository.
 
 ## Verification
 

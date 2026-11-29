@@ -1,0 +1,218 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { parsePack, type Pack } from '../../../packages/legal-rules/src/contract'
+import { parseCurrentChecks, windowOf, type CurrentChecks } from '../../../packages/legal-rules/src/currentChecks'
+import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
+import { RANGE_RELEASE } from '../../pages/block-planning/review/rangeReview'
+import { covers, PROFILE_RELEASES } from '../../pages/block-planning/review/releaseHistory'
+import { currentReleases, decideCheck, releaseSources, WHOLE_SOURCE, type SourceReading } from './currentLaw'
+import type { RuleQuotesFile } from './ruleQuotes'
+
+const root = new URL('../../../packages/legal-rules/', import.meta.url)
+const read = (path: string) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
+const packs: Pack[] = readdirSync(new URL('packs/', root))
+  .filter((n) => n.endsWith('.json'))
+  .map((n) => parsePack(read('packs/' + n)))
+const catalogue = read('catalogue/sources.json').sources
+const quotes: RuleQuotesFile = read('catalogue/rule-quotes.json')
+const record = parseCurrentChecks(read('catalogue/current-checks.json'))
+
+// An invented release resting on one regulation section and one order.
+const pack = parsePack({
+  format: 'pgmaps-legal-pack/v1',
+  id: 'test.release',
+  version: '1.0.0',
+  title: 'Test release',
+  description: 'Invented for the current-law check.',
+  coverage: { from: '2026-11-17', through: '2026-11-27' },
+  sources: [
+    { id: 'reg', title: 'Regulation', url: 'https://example.test/reg', asOf: '2026-11-17' },
+    { id: 'order', title: 'Order', url: 'https://example.test/order.pdf', asOf: '2026-11-17' },
+    { id: 'letter', title: 'Letter', url: 'https://example.test/letter.pdf', asOf: '2026-11-17' },
+  ],
+  facts: [{ id: 'a', label: 'A?', type: 'boolean' }],
+  parameters: [],
+  rules: [
+    {
+      id: 'r',
+      title: 'Rule',
+      source: 'reg',
+      provision: '14(1)',
+      when: [[{ fact: 'a', op: 'eq', value: true }]],
+      finding: 'Review it.',
+      actions: [],
+    },
+    {
+      id: 'o',
+      title: 'Order rule',
+      source: 'order',
+      provision: 'Objective 1',
+      when: [[{ fact: 'a', op: 'eq', value: true }]],
+      finding: 'Review it.',
+      actions: [],
+    },
+  ],
+})
+const testCatalogue = [
+  { id: 'test.reg', url: 'https://example.test/reg', kind: 'regulation', civix: {} },
+  { id: 'test.order', url: 'https://example.test/order.pdf', kind: 'regional_order' },
+  { id: 'test.letter', url: 'https://example.test/letter.pdf', kind: 'guidance' },
+]
+const noQuotes = { format: 'x', notice: '', rules: {}, releases: {} } as unknown as RuleQuotesFile
+const empty: CurrentChecks = { format: 'pgmaps-current-law-checks/v1', about: '', checks: [] }
+const regReading = (live = 'aaaaaaaaaaaaaaaa', changes: Record<string, string[]> = {}): SourceReading => ({
+  printedCurrentTo: '2026-11-17',
+  xmlSha256: 'b'.repeat(64),
+  pointInTimeSha256: 'c'.repeat(64),
+  sections: {
+    '14': { live, stored: 'aaaaaaaaaaaaaaaa' },
+    '15': { live: 'dddddddddddddddd', stored: 'eeeeeeeeeeeeeeee' },
+  },
+  pointInTimeChanges: changes,
+})
+const orderReading = (sha = 'f'.repeat(64)): SourceReading => ({
+  url: 'https://example.test/order.pdf',
+  pdfSha256: sha,
+  bytes: 1000,
+  textLayer: false,
+  quotes: 2,
+  quotesFound: 0,
+  missing: [],
+})
+const decide = (readings: Record<string, SourceReading>, previous = empty, on = '2026-11-28') =>
+  decideCheck({ on, releases: [pack], catalogue: testCatalogue, quotes: noQuotes, readings, previous })
+
+describe('what a current release rests on', () => {
+  it('reads the cited sections of a statute, the orders whole and policy as context', () => {
+    const rests = releaseSources(pack, testCatalogue, noQuotes)
+    expect([...rests.statutes]).toEqual([['test.reg', new Set(['14'])]])
+    expect([...rests.orders]).toEqual(['test.order'])
+    expect([...rests.context]).toEqual(['test.letter'])
+    expect(rests.uncatalogued).toEqual([])
+  })
+
+  it('takes the profile’s current release of each instrument, never a dated one', () => {
+    const current = currentReleases(packs, [...PROFILE_RELEASES, RANGE_RELEASE])
+    expect(current.every((p) => !p.historical)).toBe(true)
+    expect(current.map((p) => `${p.id}@${p.version}`)).toContain('bc.forest-permits@1.4.0')
+    expect(current.map((p) => p.id)).not.toContain(undefined)
+    expect(new Set(current.map((p) => p.id)).size).toBe(current.length)
+  })
+})
+
+describe('a current-law check', () => {
+  it('confirms a release whose cited section and order are unchanged, and records only the cited section', () => {
+    const check = decide({ 'test.reg': regReading(), 'test.order': orderReading() })
+    expect(check.releases['test.release@1.0.0']).toEqual({ confirmed: true })
+    expect(check.sources['test.reg']).toMatchObject({ sections: { '14': 'aaaaaaaaaaaaaaaa' } })
+    expect(check.context).toEqual(['test.letter'])
+    // Section 15 changed, but nothing cites it.
+    expect(Object.keys((check.sources['test.reg'] as { sections: object }).sections)).toEqual(['14'])
+  })
+
+  it('does not confirm when a cited section prints differently, or a source was not read', () => {
+    expect(decide({ 'test.reg': regReading('9999999999999999'), 'test.order': orderReading() }).releases).toEqual({
+      'test.release@1.0.0': { confirmed: false, why: ['test.reg s. 14 no longer prints the stored text.'] },
+    })
+    const unread = decide({ 'test.reg': { error: 'HTTP 503' }, 'test.order': orderReading() })
+    expect(unread.releases['test.release@1.0.0']).toEqual({
+      confirmed: false,
+      why: ['test.reg was not read: HTTP 503.'],
+    })
+    expect(unread.sources['test.reg']).toEqual({ notRead: 'HTTP 503' })
+  })
+
+  it('does not confirm when the point-in-time record lists a change to a cited section since the window ended', () => {
+    const later = decide({ 'test.reg': regReading(undefined, { '2026-11-28': ['14'] }), 'test.order': orderReading() })
+    expect(later.releases['test.release@1.0.0'].confirmed).toBe(false)
+    const unnamed = decide({ 'test.reg': regReading(undefined, { '2026-11-28': ['*'] }), 'test.order': orderReading() })
+    expect(unnamed.releases['test.release@1.0.0'].confirmed).toBe(false)
+    // A change before the window ended was in the text the release was read from; one to another section is not its.
+    const earlier = decide({
+      'test.reg': regReading(undefined, { '2026-01-01': ['14'], '2026-11-28': ['15'] }),
+      'test.order': orderReading(),
+    })
+    expect(earlier.releases['test.release@1.0.0']).toEqual({ confirmed: true })
+  })
+
+  it('does not confirm an order whose signed PDF is not the file an earlier check read', () => {
+    const first = decide({ 'test.reg': regReading(), 'test.order': orderReading() })
+    const previous = { ...empty, checks: [first] }
+    const next = decide(
+      { 'test.reg': regReading(), 'test.order': orderReading('0'.repeat(64)) },
+      previous,
+      '2026-11-29',
+    )
+    expect(next.releases['test.release@1.0.0']).toEqual({
+      confirmed: false,
+      why: ['test.order: the signed PDF is not the file read at the check of 2026-11-28.'],
+    })
+  })
+
+  it('checks nothing for a release already covering the day', () => {
+    expect(decide({}, empty, '2026-11-27').releases).toEqual({})
+  })
+})
+
+describe('the window a check gives', () => {
+  const confirmed = (on: string, ok = true): CurrentChecks['checks'][number] => ({
+    on,
+    sources: {},
+    context: [],
+    releases: { 'test.release@1.0.0': ok ? { confirmed: true } : { confirmed: false, why: ['changed'] } },
+  })
+  it('extends a current release to the last day a check confirmed it', () => {
+    const checks = {
+      ...empty,
+      checks: [confirmed('2026-11-28'), confirmed('2026-12-05'), confirmed('2026-12-12', false)],
+    }
+    expect(windowOf(pack, checks)).toEqual({ from: '2026-11-17', through: '2026-12-05', checkedOn: '2026-12-05' })
+    expect(windowOf(pack, empty)).toEqual({ from: '2026-11-17', through: '2026-11-27' })
+  })
+  it('never moves a dated release, which reads a past text', () => {
+    const dated = { ...pack, historical: { baseVersion: '1.0.0' } }
+    expect(windowOf(dated, { ...empty, checks: [confirmed('2026-11-28')] })).toEqual({
+      from: '2026-11-17',
+      through: '2026-11-27',
+    })
+  })
+  it('refuses checks out of date order', () => {
+    expect(() => parseCurrentChecks({ ...empty, checks: [confirmed('2026-11-29'), confirmed('2026-11-28')] })).toThrow()
+  })
+})
+
+describe('the recorded checks', () => {
+  const byKey = new Map(packs.map((p) => [`${p.id}@${p.version}`, p]))
+  it('name only current releases in the library', () => {
+    for (const check of record.checks)
+      for (const key of Object.keys(check.releases)) {
+        expect(byKey.has(key), key).toBe(true)
+        expect(byKey.get(key)!.historical, key).toBeUndefined()
+      }
+  })
+  it('confirm a release only with every source it rests on read, each cited section among those recorded', () => {
+    for (const check of record.checks)
+      for (const [key, result] of Object.entries(check.releases)) {
+        if (!result.confirmed) continue
+        const rests = releaseSources(byKey.get(key)!, catalogue, quotes)
+        expect(rests.uncatalogued, key).toEqual([])
+        for (const [id, sections] of rests.statutes) {
+          const s = check.sources[id]
+          expect(s && 'sections' in s, `${key}: ${id}`).toBe(true)
+          if (!sections.has(WHOLE_SOURCE))
+            for (const n of sections)
+              expect((s as { sections: Record<string, string> }).sections[n], `${key}: ${id} s. ${n}`).toBeTruthy()
+        }
+        for (const id of rests.orders)
+          expect(check.sources[id] && 'pdfSha256' in check.sources[id], `${key}: ${id}`).toBe(true)
+      }
+  })
+  it('let every current release of the profile assess the day of the last check', () => {
+    const last = record.checks.at(-1)
+    if (!last) return
+    for (const p of currentReleases(packs, [...PROFILE_RELEASES, RANGE_RELEASE]))
+      if (p.coverage.through < last.on && last.releases[`${p.id}@${p.version}`]?.confirmed)
+        expect(covers(p, last.on), `${p.id}@${p.version}`).toBe(true)
+    expect(releaseWindow(byKey.get('bc.forest-permits@1.4.0')!).through >= '2026-11-27').toBe(true)
+  })
+})

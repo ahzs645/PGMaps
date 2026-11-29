@@ -20,6 +20,7 @@ import {
   type Rule,
   type RuleException,
 } from '../../../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import type { ReviewCase } from '../plan'
 import { chooseRelease, instrumentOf } from './caseEdits'
@@ -53,8 +54,11 @@ export const PROFILE_RELEASES: readonly string[] = [
 /** The current release of each instrument: what a new case starts with, one per instrument. */
 export const currentReleases = (entries: readonly string[]) => releaseLines(entries).map((l) => l.keys[0])
 
-export const covers = (pack: Pick<Pack, 'coverage'>, date: string) =>
-  date >= pack.coverage.from && date <= pack.coverage.through
+/** Whether a release assesses `date`: its window, extended by the current-law checks (`releaseWindow`). */
+export const covers = (pack: Pick<Pack, 'id' | 'version' | 'coverage' | 'historical'>, date: string) => {
+  const window = releaseWindow(pack)
+  return date >= window.from && date <= window.through
+}
 
 /**
  * The release of `line` whose window holds `date`; else its current release, which then reports
@@ -82,7 +86,7 @@ export function overlappingWindows(entries: readonly string[], library: readonly
     const packs = line.keys.flatMap((k) => library.filter((p) => releaseKey(p) === k))
     for (const [i, a] of packs.entries())
       for (const b of packs.slice(i + 1))
-        if (a.coverage.from <= b.coverage.through && b.coverage.from <= a.coverage.through)
+        if (releaseWindow(a).from <= releaseWindow(b).through && releaseWindow(b).from <= releaseWindow(a).through)
           out.push(`${releaseKey(a)} and ${releaseKey(b)}`)
   }
   return out

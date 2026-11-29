@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { parsePack, releaseKey, type Pack } from '../../../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 import type { ReviewCase } from '../plan'
 import { instrumentOf } from './caseEdits'
 import { dateGaps } from './questions'
@@ -95,7 +96,7 @@ describe('choosing a release by the review date', () => {
     const packs = sample.map(byKey)
     expect(packs).toHaveLength(2)
     for (const pack of packs) {
-      const date = nextDay(pack.coverage.through, 1)
+      const date = nextDay(releaseWindow(pack).through, 1)
       const report = assess(date, [pack], [])
       expect(dateGaps(date, report.releases).map((gap) => releaseKey(gap.pack))).toEqual([releaseKey(pack)])
       expect(report.releases[0].findings.length).toBeGreaterThan(0)

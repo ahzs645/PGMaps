@@ -302,7 +302,7 @@ describe('replaying externally held block cases on their recorded dates', () => 
       writeFileSync(inputPath, JSON.stringify(input))
       const run = spawnSync(
         process.execPath,
-        ['--import', 'tsx', 'scripts/legal-rules/backtest-dates.ts', inputPath, outputPath],
+        ['--no-deprecation', '--import', 'tsx', 'scripts/legal-rules/backtest-dates.ts', inputPath, outputPath],
         { cwd: fileURLToPath(new URL('../../../', import.meta.url)), encoding: 'utf8', timeout: 10_000 },
       )
       expect(run.error).toBeUndefined()

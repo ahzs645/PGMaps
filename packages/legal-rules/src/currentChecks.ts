@@ -1,0 +1,86 @@
+import { z } from 'zod'
+import type { Pack } from './contract'
+
+/**
+ * Checks that a current release's sources still print what the release was read from
+ * (`catalogue/current-checks.json`, written by `scripts/legal-rules/check-current-law.ts`).
+ *
+ * A release covers the dates its stored texts were read on (`coverage`). A check on a later day
+ * that finds every source unchanged extends a current release's window to that day, without
+ * changing the release: its rules, quotes and stored window stay as published. A dated release
+ * (`historical`) reads a past text whose window is fixed, so a check never moves it. A check
+ * that finds a change, or cannot read a source, extends nothing: the release then needs a
+ * successor read from the new text.
+ */
+
+const date = z.iso.date()
+const hash = z.string().regex(/^[0-9a-f]{16,64}$/)
+const civixSource = z.strictObject({
+  /** The date BC Laws prints the consolidation as current to, as the page said on the check's day. */
+  printedCurrentTo: date.nullable(),
+  xmlSha256: hash,
+  pointInTimeSha256: hash,
+  /** Each cited section's numbered blocks as read that day; equal to the stored text's. */
+  sections: z.record(z.string(), hash),
+})
+const orderSource = z.strictObject({
+  pdfSha256: hash,
+  bytes: z.number().int().positive(),
+  /** False for a scanned order, whose quotes were read from the page images. */
+  textLayer: z.boolean(),
+  quotes: z.number().int().nonnegative(),
+  quotesFound: z.number().int().nonnegative(),
+})
+const notRead = z.strictObject({ notRead: z.string().min(1) })
+const releaseResult = z.union([
+  z.strictObject({ confirmed: z.literal(true) }),
+  z.strictObject({ confirmed: z.literal(false), why: z.array(z.string().min(1)).min(1) }),
+])
+export const currentChecksSchema = z.strictObject({
+  format: z.literal('pgmaps-current-law-checks/v1'),
+  about: z.string(),
+  checks: z.array(
+    z.strictObject({
+      on: date,
+      sources: z.record(z.string(), z.union([civixSource, orderSource, notRead])),
+      /** Policy and letters cited only as context: never checked, and never what a window rests on. */
+      context: z.array(z.string()),
+      releases: z.record(z.string(), releaseResult),
+    }),
+  ),
+})
+export type CurrentChecks = z.infer<typeof currentChecksSchema>
+export type CurrentCheck = CurrentChecks['checks'][number]
+export type CheckedSource = CurrentCheck['sources'][string]
+
+export function parseCurrentChecks(raw: unknown): CurrentChecks {
+  const record = currentChecksSchema.parse(raw)
+  for (let i = 1; i < record.checks.length; i++)
+    if (record.checks[i].on <= record.checks[i - 1].on) throw Error('Current-law checks must be in date order.')
+  return record
+}
+
+/** The last check that confirmed this release, or null. Never for a dated release. */
+export function lastConfirmation(
+  pack: Pick<Pack, 'id' | 'version' | 'coverage' | 'historical'>,
+  checks: CurrentChecks,
+): CurrentCheck | null {
+  if (pack.historical) return null
+  const key = pack.id + '@' + pack.version
+  for (let i = checks.checks.length - 1; i >= 0; i--) {
+    const check = checks.checks[i]
+    if (check.releases[key]?.confirmed && check.on > pack.coverage.through) return check
+  }
+  return null
+}
+
+/** The window a release covers: its own, extended to the day of the last check that confirmed it. */
+export function windowOf(
+  pack: Pick<Pack, 'id' | 'version' | 'coverage' | 'historical'>,
+  checks: CurrentChecks,
+): { from: string; through: string; checkedOn?: string } {
+  const check = lastConfirmation(pack, checks)
+  return check
+    ? { from: pack.coverage.from, through: check.on, checkedOn: check.on }
+    : { from: pack.coverage.from, through: pack.coverage.through }
+}

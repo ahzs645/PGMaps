@@ -127,6 +127,9 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   // Back to a covered date, the notice goes.
   await review.getByLabel('Legal assessment date').fill('2026-11-27')
   await expect(review.getByTestId('review-date-gaps')).toHaveCount(0)
+  // The day of the first current-law check: every current release's sources were found unchanged.
+  await review.getByLabel('Legal assessment date').fill('2026-11-28')
+  await expect(review.getByTestId('review-date-gaps')).toHaveCount(0)
 
   // Tenure records: nothing is read until the click; the signal is counted, and no client field is shown.
   await page.getByRole('button', { name: /^Tenure records/ }).click()

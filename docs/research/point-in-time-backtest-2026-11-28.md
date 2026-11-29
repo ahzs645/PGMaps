@@ -93,9 +93,9 @@ The four held-aside packs now have dated specifications and releases; Local Gove
 and First Nations parcels are also handled. Source windows, the COFA cutoff, remaining
 coverage gaps and new regression evidence are documented in
 [the follow-up](dated-forestry-followup-2026-11-28.md). The table above records the original
-run and has not been rewritten to imply a new result. Repeating the original 22-case run
-requires its externally held facts and dates; those inputs were not available for this
-follow-up. A checked replay command now accepts them without committing case evidence.
+run and has not been rewritten to imply a new result. The original 22-case run has
+since been repeated with its externally held facts and dates through the checked replay
+command, without committing case evidence; [its counts are in the follow-up](dated-forestry-followup-2026-11-28.md#the-original-22-cases-rerun).
 
 ### June–December 2018 regulation follow-up
 

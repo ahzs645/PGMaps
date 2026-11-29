@@ -17,6 +17,7 @@ import {
   type Pack,
   type Scalar,
 } from '../../../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 import type { ReviewCase } from '../plan'
 import { chooseRelease, instrumentOf, setClaim } from './caseEdits'
 import { ExceptionClaim, STANDING_TONE } from './ExceptionClaim'
@@ -492,10 +493,13 @@ export function CaseReview({
                 value={chosen}
                 options={[
                   { value: '', label: 'Not used' },
-                  ...releases.map((p) => ({
-                    value: releaseKey(p),
-                    label: `Release ${p.version} · ${p.coverage.from === p.coverage.through ? p.coverage.from : `${p.coverage.from} to ${p.coverage.through}`}`,
-                  })),
+                  ...releases.map((p) => {
+                    const window = releaseWindow(p)
+                    return {
+                      value: releaseKey(p),
+                      label: `Release ${p.version} · ${window.from === window.through ? window.from : `${window.from} to ${window.through}`}`,
+                    }
+                  }),
                 ]}
                 onValueChange={(key) =>
                   onChange(chooseRelease(review, instrument, releases.find((p) => releaseKey(p) === key) ?? null))
@@ -529,7 +533,10 @@ export function CaseReview({
             {gaps.length === 1 ? 'One release does not' : `${gaps.length} releases do not`} cover the legal assessment
             date {review.date}:{' '}
             {gaps
-              .map((g) => `${g.pack.title} ${g.pack.version} (${g.pack.coverage.from} to ${g.pack.coverage.through})`)
+              .map(
+                (g) =>
+                  `${g.pack.title} ${g.pack.version} (${releaseWindow(g.pack).from} to ${releaseWindow(g.pack).through})`,
+              )
               .join('; ')}
             . Their rules were not assessed, which is not the same as not applying.
           </span>

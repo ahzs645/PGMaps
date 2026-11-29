@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parsePack } from '../../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import pg from '../../../packages/legal-rules/packs/bc-pgtsa-planning-1.2.0.json'
 import fppr from '../../../packages/legal-rules/packs/bc-fppr-planning-1.3.0.json'
 import { openPlanFile } from './migrate'
@@ -84,7 +85,8 @@ describe('block planning exports', () => {
     const both = [...library, parsePack(fppr)]
     const historical = buildExport('summary', dated('2016-06-01'), result, both, 'today')
     expect(historical).toContain('<h2>Releases that do not cover the review date</h2>')
-    expect(historical).toContain('covers 2026-01-01 to 2026-11-27')
+    // The window is the release's own, extended to the last current-law check that confirmed it.
+    expect(historical).toContain(`covers 2026-01-01 to ${releaseWindow(parsePack(fppr)).through}`)
     expect(historical).toContain('law as it stood then')
     expect(buildExport('summary', dated('2026-11-27'), result, both, 'today')).not.toContain(
       'Releases that do not cover the review date',

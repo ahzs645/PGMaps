@@ -1,0 +1,362 @@
+{
+  "format": "pgmaps-current-law-checks/v1",
+  "about": "Written by scripts/legal-rules/check-current-law.ts, never by hand. Each check read the whole current text of every statute and regulation a current release cites (BC Laws CiviX XML, compared section by section with catalogue/generated/) and the point-in-time record's changes since the release's window ended, and the signed PDF of every order it cites. A release confirmed on a day covers that day (packages/legal-rules/src/currentChecks.ts). Policy and letters are context and are not checked.",
+  "checks": [
+    {
+      "on": "2026-11-28",
+      "sources": {
+        "bc.forest-act": {
+          "printedCurrentTo": "2026-11-24",
+          "xmlSha256": "cc3c149a800e9e77298046ae5f206a6b70322871fcd4a35dcdcfe5ae16d824db",
+          "pointInTimeSha256": "33def42e5bac0274bc67b23fb0d4d569e011e7cc13e13ad3deeef8d58be4d275",
+          "sections": {
+            "1": "2c8b4a4590ca2fd6",
+            "35": "4b5f5642443bf322",
+            "45": "f6e3f78de2a6eff2",
+            "48": "78443d8fcb7ea937",
+            "49": "3ee3285e3c996f4a",
+            "84": "8489abbe7368d32c",
+            "85": "b55cc53ff0be55e9",
+            "94": "7cf7dd4feca7932b",
+            "117": "6f0485f08c9a6171",
+            "209": "e305e075d026bd6b",
+            "215": "71aa50e377b83c56",
+            "223": "398d4a0ccaa38419",
+            "22.2": "efa195670c5ad401",
+            "43.3": "030b39ab6c9855e0",
+            "43.55": "86a3a7ea5bee55ed",
+            "47.5": "6743b04e5a12b78e",
+            "52.02": "ab4c0557952c9f21",
+            "52.05": "d3cbf9b1b69268c0"
+          }
+        },
+        "bc.fppr": {
+          "printedCurrentTo": "2026-11-17",
+          "xmlSha256": "7cfc994c0eeceae81021d38ebe1f6a744b67f2f36f2ab02b5ac5601eb2722cfa",
+          "pointInTimeSha256": "f028f97b10b0d01b247d024257f8e67631766d5e618d3217dfe50582357fc419",
+          "sections": {
+            "1": "94662df669f35990",
+            "2": "9c6f7267fe93d2da",
+            "14": "ceac789e94b2aad6",
+            "33": "182f829f12999766",
+            "35": "32cbe8472f9c2098",
+            "36": "5b20e52771f3ba71",
+            "47": "152b9eddb5937136",
+            "48": "b93a6beab5d76e41",
+            "49": "6325be65a57b6bf7",
+            "52": "313cb5e710f989a6",
+            "55": "1ec17ecf881926fc",
+            "56": "c7dae76058136b16",
+            "57": "a06fdca7213cfe0f",
+            "64": "fdb3bd6a9a9c16ab",
+            "65": "97b0d826f9da52b3",
+            "66": "51d6a954f9ed3c6f",
+            "67": "30d4212dd7b05183",
+            "68": "13cba3f97261239f",
+            "72": "5f3fd16ae7c2f3fe",
+            "73": "bd8d4f57617dd9aa",
+            "84": "719922eb3cbb7feb",
+            "1.1": "bc13c86fde6d7aa9",
+            "4.11": "84e014710f188292",
+            "4.12": "d8721dcd12746f55",
+            "4.19": "511e9ddb06f2d5e3",
+            "4.24": "2036d8b0cb06e7f8",
+            "4.25": "1ac7cc48f7ea6c98",
+            "4.26": "23cf25658a19dcbd",
+            "4.27": "32169882655c2dff",
+            "4.28": "9604901594b8882f",
+            "4.29": "e4aa48375e0a6d6c",
+            "4.33": "5c1f4e42aff2a34f",
+            "4.34": "d0bfe4850a2de4e6",
+            "4.36": "b2177a42bf5d728e",
+            "4.43": "7fa118f7b0dcc04a",
+            "4.44": "d2540f005309f502",
+            "4.45": "c547f1edd6c6d4c6",
+            "4.51": "b7ba671142f09bbf",
+            "4.52": "9902744ae84e024e",
+            "4.53": "1a5358d20087f060",
+            "4.55": "b1407bdb442831be",
+            "4.59": "40a230e4623dc9b4",
+            "9.2": "1832b95ea2561d5c",
+            "12.4": "88bc4e69ddecaff8",
+            "12.5": "1a3bdefa0d776b86",
+            "12.31": "da7fcfa044487b77",
+            "34.2": "02910004bf0ec323",
+            "34.5": "5a39af0af86eba02",
+            "34.6": "5ebc3c26a99260ad",
+            "43.1": "81dd6086e2ae09c0",
+            "92.1": "86a9202d7d634db8"
+          }
+        },
+        "bc.frpa": {
+          "printedCurrentTo": "2026-11-24",
+          "xmlSha256": "4e34d01beb392625c00042384c9479aa1b9ddb9ac8c45ebcb4eb13bc9b075f8c",
+          "pointInTimeSha256": "47a14cf8659a6a343827c998c40fe186841bd14eb6f27d23e924c08d6b296f9d",
+          "sections": {
+            "1": "286a03d3ddda5d51",
+            "3": "48325b15654de1da",
+            "4": "96b70967e8f69cd6",
+            "10": "af9acfcabd3559ea",
+            "53": "b4726eaf942d8575",
+            "2.35": "ba2c23a55d0443cb",
+            "2.36": "beec5528a795a4b8",
+            "2.38": "1e816bfb62e62b3d",
+            "2.44": "cd047f9d15f190c1",
+            "2.46": "bc0ec2b671600b3b",
+            "2.47": "ca916e5c107aa50c",
+            "2.48": "bda6eee64d2e76c7",
+            "2.49": "e7c73f4953618b6d",
+            "15.1": "81b6117b7967a5f0",
+            "20.21": "31826e39d0048c5f",
+            "20.22": "1d3fe0bb7589f295",
+            "20.23": "833fe065644eb66b"
+          }
+        },
+        "bc.fsj.vqo.2005": {
+          "pdfSha256": "cbd2d47f7b15896c2bf7ef12d865128ba6249e36bdbbd55e0e0d37a37777c4a8",
+          "bytes": 76709,
+          "textLayer": false,
+          "quotes": 7,
+          "quotesFound": 0
+        },
+        "bc.gar": {
+          "printedCurrentTo": "2026-11-17",
+          "xmlSha256": "46249345a1d541fb869a61889557c3575d48eac8148b17e2b481491fd31573ae",
+          "pointInTimeSha256": "b2ec72892cc42acc3fdbe860c41b3fa79e33423ad478491169f09c5b01f680d2",
+          "sections": {
+            "7": "f2a8295710878bbc"
+          }
+        },
+        "bc.mackenzie.biodiversity-amendment.2010": {
+          "pdfSha256": "69a522948f6bbf3e52137765f843a3eb6d6d809db7dcf6f44aa68b0f369877ba",
+          "bytes": 253810,
+          "textLayer": false,
+          "quotes": 9,
+          "quotesFound": 0
+        },
+        "bc.mackenzie.biodiversity.2008": {
+          "pdfSha256": "490a79c7b6128855003e570eddf2bdfca0fca3eb3478a067d3d1b1a33e8cd80f",
+          "bytes": 1416986,
+          "textLayer": true,
+          "quotes": 67,
+          "quotesFound": 66
+        },
+        "bc.mineral-tenure-act": {
+          "printedCurrentTo": "2026-11-24",
+          "xmlSha256": "825966c0716802093edf7e53facc0127044ca3198047eaebfef54e248a5d8fd7",
+          "pointInTimeSha256": "0e5a2e15b2df6e72b684611f7254abb797f017e581dd6ee294feee1db3029de6",
+          "sections": {
+            "14": "457c784ad3fabdb5",
+            "16": "3b68e48d92af8729"
+          }
+        },
+        "bc.mines-act": {
+          "printedCurrentTo": "2026-11-24",
+          "xmlSha256": "70a7d7f60a9550051f641d5e04a171f28d79e0bccc91877c7baed4a603414a4a",
+          "pointInTimeSha256": "9999944632ca22a3bfc10e61ca6b2ed2888f5a774b7ef153fdd7299ebfb05312",
+          "sections": {
+            "1": "30b75e786d39ffdf",
+            "10": "1d044ab59bbffb32"
+          }
+        },
+        "bc.pg.bobtail-vqo.2006": {
+          "pdfSha256": "c8b03924af0a35fd93cf149dad337c6f09bd345c3dd9c4491cc47afa7be0a204",
+          "bytes": 52004,
+          "textLayer": false,
+          "quotes": 4,
+          "quotesFound": 0
+        },
+        "bc.pg.vqo.2005": {
+          "pdfSha256": "3c2a1ed094c998b30af5a1039867524dda347ffe196f287c8540a245076c42dd",
+          "bytes": 53518,
+          "textLayer": false,
+          "quotes": 4,
+          "quotesFound": 0
+        },
+        "bc.pmfl-council-matters-regulation": {
+          "printedCurrentTo": "2026-11-17",
+          "xmlSha256": "7c95cc8e9d9345d15ce0d98f66677faf7ce457d8a52053ff54873d3e347f898c",
+          "pointInTimeSha256": "88081a2444db5521ace9b69e9acae382b5da7bd21e8713f019523387a7b0d37a",
+          "sections": {
+            "1": "4acd78c562fab1d9"
+          }
+        },
+        "bc.pmfl-council-regulation": {
+          "printedCurrentTo": "2026-11-17",
+          "xmlSha256": "3cf41a537f7336978128e27e1aadb73def446f8587ac90197a97feb8fba8af18",
+          "pointInTimeSha256": "a6203352cf67797957407831a4bf9a17f744aba4e50ffaf5b2391673f78eb983",
+          "sections": {
+            "2": "5696bd1657ae3b03",
+            "3": "374a3a5d9f43b3b1",
+            "13": "fb9a5b25db7b4df5",
+            "14": "ead73454b55b8530",
+            "15": "624a07909a720dda",
+            "16": "c63167dfcff417ec",
+            "17": "f12fd57051a83bc7",
+            "20": "32e067596dd925f9",
+            "27": "2b1b58bde3a8da99",
+            "28": "2706500c7976fc22",
+            "29": "c54fb4dbcbde1647",
+            "30": "dda00d0be5a23c08",
+            "31": "2f9b0c51937f06b7",
+            "14.1": "73e3534e9c150ccd"
+          }
+        },
+        "bc.pmfl-regulation": {
+          "printedCurrentTo": "2026-11-17",
+          "xmlSha256": "3a68fec8d89c36b696854bb5c3d764d14d097e6f092afd59c43d4560b7465bb2",
+          "pointInTimeSha256": "1ec1510ba8d9287e61d6f2ad046045e6cc71339ece4a9182b74d5636e4682f29",
+          "sections": {
+            "5": "3bfe44836a97c611",
+            "7": "cba25c252320ca86",
+            "8": "5f32d9762b85777d"
+          }
+        },
+        "bc.pmfla": {
+          "printedCurrentTo": "2026-11-24",
+          "xmlSha256": "8b7eb924e1fea8dba517597bae09ad4bfa8ab2d58c67236fff3e3479cf233cda",
+          "pointInTimeSha256": "da7d0c2715d32e54529316f2929445ffff1b0078518988575b48b656485b3f6d",
+          "sections": {
+            "1": "9681085dabcfc253",
+            "2": "35911acdbc901312",
+            "3": "dc83bd48be97b011",
+            "4": "f1743066944fc08d",
+            "5": "e5251086c02bded5",
+            "6": "0e65684c57afac33",
+            "7": "a22c7011127360fb",
+            "8": "2bd111b642c4692f",
+            "9": "3b27274c5eebc540",
+            "10": "9475d26416762e9a",
+            "11": "dc3b8d1bed1aee91",
+            "12": "d325f9b4bd5cc063",
+            "13": "82e5ec0e71cd324a",
+            "14": "69a04446a8d16319",
+            "15": "0141af7e235e78fa",
+            "16": "525ac44839e94a61",
+            "17": "320aae37ef19912f",
+            "18": "6d4206fe5ee7aa0a",
+            "19": "b2e02cba3b6df7aa",
+            "20": "390d4a453ca6a861",
+            "21": "afffcdc2d2b4d06e",
+            "22": "b5696a78c3f08efc",
+            "23": "84ba22ef14df335e",
+            "24": "4d0155aa3139b664",
+            "25": "c099a7975a2195be",
+            "26": "45067a5f2ed845d4",
+            "27": "d15bac7afe2c8357",
+            "28": "edf37fb4bd64168e",
+            "29": "17200f70b187d11a",
+            "30": "14e810e3130374db",
+            "31": "70dc01c2d820468b",
+            "32": "5c795fc5f5c368f0",
+            "33": "c70d01408af8d6ad",
+            "34": "113dafab80d37757",
+            "35": "0915a01210234867",
+            "36": "f5c5c23a705988fb",
+            "37": "be71e03d7b660965",
+            "38": "b7e536f962b78eef",
+            "39": "f2cce4c8383c60cb",
+            "40": "9e9882593ea65e75",
+            "41": "cc39b9a436ab43c6",
+            "42": "c2de803c7389e4fd",
+            "43": "4ebfb61356072b34",
+            "44": "7a53ef509a8e59af",
+            "45": "0a66f0b0c8ca341b",
+            "46": "548d3cbd26e668d4",
+            "63": "867d5ddccd19daf5",
+            "33.1": "4b03c3d0f7d73e5b"
+          }
+        },
+        "bc.water-sustainability-act": {
+          "printedCurrentTo": "2026-11-24",
+          "xmlSha256": "f2e80d957395905d49e26d418c3b4e7be17e9a77a3e0e30ba94339838776b382",
+          "pointInTimeSha256": "91cc83d56daadc8d20705db422da77979af3d1e5b6f172673e7c0c1982c6fce8",
+          "sections": {
+            "11": "501fd04c8ce664a3"
+          }
+        },
+        "bc.water-sustainability-regulation": {
+          "printedCurrentTo": "2026-11-17",
+          "xmlSha256": "3e5f75b31a90a2f9610d057552fd0a1b3484d10f8182a533154d83b73e712216",
+          "pointInTimeSha256": "811e6220fd1b8fd6f3bc6c3209fb9df723fff0b4e3addcadeb16fbab2aed3403",
+          "sections": {
+            "37": "38bfe5b2abf53086",
+            "38": "d439ed08906cfb80",
+            "39": "1bb9497b8cd78dde",
+            "44": "62e37a2652dc3184"
+          }
+        },
+        "bc.wlppr": {
+          "printedCurrentTo": "2026-11-17",
+          "xmlSha256": "607f1c1de220cf601ec9bcf956edb62361e4ccd29df2c8dd1399a4a1ae55b6ef",
+          "pointInTimeSha256": "1d77dd3f44e366addbd523364cf2df9c8801d5f7f97416c79756ee14000a6979",
+          "sections": {
+            "2": "9a401fae9d2ee4c3",
+            "8": "762ece0918362d1e",
+            "11": "cd069954b17c0d86",
+            "13": "116c3ff970516a10",
+            "24": "59dd083fed6a337c",
+            "25": "611c7b879a31e0ae",
+            "36": "f4176f9cac04e9a8",
+            "37": "c86dc9b9a74bf3c2",
+            "38": "3dcd8c2379c3424c",
+            "39": "31ece3e0342acaf2",
+            "40": "ad42bfb437eb7f74",
+            "44": "4c16060b7addc6e2",
+            "48": "9a6f6320b198b1af",
+            "50": "1918b1818f7905af",
+            "52": "a0b9985e7658e48d",
+            "53": "2d4627b7829004b0",
+            "55": "d1707e893a7bee70",
+            "78": "99c37f4f81703bf9",
+            "79": "d6ded904d6197791"
+          }
+        }
+      },
+      "context": [
+        "bc.pgtsa.policy.2005"
+      ],
+      "releases": {
+        "bc.land-status@1.1.0": {
+          "confirmed": true
+        },
+        "bc.woodlot-practices@1.0.0": {
+          "confirmed": true
+        },
+        "bc.private-managed-forest@1.0.0": {
+          "confirmed": true
+        },
+        "bc.mineral-tenure@1.0.0": {
+          "confirmed": true
+        },
+        "bc.fppr@1.3.0": {
+          "confirmed": true
+        },
+        "bc.forest-permits@1.4.0": {
+          "confirmed": true
+        },
+        "bc.forest-operations@1.0.0": {
+          "confirmed": true
+        },
+        "bc.omineca.visual-quality@1.1.0": {
+          "confirmed": true
+        },
+        "bc.mackenzie.biodiversity@1.2.0": {
+          "confirmed": true
+        },
+        "bc.block-crossings@1.1.0": {
+          "confirmed": true
+        },
+        "bc.water-crossings@2.0.0": {
+          "confirmed": true
+        },
+        "bc.fppr-crossings@1.0.0": {
+          "confirmed": true
+        },
+        "bc.pgtsa.biodiversity@1.3.0": {
+          "confirmed": true
+        }
+      }
+    }
+  ]
+}

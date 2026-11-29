@@ -18,6 +18,7 @@ import {
   type FactSet,
   type Scalar,
 } from '../../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import profile from '../../../packages/legal-rules/forestry-profile.json'
 import example from '../../../packages/legal-rules/examples/water-monitoring.json'
 import { defaults, loadLibrary, installPacks } from './registry'
@@ -269,7 +270,10 @@ export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
                 </p>
               ))}
               <small>
-                Assessment dates {p.coverage.from} – {p.coverage.through}
+                Assessment dates {releaseWindow(p).from} – {releaseWindow(p).through}
+                {releaseWindow(p).checkedOn
+                  ? ' (its sources checked unchanged on ' + releaseWindow(p).checkedOn + ')'
+                  : ''}
               </small>
               <div>
                 <Button size="sm" variant="outline" onClick={() => save(p, releaseKey(p) + '.json')}>

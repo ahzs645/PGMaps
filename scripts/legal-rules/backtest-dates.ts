@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { assess, ENGINE_VERSION } from '../../packages/legal-rules/engine/evaluate'
 import { factSetSchema, parseFacts, parsePack, releaseKey, type Pack } from '../../packages/legal-rules/src/contract'
 import profile from '../../packages/legal-rules/forestry-profile.json'
+import { releaseWindow } from '../../packages/legal-rules/src/releaseWindow'
 import type { ReviewCase } from '../../src/pages/block-planning/plan'
 import { chooseRelease, instrumentOf } from '../../src/pages/block-planning/review/caseEdits'
 import {
@@ -161,7 +162,7 @@ export function rerunDatedBacktest(
                 release: releaseKey(pack),
                 baselineRelease: previous ? releaseKey(previous.pack) : null,
                 covered: covers(pack, date!),
-                window: pack.coverage,
+                window: releaseWindow(pack),
                 ruleCount: findings.length,
                 answeredFacts: facts.facts.filter((f) => f.value !== null).length,
                 findings: findings.map((f) => ({

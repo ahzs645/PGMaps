@@ -13,6 +13,7 @@
  */
 import type { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import type { Fact, FactSet, Pack } from '../../../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 
 export type Finding = ReturnType<typeof assess>['releases'][number]['findings'][number]
 type Stage = { result: boolean | null; trace: { fact: string; result: boolean | null }[][] }
@@ -110,18 +111,19 @@ export interface DateGap {
 
 /** The releases of an evaluated review whose dates do not cover its date, in release order. */
 export function dateGaps(date: string, releases: { pack: Pack; findings: { status: string }[] }[]): DateGap[] {
-  return releases.flatMap(({ pack, findings }) =>
-    date < pack.coverage.from || date > pack.coverage.through
+  return releases.flatMap(({ pack, findings }) => {
+    const window = releaseWindow(pack)
+    return date < window.from || date > window.through
       ? [
           {
             pack,
             date,
-            side: date < pack.coverage.from ? ('before' as const) : ('after' as const),
+            side: date < window.from ? ('before' as const) : ('after' as const),
             rules: findings.filter((f) => f.status === 'outside_source_window').length,
           },
         ]
-      : [],
-  )
+      : []
+  })
 }
 
 /**
@@ -131,13 +133,11 @@ export function dateGaps(date: string, releases: { pack: Pack; findings: { statu
  */
 export function dateGapText(gap: DateGap) {
   const { pack, date, side, rules } = gap
-  const window =
-    pack.coverage.from === pack.coverage.through
-      ? `only ${pack.coverage.from}`
-      : `${pack.coverage.from} to ${pack.coverage.through}`
+  const covered = releaseWindow(pack)
+  const window = covered.from === covered.through ? `only ${covered.from}` : `${covered.from} to ${covered.through}`
   const why =
     side === 'before'
       ? `A review at an earlier date needs the law as it stood then (its consolidation and orders on that date), which this release does not hold.`
-      : `Its stored text was checked to ${pack.coverage.through}; choose a release that covers the date, or a date this one covers.`
+      : `Its stored text was checked to ${covered.through}; choose a release that covers the date, or a date this one covers.`
   return `${pack.title} ${pack.version} covers ${window}. The legal assessment date ${date} is ${side} that, so none of its ${rules} rule${rules === 1 ? ' was' : 's were'} assessed: they are not shown as applying or not applying. ${why}`
 }

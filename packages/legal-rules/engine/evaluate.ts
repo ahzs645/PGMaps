@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { releaseWindow } from '../src/releaseWindow'
 import {
   operand,
   parseFacts,
@@ -105,8 +106,8 @@ export function assess(date: string, packs: Pack[], inputs: FactSet[]) {
     const findings = p.rules.map((r) => {
       const source = p.sources.find((s) => s.id === r.source)!
       const row = { rule: r.id, title: r.title, source, provision: r.provision }
-      if (date < p.coverage.from || date > p.coverage.through)
-        return { ...row, status: 'outside_source_window' as const }
+      const window = releaseWindow(p)
+      if (date < window.from || date > window.through) return { ...row, status: 'outside_source_window' as const }
       const scope = r.scope ? test(r.scope, p, facts) : { result: true, trace: [] }
       if (scope.result !== true)
         return {

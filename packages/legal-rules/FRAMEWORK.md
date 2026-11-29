@@ -68,7 +68,7 @@ The output records the engine version, selected release and its window for every
 
 For the original November 27 cohort, append `--original-profile --expect-original-counts`. The first flag reselects the dated release for only the four former default block packs (forest permits, Omineca old growth, Mackenzie biodiversity and block crossings). It keeps the actual baseline and does not change normal manual selections unless they use one of those original default keys and the operator explicitly opts in. The second flag requires 22 cases, 43 block-dates and 46 crossing-dates per pass, both passes for every case, and matching crossing counts per case. Counts do not authenticate the evidence or match crossings by identity. Without either flag, the output still includes actual counts for each pass.
 
-The original 22-block back-test inputs were kept outside Git and are not supplied by this command. Its synthetic regression verifies replay behavior; it is not a rerun of those harvested blocks.
+The original 22-block back-test inputs are kept outside Git and are not supplied by this command; its synthetic regression verifies replay behavior. The rerun of those blocks with their own inputs is in `docs/research/dated-forestry-followup-2026-11-28.md`, **The original 22 cases, rerun**.
 
 ## Law text, quotes and coverage
 
