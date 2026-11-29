@@ -275,7 +275,8 @@ describe('dated FPPR practice releases', () => {
       expect(selected(date, 'bc.land-status').version).toBe('1.1.20180625')
       expect(selected(date, 'bc.fppr-crossings', profile.crossingReleases).version).toBe('1.0.20180625')
     }
-    expect(selected('2018-06-24', 'bc.fppr').version).toBe('1.3.0')
+    expect(selected('2017-12-31', 'bc.fppr').version).toBe('1.3.2014063001')
+    for (const date of ['2018-01-01', '2018-06-24']) expect(selected(date, 'bc.fppr').version).toBe('1.3.20180101')
     expect(selected('2018-06-24', 'bc.land-status').version).toBe('1.1.20170307')
     expect(selected('2018-06-24', 'bc.fppr-crossings', profile.crossingReleases).version).toBe('1.0.20160229')
     expect(selected('2018-12-10', 'bc.fppr-crossings', profile.crossingReleases).version).toBe('1.0.20181210')
@@ -296,7 +297,7 @@ describe('dated FPPR practice releases', () => {
         'riparian-class': riparianClass,
         'basal-pct': pct,
       }).findings.find((finding) => finding.rule === 'basal-retention')?.status
-    for (const date of ['2014-06-30', '2017-12-31', '2018-06-25', '2018-12-10'])
+    for (const date of ['2014-06-30', '2017-12-31', '2018-01-01', '2018-06-24', '2018-06-25', '2018-12-10'])
       for (const [riparian, min] of [
         ['S2', 20],
         ['S4', 10],

@@ -105,12 +105,11 @@ describe('choosing a release by the review date', () => {
   })
 
   it('keeps a date no stored text covers outside every window, never moved to another release', () => {
-    // The amendment record and signed original resolve the threshold, but the archived whole
-    // editions still disagree and the source-window guard has not reconciled that discrepancy.
-    const on = releasesOn('2018-06-24', profile.blockReleases, library)
+    // The 1999 Code regime remains outside all FRPA practice releases.
+    const on = releasesOn('1999-06-15', profile.blockReleases, library)
     expect(on).toContain('bc.fppr@1.3.0')
     const report = assess(
-      '2018-06-24',
+      '1999-06-15',
       on.map(byKey),
       on.map((k) => ({
         format: 'pgmaps-legal-facts/v1' as const,
@@ -120,7 +119,7 @@ describe('choosing a release by the review date', () => {
         facts: [],
       })),
     )
-    expect(dateGaps('2018-06-24', report.releases).map((g) => releaseKey(g.pack))).toContain('bc.fppr@1.3.0')
+    expect(dateGaps('1999-06-15', report.releases).map((g) => releaseKey(g.pack))).toContain('bc.fppr@1.3.0')
   })
 
   it('leaves a forest operations plan rule out of a date before the regime existed', () => {

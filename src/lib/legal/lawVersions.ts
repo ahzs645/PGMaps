@@ -118,6 +118,54 @@ export function textWindow(
   return { from, through, consolidations: rows.slice(lo, hi + 1).map((r) => r.collection) }
 }
 
+/** A section- and edition-specific reconciliation, not a normalization of BC Laws text.
+ *
+ * The signed OIC 17/2004, schedule p. 34 (PDF p. 35), already prints the inclusive
+ * signs lost in loo103's HTML/XML. The matching cited sections in loo104 confirm
+ * continuity except for those six glyphs. The complete older edition is used
+ * only through the eve of the June 25 amendment. Raw source checks stay strict.
+ */
+export function early2018FpprPracticeWindow(
+  history: LawHistory,
+  at: string,
+  sections: readonly string[],
+  collection: string,
+): TextWindow {
+  const raw = textWindow(history, at, sections, collection)
+  const through = '2018-06-24'
+  if (history.sourceId !== 'bc.fppr' || at !== '2017-12-31' || collection !== 'loo103' || !sections.includes('52'))
+    return raw
+  const earlier = history.consolidations.find((row) => row.collection === collection && row.date === at)
+  const later = history.consolidations.find((row) => row.collection === 'loo104' && row.date === '2018-12-31')
+  if (earlier?.sections?.['52'] !== '9c5a3fefd46c27d7' || later?.sections?.['52'] !== '8883c3baccc7cf67') return raw
+  const earlySections = earlier.sections
+  const lateSections = later.sections
+  if (sections.some((id) => id !== '52' && earlySections[id] !== lateSections[id])) return raw
+  if (
+    Object.entries(history.pointInTime.changes).some(
+      ([day, ids]) => day > at && day <= later.date && (ids.includes('*') || ids.some((id) => sections.includes(id))),
+    )
+  )
+    return raw
+  // Another intermediate XML could invalidate the comparison. The two known
+  // PDFs have their own printed windows and already show inclusive glyphs.
+  if (
+    history.consolidations.some(
+      (row) =>
+        row.date > at &&
+        row.date < later.date &&
+        !(
+          row.method === 'point-in-time-pdf' &&
+          ((row.collection === 'pit-2018-06-25' && row.date === '2018-06-25') ||
+            (row.collection === 'pit-2018-12-10' && row.date === '2018-12-10')) &&
+          row.sections?.['52'] === '4f4b85434725173c'
+        ),
+    )
+  )
+    return raw
+  return { ...raw, through, consolidations: [...new Set([...raw.consolidations, later.collection])] }
+}
+
 /**
  * A dated reading, including fixed orders, or an older release that reads a stored past statute
  * or regulation. What the law reaches today is read from the other releases.

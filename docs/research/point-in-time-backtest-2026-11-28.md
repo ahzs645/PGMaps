@@ -123,11 +123,7 @@ December 30 before the existing release resumes. The December land-status
 release runs through March 31, 2019, after also verifying its companion
 sources. The December 10 FPPR crossing release already existed and is unchanged.
 
-January 1–June 24, 2018 still needs a reliable whole FPPR edition before the
-source discrepancy can be reconciled safely in the date guard. Guessed date-suffixed publisher URLs for 2017-12-31
-and 2018-01-01 returned 404; that is not proof that a print edition does not
-exist. The July 2015 Forest Act and pre-September 2016 water Act gaps remain
-separate. Their probed whole-PDF routes also returned 404.
+The original replay did not cover FPPR practices from January 1 through June 24, 2018. See the signed-table reconciliation below for the successor coverage. The July 2015 Forest Act and pre-September 2016 water Act gaps are separate.
 
 To locate the missing whole Acts for the April–July 2024 permit gap, the
 [King's Printer](https://www.bclaws.gov.bc.ca/contact-us.html) can be asked for
@@ -206,4 +202,8 @@ The archived BC Laws HTML and the Gazette's HTML print strict signs. The signed 
 
 The successor practice release `bc.fppr@1.3.2014063001` keeps the June 30, 2014–December 31, 2017 window. Its numerical screen raises a finding only below the applicable minimum. An exact minimum does **not** establish compliance: §52(1)(b) representativeness and applicable §52(2) bank stability remain separate. The archived HTML is still stored and identified as printed; the successor's quote does not repeat the disputed symbols. The old release and prior replay snapshots remain reproducible. An existing saved case pinned to the old release is not silently migrated; reselect the date using the current profile for a fresh assessment.
 
-This change does not open January 1–June 24, 2018 for the whole FPPR pack. The date guard still sees conflicting whole editions; before extending it, record a narrowly scoped source reconciliation rather than silently rewriting either edition. Boundary tests use synthetic facts; they do not establish that any original private replay had an exact-threshold answer.
+### Early 2018: using the complete edition already in the archive
+
+[BC Laws' whole December 2017 consolidation](https://www.bclaws.gov.bc.ca/civix/document/id/loo103/loo103/14_2004#section52) is already stored for the period ending June 24, 2018. Compared with the [whole December 2018 consolidation](https://www.bclaws.gov.bc.ca/civix/document/id/loo104/loo104/14_2004#section52), only §52 differs among the practice pack's cited provisions. The stored §52 blocks match after substituting the six comparator glyphs in its table. The signed order confirms the inclusive signs, and the [2018 amendments bulletin](https://www.bclaws.gov.bc.ca/civix/document/id/regulationbulletin/regulationbulletin/2018cumulati) records no intervening §52 amendment.
+
+The new practice release `bc.fppr@1.3.20180101` is limited to January 1–June 24, 2018. Its installation check accepts only this release's exact §52 fingerprint pair (`9c5a3fefd46c27d7` / `8883c3baccc7cf67`) and rejects a recorded change or any other cited section difference between the comparison editions. It preserves the official texts, their checksums, prior releases, and old replay snapshots. This does not extend the Water Act, permit, land-status or crossing packs. The four early-2018 practice dates identified in the original replay now fall in the supported window; the private case bundle was not rerun for this follow-up.
