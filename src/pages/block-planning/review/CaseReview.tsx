@@ -17,6 +17,7 @@ import {
   type Pack,
   type Scalar,
 } from '../../../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 import type { ReviewCase } from '../plan'
 import { chooseRelease, instrumentOf, setClaim } from './caseEdits'
 import { ExceptionClaim, STANDING_TONE } from './ExceptionClaim'
@@ -26,6 +27,7 @@ import { dateGaps, dateGapText, findingCounts, questions, type Finding, type Que
 import type { ExceptionSignal } from './tenureSignals'
 import { isActive, kindGroups, REVIEW_GROUP_LABEL, type BesideItem } from './kindGroups'
 import { topicSections } from './topics'
+import { isCombinedSizeException, MANUAL_SIZE_EXCEPTION_LABEL } from './sizeExceptionEvidence'
 import { describeCheck, formatValue, STANDING_WORDS, STATUS_WORDS, type Status } from './wording'
 
 const RuleFlow = lazy(() => import('../../legal-workbench/RuleFlow'))
@@ -220,8 +222,13 @@ function FindingRow({
       summary={
         // One badge fits the row: a claimed exception's standing says the rule was raised as well.
         exception ? (
-          <Badge tone={STANDING_TONE[exception.standing]} size="sm">
-            {STANDING_WORDS[exception.standing]}
+          <Badge
+            tone={isCombinedSizeException(rule.id, exception.id) ? 'warning' : STANDING_TONE[exception.standing]}
+            size="sm"
+          >
+            {isCombinedSizeException(rule.id, exception.id)
+              ? MANUAL_SIZE_EXCEPTION_LABEL
+              : STANDING_WORDS[exception.standing]}
           </Badge>
         ) : (
           <Badge tone={STATUS_TONE[finding.status]} size="sm">
@@ -492,10 +499,13 @@ export function CaseReview({
                 value={chosen}
                 options={[
                   { value: '', label: 'Not used' },
-                  ...releases.map((p) => ({
-                    value: releaseKey(p),
-                    label: `Release ${p.version} · ${p.coverage.from === p.coverage.through ? p.coverage.from : `${p.coverage.from} to ${p.coverage.through}`}`,
-                  })),
+                  ...releases.map((p) => {
+                    const window = releaseWindow(p)
+                    return {
+                      value: releaseKey(p),
+                      label: `Release ${p.version} · ${window.from === window.through ? window.from : `${window.from} to ${window.through}`}`,
+                    }
+                  }),
                 ]}
                 onValueChange={(key) =>
                   onChange(chooseRelease(review, instrument, releases.find((p) => releaseKey(p) === key) ?? null))
@@ -529,7 +539,10 @@ export function CaseReview({
             {gaps.length === 1 ? 'One release does not' : `${gaps.length} releases do not`} cover the legal assessment
             date {review.date}:{' '}
             {gaps
-              .map((g) => `${g.pack.title} ${g.pack.version} (${g.pack.coverage.from} to ${g.pack.coverage.through})`)
+              .map(
+                (g) =>
+                  `${g.pack.title} ${g.pack.version} (${releaseWindow(g.pack).from} to ${releaseWindow(g.pack).through})`,
+              )
               .join('; ')}
             . Their rules were not assessed, which is not the same as not applying.
           </span>

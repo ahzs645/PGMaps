@@ -377,4 +377,27 @@ describe('the ground instrument catalogue', () => {
     // National parks are a context layer: no instrument has cells for them until the Act is read.
     expect(GROUND_CATALOGUE.layers.find((l) => l.id === 'national-parks')!.context).toMatch(/Canada National Parks Act/)
   })
+
+  it('reads Local Government as private and First Nations as unresolved without conflating their legal status', () => {
+    const privateLand = GROUND_CATALOGUE.instruments.find((i) => i.id === 'private-land')!
+    const unsettled = GROUND_CATALOGUE.instruments.find((i) => i.id === 'parcel-owner-unsettled')!
+    for (const type of ['Private', 'Crown Agency', 'Local Government']) {
+      expect(matches(privateLand.where, { OWNER_TYPE: type })).toBe(true)
+      expect(matches(unsettled.where, { OWNER_TYPE: type })).toBe(false)
+    }
+    for (const type of ['Unclassified', 'Mixed Ownership', 'First Nations']) {
+      expect(matches(unsettled.where, { OWNER_TYPE: type })).toBe(true)
+      expect(matches(privateLand.where, { OWNER_TYPE: type })).toBe(false)
+    }
+    for (const type of ['Federal', 'Crown Provincial', 'Untitled Provincial']) {
+      expect(matches(privateLand.where, { OWNER_TYPE: type })).toBe(false)
+      expect(matches(unsettled.where, { OWNER_TYPE: type })).toBe(false)
+    }
+    expect(ACTIVITIES.map((a) => unsettled.reach[a].state)).toEqual(['unknown', 'unknown', 'unknown', 'unknown'])
+    expect(unsettled.binds.note).toContain('fee-simple land owned by a First Nation')
+    expect(privateLand.binds.note).toContain('Local Government')
+    const cql = layerCql(GROUND_CATALOGUE.instruments.filter((i) => i.layer === 'private'))
+    expect(cql).toContain("'Local Government'")
+    expect(cql).toContain("'First Nations'")
+  })
 })

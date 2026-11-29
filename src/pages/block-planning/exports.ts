@@ -30,6 +30,11 @@ import { pathways, trendYearOf } from './review/pathways'
 import { featureMeasure, GROUP_LABELS, layerSummary, MAPPED_LAYER_INFO } from './review/grazingEvidence'
 import { mappedReadCurrent, rangeReviewCurrent } from './review/rangeReview'
 import { dateGaps, dateGapText } from './review/questions'
+import {
+  isCombinedSizeException,
+  MANUAL_SIZE_EXCEPTION_LABEL,
+  SIZE_EXCEPTION_CAUTION,
+} from './review/sizeExceptionEvidence'
 import { STANDING_WORDS } from './review/wording'
 import { corridorSentence, excludedSentence } from './oldForest/recordText'
 import { BOARD_2019_SOURCE, gisDisagrees, oldForestUnit } from './oldForest/units'
@@ -647,7 +652,8 @@ function exceptionLine(f: AssessedFinding) {
   const decision = x.claim.decision?.by
     ? `Decided by ${x.claim.decision.by}${x.claim.decision.date ? ' on ' + x.claim.decision.date : ''}${x.claim.decision.reference ? ' (' + x.claim.decision.reference + ')' : ''}.`
     : ''
-  return ` <em>${escape(STANDING_WORDS[x.standing])}:</em> ${escape(x.label)}.${x.claim.rationale ? ' ' + escape(x.claim.rationale) : ''}${decision ? ' ' + escape(decision) : ''}${evidence.length ? ' Evidence: ' + escape(evidence.join('; ')) + '.' : ''}`
+  const manual = isCombinedSizeException(f.rule, x.id)
+  return ` <em>${escape(manual ? MANUAL_SIZE_EXCEPTION_LABEL : STANDING_WORDS[x.standing])}:</em> ${escape(x.label)}.${manual ? ' ' + escape(SIZE_EXCEPTION_CAUTION) : ''}${x.claim.rationale ? ' ' + escape(x.claim.rationale) : ''}${decision ? ' ' + escape(decision) : ''}${evidence.length ? ' Evidence: ' + escape(evidence.join('; ')) + '.' : ''}`
 }
 
 /**

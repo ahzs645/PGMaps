@@ -99,6 +99,27 @@ describe('the Mackenzie calculation as evidence', () => {
     expect(hints['old-margin']).not.toMatch(/Out of date/)
   })
 
+  it('never displays the 2010 calculation alongside the original 2008 questions', () => {
+    const changed = {
+      ...planWithRecord(),
+      reviews: {
+        b1: { selected: ['bc.mackenzie.biodiversity@1.2.20080501'], date: '2010-10-06', sets: {} },
+      },
+    }
+    const hints = mackenzieEvidence(changed, 'b1')
+    for (const field of ['old-margin', 'interior-margin', 'younger-share']) {
+      expect(hints[field]).toContain('original 2008 order')
+      expect(hints[field]).not.toContain('PGMaps calculated')
+    }
+    const returned = {
+      ...changed,
+      reviews: {
+        b1: { selected: ['bc.mackenzie.biodiversity@1.2.20101007'], date: '2010-10-07', sets: {} },
+      },
+    }
+    expect(mackenzieEvidence(returned, 'b1')['old-margin']).toMatch(/PGMaps calculated/)
+  })
+
   it('says when the record is out of date', () => {
     const plan = planWithRecord()
     const changed = { ...plan, mackenzieOldForest: { unit: 'nation', countPark: false, affectedPercent: 30 } }

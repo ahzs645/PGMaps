@@ -82,7 +82,14 @@ archived consolidations of a source (`consol<N>` for Acts, `loo<N>` for regulati
 change dates its point-in-time record lists, and `--store` writes one consolidation whole to
 `catalogue/generated/versions/`, named by the dates its text was in force. Dated releases built
 from `dated/` read those versions; see [the planner contract](../../docs/forestry-patch-scenarios.md),
-**The law as it stood on an earlier date**.
+**The law as it stood on an earlier date**. Short FPPR versions with no matching XML
+consolidation can be stored by `import_bclaws_pdf_versions.py` from a whole official
+point-in-time PDF. The captured PDF checksum, complete extracted text and printed
+period are kept; separately labelled future amendments are never indexed as active
+sections. No importer stitches the point-in-time site's "BEFORE" fragments into law.
+
+For a dated replay of private back-test cases, see **Replay externally held permit
+and harvest cases** in [FRAMEWORK.md](FRAMEWORK.md).
 
 For offline testing, pass `--xml /path/to/snapshot.xml --min-sections 1`; never
 describe a tiny fixture as an indexed complete statute.

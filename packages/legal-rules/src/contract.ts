@@ -80,6 +80,8 @@ export const packSchema = z.strictObject({
   relatedPacks: z.array(z.strictObject({ id, relationship: title })).optional(),
   spatialBindings: z.array(z.strictObject({ fact: id, operation: id, output: id })).optional(),
   coverage: z.strictObject({ from: date, through: date }),
+  /** A dated reading of a kept release, including orders whose official PDF address never changes. */
+  historical: z.strictObject({ baseVersion: version }).optional(),
   sources: z.array(z.strictObject({ id, title, url: z.url({ protocol: /^https?$/ }), asOf: date })).min(1),
   facts: z.array(fact).min(1),
   parameters: z.array(z.strictObject({ id, value: scalar, unit: title.optional() })),

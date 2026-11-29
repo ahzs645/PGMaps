@@ -1110,6 +1110,11 @@
       "sourceStatus": "identified",
       "legalReview": "not-completed",
       "signedOn": "2008-04-09",
+      "effectiveOn": "2008-05-01",
+      "commencementEvidence": {
+        "url": "https://www.bclaws.gov.bc.ca/civix/document/id/bcgaz1/bcgaz1/702516302",
+        "basis": "Order section 4.1: publication of the notice in the Gazette, 1 May 2008."
+      },
       "supersessionStatus": "unverified_for_site",
       "areas": {
         "scope": "districts",
@@ -1136,6 +1141,11 @@
       "sourceStatus": "identified",
       "legalReview": "not-completed",
       "signedOn": "2010-09-23",
+      "effectiveOn": "2010-10-07",
+      "commencementEvidence": {
+        "url": "https://www.bclaws.gov.bc.ca/civix/document/id/bcgaz1/bcgaz1/1654446825",
+        "basis": "Amendment section 1(c) and Gazette notice: effective on publication, 7 October 2010."
+      },
       "supersessionStatus": "unverified_for_site",
       "areas": {
         "scope": "districts",
@@ -1162,6 +1172,11 @@
       "sourceStatus": "identified",
       "legalReview": "not-completed",
       "signedOn": "2010-09-23",
+      "effectiveOn": "2010-10-07",
+      "commencementEvidence": {
+        "url": "https://www.bclaws.gov.bc.ca/civix/document/id/bcgaz1/bcgaz1/1654446825",
+        "basis": "Spatial order section 6 and Gazette notice: effective on publication, 7 October 2010."
+      },
       "supersessionStatus": "unverified_for_site",
       "areas": {
         "scope": "districts",

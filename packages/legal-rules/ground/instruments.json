@@ -1,6 +1,6 @@
 {
   "format": "pgmaps-ground-instruments/v1",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "readOn": "2026-11-27",
   "sourceLabels": {
     "bc.land-act": "Land Act",
@@ -467,7 +467,7 @@
     },
     {
       "id": "private",
-      "title": "Private parcels (ParcelMap BC)",
+      "title": "Parcels by owner type (ParcelMap BC)",
       "typeName": "pub:WHSE_CADASTRE.PMBC_PARCEL_FABRIC_POLY_SVW",
       "geometryField": "SHAPE",
       "key": "PARCEL_FABRIC_POLY_ID",
@@ -3869,7 +3869,7 @@
       "where": [
         {
           "field": "OWNER_TYPE",
-          "in": ["Private", "Crown Agency"]
+          "in": ["Private", "Crown Agency", "Local Government"]
         }
       ],
       "statute": {
@@ -3878,7 +3878,7 @@
       },
       "binds": {
         "kind": "direct",
-        "note": "The parcel is not Crown land, so its timber is not Crown timber unless it is reserved to the government. The owner's title, not a Crown disposition, decides what happens on it. A parcel ParcelMap BC types Crown Agency is counted here: the Forest Act's Crown land does not include land owned by an agent of the government, so it is private land under that Act.",
+        "note": "The parcel is not Crown land, so its timber is not Crown timber unless it is reserved to the government. The owner's title, not a Crown disposition, decides what happens on it. A parcel ParcelMap BC types Crown Agency is counted here: the Forest Act's Crown land does not include land owned by an agent of the government. Local Government parcels also count as private land under that Act because they are not owned by the government of British Columbia. Only the owner type is read, never the owner.",
         "cites": [
           {
             "source": "bc.forest-act",
@@ -3939,12 +3939,12 @@
     },
     {
       "id": "parcel-owner-unsettled",
-      "label": "Parcel whose owner type is not settled",
+      "label": "Parcel whose legal land status is not settled",
       "layer": "private",
       "where": [
         {
           "field": "OWNER_TYPE",
-          "in": ["Unclassified", "Mixed Ownership"]
+          "in": ["Unclassified", "Mixed Ownership", "First Nations"]
         }
       ],
       "statute": {
@@ -3953,7 +3953,7 @@
       },
       "binds": {
         "kind": "none",
-        "note": "ParcelMap BC gives the parcel no single owner type (Unclassified or Mixed Ownership), so the record does not say whether it is Crown land or private land as the Forest Act defines them. The title decides, and with it which law reaches each answer below.",
+        "note": "ParcelMap BC's Unclassified and Mixed Ownership labels do not settle whether the parcel is Crown or private land. Its First Nations owner type does not distinguish fee-simple land owned by a First Nation from treaty settlement land or an Indian reserve. The reserve and treaty layers are read separately; otherwise the title decides the land's legal status and which law reaches each answer below. No owner is read.",
         "cites": [
           {
             "source": "bc.forest-act",
@@ -4008,7 +4008,7 @@
         "where": "The parcel's title (the Land Title and Survey Authority), which names the registered owner",
         "holder": "The natural resource district (no owner is read or contacted from this screen)",
         "channel": "The natural resource district, quoting the PID or plan",
-        "ask": "Whether the parcel is Crown land or private land, and whether its timber is reserved to the government"
+        "ask": "Whether the parcel is Crown land, private fee-simple land, treaty settlement land or an Indian reserve, and whether its timber is reserved to the government"
       },
       "facts": []
     },

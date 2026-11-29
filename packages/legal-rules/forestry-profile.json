@@ -6,6 +6,8 @@
     "bc.land-status@1.1.20210311",
     "bc.land-status@1.1.20210205",
     "bc.land-status@1.1.20190401",
+    "bc.land-status@1.1.20181210",
+    "bc.land-status@1.1.20180625",
     "bc.land-status@1.1.20170307",
     "bc.land-status@1.1.20160229",
     "bc.woodlot-practices@1.0.0",
@@ -22,15 +24,30 @@
     "bc.fppr@1.3.0",
     "bc.fppr@1.3.20210311",
     "bc.fppr@1.3.20181231",
+    "bc.fppr@1.3.20181210",
+    "bc.fppr@1.3.20180625",
     "bc.fppr@1.3.20140630",
     "bc.forest-permits@1.4.0",
+    "bc.forest-permits@1.4.20260521",
+    "bc.forest-permits@1.4.20260101",
+    "bc.forest-permits@1.4.20240715",
+    "bc.forest-permits@1.4.20230715",
+    "bc.forest-permits@1.4.20230626",
+    "bc.forest-permits@1.4.20210311",
+    "bc.forest-permits@1.4.20140530",
     "bc.forest-operations@1.0.0",
     "bc.forest-operations@1.0.20140530",
     "bc.omineca.old-growth@1.3.0",
+    "bc.omineca.old-growth@1.3.20221221",
+    "bc.omineca.old-growth@1.3.20180101",
+    "bc.omineca.old-growth@1.3.20140530",
     "bc.omineca.visual-quality@1.1.0",
     "bc.omineca.visual-quality@1.1.20140422",
     "bc.mackenzie.biodiversity@1.2.0",
-    "bc.block-crossings@1.1.0"
+    "bc.mackenzie.biodiversity@1.2.20101007",
+    "bc.mackenzie.biodiversity@1.2.20080501",
+    "bc.block-crossings@1.1.0",
+    "bc.block-crossings@1.1.20160907"
   ],
   "crossingReleases": [
     "bc.water-crossings@2.0.0",
@@ -40,8 +57,12 @@
     "bc.fppr-crossings@1.0.0",
     "bc.fppr-crossings@1.0.20210311",
     "bc.fppr-crossings@1.0.20181210",
+    "bc.fppr-crossings@1.0.20180625",
     "bc.fppr-crossings@1.0.20160229",
     "bc.fppr-crossings@1.0.20140630"
   ],
-  "releases": ["bc.fppr@1.3.0", "bc.pgtsa.biodiversity@1.3.0"]
+  "releases": [
+    "bc.fppr@1.3.0",
+    "bc.pgtsa.biodiversity@1.3.0"
+  ]
 }

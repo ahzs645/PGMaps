@@ -57,7 +57,7 @@ describe('rule quotes', () => {
     const missing = packs.flatMap((p) =>
       p.rules
         .flatMap((r) => [r.id, ...(r.exceptions ?? []).map((x) => exceptionKey(r.id, x.id))])
-        .filter((key) => !quotes.rules[p.id]?.[key]?.length)
+        .filter((key) => !quotesFor(quotes, p.id, key, p.version).length)
         .map((key) => `${p.id}:${key}`),
     )
     expect(missing).toEqual([])
@@ -93,9 +93,14 @@ describe('rule quotes', () => {
         for (const key of [r.id, ...(r.exceptions ?? []).map((x) => exceptionKey(r.id, x.id))])
           for (const q of quotesFor(quotes, p.id, key, p.version)) {
             const law = statutes.get(textOf(q.source))
-            if (!law) continue
             const at = `${p.id}@${p.version}:${key} ${textOf(q.source)} ${q.provision}`
             if (q.quote.length > MAX_RULE_QUOTE_CHARS) wrong.push(`${at}: longer than ${MAX_RULE_QUOTE_CHARS}`)
+            if (!law) {
+              const order = orders.get(q.source)
+              const provision = order && orderProvision(order, q.provision)
+              if (!provision || !orderQuoteFound(provision, q.quote)) wrong.push(`${at}: quote not in the stored order`)
+              continue
+            }
             const section = findSection(law, q.provision)
             if (!section) wrong.push(`${at}: no such section`)
             else if (!quoteFound(section, q.quote)) wrong.push(`${at}: the text does not print "${q.quote}"`)

@@ -6,6 +6,7 @@
  *
  * DOM- and network-free.
  */
+import type { ReviewCase } from '../plan'
 import { entryOf, periodYears, type Plan } from '../plan'
 import { heldOld, type MackenzieRowYear } from './mackenzie'
 import { mackenzieOldForestCurrent } from './mackenzieRecord'
@@ -39,8 +40,20 @@ export const youngerShare = (r: MackenzieRowYear) => {
   return r.youngerHa === undefined || live <= 0 ? null : (r.youngerHa / live) * 100
 }
 
+/** Historical reviews must not read the 2010 table even if this plan already holds a calculation. */
+export const mackenzieNeedsOriginalRecords = (review?: Pick<ReviewCase, 'date' | 'selected'>) =>
+  !!review && (review.date < '2010-10-07' || review.selected.includes('bc.mackenzie.biodiversity@1.2.20080501'))
+
+export const MACKENZIE_ORIGINAL_RECORDS =
+  'Use the original 2008 order’s Map #1 and Table 2 and dated land and forest records. The 2010 calculation and current mapped offers are not evidence for this version.'
+
 /** A hint by fact id, or none when nothing has been calculated. */
 export function mackenzieEvidence(plan: Plan, blockId: string): Partial<Record<string, string>> {
+  if (mackenzieNeedsOriginalRecords(plan.reviews[blockId])) {
+    return Object.fromEntries(
+      ['old-margin', 'interior-margin', 'younger-share'].map((id) => [id, MACKENZIE_ORIGINAL_RECORDS]),
+    )
+  }
   const record = plan.checks?.mackenzieOldForest
   const unit = record ? mackenzieUnit(record.unit) : null
   if (!record || !unit) return {}

@@ -10,7 +10,17 @@
  * release whose texts were not in force on it.
  * DOM- and network-free.
  */
-import { accepts, releaseKey, type Fact, type FactSet, type Pack } from '../../../../packages/legal-rules/src/contract'
+import {
+  accepts,
+  releaseKey,
+  type Claim,
+  type Fact,
+  type FactSet,
+  type Pack,
+  type Rule,
+  type RuleException,
+} from '../../../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import type { ReviewCase } from '../plan'
 import { chooseRelease, instrumentOf } from './caseEdits'
@@ -44,8 +54,11 @@ export const PROFILE_RELEASES: readonly string[] = [
 /** The current release of each instrument: what a new case starts with, one per instrument. */
 export const currentReleases = (entries: readonly string[]) => releaseLines(entries).map((l) => l.keys[0])
 
-export const covers = (pack: Pick<Pack, 'coverage'>, date: string) =>
-  date >= pack.coverage.from && date <= pack.coverage.through
+/** Whether a release assesses `date`: its window, extended by the current-law checks (`releaseWindow`). */
+export const covers = (pack: Pick<Pack, 'id' | 'version' | 'coverage' | 'historical'>, date: string) => {
+  const window = releaseWindow(pack)
+  return date >= window.from && date <= window.through
+}
 
 /**
  * The release of `line` whose window holds `date`; else its current release, which then reports
@@ -73,7 +86,7 @@ export function overlappingWindows(entries: readonly string[], library: readonly
     const packs = line.keys.flatMap((k) => library.filter((p) => releaseKey(p) === k))
     for (const [i, a] of packs.entries())
       for (const b of packs.slice(i + 1))
-        if (a.coverage.from <= b.coverage.through && b.coverage.from <= a.coverage.through)
+        if (releaseWindow(a).from <= releaseWindow(b).through && releaseWindow(b).from <= releaseWindow(a).through)
           out.push(`${releaseKey(a)} and ${releaseKey(b)}`)
   }
   return out
@@ -81,15 +94,62 @@ export function overlappingWindows(entries: readonly string[], library: readonly
 
 /** Whether two releases ask a fact the same way, so an answer to one answers the other. */
 const sameQuestion = (a: Fact, b: Fact) =>
+  a.label === b.label &&
+  a.sameAs === b.sameAs &&
   a.type === b.type &&
   a.unit === b.unit &&
   a.min === b.min &&
   a.max === b.max &&
   JSON.stringify(a.choices ?? null) === JSON.stringify(b.choices ?? null)
 
+/** A reused id does not establish that an exception still makes the same claim about the same rule. */
+function sameClaim(from: Pack, to: Pack, claim: Claim): boolean {
+  const wasRule = from.rules.find((r) => r.id === claim.rule)
+  const nowRule = to.rules.find((r) => r.id === claim.rule)
+  const was = wasRule?.exceptions?.find((e) => e.id === claim.exception)
+  const now = nowRule?.exceptions?.find((e) => e.id === claim.exception)
+  if (!wasRule || !nowRule || !was || !now) return false
+  const ruleTerms = (r: Rule) => [r.source, r.provision, r.scope ?? null, r.when]
+  const exceptionTerms = (e: RuleException) => [
+    e.label,
+    e.source,
+    e.provision,
+    e.kind,
+    e.decidedBy ?? null,
+    e.when ?? null,
+    e.evidence ?? null,
+  ]
+  if (
+    JSON.stringify(ruleTerms(wasRule)) !== JSON.stringify(ruleTerms(nowRule)) ||
+    JSON.stringify(exceptionTerms(was)) !== JSON.stringify(exceptionTerms(now))
+  )
+    return false
+  // The expressions can be identical while a question's wording or a named threshold changed.
+  const predicates = [...(wasRule.scope ?? []), ...wasRule.when, ...(was.when ?? [])].flat()
+  for (const predicate of predicates) {
+    const oldFact = from.facts.find((f) => f.id === predicate.fact)
+    const newFact = to.facts.find((f) => f.id === predicate.fact)
+    if (!oldFact || !newFact || !sameQuestion(oldFact, newFact)) return false
+    if (typeof predicate.value === 'object' && !Array.isArray(predicate.value)) {
+      const id = predicate.value.parameter
+      const oldParameter = from.parameters.find((p) => p.id === id)
+      const newParameter = to.parameters.find((p) => p.id === id)
+      if (
+        !oldParameter ||
+        !newParameter ||
+        oldParameter.value !== newParameter.value ||
+        oldParameter.unit !== newParameter.unit
+      )
+        return false
+    }
+  }
+  return true
+}
+
 /**
  * The answers given under `from` that `to` asks the same way, added to `to`'s own fact set where it
- * holds no answer yet; claims follow only to a rule and exception `to` still has. Nothing is moved
+ * holds no answer yet; claims follow only when the rule, exception and questions keep the same terms.
+ * Nothing is moved
  * out of `from`'s set, so going back to its date finds the answers where they were.
  */
 export function carryAnswers(review: ReviewCase, from: Pack, to: Pack): ReviewCase {
@@ -114,10 +174,7 @@ export function carryAnswers(review: ReviewCase, from: Pack, to: Pack): ReviewCa
   const claimed = new Set((target.claims ?? []).map((c) => c.rule))
   const claims = [
     ...(target.claims ?? []),
-    ...(source.claims ?? []).filter(
-      (c) =>
-        !claimed.has(c.rule) && !!to.rules.find((r) => r.id === c.rule)?.exceptions?.some((x) => x.id === c.exception),
-    ),
+    ...(source.claims ?? []).filter((c) => !claimed.has(c.rule) && sameClaim(from, to, c)),
   ]
   const next: FactSet = { ...target, facts }
   if (claims.length) next.claims = claims

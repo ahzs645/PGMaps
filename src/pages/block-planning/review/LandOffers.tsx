@@ -5,7 +5,8 @@ import type { Plan, ReviewCase } from '../plan'
 import { groundReadCurrent, groundReadOf } from '../ground/record'
 import { setFact } from './caseEdits'
 import { landCandidates, LAND_STATUS_INSTRUMENT, MINERAL_TENURE_INSTRUMENT, type LandOffer } from './landCandidates'
-import { orderAreaCandidates } from './orderAreaCandidates'
+import { MACKENZIE_INSTRUMENT, orderAreaCandidates } from './orderAreaCandidates'
+import { mackenzieNeedsOriginalRecords, MACKENZIE_ORIGINAL_RECORDS } from '../oldForest/mackenzieEvidence'
 
 const READ_FIRST =
   'Read On this ground, below, for mapped private and federal parcels, reserves, national parks, treaty land, licence areas and mineral tenures.'
@@ -161,6 +162,10 @@ export function landOfferHints({
       if (!target) continue
       for (const fact of facts) {
         if (!target.facts.some((f) => f.id === fact)) continue
+        if (instrument === MACKENZIE_INSTRUMENT && mackenzieNeedsOriginalRecords(review)) {
+          hints[fact] = MACKENZIE_ORIGINAL_RECORDS
+          continue
+        }
         if (!area) {
           hints[fact] = stale + READ_AREAS_FIRST
           continue

@@ -13,7 +13,11 @@ import { currentReleases } from '../review/releaseHistory'
 import { CaseReview, useLibrary } from '../review/CaseReview'
 import { GroundInstruments } from '../ground/GroundInstruments'
 import { MackenzieOldForestSection } from '../MackenzieOldForestSection'
-import { mackenzieEvidence } from '../oldForest/mackenzieEvidence'
+import {
+  mackenzieEvidence,
+  mackenzieNeedsOriginalRecords,
+  MACKENZIE_ORIGINAL_RECORDS,
+} from '../oldForest/mackenzieEvidence'
 import { groundReadOf } from '../ground/record'
 import { GrazingEvidence } from '../review/GrazingEvidence.tsx'
 import { PathwayCard } from '../review/PathwayCard'
@@ -260,7 +264,13 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
           />
         </ToolSection>
       )}
-      <MackenzieOldForestSection plan={plan} edit={edit} />
+      {block && mackenzieNeedsOriginalRecords(blockCase(plan, block.id)) ? (
+        <ToolSection title="Mackenzie old forest (2008 order)" summary="Historical records needed">
+          <InlineAlert tone="info">{MACKENZIE_ORIGINAL_RECORDS}</InlineAlert>
+        </ToolSection>
+      ) : (
+        <MackenzieOldForestSection plan={plan} edit={edit} />
+      )}
       {block && grazing && (
         <ToolSection
           key={JSON.stringify([

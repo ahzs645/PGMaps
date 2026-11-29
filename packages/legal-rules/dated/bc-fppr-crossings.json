@@ -44,6 +44,27 @@
       }
     },
     {
+      "version": "1.0.20180625",
+      "file": "bc-fppr-crossings-v1.0.20180625.json",
+      "coverage": {
+        "from": "2018-06-25",
+        "through": "2018-12-09"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2018-06-25_2018-12-09"
+      },
+      "description": "Dated release from June 25 through December 9, 2018, using the whole King’s Printer point-in-time FPPR PDF. Uses this edition’s fish-stream definition and crossing provisions. The later FOP exemption is excluded.",
+      "leaveOut": {
+        "exceptions": {
+          "crossing-build": ["fop-exemption"],
+          "crossing-removal": ["fop-exemption"],
+          "fish-passage-activity": ["fop-exemption"],
+          "fish-passage-crossing": ["fop-exemption"],
+          "fish-habitat": ["fop-exemption"]
+        }
+      }
+    },
+    {
       "version": "1.0.20181210",
       "file": "bc-fppr-crossings-v1.0.20181210.json",
       "coverage": {

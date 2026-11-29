@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assess } from '../../../../packages/legal-rules/engine/evaluate'
+import { assess, ENGINE_VERSION, READABLE_ENGINE_VERSIONS } from '../../../../packages/legal-rules/engine/evaluate'
 import { parseFacts, parsePack, type Claim, type Scalar } from '../../../../packages/legal-rules/src/contract'
 import fpprPack from '../../../../packages/legal-rules/packs/bc-fppr-planning-1.3.0.json'
 import type { ReviewCase } from '../plan'
@@ -9,7 +9,7 @@ import { questions } from './questions'
 const fppr = parsePack(fpprPack)
 const over = { applicable: true, holder: true, minor: false, region: 'Omineca', nar: 70 }
 
-function limit60(answers: Record<string, Scalar>, claim?: Claim) {
+function limit60(answers: Record<string, Scalar>, claim?: Claim, date = '2026-11-17') {
   const set = {
     format: 'pgmaps-legal-facts/v1' as const,
     pack: fppr.id,
@@ -18,7 +18,7 @@ function limit60(answers: Record<string, Scalar>, claim?: Claim) {
     facts: Object.entries(answers).map(([id, value]) => ({ id, value })),
     ...(claim ? { claims: [claim] } : {}),
   }
-  const release = assess('2026-11-17', [fppr], [set]).releases[0]
+  const release = assess(date, [fppr], [set]).releases[0]
   return { release, finding: release.findings.find((f) => f.rule === 'limit-60')! }
 }
 const standing = (f: ReturnType<typeof limit60>['finding']) => ('exception' in f ? f.exception?.standing : undefined)
@@ -53,6 +53,54 @@ describe('claimed exceptions', () => {
     expect(
       standing(limit60(over, { ...claim, decision: { by: 'District manager', date: '2025-04-01' } }).finding),
     ).toBe('decided')
+  })
+
+  it('keeps a later decision pending on an earlier review date without deleting the record or clearing the finding', () => {
+    const claim: Claim = {
+      rule: 'limit-60',
+      exception: 'fsp-result',
+      rationale: 'Approved plan result',
+      decision: { by: 'District manager', date: '2026-11-18', reference: 'Synthetic decision record' },
+    }
+    const before = limit60(over, claim, '2026-11-17').finding
+    expect(standing(before)).toBe('pending')
+    expect(before).toMatchObject({ status: 'review_required', exception: { claim } })
+    for (const date of ['2026-11-18', '2026-11-19']) {
+      const after = limit60(over, claim, date).finding
+      expect(standing(after)).toBe('decided')
+      expect(after).toMatchObject({ status: 'review_required', exception: { claim } })
+    }
+    expect(standing(limit60(over, claim, '2026-11-17').finding)).toBe('pending')
+  })
+
+  it('imports earlier engine assessments and recalculates their recorded decisions on the assessment date', () => {
+    const claim: Claim = {
+      rule: 'limit-60',
+      exception: 'fsp-result',
+      decision: { by: 'District manager', date: '2026-11-18', reference: 'Synthetic decision record' },
+    }
+    const legacy = {
+      format: 'pgmaps-legal-assessment/v1',
+      engineVersion: '1.1.0',
+      assessmentDate: '2026-11-17',
+      bindingDecision: false,
+      releases: [limit60(over, claim).release],
+    }
+    // 1.1.0 treated a later recorded decision as already decided; its saved standing is not an input.
+    const saved = legacy.releases[0].findings.find((f) => f.rule === 'limit-60')!
+    if ('exception' in saved && saved.exception) saved.exception.standing = 'decided'
+    const restored = JSON.parse(JSON.stringify(legacy)) as typeof legacy
+    expect(READABLE_ENGINE_VERSIONS).toEqual(expect.arrayContaining(['1.0.0', restored.engineVersion, ENGINE_VERSION]))
+    // The workbench import reads included packs and facts, then reassesses rather than adopting saved findings.
+    const packs = restored.releases.map((r) => parsePack(r.pack))
+    const facts = packs.map((p, i) => parseFacts(restored.releases[i].facts, p))
+    const replay = assess(restored.assessmentDate, packs, facts)
+    expect(replay.engineVersion).toBe('1.1.1')
+    expect(replay.releases[0].findings.find((f) => f.rule === 'limit-60')).toMatchObject({
+      status: 'review_required',
+      exception: { standing: 'pending', claim },
+    })
+    expect(standing(saved)).toBe('decided')
   })
 
   it('refuse a claim of an exception the rule does not list', () => {

@@ -1,0 +1,210 @@
+/**
+ * What a current-law check reads and what it confirms (`scripts/legal-rules/check-current-law.ts`,
+ * record `packages/legal-rules/catalogue/current-checks.json`, applied by `releaseWindow`).
+ *
+ * A current release rests on the statutes and regulations it cites, section by section, and on the
+ * orders it cites, whole. A check confirms a release on its day only when every one of those still
+ * prints what the release was read from: each cited section's text equal to the stored text, no
+ * change to a cited section listed in the point-in-time record since the release's window ended,
+ * and each order's signed PDF the same file as at its last check. Anything not read, changed or
+ * not catalogued leaves the release unconfirmed, with the reason. Policy and letters are context,
+ * never what a release rests on, so they are listed and never checked. DOM-free and network-free.
+ */
+import type { Pack } from '../../../packages/legal-rules/src/contract'
+import {
+  windowOf,
+  type CheckedSource,
+  type CurrentCheck,
+  type CurrentChecks,
+} from '../../../packages/legal-rules/src/currentChecks'
+import { parseProvision } from './provisions'
+import { exceptionKey, quotesFor, type RuleQuotesFile } from './ruleQuotes'
+
+export interface CatalogueEntry {
+  id: string
+  url: string
+  kind: string
+  civix?: unknown
+}
+
+/** What the reading helper (`current_law_source.py`) reports for one source. */
+export type SourceReading =
+  | {
+      printedCurrentTo: string | null
+      xmlSha256: string
+      pointInTimeSha256: string
+      sections: Record<string, { live: string | null; stored: string | null }>
+      pointInTimeChanges: Record<string, string[]>
+    }
+  | {
+      url: string
+      pdfSha256: string
+      bytes: number
+      textLayer: boolean
+      quotes: number
+      quotesFound: number
+      missing: string[]
+    }
+  | { error: string }
+
+/** Every section of the source: a source cited only as a whole, or by provisions the parser cannot read. */
+export const WHOLE_SOURCE = '*'
+
+/**
+ * The current release of each instrument `entries` lists (the profile's lines, each current release
+ * first, then its dated releases). Only these are checked: a dated release reads a past text.
+ */
+export function currentReleases(packs: readonly Pack[], entries: readonly string[]): Pack[] {
+  const firsts = new Map<string, string>()
+  for (const key of entries) {
+    const instrument = key.slice(0, key.lastIndexOf('@'))
+    if (!firsts.has(instrument)) firsts.set(instrument, key)
+  }
+  return [...firsts.values()].map((key) => {
+    const pack = packs.find((p) => `${p.id}@${p.version}` === key)
+    if (!pack) throw Error(`The profile lists ${key}, which is not in the library.`)
+    if (pack.historical) throw Error(`The profile lists dated release ${key} as an instrument's current release.`)
+    return pack
+  })
+}
+
+/** What a release rests on, by catalogue id: statutes and regulations with the sections cited, orders, context. */
+export function releaseSources(pack: Pack, catalogue: readonly CatalogueEntry[], quotes: RuleQuotesFile) {
+  const byUrl = new Map(catalogue.map((c) => [c.url, c]))
+  const byId = new Map(catalogue.map((c) => [c.id, c]))
+  const statutes = new Map<string, Set<string>>()
+  const orders = new Set<string>()
+  const context = new Set<string>()
+  const uncatalogued: string[] = []
+  const local = new Map<string, CatalogueEntry>()
+  for (const s of pack.sources) {
+    const entry = byUrl.get(s.url)
+    if (!entry) {
+      uncatalogued.push(s.url)
+      continue
+    }
+    local.set(s.id, entry)
+    if (entry.civix) statutes.set(entry.id, statutes.get(entry.id) ?? new Set())
+    else if (entry.kind === 'guidance') context.add(entry.id)
+    else orders.add(entry.id)
+  }
+  const cite = (sourceId: string | undefined, provision: string) => {
+    if (!sourceId || !byId.get(sourceId)?.civix) return
+    for (const ref of parseProvision(provision, sourceId)) {
+      if (ref.kind !== 'section') continue
+      const id = ref.source ?? sourceId
+      if (!byId.get(id)?.civix) continue
+      const set = statutes.get(id) ?? new Set<string>()
+      set.add(ref.section)
+      statutes.set(id, set)
+    }
+  }
+  for (const r of pack.rules) {
+    cite(local.get(r.source)?.id, r.provision)
+    for (const x of r.exceptions ?? []) cite(local.get(x.source)?.id, x.provision)
+    for (const key of [r.id, ...(r.exceptions ?? []).map((x) => exceptionKey(r.id, x.id))])
+      for (const q of quotesFor(quotes, pack.id, key, pack.version)) cite(q.source, q.provision)
+  }
+  for (const [id, set] of statutes) if (!set.size) statutes.set(id, new Set([WHOLE_SOURCE]))
+  return { statutes, orders, context, uncatalogued }
+}
+
+const isError = (r: SourceReading | undefined): r is { error: string } | undefined => !r || 'error' in r
+const sorted = (s: Iterable<string>) => [...s].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+
+/** The order's file as recorded at its most recent earlier check, if any. */
+function lastOrderFile(id: string, previous: CurrentChecks) {
+  for (let i = previous.checks.length - 1; i >= 0; i--) {
+    const s = previous.checks[i].sources[id]
+    if (s && 'pdfSha256' in s) return { on: previous.checks[i].on, sha: s.pdfSha256 }
+  }
+  return null
+}
+
+/**
+ * The check of `on`: what each source printed and, for each current release whose window ends before
+ * `on`, whether every source it rests on is unchanged. A release confirmed here covers `on`.
+ */
+export function decideCheck(input: {
+  on: string
+  releases: readonly Pack[]
+  catalogue: readonly CatalogueEntry[]
+  quotes: RuleQuotesFile
+  readings: Record<string, SourceReading>
+  previous: CurrentChecks
+}): CurrentCheck {
+  const { on, catalogue, quotes, readings, previous } = input
+  const sources: Record<string, CheckedSource> = {}
+  const context = new Set<string>()
+  const results: CurrentCheck['releases'] = {}
+  const sectionsKept = new Map<string, Set<string>>()
+  /** Every source a checked release rests on, read or not: each is recorded. */
+  const asked = new Set<string>()
+  for (const pack of input.releases) {
+    const since = windowOf(pack, previous).through
+    if (since >= on) continue
+    const why: string[] = []
+    const rests = releaseSources(pack, catalogue, quotes)
+    for (const url of rests.uncatalogued) why.push(`A source is not in the catalogue: ${url}`)
+    rests.context.forEach((id) => context.add(id))
+    for (const [id, cited] of rests.statutes) {
+      asked.add(id)
+      const r = readings[id]
+      if (isError(r) || !('sections' in r)) {
+        why.push(`${id} was not read${r && 'error' in r ? `: ${r.error}` : ''}.`)
+        continue
+      }
+      const sections = cited.has(WHOLE_SOURCE) ? Object.keys(r.sections) : [...cited]
+      const kept = sectionsKept.get(id) ?? new Set<string>()
+      for (const n of sections) {
+        const s = r.sections[n]
+        if (!s?.live) why.push(`${id} s. ${n} is not in the current text.`)
+        else if (s.live !== s.stored) why.push(`${id} s. ${n} no longer prints the stored text.`)
+        else kept.add(n)
+      }
+      sectionsKept.set(id, kept)
+      for (const [day, named] of Object.entries(r.pointInTimeChanges))
+        if (day > since && day <= on) {
+          const hit = named.includes('*') ? ['a section it does not name'] : named.filter((n) => sections.includes(n))
+          if (hit.length)
+            why.push(
+              `${id}: the point-in-time record lists a change on ${day} to ${hit.map((n) => (n.startsWith('a ') ? n : `s. ${n}`)).join(', ')}.`,
+            )
+        }
+    }
+    for (const id of rests.orders) {
+      asked.add(id)
+      const r = readings[id]
+      if (isError(r) || !('pdfSha256' in r)) {
+        why.push(`${id} was not read${r && 'error' in r ? `: ${r.error}` : ''}.`)
+        continue
+      }
+      const last = lastOrderFile(id, previous)
+      if (last && last.sha !== r.pdfSha256)
+        why.push(`${id}: the signed PDF is not the file read at the check of ${last.on}.`)
+      else if (!last && r.textLayer && r.quotesFound * 2 <= r.quotes)
+        why.push(`${id}: the PDF's text prints ${r.quotesFound} of its transcription's ${r.quotes} quotes.`)
+    }
+    results[`${pack.id}@${pack.version}`] = why.length ? { confirmed: false, why } : { confirmed: true }
+  }
+  for (const id of sorted(new Set([...sectionsKept.keys(), ...asked]))) {
+    const r = readings[id]
+    if (isError(r)) sources[id] = { notRead: r?.error ?? 'Not read' }
+    else if ('sections' in r)
+      sources[id] = {
+        printedCurrentTo: r.printedCurrentTo,
+        xmlSha256: r.xmlSha256,
+        pointInTimeSha256: r.pointInTimeSha256,
+        sections: Object.fromEntries(sorted(sectionsKept.get(id) ?? []).map((n) => [n, r.sections[n].live!])),
+      }
+    else
+      sources[id] = {
+        pdfSha256: r.pdfSha256,
+        bytes: r.bytes,
+        textLayer: r.textLayer,
+        quotes: r.quotes,
+        quotesFound: r.quotesFound,
+      }
+  }
+  return { on, sources, context: sorted(context), releases: results }
+}

@@ -1,0 +1,97 @@
+{
+  "base": "bc-mackenzie-biodiversity.json",
+  "historical": true,
+  "releases": [
+    {
+      "version": "1.2.20101007",
+      "file": "bc-mackenzie-biodiversity-v1.2.20101007.json",
+      "coverage": {
+        "from": "2010-10-07",
+        "through": "2026-11-16"
+      },
+      "texts": {},
+      "description": "Dated release: the signed 2008 order with the 2010 replacement map and Table 2, from the amendment’s effective date of 7 October 2010 (Gazette notice). The 23 September signature does not bring it into force. The original 2008 table is not assessed by this release."
+    },
+    {
+      "version": "1.2.20080501",
+      "file": "bc-mackenzie-biodiversity-v1.2.20080501.json",
+      "coverage": {
+        "from": "2008-05-01",
+        "through": "2010-10-06"
+      },
+      "texts": {},
+      "description": "For this release, use the original Map #1 and Table 2 from the signed 2008 order. The 2010 amendment is not in force. Enter separately sourced historical evidence; the 2010 calculator and mapped offers are not used. The order was published in the Gazette on 1 May 2008.",
+      "facts": {
+        "applies": {
+          "id": "applies",
+          "label": "Does the original 2008 order apply to the block or part of it? Verify the original Map #1 and Crown ground, excluded tenures under 1.2, and whether it is a Category A cutblock protected by 4.2. Answer for the part on the order’s ground.",
+          "type": "boolean"
+        },
+        "old-margin": {
+          "id": "old-margin",
+          "label": "Old forest after the harvest minus the original 2008 Table 2 target for the verified unit and group (2008 Map #1)",
+          "type": "number",
+          "unit": "percentage points"
+        },
+        "interior-margin": {
+          "id": "interior-margin",
+          "label": "Old interior forest after the harvest minus the Table 3 target using the original 2008 Table 2 requirement",
+          "type": "number",
+          "unit": "percentage points"
+        },
+        "younger-share": {
+          "id": "younger-share",
+          "label": "Share of the live old forest target under original 2008 Table 2 that is met by stands younger than old",
+          "type": "number",
+          "unit": "%",
+          "min": 0,
+          "max": 100
+        },
+        "conservation-benefit": {
+          "id": "conservation-benefit",
+          "label": "Has equal or better conservation benefit been demonstrated for the younger stands counted against the original 2008 Table 2 target?",
+          "type": "boolean"
+        },
+        "wildlands": {
+          "id": "wildlands",
+          "label": "Using the original 2008 Map #1 and Guidance 6, is the block in a Wildlands landscape unit (Bluff Creek, Braid, Frog, McCusker, North or South Firesteel, Upper Akie River, Upper Gataga, Upper Pelly, Wicked River)?",
+          "type": "boolean"
+        }
+      },
+      "rules": {
+        "old-shortfall": {
+          "id": "old-shortfall",
+          "title": "Old forest below the Table 2 target",
+          "source": "order",
+          "provision": "Objective 2",
+          "scope": [
+            [
+              {
+                "fact": "applies",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "old-margin",
+                "op": "lt",
+                "value": 0
+              }
+            ]
+          ],
+          "finding": "After this harvest the unit and group are below the old forest target in the original 2008 Table 2. Use the original Map #1, not the 2010 replacement.",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Check the original order’s Map #1 and Table 2, the dated land base and retention evidence, and recruitment under Objective 2(c)."
+            }
+          ]
+        }
+      },
+      "replaceDescription": true
+    }
+  ]
+}

@@ -86,3 +86,114 @@ Nothing here says a block complied.
 1. Read the whole-version PDFs where no consolidation holds the version (the FPPR from 25 June 2018, the Forest Act from 28 July 2015), keeping the extracted text with the PDF's address and checksum and saying it came from the PDF. That covers cases 2 and 18 on those dates, case 20's issue date, and, once the 2018 PDF shows which table s. 52 printed, part of the FPPR's 2018 gap.
 2. Dated releases for the four packs left alone, once the other branch is merged.
 3. Store the Water Act (in force until 29 February 2016) before covering crossings before then; until it is stored the water crossing pack starts on 7 September 2016.
+
+## Follow-up implementation
+
+The four held-aside packs now have dated specifications and releases; Local Government
+and First Nations parcels are also handled. Source windows, the COFA cutoff, remaining
+coverage gaps and new regression evidence are documented in
+[the follow-up](dated-forestry-followup-2026-11-28.md). The table above records the original
+run and has not been rewritten to imply a new result. The original 22-case run has
+since been repeated with its externally held facts and dates through the checked replay
+command, without committing case evidence; [its counts are in the follow-up](dated-forestry-followup-2026-11-28.md#the-original-22-cases-rerun).
+
+### June–December 2018 regulation follow-up
+
+The [whole King's Printer FPPR PDF](https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/14_2004_pit_2018_06_25)
+(104 pages, SHA-256 `da3077a714e0eafc2e6d79fabf1084cef45416a4493cb9b7836693a1711e0132`)
+prints **June 25–December 9, 2018**, inclusive. Its §1 supplies the agreement-holder
+and fish-stream definitions. Its §52(1) table (printed page 60, PDF page 68)
+shows at least 20% for the higher category and at least 10% for the lower one,
+so the new practice release does not raise the basal-retention finding at
+exactly those percentages. This does not date the operator change before June 25.
+
+New practice, land-status and FPPR crossing releases select that whole-source
+window. The land-status release also passes the citing-section checks for the
+companion Acts and regulations; it does not simply reuse the regulation date
+as proof of the Acts. Date selection and the threshold are tested with invented
+inputs. The old replay counts above are unchanged.
+
+A [December 10, 2018–February 4, 2021 whole PDF](https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/14_2004_pit_2018_12_10)
+(105 pages, SHA-256 `faa416cda20528fa22a468dfb15ecfa75301320b8b325112e12bdc3b1b76a6b9`)
+also prints those same §52(1) thresholds. It shares the whole-window dates of an
+installed XML source, so the importer saves it under a distinct `-pit-pdf`
+key; it never replaces installed XML. Date and quote validation explicitly
+use the edition linked by each release. The December practice release ends
+December 30 before the existing release resumes. The December land-status
+release runs through March 31, 2019, after also verifying its companion
+sources. The December 10 FPPR crossing release already existed and is unchanged.
+
+January 1–June 24, 2018 still needs a reliable whole FPPR edition before the
+operator change can be dated. Guessed date-suffixed publisher URLs for 2017-12-31
+and 2018-01-01 returned 404; that is not proof that a print edition does not
+exist. The July 2015 Forest Act and pre-September 2016 water Act gaps remain
+separate. Their probed whole-PDF routes also returned 404.
+
+To locate the missing whole Acts for the April–July 2024 permit gap, the
+[King's Printer](https://www.bclaws.gov.bc.ca/contact-us.html) can be asked for
+publisher-issued copies of FRPA, S.B.C. 2002, c. 69 and Forest Act, R.S.B.C.
+1996, c. 157 **as in force on June 15, 2024**, with version identifiers and reuse
+terms. Confirm each cited section across April 1–July 14 rather than treating a
+single edition date as proof of the whole window. [Prince George Courthouse Library](https://www.courthouselibrary.ca/about-us/locations-contact-information/prince-george)
+also offers on-site access to [Quickscribe](https://www.courthouselibrary.ca/how-we-can-help/legislation-case-law/subscription-databases/quickscribe)
+as a comparison and locator. No enquiry was sent.
+
+### Replay follow-up: validate the cohort and reselect the old defaults
+
+Use the original exported case evidence, not the numbered findings table. If the producing
+workstream kept planner exports instead of a replay envelope, adapt them outside Git: retain
+the original review dates, selected releases, fact sets and exception claims separately for the
+record and reviewer passes, keeping the crossing order consistent. A findings-only report
+cannot recover those inputs. Then run:
+
+```sh
+node --import tsx scripts/legal-rules/backtest-dates.ts /private/cases.json /private/results.json --original-profile --expect-original-counts
+```
+
+The strict count check requires 22 cases, 43 block-dates and 46 crossing-dates **in each
+pass**, with both passes and matching crossing counts per case. Counts and ordinal positions
+cannot prove case or crossing identity; establish that from the original evidence before
+calling the replay exact. The output reports the selected release, baseline release and
+source-window coverage per row. Reviews selecting two releases of one instrument are rejected.
+
+The original profile retained permit 1.3.0, Omineca old-growth 1.2.0, Mackenzie biodiversity
+1.1.0 and block-crossings 1.0.0. All four are still installed for the original baseline,
+but the current profile no longer selects them. Without the explicit original-profile flag
+the planner's normal replay behavior leaves those selections alone, which could silently
+leave the old gaps in a replay with the right case totals. With the flag, **only those four
+former block defaults** get reselected from the current profile for the requested date.
+The original baseline still evaluates on its original release, unchanged facts and claims
+use the normal transfer rules, and unsupported dates stay unassessed.
+
+The automated verification uses invented cases for the full matrix shape, deliberate
+crossing-count mismatches, and all four former release keys. It also checks the first and
+last day and the neighboring days of every configured release window, including the
+current permit/FOP date rollover. This is not a replay of the original harvested blocks.
+
+A separate live source-date smoke test used five distinct public openings from
+[DataBC RESULTS – Openings](https://catalogue.data.gov.bc.ca/dataset/results-openings-svw).
+The WFS request filtered public opening geometry to a Prince George area box
+(`-123.15,53.8,-122.55,54.15`), required a disturbance end date, and sampled up to three
+features in each selected 2018 or 2024 window. The query was a bounded spot check, not a
+census or a reproducible ordering of every feature. The five rows had three distinct
+recorded disturbance start dates:
+
+| Recorded start | Openings | Replay date-coverage check |
+| --- | ---: | --- |
+| February 10, 2018 | 2 | FPPR practice unassessed; land status and permit packs had date coverage. |
+| October 1, 2018 | 2 | June 2018 FPPR and land-status releases selected; permit pack had date coverage. |
+| June 10, 2024 | 1 | Permit, FPPR practice and land-status packs all reported an uncovered date. Their other source requirements must be checked separately. |
+
+The harness used those dates only, not disturbance dates as proof of actual harvest,
+tenure, exceptions, crossings or compliance. It passed no facts; covered rules therefore
+still reported missing evidence. The original-cohort guard rejected the smaller sample.
+No opening identifiers, geometries, reviewer inputs or raw records are committed.
+
+### Public cases: cutblock-size exceptions are evidence checks, not clearance
+
+- **Dry Creek.** The [Forest Practices Board report FPB/IRC/203, printed pp. 9–10](https://www.bcfpb.ca/wp-content/uploads/2016/12/IRC203-Dry-Creek.pdf#page=11) supports the stand-level design but found the landscape spatial and temporal pattern inadequately considered. The Board could not determine whether the intended landscape result was achieved. The report's 454 ha cutblock figure and its 61 ha of mapped reserves are not verified net area to be reforested (NAR).
+- A [public RESULTS opening](https://catalogue.data.gov.bc.ca/dataset/results-openings-svw) matched Dry Creek by block, TFL and district (04Q-09, TFL 8, Selkirk). Its disturbance start is June 24, 2013 and end September 17, 2014. The full day on the end record is consistent with the Board's month, not a replacement for the start. The corresponding [RESULTS standards units](https://openmaps.gov.bc.ca/geo/pub/wfs) return mapped net-area fields of 335.1 and 27.8 ha (362.9 ha combined). That is a public candidate, not verification of the operative site plan or statutory NAR. DataBC's opening gross area is 445.4 ha and must not be used in the statutory threshold either.
+- The planner's first stored FPPR practice window opens June 30, 2014. The actual recorded start is unassessed. A **sensitivity-only** run on the reported end date with 362.9 ha entered as the candidate NAR raises the 40 ha finding. This does not establish the rules at the actual start, which authority set the operative dates, or whether the block satisfied an exception.
+- **Lhtako Dene.** The [Board's closure letter, printed p. 3](https://www.bcfpb.ca/wp-content/uploads/2017/07/IRC207-Lhtako-Dene-Closing-Letter.pdf#page=3) describes a separate path through an approved landscape-biodiversity strategy and confirms the required connectivity assessments were completed. The test demonstrates pending versus recorded approval using invented dates and NAR. The letter alone does not give the exact FSP approval date or operative NAR and is not a whole-block replay.
+
+The existing combined FPPR exception is conditionless in the installed releases, so the planner no longer lets a salvage or catastrophic signal create or switch to that claim. A reviewer can attach the signal as evidence after explicitly selecting the claim. The planner and printable summary distinguish that manual claim from a checked condition. No saved pack or engine standing changes. For a future pack revision, separate [FPPR §64(2)(a)(i) and (ii)](https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/14_2004#section64), require the shared §64(2)(b) evidence, and keep the approved FSP route separate. Do not carry the old combined assertion automatically into either new route. These two public cases are separate from the original 22-case rerun documented above.

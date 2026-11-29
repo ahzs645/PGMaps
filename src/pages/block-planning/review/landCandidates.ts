@@ -10,6 +10,7 @@
  *
  * DOM- and network-free.
  */
+import { GROUND_CATALOGUE } from '@/lib/legal/groundInstruments'
 import {
   SLIVER_HA,
   type GroundContextRead,
@@ -63,16 +64,29 @@ export interface LandCandidates {
   notes: string[]
 }
 
-/** The ground catalogue's parcels whose owner type ParcelMap BC does not settle. */
+/** Parcels whose legal land status the ParcelMap BC owner type does not settle. */
 export const UNSETTLED_PARCELS = 'parcel-owner-unsettled'
 /** The ground catalogue's parcels ParcelMap BC types Federal. */
 export const FEDERAL_PARCELS = 'federal-land'
 
-/** Said when a Crown agency's parcel is among the private parcels, since it reads as Crown land elsewhere. */
-const agencyNote = (r: { features: { name: string }[] }) =>
-  r.features.some((f) => f.name.startsWith('Crown Agency'))
-    ? '. A Crown agency’s parcel is among them: the Forest Act’s Crown land does not include land an agent of the government owns, so it is private land here'
-    : ''
+/** The catalogue names a parcel only by owner type and parcel class, never by its owner. */
+const hasOwnerType = (f: { name: string }, type: string) => f.name === type || f.name.startsWith(`${type} · `)
+/** Explain public bodies whose land is private land under the Forest Act. */
+const privateOwnerNote = (r: { features: { name: string }[] }) =>
+  [
+    ...(r.features.some((f) => hasOwnerType(f, 'Crown Agency'))
+      ? [
+          'A Crown agency’s parcel is among them: the Forest Act’s Crown land does not include land an agent of the government owns, so it is private land here',
+        ]
+      : []),
+    ...(r.features.some((f) => hasOwnerType(f, 'Local Government'))
+      ? [
+          'ParcelMap BC owner type: Local Government. This is private land under the Forest Act because it is not land owned by the government of British Columbia',
+        ]
+      : []),
+  ]
+    .map((note) => `. ${note}`)
+    .join('')
 
 const pct = (share: number) => `${share >= 10 ? share.toFixed(0) : share.toFixed(1)}%`
 const shareOf = (read: { coveredHa: number }, footprintHa: number) =>
@@ -105,8 +119,9 @@ export function landCandidates(read: GroundRead | undefined): LandCandidates | n
 
   // What land: private parcels, federal land (parcels ParcelMap BC types Federal, Indian reserves
   // and national parks) and treaty land, each a share of the footprint. A parcel ParcelMap BC types
-  // Crown Agency is in `private-land` (the Forest Act's Crown land leaves out land an agent of the
-  // government owns); one with no settled owner type is apart and offers no land.
+  // Crown Agency or Local Government is in `private-land` under the Forest Act's definition.
+  // First Nations ownership alone does not settle legal land status and is held with the
+  // Unclassified and Mixed Ownership parcels; reserve and treaty coverage still takes precedence.
   const parcels = instrument('private-land')
   const unsettled = instrument(UNSETTLED_PARCELS)
   const federal = instrument(FEDERAL_PARCELS)
@@ -115,9 +130,12 @@ export function landCandidates(read: GroundRead | undefined): LandCandidates | n
   const treaty = context('treaty-lands')
   const before = (what: string) => ` (this read was made before ${what} were read; read the ground again)`
   const unread = [
+    read.catalogue !== GROUND_CATALOGUE.version
+      ? 'the current parcel owner types (this read used an earlier ground catalogue; read the ground again for Local Government and First Nations parcels)'
+      : null,
     !parcels || parcels.status === 'failed' ? 'private parcels' : null,
     !unsettled || unsettled.status === 'failed'
-      ? `parcels with no settled owner type${unsettled ? '' : before('they')}`
+      ? `parcels with unresolved legal land status${unsettled ? '' : before('they')}`
       : null,
     !federal || federal.status === 'failed'
       ? `federal parcels${federal || !read.context ? '' : before('federal parcels')}`
@@ -154,7 +172,7 @@ export function landCandidates(read: GroundRead | undefined): LandCandidates | n
     const partFederal = federalKinds.filter((k) => k.share > 0)
     const slivers = [
       [parcels!, 'Private parcels'],
-      [unsettled!, 'A parcel with no settled owner type'],
+      [unsettled!, 'A parcel with unresolved legal land status'],
       [federal!, 'A federal parcel'],
       [reserves!, 'Indian reserve land'],
       [parks!, 'A national park'],
@@ -166,8 +184,15 @@ export function landCandidates(read: GroundRead | undefined): LandCandidates | n
           `${what} touches the block by only ${sliverM2(r)} m², read as the two boundaries meeting rather than land of that kind in the block; check the survey plan.`,
         )
     const truncated = [parcels!, unsettled!, federal!, reserves!, parks!, treaty!].some((r) => r.status === 'truncated')
-    if (truncated) notes.push('A layer holds more records here than were kept, so its share may be low.')
-    if (wholeFederal) offers.push({ fact: 'land', value: LAND.federal, basis: wholeFederal.basis })
+    if (truncated)
+      notes.push(
+        'A land-status layer holds more records here than were kept. No land is offered until those records are read in full.',
+      )
+    else if (partFederal.length && treatyShare > 0)
+      notes.push(
+        `Federal and treaty land are both mapped on the block (${partFederal.map((k) => `${k.what} ${pct(k.share)}`).join('; ')}; treaty land covers ${pct(treatyShare)}). These records do not settle one land status for the whole block; check the treaty, reserve and title records or review each part separately. No land is offered.`,
+      )
+    else if (wholeFederal) offers.push({ fact: 'land', value: LAND.federal, basis: wholeFederal.basis })
     else if (treatyShare >= WHOLE_SHARE_PERCENT)
       offers.push({ fact: 'land', value: LAND.treaty, basis: `Treaty land ${named(treaty!)} covers the block` })
     else if (partFederal.length || treatyShare > 0)
@@ -179,21 +204,24 @@ export function landCandidates(read: GroundRead | undefined): LandCandidates | n
           '; ',
         )} of the block: these packs do not assess it, so review the rest as its own block or answer for the part assessed.`,
       )
-    else if (unsettledShare > 0)
+    else if (unsettledShare > 0) {
+      const firstNations = unsettled!.features.filter((f) => hasOwnerType(f, 'First Nations'))
       notes.push(
-        `ParcelMap BC gives ${named(unsettled!)} no single owner type (Unclassified or Mixed Ownership), and it covers ${pct(unsettledShare)} of the block: its title decides whether that is Crown or private land, so no land is offered.`,
+        firstNations.length
+          ? `ParcelMap BC records ${named({ features: firstNations })} as First Nations ownership. That owner type alone does not distinguish treaty settlement land, an Indian reserve or fee-simple land owned by a First Nation. Neither reserve nor treaty land is mapped on the block; the title decides whether this is private land. Parcels with unresolved legal land status cover ${pct(unsettledShare)} of the block${firstNations.length < unsettled!.features.length ? ', including Unclassified or Mixed Ownership parcels' : ''}; no land is offered.`
+          : `ParcelMap BC gives ${named(unsettled!)} no single owner type (Unclassified or Mixed Ownership), and it covers ${pct(unsettledShare)} of the block: its title decides whether that is Crown or private land, so no land is offered.`,
       )
-    else if (privateShare >= WHOLE_SHARE_PERCENT)
+    } else if (privateShare >= WHOLE_SHARE_PERCENT)
       offers.push({
         fact: 'land',
         value: LAND.private,
-        basis: `Private parcels cover the block (ParcelMap BC: ${named(parcels!)})${agencyNote(parcels!)}`,
+        basis: `Private parcels cover the block (ParcelMap BC: ${named(parcels!)})${privateOwnerNote(parcels!)}`,
       })
     else if (privateShare > 0)
       offers.push({
         fact: 'land',
         value: LAND.both,
-        basis: `Private parcels cover ${pct(privateShare)} of the block (ParcelMap BC: ${named(parcels!)}); the rest holds no private parcel${agencyNote(parcels!)}`,
+        basis: `Private parcels cover ${pct(privateShare)} of the block (ParcelMap BC: ${named(parcels!)}); the rest holds no private parcel${privateOwnerNote(parcels!)}`,
       })
     else
       offers.push({
