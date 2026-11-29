@@ -1,6 +1,6 @@
 {
   "format": "pgmaps-ground-instruments/v1",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "readOn": "2026-11-27",
   "sourceLabels": {
     "bc.land-act": "Land Act",
@@ -1650,7 +1650,7 @@
           "date": "PLAN_START_DATE",
           "of": "FSP_AMENDMENT_NUMBER"
         },
-        "note": "Every amendment of a plan is kept, each with its own records of the plan's development units, so a plan is read as the latest amendment in effect on or before the date (by its start date) mapped it. Only the units on the block are read, so an amendment that took the block out of every unit is not seen. Whether the plan was in its term then is the reviewer's answer (the FSP's standing): the layer's plan end dates do not settle it. A plan submitted today is not read for an earlier date."
+        "note": "Every amendment of a plan is kept, each with its own records of the plan's development units, so a plan is read as the latest amendment in effect on or before the date (by its start date) mapped it. Each plan on the block is then read whole, attributes only, and an amendment in effect by the date that maps no unit on the block is named: it may have taken the block out, but the layer holds some amendments only in part, so the units stay and the plan decides. Whether the plan was in its term then is the reviewer's answer (the FSP's standing): the layer's plan end dates do not settle it. A plan submitted today is not read for an earlier date."
       }
     },
     {

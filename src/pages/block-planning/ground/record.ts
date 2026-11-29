@@ -14,6 +14,7 @@ import { bool, int, list, object, oneOf, optional, text, type JsonObject } from 
 import { entryOf, shapeOf, type Block, type Plan } from '../plan'
 import { shapeSignature } from '../records'
 import type { LayerDating } from '@/lib/legal/groundAsOf'
+import { groundLayer } from '@/lib/legal/groundInstruments'
 
 export const READ_STATUSES = ['read', 'failed', 'truncated'] as const
 export type ReadStatus = (typeof READ_STATUSES)[number]
@@ -233,6 +234,12 @@ export interface GroundLayerAsOf {
   /** Absent in a read made before it was counted. */
   amendedSince?: number
   undated: number
+  /**
+   * Plans kept on the block whose amendment in effect by the date maps no unit on it, each with that
+   * amendment. Absent where the plans were not read whole: a read made before they were, or one whose
+   * plan read failed.
+   */
+  unmapped?: string[]
 }
 
 export interface GroundReadAsOf {
@@ -284,6 +291,12 @@ export function asOfLines(read: Pick<GroundRead, 'asOf'>, title: (layer: string)
         l.ended ? `${l.ended} ended before it` : '',
         l.superseded ? `${l.superseded} replaced by a later amendment by then` : '',
         l.amendedSince ? `${l.amendedSince} from amendments made after it` : '',
+        l.unmapped?.length
+          ? `kept, though an amendment in effect by then maps no unit here and may have taken the block out (the layer holds some amendments only in part, so the plan decides): ${l.unmapped.join('; ')}`
+          : '',
+        l.unmapped === undefined && groundLayer(l.layer)?.asOf?.latest
+          ? 'later amendments of the plans not checked, so one in effect by then that maps no unit here is not shown'
+          : '',
         l.undated
           ? `${l.undated} kept whose dates do not say whether ${l.undated === 1 ? 'it' : 'they'} held then`
           : '',
@@ -577,6 +590,13 @@ function readAsOf(value: unknown, at: string): GroundReadAsOf {
           ? { amendedSince: count(l.amendedSince, `${at} layer ${i + 1} amendedSince`) }
           : {}),
         undated: count(l.undated, `${at} layer ${i + 1} undated`),
+        ...(l.unmapped !== undefined
+          ? {
+              unmapped: list(l.unmapped, `${at} layer ${i + 1} unmapped`, 200).map((v, j) =>
+                text(v, `${at} layer ${i + 1} unmapped ${j + 1}`, 200),
+              ),
+            }
+          : {}),
       }
     }),
   }
