@@ -20,13 +20,21 @@
  *
  * DOM- and network-free: `fetch` and the overlays (`groundOverlay`, `oldForest.ts`) are passed in.
  */
-import { datedInstruments, layerDating, rowsAsOf, type LayerAsOfTally } from '@/lib/legal/groundAsOf'
+import {
+  datedInstruments,
+  emptyAsOfTally,
+  plansUnmappedAsOf,
+  layerDating,
+  rowsAsOf,
+  type LayerAsOfTally,
+} from '@/lib/legal/groundAsOf'
 import { GROUND_CATALOGUE, type GroundCatalogue, type GroundLayer } from '@/lib/legal/groundInstruments'
 import {
   isLine,
   isPoint,
   layerInstruments,
   readGroundLayer,
+  readPlanRecords,
   shareRows,
   valueText,
   type GroundLayerAnswer,
@@ -301,7 +309,11 @@ export async function inLanes<T, R>(items: readonly T[], limit: number, run: (it
   return out
 }
 
-type LayerOutcome = { answer: LayerAnswer<Shape | Lines | Points> } | { message: string }
+type LayerOutcome = { answer: LayerAnswer<Shape | Lines | Points>; note?: string } | { message: string }
+
+/** What a dated read says beside a plan's units when an amendment in effect by then maps none on the block. */
+export const unmappedNote = (plans: readonly string[], date: string) =>
+  `In effect by ${date} but mapping no unit on the block: ${plans.join('; ')}. It may have taken the block out of the plan; the layer holds some amendments only in part, so the plan decides.`
 
 /**
  * Reads every layer against one footprint, `concurrency` at a time, then measures them in the
@@ -378,7 +390,20 @@ export async function readGroundInstruments({
       if (!asOf) return { answer: read }
       const { rows, tally } = rowsAsOf(layer, read.rows, asOf, (r) => describeFeature(layer, r.properties).id)
       tallies.set(layer.id, tally)
-      return { answer: { ...read, rows } }
+      // A plan is held by the latest amendment mapping a unit on the block; a later one in effect by
+      // the date that maps none may have taken the block out. Read the plans whole to name it.
+      let note: string | undefined
+      if (layer.asOf?.latest && rows.length)
+        try {
+          const plans = await readPlanRecords({ layer, instruments, held: rows, fetch, signal })
+          tally.unmapped = plansUnmappedAsOf(layer, rows, plans, asOf)
+          if (tally.unmapped.length) note = unmappedNote(tally.unmapped, asOf)
+        } catch (e) {
+          if (aborted(signal, e)) throw e
+          note = `The plans' later amendments were not checked: ${e instanceof Error && e.message ? e.message.slice(0, 500) : 'the read failed.'}`
+        }
+      else if (layer.asOf?.latest) tally.unmapped = []
+      return { answer: { ...read, rows }, note }
     } catch (e) {
       if (aborted(signal, e)) throw e
       return { message: e instanceof Error && e.message ? e.message.slice(0, 2000) : 'The read failed.' }
@@ -414,10 +439,15 @@ export async function readGroundInstruments({
     const { answer } = outcome
     // Each record goes to the first instrument whose conditions it meets, as the catalogue orders them.
     const shares = shareRows(instruments, answer.rows)
-    const incomplete =
+    const truncated =
       answer.status === 'truncated'
-        ? { message: `DataBC holds more than ${MAX_GROUND_FEATURES} records here; only the first are listed.` }
-        : {}
+        ? `DataBC holds more than ${MAX_GROUND_FEATURES} records here; only the first are listed.`
+        : ''
+    // A dated read's note on the plans goes with the instruments that hold their units.
+    const messageFor = (held: number) => {
+      const message = [truncated, held ? (outcome.note ?? '') : ''].filter(Boolean).join(' ')
+      return message ? { message } : {}
+    }
     for (const x of instruments) {
       if (layer.geometry !== 'area') {
         const { features, near } = measureNear(
@@ -427,7 +457,14 @@ export async function readGroundInstruments({
           overlay,
           readOn,
         )
-        reads.push({ instrument: x.id, status: answer.status, ...incomplete, features, coveredHa: 0, near })
+        reads.push({
+          instrument: x.id,
+          status: answer.status,
+          ...messageFor(features.length),
+          features,
+          coveredHa: 0,
+          near,
+        })
         continue
       }
       const { features, coveredHa, slivers } = measureInstrument(
@@ -441,7 +478,7 @@ export async function readGroundInstruments({
       reads.push({
         instrument: x.id,
         status: answer.status,
-        ...incomplete,
+        ...messageFor(features.length),
         features: features.map(({ geometry: _geometry, ...f }) => f),
         coveredHa,
         slivers,
@@ -482,7 +519,7 @@ export async function readGroundInstruments({
             layers: catalogue.layers.map((layer) => ({
               layer: layer.id,
               dating: layerDating(layer),
-              ...(tallies.get(layer.id) ?? { later: [], ended: 0, superseded: 0, amendedSince: 0, undated: 0 }),
+              ...(tallies.get(layer.id) ?? emptyAsOfTally()),
             })),
           },
         }

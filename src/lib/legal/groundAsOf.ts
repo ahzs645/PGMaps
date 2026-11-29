@@ -10,7 +10,10 @@
  * the block (an undated one counted), later ones are left off and listed by id (on a layer that keeps
  * only today's records, a record made or amended since may have had an earlier form that is not
  * held), and ended ones are left off and counted. A layer with no `asOf` is read as today's map, and
- * the read says so. Nothing here reads the network or the DOM.
+ * the read says so. A plan read by its latest amendment (`asOf.latest`) is checked against the plan's
+ * other records too (`plansUnmappedAsOf`): an amendment in effect by the date that maps no unit on the
+ * block is named, because it may have taken the block out of the plan. Nothing here reads the network
+ * or the DOM.
  */
 import type { Condition, GroundInstrument, GroundLayer, LayerAsOf } from './groundInstruments'
 
@@ -101,7 +104,41 @@ export interface LayerAsOfTally {
   amendedSince: number
   /** Records kept whose dates do not settle whether they held on the date. */
   undated: number
+  /**
+   * Plans kept on the block whose amendment in effect on the date, read across the whole plan
+   * (`plansUnmappedAsOf`), maps no unit on it, each with that amendment. Absent when the plans were not
+   * read whole (a layer without `asOf.latest` gives none).
+   */
+  unmapped?: string[]
 }
+
+export const emptyAsOfTally = (): LayerAsOfTally => ({
+  later: [],
+  ended: 0,
+  superseded: 0,
+  amendedSince: 0,
+  undated: 0,
+})
+
+type Props = Record<string, unknown>
+type Latest = NonNullable<LayerAsOf['latest']>
+
+/** A record's day in its plan (`latest.date`), '' when it has none. */
+const latestDay = (latest: Latest, p: Props) => dayOf(p[latest.date]) ?? ''
+
+/**
+ * Which of two records of one plan is the later amendment: by start day, then, on the same day, by
+ * the higher `of` number (two amendments of one plan can start on one day; the higher was decided later).
+ */
+function compareLatest(latest: Latest, a: Props, b: Props): number {
+  const [x, y] = [latestDay(latest, a), latestDay(latest, b)]
+  if (x !== y) return x < y ? -1 : 1
+  if (!latest.of) return 0
+  const [m, n] = [Number(text(a[latest.of])), Number(text(b[latest.of]))]
+  return Number.isFinite(m) && Number.isFinite(n) && m !== n ? m - n : 0
+}
+
+const groupOf = (latest: Latest, p: Props) => JSON.stringify(latest.by.map((f) => p[f] ?? null))
 
 /**
  * The records of one layer on `date`: held and undated ones kept, in their order, with the tally of
@@ -113,7 +150,7 @@ export function rowsAsOf<R extends { properties: Record<string, unknown> }>(
   date: string,
   id: (row: R) => string,
 ): { rows: R[]; tally: LayerAsOfTally } {
-  const tally: LayerAsOfTally = { later: [], ended: 0, superseded: 0, amendedSince: 0, undated: 0 }
+  const tally = emptyAsOfTally()
   const asOf = layer.asOf
   if (!asOf) return { rows: [...rows], tally }
   const kept: { row: R; state: AsOfState }[] = []
@@ -126,14 +163,15 @@ export function rowsAsOf<R extends { properties: Record<string, unknown> }>(
   }
   let held = kept
   if (asOf.latest) {
-    const { by, date: field, of } = asOf.latest
-    const group = (r: R) => JSON.stringify(by.map((f) => r.properties[f] ?? null))
-    const dayIn = (r: R) => dayOf(r.properties[field]) ?? ''
+    const latest = asOf.latest
+    const { of } = latest
+    const group = (r: R) => groupOf(latest, r.properties)
+    const dayIn = (r: R) => latestDay(latest, r.properties)
     const newest = new Map<string, R>()
     for (const { row } of kept) {
       const g = group(row)
       const best = newest.get(g)
-      if (!best || dayIn(row) > dayIn(best)) newest.set(g, row)
+      if (!best || compareLatest(latest, row.properties, best.properties) > 0) newest.set(g, row)
     }
     held = kept.filter(({ row }) => {
       const latest = newest.get(group(row))!
@@ -152,4 +190,69 @@ export function rowsAsOf<R extends { properties: Record<string, unknown> }>(
   tally.later = [...new Set(tally.later)]
   tally.undated = held.filter((k) => k.state === 'undated').length
   return { rows: held.map((k) => k.row), tally }
+}
+
+/** The fields a plan-wide check of `plansUnmappedAsOf` reads: the plan, its amendment, and the layer's dates. */
+export function planCheckFields(layer: GroundLayer): string[] {
+  const a = layer.asOf
+  if (!a?.latest) return []
+  const named = [
+    layer.key,
+    ...a.latest.by,
+    a.latest.date,
+    a.latest.of,
+    a.starts,
+    ...(a.ends ?? []).map((e) => e.field),
+    a.ended?.field,
+    a.ended?.on,
+  ].filter((f): f is string => Boolean(f))
+  return [...new Set(named)].filter((f) => layer.fields.includes(f))
+}
+
+/**
+ * The plans a dated read holds on the block (`rowsAsOf`'s records, each a `latest.by` group) whose
+ * amendment in effect on the date, read across the whole plan, is later than the one mapped on the
+ * block, each named with that amendment. Such an amendment maps no unit on the block, so it may have
+ * taken the block out of the plan; but the layer holds some amendments only in part (FSP 53's
+ * amendments 10 and 11 hold one unit of a plan whose amendments before and after hold thirteen), so
+ * it is named for the plan to settle, and the block's units are kept. `planRows` are the plans'
+ * records anywhere, by the same conditions as the read (a dated read's: approved and earlier
+ * amendments). A plan whose amendment on the block has no start day is not compared (`rowsAsOf`
+ * counts it undated); a layer without `latest` names none.
+ */
+export function plansUnmappedAsOf(
+  layer: GroundLayer,
+  held: readonly { properties: Props }[],
+  planRows: readonly Props[],
+  date: string,
+): string[] {
+  const asOf = layer.asOf
+  if (!asOf?.latest) return []
+  const latest = asOf.latest
+  const inForce = new Map<string, Props>()
+  for (const p of planRows) {
+    if (!latestDay(latest, p) || asOfState(asOf, p, date) !== 'held') continue
+    const g = groupOf(latest, p)
+    const best = inForce.get(g)
+    if (!best || compareLatest(latest, p, best) > 0) inForce.set(g, p)
+  }
+  const onBlock = new Map<string, Props>()
+  for (const { properties: p } of held) {
+    const g = groupOf(latest, p)
+    const best = onBlock.get(g)
+    if (!best || compareLatest(latest, p, best) > 0) onBlock.set(g, p)
+  }
+  return [...onBlock].flatMap(([g, mapped]) => {
+    const whole = inForce.get(g)
+    if (!latestDay(latest, mapped) || !whole || compareLatest(latest, whole, mapped) <= 0) return []
+    return [planLabel(layer, latest, whole)]
+  })
+}
+
+/** A plan and the amendment in effect, as the read prints them: "FSP 11: amendment 57 from 2023-06-29". */
+function planLabel(layer: GroundLayer, latest: Latest, p: Props): string {
+  const label = (field: string) => layer.feature.identifiers.find((i) => i.field === field)?.label ?? field
+  const plan = latest.by.map((f) => `${label(f)} ${text(p[f]) ?? '?'}`).join(', ')
+  const amendment = latest.of ? `${label(latest.of).toLowerCase()} ${text(p[latest.of]) ?? '?'} ` : ''
+  return `${plan}: ${amendment}from ${latestDay(latest, p)}`
 }

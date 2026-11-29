@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { asOfLines, groundReadFor, groundReadServes } from '@/pages/block-planning/ground/record'
 import { catalogueBefore } from '@/pages/block-planning/review/landCandidates'
-import { asOfState, datedInstruments, dayOf, layerDating, rowsAsOf } from './groundAsOf'
+import {
+  asOfState,
+  datedInstruments,
+  dayOf,
+  layerDating,
+  planCheckFields,
+  plansUnmappedAsOf,
+  rowsAsOf,
+} from './groundAsOf'
 import { GROUND_CATALOGUE, groundLayer, layerCql, matches } from './groundInstruments'
 
 const layer = (id: string) => groundLayer(id)!
@@ -101,6 +109,56 @@ describe('a layer read as the ground stood on a date', () => {
     })
   })
 
+  it('takes the higher amendment of a plan when two start on one day', () => {
+    // FSP 69's amendments 26 and 34 both start on 2016-07-15, in either order on the layer.
+    const unit = (n: number) => ({
+      properties: { FSP_ID: 69, FDU_ID: 100 + n, FSP_AMENDMENT_NUMBER: n, PLAN_START_DATE: '2016-07-15Z' },
+    })
+    for (const rows of [
+      [unit(34), unit(26)],
+      [unit(26), unit(34)],
+    ]) {
+      const { rows: kept, tally } = rowsAsOf(layer('fsp-fdu'), rows, '2017-01-01', (r) => String(r.properties.FDU_ID))
+      expect(kept.map((r) => r.properties.FSP_AMENDMENT_NUMBER)).toEqual([34])
+      expect(tally.superseded).toBe(1)
+    }
+  })
+
+  it('names a plan whose amendment in effect then, read across the whole plan, maps no unit on the block', () => {
+    const p = (fsp: number, n: number, start: string | null) => ({
+      FSP_ID: fsp,
+      FSP_AMENDMENT_NUMBER: n,
+      PLAN_START_DATE: start,
+    })
+    const held = [
+      { properties: p(11, 44, '2018-04-13Z') },
+      { properties: p(611, 1, '2018-03-07Z') },
+      { properties: p(700, 3, null) },
+    ]
+    const plans = [
+      p(11, 44, '2018-04-13Z'),
+      p(11, 45, '2018-07-28Z'), // in effect by the date, no unit on the block
+      p(11, 46, '2019-01-31Z'), // after the date
+      p(611, 1, '2018-03-07Z'),
+      p(611, 2, '2020-01-01Z'), // after the date
+      p(700, 4, '2018-01-01Z'), // the block's record has no start day: not compared
+    ]
+    expect(plansUnmappedAsOf(layer('fsp-fdu'), held, plans, '2019-01-01')).toEqual([
+      'FSP 11: amendment 45 from 2018-07-28',
+    ])
+    // On the day amendment 46 starts it is the one in effect.
+    expect(plansUnmappedAsOf(layer('fsp-fdu'), held, plans, '2019-01-31')).toEqual([
+      'FSP 11: amendment 46 from 2019-01-31',
+    ])
+    // A plan no later amendment replaced by the date is not named; a layer without `latest` names none.
+    expect(plansUnmappedAsOf(layer('fsp-fdu'), held.slice(1, 2), plans, '2019-01-01')).toEqual([])
+    expect(plansUnmappedAsOf(layer('range'), held, plans, '2019-01-01')).toEqual([])
+    expect(planCheckFields(layer('fsp-fdu')).sort()).toEqual(
+      ['FSP_AMENDMENT_NUMBER', 'FSP_ID', 'OBJECTID', 'PLAN_START_DATE'].sort(),
+    )
+    expect(planCheckFields(layer('range'))).toEqual([])
+  })
+
   it('names only fields each layer reads, so the dates come back with every record', () => {
     for (const l of GROUND_CATALOGUE.layers) {
       const a = l.asOf
@@ -159,6 +217,32 @@ describe('which read speaks for a review’s date', () => {
     expect(lines).toContain('range: 2 ended before it; 1 kept whose dates do not say whether it held then')
     expect(lines).toContain('ogma: left off the block, made or amended after 2019-11-21: OGMA PRG_1')
     expect(asOfLines({}, (id) => id)).toEqual([])
+  })
+
+  it('prints a plan an amendment in effect then does not map on the block, and says when plans were not checked', () => {
+    const fsp = (unmapped?: string[]) => ({
+      asOf: {
+        date: '2019-06-01',
+        layers: [
+          {
+            layer: 'fsp-fdu',
+            dating: 'as-it-stood' as const,
+            later: [],
+            ended: 0,
+            superseded: 0,
+            undated: 0,
+            ...(unmapped ? { unmapped } : {}),
+          },
+        ],
+      },
+    })
+    expect(asOfLines(fsp(['FSP 10: amendment 21 from 2017-06-01']), (id) => id)).toContain(
+      'fsp-fdu: kept, though an amendment in effect by then maps no unit here and may have taken the block out (the layer holds some amendments only in part, so the plan decides): FSP 10: amendment 21 from 2017-06-01',
+    )
+    expect(asOfLines(fsp([]), (id) => id).some((l) => l.startsWith('fsp-fdu:'))).toBe(false)
+    expect(asOfLines(fsp(), (id) => id)).toContain(
+      'fsp-fdu: later amendments of the plans not checked, so one in effect by then that maps no unit here is not shown',
+    )
   })
 
   it('takes a read from catalogue 1.8.0 or later as reading parcel owner types apart', () => {

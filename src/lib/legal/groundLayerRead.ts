@@ -41,6 +41,7 @@ import {
   type GroundInstrument,
   type GroundLayer,
 } from './groundInstruments'
+import { planCheckFields } from './groundAsOf'
 
 /** A line or point layer is asked for a little more than its margin: the ring is rounded to about a metre. */
 export const NEAR_READ_SLACK_METRES = 2
@@ -230,6 +231,66 @@ export async function readGroundLayer({
       .filter((f) => kind(f.geometry))
       .map((f) => ({ properties: f.properties, geometry: f.geometry as GroundGeometry })),
   }
+}
+
+/** At most this many records of the plans on a block a plan-wide check reads; past it the check is not made. */
+export const MAX_PLAN_CHECK_ROWS = 5000
+
+const literal = (v: unknown) =>
+  typeof v === 'number' && Number.isFinite(v)
+    ? String(v)
+    : typeof v === 'string' && v.trim()
+      ? `'${v.replace(/'/g, "''")}'`
+      : null
+
+/**
+ * Every record of the plans the block's records belong to (a layer's `asOf.latest` groups), anywhere,
+ * by the read's own conditions (`instruments`, a dated read's), with only the fields the check reads
+ * (`planCheckFields`): never a shape, never a name. One read for all the plans, for
+ * `plansUnmappedAsOf` (`groundAsOf.ts`). A read that stops at `MAX_PLAN_CHECK_ROWS` throws: the check
+ * is then not made, and the read says so.
+ */
+export async function readPlanRecords({
+  layer,
+  instruments,
+  held,
+  fetch,
+  signal,
+}: {
+  layer: GroundLayer
+  instruments: readonly GroundInstrument[]
+  held: readonly { properties: Record<string, unknown> }[]
+  fetch: Fetch
+  signal?: AbortSignal
+}): Promise<Record<string, unknown>[]> {
+  const by = layer.asOf?.latest?.by
+  if (!by || !held.length) return []
+  const plans = new Map<string, string>()
+  for (const { properties: p } of held) {
+    const values = by.map((f) => literal(p[f]))
+    if (values.some((v) => v === null)) continue
+    const clause = by.map((f, i) => `${f} = ${values[i]}`).join(' AND ')
+    plans.set(clause, by.length === 1 ? values[0]! : `(${clause})`)
+  }
+  if (!plans.size) return []
+  const which =
+    by.length === 1 ? `${by[0]} IN (${[...plans.values()].join(',')})` : `(${[...plans.values()].join(' OR ')})`
+  const conditions = layerCql(instruments)
+  const fields = planCheckFields(layer)
+  const answer = await wfsRead({
+    fetch,
+    signal,
+    layer: layer.typeName,
+    filter: conditions ? `${which} AND ${conditions}` : which,
+    propertyName: fields.join(','),
+    sortBy: layer.key,
+    cap: MAX_PLAN_CHECK_ROWS,
+  })
+  if (answer.truncated)
+    throw Error(
+      `DataBC holds more than ${MAX_PLAN_CHECK_ROWS.toLocaleString()} records of the plans here, so their later amendments were not checked.`,
+    )
+  return answer.features.map((f) => keepFields(f.properties, fields))
 }
 
 /** At most this many keys a read leaves out by name: past it, a part asks for everything and the reader keeps each record once. */

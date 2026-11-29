@@ -7,7 +7,7 @@ import { groundOverlay } from '../oldForest/oldForest'
 import { parsePlan, samplePlan, type Plan } from '../plan'
 import { analyzePlan } from '../planAnalysis'
 import type { Fetch } from '../wfsReads'
-import { readGroundInstruments } from './groundRead'
+import { readGroundInstruments, unmappedNote } from './groundRead'
 import { ACTIVITY_LAYER, OPENING_LAYER, PLANTING_LAYER, precedentSummary, STANDARDS_UNIT_LAYER } from './precedent'
 import { LAND, landCandidates } from '../review/landCandidates'
 import {
@@ -688,5 +688,94 @@ describe('the read kept with the plan', () => {
     expect(html).toContain('Not read: Ungulate winter range, no harvest zone')
     expect(html).toContain('never a legal determination')
     expect(html).toContain('Land Act s. 17(1.1), (2)')
+  })
+})
+
+describe('a plan read whole for an earlier date', () => {
+  // Plan 10's amendment 20 maps a unit on the block; its amendment 21, in effect by the date, maps
+  // units only elsewhere. Plan 479 had no later amendment.
+  const unit = (OBJECTID: number, FSP_ID: number, FDU_ID: number, n: number, start: string) => ({
+    OBJECTID,
+    FSP_ID,
+    FDU_ID,
+    FSP_AMENDMENT_NUMBER: n,
+    LIFE_CYCLE_STATUS_CODE: 'PREVIOUS',
+    PLAN_START_DATE: start,
+    CLIENT_NAME1: 'A private person',
+  })
+  const onBlock = [unit(1, 10, 21000, 20, '2016-01-01Z'), unit(2, 479, 15228, 0, '2008-05-01Z')]
+  const whole = [
+    ...onBlock,
+    unit(3, 10, 21001, 20, '2016-01-01Z'),
+    unit(4, 10, 21100, 21, '2017-06-01Z'),
+    unit(5, 10, 21200, 22, '2025-01-01Z'),
+  ]
+
+  async function readDated(planRead: Answer) {
+    const asked: URLSearchParams[] = []
+    const fetch: Fetch = async (_url, init) => {
+      const body = new URLSearchParams(init?.body)
+      asked.push(body)
+      const type = body.get('typeNames') ?? ''
+      const answer =
+        type === 'pub:WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG'
+          ? body.get('CQL_FILTER')!.startsWith('FSP_ID IN')
+            ? planRead
+            : onBlock.map((p) => feature(p, WIDE))
+          : (ANSWERS[type] ?? [])
+      if (typeof answer === 'number') return { ok: false, status: answer, json: async () => ({}) }
+      return { ok: true, status: 200, json: async () => ({ type: 'FeatureCollection', features: answer }) }
+    }
+    const plan = samplePlan()
+    const block = plan.blocks[0]
+    const { shape, signature } = groundFootprint(plan, block, plan.reviewSchedule)
+    const read = await readGroundInstruments({
+      footprint: shape.geometry,
+      block: block.id,
+      schedule: plan.reviewSchedule,
+      shape: shape.id,
+      signature,
+      fetch,
+      overlay: groundOverlay,
+      readOn: '2026-11-28',
+      asOf: '2019-06-01',
+    })
+    return { read, asked }
+  }
+
+  it('keeps a plan whose amendment in effect then maps no unit on the block, and names that amendment', async () => {
+    const { read, asked } = await readDated(whole.map((p) => feature(p, null)))
+    const units = instrument(read, 'fsp-forest-development-unit')
+    // The layer holds some amendments only in part, so the units stay and the plan is named.
+    expect(units.features.map((f) => f.id)).toEqual(['FSP and FDU 10 21000', 'FSP and FDU 479 15228'])
+    expect(units.message).toBe(unmappedNote(['FSP 10: amendment 21 from 2017-06-01'], '2019-06-01'))
+    expect(read.asOf!.layers.find((l) => l.layer === 'fsp-fdu')!.unmapped).toEqual([
+      'FSP 10: amendment 21 from 2017-06-01',
+    ])
+    // One read for the plans on the block, by the dated read's own conditions, attributes only.
+    const plans = asked.filter((b) => b.get('CQL_FILTER')!.startsWith('FSP_ID IN'))
+    expect(plans).toHaveLength(1)
+    expect(plans[0].get('CQL_FILTER')).toMatch(/^FSP_ID IN \((10,479|479,10)\) AND /)
+    expect(plans[0].get('CQL_FILTER')).toContain("'PREVIOUS'")
+    expect(plans[0].get('CQL_FILTER')).not.toContain("'SUBMITTED'")
+    expect(plans[0].get('propertyName')!.split(',').sort()).toEqual(
+      ['FSP_AMENDMENT_NUMBER', 'FSP_ID', 'OBJECTID', 'PLAN_START_DATE'].sort(),
+    )
+  })
+
+  it('keeps the units and says so when the plans cannot be read whole', async () => {
+    const { read } = await readDated(500)
+    const units = instrument(read, 'fsp-forest-development-unit')
+    expect(units.status).toBe('read')
+    expect(units.features).toHaveLength(2)
+    expect(units.message).toMatch(/^The plans' later amendments were not checked: DataBC answered 500/)
+    // Not checked: the read prints so rather than naming no plan.
+    expect(read.asOf!.layers.find((l) => l.layer === 'fsp-fdu')!.unmapped).toBeUndefined()
+  })
+
+  it('names no plan when no later amendment was in effect by the date', async () => {
+    const { read } = await readDated(onBlock.map((p) => feature(p, null)))
+    expect(instrument(read, 'fsp-forest-development-unit').message).toBeUndefined()
+    expect(read.asOf!.layers.find((l) => l.layer === 'fsp-fdu')!.unmapped).toEqual([])
   })
 })
