@@ -127,7 +127,10 @@ def index_xml(data: bytes, source_id: str) -> list[dict]:
             label = re.match(r"(Schedule\s+[0-9A-Z]+)", title)
             name = label.group(1) if label else "Schedule"
             scope = hierarchy + [{"type":"schedule","number":name,"name":title}]
-            if not any(local(e.tag) == "section" for e in node.iter()):
+            # Some archived forms use unnumbered <section> wrappers for layout.
+            # They are part of the schedule, not independently citable provisions.
+            # Numbered schedule sections still follow the normal unique-ID checks.
+            if not any(local(e.tag) == "section" and child(e, "num") for e in node.iter()):
                 blocks = section_blocks(node, lines=True)
                 result.append({"id":source_id + "." + name.replace(" ", ""),"number":name,"title":title,
                                "hierarchy":scope,"repealed":False,"blocks":blocks,

@@ -25,6 +25,30 @@ class IndexerTest(unittest.TestCase):
         self.assertEqual(sections[0]["title"],"Maximum cutblock size")
         self.assertEqual(sections[0]["hierarchy"][0]["number"],"4")
         self.assertEqual(len(sections[0]["canonicalTextSha256"]),64)
+    def test_archive_form_wrappers_remain_text_in_the_schedule(self):
+        xml = b"""<root>
+          <section><num>44</num><text>Example rule.</text></section>
+          <schedule><scheduletitle>Schedule B</scheduletitle>
+            <section><num>1</num><text>Numbered schedule rule.</text></section>
+          </schedule>
+          <schedule><scheduletitle>Schedule D</scheduletitle>
+            <form><formtitle>Form 1</formtitle><section><lefttext>First field</lefttext></section></form>
+            <form><formtitle>Form 2</formtitle><section><paragraph><num>a</num>
+              <text>Second field</text>
+            </paragraph></section></form>
+          </schedule>
+        </root>"""
+        rows = mod.index_xml(xml, "bc.water-regulation")
+        self.assertEqual([row["number"] for row in rows], ["44", "Schedule B.1", "Schedule D"])
+        self.assertEqual([b["text"] for b in rows[2]["blocks"]], ["First field", "Second field"])
+
+    def test_duplicate_numbered_schedule_sections_still_fail_closed(self):
+        xml = b"""<root><schedule><scheduletitle>Schedule B</scheduletitle>
+          <section><num>1</num></section><section><num>1</num></section>
+        </schedule></root>"""
+        with self.assertRaisesRegex(ValueError, "Repeated section number Schedule B.1"):
+            mod.index_xml(xml, "bc.water-regulation")
+
     def test_empty_or_duplicated_fails_closed(self):
         with self.assertRaises(ValueError):
             mod.index_xml(b"<root/>","bc.frpa")
