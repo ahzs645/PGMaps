@@ -1,0 +1,70 @@
+{
+  "format": "pgmaps-equivalent-answers/v1",
+  "about": "Answers that carry between releases of one instrument whose questions are worded differently (review/answerEquivalence.ts, read by carryAnswers when a review's date moves it to another release). An answer carries when the question is asked the same way, or when an entry here lists the fact, the release it was given under (from), the release it moves to (to) and, where only some answers keep their meaning, those answers (values). Every entry says why the meaning is the same; a question whose meaning changed with the law or the map is never listed, and is asked again.",
+  "entries": [
+    {
+      "fact": "bc.forest-permits:fsp-standing",
+      "from": [
+        "1.2.0",
+        "1.3.0",
+        "1.4.0",
+        "1.4.20240715",
+        "1.4.20260101",
+        "1.4.20260521"
+      ],
+      "to": [
+        "1.2.0",
+        "1.3.0",
+        "1.4.0",
+        "1.4.20240715",
+        "1.4.20260101",
+        "1.4.20260521"
+      ],
+      "why": "All six ask where the plan stands under FRPA s. 20.23 as in force from 15 July 2024, with the same three choices; they differ only in the explanatory sentence (the minister's s. 6 extension, a timber sale licence's advertisement date). The releases before 15 July 2024 ask it on the review date under former s. 21, a different question, and are not listed."
+    },
+    {
+      "fact": "bc.omineca.old-growth:ogma-order",
+      "from": [
+        "1.0.0",
+        "1.1.0",
+        "1.2.0",
+        "1.3.0",
+        "1.3.20140530",
+        "1.3.20180101",
+        "1.3.20221221"
+      ],
+      "to": [
+        "1.0.0",
+        "1.1.0",
+        "1.2.0",
+        "1.3.0",
+        "1.3.20140530",
+        "1.3.20180101",
+        "1.3.20221221"
+      ],
+      "values": [
+        "No legal OGMA",
+        "Dome or Slim landscape unit (2002 order)",
+        "Humbug landscape unit (2003 order)",
+        "Mackenzie spatial order (2010)",
+        "Ancient Forest Trail (2009 order)"
+      ],
+      "why": "Same question; 1.3.0 adds the three Robson Valley orders as their own choices. Each choice above names the same order in every release, and every listed order was made before the earliest dated release (30 May 2014). 'Another order' included the Robson Valley orders before 1.3.0 and not after, so it never carries."
+    },
+    {
+      "fact": "bc.mackenzie.biodiversity:applies",
+      "from": [
+        "1.0.0",
+        "1.1.0"
+      ],
+      "to": [
+        "1.2.0",
+        "1.2.20101007"
+      ],
+      "values": [
+        true
+      ],
+      "why": "Releases 1.0.0 and 1.1.0 ask whether the order applies to the block; 1.2.0 asks whether any part of it lies on the order's ground, read on the 2010 Map #1 as the earlier question was. An order that applies to the block applies to a part of it, so yes carries forward. No does not (the block may be split), nothing carries back, and nothing carries to the 2008 release, which reads the original Map #1 the 2010 amendment replaced."
+    }
+  ]
+}

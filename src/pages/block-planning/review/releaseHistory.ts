@@ -14,7 +14,6 @@ import {
   accepts,
   releaseKey,
   type Claim,
-  type Fact,
   type FactSet,
   type Pack,
   type Rule,
@@ -23,6 +22,7 @@ import {
 import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import type { ReviewCase } from '../plan'
+import { answerCarries, askedAlike } from './answerEquivalence'
 import { chooseRelease, instrumentOf } from './caseEdits'
 
 /** One instrument's releases as the profile lists them, its current release first. */
@@ -92,16 +92,6 @@ export function overlappingWindows(entries: readonly string[], library: readonly
   return out
 }
 
-/** Whether two releases ask a fact the same way, so an answer to one answers the other. */
-const sameQuestion = (a: Fact, b: Fact) =>
-  a.label === b.label &&
-  a.sameAs === b.sameAs &&
-  a.type === b.type &&
-  a.unit === b.unit &&
-  a.min === b.min &&
-  a.max === b.max &&
-  JSON.stringify(a.choices ?? null) === JSON.stringify(b.choices ?? null)
-
 /** A reused id does not establish that an exception still makes the same claim about the same rule. */
 function sameClaim(from: Pack, to: Pack, claim: Claim): boolean {
   const wasRule = from.rules.find((r) => r.id === claim.rule)
@@ -129,7 +119,7 @@ function sameClaim(from: Pack, to: Pack, claim: Claim): boolean {
   for (const predicate of predicates) {
     const oldFact = from.facts.find((f) => f.id === predicate.fact)
     const newFact = to.facts.find((f) => f.id === predicate.fact)
-    if (!oldFact || !newFact || !sameQuestion(oldFact, newFact)) return false
+    if (!oldFact || !newFact || !askedAlike(from, to, predicate.fact)) return false
     if (typeof predicate.value === 'object' && !Array.isArray(predicate.value)) {
       const id = predicate.value.parameter
       const oldParameter = from.parameters.find((p) => p.id === id)
@@ -167,7 +157,7 @@ export function carryAnswers(review: ReviewCase, from: Pack, to: Pack): ReviewCa
   for (const answer of source.facts) {
     const was = from.facts.find((f) => f.id === answer.id)
     const now = to.facts.find((f) => f.id === answer.id)
-    if (held.has(answer.id) || !was || !now || !sameQuestion(was, now)) continue
+    if (held.has(answer.id) || !was || !now || !answerCarries(from, to, answer.id, answer.value)) continue
     if (answer.value !== null && !accepts(now, answer.value)) continue
     facts.push(answer)
   }

@@ -122,13 +122,22 @@ What the newly assessed dates show:
   block dates, where the record answered that the block changes a stream, and the FPPR's
   60 ha limit (`limit-60`) on the 2 dates the June and December 2018 releases now cover.
 - **Questions, not findings, for permits, old growth and Mackenzie.** Nothing is raised
-  on their newly assessed dates: their rules wait on answers (168, 1,051 and 168 rule
-  dates). The dated releases ask several questions in other words than the releases
-  the cases were answered under (permits' list of agreements, Mackenzie's `applies`
-  now asking about the part of the block on the order's ground, old growth's new
-  Robson Valley and non-spatial order rules), and only a question asked the same way
-  carries its answer. That is the transfer rule working as written; a reviewer would
-  answer them again.
+  on their newly assessed dates; their rules wait on answers. Counted question by question,
+  most of those answers were never given: the 27 November back-test answered what its
+  releases asked, and the dated releases ask more (old growth's district and TSA gates and
+  the non-spatial order, permits' FSP results, Mackenzie's margins). Four questions were
+  answered under other words: the permit agreement (41 dates), FPPR s. 14(3)'s areas (10),
+  which order set an OGMA (40) and whether the Mackenzie order applies (22).
+- **Answers that keep their meaning across a rewording** (`catalogue/equivalent-answers.json`,
+  in the planner contract's **The law as it stood on an earlier date**). With that list,
+  the rerun's old growth rule dates waiting on an answer fall from 1,051 to 257 (794 now
+  outside scope, because *No legal OGMA* carries). Permits' stay at 168: the agreement is
+  not listed, because a changed list of agreements needs a fresh answer (above), and the
+  FSP questions were never answered. Mackenzie's stay at 168 too: every case answered that the order
+  does not apply to the block, and a no does not say whether a part of a split block lies
+  on the order's ground, so it is asked again. FPPR s. 14(3)'s areas were one question in
+  1.3.0 and two in 1.4.0; a no to the one would answer both, but an answer is never
+  derived from another question's, so they are asked again too.
 - **Case 1's COFA finding.** On both of its dates (2019 and 2021) the old growth release
   is 1.3.20180101, which has no COFA rule, so the finding is *absent in the release*:
   not raised and not cleared.
