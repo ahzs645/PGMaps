@@ -6,6 +6,12 @@ import { exceptionKey } from '@/lib/legal/ruleQuotes'
 import type { ExceptionStanding } from '../../../../packages/legal-rules/engine/evaluate'
 import type { Claim, Pack, Rule } from '../../../../packages/legal-rules/src/contract'
 import type { Finding } from './questions'
+import {
+  canUseExceptionSignal,
+  isCombinedSizeException,
+  MANUAL_SIZE_EXCEPTION_LABEL,
+  SIZE_EXCEPTION_CAUTION,
+} from './sizeExceptionEvidence'
 import type { ExceptionSignal } from './tenureSignals'
 import { describeCheck, STANDING_WORDS } from './wording'
 
@@ -64,8 +70,9 @@ export function ExceptionClaim({
   const chosen = 'exception' in finding ? finding.exception : undefined
   const claim = chosen?.claim
   const offered = signals.filter((s) => s.pack === pack.id && options.some((x) => x.id === s.exception))
-  // Relying on the exception a record bears on, with the record's words as evidence: one click.
+  // A legacy §64(2) record is only corroboration for an explicitly selected claim.
   const relyOnSignal = (signal: ExceptionSignal) => {
+    if (!canUseExceptionSignal(rule.id, signal.exception, claim?.exception)) return
     const base: Claim =
       claim && claim.exception === signal.exception ? claim : { rule: rule.id, exception: signal.exception }
     onChange(withSignalEvidence(base, signal))
@@ -119,9 +126,15 @@ export function ExceptionClaim({
                 <span className="block">
                   <span className="font-medium">{options.find((x) => x.id === s.exception)!.label}:</span> {s.text}
                 </span>
-                <TextButton onClick={() => relyOnSignal(s)}>
-                  {claim?.exception === s.exception ? 'Add to the evidence' : 'Rely on it, with this as evidence'}
-                </TextButton>
+                {canUseExceptionSignal(rule.id, s.exception, claim?.exception) ? (
+                  <TextButton onClick={() => relyOnSignal(s)}>
+                    {claim?.exception === s.exception ? 'Add to the evidence' : 'Rely on it, with this as evidence'}
+                  </TextButton>
+                ) : (
+                  <span className="text-muted-foreground">
+                    Evidence only. Select a claim yourself before adding this record.
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -130,15 +143,22 @@ export function ExceptionClaim({
       {chosen && claim && (
         <div className="space-y-2 rounded border border-border bg-card p-2">
           <p className="flex flex-wrap items-center gap-2">
-            <Badge tone={STANDING_TONE[chosen.standing]} size="sm">
-              {STANDING_WORDS[chosen.standing]}
+            <Badge
+              tone={isCombinedSizeException(rule.id, chosen.id) ? 'warning' : STANDING_TONE[chosen.standing]}
+              size="sm"
+            >
+              {isCombinedSizeException(rule.id, chosen.id)
+                ? MANUAL_SIZE_EXCEPTION_LABEL
+                : STANDING_WORDS[chosen.standing]}
             </Badge>
             <span className="text-muted-foreground">
               {chosen.kind === 'decision'
                 ? chosen.standing === 'decided'
                   ? `Decided by ${claim.decision?.by} on ${claim.decision?.date}.`
                   : `Needs a decision: ${chosen.decidedBy ?? 'by the person the law names'}.`
-                : 'Holds by law once its facts do.'}
+                : isCombinedSizeException(rule.id, chosen.id)
+                  ? SIZE_EXCEPTION_CAUTION
+                  : 'Holds by law once its facts do.'}
             </span>
           </p>
           <p>

@@ -74,6 +74,13 @@ describe('block planning exports', () => {
     expect(summary).toContain('FSP 123')
     const reopened = openPlanFile(JSON.parse(buildExport('plan', claimed, undefined, both, 'today')))
     expect(reopened.plan.reviews[block.id].sets['bc.fppr@1.3.0'].claims).toHaveLength(1)
+    const sizeClaim = claimed.reviews[block.id].sets['bc.fppr@1.3.0'].claims[0]
+    sizeClaim.exception = 'salvage-or-natural'
+    const manual = buildExport('summary', claimed, result, both, 'today')
+    expect(manual).toContain('Claim recorded; check conditions')
+    expect(manual).toContain('spatial and temporal distribution')
+    expect(manual).toContain('verify the post-harvest structure')
+    expect(manual).not.toContain('Exception pending a decision')
   })
 
   it('says when a block review’s release does not cover its date, never that its rules do not apply', () => {
