@@ -47,14 +47,14 @@ describe('the profile’s release history', () => {
     const selected = currentReleases(profile.blockReleases)
     expect(new Set(selected.map(instrumentOf)).size).toBe(selected.length)
     expect(selected).toContain('bc.fppr@1.3.0')
-    expect(selected).not.toContain('bc.fppr@1.3.20140630')
+    expect(selected).not.toContain('bc.fppr@1.3.2014063001')
   })
 })
 
 describe('choosing a release by the review date', () => {
   it('picks the release whose window holds the date', () => {
     const on = releasesOn('2016-11-16', profile.blockReleases, library)
-    expect(on).toContain('bc.fppr@1.3.20140630')
+    expect(on).toContain('bc.fppr@1.3.2014063001')
     expect(on).toContain('bc.land-status@1.1.20160229')
     for (const key of on) {
       const p = byKey(key)
@@ -105,8 +105,8 @@ describe('choosing a release by the review date', () => {
   })
 
   it('keeps a date no stored text covers outside every window, never moved to another release', () => {
-    // The FPPR's riparian table changed between the 2017 and 2018 consolidations on a date the
-    // point-in-time record does not give: the June PDF does not prove the threshold on June 24.
+    // The amendment record and signed original resolve the threshold, but the archived whole
+    // editions still disagree and the source-window guard has not reconciled that discrepancy.
     const on = releasesOn('2018-06-24', profile.blockReleases, library)
     expect(on).toContain('bc.fppr@1.3.0')
     const report = assess(
@@ -153,9 +153,9 @@ describe('changing the date of a case', () => {
   it('moves each listed instrument to the release for the date and carries the answers it asks the same way', () => {
     const moved = changeReviewDate(start, '2016-11-16', profile.blockReleases, library)
     expect(moved.date).toBe('2016-11-16')
-    expect(moved.selected).toContain('bc.fppr@1.3.20140630')
+    expect(moved.selected).toContain('bc.fppr@1.3.2014063001')
     expect(moved.selected).not.toContain('bc.fppr@1.3.0')
-    expect(moved.sets['bc.fppr@1.3.20140630'].facts).toEqual(start.sets['bc.fppr@1.3.0'].facts)
+    expect(moved.sets['bc.fppr@1.3.2014063001'].facts).toEqual(start.sets['bc.fppr@1.3.0'].facts)
     // The answers stay where they were given, so going back finds them.
     expect(moved.sets['bc.fppr@1.3.0']).toEqual(start.sets['bc.fppr@1.3.0'])
     const back = changeReviewDate(moved, profile.assessmentDate, profile.blockReleases, library)
@@ -170,7 +170,7 @@ describe('changing the date of a case', () => {
   it('does not carry an answer to a question with changed wording or linkage, even with the same answer type', () => {
     const from = byKey('bc.fppr@1.3.0')
     for (const field of ['label', 'sameAs'] as const) {
-      const to = structuredClone(byKey('bc.fppr@1.3.20140630'))
+      const to = structuredClone(byKey('bc.fppr@1.3.2014063001'))
       const question = to.facts.find((f) => f.id === 'applicable')!
       if (field === 'label') question.label = 'Does the earlier definition make the regulation applicable here?'
       else question.sameAs = 'bc.land-status:woodlot-holder'
@@ -181,7 +181,7 @@ describe('changing the date of a case', () => {
   })
 
   it('keeps an explicit historical answer and every current answer through a date round trip', () => {
-    const old = structuredClone(byKey('bc.fppr@1.3.20140630'))
+    const old = structuredClone(byKey('bc.fppr@1.3.2014063001'))
     old.facts.find((f) => f.id === 'applicable')!.label =
       'Was this person an agreement holder under the earlier definition?'
     const oldKey = releaseKey(old)
@@ -211,7 +211,7 @@ describe('changing the date of a case', () => {
 
   it('carries no claim to a rule or exception the other release lacks', () => {
     const from = byKey('bc.fppr@1.3.0')
-    const to = byKey('bc.fppr@1.3.20140630')
+    const to = byKey('bc.fppr@1.3.2014063001')
     const claimed: ReviewCase = {
       ...start,
       sets: {
@@ -232,7 +232,7 @@ describe('changing the date of a case', () => {
 
   it('carries only unchanged exception terms and leaves existing historical claims untouched', () => {
     const from = byKey('bc.fppr@1.3.0')
-    const to = byKey('bc.fppr@1.3.20140630')
+    const to = byKey('bc.fppr@1.3.2014063001')
     const claim = { rule: 'adjacency', exception: 'fsp-result', rationale: 'The approved plan result' }
     const claimed: ReviewCase = {
       ...start,

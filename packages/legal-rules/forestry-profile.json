@@ -26,7 +26,7 @@
     "bc.fppr@1.3.20181231",
     "bc.fppr@1.3.20181210",
     "bc.fppr@1.3.20180625",
-    "bc.fppr@1.3.20140630",
+    "bc.fppr@1.3.2014063001",
     "bc.forest-permits@1.4.0",
     "bc.forest-permits@1.4.20260521",
     "bc.forest-permits@1.4.20260101",
@@ -61,8 +61,5 @@
     "bc.fppr-crossings@1.0.20160229",
     "bc.fppr-crossings@1.0.20140630"
   ],
-  "releases": [
-    "bc.fppr@1.3.0",
-    "bc.pgtsa.biodiversity@1.3.0"
-  ]
+  "releases": ["bc.fppr@1.3.0", "bc.pgtsa.biodiversity@1.3.0"]
 }

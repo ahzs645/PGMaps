@@ -268,7 +268,7 @@ describe('dated forest permits', () => {
   })
 })
 
-describe('2018 FPPR whole PDF releases', () => {
+describe('dated FPPR practice releases', () => {
   it('selects each dated release only on its confirmed dates', () => {
     for (const date of ['2018-06-25', '2018-12-09']) {
       expect(selected(date, 'bc.fppr').version).toBe('1.3.20180625')
@@ -296,13 +296,16 @@ describe('2018 FPPR whole PDF releases', () => {
         'riparian-class': riparianClass,
         'basal-pct': pct,
       }).findings.find((finding) => finding.rule === 'basal-retention')?.status
-    for (const date of ['2018-06-25', '2018-12-10'])
+    for (const date of ['2014-06-30', '2017-12-31', '2018-06-25', '2018-12-10'])
       for (const [riparian, min] of [
         ['S2', 20],
         ['S4', 10],
+        ['W1', 10],
+        ['L1-A', 10],
       ] as const) {
         expect(standing(date, riparian, min - 0.1)).toBe('review_required')
-        expect(standing(date, riparian, min)).not.toBe('review_required')
+        expect(standing(date, riparian, min)).toBe('condition_not_triggered')
+        expect(standing(date, riparian, min + 0.1)).toBe('condition_not_triggered')
       }
   })
 })

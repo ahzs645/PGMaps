@@ -4125,6 +4125,15 @@
         }
       ]
     },
+    "bc.fppr@1.3.2014063001": {
+      "basal-retention": [
+        {
+          "source": "bc.fppr",
+          "provision": "52",
+          "quote": "A holder of a minor tenure who fells trees in a cutblock within a riparian management zone of a class described in Column 1 must ensure that"
+        }
+      ]
+    },
     "bc.fppr@1.3.20140630": {
       "basal-retention": [
         {

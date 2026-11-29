@@ -57,7 +57,7 @@ describe('replaying externally held block cases on their recorded dates', () => 
     expect(permit.covered).toBe(false)
     expect(permit.findings.find((f) => f.rule === 'limit-60')?.status).toBe('outside_source_window')
     const harvest = result.rows.find((r) => r.dateKind === 'harvest')!.releases[0]
-    expect(harvest.release).toBe('bc.fppr@1.3.20140630')
+    expect(harvest.release).toBe('bc.fppr@1.3.2014063001')
     expect(harvest.baselineRelease).toBe(releaseKey(fppr))
     expect(harvest.answeredFacts).toBe(5)
     expect(harvest.findings.find((f) => f.rule === 'limit-60')?.status).toBe('review_required')
