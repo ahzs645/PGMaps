@@ -13,6 +13,7 @@ import {
   overlappingWindows,
   PROFILE_RELEASES,
   releaseLines,
+  releaseOn,
   releasesOn,
 } from './releaseHistory'
 
@@ -59,6 +60,46 @@ describe('choosing a release by the review date', () => {
       // A release whose window misses the date is only ever the current one, kept to report the gap.
       if (p.coverage.from > '2016-11-16' || p.coverage.through < '2016-11-16')
         expect(currentReleases(profile.blockReleases)).toContain(key)
+    }
+  })
+
+  const nextDay = (date: string, delta: number) =>
+    new Date(Date.parse(date) + delta * 86_400_000).toISOString().slice(0, 10)
+  const boundaries = (['blockReleases', 'crossingReleases', 'releases'] as const).flatMap((scope) =>
+    releaseLines(profile[scope]).flatMap((line) => {
+      const versions = line.keys.map(byKey).sort((a, b) => a.coverage.from.localeCompare(b.coverage.from))
+      return versions.map((pack, i) => ({ scope, line, pack, previous: versions[i - 1], next: versions[i + 1] }))
+    }),
+  )
+
+  it.each(boundaries)(
+    'checks both edges of $scope $pack.id@$pack.version and neighboring days',
+    ({ line, pack, previous, next }) => {
+      const { from, through } = pack.coverage
+      expect(releaseOn(from, line, library)).toBe(releaseKey(pack))
+      expect(releaseOn(through, line, library)).toBe(releaseKey(pack))
+      const preceding = nextDay(from, -1)
+      const following = nextDay(through, 1)
+      expect(releaseOn(preceding, line, library)).toBe(
+        previous?.coverage.through === preceding ? releaseKey(previous) : line.keys[0],
+      )
+      expect(releaseOn(following, line, library)).toBe(
+        next?.coverage.from === following ? releaseKey(next) : line.keys[0],
+      )
+    },
+  )
+
+  it('does not silently substitute the pinned date when current permit and FOP evidence expires', () => {
+    const selected = currentReleases(profile.blockReleases)
+    const sample = selected.filter((key) => ['bc.forest-permits', 'bc.forest-operations'].includes(instrumentOf(key)))
+    const packs = sample.map(byKey)
+    expect(packs).toHaveLength(2)
+    for (const pack of packs) {
+      const date = nextDay(pack.coverage.through, 1)
+      const report = assess(date, [pack], [])
+      expect(dateGaps(date, report.releases).map((gap) => releaseKey(gap.pack))).toEqual([releaseKey(pack)])
+      expect(report.releases[0].findings.length).toBeGreaterThan(0)
+      expect(report.releases[0].findings.every((f) => f.status === 'outside_source_window')).toBe(true)
     }
   })
 

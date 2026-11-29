@@ -137,3 +137,54 @@ terms. Confirm each cited section across April 1–July 14 rather than treating 
 single edition date as proof of the whole window. [Prince George Courthouse Library](https://www.courthouselibrary.ca/about-us/locations-contact-information/prince-george)
 also offers on-site access to [Quickscribe](https://www.courthouselibrary.ca/how-we-can-help/legislation-case-law/subscription-databases/quickscribe)
 as a comparison and locator. No enquiry was sent.
+
+### Replay follow-up: validate the cohort and reselect the old defaults
+
+Use the original exported case evidence, not the numbered findings table. If the producing
+workstream kept planner exports instead of a replay envelope, adapt them outside Git: retain
+the original review dates, selected releases, fact sets and exception claims separately for the
+record and reviewer passes, keeping the crossing order consistent. A findings-only report
+cannot recover those inputs. Then run:
+
+```sh
+node --import tsx scripts/legal-rules/backtest-dates.ts /private/cases.json /private/results.json --original-profile --expect-original-counts
+```
+
+The strict count check requires 22 cases, 43 block-dates and 46 crossing-dates **in each
+pass**, with both passes and matching crossing counts per case. Counts and ordinal positions
+cannot prove case or crossing identity; establish that from the original evidence before
+calling the replay exact. The output reports the selected release, baseline release and
+source-window coverage per row. Reviews selecting two releases of one instrument are rejected.
+
+The original profile retained permit 1.3.0, Omineca old-growth 1.2.0, Mackenzie biodiversity
+1.1.0 and block-crossings 1.0.0. All four are still installed for the original baseline,
+but the current profile no longer selects them. Without the explicit original-profile flag
+the planner's normal replay behavior leaves those selections alone, which could silently
+leave the old gaps in a replay with the right case totals. With the flag, **only those four
+former block defaults** get reselected from the current profile for the requested date.
+The original baseline still evaluates on its original release, unchanged facts and claims
+use the normal transfer rules, and unsupported dates stay unassessed.
+
+The automated verification uses invented cases for the full matrix shape, deliberate
+crossing-count mismatches, and all four former release keys. It also checks the first and
+last day and the neighboring days of every configured release window, including the
+current permit/FOP date rollover. This is not a replay of the original harvested blocks.
+
+A separate live source-date smoke test used five distinct public openings from
+[DataBC RESULTS – Openings](https://catalogue.data.gov.bc.ca/dataset/results-openings-svw).
+The WFS request filtered public opening geometry to a Prince George area box
+(`-123.15,53.8,-122.55,54.15`), required a disturbance end date, and sampled up to three
+features in each selected 2018 or 2024 window. The query was a bounded spot check, not a
+census or a reproducible ordering of every feature. The five rows had three distinct
+recorded disturbance start dates:
+
+| Recorded start | Openings | Replay date-coverage check |
+| --- | ---: | --- |
+| February 10, 2018 | 2 | FPPR practice unassessed; land status and permit packs had date coverage. |
+| October 1, 2018 | 2 | June 2018 FPPR and land-status releases selected; permit pack had date coverage. |
+| June 10, 2024 | 1 | Permit, FPPR practice and land-status packs all reported an uncovered date. Their other source requirements must be checked separately. |
+
+The harness used those dates only, not disturbance dates as proof of actual harvest,
+tenure, exceptions, crossings or compliance. It passed no facts; covered rules therefore
+still reported missing evidence. The original-cohort guard rejected the smaller sample.
+No opening identifiers, geometries, reviewer inputs or raw records are committed.

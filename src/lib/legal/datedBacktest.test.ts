@@ -173,10 +173,120 @@ describe('replaying externally held block cases on their recorded dates', () => 
     expect(result.rows.map((r) => r.pass)).toEqual(['record', 'reviewer'])
   })
 
+  it('reports block and crossing coverage separately for each evidence pass', () => {
+    const input = synthetic()
+    const { block } = input.cases[0].passes.record
+    const changed = {
+      ...input,
+      cases: [{ ...input.cases[0], passes: { record: { block, crossings: [block, block] }, reviewer: { block } } }],
+    }
+    const result = rerunDatedBacktest(changed, library)
+    expect(result.passCoverage).toEqual({
+      record: { cases: 1, blockDates: 2, crossingDates: 4 },
+      reviewer: { cases: 1, blockDates: 2, crossingDates: 0 },
+    })
+    expect(result.rows.filter((row) => row.kind === 'crossing').map((row) => row.ordinal)).toEqual([1, 2, 1, 2])
+    expect(() => rerunDatedBacktest(changed, library, { expectOriginalCounts: true })).toThrow(
+      /original back-test counts/,
+    )
+  })
+
+  it('requires the original matrix shape in both passes, not just the right total row count', () => {
+    const input = synthetic()
+    const { block } = input.cases[0].passes.record
+    const complete = {
+      ...input,
+      cases: Array.from({ length: 22 }, (_, i) => {
+        const dates = i === 11 ? { harvest: '2016-11-16' } : { permit: '2016-11-16', harvest: '2016-12-01' }
+        const crossings = i === 0 ? [block, block, block] : i < 22 && i !== 11 ? [block] : []
+        return { caseNumber: i + 1, dates, passes: { record: { block, crossings }, reviewer: { block, crossings } } }
+      }),
+    }
+    const result = rerunDatedBacktest(complete, library, { expectOriginalCounts: true })
+    expect(result.checkedOriginalCounts).toBe(true)
+    expect(result.rows).toHaveLength(2 * (43 + 46))
+    expect(result.missingDates).toEqual([{ caseNumber: 12, dateKind: 'permit' }])
+    // Keep aggregate totals the same while putting two encounters into the wrong case/pass.
+    complete.cases[0].passes.reviewer.crossings = [block, block]
+    complete.cases[1].passes.reviewer.crossings = [block, block]
+    expect(() => rerunDatedBacktest(complete, library, { expectOriginalCounts: true })).toThrow(
+      /original back-test counts/,
+    )
+  })
+
+  it('retains the four original baseline releases but reselects supported dates in original-profile mode', () => {
+    const input = synthetic()
+    const { block } = input.cases[0].passes.record
+    const former = [
+      'bc.forest-permits@1.3.0',
+      'bc.omineca.old-growth@1.2.0',
+      'bc.mackenzie.biodiversity@1.1.0',
+      'bc.block-crossings@1.0.0',
+    ]
+    block.selected = [...former, 'bc.fppr@1.2.0']
+    block.sets = Object.fromEntries(
+      [
+        [
+          former[0],
+          [
+            { id: 'fdu', value: true },
+            { id: 'fsp-standing', value: 'It is in its term' },
+          ],
+        ],
+        [
+          former[1],
+          [
+            { id: 'cofa', value: true },
+            { id: 'cofa-summary', value: false },
+          ],
+        ],
+      ].map(([key, facts]) => {
+        const pack = library.find((p) => releaseKey(p) === key)!
+        return [
+          key,
+          {
+            format: 'pgmaps-legal-facts/v1',
+            pack: pack.id,
+            version: pack.version,
+            source: 'An invented historical review',
+            facts,
+          },
+        ]
+      }),
+    ) as typeof block.sets
+    const before = JSON.stringify(input)
+    const normal = rerunDatedBacktest(input, library)
+    expect(normal.rows[1].releases.map((r) => r.release)).toEqual(block.selected)
+    const result = rerunDatedBacktest(input, library, { useOriginalProfile: true })
+    expect(result.usedOriginalProfile).toBe(true)
+    const permit = result.rows.find((r) => r.dateKind === 'permit')!
+    expect(permit.releases.filter((r) => former.includes(r.baselineRelease!)).every((r) => !r.covered)).toBe(true)
+    const harvest = result.rows.find((r) => r.dateKind === 'harvest')!
+    for (const [index, key] of [
+      'bc.forest-permits@1.4.20140530',
+      'bc.omineca.old-growth@1.3.20140530',
+      'bc.mackenzie.biodiversity@1.2.20101007',
+      'bc.block-crossings@1.1.20160907',
+    ].entries()) {
+      expect(harvest.releases.find((r) => r.release === key)).toMatchObject({
+        baselineRelease: former[index],
+        covered: true,
+      })
+    }
+    expect(harvest.releases.find((r) => r.baselineRelease === former[0])?.answeredFacts).toBe(1)
+    const oldGrowth = harvest.releases.find((r) => r.baselineRelease === former[1])!
+    expect(oldGrowth.changes).toContainEqual({ rule: 'cofa', from: 'review_required', to: 'absent_in_release' })
+    expect(harvest.releases.find((r) => r.release === 'bc.fppr@1.2.0')?.baselineRelease).toBe('bc.fppr@1.2.0')
+    expect(JSON.stringify(input)).toBe(before)
+  })
+
   it('rejects unknown releases and mismatched fact-set keys rather than dropping evidence', () => {
     const unknown = synthetic()
     unknown.cases[0].passes.record.block.selected = ['bc.missing@1.0.0']
     expect(() => rerunDatedBacktest(unknown, library)).toThrow(/unavailable release/)
+    const duplicate = synthetic()
+    duplicate.cases[0].passes.record.block.selected.push('bc.fppr@1.2.0')
+    expect(() => rerunDatedBacktest(duplicate, library)).toThrow(/one release per instrument/)
     const mismatch = synthetic()
     mismatch.cases[0].passes.record.block.sets[releaseKey(fppr)].version = '1.2.0'
     expect(() => rerunDatedBacktest(mismatch, library)).toThrow(/matching stored release/)
