@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parsePack, type Pack } from '../../../packages/legal-rules/src/contract'
 import type { LawSource } from './lawText'
-import { readsPastText, textWindow, type LawHistory } from './lawVersions'
+import { early2018FpprPracticeWindow, readsPastText, textWindow, type LawHistory } from './lawVersions'
 import { parseProvision } from './provisions'
 import { exceptionKey, quotesFor, type RuleQuotesFile } from './ruleQuotes'
 
@@ -102,6 +102,42 @@ function citedSections(p: Pack, sourceId: string) {
 
 const dated = packs.filter((p) => readsPastText(p, new Set(versionByUrl.keys())))
 
+describe('signed-table reconciliation for the early-2018 FPPR practice release', () => {
+  const section52 = (key: string) => {
+    const text: LawSource = read(`catalogue/generated/versions/${key}.sections.json`)
+    return text.sections.find((s) => s.number === '52')!.blocks.map((b) => b.text)
+  }
+  const cited = [...new Set(packs.filter((p) => p.id === 'bc.fppr').flatMap((p) => citedSections(p, 'bc.fppr')))]
+  const window = (h: LawHistory, sections = cited) => early2018FpprPracticeWindow(h, '2017-12-31', sections, 'loo103')
+
+  it('allows only the six attested table glyphs to differ in the stored section', () => {
+    const old = section52('bc.fppr.2017-12-31_2018-06-24')
+    const later = section52('bc.fppr.2018-12-10_2021-02-04')
+    const table = old.findIndex((b) => b.includes('Basal Area to be Retained Within'))
+    expect(table).toBeGreaterThanOrEqual(0)
+    expect(old[table].match(/; >(10|20)\b/g)).toHaveLength(6)
+    expect(old.map((b, i) => (i === table ? b.replace(/; >(10|20)\b/g, '; ≥$1') : b))).toEqual(later)
+    const h = history('bc.fppr')
+    expect(textWindow(h, '2017-12-31', cited, 'loo103').through).toBe('2017-12-31')
+    expect(window(h).through).toBe('2018-06-24')
+  })
+
+  it('fails closed on a real amendment, another cited-section difference or an unknown fingerprint', () => {
+    const h = history('bc.fppr')
+    h.pointInTime.changes['2018-03-01'] = ['52']
+    expect(window(h).through).toBe('2018-02-28')
+    delete h.pointInTime.changes['2018-03-01']
+    const later = h.consolidations.find((r) => r.collection === 'loo104')!.sections!
+    const original = later['64']
+    expect(cited).toContain('64')
+    later['64'] = 'aaaaaaaaaaaaaaaa'
+    expect(window(h).through).toBe('2017-12-31')
+    later['64'] = original
+    later['52'] = 'aaaaaaaaaaaaaaaa'
+    expect(window(h).through).toBe('2017-12-31')
+  })
+})
+
 describe('dated releases', () => {
   it('ships some', () => expect(dated.length).toBeGreaterThan(0))
 
@@ -127,7 +163,9 @@ describe('dated releases', () => {
         // Every release of the instrument counts: a section a dated release leaves out because it
         // did not exist yet must still not exist on any date the release covers.
         const sections = [...new Set(packs.filter((x) => x.id === p.id).flatMap((x) => citedSections(x, v.sourceId)))]
-        const w = textWindow(history(v.sourceId), v.consolidation.date, sections, v.consolidation.collection)
+        // Only this practice release relies on the signed-table reconciliation.
+        const window = p.id === 'bc.fppr' && p.version === '1.3.20180101' ? early2018FpprPracticeWindow : textWindow
+        const w = window(history(v.sourceId), v.consolidation.date, sections, v.consolidation.collection)
         if (p.coverage.from < w.from || p.coverage.through > w.through)
           wrong.push(
             `${p.id}@${p.version} covers ${p.coverage.from} to ${p.coverage.through}; ${v.key} prints its sections ${w.from} to ${w.through}`,
