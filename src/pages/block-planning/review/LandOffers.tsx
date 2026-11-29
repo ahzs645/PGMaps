@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { releaseKey, type Pack } from '../../../../packages/legal-rules/src/contract'
 import type { Plan, ReviewCase } from '../plan'
-import { groundReadCurrent, groundReadOf } from '../ground/record'
+import { groundReadCurrent, groundReadDate, groundReadOf, groundReadServes } from '../ground/record'
 import { setFact } from './caseEdits'
 import { landCandidates, LAND_STATUS_INSTRUMENT, MINERAL_TENURE_INSTRUMENT, type LandOffer } from './landCandidates'
 import { MACKENZIE_INSTRUMENT, orderAreaCandidates } from './orderAreaCandidates'
@@ -81,8 +81,14 @@ export function landOfferHints({
   const pack = selected(LAND_STATUS_INSTRUMENT)
   const mining = selected(MINERAL_TENURE_INSTRUMENT)
   const read = groundReadOf(plan, block, schedule)
-  const current = read && groundReadCurrent(plan, read) ? read : undefined
-  const stale = read && !current ? 'The block shape changed since the ground was read. ' : ''
+  // A read speaks for the review's date only: one for that date, or today's map for a review dated today or later.
+  const current = read && groundReadCurrent(plan, read) && groundReadServes(read, review.date) ? read : undefined
+  const stale =
+    read && !groundReadCurrent(plan, read)
+      ? 'The block shape changed since the ground was read. '
+      : read && !current
+        ? `The ground was read for ${groundReadDate(read)}; this review is dated ${review.date}. `
+        : ''
   const areas = areaHints()
   if (!pack && !mining) return areas
   const candidates = landCandidates(current)

@@ -13,6 +13,7 @@
 import { bool, int, list, object, oneOf, optional, text, type JsonObject } from '@/lib/jsonGuards'
 import { entryOf, shapeOf, type Block, type Plan } from '../plan'
 import { shapeSignature } from '../records'
+import type { LayerDating } from '@/lib/legal/groundAsOf'
 
 export const READ_STATUSES = ['read', 'failed', 'truncated'] as const
 export type ReadStatus = (typeof READ_STATUSES)[number]
@@ -216,6 +217,80 @@ export interface GroundRead {
   /** Context layers read on the footprint; absent in a read made before they were. */
   context?: GroundContextRead[]
   precedent?: GroundPrecedent
+  /**
+   * The ground as it stood on an earlier date (`groundAsOf.ts`): the date, and for each layer how it
+   * was dated and what was left off. Absent: the read is today's map.
+   */
+  asOf?: GroundReadAsOf
+}
+
+export interface GroundLayerAsOf {
+  layer: string
+  dating: LayerDating
+  later: string[]
+  ended: number
+  superseded: number
+  /** Absent in a read made before it was counted. */
+  amendedSince?: number
+  undated: number
+}
+
+export interface GroundReadAsOf {
+  date: string
+  layers: GroundLayerAsOf[]
+}
+
+/** The date a read shows the ground on: the date it was read for, else the day it was read. */
+export const groundReadDate = (read: Pick<GroundRead, 'asOf' | 'readOn'>) => read.asOf?.date ?? read.readOn
+
+/**
+ * Whether a read shows the ground on a review's date: one read for that date, or a read of today's
+ * map when the review is dated that day or later. A read of today's map does not speak for an
+ * earlier date, and one read for a date speaks for that date only.
+ */
+export const groundReadServes = (read: Pick<GroundRead, 'asOf' | 'readOn'>, date: string) =>
+  read.asOf ? read.asOf.date === date : date >= read.readOn
+
+/** The date to read the ground for a review dated `date`, read on `today`: the review's date when it is earlier. */
+export const groundReadFor = (date: string, today: string) => (date < today ? date : undefined)
+
+/**
+ * What a read made for an earlier date says about its layers (`groundAsOf.ts`), one line for how
+ * each layer was dated and one for each layer that left records off the block or kept undated ones.
+ * Empty for a read of today's map.
+ */
+export function asOfLines(read: Pick<GroundRead, 'asOf'>, title: (layer: string) => string): string[] {
+  if (!read.asOf) return []
+  const { date, layers } = read.asOf
+  const names = (dating: LayerDating) =>
+    layers
+      .filter((l) => l.dating === dating)
+      .map((l) => title(l.layer))
+      .join(', ')
+  const kinds = [
+    ['as-it-stood', 'Read as it stood, ended records with their dates'],
+    [
+      'today-dated',
+      `Today's records only, left off where they began after ${date}; one cancelled or replaced since is not held`,
+    ],
+    ['today', "Today's map, not dated: nothing in these layers says what was there then"],
+  ] as const
+  return [
+    `Read as the ground stood on ${date}, where each layer's dates allow`,
+    ...kinds.flatMap(([dating, what]) => (names(dating) ? [`${what}: ${names(dating)}`] : [])),
+    ...layers.flatMap((l) => {
+      const parts = [
+        l.later.length ? `left off the block, made or amended after ${date}: ${l.later.join(', ')}` : '',
+        l.ended ? `${l.ended} ended before it` : '',
+        l.superseded ? `${l.superseded} replaced by a later amendment by then` : '',
+        l.amendedSince ? `${l.amendedSince} from amendments made after it` : '',
+        l.undated
+          ? `${l.undated} kept whose dates do not say whether ${l.undated === 1 ? 'it' : 'they'} held then`
+          : '',
+      ].filter(Boolean)
+      return parts.length ? [`${title(l.layer)}: ${parts.join('; ')}`] : []
+    }),
+  ]
 }
 
 /**
@@ -475,6 +550,35 @@ export function parseGroundRead(value: unknown, at = 'ground read'): GroundRead 
       ? { context: list(o.context, `${at} context`, 20).map((x, i) => contextRead(x, `${at} context ${i + 1}`)) }
       : {}),
     precedent: optional(o, 'precedent', (v) => precedent(v, `${at} precedent`)),
+    ...(o.asOf !== undefined ? { asOf: readAsOf(o.asOf, `${at} asOf`) } : {}),
+  }
+}
+
+function readAsOf(value: unknown, at: string): GroundReadAsOf {
+  const o = object(value, at)
+  const count = (v: unknown, label: string) => {
+    const n = num(v, label)
+    if (!Number.isInteger(n) || n < 0) throw Error(`${label} must be a count.`)
+    return n
+  }
+  return {
+    date: day(o.date, `${at} date`),
+    layers: list(o.layers, `${at} layers`, 60).map((x, i) => {
+      const l = object(x, `${at} layer ${i + 1}`)
+      return {
+        layer: text(l.layer, `${at} layer ${i + 1} id`, 50),
+        dating: oneOf(l.dating, `${at} layer ${i + 1} dating`, ['as-it-stood', 'today-dated', 'today'] as const),
+        later: list(l.later, `${at} layer ${i + 1} later`, 500).map((v, j) =>
+          text(v, `${at} layer ${i + 1} later ${j + 1}`, 200),
+        ),
+        ended: count(l.ended, `${at} layer ${i + 1} ended`),
+        superseded: count(l.superseded, `${at} layer ${i + 1} superseded`),
+        ...(l.amendedSince !== undefined
+          ? { amendedSince: count(l.amendedSince, `${at} layer ${i + 1} amendedSince`) }
+          : {}),
+        undated: count(l.undated, `${at} layer ${i + 1} undated`),
+      }
+    }),
   }
 }
 

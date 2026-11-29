@@ -20,6 +20,7 @@
  *
  * DOM- and network-free: `fetch` and the overlays (`groundOverlay`, `oldForest.ts`) are passed in.
  */
+import { datedInstruments, layerDating, rowsAsOf, type LayerAsOfTally } from '@/lib/legal/groundAsOf'
 import { GROUND_CATALOGUE, type GroundCatalogue, type GroundLayer } from '@/lib/legal/groundInstruments'
 import {
   isLine,
@@ -316,6 +317,7 @@ export async function readGroundInstruments({
   signal,
   overlay,
   readOn,
+  asOf,
   onProgress,
   catalogue = GROUND_CATALOGUE,
   radiusM = PRECEDENT_RADIUS_METRES,
@@ -332,6 +334,11 @@ export async function readGroundInstruments({
   signal?: AbortSignal
   overlay: GroundOverlay
   readOn: string
+  /**
+   * Read the ground as it stood on this date (`groundAsOf.ts`): each dated layer's records sorted by
+   * their dates, the others read as today's map and said so. Absent: today's map.
+   */
+  asOf?: string
   onProgress?: (stage: GroundStage) => void
   catalogue?: GroundCatalogue
   radiusM?: number
@@ -346,13 +353,21 @@ export async function readGroundInstruments({
   const context: GroundContextRead[] = []
   const total = catalogue.layers.length
   let done = 0
+  // In a dated read a condition holding today's records only is widened, or leaves its instrument out.
+  const instrumentsOf = (layer: GroundLayer) =>
+    asOf && layer.asOf
+      ? datedInstruments(layer, layerInstruments(layer, catalogue))
+      : layerInstruments(layer, catalogue)
+  const tallies = new Map<string, LayerAsOfTally>()
   const outcomes = await inLanes(catalogue.layers, concurrency, async (layer): Promise<LayerOutcome> => {
     onProgress?.({ kind: 'layer', layer, done, total })
     try {
+      const instruments = instrumentsOf(layer)
+      if (!layer.context && !instruments.length) return { answer: { status: 'read', rows: [] } }
       // A context layer holds no instrument and is read whole.
-      const answer = await readGroundLayer({
+      const read = await readGroundLayer({
         layer,
-        instruments: layerInstruments(layer, catalogue),
+        instruments,
         footprint,
         fetch,
         signal,
@@ -360,7 +375,10 @@ export async function readGroundInstruments({
         cap: MAX_GROUND_FEATURES,
         grouping,
       })
-      return { answer }
+      if (!asOf) return { answer: read }
+      const { rows, tally } = rowsAsOf(layer, read.rows, asOf, (r) => describeFeature(layer, r.properties).id)
+      tallies.set(layer.id, tally)
+      return { answer: { ...read, rows } }
     } catch (e) {
       if (aborted(signal, e)) throw e
       return { message: e instanceof Error && e.message ? e.message.slice(0, 2000) : 'The read failed.' }
@@ -370,10 +388,21 @@ export async function readGroundInstruments({
   })
   catalogue.layers.forEach((layer, k) => {
     const outcome = outcomes[k]
-    const instruments = layerInstruments(layer, catalogue)
+    const instruments = instrumentsOf(layer)
+    // An instrument a dated read leaves out (a plan submitted today) was not read for the date.
+    if (asOf)
+      for (const x of layerInstruments(layer, catalogue))
+        if (!instruments.some((y) => y.id === x.id))
+          reads.push({
+            instrument: x.id,
+            status: 'read',
+            message: `Not read for ${asOf}: ${layer.asOf?.note ?? 'it holds only today’s records.'}`,
+            features: [],
+            coveredHa: 0,
+          })
     // A context layer holds no instrument and no reach: it is read whole for what lies under the
     // block, which the land status review offers as a candidate, and measured like an instrument.
-    if (!instruments.length) {
+    if (layer.context) {
       context.push(measureContext(layer, outcome, footprint, footprintHa, overlay, readOn))
       return
     }
@@ -446,6 +475,18 @@ export async function readGroundInstruments({
     instruments: reads,
     context,
     ...(precedent ? { precedent } : {}),
+    ...(asOf
+      ? {
+          asOf: {
+            date: asOf,
+            layers: catalogue.layers.map((layer) => ({
+              layer: layer.id,
+              dating: layerDating(layer),
+              ...(tallies.get(layer.id) ?? { later: [], ended: 0, superseded: 0, amendedSince: 0, undated: 0 }),
+            })),
+          },
+        }
+      : {}),
   }
 }
 

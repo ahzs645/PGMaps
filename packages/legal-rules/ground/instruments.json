@@ -1,6 +1,6 @@
 {
   "format": "pgmaps-ground-instruments/v1",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "readOn": "2026-11-27",
   "sourceLabels": {
     "bc.land-act": "Land Act",
@@ -178,6 +178,11 @@
       "date": {
         "field": "LEGALIZATION_DATE",
         "label": "Legalised"
+      },
+      "asOf": {
+        "keeps": "current",
+        "starts": "LEGALIZATION_DATE",
+        "note": "DataBC keeps only the records in force today, so one cancelled, rescinded or replaced since is not read. A legal objective made or amended after the date is left off the block and listed: its earlier form, if any, is not held. A record's shape and attributes are as mapped today."
       }
     },
     {
@@ -232,6 +237,11 @@
       "date": {
         "field": "LEGALIZATION_FRPA_DATE",
         "label": "Legalised under FRPA"
+      },
+      "asOf": {
+        "keeps": "current",
+        "starts": "LEGALIZATION_FRPA_DATE",
+        "note": "DataBC keeps only the records in force today, so one cancelled, rescinded or replaced since is not read. A legal OGMA made or amended after the date is left off the block and listed: its earlier form, if any, is not held. A record's shape and attributes are as mapped today."
       }
     },
     {
@@ -293,6 +303,11 @@
       "date": {
         "field": "DATE_OF_NOTICE",
         "label": "Gazette notice"
+      },
+      "asOf": {
+        "keeps": "current",
+        "starts": "APPROVAL_DATE",
+        "note": "DataBC keeps only the records in force today, so one cancelled, rescinded or replaced since is not read. A winter range made or amended after the date is left off the block and listed: its earlier form, if any, is not held. A record's shape and attributes are as mapped today."
       }
     },
     {
@@ -348,6 +363,11 @@
       "date": {
         "field": "NOTICE_DATE",
         "label": "Gazette notice"
+      },
+      "asOf": {
+        "keeps": "current",
+        "starts": "APPROVAL_DATE",
+        "note": "DataBC keeps only the records in force today, so one cancelled, rescinded or replaced since is not read. A habitat area made or amended after the date is left off the block and listed: its earlier form, if any, is not held. A record's shape and attributes are as mapped today."
       }
     },
     {
@@ -365,7 +385,8 @@
         "FILE_STATUS_CODE",
         "LIFE_CYCLE_STATUS_CODE",
         "AUTHORIZED_USE",
-        "ADMIN_DISTRICT_CODE"
+        "ADMIN_DISTRICT_CODE",
+        "RETIREMENT_DATE"
       ],
       "feature": {
         "id": {
@@ -408,7 +429,28 @@
         ]
       },
       "date": null,
-      "dateNote": "The range tenure layer carries no issue or effective date; the agreement on the RAN file gives it."
+      "dateNote": "The range tenure layer carries no issue or effective date; the agreement on the RAN file gives it.",
+      "asOf": {
+        "keeps": "ended",
+        "ended": {
+          "field": "LIFE_CYCLE_STATUS_CODE",
+          "in": ["RETIRED"],
+          "on": "RETIREMENT_DATE"
+        },
+        "status": [
+          {
+            "current": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["ACTIVE"]
+            },
+            "dated": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["ACTIVE", "RETIRED"]
+            }
+          }
+        ],
+        "note": "Retired range tenures are kept with their retirement date and read as they stood; one retired with no date given is kept and counted as undated. The layer gives no start date, so a tenure issued after the date cannot be told apart."
+      }
     },
     {
       "id": "parks",
@@ -463,6 +505,11 @@
       "date": {
         "field": "ESTABLISHMENT_DATE",
         "label": "Established"
+      },
+      "asOf": {
+        "keeps": "current",
+        "starts": "ESTABLISHMENT_DATE",
+        "note": "DataBC keeps only the records in force today, so one cancelled, rescinded or replaced since is not read. A protected area established after the date is left off the block and listed. Its boundary is today's, so an addition since is read as if it had been there. A record's shape and attributes are as mapped today."
       }
     },
     {
@@ -478,7 +525,8 @@
         "PLAN_NUMBER",
         "PARCEL_CLASS",
         "PARCEL_STATUS",
-        "OWNER_TYPE"
+        "OWNER_TYPE",
+        "PARCEL_START_DATE"
       ],
       "feature": {
         "id": {
@@ -509,7 +557,12 @@
         ]
       },
       "date": null,
-      "dateNote": "ParcelMap BC records no date the land left the Crown; the title does."
+      "dateNote": "ParcelMap BC records no date the land left the Crown; the title does.",
+      "asOf": {
+        "keeps": "current",
+        "starts": "PARCEL_START_DATE",
+        "note": "ParcelMap BC keeps only active parcels: a parcel cancelled since (subdivided, consolidated or taken back by the Crown) is not read, and many parcels carry no start date, so they are kept and counted as undated. A parcel's owner type is today's: the title on the date decides."
+      }
     },
     {
       "id": "community-watersheds",
@@ -634,6 +687,11 @@
       "date": {
         "field": "ISSUE_DATE",
         "label": "Issued"
+      },
+      "asOf": {
+        "keeps": "current",
+        "starts": "ISSUE_DATE",
+        "note": "DataBC keeps only the records in force today, so one cancelled, rescinded or replaced since is not read. A tenure forfeited or cancelled since is not read; one issued after the date is left off the block and listed."
       }
     },
     {
@@ -655,7 +713,8 @@
         "PURPOSE_USE",
         "SOURCE_NAME",
         "QUANTITY",
-        "QUANTITY_UNITS"
+        "QUANTITY_UNITS",
+        "LICENCE_STATUS_DATE"
       ],
       "geometry": "point",
       "near": {
@@ -716,7 +775,28 @@
         ]
       },
       "date": null,
-      "dateNote": "A water licence's priority date sets its precedence under first in time, first in right; it is not the date it took effect."
+      "dateNote": "A water licence's priority date sets its precedence under first in time, first in right; it is not the date it took effect.",
+      "asOf": {
+        "keeps": "ended",
+        "ended": {
+          "field": "LICENCE_STATUS",
+          "in": ["Cancelled", "Abandoned", "Expired"],
+          "on": "LICENCE_STATUS_DATE"
+        },
+        "status": [
+          {
+            "current": {
+              "field": "LICENCE_STATUS",
+              "in": ["Current"]
+            },
+            "dated": {
+              "field": "LICENCE_STATUS",
+              "in": ["Current", "Cancelled", "Abandoned", "Expired"]
+            }
+          }
+        ],
+        "note": "Cancelled, abandoned and expired licences are kept with the date of that status and read as they stood. The layer gives no issue date (a priority date is the application's), so a licence issued after the date cannot be told apart."
+      }
     },
     {
       "id": "managed-licences",
@@ -732,7 +812,8 @@
         "ML_TYPE_CODE",
         "FILE_STATUS_CODE",
         "LIFE_CYCLE_STATUS_CODE",
-        "ADMIN_DISTRICT_CODE"
+        "ADMIN_DISTRICT_CODE",
+        "RETIREMENT_DATE"
       ],
       "feature": {
         "id": {
@@ -767,7 +848,28 @@
         ]
       },
       "date": null,
-      "dateNote": "The managed licence layer records no award date; the licence document gives it."
+      "dateNote": "The managed licence layer records no award date; the licence document gives it.",
+      "asOf": {
+        "keeps": "ended",
+        "ended": {
+          "field": "LIFE_CYCLE_STATUS_CODE",
+          "in": ["RETIRED"],
+          "on": "RETIREMENT_DATE"
+        },
+        "status": [
+          {
+            "current": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["ACTIVE"]
+            },
+            "dated": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["ACTIVE", "RETIRED"]
+            }
+          }
+        ],
+        "note": "Retired licence areas are kept with their retirement date and read as they stood; one retired with no date given is kept and counted as undated. The layer gives no start date, so a licence area added after the date cannot be told apart."
+      }
     },
     {
       "id": "tfl",
@@ -813,7 +915,8 @@
         "PROJECT_ESTABLISHED_DATE",
         "RESOURCE_FEATURE_IND",
         "LIFE_CYCLE_STATUS_CODE",
-        "FILE_STATUS_CODE"
+        "FILE_STATUS_CODE",
+        "RETIREMENT_DATE"
       ],
       "feature": {
         "id": {
@@ -851,6 +954,28 @@
       "date": {
         "field": "PROJECT_ESTABLISHED_DATE",
         "label": "Established"
+      },
+      "asOf": {
+        "keeps": "ended",
+        "starts": "PROJECT_ESTABLISHED_DATE",
+        "ended": {
+          "field": "LIFE_CYCLE_STATUS_CODE",
+          "in": ["RETIRED"],
+          "on": "RETIREMENT_DATE"
+        },
+        "status": [
+          {
+            "current": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["ACTIVE"]
+            },
+            "dated": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["ACTIVE", "RETIRED"]
+            }
+          }
+        ],
+        "note": "Retired sites are kept with their retirement date, and every site with its established date, so the layer is read as it stood. A site retired with no date given is kept and counted as undated."
       }
     },
     {
@@ -868,7 +993,8 @@
         "PROJECT_TYPE",
         "PROJECT_ESTABLISHED_DATE",
         "LIFE_CYCLE_STATUS_CODE",
-        "FILE_STATUS_CODE"
+        "FILE_STATUS_CODE",
+        "RETIREMENT_DATE"
       ],
       "geometry": "line",
       "near": {
@@ -907,6 +1033,28 @@
       "date": {
         "field": "PROJECT_ESTABLISHED_DATE",
         "label": "Established"
+      },
+      "asOf": {
+        "keeps": "ended",
+        "starts": "PROJECT_ESTABLISHED_DATE",
+        "ended": {
+          "field": "LIFE_CYCLE_STATUS_CODE",
+          "in": ["RETIRED"],
+          "on": "RETIREMENT_DATE"
+        },
+        "status": [
+          {
+            "current": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["ACTIVE"]
+            },
+            "dated": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["ACTIVE", "RETIRED"]
+            }
+          }
+        ],
+        "note": "Retired trails are kept with their retirement date, and every trail with its established date, so the layer is read as it stood. A trail retired with no date given is kept and counted as undated."
       }
     },
     {
@@ -1076,7 +1224,12 @@
         "field": "ORIGINAL_DECISION_DATE",
         "label": "Decided"
       },
-      "dateNote": "The 2009 non-legal OGMAs (PRG_DPG) carry no decision date in the layer; the district's 2009 direction that set them aside gives it."
+      "dateNote": "The 2009 non-legal OGMAs (PRG_DPG) carry no decision date in the layer; the district's 2009 direction that set them aside gives it.",
+      "asOf": {
+        "keeps": "current",
+        "starts": "ORIGINAL_DECISION_DATE",
+        "note": "DataBC keeps only the records in force today, so one cancelled, rescinded or replaced since is not read. A non-legal OGMA made or amended after the date is left off the block and listed: its earlier form, if any, is not held. A record's shape and attributes are as mapped today."
+      }
     },
     {
       "id": "special-purpose-areas",
@@ -1147,6 +1300,30 @@
       "date": {
         "field": "EFFECTIVE_DATE",
         "label": "Effective"
+      },
+      "asOf": {
+        "keeps": "ended",
+        "starts": "EFFECTIVE_DATE",
+        "ends": [
+          {
+            "field": "CANCELLATION_DATE",
+            "through": false
+          },
+          {
+            "field": "EXPIRY_DATE",
+            "through": true
+          }
+        ],
+        "status": [
+          {
+            "current": {
+              "field": "EXPIRED_OR_CANCELLED",
+              "notIn": ["Y"]
+            },
+            "dated": null
+          }
+        ],
+        "note": "Expired and cancelled special purpose areas are kept with their dates, so the layer is read as it stood."
       }
     },
     {
@@ -1335,6 +1512,11 @@
       "date": {
         "field": "NOTICE_DATE",
         "label": "Notice"
+      },
+      "asOf": {
+        "keeps": "current",
+        "starts": "APPROVAL_DATE",
+        "note": "DataBC keeps only the records in force today, so one cancelled, rescinded or replaced since is not read. A watershed made or amended after the date is left off the block and listed: its earlier form, if any, is not held. A record's shape and attributes are as mapped today."
       }
     },
     {
@@ -1440,7 +1622,36 @@
         ]
       },
       "date": null,
-      "dateNote": "A unit has no effective date of its own: the layer's term dates follow the plan's latest amendment or extension (FRPA s. 6(2)), so precedent counts every date. Whether the term shown is the plan's whole term is in the plan."
+      "dateNote": "A unit has no effective date of its own: the layer's term dates follow the plan's latest amendment or extension (FRPA s. 6(2)), so precedent counts every date. Whether the term shown is the plan's whole term is in the plan.",
+      "asOf": {
+        "keeps": "ended",
+        "starts": "PLAN_START_DATE",
+        "status": [
+          {
+            "current": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["APPROVED"]
+            },
+            "dated": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["APPROVED", "PREVIOUS"]
+            }
+          },
+          {
+            "current": {
+              "field": "LIFE_CYCLE_STATUS_CODE",
+              "in": ["SUBMITTED"]
+            },
+            "dated": false
+          }
+        ],
+        "latest": {
+          "by": ["FSP_ID"],
+          "date": "PLAN_START_DATE",
+          "of": "FSP_AMENDMENT_NUMBER"
+        },
+        "note": "Every amendment of a plan is kept, each with its own records of the plan's development units, so a plan is read as the latest amendment in effect on or before the date (by its start date) mapped it. Only the units on the block are read, so an amendment that took the block out of every unit is not seen. Whether the plan was in its term then is the reviewer's answer (the FSP's standing): the layer's plan end dates do not settle it. A plan submitted today is not read for an earlier date."
+      }
     },
     {
       "id": "fsp-identified-areas",
@@ -1507,7 +1718,12 @@
         ]
       },
       "date": null,
-      "dateNote": "The layer does not say when an area was identified: the plan amendment that identified it does, and the plan and amendment dates are shown."
+      "dateNote": "The layer does not say when an area was identified: the plan amendment that identified it does, and the plan and amendment dates are shown.",
+      "asOf": {
+        "keeps": "current",
+        "starts": "AMENDMENT_APPROVAL_DATE",
+        "note": "Only the approved amendment of today is read. A identified area made or amended after the date is left off the block and listed: its earlier form, if any, is not held. A record's shape and attributes are as mapped today."
+      }
     },
     {
       "id": "treaty-lands",
@@ -1550,7 +1766,12 @@
         "field": "EFFECTIVE_DATE",
         "label": "Effective"
       },
-      "context": "Listed for what lies under a block: the visual quality page's land status checks read it. No instrument here has reach cells, because the final agreements and the Acts that bring them into effect were not read for this catalogue; the planner's On this ground reads it with no reach, for the land status review's candidates, and no cell may be given for it until they are."
+      "context": "Listed for what lies under a block: the visual quality page's land status checks read it. No instrument here has reach cells, because the final agreements and the Acts that bring them into effect were not read for this catalogue; the planner's On this ground reads it with no reach, for the land status review's candidates, and no cell may be given for it until they are.",
+      "asOf": {
+        "keeps": "current",
+        "starts": "EFFECTIVE_DATE",
+        "note": "Treaty settlement land is read from its treaty's effective date; land added to it since is read as if it had been there."
+      }
     },
     {
       "id": "indian-reserves",
@@ -1622,7 +1843,13 @@
       "geometryField": "GEOMETRY",
       "key": "LANDSCAPE_UNIT_ID",
       "catalogue": "https://catalogue.data.gov.bc.ca/dataset/11277e35-d8be-47e4-bb1f-c38e393179c6",
-      "fields": ["LANDSCAPE_UNIT_ID", "LANDSCAPE_UNIT_PROVID", "LANDSCAPE_UNIT_NAME", "BIODIVERSITY_EMPHASIS_OPTION"],
+      "fields": [
+        "LANDSCAPE_UNIT_ID",
+        "LANDSCAPE_UNIT_PROVID",
+        "LANDSCAPE_UNIT_NAME",
+        "BIODIVERSITY_EMPHASIS_OPTION",
+        "ORIGINAL_DECISION_DATE"
+      ],
       "geometry": "area",
       "feature": {
         "id": {
@@ -1650,7 +1877,12 @@
       },
       "date": null,
       "dateNote": "The layer records when a boundary changed, not when a unit was established; the order naming it does.",
-      "context": "Listed for which orders reach a block: the block review offers from it whether the block is in a landscape unit an order names (the Mackenzie order’s units and its Wildlands units, the Obo River and Fox landscape units, the 2004 provincial non-spatial old growth order’s Appendix 1, Table 1 with the unit’s printed emphasis) and whether it is in the Mackenzie district, by the district Table 1’s transcription places the unit in. A landscape unit is a planning unit, not an instrument: the orders that name it hold the rules, and their packs ask whether they reach the block, so it has no reach cells."
+      "context": "Listed for which orders reach a block: the block review offers from it whether the block is in a landscape unit an order names (the Mackenzie order’s units and its Wildlands units, the Obo River and Fox landscape units, the 2004 provincial non-spatial old growth order’s Appendix 1, Table 1 with the unit’s printed emphasis) and whether it is in the Mackenzie district, by the district Table 1’s transcription places the unit in. A landscape unit is a planning unit, not an instrument: the orders that name it hold the rules, and their packs ask whether they reach the block, so it has no reach cells.",
+      "asOf": {
+        "keeps": "current",
+        "starts": "ORIGINAL_DECISION_DATE",
+        "note": "DataBC keeps only the records in force today, so one cancelled, rescinded or replaced since is not read. A record's shape and attributes are as mapped today."
+      }
     }
   ],
   "instruments": [

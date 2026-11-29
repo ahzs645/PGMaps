@@ -65,7 +65,7 @@ import {
   REACH_LABELS,
 } from '@/lib/legal/groundInstruments'
 import { precedentSummary } from './ground/precedent'
-import { failedByReason, groundReadCurrent, nearText, sliverLines, type GroundRead } from './ground/record'
+import { asOfLines, failedByReason, groundReadCurrent, nearText, sliverLines, type GroundRead } from './ground/record'
 import { documentRequests } from './ground/requests'
 import { exceptionsToRequest, wildlifeCitesText, wildlifeRows, withheldRequests } from './ground/wildlifeMeasures'
 import { CROSSING_ORIGIN_LABELS, CROSSING_ROLE_LABELS, CROSSING_STRUCTURE_LABELS } from './crossings/record'
@@ -500,7 +500,7 @@ function groundHtml(plan: Plan, read: GroundRead, names: Record<string, string>)
       binds: w.binds,
     }))
   })
-  return `<h3>${escape(names[read.schedule] ?? read.schedule)} · ${escape(block?.name ?? read.block)} · ${escape(shape?.name ?? read.shape)} · read ${escape(read.readOn)}</h3>
+  return `<h3>${escape(names[read.schedule] ?? read.schedule)} · ${escape(block?.name ?? read.block)} · ${escape(shape?.name ?? read.shape)} · read ${escape(read.readOn)}${read.asOf ? ` for ${escape(read.asOf.date)}` : ''}</h3>
 ${groundReadCurrent(plan, read) ? '' : '<p class="warn">The block shape changed since this read. Read it again before relying on it.</p>'}
 <p class="note">DataBC layers read against the ${read.footprintHa.toFixed(2)} ha footprint, each cell from the provisions it cites (catalogue ${escape(read.catalogue)}). A screen, never a legal determination: it decides no fact, and an instrument that is not mapped can still apply.</p>
 ${
@@ -520,6 +520,9 @@ ${failedByReason(failed)
   .join('\n')}
 ${empty.length ? `<p class="note">Read, nothing mapped on the footprint: ${escape(empty.map((r) => label(r.instrument)).join(', '))}.</p>` : ''}
 ${slivers.map((line) => `<p class="note">${escape(line)}.</p>`).join('\n')}
+${asOfLines(read, (id) => groundLayer(id)?.title ?? id)
+  .map((line) => `<p class="note">${escape(line)}.</p>`)
+  .join('\n')}
 ${
   found.length && read.precedent
     ? `<h4>Precedent within ${read.precedent.radiusM / 1000} km (RESULTS and other public records)</h4>
