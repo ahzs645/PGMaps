@@ -14,16 +14,21 @@ import {
   type GroundInstrument,
   type ReachCell,
 } from '@/lib/legal/groundInstruments'
+import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import type { Block, Plan } from '../plan'
 import type { StepProps } from '../steps/types'
 import type { GroundStage } from './groundRead'
 import { NO_OBLIGATION_CATEGORIES, precedentSummary } from './precedent'
 import {
+  asOfLines,
   failedByReason,
   groundFootprint,
   groundReadCurrent,
+  groundReadDate,
+  groundReadFor,
   groundReadOf,
+  groundReadServes,
   nearText,
   saveGroundRead,
   sliverLines,
@@ -96,6 +101,9 @@ export function GroundInstruments({
 
   const read = groundReadOf(plan, block.id, schedule)
   const current = Boolean(read && groundReadCurrent(plan, read))
+  // The block review's legal assessment date: an earlier date is read as the ground stood then.
+  const reviewDate = plan.reviews[block.id]?.date ?? profile.assessmentDate
+  const readFor = groundReadFor(reviewDate, today())
   // The library holds each pack's releases; a fact a later release added is in that one only.
   const factLabel = (pack: string, fact: string) =>
     library
@@ -122,6 +130,7 @@ export function GroundInstruments({
         signal: controller.signal,
         overlay: groundOverlay,
         readOn: today(),
+        asOf: readFor,
         onProgress: (stage) => setState({ status: 'reading', stage: stageText(stage) }),
       })
       if (controller.signal.aborted) return
@@ -215,17 +224,29 @@ export function GroundInstruments({
           {read ? 'Read this ground again' : 'Read the instruments on this ground'}
         </Button>
       )}
+      {readFor && (
+        <p className="text-2xs text-muted-foreground" data-testid="block-planning-ground-as-of">
+          The review is dated {readFor}, before today, so the ground is read as it stood then where each layer&rsquo;s
+          dates allow; a layer that keeps no dates is read as today&rsquo;s map, and the read says which.
+        </p>
+      )}
       {state.status === 'failed' && <InlineAlert tone="error">{state.error}</InlineAlert>}
       {read && !current && (
         <InlineAlert tone="warning">
           The block shape changed since this read ({read.readOn}). Read it again before relying on it.
         </InlineAlert>
       )}
+      {read && current && !groundReadServes(read, reviewDate) && (
+        <InlineAlert tone="warning">
+          This read shows the ground on {groundReadDate(read)}; the review is dated {reviewDate}. Read it again for the
+          review&rsquo;s date before relying on it.
+        </InlineAlert>
+      )}
       {read && (
         <>
           {found.length ? (
             <CalculationTable
-              caption={`What each instrument can reach · read ${read.readOn} · ${ha(read.footprintHa)} ha footprint`}
+              caption={`What each instrument can reach · read ${read.readOn}${read.asOf ? ` for ${read.asOf.date}` : ''} · ${ha(read.footprintHa)} ha footprint`}
               rows={matrix}
               rowKey={(r) => r.key}
               columns={[
@@ -297,6 +318,15 @@ export function GroundInstruments({
           {slivers.length > 0 && (
             <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="block-planning-ground-slivers">
               {slivers.map((line) => (
+                <li key={line} className="[overflow-wrap:anywhere]">
+                  {line}.
+                </li>
+              ))}
+            </ul>
+          )}
+          {read.asOf && (
+            <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="block-planning-ground-dated">
+              {asOfLines(read, (id) => groundLayer(id)?.title ?? id).map((line) => (
                 <li key={line} className="[overflow-wrap:anywhere]">
                   {line}.
                 </li>

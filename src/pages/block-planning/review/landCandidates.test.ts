@@ -343,4 +343,15 @@ describe('land status candidates', () => {
     // A sliver of a federal parcel is the boundaries meeting.
     expect(offer(read({ federalHa: 0.0004 }), 'land')).toBe(LAND.crown)
   })
+
+  it('offers no land from a dated read that left off a parcel begun after its date, and offers from one that did not', () => {
+    const layers = (later: string[]) => [
+      { layer: 'private', dating: 'today-dated' as const, later, ended: 0, superseded: 0, undated: 0 },
+    ]
+    const gap = { ...read({}), asOf: { date: '2021-01-27', layers: layers(['PID (record 2701372)']) } }
+    const c = landCandidates(gap)!
+    expect(c.offers.find((o) => o.fact === 'land')).toBeUndefined()
+    expect(c.notes.join(' ')).toContain('began after that date')
+    expect(offer({ ...read({}), asOf: { date: '2021-01-27', layers: layers([]) } }, 'land')).toBe(LAND.crown)
+  })
 })

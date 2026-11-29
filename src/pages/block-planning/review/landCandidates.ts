@@ -10,7 +10,6 @@
  *
  * DOM- and network-free.
  */
-import { GROUND_CATALOGUE } from '@/lib/legal/groundInstruments'
 import {
   SLIVER_HA,
   type GroundContextRead,
@@ -109,6 +108,24 @@ const named = (r: { features: { id: string; name: string }[] }) =>
     .map((f) => f.id)
     .join(', ') + (r.features.length > 3 ? ` and ${r.features.length - 3} more` : '')
 
+/** Layers whose records begun after a dated read's date leave the land then unmapped (`asOf`). */
+const LAND_LAYERS_BEGUN = ['private', 'treaty-lands']
+
+/** The ground catalogue that first read Local Government and First Nations parcels apart. */
+export const PARCEL_OWNER_TYPES_CATALOGUE = '1.8.0'
+
+/** Whether a catalogue version is earlier than `than` (dotted numbers). */
+export function catalogueBefore(version: string, than: string): boolean {
+  const a = version.split('.').map(Number)
+  const b = than.split('.').map(Number)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const [x, y] = [a[i] ?? 0, b[i] ?? 0]
+    if (!Number.isFinite(x)) return true
+    if (x !== y) return x < y
+  }
+  return false
+}
+
 /** The candidates a current ground read offers; `null` when there is no read to offer from. */
 export function landCandidates(read: GroundRead | undefined): LandCandidates | null {
   if (!read) return null
@@ -130,7 +147,7 @@ export function landCandidates(read: GroundRead | undefined): LandCandidates | n
   const treaty = context('treaty-lands')
   const before = (what: string) => ` (this read was made before ${what} were read; read the ground again)`
   const unread = [
-    read.catalogue !== GROUND_CATALOGUE.version
+    catalogueBefore(read.catalogue, PARCEL_OWNER_TYPES_CATALOGUE)
       ? 'the current parcel owner types (this read used an earlier ground catalogue; read the ground again for Local Government and First Nations parcels)'
       : null,
     !parcels || parcels.status === 'failed' ? 'private parcels' : null,
@@ -146,9 +163,16 @@ export function landCandidates(read: GroundRead | undefined): LandCandidates | n
       : null,
     !treaty || treaty.status === 'failed' ? 'treaty lands' : null,
   ].filter((x): x is string => Boolean(x))
+  // A dated read leaves off a parcel or treaty land that began after its date, and the parcels it
+  // replaced are not held, so what land was there then is not mapped: no land is offered over that gap.
+  const begunSince = (read.asOf?.layers ?? []).filter((l) => LAND_LAYERS_BEGUN.includes(l.layer) && l.later.length > 0)
   if (unread.length) {
     notes.push(
       `Not read: ${unread.join(', ')}${read.context ? '' : ' (this read was made before reserves and treaty lands were read; read the ground again)'}. No land is offered until they are.`,
+    )
+  } else if (begunSince.length) {
+    notes.push(
+      `Read for ${read.asOf!.date}: ${begunSince.map((l) => `${l.layer === 'private' ? 'parcels' : 'treaty land'} ${l.later.join(', ')}`).join('; ')} began after that date, and what was there before ${begunSince.length === 1 && begunSince[0].later.length === 1 ? 'it' : 'them'} is not held, so the land then is not mapped. Check the title history (the land title office) for the date. No land is offered.`,
     )
   } else {
     const privateShare = shareOf(parcels!, read.footprintHa)

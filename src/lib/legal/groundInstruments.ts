@@ -96,6 +96,35 @@ export interface FeatureDetail {
   unit?: string
 }
 
+/**
+ * How a layer is read as the ground stood on an earlier date (`src/lib/legal/groundAsOf.ts`). A layer
+ * without one is read as today's map, and a dated read says so. Every field named here is in the
+ * layer's `fields`, so it is read and kept with the record.
+ */
+export interface LayerAsOf {
+  /** `ended`: DataBC keeps a record once it has ended, with its dates; `current`: only those in force today. */
+  keeps: 'ended' | 'current'
+  /** The record's first day in force; a record without one is kept and counted as undated. */
+  starts?: string
+  /** The record's last day in force (`through`), or the day it ended. */
+  ends?: { field: string; through: boolean }[]
+  /** A status meaning the record has ended, dated by `on`; one with no date there is kept and counted as undated. */
+  ended?: { field: string; in: string[]; on?: string }
+  /**
+   * An instrument's condition that holds today's records only (`current`, matched exactly), read in a
+   * dated read as `dated` instead: a wider condition, `null` for none, or `false` to leave that
+   * instrument out of a dated read.
+   */
+  status?: { current: Condition; dated: Condition | null | false }[]
+  /**
+   * Of the records held, only the latest of each `by` group by `date` (a plan's amendments); with
+   * `of`, every record sharing that latest record's `of` value (the amendment's units).
+   */
+  latest?: { by: string[]; date: string; of?: string }
+  /** What a dated read of the layer can and cannot show, as the read prints it. */
+  note: string
+}
+
 export interface GroundLayer {
   id: string
   title: string
@@ -138,6 +167,8 @@ export interface GroundLayer {
    * planner's *On this ground* does not read it. Says why it is listed and why it has no cells.
    */
   context?: string
+  /** How the layer is read for an earlier date; absent: it is today's map. */
+  asOf?: LayerAsOf
 }
 
 export interface GroundInstrument {
@@ -227,6 +258,53 @@ function unnamed(f: JsonObject, label: string): { unnamed?: string } {
   return named ? {} : { unnamed: text(f.unnamed, `${label} feature unnamed`, 300) }
 }
 
+function asOf(value: unknown, label: string, read: string[]): LayerAsOf {
+  const a = object(value, label)
+  const own = (v: unknown, what: string) => {
+    const f = field(v, `${label} ${what}`)
+    if (!read.includes(f)) throw Error(`${label} ${what} ${f} is not among the layer's fields.`)
+    return f
+  }
+  const out: LayerAsOf = {
+    keeps: oneOf(a.keeps, `${label} keeps`, ['ended', 'current'] as const),
+    note: text(a.note, `${label} note`, 1000),
+  }
+  if (a.starts !== undefined) out.starts = own(a.starts, 'starts')
+  if (a.ends !== undefined)
+    out.ends = list(a.ends, `${label} ends`, 5, 1).map((e, j) => {
+      const o = object(e, `${label} end ${j + 1}`)
+      if (typeof o.through !== 'boolean') throw Error(`${label} end ${j + 1} through must be true or false.`)
+      return { field: own(o.field, `end ${j + 1}`), through: o.through }
+    })
+  if (a.ended !== undefined) {
+    const o = object(a.ended, `${label} ended`)
+    out.ended = {
+      field: own(o.field, 'ended field'),
+      in: strings(o.in, `${label} ended in`, 20, 1),
+      ...(o.on !== undefined ? { on: own(o.on, 'ended on') } : {}),
+    }
+  }
+  if (a.status !== undefined)
+    out.status = list(a.status, `${label} status`, 5, 1).map((x, j) => {
+      const o = object(x, `${label} status ${j + 1}`)
+      const current = condition(o.current, `${label} status ${j + 1} current`)
+      const dated =
+        o.dated === false ? false : o.dated === null ? null : condition(o.dated, `${label} status ${j + 1} dated`)
+      return { current, dated }
+    })
+  if (a.latest !== undefined) {
+    const o = object(a.latest, `${label} latest`)
+    out.latest = {
+      by: list(o.by, `${label} latest by`, 5, 1).map((v, j) => own(v, `latest by ${j + 1}`)),
+      date: own(o.date, 'latest date'),
+      ...(o.of !== undefined ? { of: own(o.of, 'latest of') } : {}),
+    }
+  }
+  if (out.keeps === 'ended' && !out.ended && !out.ends && !out.latest)
+    throw Error(`${label} keeps ended records but says neither how one ends nor which is latest.`)
+  return out
+}
+
 function layer(value: unknown, i: number): GroundLayer {
   const label = `ground layer ${i + 1}`
   const l = object(value, label)
@@ -293,6 +371,9 @@ function layer(value: unknown, i: number): GroundLayer {
       : null,
     dateNote: optional(l, 'dateNote', (v) => text(v, `${label} dateNote`, 1000)),
     ...(l.context !== undefined ? { context: text(l.context, `${label} context`, 2000) } : {}),
+    ...(l.asOf !== undefined
+      ? { asOf: asOf(l.asOf, `${label} asOf`, fields(l.fields, `${label} fields`, 50, 1)) }
+      : {}),
   }
 }
 
