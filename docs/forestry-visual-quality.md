@@ -2013,6 +2013,24 @@ between Node 22's V8 and Chromium's). So a run made off the page is the page's
 run, to the replay's tolerance, not bit for bit: compare runs by their codes
 and figures, never by a digest of their floating-point arrays across engines.
 
+`npm run visuals:analysis-server` serves the same runs over HTTP
+(`scripts/forestry/analysis-server.ts`): `POST /runs` with any of those files,
+then `GET /runs/<key>` for the result and `GET /runs/<key>/archive` for the
+run's sightline archive, its job bundle. The key is the SHA-256 of the run's
+canonical input (or of an archive's bytes), so the same scene asked twice runs
+once; runs are queued (`--jobs`), each has a watchdog (`--timeout`), results are
+kept on disk, and `ANALYSIS_SERVER_TOKEN` asks for a bearer token. Measured on
+Salisbury VP2: the first POST answered in 3.6 s, the same file again from the
+cache in about 0.1 s, and the archive it served replayed to the same result.
+
+Where a job should run is `chooseRenderSite` (`renderSite.ts`, DOM-free): the
+live view always here; a sightline run here unless it would take over a minute
+or is a batch; an engine's final render on a server when this device has no
+WebGPU adapter for an engine that needs one, draws in software, is a phone or
+tablet, reports under 8 GB, would take over 2 min (`renderEstimate`), or for a
+batch; never when no server is set up, the project may not be sent, or the
+reviewer chose this computer only.
+
 ### Roads are drawn as roads, not as samples
 
 Viewing stations are a sampling interval — one sightline calculation every
