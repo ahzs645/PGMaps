@@ -497,6 +497,8 @@ import {
 import { runResultMetrics, viewpointSummaryMetrics } from './dev-forestry/viewpointSummaryRows'
 import { landCheckMetrics } from './dev-forestry/landStatusChecks'
 import { useLandChecks } from './dev-forestry/useLandChecks'
+import { useSceneWater } from './dev-forestry/useSceneWater'
+import { sceneWaterNote } from './dev-forestry/sceneWater'
 import { RouteCardPanel, type SessionLayer } from './dev-forestry/RouteCardPanel'
 import {
   DOCX_TYPE as ROUTE_CARD_DOCX_TYPE,
@@ -1112,6 +1114,9 @@ function DevForestryVisuals({
       ? ([bounds[0] - 0.12, bounds[1] - 0.07, bounds[2] + 0.12, bounds[3] + 0.07] as [number, number, number, number])
       : null
   }, [scene])
+  // The water the stand is grown and packaged with: FWA and TRIM over the scene's box (`sceneWater.ts`), the same for
+  // every reader of the scene; the basemap's loaded water only until that read answers or when it fails.
+  const sceneWater = useSceneWater(basemapBounds, basemap.water)
   const sceneLandform = findSceneLandform(scene)
   const assessmentMasks = useMemo(
     () => masksForLandform(scene.masks, sceneLandform?.id),
@@ -3538,7 +3543,7 @@ function DevForestryVisuals({
         ? bufferLine(scene.viewpoint.coordinates, drive.roadClearWidthMeters / 2)
         : null
     return [
-      ...basemap.water,
+      ...sceneWater.water,
       ...assessmentMasks
         .filter((m) => m.kind === 'natural' || (scene.clearPrivateLand && m.kind === 'private'))
         .map((m) => m.geometry),
@@ -3555,7 +3560,7 @@ function DevForestryVisuals({
     scene.clearPrivateLand,
     scene.treeFreeAreas,
     viewpointClearing,
-    basemap.water,
+    sceneWater.water,
     previewRoadScar,
   ])
   const clearingsByPhase = useMemo(() => {
@@ -3851,7 +3856,7 @@ function DevForestryVisuals({
       treeHeightMeters: drive.treeHeightMeters,
       terrain: previewTerrain.source,
       roadScar: previewRoadScar,
-      water: basemap.water,
+      water: sceneWater.water,
     }),
     [
       forestStands,
@@ -3862,7 +3867,7 @@ function DevForestryVisuals({
       drive.treeHeightMeters,
       previewTerrain.source,
       previewRoadScar,
-      basemap.water,
+      sceneWater.water,
     ],
   )
   // This browser's engine choices (View options): on the engine's address, so a change loads its page again.
@@ -3925,7 +3930,7 @@ function DevForestryVisuals({
       // Soil on cut ground only. The road clearing is a viewing aid, not a
       // cutblock: widened to see past the roadside timber it stays forest floor.
       soil: { type: 'FeatureCollection', features: forestOpenings.map(feature) } as GeoJSON.FeatureCollection,
-      water: { type: 'FeatureCollection', features: basemap.water.map(feature) } as GeoJSON.FeatureCollection,
+      water: { type: 'FeatureCollection', features: sceneWater.water.map(feature) } as GeoJSON.FeatureCollection,
       // Non-forest ground the inventory recorded — meadow, rock, wetland,
       // shrub, and water the basemap may not carry — in its own colour, so an
       // open slope reads as open ground rather than as dark forest floor.
@@ -3938,7 +3943,15 @@ function DevForestryVisuals({
         })),
       } as GeoJSON.FeatureCollection,
     }
-  }, [drive.active, scene, previewTerrain.radius, forestInventory, forestOpenings, basemap.water, result?.renderCover])
+  }, [
+    drive.active,
+    scene,
+    previewTerrain.radius,
+    forestInventory,
+    forestOpenings,
+    sceneWater.water,
+    result?.renderCover,
+  ])
 
   // On the map, show what the whole road can see. Driving narrows it to the one
   // point the camera is standing at, which is the thing worth watching change.
@@ -5108,7 +5121,8 @@ function DevForestryVisuals({
         focalMm: focalForHfov(hfovDeg / frames),
         fovDeg: hfovDeg,
         observerHeightM: at.eyeHeightM ?? scene.settings.observerHeightMeters,
-        above: eye && basemap.water.some((water) => pointInPolygon(water, eye.lng, eye.lat)) ? 'lake level' : 'ground',
+        above:
+          eye && sceneWater.water.some((water) => pointInPolygon(water, eye.lng, eye.lat)) ? 'lake level' : 'ground',
         lng: eye?.lng ?? at.eye?.lng ?? scene.viewpoint.coordinates[0]?.[0] ?? 0,
         lat: eye?.lat ?? at.eye?.lat ?? scene.viewpoint.coordinates[0]?.[1] ?? 0,
         elevationM: eye?.elevation ?? 0,
@@ -5181,6 +5195,8 @@ function DevForestryVisuals({
           }
         : {}),
     })
+    // Where the frames look: an engine that takes it builds its far forest there alone (`captureBearings`).
+    scenePackage.captureBearings = finalStandBearings(plan.frames, 0)
     // The report's still: the frame's forest regrown at real density with the road view's own near-band rules
     // (`finalStand.ts`), out past the landform within the frames' bearings. An engine that ignores `quality` draws
     // the active capture and reports no `final`.
@@ -5959,7 +5975,7 @@ function DevForestryVisuals({
       forest,
       elevation: ground,
       roadScars: previewRoadScar,
-      water: basemap.water,
+      water: sceneWater.water,
       cover: [...(coverRead ? [coverRead] : []), ...(result?.sceneCover ? [result.sceneCover] : [])],
       // Each opening's age and retention, aged to the year the regrowth is drawn for.
       targets: scene.targets,
@@ -5969,6 +5985,7 @@ function DevForestryVisuals({
       notes: [
         `${scene.viewpoint.name || 'Viewpoint'}, ${(drive.positionMeters / 1000).toFixed(2)} km along the road, ${harvestPhase} harvest.`,
         'Terrain: the road view’s drawn ground (AWS Open Data CDEM/SRTM). Trees: VRI where recorded, the regional stand elsewhere.',
+        sceneWaterNote(sceneWater.read),
       ],
     })
   }
@@ -8302,7 +8319,7 @@ function DevForestryVisuals({
             <TerrainLandformFinder
               scene={scene}
               result={result}
-              water={basemap.water}
+              water={sceneWater.water}
               candidates={terrainCandidates}
               focused={terrainFocus}
               onFocus={setTerrainFocus}
@@ -8631,7 +8648,7 @@ function DevForestryVisuals({
           scene={scene}
           site={siteLandform}
           inUseId={sceneLandform?.id ?? null}
-          water={basemap.water}
+          water={sceneWater.water}
           renderLandform={renderLandform}
           onCandidates={showViewLandforms}
           onAdopt={adoptLandformsForViews}
@@ -9864,7 +9881,7 @@ function DevForestryVisuals({
                                             roadClearing={{
                                               roadClass: basemap.roadClass,
                                               widthMeters: autoClearing,
-                                              waterPolygons: basemap.water.length,
+                                              waterPolygons: sceneWater.water.length,
                                             }}
                                           />
                                         </>

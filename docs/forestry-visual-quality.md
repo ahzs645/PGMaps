@@ -1999,6 +1999,62 @@ If more than a third of the terrain tiles fail to load the run is refused
 outright: ground the mosaic is missing never blocks a sightline, so a run built
 on absent tiles would report everything as visible.
 
+### Running a run off the page
+
+The run is `runAnalysisJob` (`analysisJob.ts`, DOM-free): the bounds, the tile
+range and its refusals, the VRI read and what it feeds, then `computeAnalysis`.
+The analysis worker binds it to the browser's tile cache and inventory reads;
+`npm run visuals:run-analysis -- <file>` (`scripts/forestry/run-analysis.ts`)
+binds it to Node (tiles decoded with fast-png and kept under
+`tmp/run-analysis-cache`, the inventory read live) and prints the Results
+panel's rows (`runResultMetrics`) with the run's input and result digests.
+`<file>` is a Saved views file, a project, a bare scene or a sightline archive;
+an archive is replayed from what it holds, with no network, and checked against
+the figures it recorded. `--archive=<out.zip>` writes the run's own archive, in
+the format the page replays, and `--json` prints everything as JSON.
+
+Measured on 30 November 2026 on four saved scenes, screened and not (8 runs,
+6–11 k sightlines each): the 30 Terrarium tiles decode to the same bytes in Node
+and in Chromium's canvas; replaying the Node runs' archives in Chromium 158
+gives the same visibility code for every sightline, and figures within
+1.4 × 10⁻¹⁰ percentage points (sightline distances differ in their last bits
+between Node 22's V8 and Chromium's). So a run made off the page is the page's
+run, to the replay's tolerance, not bit for bit: compare runs by their codes
+and figures, never by a digest of their floating-point arrays across engines.
+
+`npm run visuals:analysis-server` serves the same runs over HTTP
+(`scripts/forestry/analysis-server.ts`): `POST /runs` with any of those files,
+then `GET /runs/<key>` for the result and `GET /runs/<key>/archive` for the
+run's sightline archive, its job bundle. The key is the SHA-256 of the run's
+canonical input (or of an archive's bytes), so the same scene asked twice runs
+once; runs are queued (`--jobs`), each has a watchdog (`--timeout`), results are
+kept on disk, and `ANALYSIS_SERVER_TOKEN` asks for a bearer token. Measured on
+Salisbury VP2: the first POST answered in 3.6 s, the same file again from the
+cache in about 0.1 s, and the archive it served replayed to the same result.
+
+An engine's capture runs headless with `npm run visuals:engine-runner --
+--engine=<dir> --input=<bundle> --out=<dir>` (`scripts/forestry/engine-runner.mjs`):
+it loads the engine's built worker on an OffscreenCanvas in headless Chromium
+and sends what the page sends (`pgmaps-worker-init`, the package by key or
+whole, `pgmaps-environment`, `pgmaps-capture` with `timeLeftMs` where the engine
+takes it), with no PGMaps page and no clicking, and writes each frame's image
+and classes and the reply's report. Hello, scene, capture and a stall without
+progress each have their own limit, and a failure names the stage it reached.
+The bundle is `{ scene, sceneKey, environment, request }`, typed arrays as
+`{ type, base64 }`. `--gpu=hardware` launches Chromium with Vulkan through
+ANGLE (a Linux GPU host); `--gpu=software` uses SwiftShader. Checked here (no
+GPU) on Salisbury VP2 with Nanite Forest's worker: hello in 0.3 s and the scene
+built and ready in 64 s; the capture itself then lost its SwiftShader device, so
+a picture needs a real GPU.
+
+Where a job should run is `chooseRenderSite` (`renderSite.ts`, DOM-free): the
+live view always here; a sightline run here unless it would take over a minute
+or is a batch; an engine's final render on a server when this device has no
+WebGPU adapter for an engine that needs one, draws in software, is a phone or
+tablet, reports under 8 GB, would take over 2 min (`renderEstimate`), or for a
+batch; never when no server is set up, the project may not be sent, or the
+reviewer chose this computer only.
+
 ### Roads are drawn as roads, not as samples
 
 Viewing stations are a sampling interval — one sightline calculation every
@@ -3449,8 +3505,17 @@ the block 2 to 4 km off):
   stay where they were, so the skyline's height does not change.
 - **Distance.** A far stand was as saturated as a near one. A card or tile now
   loses colour and takes the sky's by Koschmieder's law at a 14 km reach
-  (`withDistance`): 7% at 1 km, 19% at 3 km, 43% at 8 km, never past 65%, with
-  a little of its saturation going first. It was a straight 4.5% a kilometre.
+  (`withDistance`), with a little of its saturation going first. It was a
+  straight 4.5% a kilometre, then (to November 2026) the law from the eye: 7% at
+  1 km, 19% at 3 km, 43% at 8 km, never past 65%. Against the 40-case engine
+  library's reference renders (`results.md` §3, rendered with no haze) that read
+  the far forest far too bright: band luminance 100 against 56 at 3.5–6.5 km,
+  104 against 68 at 6.5–10 km. It now starts 5 km out and stops at 35%: 0% to
+  5 km, 19% at 8 km, 35% from about 11 km. Taking each case's band colour back
+  through the old law and forward through the new one puts the median band
+  luminance within -9/-2/+8/0 of the reference at 1–2, 2–3.5, 3.5–6.5 and
+  6.5–10 km (it was +5/+21/+48/+36): an estimate from the band colours, since
+  a band also holds ground and the reference cameras are fitted.
 
 All of it is display only and none of it is in the run. What it does to the
 picture, measured on that view against the page as it was (same camera, same
@@ -3865,6 +3930,16 @@ a change to the engine and then to this list.
 
 The models are `detailedTreeMesh`, which stands exactly one unit tall, so a
 stem's recorded height is the height it is drawn at.
+
+The water the stand is grown around and the package carries is read from
+DataBC, not the basemap (`sceneWater.ts`, `useSceneWater.ts`): FWA lakes, rivers
+and man-made waterbodies and the TRIM ocean, over the scene's box rounded out to
+0.01°, each polygon clipped to the box, kept once by its id and ordered by it.
+Two reads of the same box give the same water in the same order, so the same
+view packages identically and a server can build it again. The basemap's
+loaded tiles stand in only until that read answers or when it fails, and the
+package's notes say which. Measured 30 November 2026 on five saved scenes:
+81–136 polygons, 0.23–0.58 MB, 0.1–0.4 s a read, identical on two reads.
 
 Other engines read the package through adapters kept outside the app
 (`docs/forestry-visual-tools-trial/engines/`). Nothing in `src/` imports
@@ -6106,7 +6181,12 @@ The class, zone and depth rasters were byte-identical before and after;
 Nanite Forest's screened pass already moved by 9-39 of 6.6 M pixels between two
 runs of the same request, before any change. Through PGMaps on a busy machine
 one view then read 15-18 s for worldgen and 16-24 s for Nanite Forest (it was
-27-28 s), which is what `PRIOR_RATES` now holds.
+27-28 s). `PRIOR_RATES` held that until 30 November 2026; it now holds the
+40-case engine library run (final captures with the real-density stand of about
+1.4 M stems, 8 samples, two cases at a time): worldgen 52.8 s + 11.9 s a frame,
+Nanite Forest 51.1 s + 5.1 s a frame (medians 81 s and 63 s a case), which the
+old figures read as 15-22 s. A browser's own renders replace them after its
+first.
 
 **How a package crosses to the engine** (`scenePosting.ts`): posted as it is, a
 capture's package cost about a second of copying, number by number, on this
@@ -6122,7 +6202,16 @@ package a content key (everything but `createdAt`). To an engine that lists
 `scene-keys`, a page that still holds that package is sent the key alone and
 is ready in about 0.1 s; one that does not hold it answers
 `pgmaps-engine-scene-needed` and gets the package whole. An engine that lists
-neither gets the plain package, as before. With both, one view through PGMaps
+neither gets the plain package, as before. To an engine that also lists
+`packed-arrays-v2`, an array goes narrowed where that gives the same doubles
+back exactly (`narrowNumbers`): category codes and years as bytes or 16-bit
+integers, centimetre heights and hundredth closures as integers with their
+divisor (`{ $packed, data, nullValue, divisor }`, read as
+`data[i] === nullValue ? null : data[i] / divisor`); anything else stays a
+`Float64Array`. On a capture-sized Salisbury VP2 package (12 km of terrain at
+30 m, 15 km at 60 m, stems to 4 km) the posted arrays fell from 38.6 MB to
+14.5 MB (the stems stay doubles), gzipped 4.4 to 4.1 MB, the key unchanged;
+narrowing adds a few hundred ms to the pack in Node. With both, one view through PGMaps
 read 12-17 s for worldgen and 13-15 s for Nanite Forest. Nanite Forest's
 browser cache of grown trees is now off unless its URL carries `&treecache=1`
 (it held about 120 MB a scene in every browser profile for about a second of

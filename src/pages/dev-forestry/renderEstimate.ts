@@ -5,9 +5,8 @@
  * building the package and the frame's real-density stand, the engine building it), the render itself (each frame's
  * warm-up renders, then its accumulated samples) and composing the figure. Before a render starts, each phase is
  * estimated from this browser's own finished renders of that engine (`RenderHistory`, scaled by the work: frames,
- * pixels, samples), or, with none yet, from the profiled runs of 15 November 2026 (one 2400 x 2769 frame, 24 samples
- * and a 1.46 M-stem stand on an Apple GPU: about 25 s a viewpoint for either engine, most of it building the scene
- * and the stand, not drawing samples). While it runs, an
+ * pixels, samples), or, with none yet, from the 40-case engine library run (`PRIOR_RATES`: about 1-2 min a viewpoint,
+ * most of it the scene and the real-density stand, not drawing samples). While it runs, an
  * engine that reports its progress (`pgmaps-capture-progress`: steps done of steps) moves the estimate toward its
  * own pace as the steps go by; one that does not is estimated from the model alone, and the estimate never reads
  * less than the time already spent says. No DOM or network access.
@@ -52,23 +51,22 @@ interface Rates {
 export const WARM_RENDERS: Record<RenderEngineId, number> = { worldgen: 4, nanite: 6 }
 
 /**
- * Library priors, from the profiled runs of 15 November 2026 (one 2400 x 2769 frame, 24 samples, a 1.46 M-stem
- * stand, Apple GPU), stage by stage:
- * - scene: PGMaps building the package and the stand (7-8 s) and the engine building the scene (worldgen 4.8 s,
- *   Nanite Forest 7.6 s);
- * - a frame's fixed cost: worldgen placing the stand's cards and its class passes (2.7 s); Nanite Forest rebuilding
- *   the stand with its impostor atlas, rasterising the class layers and its passes (9 s);
- * - a render of one megapixel: worldgen 65 ms a sample at 6.6 megapixels, Nanite Forest 41 ms.
- * The earlier priors (800-1,100 ms a megapixel-render) read a first render as about 3 min when it took 25 s.
+ * Library priors: the 40-case engine library run (Drive `_compare/engine-library/results.md`, section 2, 8 samples, final
+ * captures with the real-density stand of about 1.4 M stems, two cases at a time on one Apple GPU, the engine's page
+ * started anew for every case). Each engine's own time per case (its row's seconds less PGMaps' own save and export of
+ * the same case, a median 5 s) fits `a + b × frames`: worldgen 52.8 s + 11.9 s a frame, Nanite Forest 51.1 s + 5.1 s a
+ * frame (half the cases within 0.54-1.54× of the fit for worldgen, 0.72-1.34× for Nanite Forest; medians 81 s and
+ * 63 s). `a` is split as a cold start of 10 s (not timed separately: an estimate), the compose's 1.5 s and the rest to
+ * the scene; `b` is the frame's fixed cost. Two cases shared the GPU, so these may read high on a machine doing one
+ * render at a time; a browser's own finished renders replace them after the first (`engineRates`).
  *
- * Later the same day both engines were made faster (worldgen adds its samples up on the GPU, 19 ms a sample; both
- * keep a scene that arrives again; Nanite Forest's class rasters, impostor bake and tree growth are cheaper), and
- * the priors follow the runs after it: scene 7-11 s through PGMaps on a busy machine (engine build 3.7 s and
- * 4.4-6.4 s); a frame's fixed cost 2-3 s for worldgen and 3.5-5 s for Nanite Forest with a new stand.
+ * The per-megapixel render rate stays the 15 November profile's (worldgen 19 ms a sample at 6.6 megapixels, Nanite
+ * Forest 41 ms): samples are cheap beside the stand. The priors before these (scene 9 s, a frame 3-5 s, from single
+ * profiled views on 15 November) read a library case as 15-22 s when it took 46-161 s.
  */
 export const PRIOR_RATES: Record<RenderEngineId, Rates> = {
-  worldgen: { startMs: 1_000, sceneMs: 9_000, renderMsPerMegapixel: 3, frameMs: 3_000, composeMs: 1_500 },
-  nanite: { startMs: 1_000, sceneMs: 9_000, renderMsPerMegapixel: 6.5, frameMs: 5_000, composeMs: 1_500 },
+  worldgen: { startMs: 10_000, sceneMs: 41_300, renderMsPerMegapixel: 3, frameMs: 11_900, composeMs: 1_500 },
+  nanite: { startMs: 10_000, sceneMs: 39_600, renderMsPerMegapixel: 6.5, frameMs: 5_100, composeMs: 1_500 },
 }
 
 /** Renders kept per engine, newest last. */

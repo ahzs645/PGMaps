@@ -27,6 +27,7 @@ import {
   polygonBounds,
   pointInPolygon,
   polygonGridSamples,
+  preparePolygons,
   sampleAlongLine,
   spacingForSampleBudget,
   terrainNormal,
@@ -356,9 +357,11 @@ export function computeAnalysis(
   const masks = input.masks ?? [],
     maskAt = assessmentMaskSampler(masks)
   const localCanopy = input.localRasters?.find((r) => r.kind === 'canopy')
-  const cleared = prepared
-    .filter((t) => (t.role === 'block' && !t.partialCut) || (t.role === 'harvested' && t.alterationWeight >= 1))
-    .map((t) => bounded(t.geometry))
+  const cleared = preparePolygons(
+    prepared
+      .filter((t) => (t.role === 'block' && !t.partialCut) || (t.role === 'harvested' && t.alterationWeight >= 1))
+      .map((t) => t.geometry),
+  )
   const inventoryCanopy =
     input.settings.screeningEnabled && canopyStands.length && bounds
       ? buildCanopyGrid(canopyStands, bounds, [], { minCrownClosurePercent: input.settings.minCrownClosurePercent })
@@ -373,13 +376,16 @@ export function computeAnalysis(
   )
   const canopy: CanopySource | null = baseCanopy
     ? {
+        // Called at every step of every sightline. Every test below only ever clears timber to 0, so
+        // ground the stand leaves bare is answered before them, and the eye's clearing before the masks.
         heightAtMercator(x, y) {
-          if (nearEye(x, y)) return 0
+          const height = baseCanopy.heightAtMercator(x, y)
+          if (height === 0 || nearEye(x, y)) return 0
           const [lng, lat] = mercatorToLngLat(x, y),
             m = maskAt(lng, lat)
           if (m.excludeGreen) return 0
-          if (!m.retained && !m.excludeAlteration && cleared.some((contains) => contains({ lng, lat }))) return 0
-          return baseCanopy.heightAtMercator(x, y)
+          if (!m.retained && !m.excludeAlteration && cleared.contains(lng, lat)) return 0
+          return height
         },
       }
     : null
@@ -970,14 +976,24 @@ export function eyeClearing(stations: ReadonlyArray<{ lng: number; lat: number }
   // Web Mercator units per metre at the stations' latitude.
   const r = radiusMeters / (40_075_016.686 * Math.cos((lat * Math.PI) / 180))
   const cells = new Map<string, Array<[number, number]>>()
+  let west = Infinity,
+    south = Infinity,
+    east = -Infinity,
+    north = -Infinity
   for (const station of stations) {
     const [x, y] = lngLatToMercator(station.lng, station.lat)
     const key = `${Math.floor(x / r)},${Math.floor(y / r)}`
     const list = cells.get(key) ?? []
     list.push([x, y])
     cells.set(key, list)
+    west = Math.min(west, x)
+    south = Math.min(south, y)
+    east = Math.max(east, x)
+    north = Math.max(north, y)
   }
   return (x: number, y: number) => {
+    // Nearly every point a sightline reads is far from every station: no key to build for those.
+    if (x < west - r || x > east + r || y < south - r || y > north + r) return false
     const cx = Math.floor(x / r),
       cy = Math.floor(y / r)
     for (let i = cx - 1; i <= cx + 1; i++)

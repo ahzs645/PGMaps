@@ -43,7 +43,13 @@ import {
   type RenderWork,
 } from './renderEstimate'
 import type { ScenePackage } from './scenePackage'
-import { ACCEPTS_PACKED_ARRAYS, ACCEPTS_SCENE_KEYS, engineAccepts, packScene } from './scenePosting'
+import {
+  ACCEPTS_NARROW_ARRAYS,
+  ACCEPTS_PACKED_ARRAYS,
+  ACCEPTS_SCENE_KEYS,
+  engineAccepts,
+  packScene,
+} from './scenePosting'
 import { sceneForEngine } from './sceneComponents'
 import { captureForEngine } from './engineRequests'
 import {
@@ -312,7 +318,9 @@ function useCaptureBridge(
         // The package's numbers go as buffers handed over, not copied, and a page that still draws this very
         // package is sent its key alone (`scenePosting.ts`); an engine that takes neither gets the plain package.
         const compatible = sceneForEngine(scene, accepts)
-        const packed = engineAccepts(accepts, ACCEPTS_PACKED_ARRAYS) ? packScene(compatible) : null
+        const packed = engineAccepts(accepts, ACCEPTS_PACKED_ARRAYS)
+          ? packScene(compatible, { narrow: engineAccepts(accepts, ACCEPTS_NARROW_ARRAYS) })
+          : null
         const keyOnly = packed !== null && engineAccepts(accepts, ACCEPTS_SCENE_KEYS) && heldKey === packed.key
         renderLog('scene', {
           stems: scene.trees?.count ?? null,

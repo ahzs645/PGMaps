@@ -509,7 +509,9 @@ float groundNoise(vec2 p) {
  * ground are faded by, at a clear day's reach, and never past two thirds.
  */
 vec3 withDistance(vec3 colour, float metres) {
-  float air = min(0.65, 1.0 - exp(-metres / 14000.0));
+  // No air within 5 km, then Koschmieder's law at a 14 km reach, never past 35%: fitted to the reference renders'
+  // band luminance (docs/forestry-visual-quality.md, **The far forest**, *Distance*).
+  float air = min(0.35, 1.0 - exp(-max(0.0, metres - 5000.0) / 14000.0));
   float grey = dot(colour, vec3(0.299, 0.587, 0.114));
   return mix(mix(colour, vec3(grey), 0.45 * air), vec3(0.68, 0.76, 0.79), air);
 }

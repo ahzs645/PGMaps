@@ -35,7 +35,8 @@ const figures = (r: AnalysisResult) => ({
 })
 type ReplayFigures = ReturnType<typeof figures>
 
-const tileName = (x: number, y: number) => 'dem/' + x + '-' + y + '.f32'
+/** A retained tile's entry: its decoded elevations, float32. The command-line runner writes the same names. */
+export const tileName = (x: number, y: number) => 'dem/' + x + '-' + y + '.f32'
 export async function retainRun(data: RunInputs, tiles: Map<string, Uint8Array>, result: AnalysisResult, ref: RunRef) {
   const entries = { 'inputs.json': json(data), ...Object.fromEntries(tiles) } as Record<string, Uint8Array>
   if (Object.values(entries).reduce((n, b) => n + b.length, 0) > maxBytes)

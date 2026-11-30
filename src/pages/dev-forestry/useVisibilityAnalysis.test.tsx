@@ -104,4 +104,21 @@ describe('forward and reverse runs on the one worker', () => {
     expect(current().state.status).toBe('idle')
     expect(current().reverseState.status).toBe('idle')
   })
+
+  it('keeps an idle worker for the next run, with what it read; stops one still working', () => {
+    act(() => current().run(forwardInput))
+    const [first] = FakeWorker.made
+    const result = { stations: [] } as unknown as AnalysisResult
+    act(() => first.answer({ type: 'result', requestId: first.sent[0].requestId, result }))
+    act(() => current().run(forwardInput))
+    expect(FakeWorker.made).toHaveLength(1)
+    expect(first.terminated).toBe(false)
+    expect(first.sent).toHaveLength(2)
+    // Superseded while it works: a new worker, and the old one's late answer is ignored.
+    act(() => current().run(forwardInput))
+    expect(first.terminated).toBe(true)
+    expect(FakeWorker.made).toHaveLength(2)
+    act(() => FakeWorker.made[1].answer({ type: 'result', requestId: FakeWorker.made[1].sent[0].requestId, result }))
+    expect(current().state).toMatchObject({ status: 'ready', result })
+  })
 })

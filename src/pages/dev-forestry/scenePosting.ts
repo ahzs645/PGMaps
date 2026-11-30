@@ -20,6 +20,24 @@ export const ACCEPTS_PACKED_ARRAYS = 'packed-arrays'
 /** In an engine's hello `accepts`: `{ type: 'pgmaps-scene', key }` alone means the package it holds under that key. */
 export const ACCEPTS_SCENE_KEYS = 'scene-keys'
 
+/**
+ * In an engine's hello `accepts`: a packed array may also arrive narrowed, as `{ $packed, data, nullValue, divisor? }`
+ * (`NarrowArray`), every value `data[i] === nullValue ? null : divisor ? data[i] / divisor : data[i]`. PGMaps narrows
+ * only where that gives back exactly the doubles it would have sent (`narrowNumbers`), so the engine still builds
+ * value for value the plain package: category codes as bytes, centimetre heights as integers.
+ */
+export const ACCEPTS_NARROW_ARRAYS = 'packed-arrays-v2'
+
+/** A packed array narrowed to the smallest type that gives its doubles back exactly. */
+export type NarrowArray = {
+  $packed: 'uint8' | 'int16' | 'int32' | 'float32'
+  data: Uint8Array | Int16Array | Int32Array | Float32Array
+  /** The stored value read as null; NaN for `float32`. */
+  nullValue: number
+  /** Stored integers are the value times this (10^k): divide to read the value back. */
+  divisor?: number
+}
+
 /** Arrays shorter than this stay as they are: rings, species lists and the like cost nothing to copy. */
 export const PACK_MIN_LENGTH = 1024
 
@@ -64,6 +82,103 @@ function pack(value: unknown, transfer: ArrayBuffer[]): unknown {
   return out
 }
 
+const INTEGER_TYPES = [
+  { $packed: 'uint8', min: 0, max: 254, nullValue: 255, make: (n: number) => new Uint8Array(n) },
+  { $packed: 'int16', min: -32767, max: 32767, nullValue: -32768, make: (n: number) => new Int16Array(n) },
+  {
+    $packed: 'int32',
+    min: -2147483647,
+    max: 2147483647,
+    nullValue: -2147483648,
+    make: (n: number) => new Int32Array(n),
+  },
+] as const
+
+/**
+ * The doubles of a packed array (NaN for null) in the smallest type that gives them back exactly, or null when only
+ * doubles do. Integers go as bytes or integers; values that are exactly `k / 10^d` (d up to 4: the package rounds to 2
+ * or 3 places, the models' vertices to 4) as the integers `k` with that divisor, which reads back as the same double
+ * (`k / 10^d` is correctly rounded on both sides); values a float32 holds exactly as float32. A -0 reads back as 0, as
+ * the plain package's JSON writes it.
+ */
+export function narrowNumbers(values: Float64Array): NarrowArray | null {
+  for (const divisor of DIVISORS) {
+    // A quick look first: most arrays rule a divisor out within their first values.
+    if (!exactOver(values, divisor, Math.min(values.length, 512))) continue
+    const scaled = new Int32Array(values.length)
+    let min = Infinity,
+      max = -Infinity,
+      exact = true
+    for (let i = 0; i < values.length; i += 1) {
+      const v = values[i]
+      if (Number.isNaN(v)) continue
+      const k = Math.round(v * divisor)
+      if (k / divisor !== v || k < INT32.min || k > INT32.max) {
+        exact = false
+        break
+      }
+      scaled[i] = k
+      if (k < min) min = k
+      if (k > max) max = k
+    }
+    if (!exact) continue
+    const type = INTEGER_TYPES.find((t) => !(min < t.min) && !(max > t.max)) ?? INT32
+    const data = type === INT32 ? scaled : type.make(values.length)
+    for (let i = 0; i < values.length; i += 1) data[i] = Number.isNaN(values[i]) ? type.nullValue : scaled[i]
+    return { $packed: type.$packed, data, nullValue: type.nullValue, ...(divisor > 1 ? { divisor } : {}) }
+  }
+  for (let i = 0; i < values.length; i += 1)
+    if (!Number.isNaN(values[i]) && Math.fround(values[i]) !== values[i]) return null
+  return { $packed: 'float32', data: Float32Array.from(values), nullValue: Number.NaN }
+}
+
+const DIVISORS = [1, 10, 100, 1000, 10000] as const
+const INT32 = INTEGER_TYPES[2]
+
+function exactOver(values: Float64Array, divisor: number, count: number): boolean {
+  for (let i = 0; i < count; i += 1) {
+    const v = values[i]
+    if (!Number.isNaN(v) && Math.round(v * divisor) / divisor !== v) return false
+  }
+  return true
+}
+
+/** A packed package's `Float64Array`s narrowed where exact (`narrowNumbers`), in place, each buffer posted listed. */
+function narrow(value: unknown, transfer: ArrayBuffer[]): unknown {
+  if (value instanceof Float64Array) {
+    const narrowed = narrowNumbers(value)
+    if (!narrowed) {
+      transfer.push(value.buffer as ArrayBuffer)
+      return value
+    }
+    transfer.push(narrowed.data.buffer as ArrayBuffer)
+    return narrowed
+  }
+  if (Array.isArray(value)) {
+    if (value.length && isRecord(value[0]))
+      for (let i = 0; i < value.length; i += 1) value[i] = narrow(value[i], transfer)
+    return value
+  }
+  // Other typed arrays were the package's own before packing and are not handed over.
+  if (!isRecord(value)) return value
+  for (const name of Object.keys(value)) value[name] = narrow(value[name], transfer)
+  return value
+}
+
+const isNarrow = (value: unknown): value is NarrowArray =>
+  isRecord(value) && typeof value.$packed === 'string' && ArrayBuffer.isView(value.data)
+
+/** A narrowed array's values, as the plain package holds them. */
+export function readNarrow(array: NarrowArray): Array<number | null> {
+  const { data, nullValue, divisor } = array
+  const plain = new Array<number | null>(data.length)
+  for (let i = 0; i < data.length; i += 1) {
+    const v = data[i]
+    plain[i] = v === nullValue || Number.isNaN(v) ? null : divisor ? v / divisor : v
+  }
+  return plain
+}
+
 /** Two 32-bit hashes of a run of 32-bit words in one pass (murmur3's mixing, two seeds). */
 function hashWords(words: Uint32Array): [number, number] {
   let a = 0x9747b28c
@@ -101,20 +216,25 @@ function hashText(text: string): string {
  * The package ready to post: long numeric arrays packed, their buffers listed for transfer, and its content key.
  * The package itself is left as it was.
  */
-export function packScene(scene: ScenePackage): PackedScene {
+export function packScene(scene: ScenePackage, { narrow: narrowed = false }: { narrow?: boolean } = {}): PackedScene {
   const transfer: ArrayBuffer[] = []
   const packed = pack(scene, transfer) as Record<string, unknown>
-  // The key: the structure as text, each packed array standing in it as its length and hash.
+  // The key: the structure as text, each packed array standing in it as its length and hash. Taken before narrowing,
+  // so a package has one key however it travels.
   const outline = JSON.stringify({ ...packed, createdAt: undefined }, (_name, value: unknown) =>
     value instanceof Float64Array
       ? `f64:${value.length}:${hex(hashWords(new Uint32Array(value.buffer, value.byteOffset, value.length * 2)))}`
       : value,
   )
-  return { scene: packed, transfer, key: `${outline.length.toString(16)}-${hashText(outline)}` }
+  const key = `${outline.length.toString(16)}-${hashText(outline)}`
+  if (!narrowed) return { scene: packed, transfer, key }
+  const narrowTransfer: ArrayBuffer[] = []
+  return { scene: narrow(packed, narrowTransfer), transfer: [...new Set(narrowTransfer)], key }
 }
 
 /**
- * What an engine does with a packed package, in place: every `Float64Array` back to a plain array, NaN to null.
+ * What an engine does with a packed package, in place: every `Float64Array` back to a plain array, NaN to null, and
+ * every narrowed array (`packed-arrays-v2`) back through `readNarrow`.
  * The result equals the package that was packed, value for value.
  */
 export function unpackScene(value: unknown): unknown {
@@ -125,7 +245,8 @@ export function unpackScene(value: unknown): unknown {
   if (!isRecord(value)) return value
   for (const name of Object.keys(value)) {
     const entry = value[name]
-    if (entry instanceof Float64Array) {
+    if (isNarrow(entry)) value[name] = readNarrow(entry)
+    else if (entry instanceof Float64Array) {
       const plain = new Array<number | null>(entry.length)
       for (let i = 0; i < entry.length; i += 1) {
         const v = entry[i]
