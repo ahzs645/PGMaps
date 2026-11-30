@@ -16,6 +16,28 @@ import {
 
 export type HatchOptions = OrganicHatchOptions
 
+/**
+ * The last few hatch fields built, by generator, extent and options. A field is a pure function
+ * of those, and the page 8 one takes 1.6 s to build: changing a label, a road or the channel gap
+ * must not build it again. Each entry is a few megabytes of SVG, so the cache keeps only a few.
+ */
+const HATCH_CACHE_ENTRIES = 4
+const hatchCache = new Map<string, string>()
+function cachedField(kind: string, width: number, height: number, input: object, build: () => string): string {
+  const key = `${kind}|${width}|${height}|${JSON.stringify(input)}`
+  const kept = hatchCache.get(key)
+  if (kept !== undefined) {
+    // Most recently used last, so the oldest is the first key.
+    hatchCache.delete(key)
+    hatchCache.set(key, kept)
+    return kept
+  }
+  const built = build()
+  hatchCache.set(key, built)
+  while (hatchCache.size > HATCH_CACHE_ENTRIES) hatchCache.delete(hatchCache.keys().next().value!)
+  return built
+}
+
 export const DEFAULT_HATCH_OPTIONS: Readonly<HatchOptions> = DEFAULT_ORGANIC_HATCH
 
 /**
@@ -27,7 +49,7 @@ export const DEFAULT_HATCH_OPTIONS: Readonly<HatchOptions> = DEFAULT_ORGANIC_HAT
  * data-effective-spacing/data-budget-limited, without truncating bottom rows.
  */
 export const buildHatchPaths = (width: number, height: number, input: Partial<HatchOptions> = {}): string =>
-  organicHatchSvgGroup(width, height, input)
+  cachedField('contour', width, height, input, () => organicHatchSvgGroup(width, height, input))
 
 /** A standalone 600 x 360 vector sample in the map's source-reproduction color. */
 export const buildHatchSwatchSvg = (options: Partial<HatchOptions> = {}): string => organicHatchSwatchSvg(options)
@@ -41,7 +63,7 @@ export const DEFAULT_PAGE8_HATCH_OPTIONS: Readonly<PatchHatchOptions> = DEFAULT_
 
 /** The page 8 patch field over a `width` × `height` artboard, as a colour-inheriting SVG group. */
 export const buildPatchHatchPaths = (width: number, height: number, input: Partial<PatchHatchOptions> = {}): string =>
-  patchHatchSvgGroup(width, height, input)
+  cachedField('patch', width, height, input, () => patchHatchSvgGroup(width, height, input))
 
 /** A standalone 600 × 360 sample of the page 8 patch field. */
 export function buildPatchHatchSwatchSvg(options: Partial<PatchHatchOptions> = {}): string {

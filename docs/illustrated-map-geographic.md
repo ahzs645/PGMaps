@@ -192,17 +192,44 @@ The workshop's **Hatch style** chooses **Page 8 · patches**. The export adds `g
 
 ## The hatch on a live map
 
-The workshop's **Live map** tab (`/dev/illustrated-map?view=live`) shows the same recipe and coverage on a MapLibre map, through the toolkit's `MapHatchLayer`.
+The workshop is laid out as a map page (`MapSectionLayout`): its controls are the sidebar (`MapSidebarShell`), a sheet over the map on phones, and the open view fills the map's pane under the view tabs. It opens on the **Live map**, fitted to the drawing's frame so a phone shows the whole province; the **Drawing**, **Elements**, **Hatching** and **Compare with page 8** views fill the pane the same way, zoomed by a plain wheel or a pinch, and each view's own choices sit in the sidebar under its name. The live map (`/dev/illustrated-map`, `?view=` for the others) shows the same recipe and coverage on a MapLibre map, through the toolkit's `MapHatchLayer`.
 
 - Each 512 px tile is a window of the open field, drawn in a worker. It is inked only on BC land (lakes as holes) within the chosen coverage, on the same 4 × 4 sample grid as the strokes.
 - Tiles of one recipe meet without a seam, so a pan shows more of the same field. Nothing repeats, unlike the 512 px `fill-pattern` tile a map sheet uses.
 - The field is anchored to the ground at the land's north-west corner, and measured in CSS pixels at each tile's zoom. Its strokes keep their size on screen up to the last field zoom: 13 for the patch style and 10 for the continuous field, whose cost grows with distance from the anchor. Past that, MapLibre enlarges the last level's tiles and the strokes grow with the ground.
-- The land is the drawing's own, put back on the ground (`liveGeography.ts`). It undoes the artboard fit, inverts BC Albers with proj4, and nests the even-odd rings into polygons by their winding. All eight land/water checkpoints come back within 0.002° of their source coordinates.
+- The land is the drawing's own, put back on the ground (`liveGeography.ts`). It undoes the artboard fit, inverts BC Albers with proj4, and nests the even-odd rings into polygons by their winding. All eight land/water checkpoints come back within 0.002° of their source coordinates. Each lake hole is tested only against the islands whose box holds it, smallest first, through a 64 × 64 grid of their boxes, and the mainland's ring through a banded edge index. Testing every hole against every vertex of the mainland took 1.6 s on opening the tab; it now takes under 0.1 s and nests every ring the same way, which `liveGeography.test.ts` pins against the old method.
 
 Measured with `scripts/map-loading/measure.mjs` and `setups/illustrated-live-hatch.mjs` (docs/map-layer-loading.md, **What was measured**):
 
 - The layer was on screen on every frame of a drag, a zoom in, a zoom out and a change of style.
 - A drag left 0.9% of the view waiting; a fast zoom-out left 9.6% waiting, filled 0.4 s later.
+
+### The rest of the drawing on the live map
+
+The live map carries the whole illustration, not only its hatch, and the workshop's **Map layers** switch each part, as they do the drawing.
+
+- **Highways** are the drawing's own centrelines put back on the ground (`liveRoadsGeoJson`), hidden stretches left out, as MapLibre lines in the drawing's colours and order: white casings, supporting routes dashed. Their widths are the drawn widths at the drawing's scale and follow the map from half to one and a half times.
+- **Trees, motifs, route shields, place marks and names** (`looseIllustrations` in `geographic.ts`, `liveIllustrations`) are the drawing's own markup, each standing at its anchor on the ground as a marker (`LiveIllustrations.tsx`). Names keep the theme's fonts and the white outline width; _Page 8 labels only_ leaves out the secondary towns. The compass and the title are the sheet's furniture and stay off the map.
+- At `liveDrawingZoom` (about 5.6) one drawing unit is one CSS pixel at the frame's middle latitude, so everything is its drawn size. Round that zoom illustrations follow the map between 0.25 and 1.6 times and names between 0.4 and 1.25 times (`LIVE_ILLUSTRATION_SCALE`): names stay readable when the map is small and do not crowd it when it is large. The two scales are CSS variables on the map's container, written on each zoom frame, so zooming re-renders nothing.
+- Illustrations take no pointer: a drag that starts on the bear pans the map.
+
+## The drawing is built in a worker
+
+The **Drawing**, **Hatching** and **Compare** views show the drawing built in `drawing.worker.ts` (`useDrawing.ts`, requests in `drawing.ts`), never on the page's thread. The last drawing stays up, faded, while the next is built, and only the newest settings are asked for: a slider dragged through twenty values while a build runs costs one more build. A theme's fonts cross to the worker as their files (`LetteringFont.source`) and are read there again; a font with no file is drawn in the page. The worker keeps the last four hatch fields it built (`HATCH_CACHE_ENTRIES`, `hatching.ts`), so a change that leaves the field alone (a label, a road, the channel gap, a layer) does not build it again. A download asks the worker for the same settings and shares a build already running. The tab is kept in the address (`?view=`).
+
+The SVG is byte for byte what the page built before: all twelve option sets compared, the page 8 edition among them.
+
+Measured in headless Chromium on the dev server, the same journey on main and on this build:
+
+| Step                                        | Main: longest stall        | Worker: longest stall        | Main: page blocked | Worker: page blocked |
+| ------------------------------------------- | -------------------------- | ---------------------------- | ------------------ | -------------------- |
+| Open the Map tab                            | 1.0 s                      | 0.22 s                       | 1.5 s              | 0.35 s               |
+| _Page 8 edition_                            | 3.5 s                      | 0.42 s                       | 7.7 s              | 0.37 s               |
+| Ten steps of _Stroke spacing_, page 8 style | 2.6 s (27 s until current) | 0.48 s (3.1 s until current) | 24.9 s             | 0.68 s               |
+| _Place names and title_ off                 | 1.9 s                      | 0.26 s                       | 2.1 s              | 0.21 s               |
+| Open the Live map tab                       | 2.4 s                      | 0.97 s                       | 2.9 s              | 2.0 s                |
+
+What is left on the page's thread is the browser drawing the 6 MB preview SVG (an `<img>` of SVG is drawn there) and, on the live map, MapLibre's own work, which software rendering in a container inflates. The worker reads its own copy of the geography (`geography.generated.json`, about 1.3 MB compressed), so the Map tab downloads it twice on a first visit.
 
 ## A real region outside BC: Te Waipounamu / South Island
 

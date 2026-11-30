@@ -8,8 +8,12 @@ import proj4 from 'proj4'
 import type { HatchTileAreas, LngLatRings } from '@pgmaps/geo-toolkit/patterns'
 import data from './geography.generated.json'
 import {
+  drawnRoads,
+  type HiddenRoadStretch,
   landPath,
   type LandFilter,
+  looseIllustrations,
+  type LooseIllustration,
   NORTHERN_REFERENCE_COVERAGE,
   PAGE8_JOURNEY_REGION,
   type GeographicMapOptions,
@@ -25,6 +29,15 @@ type Point = [number, number]
 
 /** Rings of an absolute SVG path (`M L H V C Z`); cubic segments are flattened to 12 lines each. */
 export function svgPathRings(d: string): Point[][] {
+  return svgSubpaths(d, 3)
+}
+
+/** The open lines of an absolute SVG path, as `svgPathRings` reads them, kept from two points. */
+export function svgPathLines(d: string): Point[][] {
+  return svgSubpaths(d, 2)
+}
+
+function svgSubpaths(d: string, fewest: number): Point[][] {
   const rings: Point[][] = []
   let ring: Point[] = []
   let current: Point = [0, 0]
@@ -33,7 +46,7 @@ export function svgPathRings(d: string): Point[][] {
   let i = 0
   const number = () => Number(tokens[i++])
   const close = () => {
-    if (ring.length >= 3) rings.push(ring)
+    if (ring.length >= fewest) rings.push(ring)
     ring = []
   }
   while (i < tokens.length) {
@@ -155,36 +168,107 @@ const signedArea = (ring: LngLatRings[number]) => {
   return total / 2
 }
 
+/** Rings with more vertices than this are point-tested through a banded edge index. */
+const BANDED_RING_VERTICES = 256
+
+/**
+ * A point-in-ring test over edges grouped into horizontal bands, so a test reads only the edges
+ * that span its latitude. It answers exactly as `inside`: the same edges, the same crossing rule.
+ */
+function bandedRing(ring: LngLatRings[number], box: readonly number[]) {
+  const bands = Math.max(1, Math.min(4096, Math.ceil(ring.length / 8)))
+  const [, y0, , y1] = box
+  const height = y1 - y0 || 1
+  const bandOf = (y: number) => Math.min(bands - 1, Math.max(0, Math.floor(((y - y0) / height) * bands)))
+  const members: number[][] = Array.from({ length: bands }, () => [])
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [low, high] = ring[i][1] < ring[j][1] ? [ring[i][1], ring[j][1]] : [ring[j][1], ring[i][1]]
+    for (let band = bandOf(low); band <= bandOf(high); band++) members[band].push(i)
+  }
+  return ([x, y]: readonly [number, number]) => {
+    if (y < y0 || y > y1) return false
+    let hit = false
+    for (const i of members[bandOf(y)]) {
+      const j = i === 0 ? ring.length - 1 : i - 1
+      const [xi, yi] = ring[i]
+      const [xj, yj] = ring[j]
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit
+    }
+    return hit
+  }
+}
+
 /**
  * Rings as polygons with holes, for MapLibre, which fills polygons rather than even-odd paths.
  * The build writes outer rings and holes with opposite windings (6,015 and 1,153 for BC), so the
  * winding of the largest ring marks the outer ones; each hole joins the smallest outer ring round
  * it, found by a vote of a few of its vertices, since shared edges put some on a neighbour.
+ * Candidates are tried smallest first and the first that wins the vote is the parent (ties keep
+ * their ring order), and large rings are tested through a banded index: testing every hole against
+ * the mainland's whole ring took 1.6 s for BC.
  */
 export function nestRings(all: LngLatRings): number[][][][] {
   const areas = all.map(signedArea)
   const largest = areas.reduce((best, area, i) => (Math.abs(area) > Math.abs(areas[best]) ? i : best), 0)
   const outerSign = Math.sign(areas[largest]) || 1
   const boxes = all.map((ring) => {
-    const xs = ring.map((p) => p[0])
-    const ys = ring.map((p) => p[1])
-    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const [x, y] of ring) {
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+      if (y < y0) y0 = y
+      if (y > y1) y1 = y
+    }
+    return [x0, y0, x1, y1]
   })
   const outers = all.flatMap((_, i) => (Math.sign(areas[i]) === outerSign ? [i] : []))
+  const bySize = [...outers].sort((a, b) => Math.abs(areas[a]) - Math.abs(areas[b]) || a - b)
+  // Candidates by grid cell, smallest first in each: a hole's box lies inside a candidate's box,
+  // so the cell holding the hole's first corner lists every candidate (holes × outer rings was 7
+  // million box checks for BC).
+  let [gx0, gy0, gx1, gy1] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const j of outers) {
+    gx0 = Math.min(gx0, boxes[j][0])
+    gy0 = Math.min(gy0, boxes[j][1])
+    gx1 = Math.max(gx1, boxes[j][2])
+    gy1 = Math.max(gy1, boxes[j][3])
+  }
+  const cellsAcross = 64
+  const cellX = (x: number) =>
+    Math.min(cellsAcross - 1, Math.max(0, Math.floor(((x - gx0) / (gx1 - gx0 || 1)) * cellsAcross)))
+  const cellY = (y: number) =>
+    Math.min(cellsAcross - 1, Math.max(0, Math.floor(((y - gy0) / (gy1 - gy0 || 1)) * cellsAcross)))
+  const cells: number[][] = Array.from({ length: cellsAcross * cellsAcross }, () => [])
+  for (const j of bySize)
+    for (let cy = cellY(boxes[j][1]); cy <= cellY(boxes[j][3]); cy++)
+      for (let cx = cellX(boxes[j][0]); cx <= cellX(boxes[j][2]); cx++) cells[cy * cellsAcross + cx].push(j)
+  const tests = new Map<number, (point: readonly [number, number]) => boolean>()
+  const testOf = (j: number) => {
+    let test = tests.get(j)
+    if (!test) {
+      const ring = all[j]
+      test = ring.length > BANDED_RING_VERTICES ? bandedRing(ring, boxes[j]) : (point) => inside(point, ring)
+      tests.set(j, test)
+    }
+    return test
+  }
   const polygons = new Map<number, number[][][]>(outers.map((i) => [i, [all[i].map((p) => [...p])]]))
   all.forEach((ring, i) => {
     if (Math.sign(areas[i]) === outerSign) return
     const [c0, d0, c1, d1] = boxes[i]
     const step = Math.max(1, Math.floor(ring.length / 7))
     let parent = -1
-    for (const j of outers) {
+    for (const j of cells[cellY(d0) * cellsAcross + cellX(c0)]) {
       const [a0, b0, a1, b1] = boxes[j]
       if (c0 < a0 || d0 < b0 || c1 > a1 || d1 > b1) continue
-      if (parent >= 0 && Math.abs(areas[j]) >= Math.abs(areas[parent])) continue
+      const test = testOf(j)
       let votes = 0
       let cast = 0
-      for (let k = 0; k < ring.length && cast < 7; k += step, cast++) if (inside(ring[k], all[j])) votes++
-      if (votes * 2 > cast) parent = j
+      for (let k = 0; k < ring.length && cast < 7; k += step, cast++) if (test(ring[k])) votes++
+      if (votes * 2 > cast) {
+        parent = j
+        break
+      }
     }
     polygons.get(parent)?.push(ring.map((p) => [...p]))
   })
@@ -255,4 +339,75 @@ export function liveFrameBounds(): [[number, number], [number, number]] {
     [Math.min(...lngs), Math.min(...lats)],
     [Math.max(...lngs), Math.max(...lats)],
   ]
+}
+
+const roadCache = new Map<string, GeoJSON.FeatureCollection>()
+/**
+ * The drawing's highways as lines on the ground (`drawnRoads`: hidden stretches left out), each
+ * with its `role` (`primary`, `supporting`), `route` and `jurisdiction`. The same object for the
+ * same stretches, so a map layer sends it once.
+ */
+export function liveRoadsGeoJson(hidden: readonly HiddenRoadStretch[] = []): GeoJSON.FeatureCollection {
+  const key = hidden.map((stretch) => `${stretch.road}@${stretch.landmassOf}`).join('|')
+  let collection = roadCache.get(key)
+  if (!collection) {
+    collection = {
+      type: 'FeatureCollection',
+      features: drawnRoads(hidden).flatMap((road) => {
+        const lines = svgPathLines(road.d).map((line) => line.map(artboardToLngLat))
+        if (!lines.length) return []
+        return [
+          {
+            type: 'Feature' as const,
+            id: road.id,
+            properties: { id: road.id, role: road.role, route: road.route, jurisdiction: road.jurisdiction },
+            geometry: { type: 'MultiLineString' as const, coordinates: lines },
+          },
+        ]
+      }),
+    }
+    roadCache.set(key, collection)
+  }
+  return collection
+}
+
+/** A piece of the drawing on the ground: `LooseIllustration` with its anchor's longitude and latitude. */
+export type LiveIllustration = LooseIllustration & { lngLat: Point }
+
+/** The drawing's trees, motifs, shields, places and names, each at its anchor on the ground. */
+export function liveIllustrations(options: Parameters<typeof looseIllustrations>[0] = {}): LiveIllustration[] {
+  return looseIllustrations(options).map((piece) => ({
+    ...piece,
+    lngLat: artboardToLngLat(piece.point as Point),
+  }))
+}
+
+const EARTH_CIRCUMFERENCE_M = 40_075_016.686
+/**
+ * The web map zoom at which one drawing unit is one CSS pixel at the frame's middle latitude: the
+ * drawing's own scale on a 512-pixel-tile map. Illustrations on a live map are their drawn size
+ * there, as on the sheet.
+ */
+export function liveDrawingZoom(): number {
+  const [[, south], [, north]] = liveFrameBounds()
+  const latitude = (((south + north) / 2) * Math.PI) / 180
+  return Math.log2((data.projection.scale * EARTH_CIRCUMFERENCE_M * Math.cos(latitude)) / 512)
+}
+
+/**
+ * How far illustrations and names on a live map follow the map's scale either side of the
+ * drawing's own (`liveDrawingZoom`): names stay readable when the map is small and do not crowd it
+ * when it is large.
+ */
+export const LIVE_ILLUSTRATION_SCALE = {
+  symbols: { min: 0.25, max: 1.6 },
+  labels: { min: 0.4, max: 1.25 },
+} as const
+
+/** Each scale at a zoom: the map's own scale against the drawing's, within its limits. */
+export function illustrationScales(zoom: number, drawingZoom = liveDrawingZoom()) {
+  const relative = 2 ** (zoom - drawingZoom)
+  const within = ({ min, max }: { readonly min: number; readonly max: number }) =>
+    Math.min(max, Math.max(min, relative))
+  return { symbols: within(LIVE_ILLUSTRATION_SCALE.symbols), labels: within(LIVE_ILLUSTRATION_SCALE.labels) }
 }

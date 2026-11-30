@@ -14,6 +14,17 @@ export interface LetteringFont {
   unitsPerEm: number
   glyph: (character: string) => Glyph | undefined
   capitalAlternates?: boolean
+  /**
+   * The font file it was read from (`letteringFontFromBytes`), so the font can be read again in a
+   * worker: a `glyph` function cannot be posted to one.
+   */
+  source?: LetteringFontSource
+}
+/** A font file and how it was read: the bytes `letteringFontFromBytes` takes, and its options. */
+export interface LetteringFontSource {
+  bytes: Uint8Array
+  name?: string
+  capitalAlternates?: boolean
 }
 export type LetteringSource = LetteringFace | LetteringFont
 
