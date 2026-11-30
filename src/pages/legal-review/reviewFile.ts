@@ -1,0 +1,272 @@
+/**
+ * The legal review tool's file (`pgmaps-legal-review/v1`): a list of cases, each a thing reviewed
+ * against the law in one scope (a block, a stream crossing, a view, a road, the landscape), with an
+ * optional shape for the map and its own review case (`ReviewCase`). The cases are the same cases
+ * the block planner, visual quality and the road designer keep, so a case moves between tools by
+ * its `ReviewCase` alone.
+ *
+ * Nothing here decides applicability: a case's scope only chooses which releases it starts with,
+ * and every finding is the shared evaluator's. DOM- and network-free.
+ */
+import type { Geometry } from 'geojson'
+import { assess } from '../../../packages/legal-rules/engine/evaluate'
+import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
+import { caseInputs, type Measurement } from '@/lib/legal/review/measurements'
+import { findingCounts } from '@/lib/legal/review/questions'
+import { parseReviewCase, type ReviewCase } from '@/lib/legal/review/reviewCase'
+import {
+  DEFAULT_ASSESSMENT_DATE,
+  newReviewCase,
+  REVIEW_SCOPES,
+  scopeInstruments,
+  type ReviewScopeId,
+} from '@/lib/legal/review/scopes'
+
+export const REVIEW_FILE_FORMAT = 'pgmaps-legal-review/v1'
+export const ENTERED_IN = 'the legal review tool'
+/** The most cases one file holds, and the most vertices a case's shape keeps. */
+export const MAX_CASES = 500
+export const MAX_SHAPE_VERTICES = 50_000
+
+export interface LegalCase {
+  id: string
+  name: string
+  scope: ReviewScopeId
+  review: ReviewCase
+  /** WGS84, for the map only: no rule reads it. */
+  shape?: Geometry
+  note?: string
+}
+
+export interface ReviewFile {
+  format: typeof REVIEW_FILE_FORMAT
+  /** The title the summary prints; absent, it follows "Legal review". */
+  title?: string
+  cases: LegalCase[]
+}
+
+export const emptyReviewFile = (): ReviewFile => ({ format: REVIEW_FILE_FORMAT, cases: [] })
+
+const SCOPE_IDS = Object.keys(REVIEW_SCOPES) as ReviewScopeId[]
+const isScope = (v: unknown): v is ReviewScopeId => typeof v === 'string' && (SCOPE_IDS as string[]).includes(v)
+
+/** A fresh id not used by any case in `file`. */
+export function nextCaseId(file: ReviewFile): string {
+  const used = new Set(file.cases.map((c) => c.id))
+  for (let i = file.cases.length + 1; ; i++) if (!used.has(`case-${i}`)) return `case-${i}`
+}
+
+/** A new case in `scope`, starting on `date` with each instrument's release for it. */
+export function addCase(
+  file: ReviewFile,
+  scope: ReviewScopeId,
+  {
+    name,
+    date = DEFAULT_ASSESSMENT_DATE,
+    library,
+    shape,
+  }: { name?: string; date?: string; library?: readonly Pack[]; shape?: Geometry } = {},
+): { file: ReviewFile; id: string } {
+  if (file.cases.length >= MAX_CASES) throw Error(`A review holds at most ${MAX_CASES} cases.`)
+  const id = nextCaseId(file)
+  const count = file.cases.filter((c) => c.scope === scope).length + 1
+  const made: LegalCase = {
+    id,
+    name: name?.trim() || `${REVIEW_SCOPES[scope].label} ${count}`,
+    scope,
+    review: newReviewCase(scope, date, library),
+    ...(shape ? { shape } : {}),
+  }
+  return { file: { ...file, cases: [...file.cases, made] }, id }
+}
+
+export const updateCase = (file: ReviewFile, id: string, change: Partial<Omit<LegalCase, 'id'>>): ReviewFile => ({
+  ...file,
+  cases: file.cases.map((c) => (c.id === id ? { ...c, ...change } : c)),
+})
+
+export const removeCase = (file: ReviewFile, id: string): ReviewFile => ({
+  ...file,
+  cases: file.cases.filter((c) => c.id !== id),
+})
+
+const vertexCount = (g: Geometry): number => {
+  if (g.type === 'GeometryCollection') return g.geometries.reduce((n, x) => n + vertexCount(x), 0)
+  return JSON.stringify(g.coordinates).split('],[').length
+}
+const lonLatOk = (g: Geometry): boolean => {
+  const walk = (v: unknown): boolean =>
+    Array.isArray(v) && typeof v[0] === 'number'
+      ? Number.isFinite(v[0]) &&
+        Number.isFinite(v[1]) &&
+        Math.abs(v[0] as number) <= 180 &&
+        Math.abs(v[1] as number) <= 90
+      : Array.isArray(v) && v.every(walk)
+  return g.type === 'GeometryCollection' ? g.geometries.every(lonLatOk) : walk(g.coordinates)
+}
+const SHAPE_TYPES = new Set(['Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon'])
+
+/** A shape kept only when it is WGS84 coordinates of a supported type, within the vertex limit. */
+export function readShape(raw: unknown): Geometry | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const g = raw as Geometry
+  if (!SHAPE_TYPES.has(g.type) || !('coordinates' in g)) return undefined
+  if (!lonLatOk(g) || vertexCount(g) > MAX_SHAPE_VERTICES) return undefined
+  return g
+}
+
+/**
+ * Cases from a GeoJSON file, one a feature, all in `scope`: named by the feature's `name`
+ * property when it has one. A feature without a readable WGS84 geometry is left out and counted.
+ */
+export function importCases(
+  file: ReviewFile,
+  data: unknown,
+  scope: ReviewScopeId,
+  options: { date?: string; library?: readonly Pack[] } = {},
+): { file: ReviewFile; added: string[]; skipped: number } {
+  const d = data as { type?: string; features?: unknown[]; geometry?: unknown; properties?: Record<string, unknown> }
+  const features =
+    d?.type === 'FeatureCollection' && Array.isArray(d.features)
+      ? d.features
+      : d?.type === 'Feature'
+        ? [d]
+        : d && typeof d === 'object' && 'coordinates' in d
+          ? [{ type: 'Feature', geometry: d, properties: {} }]
+          : null
+  if (!features) throw Error('This is not a GeoJSON feature, feature collection or geometry.')
+  let next = file
+  const added: string[] = []
+  let skipped = 0
+  for (const raw of features) {
+    const f = raw as { geometry?: unknown; properties?: Record<string, unknown> | null }
+    const shape = readShape(f?.geometry)
+    if (!shape) {
+      skipped++
+      continue
+    }
+    const name = typeof f.properties?.name === 'string' ? f.properties.name : undefined
+    const made = addCase(next, scope, { ...options, name, shape })
+    next = made.file
+    added.push(made.id)
+  }
+  return { file: next, added, skipped }
+}
+
+/** A saved file read back tolerantly, with a note for everything left out. */
+export function parseReviewFile(raw: unknown): { file: ReviewFile; notes: string[] } {
+  if (!raw || typeof raw !== 'object') throw Error('This is not a legal review file.')
+  const value = raw as Record<string, unknown>
+  if (value.format !== REVIEW_FILE_FORMAT) throw Error(`This is not a ${REVIEW_FILE_FORMAT} file.`)
+  if (!Array.isArray(value.cases)) throw Error('The file has no cases.')
+  const notes: string[] = []
+  const cases: LegalCase[] = []
+  const ids = new Set<string>()
+  value.cases.slice(0, MAX_CASES).forEach((rawCase, i) => {
+    const c = rawCase as Record<string, unknown>
+    const review = parseReviewCase(c?.review)
+    const label = typeof c?.name === 'string' && c.name ? c.name : `Case ${i + 1}`
+    if (!review || !isScope(c?.scope) || typeof c.id !== 'string' || ids.has(c.id)) {
+      notes.push(`${label} could not be read and is left out.`)
+      return
+    }
+    ids.add(c.id)
+    const shape = c.shape === undefined ? undefined : readShape(c.shape)
+    if (c.shape !== undefined && !shape) notes.push(`${label}'s shape could not be read; the case is kept without it.`)
+    cases.push({
+      id: c.id,
+      name: label.slice(0, 200),
+      scope: c.scope,
+      review,
+      ...(shape ? { shape } : {}),
+      ...(typeof c.note === 'string' && c.note ? { note: c.note.slice(0, 4000) } : {}),
+    })
+  })
+  if (value.cases.length > MAX_CASES) notes.push(`Only the first ${MAX_CASES} cases were read.`)
+  const title = typeof value.title === 'string' && value.title.trim() ? value.title.slice(0, 200) : undefined
+  return { file: { format: REVIEW_FILE_FORMAT, ...(title ? { title } : {}), cases }, notes }
+}
+
+/** The releases a case uses, from the library: one per instrument its scope reviews. */
+export function casePacks(c: LegalCase, library: readonly Pack[]): Pack[] {
+  const instruments = scopeInstruments(c.scope)
+  return library.filter((p) => instruments.includes(p.id) && c.review.selected.includes(releaseKey(p)))
+}
+
+/** A case evaluated as its review shows it: the shared evaluator's assessment, or why it could not run. */
+export function assessCase(
+  c: LegalCase,
+  library: readonly Pack[],
+  measurements: Measurement[] = [],
+  measures: readonly string[] = [],
+): { assessment: ReturnType<typeof assess> } | { error: string } {
+  const packs = casePacks(c, library)
+  try {
+    return {
+      assessment: assess(
+        c.review.date,
+        packs,
+        caseInputs(packs, c.review, measurements, { measures, enteredIn: ENTERED_IN }),
+      ),
+    }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'The case could not be evaluated.' }
+  }
+}
+
+export interface CaseSummary {
+  id: string
+  name: string
+  scope: ReviewScopeId
+  date: string
+  /** Rules raised for review, rules waiting on an answer, and rules settled (not triggered or not applying). */
+  raised: number
+  open: number
+  settled: number
+  /** Rules whose release does not cover the case's date: not assessed, never "not applying". */
+  notAssessed: number
+  error?: string
+}
+
+/** Each case's counts across its releases, as the review's own summary lines count them. */
+export function summarize(file: ReviewFile, library: readonly Pack[]): CaseSummary[] {
+  return file.cases.map((c) => {
+    const base = { id: c.id, name: c.name, scope: c.scope, date: c.review.date }
+    const result = assessCase(c, library)
+    if ('error' in result) return { ...base, raised: 0, open: 0, settled: 0, notAssessed: 0, error: result.error }
+    const totals = { raised: 0, open: 0, settled: 0, notAssessed: 0 }
+    for (const release of result.assessment.releases) {
+      const counts = findingCounts(release.findings)
+      totals.raised += counts.review
+      totals.open += counts.open
+      totals.settled += counts.clear + counts.notApplicable
+      totals.notAssessed += counts.outsideDates
+    }
+    return { ...base, ...totals }
+  })
+}
+
+/**
+ * The review as a reproducible record: every case with its shape and the shared evaluator's
+ * assessment (`pgmaps-legal-assessment/v1`, which the legal rules workbench reopens and
+ * recalculates). `bindingDecision` is always false.
+ */
+export function reviewRecord(file: ReviewFile, library: readonly Pack[], made: string) {
+  return {
+    format: 'pgmaps-legal-review-record/v1',
+    made,
+    title: file.title ?? 'Legal review',
+    bindingDecision: false,
+    cases: file.cases.map((c) => {
+      const result = assessCase(c, library)
+      return {
+        id: c.id,
+        name: c.name,
+        scope: c.scope,
+        ...(c.shape ? { shape: c.shape } : {}),
+        ...(c.note ? { note: c.note } : {}),
+        ...('error' in result ? { error: result.error } : { assessment: result.assessment }),
+      }
+    }),
+  }
+}

@@ -44,6 +44,7 @@ const spaRoutes = [
   'dev/forestry',
   ...[
     'block-planning',
+    'legal-review',
     'patches',
     'road-design',
     'roads',

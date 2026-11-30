@@ -120,6 +120,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/forestry/block-planning',
   },
   {
+    id: 'legal-reviews',
+    label: 'Legal review',
+    detail: 'The review open in the legal review tool: its cases, their shapes and the answers given.',
+    role: 'work',
+    note: 'Start a new review in the legal review tool; save the review file under Save & export first to keep it.',
+    databases: [{ name: 'pgmaps-legal-review' }],
+    href: '/dev/forestry/legal-review',
+  },
+  {
     id: 'legal-packs',
     label: 'Installed rule packs',
     detail: 'Rule pack releases you installed in the legal rules workbench. The built-in releases are not stored.',
