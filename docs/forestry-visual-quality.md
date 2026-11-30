@@ -3481,8 +3481,17 @@ the block 2 to 4 km off):
   stay where they were, so the skyline's height does not change.
 - **Distance.** A far stand was as saturated as a near one. A card or tile now
   loses colour and takes the sky's by Koschmieder's law at a 14 km reach
-  (`withDistance`): 7% at 1 km, 19% at 3 km, 43% at 8 km, never past 65%, with
-  a little of its saturation going first. It was a straight 4.5% a kilometre.
+  (`withDistance`), with a little of its saturation going first. It was a
+  straight 4.5% a kilometre, then (to November 2026) the law from the eye: 7% at
+  1 km, 19% at 3 km, 43% at 8 km, never past 65%. Against the 40-case engine
+  library's reference renders (`results.md` §3, rendered with no haze) that read
+  the far forest far too bright: band luminance 100 against 56 at 3.5–6.5 km,
+  104 against 68 at 6.5–10 km. It now starts 5 km out and stops at 35%: 0% to
+  5 km, 19% at 8 km, 35% from about 11 km. Taking each case's band colour back
+  through the old law and forward through the new one puts the median band
+  luminance within -9/-2/+8/0 of the reference at 1–2, 2–3.5, 3.5–6.5 and
+  6.5–10 km (it was +5/+21/+48/+36): an estimate from the band colours, since
+  a band also holds ground and the reference cameras are fitted.
 
 All of it is display only and none of it is in the run. What it does to the
 picture, measured on that view against the page as it was (same camera, same
