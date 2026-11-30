@@ -1,0 +1,404 @@
+{
+  "format": "pgmaps-fsp-text/v1",
+  "fspId": "24",
+  "title": "BC Timber Sales Prince George Business Area forest stewardship plan, 2023 to 2028",
+  "transcribedOn": "2026-11-30",
+  "notes": [
+    "Only the provisions PGMaps shows beside a block are transcribed, each quote word for word from the PDF's text layer and checked against its page; the PDF is the authority.",
+    "The plan names its agreement holders and their licences (s. 3.1, Table 1) and the licensees of two tree farm licences; none is kept here.",
+    "FDU 6 adopts another holder's plan (FSP 822) for its results, strategies, measures and stocking; that plan is not transcribed.",
+    "The plan applies to BCTS agreement holders and to permits approved to a holder of it on or after its commencement date (s. 3.2). Which plan and amendment a permit relied on is the reviewer's record, never this file's."
+  ],
+  "units": [
+    {
+      "fduId": 22370,
+      "unit": 1,
+      "amendments": [25]
+    },
+    {
+      "fduId": 22366,
+      "unit": 2,
+      "amendments": [25]
+    },
+    {
+      "fduId": 22367,
+      "unit": 3,
+      "amendments": [25]
+    },
+    {
+      "fduId": 22369,
+      "unit": 4,
+      "amendments": [25]
+    },
+    {
+      "fduId": 22368,
+      "unit": 5,
+      "amendments": [25]
+    },
+    {
+      "fduId": 22371,
+      "unit": 6,
+      "amendments": [25]
+    },
+    {
+      "fduId": 25016,
+      "unit": 1,
+      "amendments": [26, 27]
+    },
+    {
+      "fduId": 25017,
+      "unit": 2,
+      "amendments": [26, 27]
+    },
+    {
+      "fduId": 25018,
+      "unit": 3,
+      "amendments": [26, 27]
+    },
+    {
+      "fduId": 25019,
+      "unit": 4,
+      "amendments": [26, 27]
+    },
+    {
+      "fduId": 25020,
+      "unit": 5,
+      "amendments": [26, 27]
+    },
+    {
+      "fduId": 25021,
+      "unit": 6,
+      "amendments": [26, 27]
+    }
+  ],
+  "unitsSource": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG FDU_NAME by FDU_ID, read 2026-11-30 (the name is not kept: a unit name can carry its holder’s name elsewhere)",
+  "revisions": [
+    {
+      "amendment": 25,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2023-02-03",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2023-02-03",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2023-05-11",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 26,
+      "text": "catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2025-02-24",
+          "source": "District manager's approval letter, PDF p. 57"
+        },
+        {
+          "kind": "start",
+          "value": "2025-02-24",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2025-03-14",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ],
+      "document": {
+        "role": "consolidated plan with the amendment's approval letter",
+        "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/prince-george/pg_fsp_24_amd26_ct_final_2024_01_24.pdf",
+        "pdfSha256": "97409060639a325633689b3a8f861464749cc3db5c7279886b41627473592b26",
+        "pages": 57,
+        "read": "2026-11-30",
+        "transcribedFrom": "published PDF, text layer checked against the pages"
+      },
+      "provisions": [
+        {
+          "id": "2",
+          "heading": "Submission date, term and commencement date",
+          "page": 5,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": [
+            "The Term of this FSP is 5 years from the Commencement Date.",
+            "The Commencement Date for this FSP is the Date of Approval."
+          ]
+        },
+        {
+          "id": "3.2",
+          "heading": "Application of this FSP",
+          "page": 5,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures"],
+          "quotes": [
+            "BCTS agreement holders on or after the commencement date",
+            "Cutting permits and/or road permits approved to a holder of this FSP on or after the commencement date."
+          ]
+        },
+        {
+          "id": "4 FDU 1",
+          "heading": "Forest development unit 1",
+          "page": 5,
+          "kind": "unit",
+          "fdus": [1],
+          "topics": ["plans"],
+          "quotes": [
+            "FDU 1 encompasses the Prince George Forest District portion of the Prince George Timber Supply Area",
+            "excluding the currently approved Caribou Chilcotin Land Use Plan (CCLUP) Areas, Community Watersheds, TFL 30, TFL 53"
+          ]
+        },
+        {
+          "id": "4 FDU 2",
+          "heading": "Forest development unit 2",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [2],
+          "topics": ["plans"],
+          "quotes": ["FDU 2 encompasses the entire area of TFL 30"]
+        },
+        {
+          "id": "4 FDU 3",
+          "heading": "Forest development unit 3",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [3],
+          "topics": ["plans"],
+          "quotes": ["FDU 3 encompasses the entire area of TFL53"]
+        },
+        {
+          "id": "4 FDU 4",
+          "heading": "Forest development unit 4",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [4],
+          "topics": ["plans"],
+          "quotes": ["FDU 4 encompasses Mackenzie Timber Supply Area excluding FDU 6."]
+        },
+        {
+          "id": "4 FDU 5",
+          "heading": "Forest development unit 5",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [5],
+          "topics": ["plans"],
+          "quotes": ["encompasses all the BCTS operating areas in the Robson Valley Timber Supply Area"]
+        },
+        {
+          "id": "4 FDU 6",
+          "heading": "Forest development unit 6",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [6],
+          "topics": ["plans"],
+          "quotes": ["For the purposes of this FDU, BCTS will adopt the OBO FSP."]
+        },
+        {
+          "id": "5.1.1.3.1",
+          "heading": "Agriculture development areas and settlement reserve areas",
+          "page": 13,
+          "kind": "result-or-strategy",
+          "fdus": [1, 2, 3, 4, 5],
+          "topics": ["designated-areas", "soils"],
+          "quotes": [
+            "will be conducted in accordance with the direction in the Land Use Objectives section of the",
+            "ensure that the permanent access structure in the block does not exceed 7% of the gross area."
+          ]
+        },
+        {
+          "id": "6.1",
+          "heading": "Measures for preventing the introduction or spread of invasive plants",
+          "page": 35,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "All measures are applicable across all FDUs of this FSP.",
+            "will be identified using information gathered from the provincial inventories."
+          ]
+        },
+        {
+          "id": "6.1(2)",
+          "heading": "Seeding exposed mineral soil on high and extremely high risk sites",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "greater than 0.25 hectares in areas of extremely high risk or",
+            "greater than 0.5 hectares in areas of high risk",
+            "will be seeded with grass and legumes within one year of disturbance.",
+            "This measure excludes areas that are to be reforested, and the road surface of active roads"
+          ]
+        },
+        {
+          "id": "6.1(3)",
+          "heading": "Monitoring seeded sites",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "Sites referred to in subparagraph (2) will be monitored over the year following seeding to ensure they are re- vegetated."
+          ]
+        },
+        {
+          "id": "6.1 FDU 6",
+          "heading": "Invasive plants in forest development unit 6",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [6],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": ["The holder of this FSP will adopt the results and strategies as written in the OBO FSP."]
+        },
+        {
+          "id": "6.2",
+          "heading": "Measures to mitigate the loss of natural range barriers",
+          "page": 37,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "the areas within FDUs that are occupied by or adjacent to range tenures will be updated",
+            "the range tenure holder will be identified and informed of planned harvest and road construction within or adjacent",
+            "Modify the planned activities, or",
+            "Install an artificial range barrier to replace that barrier rendered ineffective",
+            "by forest operations within 2 years of completion."
+          ]
+        },
+        {
+          "id": "6.2 FDU 6",
+          "heading": "Natural range barriers in forest development unit 6",
+          "page": 37,
+          "kind": "measure",
+          "fdus": [6],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": ["The holder of this FSP will adopt the results and strategies as written in the OBO FSP."]
+        },
+        {
+          "id": "7.1",
+          "heading": "Stocking requirements: general standards",
+          "page": 38,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "do so in accordance with the coniferous, deciduous, and multi-layer stocking standards in Appendix A.",
+            "the regeneration delay is 4 years on all standards units using these standards.",
+            "the regeneration delay is 7 years on all standards units using these standards."
+          ]
+        },
+        {
+          "id": "7.2.1",
+          "heading": "Stocking standards in forest development unit 3",
+          "page": 38,
+          "kind": "stocking",
+          "fdus": [3],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["Site plans developed within FDU 3, will reference the stocking standards in Table 6"]
+        },
+        {
+          "id": "7.2.3",
+          "heading": "Stocking standards in forest development unit 6",
+          "page": 39,
+          "kind": "stocking",
+          "fdus": [6],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["Site plans developed within FDU 6, will reference the stocking standards as written in the OBO"]
+        },
+        {
+          "id": "7.2.4",
+          "heading": "Milestone dates",
+          "page": 39,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "A standards unit with a regeneration delay of 4 years may be extended to 7 years where natural regeneration is used",
+            "The late free growing date is 20 years in all standards units."
+          ]
+        },
+        {
+          "id": "Approval",
+          "heading": "The district manager's approval of amendment 26",
+          "page": 57,
+          "kind": "decision",
+          "fdus": "all",
+          "topics": ["plans", "administration"],
+          "quotes": [
+            "February 24, 2025",
+            "I hereby approve this Amendment #26 request.",
+            "amend the stocking standards, update invasive species risk ranking measure and administrative updates."
+          ]
+        }
+      ]
+    },
+    {
+      "amendment": 27,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2025-04-28",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2025-04-28",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    }
+  ]
+}

@@ -17,6 +17,7 @@ import {
   type FspUnit,
   type StandardsRegime,
 } from './fsp'
+import { FspPlanText } from './FspPlanText'
 import { FSP_BASES, FSP_BASIS_LABELS, recordIdsOf, type FspBasis } from './record'
 import { localToday } from './RecordsSection'
 
@@ -157,6 +158,8 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
         </Button>
         {units.status === 'failed' && <InlineAlert tone="error">Not read: {units.error}</InlineAlert>}
       </div>
+
+      <FspPlanText fspIds={fspIds} units={shownUnits} stated={ids.fsp} />
 
       {fspIds.length > 0 && (
         <div className="space-y-1.5">
