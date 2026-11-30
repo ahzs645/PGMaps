@@ -129,6 +129,7 @@
     "cost-evidence:check": "node scripts/forestry/cost-evidence/build-catalogue.mjs --check",
     "visuals:run-analysis": "tsx scripts/forestry/run-analysis.ts",
     "visuals:analysis-server": "tsx scripts/forestry/analysis-server.ts",
+    "visuals:engine-runner": "node scripts/forestry/engine-runner.mjs",
     "via-recipes:build": "vitest run --config scripts/forestry/via-recipes/vitest.config.ts scripts/forestry/via-recipes/build.run.ts",
     "via-recipes:check": "VIA_RECIPES_CHECK=1 vitest run --config scripts/forestry/via-recipes/vitest.config.ts scripts/forestry/via-recipes/build.run.ts",
     "via-recipes:compare": "vitest run --config scripts/forestry/via-recipes/vitest.config.ts scripts/forestry/via-recipes/compare.run.ts",

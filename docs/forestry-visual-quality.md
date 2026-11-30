@@ -2023,6 +2023,21 @@ kept on disk, and `ANALYSIS_SERVER_TOKEN` asks for a bearer token. Measured on
 Salisbury VP2: the first POST answered in 3.6 s, the same file again from the
 cache in about 0.1 s, and the archive it served replayed to the same result.
 
+An engine's capture runs headless with `npm run visuals:engine-runner --
+--engine=<dir> --input=<bundle> --out=<dir>` (`scripts/forestry/engine-runner.mjs`):
+it loads the engine's built worker on an OffscreenCanvas in headless Chromium
+and sends what the page sends (`pgmaps-worker-init`, the package by key or
+whole, `pgmaps-environment`, `pgmaps-capture` with `timeLeftMs` where the engine
+takes it), with no PGMaps page and no clicking, and writes each frame's image
+and classes and the reply's report. Hello, scene, capture and a stall without
+progress each have their own limit, and a failure names the stage it reached.
+The bundle is `{ scene, sceneKey, environment, request }`, typed arrays as
+`{ type, base64 }`. `--gpu=hardware` launches Chromium with Vulkan through
+ANGLE (a Linux GPU host); `--gpu=software` uses SwiftShader. Checked here (no
+GPU) on Salisbury VP2 with Nanite Forest's worker: hello in 0.3 s and the scene
+built and ready in 64 s; the capture itself then lost its SwiftShader device, so
+a picture needs a real GPU.
+
 Where a job should run is `chooseRenderSite` (`renderSite.ts`, DOM-free): the
 live view always here; a sightline run here unless it would take over a minute
 or is a batch; an engine's final render on a server when this device has no
