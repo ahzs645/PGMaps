@@ -5,10 +5,10 @@
  * shields, places and names standing on the ground (`LiveIllustrations`). The land is the
  * drawing's own, put back on the ground. The workshop's *Map layers* switch each part.
  */
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { organicHatchRecipe, type OrganicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
 import { geojsonBasemapStyle } from '@pgmaps/geo-toolkit/map'
-import { Map, MapControls } from '@/components/ui/map'
+import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapFillLayer, MapHatchLayer } from '@/components/ui/map-layers'
 import type { HatchOptions, PatchHatchStyleOptions } from '@/lib/illustratedMap'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
@@ -44,6 +44,23 @@ export interface LiveHatchMapProps {
   labelSet?: GeographicMapOptions['labelSet']
   composition?: GeographicMapOptions['composition']
   lettering?: GeographicMapOptions['lettering']
+  /** The map's box; a fixed height by default, `h-full` to fill a map page's pane. */
+  className?: string
+}
+
+/**
+ * Opens the map on the drawing's whole frame, whatever the screen: a phone's narrow map shows all
+ * of it rather than the middle at a desktop's zoom. Once, so a pan or zoom is never undone.
+ */
+function FitFrame({ bounds }: { bounds: [[number, number], [number, number]] }) {
+  const { map } = useMap()
+  const fitted = useRef<unknown>(null)
+  useEffect(() => {
+    if (!map || fitted.current === map) return
+    fitted.current = map
+    map.fitBounds(bounds, { padding: 16, duration: 0 })
+  }, [map, bounds])
+  return null
 }
 
 /**
@@ -103,7 +120,8 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the recipe follows these values, not the props object
     [props.hatchStyle, props.hatch, props.patchHatch],
   )
-  const [[west, south], [east, north]] = useMemo(() => liveFrameBounds(), [])
+  const frame = useMemo(() => liveFrameBounds(), [])
+  const [[west, south], [east, north]] = frame
   const shown = { hatching: true, roads: true, symbols: true, labels: true, ...props.layers }
   const roads = useMemo(() => liveRoadsGeoJson(props.hiddenRoads), [props.hiddenRoads])
   const pieces = useMemo(
@@ -111,7 +129,10 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
     [props.composition, props.labelSet, props.lettering],
   )
   return (
-    <div className="h-[min(72vh,760px)] min-h-[420px] overflow-hidden rounded-lg border" data-testid="live-hatch-map">
+    <div
+      className={props.className ?? 'h-[min(72vh,760px)] min-h-[420px] overflow-hidden rounded-lg border'}
+      data-testid="live-hatch-map"
+    >
       <Map
         styles={styles}
         viewport={{ center: [(west + east) / 2, (south + north) / 2], zoom: 4.6 }}
@@ -198,6 +219,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           layerOrder={7}
         />
         <LiveIllustrations pieces={pieces} symbols={shown.symbols} labels={shown.labels} />
+        <FitFrame bounds={frame} />
       </Map>
     </div>
   )

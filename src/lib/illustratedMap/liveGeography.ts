@@ -400,8 +400,8 @@ export function liveDrawingZoom(): number {
  * when it is large.
  */
 export const LIVE_ILLUSTRATION_SCALE = {
-  symbols: { min: 0.4, max: 1.6 },
-  labels: { min: 0.7, max: 1.25 },
+  symbols: { min: 0.25, max: 1.6 },
+  labels: { min: 0.4, max: 1.25 },
 } as const
 
 /** Each scale at a zoom: the map's own scale against the drawing's, within its limits. */
