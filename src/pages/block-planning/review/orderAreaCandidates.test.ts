@@ -5,7 +5,7 @@ import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { parsePack, releaseKey, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
 import type { GroundContextRead, GroundFeature, GroundInstrumentRead, GroundRead } from '../ground/record'
-import { questions } from './questions'
+import { questions } from '@/lib/legal/review/questions'
 import { MUGAHA_PLAN, orderAreaCandidates, WILDLANDS_UNITS } from './orderAreaCandidates'
 
 const mackenzie = parsePack(mackenzieRaw)

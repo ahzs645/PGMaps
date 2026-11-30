@@ -1,9 +1,9 @@
 {
   "format": "pgmaps-legal-pack/v1",
   "id": "bc.omineca.visual-quality",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "Visual quality objectives (Prince George and Fort St. James)",
-  "description": "Scenic areas and visual quality objectives set under the Government Actions Regulation for the Prince George and Fort St. James districts, and scenic areas made known without one. The perspective-view ranges are the 2013 guide's, the scale the visual quality page measures on; the legal test is the category's own definition in FPPR s. 1.1.",
+  "description": "Scenic areas and visual quality objectives set under the Government Actions Regulation for the Prince George and Fort St. James districts, and scenic areas made known without one. The perspective-view ranges are the 2013 guide's, the scale the visual quality page measures on; the legal test is the category's own definition in FPPR s. 1.1. Release 1.2.0 binds the perspective figure to the page's run (via-perspective-v1), so the visual quality page hands it over as measured; any other tool still asks it.",
   "coverage": {
     "from": "2026-11-17",
     "through": "2026-11-27"
@@ -72,6 +72,13 @@
       "id": "maximum-modification",
       "value": 30,
       "unit": "%"
+    }
+  ],
+  "spatialBindings": [
+    {
+      "fact": "perspective",
+      "operation": "via-perspective-v1",
+      "output": "cumulative-percent"
     }
   ],
   "sourceFiles": [

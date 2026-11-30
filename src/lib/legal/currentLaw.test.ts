@@ -4,7 +4,7 @@ import { parsePack, type Pack } from '../../../packages/legal-rules/src/contract
 import { parseCurrentChecks, windowOf, type CurrentChecks } from '../../../packages/legal-rules/src/currentChecks'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import { RANGE_RELEASE } from '../../pages/block-planning/review/rangeReview'
-import { covers, PROFILE_RELEASES } from '../../pages/block-planning/review/releaseHistory'
+import { covers, PROFILE_RELEASES } from './review/releaseHistory'
 import { currentReleases, decideCheck, releaseSources, WHOLE_SOURCE, type SourceReading } from './currentLaw'
 import type { RuleQuotesFile } from './ruleQuotes'
 

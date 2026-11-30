@@ -7,7 +7,7 @@ import { RouteViewshedControls, routeViewshedSummary } from './dev-forestry/Rout
 import { planMapToolItems, PlanMapToolCard, isPlanDrawTool, type PlanDrawTool } from './dev-forestry/PlanMapTools'
 import { visibilityOutline } from '@/features/terrain-viewshed'
 import { sampleAlongLine } from './dev-forestry/visibility'
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -191,6 +191,10 @@ import {
   type TreatedStemKind,
 } from './dev-forestry/stand/prescribedCells'
 
+// The legal check loads the rule library: only when step 5's section is opened.
+const LegalObjectiveCheck = lazy(() =>
+  import('./dev-forestry/LegalObjectiveCheck').then((m) => ({ default: m.LegalObjectiveCheck })),
+)
 const PRESCRIPTION_LINE_FORMAT = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const PRESCRIPTION_ORDER_LABELS: Record<StandPrescription['order'], string> = {
   fromBelow: 'Thinned from below',
@@ -8251,6 +8255,17 @@ function DevForestryVisuals({
         views: viewsProgress,
       }}
       setup={<PreviewWorkflow part="setup" {...previewProps} />}
+      legalCheck={
+        <Suspense fallback={<p className="px-3 py-2 text-xs text-muted-foreground">Loading the rules…</p>}>
+          <LegalObjectiveCheck
+            review={scene.viaReview?.legal}
+            onChange={(legal) => updateViaReview({ legal })}
+            figures={runFiguresNow}
+            landform={sceneLandform ? { name: sceneLandform.name, objectiveId: sceneLandform.objectiveId } : null}
+            stationLabel={scene.viewpoint.name || null}
+          />
+        </Suspense>
+      }
       routeCard={
         <RouteCardPanel
           blocks={checkBlocks}

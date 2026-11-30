@@ -21,7 +21,7 @@ import {
 } from '../../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
-import type { ReviewCase } from '../plan'
+import type { ReviewCase } from './reviewCase'
 import { answerCarries, askedAlike } from './answerEquivalence'
 import { chooseRelease, instrumentOf } from './caseEdits'
 
@@ -44,12 +44,19 @@ export function releaseLines(entries: readonly string[]): ReleaseLine[] {
   return lines
 }
 
-/** Every release the forestry profile lists, block, crossing and landscape. */
-export const PROFILE_RELEASES: readonly string[] = [
-  ...profile.blockReleases,
-  ...profile.crossingReleases,
-  ...profile.releases,
-]
+/**
+ * Every release the forestry profile lists, in every review scope: `releases` (the landscape) and
+ * every list named `…Releases` (`blockReleases`, `crossingReleases`, `viewReleases`,
+ * `roadReleases`). A list added to the profile for a new scope is read here without a change.
+ */
+export const PROFILE_RELEASES: readonly string[] = profileLists(profile as unknown as Record<string, unknown>).flat()
+
+/** The profile's release lists, in the order the profile gives them. */
+export function profileLists(p: Record<string, unknown>): string[][] {
+  return Object.entries(p)
+    .filter(([key, value]) => (key === 'releases' || key.endsWith('Releases')) && Array.isArray(value))
+    .map(([, value]) => (value as unknown[]).filter((v): v is string => typeof v === 'string'))
+}
 
 /** The current release of each instrument: what a new case starts with, one per instrument. */
 export const currentReleases = (entries: readonly string[]) => releaseLines(entries).map((l) => l.keys[0])

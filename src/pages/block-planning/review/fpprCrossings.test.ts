@@ -11,9 +11,9 @@ import {
   type Pack,
   type Scalar,
 } from '../../../../packages/legal-rules/src/contract'
-import { questions } from './questions'
-import { currentReleases } from './releaseHistory'
-import { ruleTopic } from './topics'
+import { questions } from '@/lib/legal/review/questions'
+import { currentReleases } from '@/lib/legal/review/releaseHistory'
+import { ruleTopic } from '@/lib/legal/review/topics'
 
 const pack = parsePack(raw)
 const blockPack = parsePack(blockRaw)

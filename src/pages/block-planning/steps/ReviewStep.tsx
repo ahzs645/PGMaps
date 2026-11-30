@@ -5,12 +5,12 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { ToolSection } from '@/components/ui/tool-section'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { releaseKey } from '../../../../packages/legal-rules/src/contract'
-import { defaults } from '../../legal-workbench/registry'
+import { defaults } from '@/lib/legal/library'
 import { saveRangeReview } from '../edits'
 import { periodYears, type Plan, type RangeReview, type ReviewCase } from '../plan'
-import { extraPacks } from '../review/caseEdits'
-import { currentReleases } from '../review/releaseHistory'
-import { CaseReview, useLibrary } from '../review/CaseReview'
+import { extraPacks } from '@/lib/legal/review/caseEdits'
+import { newReviewCase } from '@/lib/legal/review/scopes'
+import { CaseReview, useLibrary } from '@/components/legal/CaseReview'
 import { GroundInstruments } from '../ground/GroundInstruments'
 import { MackenzieOldForestSection } from '../MackenzieOldForestSection'
 import {
@@ -43,8 +43,7 @@ const area = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const freshCase = (selected: string[]): ReviewCase => ({ selected, date: profile.assessmentDate, sets: {} })
 export const landscapeCase = (plan: Plan) =>
   plan.landscape.review ?? freshCase(profile.releases.filter((k) => k.startsWith(ORDER_INSTRUMENT + '@')))
-export const blockCase = (plan: Plan, id: string) =>
-  plan.reviews[id] ?? freshCase(currentReleases(profile.blockReleases))
+export const blockCase = (plan: Plan, id: string) => plan.reviews[id] ?? newReviewCase('block')
 
 /** Step 5: the order's landscape review with its two D.5 pathways, then the selected block's rules. */
 export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, openExport }: StepProps) {
@@ -161,6 +160,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
             instruments={blockInstruments}
             review={blockCase(plan, block.id)}
             measurements={[]}
+            measures={[]}
             hints={{
               ...landOfferHints({
                 plan,

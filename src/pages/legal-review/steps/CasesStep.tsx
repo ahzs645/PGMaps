@@ -1,0 +1,150 @@
+import { Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
+import { ToolSection } from '@/components/ui/tool-section'
+import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
+import { cn } from '@/lib/utils'
+import { CASE_COLOURS, CASE_STANDING_WORDS } from '../colors'
+import type { CaseSummary, ReviewFile } from '../reviewFile'
+import { caseStanding } from '../standing'
+
+export interface CasesStepProps {
+  file: ReviewFile
+  summaries: CaseSummary[]
+  selected: string | null
+  onSelect: (id: string) => void
+  /** The scope new cases and imported shapes take. */
+  scope: ReviewScopeId
+  onScope: (scope: ReviewScopeId) => void
+  onAdd: (scope: ReviewScopeId) => void
+  onImport: () => void
+  onRename: (id: string, name: string) => void
+  onNote: (id: string, note: string) => void
+  onRemove: (id: string) => void
+  onTitle: (title: string) => void
+  /** Why a scope cannot take cases yet (no releases in the profile), by scope. */
+  unavailable: Partial<Record<ReviewScopeId, string>>
+}
+
+/** Step 1: what is reviewed. Each case is one thing reviewed in one scope, with its own answers. */
+export function CasesStep({
+  file,
+  summaries,
+  selected,
+  onSelect,
+  scope,
+  onScope,
+  onAdd,
+  onImport,
+  onRename,
+  onNote,
+  onRemove,
+  onTitle,
+  unavailable,
+}: CasesStepProps) {
+  const byId = new Map(summaries.map((s) => [s.id, s]))
+  const current = file.cases.find((c) => c.id === selected)
+  return (
+    <>
+      <ToolSection title="Review" defaultOpen help="The review's title prints on its record and summary.">
+        <FormField label="Title">
+          <input
+            className={FORM_INPUT_CLASS}
+            value={file.title ?? ''}
+            placeholder="Legal review"
+            onChange={(e) => onTitle(e.target.value)}
+          />
+        </FormField>
+      </ToolSection>
+      <ToolSection
+        title="Add cases"
+        defaultOpen
+        help="A case's scope chooses the releases it starts with (the forestry profile). It decides nothing about whether a law applies: each release asks that first."
+      >
+        <div className="space-y-2">
+          <SelectField label="Scope" value={scope} onValueChange={(v) => onScope(v as ReviewScopeId)}>
+            {(Object.keys(REVIEW_SCOPES) as ReviewScopeId[]).map((id) => (
+              <option key={id} value={id} disabled={!!unavailable[id]}>
+                {REVIEW_SCOPES[id].label}
+                {unavailable[id] ? ' (no releases yet)' : ''}
+              </option>
+            ))}
+          </SelectField>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button type="button" size="sm" onClick={() => onAdd(scope)} disabled={!!unavailable[scope]}>
+              Add {REVIEW_SCOPES[scope].label.toLowerCase()}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={onImport} disabled={!!unavailable[scope]}>
+              Import GeoJSON…
+            </Button>
+          </div>
+          {unavailable[scope] && <p className="text-xs text-muted-foreground">{unavailable[scope]}</p>}
+        </div>
+      </ToolSection>
+      <ToolSection title={`Cases (${file.cases.length})`} defaultOpen>
+        {file.cases.length ? (
+          <ul className="space-y-1" data-testid="legal-review-cases">
+            {file.cases.map((c) => {
+              const s = byId.get(c.id)
+              const standing = s ? caseStanding(s) : 'notAssessed'
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(c.id)}
+                    aria-pressed={c.id === selected}
+                    className={cn(
+                      'flex w-full items-center gap-2 rounded border border-border px-2 py-1 text-left text-xs',
+                      c.id === selected ? 'border-primary bg-muted' : 'hover:bg-muted/50',
+                    )}
+                    data-case={c.id}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: CASE_COLOURS[standing] }}
+                    />
+                    <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      {REVIEW_SCOPES[c.scope].label}
+                      {c.shape ? '' : ' · no shape'}
+                    </span>
+                    <span className="sr-only">{CASE_STANDING_WORDS[standing]}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            No cases yet. Add one above, draw a block on the map, or import a GeoJSON file of shapes.
+          </p>
+        )}
+      </ToolSection>
+      {current && (
+        <ToolSection title={`Selected · ${current.name}`} defaultOpen>
+          <div className="space-y-2">
+            <FormField label="Name">
+              <input
+                className={FORM_INPUT_CLASS}
+                value={current.name}
+                onChange={(e) => onRename(current.id, e.target.value)}
+              />
+            </FormField>
+            <FormField label="Note">
+              <textarea
+                className={cn(FORM_INPUT_CLASS, 'min-h-16')}
+                value={current.note ?? ''}
+                onChange={(e) => onNote(current.id, e.target.value)}
+              />
+            </FormField>
+            <Button type="button" size="sm" variant="outline" onClick={() => onRemove(current.id)}>
+              <Trash2 className="size-3.5" />
+              Remove case
+            </Button>
+          </div>
+        </ToolSection>
+      )}
+    </>
+  )
+}

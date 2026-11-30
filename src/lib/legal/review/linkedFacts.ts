@@ -15,8 +15,8 @@ import {
   type Pack,
   type Scalar,
 } from '../../../../packages/legal-rules/src/contract'
-import type { ReviewCase } from '../plan'
-import { setFact } from './caseEdits'
+import type { ReviewCase } from './reviewCase'
+import { setFact, DEFAULT_ENTERED_IN } from './caseEdits'
 
 /** How a linked question shows in one release of a review. */
 export type SharedQuestion =
@@ -80,11 +80,11 @@ export function setLinkedFact(
   pack: Pack,
   id: string,
   value: Scalar | undefined,
-  { resolve = false }: { resolve?: boolean } = {},
+  { resolve = false, enteredIn = DEFAULT_ENTERED_IN }: { resolve?: boolean; enteredIn?: string } = {},
 ): ReviewCase {
   const group = groupOf(packs, pack, id)
   const before = group ? valueIn(review, group.find((m) => releaseKey(m.pack) === releaseKey(pack))!) : null
-  let next = setFact(review, pack, id, value)
+  let next = setFact(review, pack, id, value, undefined, enteredIn)
   for (const m of group ?? []) {
     if (releaseKey(m.pack) === releaseKey(pack)) continue
     const theirs = valueIn(review, m)
@@ -94,16 +94,24 @@ export function setLinkedFact(
       m.pack,
       m.fact.id,
       value,
-      value === undefined ? undefined : `Entered in the block planner under ${pack.title}, the same question`,
+      value === undefined ? undefined : `Entered in ${enteredIn} under ${pack.title}, the same question`,
+      enteredIn,
     )
   }
   return next
 }
 
 /** Records under `pack` the answer its linked question already has under `under`. */
-export function recordLinkedAnswer(review: ReviewCase, packs: Pack[], pack: Pack, id: string, under: Pack) {
+export function recordLinkedAnswer(
+  review: ReviewCase,
+  packs: Pack[],
+  pack: Pack,
+  id: string,
+  under: Pack,
+  enteredIn: string = DEFAULT_ENTERED_IN,
+) {
   const group = groupOf(packs, pack, id)
   const source = group?.find((m) => releaseKey(m.pack) === releaseKey(under))
   const value = source ? valueIn(review, source) : null
-  return source && value !== null ? setLinkedFact(review, packs, under, source.fact.id, value) : review
+  return source && value !== null ? setLinkedFact(review, packs, under, source.fact.id, value, { enteredIn }) : review
 }

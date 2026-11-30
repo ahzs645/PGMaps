@@ -383,6 +383,11 @@ export interface Alignment {
    */
   stationing?: import('./roadStationing').RoadStationing
   /**
+   * The road's legal review (`legal/roadLegal.ts`): its own case and one per mapped crossing. A record
+   * of review: never read by a calculation, an export of the road or a RoadEng file.
+   */
+  legal?: import('./legal/roadLegalRecord').RoadLegalRecord
+  /**
    * What the RoadEng design this road was read from holds besides the road (its `.dsn`, kept `.ds2`
    * records, `.ds1`/`.ds3`, station frame), so a RoadEng file written from it keeps everything this
    * workspace does not model (`roadEngImport.ts`, `roadEngExport.ts`). Never read by a calculation.

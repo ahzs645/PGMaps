@@ -36,7 +36,7 @@ import { draftLetters, type DraftLetter } from './requests'
 import { requestStanding, type RequestStanding } from './status'
 
 const ProvisionLink = lazy(() =>
-  import('../../legal-workbench/ProvisionPreview').then((m) => ({ default: m.ProvisionLink })),
+  import('@/components/legal/ProvisionPreview').then((m) => ({ default: m.ProvisionLink })),
 )
 
 /** Today in the reviewer's own calendar, as YYYY-MM-DD. */

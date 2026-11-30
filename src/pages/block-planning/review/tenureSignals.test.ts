@@ -4,7 +4,7 @@ import { parsePack } from '../../../../packages/legal-rules/src/contract'
 import fpprPack from '../../../../packages/legal-rules/packs/bc-fppr-planning-1.3.0.json'
 import permitsPack from '../../../../packages/legal-rules/packs/bc-forest-permits.json'
 import type { Fetch, Shape } from '../wfsReads'
-import { withSignalEvidence } from './ExceptionClaim'
+import { withSignalEvidence } from '@/components/legal/ExceptionClaim'
 import {
   AUTHORITY_FIELDS,
   BLOCK_FIELDS,

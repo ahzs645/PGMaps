@@ -44,6 +44,8 @@ import {
   parseMackenzieRecord,
   type MackenzieOldForestChoices,
 } from './oldForest/mackenzieRecord'
+import type { ReviewCase } from '@/lib/legal/review/reviewCase'
+export type { ReviewCase } from '@/lib/legal/review/reviewCase'
 
 export const PLAN_FORMAT = 'pgmaps-block-plan/v2'
 export const YEAR_RANGE = [1600, 2250] as const
@@ -137,14 +139,6 @@ export interface Schedule {
   /** Follow another schedule moved by a number of years. Own entries override it per block. */
   follows?: { schedule: string; years: number }
   entries: Record<string, ScheduleEntry>
-}
-
-/** One legal review case: the releases chosen, the assessment date and the facts entered per release. */
-export interface ReviewCase {
-  selected: string[]
-  date: string
-  /** Checked against their packs when the review opens (`parseFacts`). */
-  sets: Record<string, FactSet>
 }
 
 export interface RangeReview {

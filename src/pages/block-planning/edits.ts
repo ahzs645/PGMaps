@@ -32,8 +32,8 @@ import {
 } from './crossings/candidates'
 import { mergeSightings, type CrossingSighting } from './crossings/dating'
 import { packOf, sameStream } from './crossings/sameStream'
-import { setFact } from './review/caseEdits'
-import { setLinkedFact } from './review/linkedFacts'
+import { setFact } from '@/lib/legal/review/caseEdits'
+import { setLinkedFact } from '@/lib/legal/review/linkedFacts'
 import { accepts, releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import {
   dayOf,

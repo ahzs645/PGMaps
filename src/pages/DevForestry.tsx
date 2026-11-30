@@ -1,5 +1,5 @@
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { Droplets, Eye, Layers, Route, Sprout, TreePine, Trees } from 'lucide-react'
+import { Droplets, Eye, Layers, Route, Scale, Sprout, TreePine, Trees } from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
@@ -14,6 +14,15 @@ const forestryTools: DevEntry[] = [
     label: '/dev/forestry/block-planning',
     icon: Layers,
     color: 'bg-emerald-700',
+  },
+  {
+    title: 'Legal review',
+    description:
+      'Review blocks, stream crossings, views and roads against versioned BC forestry rules, case by case, on a map. Advisory screening with every citation opening the law.',
+    href: '/dev/forestry/legal-review',
+    label: '/dev/forestry/legal-review',
+    icon: Scale,
+    color: 'bg-slate-700',
   },
   {
     title: 'Castor forest scenarios',

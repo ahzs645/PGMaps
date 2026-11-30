@@ -12,7 +12,7 @@
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type FactSet, type Pack } from '../../../../packages/legal-rules/src/contract'
 import type { Plan, ReviewCase } from '../plan'
-import { questions, type Finding } from '../review/questions'
+import { questions, type Finding } from '@/lib/legal/review/questions'
 import { crossingCurrent, crossingsOf, type CrossingRecord } from './record'
 
 /**

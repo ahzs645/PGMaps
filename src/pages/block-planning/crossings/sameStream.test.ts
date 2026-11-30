@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parsePack, releaseKey, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
 import { addCrossing, copyStreamAnswers, setCrossingReview, updateCrossing } from '../edits'
 import { samplePlan, type Plan, type ReviewCase } from '../plan'
-import { setFact } from '../review/caseEdits'
+import { setFact } from '@/lib/legal/review/caseEdits'
 import { sameStream, STREAM_FACTS } from './sameStream'
 
 const library: Pack[] = Object.values(

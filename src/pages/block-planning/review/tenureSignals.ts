@@ -20,6 +20,8 @@
 import { keepFields, readAcrossParts, wfsRead, type Fetch, type RawFeature, type Shape } from '../wfsReads'
 import { CUT_BLOCK_LAYER, NO_OBLIGATION_CATEGORIES, OPENING_LAYER } from '../ground/precedent'
 import { SLIVER_HA } from './landCandidates'
+import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
+export type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
 
 export const HARVEST_AUTHORITY_LAYER = 'pub:WHSE_FOREST_TENURE.FTEN_HARVEST_AUTH_POLY_SVW'
 
@@ -77,17 +79,6 @@ export interface TenureRecord {
   sharePercent: number
   /** The listed fields as the record holds them, text only. */
   fields: Record<string, string>
-}
-
-/** A public record bearing on an exception a release lists: what it says, and its date when it has one. */
-export interface ExceptionSignal {
-  /** The instrument whose rules list the exception (`bc.fppr`, `bc.forest-permits`). */
-  pack: string
-  exception: string
-  /** The record it comes from, as `TenureRecord.id` names it. */
-  record: string
-  text: string
-  date?: string
 }
 
 export interface TenureSignalsRead {

@@ -29,13 +29,13 @@ import { DEFAULT_INDEX_WEIGHTS, indexFormula, INDEX_INDICATORS, planningIndex } 
 import { pathways, trendYearOf } from './review/pathways'
 import { featureMeasure, GROUP_LABELS, layerSummary, MAPPED_LAYER_INFO } from './review/grazingEvidence'
 import { mappedReadCurrent, rangeReviewCurrent } from './review/rangeReview'
-import { dateGaps, dateGapText } from './review/questions'
+import { dateGaps, dateGapText } from '@/lib/legal/review/questions'
 import {
   isCombinedSizeException,
   MANUAL_SIZE_EXCEPTION_LABEL,
   SIZE_EXCEPTION_CAUTION,
-} from './review/sizeExceptionEvidence'
-import { STANDING_WORDS } from './review/wording'
+} from '@/lib/legal/review/sizeExceptionEvidence'
+import { STANDING_WORDS } from '@/lib/legal/review/wording'
 import { corridorSentence, excludedSentence } from './oldForest/recordText'
 import { BOARD_2019_SOURCE, gisDisagrees, oldForestUnit } from './oldForest/units'
 import {

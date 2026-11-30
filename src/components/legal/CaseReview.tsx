@@ -7,8 +7,9 @@ import { TextButton } from '@/components/ui/text-button'
 import { ToolDisclosure } from '@/components/ui/tool-section'
 import { ACTION_KIND } from '@/lib/legal/decisionTree'
 import { cn } from '@/lib/utils'
-import { assess } from '../../../../packages/legal-rules/engine/evaluate'
-import { spatialFacts, type Measurement } from '../../../../packages/legal-rules/engine/spatialFacts'
+import { assess } from '../../../packages/legal-rules/engine/evaluate'
+import type { Measurement } from '../../../packages/legal-rules/engine/spatialFacts'
+import { boundHere, caseInputs } from '@/lib/legal/review/measurements'
 import {
   releaseKey,
   type Claim,
@@ -16,27 +17,30 @@ import {
   type FactSet,
   type Pack,
   type Scalar,
-} from '../../../../packages/legal-rules/src/contract'
-import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
-import type { ReviewCase } from '../plan'
-import { chooseRelease, instrumentOf, setClaim } from './caseEdits'
+} from '../../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
+import type { ReviewCase } from '@/lib/legal/review/reviewCase'
+import { chooseRelease, DEFAULT_ENTERED_IN, instrumentOf, setClaim } from '@/lib/legal/review/caseEdits'
 import { ExceptionClaim, STANDING_TONE } from './ExceptionClaim'
-import { recordLinkedAnswer, setLinkedFact, sharedQuestion, type SharedQuestion } from './linkedFacts'
-import { changeReviewDate, PROFILE_RELEASES } from './releaseHistory'
-import { dateGaps, dateGapText, findingCounts, questions, type Finding, type Question } from './questions'
-import type { ExceptionSignal } from './tenureSignals'
-import { isActive, kindGroups, REVIEW_GROUP_LABEL, type BesideItem } from './kindGroups'
-import { topicSections } from './topics'
-import { isCombinedSizeException, MANUAL_SIZE_EXCEPTION_LABEL } from './sizeExceptionEvidence'
-import { describeCheck, formatValue, STANDING_WORDS, STATUS_WORDS, type Status } from './wording'
+import { recordLinkedAnswer, setLinkedFact, sharedQuestion, type SharedQuestion } from '@/lib/legal/review/linkedFacts'
+import { changeReviewDate, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
+import {
+  dateGaps,
+  dateGapText,
+  findingCounts,
+  questions,
+  type Finding,
+  type Question,
+} from '@/lib/legal/review/questions'
+import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
+import { isActive, kindGroups, REVIEW_GROUP_LABEL, type BesideItem } from '@/lib/legal/review/kindGroups'
+import { topicSections } from '@/lib/legal/review/topics'
+import { isCombinedSizeException, MANUAL_SIZE_EXCEPTION_LABEL } from '@/lib/legal/review/sizeExceptionEvidence'
+import { describeCheck, formatValue, STANDING_WORDS, STATUS_WORDS, type Status } from '@/lib/legal/review/wording'
 
-const RuleFlow = lazy(() => import('../../legal-workbench/RuleFlow'))
-const ProvisionLink = lazy(() =>
-  import('../../legal-workbench/ProvisionPreview').then((m) => ({ default: m.ProvisionLink })),
-)
-const DecisionFlowchart = lazy(() =>
-  import('../../legal-workbench/DecisionFlowchart').then((m) => ({ default: m.DecisionFlowchart })),
-)
+const RuleFlow = lazy(() => import('./RuleFlow'))
+const ProvisionLink = lazy(() => import('./ProvisionPreview').then((m) => ({ default: m.ProvisionLink })))
+const DecisionFlowchart = lazy(() => import('./DecisionFlowchart').then((m) => ({ default: m.DecisionFlowchart })))
 
 const STATUS_TONE: Record<Status, BadgeTone> = {
   review_required: 'warning',
@@ -365,7 +369,7 @@ export interface CaseReviewProps {
   instruments: string[]
   review: ReviewCase
   onChange: (next: ReviewCase) => void
-  /** Facts the planner's model fills; they are shown, never asked. */
+  /** Facts this tool's calculations fill (`measures`); they are shown, never asked. */
   measurements: Measurement[]
   /** A line under a question, by fact id. */
   hints?: Partial<Record<string, ReactNode>>
@@ -373,6 +377,14 @@ export interface CaseReviewProps {
   caseLabel?: string
   /** Public records bearing on an exception, offered beside it (`tenureSignals.ts`); never an answer. */
   signals?: ExceptionSignal[]
+  /** Where answers are entered, for their evidence: "the block planner", "the road designer". */
+  enteredIn?: string
+  /**
+   * The calculations this tool runs (operation ids, `packages/legal-rules/spatial/`): a fact a release
+   * binds to one of them is shown as measured, never asked. A fact bound to another tool's calculation is
+   * asked here. Absent, every bound fact is measured.
+   */
+  measures?: readonly string[]
   testId?: string
 }
 
@@ -390,21 +402,12 @@ export function CaseReview({
   hints = {},
   caseLabel,
   signals,
+  enteredIn = DEFAULT_ENTERED_IN,
+  measures,
   testId,
 }: CaseReviewProps) {
   const packs = library.filter((p) => instruments.includes(p.id) && review.selected.includes(releaseKey(p)))
-  const inputs = packs.map((p) => {
-    const set: FactSet = review.sets[releaseKey(p)] ?? {
-      format: 'pgmaps-legal-facts/v1',
-      pack: p.id,
-      version: p.version,
-      source: 'Entered in the block planner',
-      facts: [],
-    }
-    const derived = spatialFacts(p, measurements)
-    const locked = new Set(derived.map((f) => f.id))
-    return { ...set, facts: [...set.facts.filter((f) => !locked.has(f.id)), ...derived] }
-  })
+  const inputs = caseInputs(packs, review, measurements, { measures, enteredIn })
   let report: ReturnType<typeof assess> | undefined
   let problem = ''
   try {
@@ -417,7 +420,7 @@ export function CaseReview({
   // Every release's questions first, so a question two instruments ask is asked under one of them.
   const askedBy = new Map(
     (report?.releases ?? []).map((release) => {
-      const measured = new Set((release.pack.spatialBindings ?? []).map((b) => b.fact))
+      const measured = new Set(boundHere(release.pack, measures).map((b) => b.fact))
       return [releaseKey(release.pack), questions(release.pack, release.facts, release.findings, measured)] as const
     }),
   )
@@ -452,7 +455,7 @@ export function CaseReview({
   const answer = (pack: Pack, q: Question, value: Scalar | null) => {
     const shared = linked(pack, q)
     const change = (v: Scalar | undefined, resolve?: boolean) =>
-      onChange(setLinkedFact(review, packs, pack, q.fact.id, v, { resolve }))
+      onChange(setLinkedFact(review, packs, pack, q.fact.id, v, { resolve, enteredIn }))
     if (shared && shared.kind !== 'ask')
       return (
         <LinkedQuestion
@@ -462,7 +465,7 @@ export function CaseReview({
           hint={hints[q.fact.id]}
           onChange={change}
           onRecord={() =>
-            'under' in shared && onChange(recordLinkedAnswer(review, packs, pack, q.fact.id, shared.under))
+            'under' in shared && onChange(recordLinkedAnswer(review, packs, pack, q.fact.id, shared.under, enteredIn))
           }
         />
       )
@@ -673,7 +676,7 @@ export function CaseReview({
                           <p key={q.fact.id} className="text-xs">
                             <span className="font-medium">{q.fact.label}:</span> {formatValue(q.fact, value(q.fact))}
                             <span className="block text-muted-foreground">
-                              Measured by the planner · {facts.facts.find((f) => f.id === q.fact.id)?.evidence}
+                              Measured in {enteredIn} · {facts.facts.find((f) => f.id === q.fact.id)?.evidence}
                             </span>
                           </p>
                         ) : (
@@ -736,7 +739,7 @@ export function useLibrary(fallback: Pack[]) {
   const [library, setLibrary] = useState(fallback)
   useEffect(() => {
     let live = true
-    import('../../legal-workbench/registry')
+    import('@/lib/legal/library')
       .then(({ loadLibrary }) => loadLibrary())
       .then((all) => live && setLibrary(all))
       .catch(() => undefined)

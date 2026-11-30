@@ -4,7 +4,7 @@ import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { parsePack, releaseKey, type Pack } from '../../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
-import type { ReviewCase } from '../plan'
+import type { ReviewCase } from './reviewCase'
 import { instrumentOf } from './caseEdits'
 import { dateGaps } from './questions'
 import {

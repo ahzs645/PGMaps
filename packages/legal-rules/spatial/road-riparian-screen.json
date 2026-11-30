@@ -1,0 +1,9 @@
+{
+  "id": "road-riparian-screen-v1",
+  "title": "Road inside riparian screening areas away from stream crossings (road designer)",
+  "inputs": ["designed road and its calculated stations", "mapped streams with their classes or channel widths", "the road's stream crossings"],
+  "crs": "EPSG:3005",
+  "outputs": [{"id":"alongside-m","type":"number","unit":"m"}],
+  "method": "The road designer's riparian screen (src/pages/dev-forestry-roads/streamCrossingReview.ts, riparianStretches): runs of calculated stations inside each mapped stream's riparian screening area that hold no crossing of that stream, each measured to the midpoints with the stations outside it, added. The area is FPPR s. 47's management zone and reserve for a reviewed class, and a 100 m allowance where the class or channel width is unresolved, so an unresolved stream overstates it.",
+  "missing": "Unknown when the project has no stream lines or the road has no calculated stations. Mapped streams only: a stream missing from the map is not tested. A screen of the riparian management area, never its surveyed edge."
+}

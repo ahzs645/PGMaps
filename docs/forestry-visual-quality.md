@@ -1547,6 +1547,15 @@ observation; the adjustment is called reviewer-supplied only when all five rows
 are the reviewer's. The form's own *Viewing Distance* is a different measure:
 to the centre of the landform's bounding box.
 
+## The legal check (step 5)
+
+Step 5's **Legal check** is the shared legal review ([Legal review across tools](legal-review.md)) over the `view` scope: the visual quality objective orders for Prince George and Fort St. James and FPPR s. 1.1's categories (`bc.omineca.visual-quality`), with this page's own figure handed to the rules. It sits folded under *Rate and write up*, and the rule library loads only when it is opened (`LegalObjectiveCheck`, lazy).
+
+- **The figure.** Release 1.2.0 binds its `perspective` fact to `via-perspective-v1` (`packages/legal-rules/spatial/via-perspective.json`): the run's perspective `cumulativePercent` at its assessment station, read only through `runFigures` (`legalCheck.ts`, `viaMeasurements`). With no run, a stale run or a provisional one the figure is withheld with the run's first gap, so the fact stays unknown and every rule waiting on it stays open; it is never asked of the reviewer here and never taken from a diagnostic figure. An earlier release (1.1.20140422, for a review dated 2014–2025) has no binding, so there the figure is asked. The block planner, which runs no sightlines, also asks it (`measures={[]}`).
+- **The objective.** The landform's objective from step 1 is offered beside the `vqo` question with its source, set only on **Use**: it may be a planning default, and which order established it is the reviewer's to answer.
+- **What it is.** A screen beside the VIA's rating, never a determination: the 2013 guide's perspective ranges in the release are evidence for the category's definition in FPPR s. 1.1, as the findings say. `legalCheck.test.ts` sweeps every objective from 0 to 40% and holds the rules to raise exactly where `assessObjective` (`vqo.ts`) says the objective is not met, so the release's parameters and the page's scale cannot drift apart.
+- **Where it is kept.** `ViaReview.legal` (a `ReviewCase`), so it is saved with the scene and the project file, and answering never stales the run (`viaReview` is out of `sceneFingerprint`).
+
 ## Two percentage scales, and why both are reported
 
 This is the thing to understand before reading any number off this page.

@@ -323,7 +323,7 @@ function Detail({
                 ? 'Yes'
                 : 'No'
               : String(value)}
-          {node.measured && <span className="text-muted-foreground"> · measured by the planner</span>}
+          {node.measured && <span className="text-muted-foreground"> · measured by the tool</span>}
         </p>
         <p className="text-xs text-muted-foreground">Asked by {askedBy.map((r) => r.title).join(', ')}.</p>
       </div>

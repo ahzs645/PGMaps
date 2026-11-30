@@ -10,7 +10,10 @@ import {
   type Pack,
   type Scalar,
 } from '../../../../packages/legal-rules/src/contract'
-import type { ReviewCase } from '../plan'
+import type { ReviewCase } from './reviewCase'
+
+/** Where an answer was entered, for its evidence ("Entered in the block planner"); each tool names itself. */
+export const DEFAULT_ENTERED_IN = 'the block planner'
 
 export const instrumentOf = (key: string) => key.slice(0, key.lastIndexOf('@'))
 
@@ -27,21 +30,22 @@ export function setFact(
   id: string,
   value: Scalar | undefined,
   evidence?: string,
+  enteredIn: string = DEFAULT_ENTERED_IN,
 ): ReviewCase {
   const key = releaseKey(pack)
-  const set = review.sets[key] ?? emptySet(pack)
+  const set = review.sets[key] ?? emptySet(pack, enteredIn)
   const previous = set.facts.find((f) => f.id === id)
   const facts = set.facts.filter((f) => f.id !== id)
   if (value !== undefined)
-    facts.push({ id, value, evidence: evidence?.trim() || previous?.evidence || 'Entered in the block planner' })
+    facts.push({ id, value, evidence: evidence?.trim() || previous?.evidence || `Entered in ${enteredIn}` })
   return { ...review, sets: { ...review.sets, [key]: { ...set, facts } } }
 }
 
-const emptySet = (pack: Pack): FactSet => ({
+const emptySet = (pack: Pack, enteredIn: string = DEFAULT_ENTERED_IN): FactSet => ({
   format: 'pgmaps-legal-facts/v1',
   pack: pack.id,
   version: pack.version,
-  source: 'Entered in the block planner',
+  source: `Entered in ${enteredIn}`,
   facts: [],
 })
 

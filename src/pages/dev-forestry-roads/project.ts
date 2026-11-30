@@ -1,4 +1,5 @@
 /** Versioned, bounded project and interchange formats; no network or DOM access. */
+import { parseRoadLegal } from './legal/roadLegalRecord'
 import {
   formatStationLabel,
   hasStationing,
@@ -559,6 +560,12 @@ function parseMappedRoad(raw: unknown): MappedRoadOrigin {
     partsLeftOut: Math.round(number(r.partsLeftOut, 'Mapped road parts left out', 0, 500)),
   }
 }
+/** A road's legal review read tolerantly: a case that does not read is left out (`parseRoadLegal`). */
+const legalOf = (raw: unknown) => {
+  const legal = parseRoadLegal(raw)
+  return legal ? { legal } : {}
+}
+
 function parseAlignment(raw: unknown): Alignment {
   const r = object(raw, 'Alignment'),
     key = id(r.id, 'Alignment ID')
@@ -620,6 +627,7 @@ function parseAlignment(raw: unknown): Alignment {
     ...(r.searchSettings === undefined ? {} : { searchSettings: parseFoundRoadSearchSettings(r.searchSettings) }),
     ...(r.fileGround === undefined ? {} : { fileGround: parseFileGround(r.fileGround) }),
     ...(r.stationing === undefined ? {} : { stationing: parseRoadStationing(r.stationing) }),
+    ...(r.legal === undefined ? {} : legalOf(r.legal)),
     ...(r.roadEngSource === undefined ? {} : { roadEngSource: parseKeptRoadEngSource(r.roadEngSource) }),
     ...(r.fullCostRecord === undefined ? {} : { fullCostRecord: parseFullCostRecord(r.fullCostRecord) }),
     ...(r.networkEntryRoadId === undefined

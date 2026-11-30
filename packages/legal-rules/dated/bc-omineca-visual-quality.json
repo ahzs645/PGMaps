@@ -1,5 +1,5 @@
 {
-  "base": "bc-omineca-visual-quality.json",
+  "base": "bc-omineca-visual-quality-v1.1.0.json",
   "releases": [
     {
       "version": "1.1.20140422",

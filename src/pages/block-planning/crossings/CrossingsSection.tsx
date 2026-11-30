@@ -16,7 +16,7 @@ import {
   type CrossingChange,
 } from '../edits'
 import type { Block, Plan } from '../plan'
-import { CaseReview } from '../review/CaseReview'
+import { CaseReview } from '@/components/legal/CaseReview'
 import {
   CROSSING_INSTRUMENTS,
   CROSSING_ORIGIN_LABELS,

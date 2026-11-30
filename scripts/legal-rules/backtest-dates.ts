@@ -12,14 +12,14 @@ import { factSetSchema, parseFacts, parsePack, releaseKey, type Pack } from '../
 import profile from '../../packages/legal-rules/forestry-profile.json'
 import { releaseWindow } from '../../packages/legal-rules/src/releaseWindow'
 import type { ReviewCase } from '../../src/pages/block-planning/plan'
-import { chooseRelease, instrumentOf } from '../../src/pages/block-planning/review/caseEdits'
+import { chooseRelease, instrumentOf } from '../../src/lib/legal/review/caseEdits'
 import {
   carryAnswers,
   changeReviewDate,
   covers,
   releaseLines,
   releaseOn,
-} from '../../src/pages/block-planning/review/releaseHistory'
+} from '../../src/lib/legal/review/releaseHistory'
 
 const reviewSchema = z.strictObject({
   selected: z.array(z.string().min(1)).min(1),

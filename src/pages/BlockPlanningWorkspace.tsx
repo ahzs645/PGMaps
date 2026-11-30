@@ -10,7 +10,7 @@ import {
 } from './block-planning/interface/layouts'
 import { emptyPlan, type Plan } from './block-planning/plan'
 import { loadStoredPlan } from './block-planning/store'
-import { installPacks } from './legal-workbench/registry'
+import { installPacks } from '../lib/legal/library'
 
 const BlockPlanner = lazy(() => import('./block-planning/BlockPlanner'))
 

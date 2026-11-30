@@ -30,8 +30,8 @@ import { cn } from '@/lib/utils'
 import adminAreas from '../../../packages/legal-rules/catalogue/admin-areas.json'
 import topicsFile from '../../../packages/legal-rules/catalogue/topics.json'
 import ground from '../../../packages/legal-rules/ground/instruments.json'
-import { ProvisionText } from './ProvisionPreview'
-import { defaults } from './registry'
+import { ProvisionText } from '@/components/legal/ProvisionPreview'
+import { defaults } from '@/lib/legal/library'
 
 const reviewFiles = import.meta.glob<CoverageReview>('../../../packages/legal-rules/catalogue/section-review/*.json', {
   import: 'default',
