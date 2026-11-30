@@ -3880,6 +3880,16 @@ a change to the engine and then to this list.
 The models are `detailedTreeMesh`, which stands exactly one unit tall, so a
 stem's recorded height is the height it is drawn at.
 
+The water the stand is grown around and the package carries is read from
+DataBC, not the basemap (`sceneWater.ts`, `useSceneWater.ts`): FWA lakes, rivers
+and man-made waterbodies and the TRIM ocean, over the scene's box rounded out to
+0.01°, each polygon clipped to the box, kept once by its id and ordered by it.
+Two reads of the same box give the same water in the same order, so the same
+view packages identically and a server can build it again. The basemap's
+loaded tiles stand in only until that read answers or when it fails, and the
+package's notes say which. Measured 30 November 2026 on five saved scenes:
+81–136 polygons, 0.23–0.58 MB, 0.1–0.4 s a read, identical on two reads.
+
 Other engines read the package through adapters kept outside the app
 (`docs/forestry-visual-tools-trial/engines/`). Nothing in `src/` imports
 them. The VistaWASM bench (AGPL-3.0) is installed only in its own folder and is
