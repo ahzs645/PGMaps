@@ -4,8 +4,8 @@ import raw100 from '../../../../packages/legal-rules/packs/bc-water-crossings-v1
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { parsePack, releaseKey, type Claim, type Scalar } from '../../../../packages/legal-rules/src/contract'
-import { questions } from './questions'
-import { ruleTopic } from './topics'
+import { questions } from '@/lib/legal/review/questions'
+import { ruleTopic } from '@/lib/legal/review/topics'
 
 const pack = parsePack(raw)
 type Answers = Record<string, Scalar>

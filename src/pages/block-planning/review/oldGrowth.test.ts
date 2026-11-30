@@ -5,8 +5,8 @@ import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import raw from '../../../../packages/legal-rules/packs/bc-omineca-old-growth.json'
 import saved from '../../../../packages/legal-rules/packs/bc-omineca-old-growth-v1.1.0.json'
 import kept from '../../../../packages/legal-rules/packs/bc-omineca-old-growth-v1.2.0.json'
-import { findingCounts, questions } from './questions'
-import { ruleTopic } from './topics'
+import { findingCounts, questions } from '@/lib/legal/review/questions'
+import { ruleTopic } from '@/lib/legal/review/topics'
 
 const pack = parsePack(raw)
 const earlier = parsePack(saved)

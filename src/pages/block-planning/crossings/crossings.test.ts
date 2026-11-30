@@ -22,7 +22,7 @@ import {
 } from '../migrate'
 import { parsePlan, samplePlan, type Plan, type ReviewCase } from '../plan'
 import { boardCheckKey, oldForestKey } from '../records'
-import { setClaim, setFact } from '../review/caseEdits'
+import { setClaim, setFact } from '@/lib/legal/review/caseEdits'
 import { CROSSING_INSTRUMENTS, CROSSING_RELEASES, crossingCurrent, crossingsOf } from './record'
 import { assessCrossing, CROSSING_STANDING_WORDS, crossingRollup, rollupText, STANDING_ORDER } from './standing'
 

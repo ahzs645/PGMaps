@@ -4,7 +4,7 @@ import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { parsePack, releaseKey, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
 import { readsPastText, textWindow, type LawHistory } from '../../../lib/legal/lawVersions'
-import { carryAnswers, releasesOn } from './releaseHistory'
+import { carryAnswers, releasesOn } from '@/lib/legal/review/releaseHistory'
 
 const root = new URL('../../../../packages/legal-rules/', import.meta.url)
 const read = (file: string) => JSON.parse(readFileSync(new URL(file, root), 'utf8'))

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { accepts, parsePack, releaseKey, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
-import type { ReviewCase } from '../plan'
+import type { ReviewCase } from './reviewCase'
 import { answerCarries, askedAlike, EQUIVALENT_ANSWERS, sameQuestion } from './answerEquivalence'
 import { carryAnswers } from './releaseHistory'
 

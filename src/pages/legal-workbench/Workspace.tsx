@@ -1,4 +1,4 @@
-import RuleFlow from './RuleFlow'
+import RuleFlow from '@/components/legal/RuleFlow'
 import { statusLabels } from '../../../packages/legal-rules/engine/explain'
 import { spatialFacts, type Measurement } from '../../../packages/legal-rules/engine/spatialFacts'
 import { lazy, Suspense, useEffect, useState } from 'react'
@@ -22,8 +22,8 @@ import {
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import profile from '../../../packages/legal-rules/forestry-profile.json'
 import example from '../../../packages/legal-rules/examples/water-monitoring.json'
-import { defaults, loadLibrary, installPacks } from './registry'
-import { currentReleases } from '../block-planning/review/releaseHistory'
+import { defaults, loadLibrary, installPacks } from '@/lib/legal/library'
+import { currentReleases } from '@/lib/legal/review/releaseHistory'
 
 const CoverageMap = lazy(() => import('./CoverageMap'))
 

@@ -9,7 +9,7 @@ import { assessmentRecord, buildExport } from '../exports'
 import { parsePlan, samplePlan } from '../plan'
 import { analyzePlan } from '../planAnalysis'
 import { RANGE_RELEASE, rangeReviewCurrent, rangeReviewFor } from './rangeReview'
-import { setClaim, setFact } from './caseEdits'
+import { setClaim, setFact } from '@/lib/legal/review/caseEdits'
 
 const pack = parsePack(raw)
 const pack110 = parsePack(raw110)

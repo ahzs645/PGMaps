@@ -18,7 +18,7 @@ import { parsePack } from '../../packages/legal-rules/src/contract'
 import { parseCurrentChecks } from '../../packages/legal-rules/src/currentChecks'
 import { currentReleases, decideCheck, releaseSources, type SourceReading } from '../../src/lib/legal/currentLaw'
 import { RANGE_RELEASE } from '../../src/pages/block-planning/review/rangeReview'
-import { PROFILE_RELEASES } from '../../src/pages/block-planning/review/releaseHistory'
+import { PROFILE_RELEASES } from '../../src/lib/legal/review/releaseHistory'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const legal = join(root, 'packages/legal-rules/')

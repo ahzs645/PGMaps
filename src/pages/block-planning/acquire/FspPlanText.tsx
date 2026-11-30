@@ -34,7 +34,7 @@ interface CardContext {
 }
 
 const ProvisionLink = lazy(() =>
-  import('../../legal-workbench/ProvisionPreview').then((m) => ({ default: m.ProvisionLink })),
+  import('@/components/legal/ProvisionPreview').then((m) => ({ default: m.ProvisionLink })),
 )
 
 /** The catalogued plan texts, loaded by plan only when the panel names that plan. */

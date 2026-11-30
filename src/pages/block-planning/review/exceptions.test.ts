@@ -3,8 +3,8 @@ import { assess, ENGINE_VERSION, READABLE_ENGINE_VERSIONS } from '../../../../pa
 import { parseFacts, parsePack, type Claim, type Scalar } from '../../../../packages/legal-rules/src/contract'
 import fpprPack from '../../../../packages/legal-rules/packs/bc-fppr-planning-1.3.0.json'
 import type { ReviewCase } from '../plan'
-import { setClaim } from './caseEdits'
-import { questions } from './questions'
+import { setClaim } from '@/lib/legal/review/caseEdits'
+import { questions } from '@/lib/legal/review/questions'
 
 const fppr = parsePack(fpprPack)
 const over = { applicable: true, holder: true, minor: false, region: 'Omineca', nar: 70 }

@@ -52,7 +52,7 @@ npx tsx scripts/legal-rules/run-packs.ts --schema
 npx vitest run packages/legal-rules/tests/evaluate.test.ts
 ```
 
-The runtime contract is `src/contract.ts`, the pure evaluator is `engine/evaluate.ts`, and the browser registry is `../../src/pages/legal-workbench/registry.ts`. The CLI prints the reproducible assessment to standard output and reports malformed input with a nonzero exit code.
+The runtime contract is `src/contract.ts`, the pure evaluator is `engine/evaluate.ts`, and the browser library is `../../src/lib/legal/library.ts`; the shared review every tool shows is `../../src/components/legal/CaseReview.tsx` over `../../src/lib/legal/review/` (see [the legal review contract](../../docs/legal-review.md)). The CLI prints the reproducible assessment to standard output and reports malformed input with a nonzero exit code.
 
 ## Replay externally held permit and harvest cases
 

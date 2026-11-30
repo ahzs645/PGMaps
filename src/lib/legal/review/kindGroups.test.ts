@@ -8,7 +8,7 @@ import waterRaw from '../../../../packages/legal-rules/packs/bc-water-crossings.
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { parsePack, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
-import { defaults } from '../../legal-workbench/registry'
+import { defaults } from '../library'
 import { findingCounts, questions } from './questions'
 import { kindGroups, ruleGroup } from './kindGroups'
 

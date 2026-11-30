@@ -3,21 +3,19 @@ import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { TextButton } from '@/components/ui/text-button'
 import { exceptionKey } from '@/lib/legal/ruleQuotes'
-import type { ExceptionStanding } from '../../../../packages/legal-rules/engine/evaluate'
-import type { Claim, Pack, Rule } from '../../../../packages/legal-rules/src/contract'
-import type { Finding } from './questions'
+import type { ExceptionStanding } from '../../../packages/legal-rules/engine/evaluate'
+import type { Claim, Pack, Rule } from '../../../packages/legal-rules/src/contract'
+import type { Finding } from '@/lib/legal/review/questions'
 import {
   canUseExceptionSignal,
   isCombinedSizeException,
   MANUAL_SIZE_EXCEPTION_LABEL,
   SIZE_EXCEPTION_CAUTION,
-} from './sizeExceptionEvidence'
-import type { ExceptionSignal } from './tenureSignals'
-import { describeCheck, STANDING_WORDS } from './wording'
+} from '@/lib/legal/review/sizeExceptionEvidence'
+import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
+import { describeCheck, STANDING_WORDS } from '@/lib/legal/review/wording'
 
-const ProvisionLink = lazy(() =>
-  import('../../legal-workbench/ProvisionPreview').then((m) => ({ default: m.ProvisionLink })),
-)
+const ProvisionLink = lazy(() => import('./ProvisionPreview').then((m) => ({ default: m.ProvisionLink })))
 
 export const STANDING_TONE: Record<ExceptionStanding, BadgeTone> = {
   relied_on: 'info',

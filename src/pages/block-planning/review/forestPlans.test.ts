@@ -7,8 +7,8 @@ import permitsEarlier from '../../../../packages/legal-rules/packs/bc-forest-per
 import permitsSaved from '../../../../packages/legal-rules/packs/bc-forest-permits-v1.2.0.json'
 import permitsV13 from '../../../../packages/legal-rules/packs/bc-forest-permits-v1.3.0.json'
 import operationsPack from '../../../../packages/legal-rules/packs/bc-forest-operations.json'
-import { questions } from './questions'
-import { ruleTopic } from './topics'
+import { questions } from '@/lib/legal/review/questions'
+import { ruleTopic } from '@/lib/legal/review/topics'
 
 const permits = parsePack(permitsPack)
 const operations = parsePack(operationsPack)
