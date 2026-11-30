@@ -79,6 +79,7 @@ export function letteringFontFromBytes(
     name: options.name ?? nameOf(font.names) ?? 'Theme font',
     unitsPerEm: font.unitsPerEm,
     capitalAlternates: options.capitalAlternates,
+    source: { bytes, ...options },
     glyph(character) {
       if (glyphs.has(character)) return glyphs.get(character)
       let glyph: Glyph | undefined

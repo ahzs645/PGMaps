@@ -535,14 +535,32 @@ function label(
   face: LetteringSource = 'smallcaps',
   authoredGlyphs = text.toUpperCase(),
 ) {
+  return labelPlaced(text, point, offset, halo, align, emSize, face, authoredGlyphs, true).markup
+}
+
+/** A label's lettering and its ink box; `clamp` keeps it inside the frame, as the drawing does. */
+function labelPlaced(
+  text: string,
+  point: Point,
+  offset: Point,
+  halo: number,
+  align: 'left' | 'center' | 'right',
+  emSize: number,
+  face: LetteringSource,
+  authoredGlyphs: string,
+  clamp: boolean,
+) {
   // Mixed-case glyph text picks Great Forest's capital-shaped alternates; another font sets capitals.
   const glyphText = typeof face === 'string' || face.capitalAlternates ? authoredGlyphs : text.toUpperCase()
   const size = letteringSize(text, emSize, face, glyphText)
   const placed = point[0] + offset[0] - size.width * (align === 'left' ? 0 : align === 'center' ? 0.5 : 1)
   // A theme's font may set a name wider than Great Forest does: keep it inside the frame.
-  const x = Math.min(Math.max(placed, LABEL_MARGIN), Math.max(LABEL_MARGIN, width - LABEL_MARGIN - size.width))
+  const x = clamp
+    ? Math.min(Math.max(placed, LABEL_MARGIN), Math.max(LABEL_MARGIN, width - LABEL_MARGIN - size.width))
+    : placed
   const y = point[1] + offset[1]
-  return lettering(text, [x, y, size.width, size.height], face, 0, halo, glyphText)
+  const box: Box = { x, y, w: size.width, h: size.height }
+  return { markup: lettering(text, [x, y, size.width, size.height], face, 0, halo, glyphText), box }
 }
 
 export const PLACE_LABELS = [
@@ -563,6 +581,32 @@ export const PLACE_LABELS = [
   { id: 'cranbrook', text: 'CRANBROOK', offset: [-8, 12], align: 'right', secondary: true },
 ] as const
 
+const DESTINATION_FLAGS: Record<string, string> = { golden: 'flag-golden', fernie: 'flag-fernie' }
+
+/** A symbol's markup placed at `point`, and its box there. */
+function symbolPlaced(id: string, point: Point, scale: number, offset: Point = [0, 0], anchor: Point = [0.5, 0.5]) {
+  const element = elementById.get(id)!
+  const box: Box = {
+    x: point[0] + offset[0] - element.width * scale * anchor[0],
+    y: point[1] + offset[1] - element.height * scale * anchor[1],
+    w: element.width * scale,
+    h: element.height * scale,
+  }
+  return { markup: symbol(id, point, scale, offset, anchor), box }
+}
+
+/** A place's mark at `at`: the place's own point in the drawing, the origin on a live map. */
+function placeMark(id: string, at: Point): { markup: string; box: Box } {
+  if (id === 'vancouver') return symbolPlaced('pin-vancouver', at, 0.72, [0, 0], [0.5, 0.94])
+  if (id === 'victoria') return symbolPlaced('mile-zero-leaf', at, 0.7, [0, -4], [0.5, 0.82])
+  if (id === 'kamloops') return symbolPlaced('dot-kamloops', at, 0.7)
+  if (DESTINATION_FLAGS[id]) return symbolPlaced(DESTINATION_FLAGS[id], at, 0.66, [0, 0], [18 / 68, 82 / 95])
+  return {
+    markup: `<circle cx="${at[0]}" cy="${at[1]}" r="3.3" fill="${MAP_PALETTE.canopy}" stroke="white" stroke-width="2"/>`,
+    box: { x: at[0] - 4.3, y: at[1] - 4.3, w: 8.6, h: 8.6 },
+  }
+}
+
 function locations(
   halo: number,
   drawSymbols: boolean,
@@ -572,18 +616,11 @@ function locations(
 ) {
   let symbols = '',
     labels = ''
-  const destinationFlags: Record<string, string> = { golden: 'flag-golden', fernie: 'flag-fernie' }
   for (const definition of PLACE_LABELS) {
     const p = place(definition.id)
     if (!p || (labelSet === 'page8' && 'secondary' in definition)) continue
     if (drawSymbols) {
-      let mark = ''
-      if (p.id === 'vancouver') mark = symbol('pin-vancouver', p.point, 0.72, [0, 0], [0.5, 0.94])
-      else if (p.id === 'victoria') mark = symbol('mile-zero-leaf', p.point, 0.7, [0, -4], [0.5, 0.82])
-      else if (p.id === 'kamloops') mark = symbol('dot-kamloops', p.point, 0.7)
-      else if (destinationFlags[p.id]) mark = symbol(destinationFlags[p.id], p.point, 0.66, [0, 0], [18 / 68, 82 / 95])
-      else
-        mark = `<circle cx="${p.point[0]}" cy="${p.point[1]}" r="3.3" fill="${MAP_PALETTE.canopy}" stroke="white" stroke-width="2"/>`
+      const mark = placeMark(p.id, p.point).markup
       symbols += `<g id="geo-place-${p.id}" data-longitude="${p.coordinate[0]}" data-latitude="${p.coordinate[1]}" aria-label="${escapeXml(p.name)}">${mark}</g>`
     }
     if (drawLabels)
@@ -821,4 +858,149 @@ export function buildGeographicLandMaskSvg(): string {
     ) +
     `<rect width="${width}" height="${height}" fill="white"/><path d="${data.land.d}" fill="black" fill-rule="evenodd" clip-rule="evenodd"/></svg>`
   )
+}
+
+/**
+ * A piece of the drawing set on its own: its markup drawn about its anchor (drawing units), its
+ * ink box about the anchor, and the anchor on the artboard. A live map stands each on the ground
+ * at its anchor; the markup is exactly the drawing's.
+ */
+export interface LooseIllustration {
+  id: string
+  /** The workshop layer that shows it. */
+  layer: 'symbols' | 'labels'
+  kind: 'tree' | 'motif' | 'shield' | 'place' | 'place-label' | 'region-label'
+  /** Its anchor on the artboard. */
+  point: readonly [number, number]
+  markup: string
+  /** The ink box about the anchor, `[x, y, width, height]`, with room for a label's outline. */
+  box: readonly [number, number, number, number]
+  /** What a reader is shown for it. */
+  title: string
+}
+
+/**
+ * The drawing's trees, motifs, route shields, place marks, place names and region names, each on
+ * its own (the compass and the title are the sheet's furniture, not things on the ground). Names
+ * are not kept inside the frame: on a live map there is no frame.
+ */
+export function looseIllustrations(
+  options: Pick<GeographicMapOptions, 'composition' | 'labelSet' | 'lettering'> = {},
+): LooseIllustration[] {
+  const halo = { ...DEFAULT_COMPOSITION_OPTIONS, ...options.composition }.labelHalo
+  const places = options.lettering?.places ?? 'smallcaps'
+  const regions = options.lettering?.regions ?? 'regular'
+  const origin: Point = [0, 0]
+  const loose: LooseIllustration[] = []
+  const add = (entry: Omit<LooseIllustration, 'box'> & { box: Box }, pad = 0) => {
+    const { box, ...rest } = entry
+    loose.push({ ...rest, box: [n(box.x - pad), n(box.y - pad), n(box.w + 2 * pad), n(box.h + 2 * pad)] })
+  }
+  for (const tree of data.trees)
+    add({
+      id: tree.id,
+      layer: 'symbols',
+      kind: 'tree',
+      point: tree.point as [number, number],
+      title: tree.moss ? 'Mossy tree' : 'Evergreen',
+      markup: `<g transform="translate(-12 -18)">${tree.moss ? mossTreeMarkup(24, 33, tree.phase, MAP_PALETTE.moss, true) : evergreenMarkup(24, 33, tree.phase)}</g>`,
+      box: { x: -12, y: -18, w: 24, h: 33 },
+    })
+  for (const motif of drawnMotifs()) {
+    const offset = 'offset' in motif ? motif.offset : [0, 0]
+    add({
+      id: `motif-${motif.id}`,
+      layer: 'symbols',
+      kind: 'motif',
+      point: [motif.point[0] + offset[0], motif.point[1] + offset[1]],
+      title: elementById.get(motif.id)!.title,
+      ...symbolPlaced(motif.id, origin, motif.scale),
+    })
+  }
+  for (const shield of data.shields)
+    add({
+      id: shield.id,
+      layer: 'symbols',
+      kind: 'shield',
+      point: shield.point as [number, number],
+      title: `Highway ${shield.route}`,
+      ...symbolPlaced(shield.id, origin, 0.72),
+    })
+  for (const definition of PLACE_LABELS) {
+    const p = place(definition.id)
+    if (!p || (options.labelSet === 'page8' && 'secondary' in definition)) continue
+    add({
+      id: `place-${p.id}`,
+      layer: 'symbols',
+      kind: 'place',
+      point: p.point as [number, number],
+      title: p.name,
+      ...placeMark(p.id, origin),
+    })
+    const align = 'align' in definition ? definition.align : 'left'
+    const em = 'secondary' in definition ? 19 : 23.923
+    const text = definition.text
+    add(
+      {
+        id: `label-${p.id}`,
+        layer: 'labels',
+        kind: 'place-label',
+        point: p.point as [number, number],
+        title: p.name,
+        ...labelPlaced(text, origin, definition.offset, halo, align, em, places, text.toUpperCase(), false),
+      },
+      halo + 1,
+    )
+  }
+  const robson = place('mount-robson-peak') ?? place('mount-robson')
+  if (robson) {
+    add({
+      id: 'place-mount-robson',
+      layer: 'symbols',
+      kind: 'place',
+      point: robson.point as [number, number],
+      title: 'Mount Robson',
+      ...symbolPlaced('flag-mount-robson', origin, 0.66, [0, 0], [18 / 68, 82 / 95]),
+    })
+    const top = labelPlaced('MOUNT', origin, [-13, -26], halo, 'right', 23.923, places, 'MOUNT', false)
+    const bottom = labelPlaced('ROBSON', origin, [-13, -10], halo, 'right', 23.923, places, 'ROBSON', false)
+    const x = Math.min(top.box.x, bottom.box.x)
+    add(
+      {
+        id: 'label-mount-robson',
+        layer: 'labels',
+        kind: 'place-label',
+        point: robson.point as [number, number],
+        title: 'Mount Robson',
+        markup: top.markup + bottom.markup,
+        box: {
+          x,
+          y: top.box.y,
+          w: Math.max(top.box.x + top.box.w, bottom.box.x + bottom.box.w) - x,
+          h: bottom.box.y + bottom.box.h - top.box.y,
+        },
+      },
+      halo + 1,
+    )
+  }
+  const regionLabels = [
+    { id: 'rainforest', text: 'RAINFOREST', point: [260, 790], em: 36.728, face: regions, glyphs: 'RaInFOrEsT' },
+    { id: 'canadian', text: 'CANADIAN', point: [1270, 525], em: 36.728, face: regions, glyphs: 'cANaDIAn' },
+    { id: 'rockies', text: 'ROCKIES', point: [1270, 568], em: 36.728, face: regions, glyphs: 'RoCkIeS' },
+    { id: 'alberta', text: 'ALBERTA', point: [1390, 395], em: 23.923, face: places, glyphs: 'ALBERTA' },
+    { id: 'usa', text: 'USA', point: [1070, 935], em: 23.923, face: places, glyphs: 'USA' },
+  ] as const
+  for (const region of regionLabels)
+    add(
+      {
+        id: `region-${region.id}`,
+        layer: 'labels',
+        kind: 'region-label',
+        point: region.point,
+        title: region.text.charAt(0) + region.text.slice(1).toLowerCase(),
+        ...labelPlaced(region.text, origin, [0, 0], halo, 'center', region.em, region.face, region.glyphs, false),
+      },
+      halo + 1,
+    )
+  return loose
 }

@@ -8,6 +8,7 @@ import { Download, Palette, Trash2, Upload } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
+import { SidebarSection } from '@/components/ui/map-panels'
 import { withBase } from '@/lib/dataUrl'
 import { downloadBlob } from '@/lib/download'
 import type { OrganicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
@@ -145,13 +146,7 @@ export default function MapThemePanel({ current, onApply }: MapThemePanelProps) 
     })
 
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-4" aria-labelledby="map-theme-heading">
-      <div className="flex items-center gap-2">
-        <Palette className="h-4 w-4 text-muted-foreground" aria-hidden />
-        <h2 id="map-theme-heading" className="font-semibold">
-          Map theme
-        </h2>
-      </div>
+    <SidebarSection title="Map theme" icon={Palette} className="space-y-4">
       <p className="text-xs leading-5 text-muted-foreground">
         A theme is the map’s look as one ZIP: the hatch, the map settings and the fonts it is lettered in, font files
         included. Export one to keep or share it; import one to use it here.
@@ -232,6 +227,6 @@ export default function MapThemePanel({ current, onApply }: MapThemePanelProps) 
           {status.text}
         </p>
       )}
-    </section>
+    </SidebarSection>
   )
 }

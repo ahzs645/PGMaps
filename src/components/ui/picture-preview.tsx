@@ -31,6 +31,11 @@ export type ZoomablePreviewProps = {
   toolbarStart?: ReactNode
   /** Right of the bar, before the zoom: a copy button. */
   toolbarEnd?: ReactNode
+  /**
+   * `modified` (the default): a plain wheel scrolls the page or dialog round the picture, and a pinch or Ctrl/⌘ +
+   * wheel zooms. `zoom`: a plain wheel zooms too, as a map does, for a picture that fills a pane nothing scrolls.
+   */
+  wheel?: 'modified' | 'zoom'
   /** A change fits the picture again (another output); a rebuilt picture of the same output keeps its zoom. */
   resetKey?: string | number | null
   className?: string
@@ -53,6 +58,7 @@ export function ZoomablePreview({
   resetKey = null,
   className,
   stageClassName = 'bg-background',
+  wheel = 'modified',
 }: ZoomablePreviewProps) {
   const stage = useRef<HTMLDivElement>(null)
   const box = useElementSize(stage)
@@ -114,7 +120,7 @@ export function ZoomablePreview({
           onViewChange={setView}
           controls={false}
           maxScale={MAX_SCALE}
-          wheel="modified"
+          wheel={wheel}
           doubleClick={!onPick}
           keys
           className="absolute inset-0"

@@ -105,3 +105,18 @@ describe('procedural forest hatching', () => {
     }
   })
 })
+
+describe('the hatch field cache', () => {
+  it('gives the very field it built for the same extent and options, and a new one for others', async () => {
+    const { organicHatchSvgGroup, patchHatchSvgGroup } = await import('@pgmaps/geo-toolkit/patterns')
+    const { buildPatchHatchPaths } = await import('./hatching')
+    const first = buildHatchPaths(320, 200, { seed: 7 })
+    expect(buildHatchPaths(320, 200, { seed: 7 })).toBe(first)
+    expect(first).toBe(organicHatchSvgGroup(320, 200, { seed: 7 }))
+    expect(buildHatchPaths(320, 200, { seed: 8 })).not.toBe(first)
+    expect(buildHatchPaths(321, 200, { seed: 7 })).toBe(organicHatchSvgGroup(321, 200, { seed: 7 }))
+    // The two generators never share an entry, even with the same extent and options.
+    expect(buildPatchHatchPaths(320, 200, { seed: 7 })).toBe(patchHatchSvgGroup(320, 200, { seed: 7 }))
+    expect(buildHatchPaths(320, 200, { seed: 7 })).toBe(first)
+  })
+})
