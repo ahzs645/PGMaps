@@ -1990,6 +1990,29 @@ If more than a third of the terrain tiles fail to load the run is refused
 outright: ground the mosaic is missing never blocks a sightline, so a run built
 on absent tiles would report everything as visible.
 
+### Running a run off the page
+
+The run is `runAnalysisJob` (`analysisJob.ts`, DOM-free): the bounds, the tile
+range and its refusals, the VRI read and what it feeds, then `computeAnalysis`.
+The analysis worker binds it to the browser's tile cache and inventory reads;
+`npm run visuals:run-analysis -- <file>` (`scripts/forestry/run-analysis.ts`)
+binds it to Node (tiles decoded with fast-png and kept under
+`tmp/run-analysis-cache`, the inventory read live) and prints the Results
+panel's rows (`runResultMetrics`) with the run's input and result digests.
+`<file>` is a Saved views file, a project, a bare scene or a sightline archive;
+an archive is replayed from what it holds, with no network, and checked against
+the figures it recorded. `--archive=<out.zip>` writes the run's own archive, in
+the format the page replays, and `--json` prints everything as JSON.
+
+Measured on 30 November 2026 on four saved scenes, screened and not (8 runs,
+6–11 k sightlines each): the 30 Terrarium tiles decode to the same bytes in Node
+and in Chromium's canvas; replaying the Node runs' archives in Chromium 158
+gives the same visibility code for every sightline, and figures within
+1.4 × 10⁻¹⁰ percentage points (sightline distances differ in their last bits
+between Node 22's V8 and Chromium's). So a run made off the page is the page's
+run, to the replay's tolerance, not bit for bit: compare runs by their codes
+and figures, never by a digest of their floating-point arrays across engines.
+
 ### Roads are drawn as roads, not as samples
 
 Viewing stations are a sampling interval — one sightline calculation every
