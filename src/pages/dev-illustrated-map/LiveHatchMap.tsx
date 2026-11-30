@@ -1,7 +1,9 @@
 /**
- * The geographic illustration's hatch on a live map: the same recipe and coverage as the drawing,
- * as map tiles drawn in a worker (`MapHatchLayer`), so a pan shows more of the same field and zooming
- * keeps the strokes' size on screen. The land is the drawing's own, put back on the ground.
+ * The geographic illustration as a live map: the same recipe and coverage as the drawing, as map
+ * tiles drawn in a worker (`MapHatchLayer`), so a pan shows more of the same field and zooming
+ * keeps the strokes' size on screen; the drawing's highways as map lines; and its trees, motifs,
+ * shields, places and names standing on the ground (`LiveIllustrations`). The land is the
+ * drawing's own, put back on the ground. The workshop's *Map layers* switch each part.
  */
 import { useMemo } from 'react'
 import { organicHatchRecipe, type OrganicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
@@ -10,8 +12,17 @@ import { Map, MapControls } from '@/components/ui/map'
 import { MapFillLayer, MapHatchLayer } from '@/components/ui/map-layers'
 import type { HatchOptions, PatchHatchStyleOptions } from '@/lib/illustratedMap'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
-import type { GeographicMapOptions, LandFilter } from '@/lib/illustratedMap/geographic'
-import { liveFrameBounds, liveHatchAreas, liveLandGeoJson } from '@/lib/illustratedMap/liveGeography'
+import { MapLineLayer } from '@/components/ui/map-layers'
+import type { GeographicMapOptions, HiddenRoadStretch, LandFilter } from '@/lib/illustratedMap/geographic'
+import {
+  liveDrawingZoom,
+  liveFrameBounds,
+  liveHatchAreas,
+  liveIllustrations,
+  liveLandGeoJson,
+  liveRoadsGeoJson,
+} from '@/lib/illustratedMap/liveGeography'
+import LiveIllustrations from './LiveIllustrations'
 
 /** The layer's id, which measurements and captures look up. */
 export const LIVE_HATCH_LAYER_ID = 'illustrated-live-hatch'
@@ -25,14 +36,41 @@ export interface LiveHatchMapProps {
   channelGap?: number
   /** Lakes and the smallest islands and lakes, as the drawing's `lakes`, `minIslandKm2` and `minLakeKm2`. */
   land?: LandFilter
+  /** The workshop's *Map layers*; all on when absent. */
+  layers?: { hatching?: boolean; roads?: boolean; symbols?: boolean; labels?: boolean }
+  /** Road stretches left off, as the drawing's `hiddenRoads`. */
+  hiddenRoads?: readonly HiddenRoadStretch[]
+  /** The names, their outline and their fonts, as the drawing's. */
+  labelSet?: GeographicMapOptions['labelSet']
+  composition?: GeographicMapOptions['composition']
+  lettering?: GeographicMapOptions['lettering']
 }
+
+/**
+ * A road width in drawing units as a map width: the drawn width at the drawing's own scale,
+ * following the map's scale round it from half to one and a half times.
+ */
+function roadWidth(drawn: number) {
+  const zoom = liveDrawingZoom()
+  return [
+    'interpolate',
+    ['exponential', 2],
+    ['zoom'],
+    zoom - 1,
+    drawn * 0.5,
+    zoom + Math.log2(1.5),
+    drawn * 1.5,
+  ] as const
+}
+const PRIMARY = ['==', ['get', 'role'], 'primary'] as const
+const SUPPORTING = ['==', ['get', 'role'], 'supporting'] as const
 
 /** The workshop's settings as a saved recipe: artboard pixels become CSS pixels on the map. */
 export function liveRecipe({
   hatchStyle,
   hatch,
   patchHatch,
-}: Omit<LiveHatchMapProps, 'coverage' | 'channelGap' | 'land'>): OrganicHatchRecipe {
+}: Pick<LiveHatchMapProps, 'hatchStyle' | 'hatch' | 'patchHatch'>): OrganicHatchRecipe {
   const color = MAP_PALETTE.hatch.toLowerCase()
   if (hatchStyle === 'patch') {
     const { patchSize, lean, leanBias, seam, ...rest } = patchHatch
@@ -66,6 +104,12 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
     [props.hatchStyle, props.hatch, props.patchHatch],
   )
   const [[west, south], [east, north]] = useMemo(() => liveFrameBounds(), [])
+  const shown = { hatching: true, roads: true, symbols: true, labels: true, ...props.layers }
+  const roads = useMemo(() => liveRoadsGeoJson(props.hiddenRoads), [props.hiddenRoads])
+  const pieces = useMemo(
+    () => liveIllustrations({ composition: props.composition, labelSet: props.labelSet, lettering: props.lettering }),
+    [props.composition, props.labelSet, props.lettering],
+  )
   return (
     <div className="h-[min(72vh,760px)] min-h-[420px] overflow-hidden rounded-lg border" data-testid="live-hatch-map">
       <Map
@@ -93,7 +137,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           interactive={false}
           layerOrder={1}
         />
-        <MapHatchLayer id={LIVE_HATCH_LAYER_ID} recipe={recipe} areas={areas} layerOrder={2} />
+        <MapHatchLayer id={LIVE_HATCH_LAYER_ID} recipe={recipe} areas={areas} layerOrder={2} visible={shown.hatching} />
         {(props.channelGap ?? 0) > 0 && (
           // Every shore drawn in the sea's colour over the land and hatch: the drawing's channel gap.
           <MapFillLayer
@@ -107,6 +151,53 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
             layerOrder={3}
           />
         )}
+        {/* The drawing's highways: a white casing under each line, supporting routes dashed. */}
+        <MapLineLayer
+          data={roads}
+          sourceKey="illustrated-roads"
+          filter={SUPPORTING}
+          color="#ffffff"
+          width={roadWidth(5.2)}
+          opacity={1}
+          interactive={false}
+          visible={shown.roads}
+          layerOrder={4}
+        />
+        <MapLineLayer
+          data={roads}
+          sourceKey="illustrated-roads"
+          filter={SUPPORTING}
+          color={MAP_PALETTE.canopy}
+          width={roadWidth(2.3)}
+          dashArray={[6 / 2.3, 6 / 2.3]}
+          opacity={1}
+          interactive={false}
+          visible={shown.roads}
+          layerOrder={5}
+        />
+        <MapLineLayer
+          data={roads}
+          sourceKey="illustrated-roads"
+          filter={PRIMARY}
+          color="#ffffff"
+          width={roadWidth(7.8)}
+          opacity={1}
+          interactive={false}
+          visible={shown.roads}
+          layerOrder={6}
+        />
+        <MapLineLayer
+          data={roads}
+          sourceKey="illustrated-roads"
+          filter={PRIMARY}
+          color={MAP_PALETTE.emerald}
+          width={roadWidth(4.6)}
+          opacity={1}
+          interactive={false}
+          visible={shown.roads}
+          layerOrder={7}
+        />
+        <LiveIllustrations pieces={pieces} symbols={shown.symbols} labels={shown.labels} />
       </Map>
     </div>
   )

@@ -10,7 +10,7 @@ import { TabBar } from '@/components/ui/tab-bar'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { withBase } from '@/lib/dataUrl'
-import { downloadText } from '@/lib/download'
+import { downloadBlob, downloadText } from '@/lib/download'
 import { buildPreviewSvg } from '@/lib/illustratedMap/preview'
 import {
   buildElementSheetSvg,
@@ -38,9 +38,11 @@ import {
   type GeographicMapOptions,
   type HiddenRoadStretch,
 } from '@/lib/illustratedMap/geographic'
+import { geographicRequest, type DrawingRequest } from '@/lib/illustratedMap/drawing'
 import { hatchRecipeFromSettings, type MapThemeMap } from '@/lib/illustratedMap/mapTheme'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
 import MapThemePanel from './dev-illustrated-map/MapThemePanel'
+import { draw, useDrawing, type DrawingJob, type DrawingState } from './dev-illustrated-map/useDrawing'
 
 type View = 'map' | 'live' | 'elements' | 'hatching' | 'compare'
 type MapGeometry = 'geographic' | 'schematic'
@@ -81,11 +83,13 @@ function useSvgUrl(svg: string) {
   return url
 }
 
+const PREVIEW_CLASS = 'min-h-[300px] sm:min-h-[460px] lg:h-[min(70vh,800px)]'
+
 function SvgPreview({
   svg,
   title,
   resetKey,
-  className = 'min-h-[300px] sm:min-h-[460px] lg:h-[min(70vh,800px)]',
+  className = PREVIEW_CLASS,
 }: {
   svg: string
   title: string
@@ -106,12 +110,56 @@ function SvgPreview({
   )
 }
 
+/** A drawing built in the worker: the last one stays up, faded, while the next is built. */
+function DrawingPreview({
+  state,
+  title,
+  resetKey,
+  className = PREVIEW_CLASS,
+}: {
+  state: DrawingState
+  title: string
+  resetKey: string
+  className?: string
+}) {
+  const { drawn, previewUrl, pending, error } = state
+  return (
+    <PicturePreview
+      title={title}
+      src={previewUrl ?? EMPTY_SVG_URL}
+      open={drawn ? () => drawn.file : undefined}
+      resetKey={resetKey}
+      className={className}
+      stageClassName={`bg-muted/40 transition-opacity duration-200 ${pending && drawn ? 'opacity-70' : ''}`}
+      toolbarStart={
+        <span className="text-xs text-muted-foreground" role="status">
+          {error ? `Could not draw: ${error}` : !drawn ? 'Drawing…' : pending ? 'Updating…' : 'Editable SVG'}
+        </span>
+      }
+    />
+  )
+}
+
 export default function DevIllustratedMap() {
   // `?view=live` (or any tab) opens on that tab.
   const [view, setView] = useState<View>(() => {
     const asked = new URLSearchParams(window.location.search).get('view')
     return VIEWS.includes(asked as View) ? (asked as View) : 'map'
   })
+  // The tab is kept in the address, as other maps keep their view: a reload or a shared link
+  // opens on it. Built on the address bar's own query, so nothing else in it is lost.
+  const chooseView = (next: View) => {
+    setView(next)
+    const params = new URLSearchParams(window.location.search)
+    if (next === 'map') params.delete('view')
+    else params.set('view', next)
+    const query = params.toString()
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+    )
+  }
   const [geometry, setGeometry] = useState<MapGeometry>('geographic')
   const [coverage, setCoverage] = useState<HatchCoverage>(DEFAULT_GEOGRAPHIC_OPTIONS.coverage ?? 'coastal')
   const [page8Labels, setPage8Labels] = useState(false)
@@ -155,7 +203,6 @@ export default function DevIllustratedMap() {
   const [patchHatch, setPatchHatch] = useState<PatchHatchStyleOptions>({ ...DEFAULT_PAGE8_HATCH_OPTIONS })
   const deferredPatchHatch = useDeferredValue(patchHatch)
   const [composition, setComposition] = useState<CompositionOptions>({ ...DEFAULT_COMPOSITION_OPTIONS })
-  const deferredComposition = useDeferredValue(composition)
   const [layers, setLayers] = useState({ hatching: true, roads: true, symbols: true, labels: true })
   const [elementId, setElementId] = useState('all')
   const [overlay, setOverlay] = useState(50)
@@ -163,85 +210,60 @@ export default function DevIllustratedMap() {
   const [referenceFailed, setReferenceFailed] = useState(false)
   const isGeographic = geometry === 'geographic'
   const mapTitle = isGeographic ? 'Real geography with illustrated styling' : 'Schematic reference reconstruction'
-  // The drawing is built only for the tabs that show it; the live map and the elements do not,
-  // and building it takes seconds with the patch style. A download from those tabs builds it then.
+  // The drawing is built only for the tabs that show it, in a worker (`useDrawing`): with the
+  // patch style it takes about two seconds, which used to freeze the page on every change. A
+  // download from another tab asks the worker for it then.
   const drawsMap = view === 'map' || view === 'hatching' || view === 'compare'
-  const buildMapSvg = () =>
-    geometry === 'geographic'
-      ? buildGeographicMapSvg({
-          hatch,
-          composition,
-          layers,
-          coverage,
-          hatchStyle,
-          patchHatch,
-          channelGap,
-          labelSet,
-          lakes,
-          minIslandKm2,
-          minLakeKm2,
-          hiddenRoads,
-          compassLettering,
-          lettering,
-          vectorMasks,
-        })
-      : buildIllustratedMapSvg({ hatch, composition, layers })
-  const mapSvg = useMemo(
-    () =>
-      !drawsMap
-        ? ''
-        : geometry === 'geographic'
-          ? buildGeographicMapSvg({
-              hatch: deferredHatch,
-              composition: deferredComposition,
-              layers,
-              coverage,
-              hatchStyle,
-              patchHatch: deferredPatchHatch,
-              channelGap: deferredChannelGap,
-              labelSet,
-              lakes,
-              minIslandKm2: deferredMinIslandKm2,
-              minLakeKm2: deferredMinLakeKm2,
-              hiddenRoads,
-              compassLettering,
-              lettering,
-              vectorMasks,
-            })
-          : buildIllustratedMapSvg({ hatch: deferredHatch, composition: deferredComposition, layers }),
-    [
-      drawsMap,
-      deferredHatch,
-      deferredComposition,
+  const mapJob = useMemo<DrawingJob>(() => {
+    if (geometry === 'schematic') {
+      const options = { hatch, composition, layers }
+      return { request: { kind: 'schematic', options }, build: () => buildIllustratedMapSvg(options) }
+    }
+    const options: GeographicMapOptions = {
+      hatch,
+      composition,
       layers,
-      geometry,
       coverage,
       hatchStyle,
-      deferredPatchHatch,
-      deferredChannelGap,
+      patchHatch,
+      channelGap,
       labelSet,
       lakes,
-      deferredMinIslandKm2,
-      deferredMinLakeKm2,
+      minIslandKm2,
+      minLakeKm2,
       hiddenRoads,
       compassLettering,
       lettering,
       vectorMasks,
-    ],
-  )
-  const mapUrl = useSvgUrl(view === 'hatching' ? mapSvg : '')
-  const overlaySvg = useMemo(
-    () =>
-      geometry === 'schematic' && view === 'compare' && comparisonMode === 'overlay'
-        ? buildIllustratedMapSvg({
-            hatch: deferredHatch,
-            composition: deferredComposition,
-            layers,
-            transparentBackground: true,
-          })
-        : '',
-    [deferredHatch, deferredComposition, layers, view, comparisonMode, geometry],
-  )
+    }
+    return { request: geographicRequest(options), build: () => buildGeographicMapSvg(options) }
+  }, [
+    hatch,
+    composition,
+    layers,
+    geometry,
+    coverage,
+    hatchStyle,
+    patchHatch,
+    channelGap,
+    labelSet,
+    lakes,
+    minIslandKm2,
+    minLakeKm2,
+    hiddenRoads,
+    compassLettering,
+    lettering,
+    vectorMasks,
+  ])
+  const mapDrawing = useDrawing(drawsMap ? mapJob : null)
+  const overlayJob = useMemo<DrawingJob | null>(() => {
+    if (geometry !== 'schematic' || view !== 'compare' || comparisonMode !== 'overlay') return null
+    const options = { hatch, composition, layers, transparentBackground: true }
+    const request: DrawingRequest = { kind: 'schematic', options }
+    return { request, build: () => buildIllustratedMapSvg(options) }
+  }, [hatch, composition, layers, view, comparisonMode, geometry])
+  const overlayDrawing = useDrawing(overlayJob)
+  const [downloading, setDownloading] = useState(false)
   const patchStyle = isGeographic && hatchStyle === 'patch'
   const showsSwatch = view === 'hatching'
   const swatchSvg = useMemo(
@@ -258,9 +280,8 @@ export default function DevIllustratedMap() {
   const sheetSvg = useMemo(() => buildElementSheetSvg(), [])
   const element = ELEMENT_CATALOG.find((entry) => entry.id === elementId)
   const elementSvg = useMemo(() => (elementId === 'all' ? sheetSvg : buildElementSvg(elementId)), [elementId, sheetSvg])
-  const overlayUrl = useSvgUrl(overlaySvg)
   const currentSvg =
-    view === 'elements' ? elementSvg : view === 'hatching' ? (showLandMask ? landMaskSvg : swatchSvg) : mapSvg
+    view === 'elements' ? elementSvg : view === 'hatching' ? (showLandMask ? landMaskSvg : swatchSvg) : null
   const filename =
     view === 'elements'
       ? element
@@ -273,7 +294,20 @@ export default function DevIllustratedMap() {
         : isGeographic
           ? `rainforest-to-rockies-geographic${coverage === 'northern' ? '-northern' : coverage === 'page8' ? '-page8-coverage' : ''}${patchStyle ? '-page8' : ''}.svg`
           : 'rainforest-to-rockies-schematic.svg'
-  const updating = deferredHatch !== hatch || deferredComposition !== composition || deferredPatchHatch !== patchHatch
+  // The drawing's tabs follow the worker; the live map and the swatch follow the deferred settings.
+  const updating = drawsMap
+    ? mapDrawing.pending || !mapDrawing.drawn
+    : deferredHatch !== hatch || deferredPatchHatch !== patchHatch
+  const download = async () => {
+    if (currentSvg !== null) return downloadText(currentSvg, filename, SVG_TYPE)
+    setDownloading(true)
+    try {
+      // The same settings as the preview share its build; otherwise the worker builds them now.
+      downloadBlob((await draw(mapJob.request, mapJob.build)).file, filename)
+    } finally {
+      setDownloading(false)
+    }
+  }
   const activeHatch: HatchOptions = patchStyle ? patchHatch : hatch
   const limits = patchStyle ? PATCH_HATCH_LIMITS : ORGANIC_HATCH_LIMITS
   const updateHatch = (key: keyof HatchOptions, value: number) =>
@@ -337,20 +371,17 @@ export default function DevIllustratedMap() {
           <option value="geographic">Real geography</option>
           <option value="schematic">Schematic reference</option>
         </SelectField>
-        <Button
-          type="button"
-          onClick={() => downloadText(currentSvg || buildMapSvg(), filename, SVG_TYPE)}
-          disabled={updating}
-        >
+        <Button type="button" onClick={() => void download()} disabled={downloading}>
           <Download className="h-4 w-4" aria-hidden />
           Download{' '}
           {view === 'elements' ? 'element' : view === 'hatching' ? (showLandMask ? 'land mask' : 'hatch') : 'map'} SVG
+          {downloading ? '…' : ''}
         </Button>
       </div>
 
       <TabBar<View>
         value={view}
-        onChange={setView}
+        onChange={chooseView}
         idPrefix="illustrated-map"
         label="Illustrated map views"
         options={[
@@ -675,13 +706,17 @@ export default function DevIllustratedMap() {
               hidden={view !== id}
               className="space-y-4"
             >
-              {id === 'map' && view === id && <SvgPreview svg={mapSvg} title={mapTitle} resetKey={`map-${geometry}`} />}
+              {id === 'map' && view === id && (
+                <DrawingPreview state={mapDrawing} title={mapTitle} resetKey={`map-${geometry}`} />
+              )}
               {id === 'live' && view === id && (
                 <>
                   <p className="text-xs leading-5 text-muted-foreground">
-                    The same hatch and coverage on a live map, drawn as tiles of one continuous field: a pan shows more
-                    of it, with no repeat or seam, and the strokes keep their size on screen up to zoom{' '}
-                    {hatchStyle === 'patch' ? 13 : 10}. Real geography only.
+                    The illustrated map on a live map. The hatch is drawn as tiles of one continuous field: a pan shows
+                    more of it, with no repeat or seam, and the strokes keep their size on screen up to zoom{' '}
+                    {hatchStyle === 'patch' ? 13 : 10}. Highways, places, names and illustrations stand on the ground at
+                    their drawn size at the drawing&rsquo;s scale, and grow and shrink with the map round it. The Map
+                    layers switches apply here too. Real geography only.
                   </p>
                   <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the map…</p>}>
                     <LiveHatchMap
@@ -691,6 +726,11 @@ export default function DevIllustratedMap() {
                       patchHatch={deferredPatchHatch}
                       channelGap={deferredChannelGap}
                       land={landFilter}
+                      layers={layers}
+                      hiddenRoads={hiddenRoads}
+                      labelSet={labelSet}
+                      composition={composition}
+                      lettering={lettering}
                     />
                   </Suspense>
                 </>
@@ -733,9 +773,9 @@ export default function DevIllustratedMap() {
                       />
                       <PicturePreview
                         title={isGeographic ? 'Geographic drawing at map scale' : 'Schematic drawing at map scale'}
-                        src={mapUrl}
+                        src={mapDrawing.previewUrl ?? EMPTY_SVG_URL}
                         alt="Current reconstructed map reduced to show the forest texture at map scale"
-                        open={() => new Blob([mapSvg], { type: SVG_TYPE })}
+                        open={mapDrawing.drawn ? () => mapDrawing.drawn!.file : undefined}
                         className="h-60 min-h-0"
                         toolbarStart={
                           <span className="text-xs text-muted-foreground">
@@ -827,7 +867,7 @@ export default function DevIllustratedMap() {
                             onError={() => setReferenceFailed(true)}
                           />
                           <img
-                            src={overlayUrl}
+                            src={overlayDrawing.previewUrl ?? EMPTY_SVG_URL}
                             alt="Reconstructed vector map overlaid on the reference"
                             draggable={false}
                             className="col-start-1 row-start-1 h-full min-h-0 w-full object-contain"
@@ -845,8 +885,8 @@ export default function DevIllustratedMap() {
                         className="min-h-[320px] sm:min-h-[400px] lg:h-[min(60vh,650px)]"
                         toolbarStart={<span className="text-xs text-muted-foreground">Original raster</span>}
                       />
-                      <SvgPreview
-                        svg={mapSvg}
+                      <DrawingPreview
+                        state={mapDrawing}
                         title={mapTitle}
                         resetKey={`side-by-side-${geometry}`}
                         className="min-h-[320px] sm:min-h-[400px] lg:h-[min(60vh,650px)]"

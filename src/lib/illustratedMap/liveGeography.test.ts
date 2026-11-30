@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import data from './geography.generated.json'
-import { artboardToLngLat, liveHatchAreas, liveLandGeoJson, nestRings, svgPathRings } from './liveGeography'
+import { landPath, PLACE_LABELS, VANCOUVER_ISLAND_HIGHWAY_1 } from './geographic'
+import {
+  artboardToLngLat,
+  illustrationScales,
+  LIVE_ILLUSTRATION_SCALE,
+  liveDrawingZoom,
+  liveHatchAreas,
+  liveIllustrations,
+  liveLandGeoJson,
+  liveRoadsGeoJson,
+  nestRings,
+  svgPathLines,
+  svgPathRings,
+} from './liveGeography'
 
 describe('live geography', () => {
   it('puts the artboard back on the ground', () => {
@@ -65,5 +78,134 @@ describe('nested rings', () => {
     expect(polygons.map((polygon) => polygon.length).sort()).toEqual([1, 1, 2])
     const bc = liveLandGeoJson('bcLand')
     expect(bc.features.length).toBe(data.bcLand.polygons)
+  })
+})
+
+/** `nestRings` as it was before the banded index: every candidate, every vertex of each. */
+function referenceNestRings(all: [number, number][][]): number[][][][] {
+  const area = (ring: [number, number][]) =>
+    ring.reduce((total, [x1, y1], i) => {
+      const [x2, y2] = ring[(i + 1) % ring.length]
+      return total + x1 * y2 - x2 * y1
+    }, 0) / 2
+  const inside = ([x, y]: [number, number], ring: [number, number][]) => {
+    let hit = false
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i]
+      const [xj, yj] = ring[j]
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit
+    }
+    return hit
+  }
+  const areas = all.map(area)
+  const largest = areas.reduce((best, a, i) => (Math.abs(a) > Math.abs(areas[best]) ? i : best), 0)
+  const outerSign = Math.sign(areas[largest]) || 1
+  const boxes = all.map((ring) => {
+    const xs = ring.map((p) => p[0])
+    const ys = ring.map((p) => p[1])
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+  })
+  const outers = all.flatMap((_, i) => (Math.sign(areas[i]) === outerSign ? [i] : []))
+  const polygons = new Map<number, number[][][]>(outers.map((i) => [i, [all[i].map((p) => [...p])]]))
+  all.forEach((ring, i) => {
+    if (Math.sign(areas[i]) === outerSign) return
+    const [c0, d0, c1, d1] = boxes[i]
+    const step = Math.max(1, Math.floor(ring.length / 7))
+    let parent = -1
+    for (const j of outers) {
+      const [a0, b0, a1, b1] = boxes[j]
+      if (c0 < a0 || d0 < b0 || c1 > a1 || d1 > b1) continue
+      if (parent >= 0 && Math.abs(areas[j]) >= Math.abs(areas[parent])) continue
+      let votes = 0
+      let cast = 0
+      for (let k = 0; k < ring.length && cast < 7; k += step, cast++) if (inside(ring[k], all[j])) votes++
+      if (votes * 2 > cast) parent = j
+    }
+    polygons.get(parent)?.push(ring.map((p) => [...p]))
+  })
+  return [...polygons.values()]
+}
+
+describe('nested rings through the banded index', () => {
+  it('nests the frame exactly as testing every vertex did', () => {
+    for (const kind of ['land', 'bcLand'] as const) {
+      const rings = svgPathRings(landPath(kind)).map((ring) => ring.map(artboardToLngLat))
+      expect(nestRings(rings)).toEqual(referenceNestRings(rings))
+    }
+  }, 60_000)
+})
+
+describe('the drawing on a live map', () => {
+  it('puts every highway on the ground as lines, leaving out a hidden stretch', () => {
+    expect(svgPathLines('M0 0 L1 1 M2 2 L3 3')).toEqual([
+      [
+        [0, 0],
+        [1, 1],
+      ],
+      [
+        [2, 2],
+        [3, 3],
+      ],
+    ])
+    const roads = liveRoadsGeoJson()
+    expect(roads.features.map((feature) => feature.properties!.id)).toEqual(data.roads.map((road) => road.id))
+    expect(liveRoadsGeoJson()).toBe(roads)
+    const parts = (collection: GeoJSON.FeatureCollection, id: string) =>
+      (collection.features.find((feature) => feature.properties!.id === id)!.geometry as GeoJSON.MultiLineString)
+        .coordinates.length
+    const hidden = liveRoadsGeoJson([VANCOUVER_ISLAND_HIGHWAY_1])
+    expect(parts(hidden, 'bc-1')).toBeLessThan(parts(roads, 'bc-1'))
+    for (const feature of roads.features)
+      for (const line of (feature.geometry as GeoJSON.MultiLineString).coordinates)
+        for (const [lng, lat] of line) {
+          expect(lng).toBeGreaterThan(-135)
+          expect(lng).toBeLessThan(-110)
+          expect(lat).toBeGreaterThan(45)
+          expect(lat).toBeLessThan(57)
+        }
+  })
+
+  it('stands each tree, motif, shield, place and name at its own place', () => {
+    const pieces = liveIllustrations()
+    const kinds = (kind: string) => pieces.filter((piece) => piece.kind === kind).length
+    expect(kinds('tree')).toBe(data.trees.length)
+    expect(kinds('motif')).toBe(data.motifs.length)
+    expect(kinds('shield')).toBe(data.shields.length)
+    expect(kinds('place')).toBe(PLACE_LABELS.length + 1)
+    expect(kinds('place-label')).toBe(PLACE_LABELS.length + 1)
+    expect(new Set(pieces.map((piece) => piece.id)).size).toBe(pieces.length)
+    // A place stands at its own coordinate: the anchor is the drawing's point put back on the ground.
+    for (const place of data.places) {
+      const piece = pieces.find((candidate) => candidate.id === `place-${place.id}`)
+      if (!piece) continue
+      expect(Math.abs(piece.lngLat[0] - place.coordinate[0])).toBeLessThan(0.002)
+      expect(Math.abs(piece.lngLat[1] - place.coordinate[1])).toBeLessThan(0.002)
+    }
+    for (const piece of pieces) {
+      expect(piece.markup.length).toBeGreaterThan(0)
+      expect(piece.box[2]).toBeGreaterThan(0)
+      expect(piece.box[3]).toBeGreaterThan(0)
+    }
+    // Page 8's names leave out the secondary towns.
+    const page8 = liveIllustrations({ labelSet: 'page8' })
+    expect(page8.some((piece) => piece.id === 'label-hope')).toBe(false)
+    expect(pieces.some((piece) => piece.id === 'label-hope')).toBe(true)
+  })
+
+  it('draws illustrations at their drawn size at the drawing scale, within limits elsewhere', () => {
+    const zoom = liveDrawingZoom()
+    // About one drawing unit a kilometre, on a 512-pixel-tile map at BC's latitude.
+    expect(zoom).toBeGreaterThan(5)
+    expect(zoom).toBeLessThan(6.5)
+    expect(illustrationScales(zoom, zoom)).toEqual({ symbols: 1, labels: 1 })
+    expect(illustrationScales(zoom + 0.5, zoom).symbols).toBeCloseTo(Math.SQRT2)
+    expect(illustrationScales(zoom - 10, zoom)).toEqual({
+      symbols: LIVE_ILLUSTRATION_SCALE.symbols.min,
+      labels: LIVE_ILLUSTRATION_SCALE.labels.min,
+    })
+    expect(illustrationScales(zoom + 10, zoom)).toEqual({
+      symbols: LIVE_ILLUSTRATION_SCALE.symbols.max,
+      labels: LIVE_ILLUSTRATION_SCALE.labels.max,
+    })
   })
 })
