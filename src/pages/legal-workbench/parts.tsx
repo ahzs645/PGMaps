@@ -140,5 +140,3 @@ export function LwDialog({
     </dialog>
   )
 }
-
-export { usePlexFonts } from '@/components/legal/legalTheme'

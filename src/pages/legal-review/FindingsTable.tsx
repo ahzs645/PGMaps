@@ -90,7 +90,7 @@ export function FindingsTable({
                     <span
                       aria-hidden="true"
                       className="lw-sw"
-                      style={{ backgroundColor: CASE_COLOURS[standing], borderRadius: 999, width: 9, height: 9 }}
+                      style={{ backgroundColor: CASE_COLOURS[standing], borderRadius: 9999, width: 9, height: 9 }}
                     />
                     <b>{s.name}</b>
                     <span className="sr-only">{CASE_STANDING_WORDS[standing]}</span>

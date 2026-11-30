@@ -9,7 +9,8 @@ import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
 import { MapSketch, type MapSketchController } from '@/components/ui/map-sketch'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
-import { CASE_COLOURS, CASE_STANDING_WORDS, type CaseStanding } from './colors'
+import { CASE_STANDING_WORDS, type CaseStanding } from './colors'
+import { useCaseColours } from './useCaseColours'
 import type { CaseSummary, ReviewFile } from './reviewFile'
 import { caseStanding } from './standing'
 
@@ -49,6 +50,7 @@ export interface ReviewMapProps {
 
 /** The cases with a shape, each coloured by its standing; a click chooses the case. */
 export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey }: ReviewMapProps) {
+  const CASE_COLOURS = useCaseColours()
   const data = useMemo<FeatureCollection>(() => {
     const byId = new globalThis.Map(summaries.map((s) => [s.id, s]))
     return {

@@ -24,7 +24,7 @@ import { PackagesPanel } from './PackagesPanel'
 import { ReviewPanel } from './ReviewPanel'
 import { ScenariosPanel } from './ScenariosPanel'
 import { instrumentRows, libraryTotals } from './packageIndex'
-import { LEGAL_THEME_CLASS, usePlexFonts } from '@/components/legal/legalTheme'
+import '@/components/legal/legal-page.css'
 
 const CoverageMap = lazy(() => import('./CoverageMap'))
 
@@ -60,7 +60,6 @@ const emptyReview = (): ReviewCase => ({
  */
 export default function LegalWorkbench() {
   useDocumentTitle('Legal rules workbench · PGMaps')
-  usePlexFonts()
   const [params, setParams] = useSearchParams()
   const [review, setReview] = useState(emptyReview)
   const { selected, sets, date } = review
@@ -261,7 +260,7 @@ export default function LegalWorkbench() {
     packages: totals.instruments + totals.installed,
   }
   return (
-    <div className={`lw ${LEGAL_THEME_CLASS}`} data-testid="legal-workbench">
+    <div className="lw" data-testid="legal-workbench">
       <div className="lw-wrap">
         <header className="lw-header">
           <div className="lw-eyebrow">PGMaps · /dev/legal-rules · rule library of {profile.assessmentDate}</div>

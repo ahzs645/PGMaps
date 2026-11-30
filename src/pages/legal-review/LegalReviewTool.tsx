@@ -16,7 +16,7 @@ import { useWorkspaceLayout } from '@/components/interfaces/useWorkspaceLayout'
 import { workspaceFrameProps } from '@/components/interfaces/workspaceFrame'
 import { layoutIcons, type CommandState } from '@/components/interfaces/workspaceKit'
 import { useLibrary } from '@/components/legal/CaseReview'
-import { LEGAL_THEME_CLASS, usePlexFonts } from '@/components/legal/legalTheme'
+import '@/components/legal/legal-page.css'
 import { PackagesPanel } from '@/pages/legal-workbench/PackagesPanel'
 import { chooseRelease } from '@/lib/legal/review/caseEdits'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -102,7 +102,6 @@ export default function LegalReviewTool({
   storageBroken,
 }: LegalReviewToolProps) {
   const navigate = useNavigate()
-  usePlexFonts()
   // --- The review --------------------------------------------------------------------------------
   const [file, setFile] = useState(initialFile)
   const [notes, setNotes] = useState(initialNotes)
@@ -743,8 +742,7 @@ export default function LegalReviewTool({
         data-fullscreen={workspaceRoot.fullscreen || undefined}
         data-testid="legal-review-interface"
         className={cn(
-          'lp-workspace relative flex h-full min-h-0 flex-col gap-2 overflow-hidden bg-background pt-1.5',
-          LEGAL_THEME_CLASS,
+          'lp-workspace relative flex h-full min-h-0 flex-col gap-2 overflow-hidden pt-1.5',
           toolbar && !sideGuide && 'max-md:!pt-[calc(env(safe-area-inset-top)+var(--app-navbar-offset,4rem))]',
           '[&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-menu [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:bg-background',
         )}
