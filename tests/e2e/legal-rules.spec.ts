@@ -24,11 +24,13 @@ test('install an unrelated pack, preserve its version and replay the exact case'
   const water = record.releases.find((r: { pack: { id: string } }) => r.pack.id === 'example.water')
   expect(water.findings[0].condition.trace[0][0]).toMatchObject({ actual: 15, expected: 12, result: true })
   await page.reload()
+  await page.getByRole('tab', { name: 'Packs' }).click()
   await expect(page.getByRole('checkbox', { name: /Water monitoring/ })).toBeVisible()
   await page
     .getByLabel('Install JSON packs')
     .setInputFiles(file('changed.json', { ...example, title: 'Conflicting pack' }))
   await expect(page.getByRole('status').filter({ hasText: 'already exists with different contents' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Review' }).click()
   water.findings[0].status = 'tampered'
   await page.getByLabel('Open facts or assessment').setInputFiles(file('restore.json', record))
   await expect(page.getByText('Follow-up sample · Review required', { exact: true })).toBeVisible()
@@ -71,6 +73,7 @@ test('a conflicting release rolls back the entire installation batch', async ({ 
   ])
   await expect(page.getByRole('status').filter({ hasText: 'different contents' })).toBeVisible()
   await page.reload()
+  await page.getByRole('tab', { name: 'Packs' }).click()
   await expect(page.getByRole('checkbox', { name: /Water monitoring/ })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: /Other instrument/ })).toHaveCount(0)
 })

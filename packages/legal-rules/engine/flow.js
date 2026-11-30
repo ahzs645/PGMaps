@@ -1,6 +1,7 @@
 // The evaluator owns every decision. This adapter uses its trace to mark the route.
 import { hierarchy, linkVertical } from 'd3'
 import { operand } from '../src/contract'
+import { releaseWindow } from '../src/releaseWindow'
 export const statusText = {
   outside_source_window: 'Outside source window',
   outside_scope: 'Scope excludes this rule',
@@ -36,6 +37,7 @@ export function traceLines(pack, rule, field, finding, facts) {
   )
 }
 export function makeFlow(pack, rule, finding, facts, date) {
+  const { from, through } = releaseWindow(pack)
   const inWindow = finding.status !== 'outside_source_window'
   const scope = finding.scope?.result
   const condition = finding.condition?.result
@@ -43,16 +45,7 @@ export function makeFlow(pack, rule, finding, facts, date) {
   const node = (id, parent, row, col, title, via, active, detail, lines = []) => {
     nodes.push({ id, parent, row, col, title, via, active, detail, lines })
   }
-  node(
-    'date',
-    null,
-    0,
-    0,
-    'Assessment date',
-    '',
-    true,
-    date + ' · release covers ' + pack.coverage.from + ' through ' + pack.coverage.through,
-  )
+  node('date', null, 0, 0, 'Assessment date', '', true, date + ' · release covers ' + from + ' through ' + through)
   node(
     'scope',
     'date',

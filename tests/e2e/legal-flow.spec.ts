@@ -29,6 +29,37 @@ test('a JSON pack drives the shared findings graph and its Mermaid evidence expo
   expect(text).toContain('review -.-> actions')
 })
 
+test('on a phone the flowchart lists the route taken, with the whole tree a tap away', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/dev/legal-rules')
+  const upload = (name: string, value: unknown) => ({
+    name,
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(value)),
+  })
+  await page.getByLabel('Install JSON packs').setInputFiles(upload('water.json', example))
+  await expect(page.getByRole('status').filter({ hasText: /^Installed / })).toBeVisible()
+  await page.getByLabel('Open facts or assessment').setInputFiles(upload('facts.json', facts))
+  const finding = page
+    .locator('details')
+    .filter({ has: page.locator('summary').filter({ hasText: 'Follow-up sample · Review required' }) })
+    .last()
+  await finding.locator('summary').first().click()
+  await finding.getByRole('button', { name: 'Show rule flowchart' }).click()
+  const route = finding.getByTestId('rule-flow-route')
+  await expect(route.getByRole('button')).toHaveText([
+    /^Assessment date/,
+    /^Applicability/,
+    /^Rule condition/,
+    /^Review required/,
+  ])
+  await expect(finding.locator('[data-node]')).toHaveCount(0)
+  await route.getByRole('button', { name: /^Rule condition/ }).click()
+  await expect(finding.getByText(/measured minus threshold \+3/)).toBeVisible()
+  await finding.getByRole('button', { name: 'Show the whole tree' }).click()
+  await expect(finding.locator('[data-node=when]')).toBeVisible()
+})
+
 test('the block planner asks only what a block needs and shows the same graph', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -52,6 +83,9 @@ test('the block planner asks only what a block needs and shows the same graph', 
   const finding = row.locator('xpath=ancestor::*[.//button[normalize-space()="Show rule flowchart"]][1]')
   await expect(finding).toContainText('more than 60 ha')
   await finding.getByRole('button', { name: 'Show rule flowchart' }).click()
+  // The review sidebar is narrower than the tree reads at, so it lists the route taken first.
+  await expect(finding.getByTestId('rule-flow-route').getByRole('button').last()).toHaveText(/^Review required/)
+  await finding.getByRole('button', { name: 'Show the whole tree' }).click()
   await expect(finding.locator('[data-node=review]')).toHaveAttribute('aria-label', /active/)
 })
 
