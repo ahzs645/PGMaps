@@ -3906,6 +3906,76 @@
           "quote": "as necessary to allow the person to conform to the Workers Compensation Act and the regulations under that Act"
         }
       ]
+    },
+    "bc.fppr-roads": {
+      "intake-upslope#no-sediment-increase": [
+        {
+          "source": "bc.fppr",
+          "provision": "60",
+          "quote": "unless the timber harvesting or road construction will not increase sediment delivery to the intake."
+        }
+      ],
+      "intake-upslope": [
+        {
+          "source": "bc.fppr",
+          "provision": "60",
+          "quote": "An authorized person must not harvest timber or construct a road in a community watershed if the timber harvesting or road construction is within a 100 m radius upslope of a licensed waterworks where the water is diverted for human consumption"
+        }
+      ],
+      "rma-fill#no-option": [
+        {
+          "source": "bc.fppr",
+          "provision": "50",
+          "quote": "there is no other practicable option."
+        }
+      ],
+      "rma-fill": [
+        {
+          "source": "bc.fppr",
+          "provision": "50",
+          "quote": "A person who is authorized in respect of a road must not remove gravel or other fill from within a riparian management area in the process of constructing, maintaining or deactivating a road, unless"
+        }
+      ],
+      "road-in-rma#higher-sediment": [
+        {
+          "source": "bc.fppr",
+          "provision": "50",
+          "quote": "locating the road outside the riparian management area would create a higher risk of sediment delivery to the stream, wetland or lake to which the riparian management area applies;"
+        }
+      ],
+      "road-in-rma#no-option": [
+        {
+          "source": "bc.fppr",
+          "provision": "50",
+          "quote": "there is no other practicable option for locating the road;"
+        }
+      ],
+      "road-in-rma": [
+        {
+          "source": "bc.fppr",
+          "provision": "50",
+          "quote": "A person must not construct a road in a riparian management area, unless one of the following applies"
+        }
+      ],
+      "surface-drainage#compatible-by-freshet": [
+        {
+          "source": "bc.fppr",
+          "provision": "39",
+          "quote": "if it is not practicable for an authorized person to maintain natural surface drainage patterns during the construction of a road"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "39",
+          "quote": "the person must ensure that the altered surface drainage pattern is compatible with the original natural surface drainage pattern by the earlier of"
+        }
+      ],
+      "surface-drainage": [
+        {
+          "source": "bc.fppr",
+          "provision": "39",
+          "quote": "If an authorized person constructs a road, a temporary access structure or a permanent access structure on an area, the person must maintain natural surface drainage patterns on the area both during and after construction."
+        }
+      ]
     }
   },
   "releases": {

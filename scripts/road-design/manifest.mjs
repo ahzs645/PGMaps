@@ -34,6 +34,8 @@ export const SHARED = [
   'src/types/',
   'src/index.css',
   'src/vite-env.d.ts',
+  // The legal rules the designer's Legal review evaluates (docs/forestry-road-design/legal-review.md).
+  'packages/legal-rules/',
 ]
 
 /** Folders and files from `public/` the designer loads at run time, copied into its build as they are. */
@@ -60,6 +62,8 @@ export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit']
  * build, the scripts that regenerate its committed data, and its guides.
  */
 export const EXTRAS = [
+  // Read by `import.meta.glob` (the packs, stored law texts and orders), which the import walk does not follow.
+  'packages/legal-rules/',
   'crates/cable-layout/',
   'scripts/build-cable-wasm.mjs',
   'scripts/ensure-tourkit.mjs',

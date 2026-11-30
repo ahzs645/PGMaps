@@ -369,7 +369,7 @@ export interface CaseReviewProps {
   instruments: string[]
   review: ReviewCase
   onChange: (next: ReviewCase) => void
-  /** Facts the planner's model fills; they are shown, never asked. */
+  /** Facts this tool's calculations fill (`measures`); they are shown, never asked. */
   measurements: Measurement[]
   /** A line under a question, by fact id. */
   hints?: Partial<Record<string, ReactNode>>
@@ -676,7 +676,7 @@ export function CaseReview({
                           <p key={q.fact.id} className="text-xs">
                             <span className="font-medium">{q.fact.label}:</span> {formatValue(q.fact, value(q.fact))}
                             <span className="block text-muted-foreground">
-                              Measured by the planner · {facts.facts.find((f) => f.id === q.fact.id)?.evidence}
+                              Measured in {enteredIn} · {facts.facts.find((f) => f.id === q.fact.id)?.evidence}
                             </span>
                           </p>
                         ) : (

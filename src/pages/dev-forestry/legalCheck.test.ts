@@ -162,4 +162,47 @@ describe('the visual quality page’s legal check', () => {
     expect(parseViaReview({})?.legal).toBeUndefined()
     expect(parseViaReview({ legal: { date: 'soon', selected: [] } })?.legal).toBeUndefined()
   })
+
+  it('1.2.0 evaluates exactly as 1.1.0 wherever the figure is typed (every answer combination)', () => {
+    const v11 = defaults.find((p) => releaseKey(p) === 'bc.omineca.visual-quality@1.1.0')!
+    const v12 = defaults.find((p) => releaseKey(p) === 'bc.omineca.visual-quality@1.2.0')!
+    const without = (p: Pack, keys: string[]) =>
+      Object.fromEntries(Object.entries(p).filter(([key]) => !keys.includes(key)))
+    const rest12 = without(v12, ['spatialBindings', 'version', 'description'])
+    const rest11 = without(v11, ['version', 'description'])
+    expect(rest12).toEqual(rest11)
+    const choice = (id: string) => [null, ...(v11.facts.find((f) => f.id === id)!.choices ?? [])]
+    let combinations = 0
+    for (const vqo of choice('vqo'))
+      for (const order of choice('vqo-order'))
+        for (const scenic of [null, true, false])
+          for (const perspective of [null, 0, 1.5, 1.6, 7, 7.1, 18, 18.1, 30, 30.1, 60]) {
+            const facts = [
+              { id: 'vqo', value: vqo },
+              { id: 'vqo-order', value: order },
+              { id: 'scenic-no-vqo', value: scenic },
+              { id: 'perspective', value: perspective },
+            ]
+            const set = (p: Pack) => ({
+              format: 'pgmaps-legal-facts/v1' as const,
+              pack: p.id,
+              version: p.version,
+              source: 'test',
+              facts,
+            })
+            const old = assess(DATE, [v11], [set(v11)]).releases[0].findings.map((f) => f.status)
+            const typed = caseInputs(
+              [v12],
+              { selected: [releaseKey(v12)], date: DATE, sets: { [releaseKey(v12)]: set(v12) } },
+              [],
+              {
+                measures: [],
+              },
+            )
+            const now = assess(DATE, [v12], typed).releases[0].findings.map((f) => f.status)
+            expect(now).toEqual(old)
+            combinations++
+          }
+    expect(combinations).toBeGreaterThan(1000)
+  })
 })

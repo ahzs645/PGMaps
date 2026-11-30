@@ -1,0 +1,390 @@
+{
+  "format": "pgmaps-legal-pack/v1",
+  "id": "bc.fppr-roads",
+  "version": "1.0.0",
+  "title": "FPPR for a designed road",
+  "description": "One road at a time, under the Forest Planning and Practices Regulation's general protections that a road design can be checked against: keeping natural surface drainage patterns (§39), no road in a riparian management area unless the regulation's reasons apply, and no gravel or fill taken from one outside a road prism or crossing (§50(1), (3)), and no road within 100 m upslope of a licensed domestic intake in a community watershed unless it will not add sediment (§60(2)). The road designer hands over two figures it measures: the length of road inside its riparian screening areas away from crossings, and the cross-drain candidates left without a culvert. Both are screens; every other answer is the reviewer's. A road release: the road designer keeps one answer set per road, and the legal review tool asks the figures instead.",
+  "relatedPacks": [
+    {
+      "id": "bc.fppr-crossings",
+      "relationship": "Each stream crossing on the road is reviewed on its own against FPPR §§55–57, 72 and 73; §50(1)(c) leaves the road at a crossing to that review."
+    },
+    {
+      "id": "bc.water-crossings",
+      "relationship": "The Water Sustainability Act's authority for each change in and about a stream at a crossing, reviewed per crossing."
+    }
+  ],
+  "coverage": {
+    "from": "2026-01-01",
+    "through": "2026-11-27"
+  },
+  "facts": [
+    {
+      "id": "authorized-person",
+      "label": "Is the road built by an authorized person (FPPR §1(1)): an agreement holder under the Forest Act other than a woodlot licence holder, a person authorized in respect of the road (the district manager, timber sales manager or another person the minister authorizes for a forest service road, a road use permit holder ordered under §79(4), an agreement holder authorized under a road permit, cutting permit or agreement, or another person authorized under a special use permit or another Act), or a special use permit holder?",
+      "type": "boolean"
+    },
+    {
+      "id": "constructs-road",
+      "label": "Does the design construct a road: a new road, or a road built again on a new location?",
+      "type": "boolean"
+    },
+    {
+      "id": "rma-alongside",
+      "label": "Length of road inside the riparian management areas of streams, wetlands and lakes, away from stream crossings, as measured",
+      "type": "number",
+      "unit": "m",
+      "min": 0
+    },
+    {
+      "id": "rma-higher-sediment",
+      "label": "Would locating the road outside the riparian management area create a higher risk of sediment delivery to the stream, wetland or lake it applies to?",
+      "type": "boolean"
+    },
+    {
+      "id": "rma-no-option",
+      "label": "Is there no other practicable option for locating the road?",
+      "type": "boolean"
+    },
+    {
+      "id": "rma-fill",
+      "label": "Will gravel or other fill be removed from within a riparian management area in constructing, maintaining or deactivating the road?",
+      "type": "boolean"
+    },
+    {
+      "id": "fill-in-prism",
+      "label": "Is all of that gravel or fill within a road prism or at a stream crossing?",
+      "type": "boolean"
+    },
+    {
+      "id": "fill-no-option",
+      "label": "Is there no other practicable option for the gravel or fill?",
+      "type": "boolean"
+    },
+    {
+      "id": "unrelieved-cross-drains",
+      "label": "Cross-drain candidates the design leaves without a culvert, as measured",
+      "type": "number",
+      "unit": "sites",
+      "min": 0
+    },
+    {
+      "id": "drainage-altered",
+      "label": "Will the road change a natural surface drainage pattern on the area, during or after construction?",
+      "type": "boolean"
+    },
+    {
+      "id": "drainage-impracticable",
+      "label": "Is it not practicable to maintain the natural surface drainage patterns during construction?",
+      "type": "boolean"
+    },
+    {
+      "id": "drainage-compatible",
+      "label": "Will the altered pattern be compatible with the original natural surface drainage pattern by the earlier of the end of construction and the next freshet?",
+      "type": "boolean"
+    },
+    {
+      "id": "community-watershed",
+      "label": "Is the road in a community watershed?",
+      "type": "boolean"
+    },
+    {
+      "id": "intake-upslope-100m",
+      "label": "Is the road construction within a 100 m radius upslope of a licensed waterworks where the water is diverted for human consumption?",
+      "type": "boolean"
+    },
+    {
+      "id": "no-sediment-increase",
+      "label": "Will the road construction not increase sediment delivery to the intake?",
+      "type": "boolean"
+    }
+  ],
+  "parameters": [],
+  "spatialBindings": [
+    {
+      "fact": "rma-alongside",
+      "operation": "road-riparian-screen-v1",
+      "output": "alongside-m"
+    },
+    {
+      "fact": "unrelieved-cross-drains",
+      "operation": "road-cross-drains-v1",
+      "output": "unrelieved-sites"
+    }
+  ],
+  "sources": [
+    {
+      "id": "instrument",
+      "title": "BC Forest Planning and Practices Regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/14_2004",
+      "asOf": "2026-11-17"
+    }
+  ],
+  "rules": [
+    {
+      "id": "road-in-rma",
+      "title": "Road in a riparian management area",
+      "source": "instrument",
+      "provision": "50(1)",
+      "scope": [
+        [
+          {
+            "fact": "constructs-road",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "rma-alongside",
+            "op": "gt",
+            "value": 0
+          }
+        ]
+      ],
+      "exceptions": [
+        {
+          "id": "higher-sediment",
+          "label": "Locating the road outside the area would create a higher risk of sediment delivery to the stream, wetland or lake (§50(1)(a))",
+          "source": "instrument",
+          "provision": "50(1)(a)",
+          "kind": "by-law",
+          "when": [
+            [
+              {
+                "fact": "rma-higher-sediment",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "evidence": [
+            "The sediment risk of the road outside the area against the road inside it, with who assessed it"
+          ]
+        },
+        {
+          "id": "no-option",
+          "label": "There is no other practicable option for locating the road (§50(1)(b))",
+          "source": "instrument",
+          "provision": "50(1)(b)",
+          "kind": "by-law",
+          "when": [
+            [
+              {
+                "fact": "rma-no-option",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "evidence": [
+            "The locations considered and why each is not practicable"
+          ]
+        }
+      ],
+      "finding": "The road runs inside a riparian management area away from a stream crossing. FPPR s. 50(1) bars constructing a road there unless locating it outside would create a higher sediment risk or there is no other practicable option; a road that is part of a stream crossing is reviewed with the crossing. The length is measured on a screen of the area (100 m where a stream's class or width is unresolved), so classifying the stream may shorten it.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Move the road out of the area, or record which of s. 50(1)'s reasons applies and the evidence for it; classify any stream still on the 100 m screen."
+        }
+      ]
+    },
+    {
+      "id": "rma-fill",
+      "title": "Gravel or fill from a riparian management area",
+      "source": "instrument",
+      "provision": "50(3)",
+      "scope": [
+        [
+          {
+            "fact": "authorized-person",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "constructs-road",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "rma-fill",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "fill-in-prism",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      ],
+      "exceptions": [
+        {
+          "id": "no-option",
+          "label": "There is no other practicable option for the gravel or fill (§50(3)(c))",
+          "source": "instrument",
+          "provision": "50(3)(c)",
+          "kind": "by-law",
+          "when": [
+            [
+              {
+                "fact": "fill-no-option",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "evidence": [
+            "The other sources of gravel or fill considered and why each is not practicable"
+          ]
+        }
+      ],
+      "finding": "Gravel or other fill is to be removed from within a riparian management area outside a road prism and away from a stream crossing. FPPR s. 50(3) bars it unless there is no other practicable option.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Take the material from a pit or cut outside the area, or record why there is no other practicable option."
+        }
+      ]
+    },
+    {
+      "id": "surface-drainage",
+      "title": "Natural surface drainage patterns",
+      "source": "instrument",
+      "provision": "39(1)",
+      "scope": [
+        [
+          {
+            "fact": "authorized-person",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "constructs-road",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "unrelieved-cross-drains",
+            "op": "gt",
+            "value": 0
+          }
+        ],
+        [
+          {
+            "fact": "drainage-altered",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "exceptions": [
+        {
+          "id": "compatible-by-freshet",
+          "label": "Not practicable to keep the patterns during construction, and the altered pattern made compatible by the earlier of the end of construction and the next freshet (§39(2))",
+          "source": "instrument",
+          "provision": "39(2)",
+          "kind": "by-law",
+          "when": [
+            [
+              {
+                "fact": "drainage-impracticable",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact": "drainage-compatible",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "evidence": [
+            "Why the patterns cannot be kept during construction",
+            "The drainage works that make the pattern compatible, and when they are done"
+          ]
+        }
+      ],
+      "finding": "The road may change natural surface drainage patterns: the design leaves cross-drain candidates without a culvert, or a pattern is known to change. FPPR s. 39(1) requires the patterns to be maintained during and after construction. A modelled candidate is a place to look, not proof that a pattern changes.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Place cross-drains or other works so water leaves the road where it would have flowed, check the candidates in the field, or record how the altered pattern is made compatible under s. 39(2)."
+        }
+      ]
+    },
+    {
+      "id": "intake-upslope",
+      "title": "Road upslope of a licensed domestic intake in a community watershed",
+      "source": "instrument",
+      "provision": "60(2)",
+      "scope": [
+        [
+          {
+            "fact": "authorized-person",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "constructs-road",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "community-watershed",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "intake-upslope-100m",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "exceptions": [
+        {
+          "id": "no-sediment-increase",
+          "label": "The road construction will not increase sediment delivery to the intake (§60(2))",
+          "source": "instrument",
+          "provision": "60(2)",
+          "kind": "by-law",
+          "when": [
+            [
+              {
+                "fact": "no-sediment-increase",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "evidence": [
+            "An assessment of sediment delivery to the intake, with who made it"
+          ]
+        }
+      ],
+      "finding": "The road is to be built within a 100 m radius upslope of a licensed waterworks diverting water for human consumption in a community watershed. FPPR s. 60(2) bars it unless the construction will not increase sediment delivery to the intake.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Locate the intake from the water licence, move the road beyond 100 m upslope, or record the assessment that sediment delivery will not increase."
+        }
+      ]
+    }
+  ]
+}

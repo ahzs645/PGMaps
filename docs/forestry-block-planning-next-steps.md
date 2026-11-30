@@ -78,6 +78,12 @@ Built on 28 November 2026 and moved into the planner contract (**The law behind 
 - **Crown grazing 1.4.0**: `lease-clause` rests on Land Act s. 38; the review with the lessee, which no Act or regulation requires, is dropped; the 2004 grazing policy is read beside the two lease findings. `sourceKinds.test.ts` keeps its list of rules on policy for the kept releases (crown grazing 1.0.0–1.3.0, old growth 1.0.0–1.2.0) and now fails if a release in use is on it.
 - **Which order set an OGMA, and the provincial order's unit, from the read**: `ogma-order` is offered from the legal OGMA layer, matched by the unit code leading the OGMA's id and the layer's legalisation date, then by its enabling document (`OGMA_ORDERS`, `review/oldGrowthCandidates.ts`); `nsog-listed` and `nsog-emphasis` from the landscape units read, by provincial id against the transcribed Table 1 with its printed emphasis.
 
+## Done: the legal review shared across tools
+
+Built on 30 November 2026 and moved into [Legal review across tools](legal-review.md): the review case, its questions, wording, topics and release history are shared code (`src/lib/legal/review/`, `src/components/legal/`), reviewed by scope from the forestry profile, and fed what each tool measures through described calculations. Visual quality's step 5 checks the objective with the run's perspective figure (`bc.omineca.visual-quality` 1.2.0), the road designer's Review checks the road against FPPR ss. 39, 50 and 60(2) (`bc.fppr-roads` 1.0.0) and each mapped crossing against the crossing releases, and `/dev/forestry/legal-review` reviews cases on their own. The planner's review is unchanged.
+
+Left from the current-law check of 30 November 2026 (15 of 16 current releases confirmed): **old growth 1.3.0 is not confirmed past 28 November**, because the Ancient Forest OGMA order's PDF (`bc.pg.ancient-forest-ogma.2009`) prints none of its six transcribed quotes in its text layer. Read the six quotes against the page images, and decide whether the check should accept a scanned order confirmed by its checksum, before old growth's rules cover a review dated after 28 November.
+
 ## Next
 
 ### What the back-test of 27 November found

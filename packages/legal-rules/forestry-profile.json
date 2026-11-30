@@ -69,5 +69,8 @@
   "viewReleases": [
     "bc.omineca.visual-quality@1.2.0",
     "bc.omineca.visual-quality@1.1.20140422"
+  ],
+  "roadReleases": [
+    "bc.fppr-roads@1.0.0"
   ]
 }

@@ -734,6 +734,7 @@ warning someone must see stays an `InlineAlert`.
   says which are the same crossing. **Design standards** holds the job's limits, including the
   short-pitch grade allowance. See
   [Review checks, design standards and the crossing register](forestry-road-design/review-and-standards.md).
+  The FPPR's road and crossing rules for the active road are Review → *Legal review*: [Legal review of a designed road](forestry-road-design/legal-review.md).
   Model flags, sampling, rates and D-lines fold.
 
 ## Editing the road path

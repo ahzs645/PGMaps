@@ -29,6 +29,7 @@ import { CrossingRegisterList, ReadinessList } from '../ReadinessPanel'
 import { projectReadiness, type ReadinessRow } from '../readiness'
 import { HaulPanel } from '../HaulPanel'
 import { FieldReviewSection } from '../FieldReviewSection'
+import { RoadLegalSection } from '../legal/RoadLegalSection'
 import { CrossDrainGuideSection } from '../CrossDrainGuideSection'
 import { Icesat2Section } from '../canopy/Icesat2Section'
 import { icesat2Key, useIcesat2Run } from '../canopy/icesat2Store'
@@ -154,6 +155,7 @@ export function ReviewTab(
           </Button>
         )}
       </RoadSection>
+      <RoadLegalSection workspace={p.workspace} register={register} drainageStale={!!p.drainageStale} />
       <FieldReviewSection
         workspace={p.workspace}
         register={register}

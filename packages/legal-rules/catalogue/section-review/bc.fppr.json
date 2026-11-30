@@ -1968,16 +1968,17 @@
       "n": "39",
       "relevance": "roads",
       "bearsOn": "Requires natural surface drainage patterns to be maintained during and after construction of a road or access structure, or, where impracticable during construction, restored to a compatible pattern by the end of construction or the next freshet.",
-      "review": "none",
-      "gapPriority": "medium",
-      "gapNote": "The road designer computes drainage, but no block-planner rule asks whether roads and trails keep natural surface drainage.",
+      "review": "rule",
+      "gapPriority": "low",
+      "gapNote": "Asked per road (bc.fppr-roads 1.0.0): the road designer hands over its cross-drain candidates without a culvert (withheld on coarse terrain or a stale drainage run), and whether a pattern otherwise changes is the reviewer's answer; s. 39(2)'s impracticable-then-compatible route is the rule's exception. Not asked for a block's own roads and trails in the block planner, which draws no roads, and a modelled candidate is never proof that a pattern changes.",
       "encodable": "reviewer-question",
-      "proposedFacts": [
-        "Does the road and access structure layout for this cutblock maintain natural surface drainage patterns, with cross-drains where it crosses draws and seepage?"
-      ],
       "topics": [
         "drainage",
         "roads"
+      ],
+      "coveredBy": [
+        "bc.fppr-roads@1.0.0:surface-drainage",
+        "bc.fppr-roads@1.0.0:surface-drainage#compatible-by-freshet"
       ]
     },
     {
@@ -2232,17 +2233,20 @@
       "n": "50",
       "relevance": "roads",
       "bearsOn": "Bars road construction in a riparian management area unless the alternative carries a higher sediment risk, there is no other practicable option, or it is part of a stream crossing; limits maintenance to the clearing width and gravel removal to the road prism, crossings or no other option.",
-      "review": "none",
-      "gapPriority": "medium",
-      "gapNote": "The road designer's Review row covers this for a designed road; the block planner has no rule that flags a block road inside a riparian management area or asks which exception applies.",
+      "review": "rule",
+      "gapPriority": "low",
+      "gapNote": "Subsections (1) and (3) are asked per road (bc.fppr-roads 1.0.0): the road designer hands over the length of road inside its riparian screening areas away from crossings, on a screen that uses 100 m where a stream's class or width is unresolved; (1)(a) and (b) and (3)(c) are the rules' exceptions, and (1)(c)'s crossing is left to the crossing review. Subsection (2)'s maintenance beyond the clearing width is not asked, and the block planner still has no rule for a block road inside a riparian management area.",
       "encodable": "spatial",
-      "proposedFacts": [
-        "Does any road planned to or within this cutblock run inside a riparian management area other than at a stream crossing?",
-        "If so, is locating it outside the area a higher sediment risk, or is there no other practicable option?"
-      ],
       "topics": [
         "riparian",
         "roads"
+      ],
+      "coveredBy": [
+        "bc.fppr-roads@1.0.0:road-in-rma",
+        "bc.fppr-roads@1.0.0:road-in-rma#higher-sediment",
+        "bc.fppr-roads@1.0.0:road-in-rma#no-option",
+        "bc.fppr-roads@1.0.0:rma-fill",
+        "bc.fppr-roads@1.0.0:rma-fill#no-option"
       ]
     },
     {
@@ -2394,13 +2398,15 @@
       "n": "60",
       "relevance": "block",
       "bearsOn": "Requires a primary forest activity not to damage a licensed waterworks, and bars harvest or road construction in a community watershed within 100 m upslope of a licensed waterworks for human consumption unless it will not increase sediment delivery to the intake.",
-      "review": "screen",
+      "review": "rule",
       "coveredBy": [
+        "bc.fppr-roads@1.0.0:intake-upslope",
+        "bc.fppr-roads@1.0.0:intake-upslope#no-sediment-increase",
         "ground:community-watershed",
         "ground:water-licence"
       ],
-      "gapPriority": "medium",
-      "gapNote": "The 100 m upslope radius is a measurable spatial test against the water licence points, but only the screen reads them.",
+      "gapPriority": "low",
+      "gapNote": "Subsection (2) is asked per road (bc.fppr-roads 1.0.0), with its no-added-sediment condition as the rule's exception; whether the road is within 100 m upslope of an intake is the reviewer's answer, since the designer does not read water licences. The block's harvest within the radius and subsection (1)'s damage to a waterworks are not asked; only the ground screen reads the licence points.",
       "encodable": "spatial",
       "proposedFacts": [
         "Is any part of the cutblock or a road for it within 100 m upslope of a licensed waterworks intake that diverts water for human consumption in a community watershed?",

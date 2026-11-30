@@ -20,7 +20,7 @@ type Stage = { result: boolean | null; trace: { fact: string; result: boolean | 
 
 export interface Question {
   fact: Fact
-  /** `answered`: has a value; `open`: a rule waits on it; `measured`: filled by the planner's model. */
+  /** `answered`: has a value; `open`: a rule waits on it; `measured`: filled by the tool's own calculation. */
   state: 'answered' | 'open' | 'measured'
   /** The rules waiting on it (open) or reading it (answered). */
   rules: string[]

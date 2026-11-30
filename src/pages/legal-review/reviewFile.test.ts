@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { releaseKey } from '../../../packages/legal-rules/src/contract'
+import { assess } from '../../../packages/legal-rules/engine/evaluate'
+import { parseFacts, parsePack, releaseKey } from '../../../packages/legal-rules/src/contract'
 import { defaults } from '@/lib/legal/library'
 import { setFact } from '@/lib/legal/review/caseEdits'
 import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
@@ -135,5 +136,35 @@ describe('the legal review file', () => {
 
   it('names every scope a case can take', () => {
     expect(Object.keys(REVIEW_SCOPES).sort()).toEqual(['block', 'crossing', 'landscape', 'road', 'view'])
+  })
+
+  it('replays: every case in the record recalculates to the same findings from the record alone', () => {
+    let file = emptyReviewFile()
+    for (const scope of ['block', 'crossing', 'view', 'road', 'landscape'] as const)
+      file = addCase(file, scope, { library: defaults }).file
+    // Answer the first question of each release so the replay carries real answers.
+    file = {
+      ...file,
+      cases: file.cases.map((c) => {
+        let review = c.review
+        for (const pack of casePacks(c, defaults)) {
+          const fact = pack.facts.find((f) => f.type === 'boolean')
+          if (fact) review = setFact(review, pack, fact.id, true)
+        }
+        return { ...c, review }
+      }),
+    }
+    const record = JSON.parse(JSON.stringify(reviewRecord(file, defaults, '2026-11-30T00:00:00Z')))
+    for (const c of record.cases) {
+      expect(c.error).toBeUndefined()
+      const packs = c.assessment.releases.map((r: { pack: unknown }) => parsePack(r.pack))
+      const facts = packs.map((p: ReturnType<typeof parsePack>, i: number) =>
+        parseFacts(c.assessment.releases[i].facts, p),
+      )
+      const again = JSON.parse(JSON.stringify(assess(c.assessment.assessmentDate, packs, facts)))
+      expect(again.releases.map((r: { findings: unknown }) => r.findings)).toEqual(
+        c.assessment.releases.map((r: { findings: unknown }) => r.findings),
+      )
+    }
   })
 })
