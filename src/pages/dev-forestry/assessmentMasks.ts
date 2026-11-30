@@ -1,5 +1,5 @@
 import type { AssessmentMask } from './types'
-import { pointInPolygon, polygonAreaMeters, polygonBounds } from './visibility'
+import { pointInPolygon, polygonAreaMeters, polygonBounds, preparePolygons } from './visibility'
 
 /**
  * What each mask kind is called wherever it is shown. The stored kind values
@@ -23,7 +23,11 @@ export function masksForLandform(masks: AssessmentMask[] | undefined, landformId
 }
 
 export function maskAt(masks: AssessmentMask[], lng: number, lat: number) {
-  const present = masks.filter((m) => pointInPolygon(m.geometry, lng, lat))
+  return maskFlags(masks.filter((m) => pointInPolygon(m.geometry, lng, lat)))
+}
+
+/** What the masks holding a point do to it. */
+function maskFlags(present: AssessmentMask[]) {
   return {
     excludeGreen: present.some((m) => m.kind === 'natural'),
     excludeAlteration: present.some((m) => m.kind === 'private' || m.kind === 'permanent'),
@@ -88,11 +92,18 @@ export function withDrawnMask(
 
 /** Precomputed bounds keep mask checks cheap inside a sightline's canopy loop. */
 export function assessmentMaskSampler(masks: AssessmentMask[]) {
-  const indexed = masks.map((m) => ({ mask: m, bounds: polygonBounds(m.geometry) }))
-  return (lng: number, lat: number) =>
-    maskAt(
-      indexed.filter(({ bounds: b }) => lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3]).map((m) => m.mask),
-      lng,
-      lat,
-    )
+  // Each mask prepared once (`preparePolygons` answers as `pointInPolygon` does): a run asks at every step of
+  // every sightline through timber.
+  const indexed = masks.map((m) => ({
+    mask: m,
+    bounds: polygonBounds(m.geometry),
+    inside: preparePolygons([m.geometry]),
+  }))
+  return (lng: number, lat: number) => {
+    let present: AssessmentMask[] | null = null
+    for (const { mask, bounds: b, inside } of indexed)
+      if (lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3] && inside.contains(lng, lat))
+        (present ??= []).push(mask)
+    return maskFlags(present ?? [])
+  }
 }
