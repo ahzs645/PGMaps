@@ -29,19 +29,23 @@ describe('render estimates', () => {
     const cold = estimateRender('worldgen', work, [], true)
     const warm = estimateRender('worldgen', work, [], false)
     expect(cold.basis).toBe('library')
-    // The timed runs took 15-25 s a viewpoint, most of it the scene and the stand.
-    expect(cold.totalMs).toBeGreaterThan(15_000)
-    expect(cold.totalMs).toBeLessThan(45_000)
+    // The library's 3-frame cases took a median 101 s (worldgen) and 70 s (Nanite Forest) of the engine's own time.
+    expect(cold.totalMs).toBeGreaterThan(70_000)
+    expect(cold.totalMs).toBeLessThan(110_000)
     expect(cold.phases.scene).toBeGreaterThan(cold.phases.render / 2)
     expect(cold.totalMs - warm.totalMs).toBe(cold.phases.start)
-    // The profiled request itself (one 2400 x 2769 frame, 24 samples) reads close to what was timed after the
-    // engines' speed-ups: 15-25 s through PGMaps.
-    const profiled: RenderWork = { frames: 1, width: 2400, height: 2769, samples: 24 }
-    for (const engine of ['worldgen', 'nanite'] as const) {
-      const total = estimateRender(engine, profiled, [], true).totalMs
-      expect(total).toBeGreaterThan(13_000)
-      expect(total).toBeLessThan(26_000)
-    }
+    // Each engine's prior is its library fit: a + b x frames, within a second (the samples' own cost).
+    const fits = { worldgen: [52_800, 11_900], nanite: [51_100, 5_100] } as const
+    for (const engine of ['worldgen', 'nanite'] as const)
+      for (const frames of [2, 3, 4]) {
+        const total = estimateRender(
+          engine,
+          { frames, width: 2400 / frames, height: 589, samples: 8 },
+          [],
+          true,
+        ).totalMs
+        expect(Math.abs(total - (fits[engine][0] + fits[engine][1] * frames))).toBeLessThan(1_000)
+      }
   })
 
   it('scale the render phase with samples and pixels', () => {

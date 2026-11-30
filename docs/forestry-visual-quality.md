@@ -6130,7 +6130,12 @@ The class, zone and depth rasters were byte-identical before and after;
 Nanite Forest's screened pass already moved by 9-39 of 6.6 M pixels between two
 runs of the same request, before any change. Through PGMaps on a busy machine
 one view then read 15-18 s for worldgen and 16-24 s for Nanite Forest (it was
-27-28 s), which is what `PRIOR_RATES` now holds.
+27-28 s). `PRIOR_RATES` held that until 30 November 2026; it now holds the
+40-case engine library run (final captures with the real-density stand of about
+1.4 M stems, 8 samples, two cases at a time): worldgen 52.8 s + 11.9 s a frame,
+Nanite Forest 51.1 s + 5.1 s a frame (medians 81 s and 63 s a case), which the
+old figures read as 15-22 s. A browser's own renders replace them after its
+first.
 
 **How a package crosses to the engine** (`scenePosting.ts`): posted as it is, a
 capture's package cost about a second of copying, number by number, on this
