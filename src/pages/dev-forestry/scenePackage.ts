@@ -216,6 +216,12 @@ export type ScenePackage = {
   fires?: Array<{ fireNumber: string | null; year: number; yearsSinceFire: number; sizeHectares: number | null }>
   /** How far out the trees go, metres; the terrain reaches further. */
   treeRadiusMeters: number
+  /**
+   * A capture's package only: the bearings its frames span, [from, to] in degrees clockwise from north from the eye
+   * (`to` may pass 360), so an engine that lists `capture-bearings-v1` builds its far forest there alone (with its own
+   * margin). Sent only to such an engine (`sceneForEngine`); never on the road view's live package, which turns.
+   */
+  captureBearings?: [number, number]
   /** Live previews use an overlapping window of tree tiles in this package's fixed coordinate frame. */
   liveTreeTiles?: { generation: number; size: number }
   notes: string[]

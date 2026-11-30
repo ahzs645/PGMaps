@@ -6,6 +6,7 @@ import {
   SCENE_TREE_FIELDS,
   finalStandForEngine,
   sceneForEngine,
+  ACCEPTS_CAPTURE_BEARINGS,
   treeComponents,
 } from './sceneComponents'
 import { buildScenePackage, parseScenePackage, type ScenePackageInput } from './scenePackage'
@@ -176,6 +177,14 @@ describe('old-engine compatibility', () => {
     expect(parseScenePackage(old).trees.count).toBe(scene.trees.count)
     expect(JSON.stringify(scene)).toBe(before)
     expect(parseScenePackage(scene).trees.fields).toEqual(SCENE_TREE_FIELDS)
+  })
+
+  it("sends a capture's frame bearings only to an engine that takes capture-bearings-v1", () => {
+    const scene = { ...buildScenePackage(input(f)), captureBearings: [340.2, 379.8] as [number, number] }
+    expect(sceneForEngine(scene, [...capabilities, ACCEPTS_CAPTURE_BEARINGS]).captureBearings).toEqual([340.2, 379.8])
+    expect(sceneForEngine(scene, capabilities).captureBearings).toBeUndefined()
+    expect(sceneForEngine(scene, undefined).captureBearings).toBeUndefined()
+    expect(scene.captureBearings).toEqual([340.2, 379.8])
   })
 
   it('accepts structural final requests and retains a transferable Float32 buffer for an old engine', () => {

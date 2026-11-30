@@ -5191,6 +5191,8 @@ function DevForestryVisuals({
           }
         : {}),
     })
+    // Where the frames look: an engine that takes it builds its far forest there alone (`captureBearings`).
+    scenePackage.captureBearings = finalStandBearings(plan.frames, 0)
     // The report's still: the frame's forest regrown at real density with the road view's own near-band rules
     // (`finalStand.ts`), out past the landform within the frames' bearings. An engine that ignores `quality` draws
     // the active capture and reports no `final`.
