@@ -50,6 +50,19 @@ Every finding is advisory: a raised rule asks for review, never that something i
 
 It keeps the review in this browser (`pgmaps-legal-review`, a `work` store) and saves `pgmaps-legal-review/v1` files; Save & export also writes a reproducible record of every case (`pgmaps-legal-review-record/v1`, each case's `pgmaps-legal-assessment/v1`) and one case as an assessment the workbench reopens. Not built: offline use (`useOfflineTool`), the planner's _On this ground_ and _Records to get_ for a case, and opening another tool's project as cases.
 
+## Example scenarios
+
+`src/lib/legal/scenarios/scenarios.ts` (DOM- and network-free) is the one list of example cases, read by the rules workbench (_Scenarios_, and _Load in the workbench_ on each card) and the legal review tool (_Examples_ in the header, _Example scenarios_ in Cases, _Open every scenario as a new review_). A link carries one across: `/dev/forestry/legal-review?scenario=<id>` adds it as a case and opens its review; `/dev/legal-rules?scenario=<id>` loads it in the workbench.
+
+- **Kinds.** _Back-test cases_ are the public cases of the dated back-test ([point-in-time back-test](research/point-in-time-backtest-2026-11-28.md), **Public cases**: Dry Creek, Lhtako Dene) and its replay shape with invented answers; never a case of the 22 harvested blocks, whose records stay outside the repository. _Date checks_ replay public RESULTS start dates with no answers. _Worked examples_ are invented, one instrument each, with illustrative squares near Prince George; only they carry a shape.
+- **Answers by instrument, never by release.** `scenarioReview(s, library, date)` gives each instrument of the scope the release holding the date (`releasesOn`, as a new case does) and keeps only the answers that release asks with values it accepts; the rest are returned as `dropped` and said. Every answer's evidence names the scenario, and a claim is kept only where the release lists its exception. A scenario's case is the reviewer's to change like any other; `LegalCase.scenario` only links it back to the scenario for its panel.
+- **Dates.** A scenario lists the dates worth reading it on (a permit's issue, a harvest's start). Replaying rebuilds the case from the scenario while it still holds only the scenario's answers, and otherwise carries the answers as any date change does (`replayOn`, `changeReviewDate`).
+- **What to look for.** Each scenario's `expect` lines (rule, date, status, exception standing) are shown beside its case and held to the shared evaluator by `scenarios.test.ts` and `reviewFile.test.ts`; `tests/e2e/legal-scenarios.spec.ts` drives both pages. Add a scenario only with its expectations, and change one only when the evaluator's reading of it changes on purpose.
+
+## The rules workbench
+
+`/dev/legal-rules` (`src/pages/legal-workbench/`) has its own look, scoped under `.lw` in `workbench.css` (IBM Plex, and one status palette: rule green, screen blue, gap amber, other grey). Its tabs: _Overview_ (short answers computed from the library, the profile and the coverage review; every package's release windows on one axis), _Scenarios_, _Review_ (one case against any releases, with the scenario's dates and what to look for), _Packages_ (each instrument's releases, windows, rules, exceptions and questions, with the release ticked for the case; a release the profile no longer lists is _superseded_) and _Law coverage_ (source by source, then the section map). Its counts are read from the packs every time (`packageIndex.ts`, DOM-free), never stored. `?tab=` names the tab shown.
+
 ## What is left
 
 Built on 30 November 2026. Take these in order; when one is built, move its rule into the sections above and delete it here.

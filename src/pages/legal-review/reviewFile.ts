@@ -14,6 +14,7 @@ import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contrac
 import { caseInputs, type Measurement } from '@/lib/legal/review/measurements'
 import { findingCounts } from '@/lib/legal/review/questions'
 import { parseReviewCase, type ReviewCase } from '@/lib/legal/review/reviewCase'
+import { scenarioById, scenarioReview, SCENARIOS, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import {
   DEFAULT_ASSESSMENT_DATE,
   newReviewCase,
@@ -36,6 +37,8 @@ export interface LegalCase {
   /** WGS84, for the map only: no rule reads it. */
   shape?: Geometry
   note?: string
+  /** The example scenario the case was loaded from (`@/lib/legal/scenarios`), when it was. */
+  scenario?: string
 }
 
 export interface ReviewFile {
@@ -84,6 +87,42 @@ export const updateCase = (file: ReviewFile, id: string, change: Partial<Omit<Le
   ...file,
   cases: file.cases.map((c) => (c.id === id ? { ...c, ...change } : c)),
 })
+
+/**
+ * A case from an example scenario on `date` (its own date by default): the scenario's scope, its
+ * answers for the releases that date picks, its illustrative shape, and a note saying where its
+ * answers come from.
+ */
+export function addScenarioCase(
+  file: ReviewFile,
+  scenario: LegalScenario,
+  library: readonly Pack[],
+  date = scenario.date,
+): { file: ReviewFile; id: string; dropped: string[] } {
+  if (file.cases.length >= MAX_CASES) throw Error(`A review holds at most ${MAX_CASES} cases.`)
+  const id = nextCaseId(file)
+  const { review, dropped } = scenarioReview(scenario, library, date)
+  const made: LegalCase = {
+    id,
+    name: scenario.title.slice(0, 200),
+    scope: scenario.scope,
+    review,
+    ...(scenario.shape ? { shape: scenario.shape } : {}),
+    note: `Example scenario. ${scenario.provenance}`.slice(0, 4000),
+    scenario: scenario.id,
+  }
+  return { file: { ...file, cases: [...file.cases, made] }, id, dropped }
+}
+
+/** Every example scenario as one review, each on its own date. */
+export function scenarioReviewFile(library: readonly Pack[]): ReviewFile {
+  let file: ReviewFile = { format: REVIEW_FILE_FORMAT, title: 'Example scenarios', cases: [] }
+  for (const s of SCENARIOS) file = addScenarioCase(file, s, library).file
+  return file
+}
+
+/** The scenario a case came from, when the case still names one this build has. */
+export const caseScenario = (c: LegalCase | undefined) => (c?.scenario ? scenarioById(c.scenario) : undefined)
 
 export const removeCase = (file: ReviewFile, id: string): ReviewFile => ({
   ...file,
@@ -180,6 +219,7 @@ export function parseReviewFile(raw: unknown): { file: ReviewFile; notes: string
       review,
       ...(shape ? { shape } : {}),
       ...(typeof c.note === 'string' && c.note ? { note: c.note.slice(0, 4000) } : {}),
+      ...(typeof c.scenario === 'string' && scenarioById(c.scenario) ? { scenario: c.scenario } : {}),
     })
   })
   if (value.cases.length > MAX_CASES) notes.push(`Only the first ${MAX_CASES} cases were read.`)
@@ -265,6 +305,7 @@ export function reviewRecord(file: ReviewFile, library: readonly Pack[], made: s
         scope: c.scope,
         ...(c.shape ? { shape: c.shape } : {}),
         ...(c.note ? { note: c.note } : {}),
+        ...(c.scenario ? { scenario: c.scenario } : {}),
         ...('error' in result ? { error: result.error } : { assessment: result.assessment }),
       }
     }),

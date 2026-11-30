@@ -4,6 +4,7 @@ import {
   Eye,
   FilePlus2,
   FileStack,
+  FlaskConical,
   FolderOpen,
   LayoutPanelTop,
   LayoutTemplate,
@@ -61,6 +62,12 @@ export const reviewCommands = {
     label: 'Save & export',
     icon: Download,
     description: 'Save the review file, the reproducible record of every case, or one case for the rules workbench.',
+  },
+  scenarios: {
+    label: 'Example scenarios',
+    icon: FlaskConical,
+    description:
+      'Add an example case: public back-test cases on their own dates, a date check, or a worked block, crossing, view or road. The legal rules workbench loads the same scenarios.',
   },
   cases: editor('Cases', FileStack, 'cases', 'Add, import, name and choose the cases reviewed.'),
   review: editor('Review', Scale, 'review', 'Questions and findings for the selected case.'),

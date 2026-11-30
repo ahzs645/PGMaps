@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
@@ -42,12 +42,16 @@ import {
   type ReviewWidget,
 } from './interface/layouts'
 import { ReviewMap } from './ReviewMap'
+import { replayOn, scenarioById, scenarioReview, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import {
   addCase,
+  addScenarioCase,
+  caseScenario,
   emptyReviewFile,
   importCases,
   parseReviewFile,
   removeCase,
+  scenarioReviewFile,
   summarize,
   updateCase,
   type ReviewFile,
@@ -144,6 +148,60 @@ export default function LegalReviewTool({
     },
     [file, library],
   )
+
+  // --- Example scenarios ------------------------------------------------------------------------
+  const [scenariosOpen, setScenariosOpen] = useState(!initialFile.cases.length)
+  const scenariosEl = useRef<HTMLDivElement | null>(null)
+  const addScenario = useCallback(
+    (s: LegalScenario, date?: string) => {
+      try {
+        const made = addScenarioCase(file, s, library, date)
+        setFile(made.file)
+        setSelected(made.id)
+        setFitKey((k) => k + 1)
+        setNotice({
+          text:
+            `Added the example scenario “${s.title}” on ${date ?? s.date}.` +
+            (made.dropped.length ? ` Not asked on that date: ${made.dropped.join(', ')}.` : ''),
+        })
+        return made.id
+      } catch (e) {
+        setNotice({ text: failure(e), error: true })
+        return null
+      }
+    },
+    [file, library],
+  )
+  /** A case moved to another of its scenario's dates: rebuilt from the scenario while it holds only its answers. */
+  const replay = (id: string, date: string) => {
+    const c = file.cases.find((x) => x.id === id)
+    const s = caseScenario(c)
+    if (!c || !s) return
+    const untouched =
+      JSON.stringify(scenarioReview(s, library, c.review.date).review.sets) === JSON.stringify(c.review.sets)
+    setFile((f) => updateCase(f, id, { review: replayOn(s, c.review, date, library, untouched) }))
+    setNotice({ text: `Reviewing “${c.name}” on ${date}.` })
+  }
+  // A link from the legal rules workbench names a scenario: add it as a case and open its review.
+  const [params, setParams] = useSearchParams()
+  const [pendingStep, setPendingStep] = useState<ReviewEditor | null>(null)
+  const linked = useRef(false)
+  useEffect(() => {
+    if (linked.current) return
+    linked.current = true
+    const s = scenarioById(params.get('scenario') ?? '')
+    if (!s) return
+    const next = new URLSearchParams(params)
+    next.delete('scenario')
+    setParams(next, { replace: true })
+    const existing = file.cases.find((c) => c.scenario === s.id && c.review.date === s.date)
+    const id = existing?.id ?? addScenario(s)
+    if (!id) return
+    setSelected(id)
+    setPendingStep('review')
+    // Read the address once, as the tool opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // --- Drawing a block ---------------------------------------------------------------------------
   const sketch = useMapSketch()
@@ -247,6 +305,14 @@ export default function LegalReviewTool({
     if (!value.startsWith('saved:')) restorePreset(next.base)
   }
 
+  useEffect(() => {
+    if (!pendingStep) return
+    setCollapsed(false)
+    selectWorkflow(pendingStep)
+    setPendingStep(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingStep])
+
   function runCommand(id: ReviewCommand) {
     const added = SCOPE_COMMAND[id]
     if (added) {
@@ -261,6 +327,12 @@ export default function LegalReviewTool({
         return
       case 'open':
         return openInput.current?.click()
+      case 'scenarios':
+        setCollapsed(false)
+        selectWorkflow('cases')
+        setScenariosOpen(true)
+        window.requestAnimationFrame(() => scenariosEl.current?.scrollIntoView({ block: 'start' }))
+        return
       case 'export':
         return setExportOpen(true)
       case 'cases':
@@ -291,6 +363,7 @@ export default function LegalReviewTool({
   const commandStates: Partial<Record<ReviewCommand, CommandState>> = {
     controls: { pressed: !collapsed },
     cases: { pressed: step === 'cases' },
+    scenarios: { pressed: step === 'cases' && scenariosOpen },
     review: { pressed: step === 'review' },
     releases: { pressed: step === 'releases' },
     addBlock: scopeState('block'),
@@ -380,6 +453,7 @@ export default function LegalReviewTool({
       icon: collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />,
     },
     open: { captionFrom: 'lg', shortLabel: 'Open' },
+    scenarios: { captionFrom: 'xl', shortLabel: 'Examples' },
     export: { captionFrom: 'lg', emphasis: 'primary' },
     fullscreen: {
       ariaLabel: `${workspaceRoot.fullscreen ? 'Exit full screen' : 'Full screen'} legal review workspace`,
@@ -544,6 +618,19 @@ export default function LegalReviewTool({
               }}
               onTitle={(title) => setFile((f) => ({ ...f, title: title.slice(0, 200) || undefined }))}
               unavailable={UNAVAILABLE}
+              scenariosOpen={scenariosOpen}
+              onScenariosOpen={setScenariosOpen}
+              onAddScenario={(sc, date) => {
+                if (addScenario(sc, date)) selectWorkflow('review')
+              }}
+              onLoadAllScenarios={() => {
+                if (!confirmReplace()) return
+                replaceFile(scenarioReviewFile(library))
+                setNotice({ text: 'Opened every example scenario as a new review.' })
+              }}
+              scenariosRef={(el) => {
+                scenariosEl.current = el
+              }}
             />
           )}
           {s.id === 'review' && (
@@ -551,6 +638,8 @@ export default function LegalReviewTool({
               legalCase={current}
               library={library}
               onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
+              scenario={caseScenario(current)}
+              onReplay={replay}
             />
           )}
           {s.id === 'releases' && <ReleasesStep legalCase={current} library={library} />}

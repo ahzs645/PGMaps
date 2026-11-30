@@ -1,44 +1,42 @@
-import RuleFlow from '@/components/legal/RuleFlow'
-import { statusLabels } from '../../../packages/legal-rules/engine/explain'
-import { spatialFacts, type Measurement } from '../../../packages/legal-rules/engine/spatialFacts'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { Button } from '@/components/ui/button'
-import { TabBar } from '@/components/ui/tab-bar'
-import { FormField, SelectField, FORM_INPUT_CLASS } from '@/components/ui/form-field'
+import { useSearchParams } from 'react-router-dom'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { downloadText } from '@/lib/download'
 import { assess, READABLE_ENGINE_VERSIONS } from '../../../packages/legal-rules/engine/evaluate'
 import {
-  authoringSchema,
   accepts,
   parseFacts,
   parsePack,
   releaseKey,
   type Pack,
-  type Fact,
   type FactSet,
   type Scalar,
 } from '../../../packages/legal-rules/src/contract'
-import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import profile from '../../../packages/legal-rules/forestry-profile.json'
-import example from '../../../packages/legal-rules/examples/water-monitoring.json'
 import { defaults, loadLibrary, installPacks } from '@/lib/legal/library'
 import { currentReleases } from '@/lib/legal/review/releaseHistory'
+import type { ReviewCase } from '@/lib/legal/review/reviewCase'
+import { replayOn, scenarioById, scenarioReview, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
+import { SCENARIOS } from '@/lib/legal/scenarios/scenarios'
+import { OverviewPanel } from './OverviewPanel'
+import { PackagesPanel } from './PackagesPanel'
+import { ReviewPanel } from './ReviewPanel'
+import { ScenariosPanel } from './ScenariosPanel'
+import { instrumentRows, libraryTotals } from './packageIndex'
+import { usePlexFonts } from './parts'
+import './workbench.css'
 
 const CoverageMap = lazy(() => import('./CoverageMap'))
 
-type WorkbenchTab = 'review' | 'packs' | 'coverage'
-const WORKBENCH_TABS: { value: WorkbenchTab; label: string }[] = [
-  { value: 'review', label: 'Review' },
-  { value: 'packs', label: 'Packs' },
-  { value: 'coverage', label: 'Law coverage' },
-]
-
-/** One case: the releases chosen, the legal assessment date and the facts entered per release. */
-export interface ReviewCase {
-  selected: string[]
-  date: string
-  sets: Record<string, FactSet>
+type WorkbenchTab = 'overview' | 'scenarios' | 'review' | 'packages' | 'coverage'
+const TAB_IDS: WorkbenchTab[] = ['overview', 'scenarios', 'review', 'packages', 'coverage']
+const TAB_LABEL: Record<WorkbenchTab, string> = {
+  overview: 'Overview',
+  scenarios: 'Scenarios',
+  review: 'Review',
+  packages: 'Packages',
+  coverage: 'Law coverage',
 }
 
 const save = (data: unknown, file: string) => downloadText(JSON.stringify(data, null, 2), file, 'application/json')
@@ -50,87 +48,78 @@ const blank = (p: Pack): FactSet => ({
   facts: [],
 })
 const failure = (e: unknown) => (e instanceof Error ? e.message : 'Unable to process the file.')
-function FactField({ fact, value, onChange }: { fact: Fact; value?: Scalar; onChange: (value?: Scalar) => void }) {
-  const label = fact.label + (fact.unit ? ' (' + fact.unit + ')' : '')
-  if (fact.type === 'boolean' || fact.type === 'choice') {
-    const options = fact.type === 'boolean' ? ['true', 'false'] : fact.choices!
-    return (
-      <SelectField
-        label={label}
-        value={value === undefined ? '' : String(value)}
-        onChange={(e) =>
-          onChange(
-            e.target.value === '' ? undefined : fact.type === 'boolean' ? e.target.value === 'true' : e.target.value,
-          )
-        }
-      >
-        <option value="">Unknown</option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {fact.type === 'boolean' ? (o === 'true' ? 'Yes' : 'No') : o}
-          </option>
-        ))}
-      </SelectField>
-    )
-  }
-  return (
-    <FormField label={label}>
-      <input
-        className={FORM_INPUT_CLASS}
-        type={fact.type === 'number' ? 'number' : 'text'}
-        value={String(value ?? '')}
-        step="any"
-        min={fact.min}
-        max={fact.max}
-        onChange={(e) =>
-          onChange(e.target.value === '' ? undefined : fact.type === 'number' ? e.target.valueAsNumber : e.target.value)
-        }
-      />
-    </FormField>
-  )
-}
-export const emptyReview = (regional = true): ReviewCase => ({
-  selected: currentReleases(regional ? profile.releases : profile.blockReleases),
+/** The landscape releases a workbench case starts with, each instrument's current one. */
+const emptyReview = (): ReviewCase => ({
+  selected: currentReleases(profile.releases),
   sets: {},
   date: profile.assessmentDate,
 })
-export interface PlanReview {
-  review: ReviewCase
-  measurements: Measurement[]
-  subject: string
-  evidence: () => unknown
-  onChange: (next: ReviewCase, packs: Pack[]) => void
-}
-export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
-  const [local, setLocal] = useState(emptyReview)
-  const { selected, sets, date } = plan?.review ?? local
+
+/**
+ * The legal rules workbench: what the rule library holds and reaches, example scenarios shared
+ * with the legal review tool, one case reviewed against any releases, and the law coverage map.
+ */
+export default function LegalWorkbench() {
+  useDocumentTitle('Legal rules workbench · PGMaps')
+  usePlexFonts()
+  const [params, setParams] = useSearchParams()
+  const [review, setReview] = useState(emptyReview)
+  const { selected, sets, date } = review
   const [library, setLibrary] = useState(defaults)
-  const [info, setInfo] = useState(''),
-    [busy, setBusy] = useState(true)
-  const [tab, setTab] = useState<WorkbenchTab>('review')
-  // The coverage map loads the stored law; it mounts the first time its tab opens and stays mounted.
-  const [coverageSeen, setCoverageSeen] = useState(false)
-  const showTab = (next: WorkbenchTab) => {
+  const [info, setInfo] = useState('')
+  const [busy, setBusy] = useState(true)
+  const initialTab = params.get('tab') as WorkbenchTab | null
+  const [tab, setTab] = useState<WorkbenchTab>(
+    initialTab && TAB_IDS.includes(initialTab) ? initialTab : params.get('scenario') ? 'review' : 'overview',
+  )
+  /** The scenario loaded, and whether the case still holds only its answers. */
+  const [scenario, setScenario] = useState<{ id: string; untouched: boolean } | null>(null)
+  const [coverageSeen, setCoverageSeen] = useState(tab === 'coverage')
+  // Read before the address is rewritten to the tab shown.
+  const [startScenario] = useState(() => {
+    const id = params.get('scenario')
+    return id ? scenarioById(id) : undefined
+  })
+  const showTab = useCallback((next: WorkbenchTab) => {
     setTab(next)
     if (next === 'coverage') setCoverageSeen(true)
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  function change(part: Partial<ReviewCase>) {
+    setReview((r) => ({ ...r, ...part }))
+    setScenario((s) => (s ? { ...s, untouched: false } : s))
   }
-  function change(part: Partial<ReviewCase>, available = library) {
-    const next = { ...(plan?.review ?? local), ...part }
-    if (plan)
-      plan.onChange(
-        next,
-        available.filter((p) => next.selected.includes(releaseKey(p)) || next.sets[releaseKey(p)]),
+  const loadScenario = useCallback(
+    (s: LegalScenario, on?: string, from: readonly Pack[] = library) => {
+      const { review: next, dropped } = scenarioReview(s, from, on ?? s.date)
+      setReview(next)
+      setScenario({ id: s.id, untouched: true })
+      setInfo(
+        `Loaded the scenario “${s.title}” on ${next.date}: ${next.selected.length} releases, ${Object.values(
+          next.sets,
+        ).reduce((n, set) => n + set.facts.length, 0)} answers.` +
+          (dropped.length ? ` Not asked by the releases for this date: ${dropped.join(', ')}.` : ''),
       )
-    else setLocal(next)
-  }
+      setTab('review')
+      window.scrollTo({ top: 0 })
+    },
+    [library],
+  )
+
   useEffect(() => {
     let live = true
     loadLibrary()
       .then((v) => {
-        if (live) setLibrary(v)
+        if (!live) return
+        setLibrary(v)
+        // A link from the legal review tool names a scenario to open.
+        if (startScenario) loadScenario(startScenario, undefined, v)
       })
       .catch((e) => {
-        if (live) setInfo('Local pack storage unavailable. ' + failure(e))
+        if (!live) return
+        setInfo('Local pack storage unavailable. ' + failure(e))
+        if (startScenario) loadScenario(startScenario, undefined, defaults)
       })
       .finally(() => {
         if (live) setBusy(false)
@@ -138,8 +127,22 @@ export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
     return () => {
       live = false
     }
+    // Opened once; a later scenario is chosen on the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const packs = library.filter((p) => selected.includes(releaseKey(p)))
+  // Keep the address on the tab shown, so a link opens the same view.
+  useEffect(() => {
+    const current = new URLSearchParams(window.location.search)
+    const want = tab === 'overview' ? null : tab
+    if (current.get('tab') === want) return
+    if (want) current.set('tab', want)
+    else current.delete('tab')
+    current.delete('scenario')
+    setParams(current, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab])
+
+  const packs = useMemo(() => library.filter((p) => selected.includes(releaseKey(p))), [library, selected])
   function select(p: Pack, on: boolean) {
     change({ selected: [...selected.filter((key) => !key.startsWith(p.id + '@')), ...(on ? [releaseKey(p)] : [])] })
   }
@@ -164,13 +167,7 @@ export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
       },
     })
   }
-  const inputs = packs.map((p) => {
-    const set = sets[releaseKey(p)] ?? blank(p)
-    if (!plan) return set
-    const derived = spatialFacts(p, plan.measurements)
-    const locked = new Set(derived.map((f) => f.id))
-    return { ...set, source: plan.subject, facts: [...set.facts.filter((f) => !locked.has(f.id)), ...derived] }
-  })
+  const inputs = packs.map((p) => sets[releaseKey(p)] ?? blank(p))
   let report: ReturnType<typeof assess> | undefined,
     problem = ''
   try {
@@ -178,6 +175,7 @@ export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
   } catch (e) {
     problem = failure(e)
   }
+
   async function readFiles(e: ChangeEvent<HTMLInputElement>, mode: 'packs' | 'case') {
     const files = Array.from(e.target.files ?? [])
     e.target.value = ''
@@ -192,7 +190,7 @@ export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
         setLibrary(updated)
         const chosen = new Map(packs.map((p) => [p.id, releaseKey(p)]))
         installed.forEach((p) => chosen.set(p.id, releaseKey(p)))
-        change({ selected: [...chosen.values()] }, updated)
+        change({ selected: [...chosen.values()] })
         setInfo('Installed ' + installed.map(releaseKey).join(', '))
       } else {
         const data = payload[0]
@@ -204,16 +202,13 @@ export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
           const fs = ps.map((p, i) => parseFacts(data.releases[i].facts, p))
           assess(data.assessmentDate, ps, fs)
           await installPacks(ps)
-          const updated = await loadLibrary()
-          setLibrary(updated)
-          change(
-            {
-              selected: ps.map(releaseKey),
-              date: data.assessmentDate,
-              sets: Object.fromEntries(ps.map((p, i) => [releaseKey(p), fs[i]])),
-            },
-            updated,
-          )
+          setLibrary(await loadLibrary())
+          setScenario(null)
+          setReview({
+            selected: ps.map(releaseKey),
+            date: data.assessmentDate,
+            sets: Object.fromEntries(ps.map((p, i) => [releaseKey(p), fs[i]])),
+          })
           setInfo('Restored case and recalculated findings from the included releases.')
         } else {
           const raw =
@@ -226,26 +221,31 @@ export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
           const p = current.find((p) => p.id === raw?.pack && p.version === raw?.version)
           if (!p) throw Error('Install the matching pack release before importing its fact set.')
           const incoming = parseFacts(raw, p)
-          const old = sets[releaseKey(p)] ?? blank(p)
           const ids = new Set(incoming.facts.map((f) => f.id))
-          change({
-            selected: [...selected.filter((k) => !k.startsWith(p.id + '@')), releaseKey(p)],
-            sets: {
-              ...sets,
-              [releaseKey(p)]: {
-                ...old,
-                facts: [
-                  ...old.facts.filter((f) => !ids.has(f.id)),
-                  ...incoming.facts.map((f) => ({
-                    ...f,
-                    evidence: [incoming.source, f.evidence].filter(Boolean).join(' · '),
-                  })),
-                ],
+          setReview((r) => {
+            const old = r.sets[releaseKey(p)] ?? blank(p)
+            return {
+              ...r,
+              selected: [...r.selected.filter((k) => !k.startsWith(p.id + '@')), releaseKey(p)],
+              sets: {
+                ...r.sets,
+                [releaseKey(p)]: {
+                  ...old,
+                  facts: [
+                    ...old.facts.filter((f) => !ids.has(f.id)),
+                    ...incoming.facts.map((f) => ({
+                      ...f,
+                      evidence: [incoming.source, f.evidence].filter(Boolean).join(' · '),
+                    })),
+                  ],
+                },
               },
-            },
+            }
           })
+          setScenario((s) => (s ? { ...s, untouched: false } : s))
           setInfo('Imported ' + incoming.facts.length + ' measured or supplied facts from ' + incoming.source)
         }
+        showTab('review')
       }
     } catch (e) {
       setInfo(failure(e))
@@ -253,276 +253,166 @@ export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
       setBusy(false)
     }
   }
-  const packsPart = (
-    <>
-      <h2 className="text-xl font-semibold">Pack library</h2>
-      {library.map((p) => (
-        <div className="space-y-1 rounded-lg border p-3" key={releaseKey(p)}>
-          <label className="flex items-start gap-2 font-medium">
-            <input
-              type="checkbox"
-              checked={selected.includes(releaseKey(p))}
-              onChange={(e) => select(p, e.target.checked)}
-            />
-            {p.title} · {p.version}
-          </label>
-          <p className="text-sm">{p.description}</p>
-          {p.relatedPacks?.map((link) => (
-            <p key={link.id} className="text-xs text-muted-foreground">
-              {library.find((other) => other.id === link.id)?.title ?? link.id} · {link.relationship}
-            </p>
-          ))}
-          <small>
-            Assessment dates {releaseWindow(p).from} – {releaseWindow(p).through}
-            {releaseWindow(p).checkedOn ? ' (its sources checked unchanged on ' + releaseWindow(p).checkedOn + ')' : ''}
-          </small>
-          <div>
-            <Button size="sm" variant="outline" onClick={() => save(p, releaseKey(p) + '.json')}>
-              Download pack
-            </Button>
-          </div>
-        </div>
-      ))}
-      <FormField label="Install JSON packs" description="Installed releases are saved in this browser.">
-        <input type="file" accept=".json,application/json" multiple onChange={(e) => void readFiles(e, 'packs')} />
-      </FormField>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => save(authoringSchema(), 'legal-pack-v1.schema.json')}>
-          Download schema
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => save(example, 'example-water-monitoring.json')}>
-          Download example pack
-        </Button>
-      </div>
-    </>
-  )
-  const assessmentPart = (
-    <>
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">Assessment</h2>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            change({ sets: {} })
-            setInfo('Started an empty case for the selected releases.')
-          }}
-        >
-          New assessment
-        </Button>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="Legal assessment date">
-          <input
-            className={FORM_INPUT_CLASS}
-            type="date"
-            value={date}
-            onChange={(e) => change({ date: e.target.value })}
-          />
-        </FormField>
-        <FormField
-          label="Open facts or assessment"
-          description="Accepts a fact set, patch assessment with legal facts, or saved workbench assessment."
-        >
-          <input type="file" accept=".json" onChange={(e) => void readFiles(e, 'case')} />
-        </FormField>
-      </div>
-      {!packs.length && <p>Select an instrument from the pack library.</p>}
-      {packs.map((p) => (
-        <details open key={releaseKey(p)} className="rounded border p-4">
-          <summary className="cursor-pointer font-semibold">{p.title} · case facts</summary>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            {p.facts.map((f) => {
-              const input = inputs.find((set) => set.pack === p.id)?.facts.find((x) => x.id === f.id)
-              if (plan && p.spatialBindings?.some((binding) => binding.fact === f.id))
-                return (
-                  <div key={f.id}>
-                    <strong>{f.label}</strong>
-                    <p>
-                      {String(input?.value ?? 'Unknown')} · {input?.evidence}
-                    </p>
-                  </div>
-                )
-              return (
-                <div key={f.id} className="space-y-1">
-                  <FactField fact={f} value={input?.value ?? undefined} onChange={(value) => edit(p, f.id, value)} />
-                  {input && (
-                    <FormField label={'Evidence for ' + f.label}>
-                      <input
-                        className={FORM_INPUT_CLASS}
-                        defaultValue={input.evidence}
-                        key={input.evidence}
-                        onBlur={(e) => edit(p, f.id, input.value, e.target.value)}
-                      />
-                    </FormField>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </details>
-      ))}
-      {problem && <p role="alert">{problem}</p>}
-    </>
-  )
-  const findingsPart = (
-    <>
-      <h2 className="text-xl font-semibold">Findings</h2>
-      {report?.releases.map((release) => (
-        <section key={releaseKey(release.pack)} className="space-y-2">
-          <h3 className="font-semibold">{release.pack.title}</h3>
-          {release.findings.map((row) => (
-            <details key={row.rule} className="rounded border p-3">
-              <summary className="cursor-pointer">
-                {row.title} · {statusLabels[row.status]}
-              </summary>
-              <p className="my-2 text-sm">
-                <a href={row.source.url} className="underline">
-                  {row.source.title}, {row.provision}
-                </a>
-              </p>
-              <RuleFlow
-                pack={release.pack}
-                rule={release.pack.rules.find((r) => r.id === row.rule)!}
-                finding={row}
-                facts={release.facts}
-                date={date}
-              />
-              {'finding' in row && <p>{row.finding}</p>}
-              {'actions' in row &&
-                row.actions.map((a, i) => (
-                  <p key={i} className="text-sm">
-                    <strong>{a.kind}</strong> · {a.description}
-                  </p>
-                ))}
-              {['scope' in row ? row.scope : undefined, 'condition' in row ? row.condition : undefined].map(
-                (stage, i) =>
-                  stage?.trace.length ? (
-                    <div key={i} className="mt-2">
-                      <strong>{i === 0 ? 'Scope' : 'Trigger'}</strong>
-                      {stage.trace.map((group, k) => (
-                        <div key={k} className="my-1 rounded bg-muted p-2 text-sm">
-                          {stage.trace.length > 1 && <strong>Alternative {k + 1}</strong>}
-                          {group.map((t, j) => (
-                            <div key={j}>
-                              {release.pack.facts.find((f) => f.id === t.fact)?.label} · {t.operator}{' '}
-                              {JSON.stringify(t.expected)} · entered {t.actual === null ? 'unknown' : String(t.actual)}{' '}
-                              · {t.result === null ? 'missing evidence' : t.result ? 'matched' : 'did not match'}
-                            </div>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  ) : null,
-              )}
-            </details>
-          ))}
-        </section>
-      ))}
-      <Button
-        disabled={!report || !packs.length}
-        onClick={() =>
-          report && save(plan ? { ...report, planEvidence: plan.evidence() } : report, 'legal-assessment.json')
-        }
-      >
-        Export reproducible assessment
-      </Button>
-      <p className="text-xs text-muted-foreground">
-        Advisory findings. An instrument selection does not establish applicability. Source windows describe coverage of
-        the installed releases. BC materials are unofficial transcriptions derived from the Province of British Columbia
-        under the{' '}
-        <a className="underline" href="https://www.bclaws.gov.bc.ca/standards/Licence.html">
-          King’s Printer Licence
-        </a>
-        .
-      </p>
-    </>
-  )
-  const status = info && (
-    <p role="status" className="whitespace-pre-wrap rounded border p-2 text-sm">
-      {info}
-    </p>
-  )
-  if (plan)
-    return (
-      <section className="space-y-4">
-        <header>
-          <h2 className="text-xl font-semibold">Legal review</h2>
-          <p>{plan.subject}</p>
-          <p className="mt-2 text-muted-foreground">
-            Install versioned instruments, record case evidence and trace each finding to its provision.
-          </p>
-        </header>
-        <fieldset disabled={busy} className="space-y-4">
-          <aside className="space-y-4">{packsPart}</aside>
-          <section className="min-w-0 space-y-4">
-            {assessmentPart}
-            {status}
-            {findingsPart}
-          </section>
-        </fieldset>
-      </section>
-    )
+
+  const loaded = scenario ? scenarioById(scenario.id) : undefined
+  const totals = libraryTotals(useMemo(() => instrumentRows(library), [library]))
+  const counts: Partial<Record<WorkbenchTab, number>> = {
+    scenarios: SCENARIOS.length,
+    review: report?.releases.reduce((n, r) => n + r.findings.filter((f) => f.status === 'review_required').length, 0),
+    packages: totals.instruments + totals.installed,
+  }
   return (
-    <section className="mx-auto max-w-7xl space-y-4 px-4 pb-12 pt-20 md:px-8 md:pt-10">
-      <header>
-        <h2 className="text-xl font-semibold">Legal rules workbench</h2>
-        <p className="mt-2 text-muted-foreground">
-          Review a case, trace each finding to its provision and see what the law coverage reaches.
-        </p>
-      </header>
-      <TabBar<WorkbenchTab>
-        label="Legal rules workbench"
-        idPrefix="legal-workbench"
-        variant="underline"
-        value={tab}
-        onChange={showTab}
-        options={WORKBENCH_TABS}
-      />
-      {status}
-      <fieldset disabled={busy} className="min-w-0">
+    <div className="lw" data-testid="legal-workbench">
+      <div className="lw-wrap">
+        <header className="lw-header">
+          <div className="lw-eyebrow">PGMaps · /dev/legal-rules · rule library of {profile.assessmentDate}</div>
+          <h1>Legal rules workbench</h1>
+          <p className="lw-lead">
+            The rule library the block planner, visual quality, the road designer and the legal review tool read:{' '}
+            {totals.instruments} instruments in {totals.releases} releases, {totals.rules} rules and {totals.exceptions}{' '}
+            exceptions, each citing the provision it rests on. Load an example scenario, review a case against any
+            releases, browse every package and see how much of the law the rules reach.
+          </p>
+          <div className="lw-legend" aria-label="Legend">
+            <span>
+              <i className="lw-sw rule" />
+              Drives a rule, or settled
+            </span>
+            <span>
+              <i className="lw-sw screen" />
+              Map screen, or waiting on an answer
+            </span>
+            <span>
+              <i className="lw-sw gap" />
+              Gap, or raised for review
+            </span>
+            <span>
+              <i className="lw-sw other" />
+              Not about a block, or not assessed on the date
+            </span>
+          </div>
+        </header>
+
+        <nav className="lw-tabs" role="tablist" aria-label="Legal rules workbench">
+          {TAB_IDS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`legal-workbench-tab-${id}`}
+              aria-controls={`legal-workbench-panel-${id}`}
+              aria-selected={tab === id}
+              className="lw-tab"
+              onClick={() => showTab(id)}
+            >
+              {TAB_LABEL[id]}
+              {counts[id] !== undefined && <span className="lw-count">{counts[id]}</span>}
+            </button>
+          ))}
+        </nav>
+
+        {info && (
+          <p role="status" className="lw-status">
+            {info}
+          </p>
+        )}
+
+        <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <div
+            role="tabpanel"
+            id="legal-workbench-panel-overview"
+            aria-labelledby="legal-workbench-tab-overview"
+            hidden={tab !== 'overview'}
+            className="lw-panel"
+          >
+            {tab === 'overview' && (
+              <OverviewPanel
+                library={library}
+                date={date}
+                activeScenario={scenario?.id}
+                onLoad={(s, on) => loadScenario(s, on)}
+                onShow={showTab}
+              />
+            )}
+          </div>
+          <div
+            role="tabpanel"
+            id="legal-workbench-panel-scenarios"
+            aria-labelledby="legal-workbench-tab-scenarios"
+            hidden={tab !== 'scenarios'}
+            className="lw-panel"
+          >
+            <ScenariosPanel active={scenario?.id} onLoad={(s, on) => loadScenario(s, on)} />
+          </div>
+          <div
+            role="tabpanel"
+            id="legal-workbench-panel-review"
+            aria-labelledby="legal-workbench-tab-review"
+            hidden={tab !== 'review'}
+            className="lw-panel"
+          >
+            <ReviewPanel
+              packs={packs}
+              inputs={inputs}
+              date={date}
+              report={report}
+              problem={problem}
+              scenario={loaded}
+              onDate={(d) => change({ date: d })}
+              onReplay={(d) => {
+                if (!loaded || !scenario) return
+                setReview(replayOn(loaded, review, d, library, scenario.untouched))
+                setInfo(`Reviewing “${loaded.title}” on ${d}.`)
+              }}
+              onEdit={edit}
+              onOpenFile={(e) => void readFiles(e, 'case')}
+              onNew={() => {
+                change({ sets: {} })
+                setScenario(null)
+                setInfo('Started an empty case for the selected releases.')
+              }}
+              onExport={() => report && save(report, 'legal-assessment.json')}
+              onShowPackages={() => showTab('packages')}
+            />
+          </div>
+          <div
+            role="tabpanel"
+            id="legal-workbench-panel-packages"
+            aria-labelledby="legal-workbench-tab-packages"
+            hidden={tab !== 'packages'}
+            className="lw-panel"
+          >
+            <PackagesPanel
+              library={library}
+              selected={selected}
+              date={date}
+              onSelect={select}
+              onInstall={(e) => void readFiles(e, 'packs')}
+            />
+          </div>
+        </fieldset>
         <div
           role="tabpanel"
-          id="legal-workbench-panel-review"
-          aria-labelledby="legal-workbench-tab-review"
-          hidden={tab !== 'review'}
-          className="grid min-w-0 gap-6 lg:grid-cols-[minmax(300px,2fr)_3fr]"
+          id="legal-workbench-panel-coverage"
+          aria-labelledby="legal-workbench-tab-coverage"
+          hidden={tab !== 'coverage'}
+          className="lw-panel"
         >
-          <section className="min-w-0 space-y-4">{assessmentPart}</section>
-          <section className="min-w-0 space-y-4">{findingsPart}</section>
-        </div>
-        <aside
-          role="tabpanel"
-          id="legal-workbench-panel-packs"
-          aria-labelledby="legal-workbench-tab-packs"
-          hidden={tab !== 'packs'}
-          className="max-w-3xl space-y-4"
-        >
-          {packsPart}
-        </aside>
-      </fieldset>
-      <div
-        role="tabpanel"
-        id="legal-workbench-panel-coverage"
-        aria-labelledby="legal-workbench-tab-coverage"
-        hidden={tab !== 'coverage'}
-      >
-        {coverageSeen && (
-          <section className="space-y-3" aria-labelledby="law-coverage-heading">
-            <h2 id="law-coverage-heading" className="text-xl font-semibold">
-              Law coverage
-            </h2>
-            <p className="max-w-3xl text-sm text-muted-foreground">
-              Every section of the forestry statutes and regulations, and every provision of the Omineca land use
-              orders, with whether a rule or a map screen reaches it and what a section-by-section reading found
-              missing. Select a section to read it.
-            </p>
-            <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the coverage map…</p>}>
+          {coverageSeen && (
+            <Suspense fallback={<p className="lw-muted">Loading the coverage map…</p>}>
               <CoverageMap />
             </Suspense>
-          </section>
-        )}
+          )}
+        </div>
+
+        <p className="lw-fine">
+          Advisory findings. An instrument selection does not establish applicability, and a scenario’s answers are the
+          scenario’s. Source windows describe coverage of the installed releases. BC materials are unofficial
+          transcriptions derived from the Province of British Columbia under the{' '}
+          <a href="https://www.bclaws.gov.bc.ca/standards/Licence.html">King’s Printer Licence</a>; they are not an
+          official version and were not produced with the Province’s endorsement.
+        </p>
       </div>
-    </section>
+    </div>
   )
 }

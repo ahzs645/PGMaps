@@ -12,7 +12,17 @@
       "gap": 14,
       "resizeCorners": true
     },
-    "headerTools": ["controls", "casePicker", "presets", "newReview", "open", "export", "interfaceSwitch", "fullscreen"]
+    "headerTools": [
+      "controls",
+      "casePicker",
+      "presets",
+      "newReview",
+      "open",
+      "scenarios",
+      "export",
+      "interfaceSwitch",
+      "fullscreen"
+    ]
   },
   {
     "id": "ribbon",
@@ -73,6 +83,10 @@
               "label": "Add",
               "rows": 2,
               "items": ["addBlock", "addCrossing", "addView", "addRoad"]
+            },
+            {
+              "label": "Examples",
+              "items": ["scenarios"]
             },
             {
               "label": "Shapes",

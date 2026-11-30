@@ -3,10 +3,12 @@ import { Button } from '@/components/ui/button'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
 import { ToolSection } from '@/components/ui/tool-section'
 import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
+import type { LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import { cn } from '@/lib/utils'
 import { CASE_COLOURS, CASE_STANDING_WORDS } from '../colors'
-import type { CaseSummary, ReviewFile } from '../reviewFile'
+import { caseScenario, type CaseSummary, type ReviewFile } from '../reviewFile'
 import { caseStanding } from '../standing'
+import { ScenarioSection } from './ScenarioSection'
 
 export interface CasesStepProps {
   file: ReviewFile
@@ -24,6 +26,12 @@ export interface CasesStepProps {
   onTitle: (title: string) => void
   /** Why a scope cannot take cases yet (no releases in the profile), by scope. */
   unavailable: Partial<Record<ReviewScopeId, string>>
+  /** The example scenarios: add one as a case, or open them all as a new review. */
+  scenariosOpen: boolean
+  onScenariosOpen: (open: boolean) => void
+  onAddScenario: (s: LegalScenario, date?: string) => void
+  onLoadAllScenarios: () => void
+  scenariosRef?: (el: HTMLDivElement | null) => void
 }
 
 /** Step 1: what is reviewed. Each case is one thing reviewed in one scope, with its own answers. */
@@ -41,6 +49,11 @@ export function CasesStep({
   onRemove,
   onTitle,
   unavailable,
+  scenariosOpen,
+  onScenariosOpen,
+  onAddScenario,
+  onLoadAllScenarios,
+  scenariosRef,
 }: CasesStepProps) {
   const byId = new Map(summaries.map((s) => [s.id, s]))
   const current = file.cases.find((c) => c.id === selected)
@@ -81,6 +94,13 @@ export function CasesStep({
           {unavailable[scope] && <p className="text-xs text-muted-foreground">{unavailable[scope]}</p>}
         </div>
       </ToolSection>
+      <ScenarioSection
+        open={scenariosOpen}
+        onOpenChange={onScenariosOpen}
+        onAdd={onAddScenario}
+        onLoadAll={onLoadAllScenarios}
+        sectionRef={scenariosRef}
+      />
       <ToolSection title={`Cases (${file.cases.length})`} defaultOpen>
         {file.cases.length ? (
           <ul className="space-y-1" data-testid="legal-review-cases">
@@ -106,6 +126,7 @@ export function CasesStep({
                     />
                     <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
                     <span className="shrink-0 text-muted-foreground">
+                      {c.scenario ? 'Example · ' : ''}
                       {REVIEW_SCOPES[c.scope].label}
                       {c.shape ? '' : ' · no shape'}
                     </span>
@@ -117,13 +138,20 @@ export function CasesStep({
           </ul>
         ) : (
           <p className="text-xs text-muted-foreground">
-            No cases yet. Add one above, draw a block on the map, or import a GeoJSON file of shapes.
+            No cases yet. Add one or an example scenario above, draw a block on the map, or import a GeoJSON file of
+            shapes.
           </p>
         )}
       </ToolSection>
       {current && (
         <ToolSection title={`Selected · ${current.name}`} defaultOpen>
           <div className="space-y-2">
+            {caseScenario(current) && (
+              <p className="text-xs text-muted-foreground">
+                From the example scenario “{caseScenario(current)!.title}”, on {current.review.date}. Its answers are
+                the scenario’s; Review shows what to look for and its other dates.
+              </p>
+            )}
             <FormField label="Name">
               <input
                 className={FORM_INPUT_CLASS}

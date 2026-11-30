@@ -4,9 +4,12 @@ import { parseFacts, parsePack, releaseKey } from '../../../packages/legal-rules
 import { defaults } from '@/lib/legal/library'
 import { setFact } from '@/lib/legal/review/caseEdits'
 import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
+import { SCENARIOS, scenarioById } from '@/lib/legal/scenarios/scenarios'
 import {
   addCase,
+  addScenarioCase,
   assessCase,
+  caseScenario,
   casePacks,
   emptyReviewFile,
   importCases,
@@ -15,6 +18,7 @@ import {
   readShape,
   removeCase,
   reviewRecord,
+  scenarioReviewFile,
   summarize,
   updateCase,
 } from './reviewFile'
@@ -166,5 +170,38 @@ describe('the legal review file', () => {
         c.assessment.releases.map((r: { findings: unknown }) => r.findings),
       )
     }
+  })
+})
+
+describe('example scenarios as cases', () => {
+  it('opens every scenario as one review whose findings match what each says to look for', () => {
+    const file = scenarioReviewFile(defaults)
+    expect(file.cases.map((c) => c.scenario)).toEqual(SCENARIOS.map((s) => s.id))
+    const summaries = summarize(file, defaults)
+    expect(summaries.every((s) => !s.error)).toBe(true)
+    for (const c of file.cases) {
+      const s = caseScenario(c)!
+      const expected = s.expect.filter((e) => e.date === c.review.date)
+      const result = assessCase(c, defaults)
+      if ('error' in result) throw Error(result.error)
+      for (const e of expected) {
+        const release = result.assessment.releases.find((r) => r.pack.id === e.instrument)!
+        expect(release.findings.find((f) => f.rule === e.rule)?.status, `${c.name}: ${e.rule}`).toBe(e.status)
+      }
+      // A scenario raising something counts it in the case's summary.
+      if (expected.some((e) => e.status === 'review_required'))
+        expect(summaries.find((x) => x.id === c.id)!.raised).toBeGreaterThan(0)
+    }
+  })
+
+  it('keeps the scenario a case came from through a save, and drops one this build does not have', () => {
+    const made = addScenarioCase(emptyReviewFile(), scenarioById('dry-creek')!, defaults, '2013-06-24')
+    expect(made.file.cases[0].review.date).toBe('2013-06-24')
+    expect(made.file.cases[0].shape).toBeUndefined()
+    const back = parseReviewFile(JSON.parse(JSON.stringify(made.file)))
+    expect(back.file.cases[0].scenario).toBe('dry-creek')
+    const stale = parseReviewFile({ ...made.file, cases: [{ ...made.file.cases[0], scenario: 'no-such-scenario' }] })
+    expect(stale.file.cases[0].scenario).toBeUndefined()
+    expect(reviewRecord(made.file, defaults, '2026-11-30').cases[0]).toMatchObject({ scenario: 'dry-creek' })
   })
 })
