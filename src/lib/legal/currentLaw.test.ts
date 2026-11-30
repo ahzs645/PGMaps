@@ -149,6 +149,20 @@ describe('a current-law check', () => {
     })
   })
 
+  it('does not promote insufficient order text just by re-reading a failed receipt’s PDF', () => {
+    const reading = { ...orderReading(), textLayer: true, quotes: 6, quotesFound: 0 }
+    const readings = { 'test.reg': regReading(), 'test.order': reading }
+    const release = 'test.release@1.0.0'
+    const first = decide(readings)
+    expect(first.releases[release].confirmed).toBe(false)
+    const repeated = decide(readings, { ...empty, checks: [first] }, '2026-11-29')
+    expect(repeated.releases[release]).toEqual(first.releases[release])
+    expect(repeated.releases[release]).toEqual({
+      confirmed: false,
+      why: ["test.order: the PDF's text prints 0 of its transcription's 6 quotes."],
+    })
+  })
+
   it('checks nothing for a release already covering the day', () => {
     expect(decide({}, empty, '2026-11-27').releases).toEqual({})
   })

@@ -62,8 +62,6 @@ export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit']
  * build, the scripts that regenerate its committed data, and its guides.
  */
 export const EXTRAS = [
-  // Read by `import.meta.glob` (the packs, stored law texts and orders), which the import walk does not follow.
-  'packages/legal-rules/',
   'crates/cable-layout/',
   'scripts/build-cable-wasm.mjs',
   'scripts/ensure-tourkit.mjs',
