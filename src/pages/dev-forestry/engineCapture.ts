@@ -111,6 +111,12 @@ export type EngineCaptureRequest = {
   /** Jittered samples accumulated per frame in `final` (default 24). */
   samples?: number
   /**
+   * How long PGMaps still waits for the reply, milliseconds, as of posting the request (`capture-time-left-v1`). The
+   * road view's timer starts when it posts the capture's scene, so the build has already used part of it; an engine
+   * that accepts this cuts its samples to reply in time rather than run past the caller's limit.
+   */
+  timeLeftMs?: number
+  /**
    * The frame's forest at real density for `final` (`finalStand.ts`): stems in the package's local metres, the same
    * `fields` as the package's `trees`, `data` a transferable Float32Array. Where it reaches (`radiusMeters` from the
    * eye, within `bearings`), it replaces the package's stems; past it the package's stems or the canopy surface draw.

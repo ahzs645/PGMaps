@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captureForEngine } from './engineRequests'
+import { captureForEngine, withTimeLeft } from './engineRequests'
 import { DEFAULT_ENGINE_RENDER_OPTIONS, engineCaptureOptionsKey, parseEngineRenderOptions } from './engineRenderOptions'
 import type { EngineCaptureRequest } from './engineCapture'
 import { SCENE_TREE_FIELDS } from './sceneComponents'
@@ -67,5 +67,20 @@ describe('external renderer quality controls', () => {
     expect(modern.stand).toBe(request.stand)
     expect(request.stand!.fields).toHaveLength(12)
     expect(request.stand!.ids).toEqual(['measured-a'])
+  })
+})
+
+describe('capture time left', () => {
+  const request = { type: 'pgmaps-capture', id: 'c1' } as unknown as EngineCaptureRequest
+  it('tells only engines that accept it how long PGMaps still waits', () => {
+    expect(withTimeLeft(request, ['render-options-v1'], 120_000)).toBe(request)
+    expect(withTimeLeft(request, null, 120_000)).toBe(request)
+    const timed = withTimeLeft(request, ['capture-time-left-v1'], 123_456.7)
+    expect(timed.timeLeftMs).toBe(123_456)
+    expect(request.timeLeftMs).toBeUndefined()
+  })
+  it('never sends a spent or invalid budget as a number the engine would ignore', () => {
+    expect(withTimeLeft(request, ['capture-time-left-v1'], -5).timeLeftMs).toBe(1)
+    expect(withTimeLeft(request, ['capture-time-left-v1'], Number.NaN)).toBe(request)
   })
 })

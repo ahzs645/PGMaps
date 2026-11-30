@@ -19,3 +19,19 @@ export function captureForEngine(
       : {}),
   }
 }
+
+/** Engines that cut a capture to the caller's deadline when its request says how long the caller still waits. */
+export const ACCEPTS_CAPTURE_TIME_LEFT = 'capture-time-left-v1'
+
+/**
+ * The request with how long the caller still waits (`timeLeftMs`, whole milliseconds, at least 1), for engines that
+ * accept it; others get the request unchanged.
+ */
+export function withTimeLeft(
+  request: EngineCaptureRequest,
+  capabilities: unknown,
+  timeLeftMs: number,
+): EngineCaptureRequest {
+  if (!engineAccepts(capabilities, ACCEPTS_CAPTURE_TIME_LEFT) || !Number.isFinite(timeLeftMs)) return request
+  return { ...request, timeLeftMs: Math.max(1, Math.floor(timeLeftMs)) }
+}

@@ -30,7 +30,7 @@ import type { ScenePackage } from './scenePackage'
 import { ACCEPTS_PACKED_ARRAYS, engineAccepts, packScene } from './scenePosting'
 import { sceneForEngine } from './sceneComponents'
 import { TREE_TILE_CAPABILITY, TREE_TILE_INTERVAL_MS, type createLiveTreeTiles } from './liveTreeTiles'
-import { captureForEngine } from './engineRequests'
+import { captureForEngine, withTimeLeft } from './engineRequests'
 import { ACCEPTS_RENDER_OPTIONS, DEFAULT_ENGINE_RENDER_OPTIONS, type EngineRenderOptions } from './engineRenderOptions'
 
 type Props = {
@@ -266,6 +266,8 @@ export function ExternalRoadRenderer({
         }
         let id: string | null = null
         let finished = false
+        // The capture's limit runs from here, the scene's build included; the request says how much of it is left.
+        const startedAt = performance.now()
         const timer = window.setTimeout(() => {
           captureFailure?.(new Error(`${info.label} did not finish the capture in ${CAPTURE_TIMEOUT_MS / 1000} s.`))
         }, CAPTURE_TIMEOUT_MS)
@@ -286,6 +288,7 @@ export function ExternalRoadRenderer({
               (request) => {
                 if (finished) return
                 request = captureForEngine(request, accepts, options)
+                request = withTimeLeft(request, accepts, CAPTURE_TIMEOUT_MS - (performance.now() - startedAt))
                 id = request.id
                 replies.set(request.id, (data) => {
                   window.clearTimeout(timer)
