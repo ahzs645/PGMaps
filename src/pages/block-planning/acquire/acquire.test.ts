@@ -13,6 +13,7 @@ import {
   removeBlock,
   removeSchedule,
   setCrossingReview,
+  setFspCardRecord,
   setRecordIds,
   updateCrossing,
 } from '../edits'
@@ -23,7 +24,8 @@ import { analyzePlan } from '../planAnalysis'
 import { boardCheckKey, oldForestKey } from '../records'
 import { setClaim, setFact } from '../review/caseEdits'
 import { CHANNEL_CATALOGUE, gapKindOfFact, GAP_KINDS, IDENTIFIER_KINDS, parseChannelCatalogue } from './channels'
-import { fspHistory, unitsFromGroundRead } from './fsp'
+import { fspHistory, rankUnits, shareText, unitsFromGroundRead } from './fsp'
+import type { GroundRead } from '../ground/record'
 import { blockGaps, blockReviewOf, FSP_UNSTATED, gapId, planGaps } from './gaps'
 import { parseAcquisition, identifierToken, type ReceivedRecord } from './record'
 import { scalarFor } from './received'
@@ -528,5 +530,76 @@ describe('the plan a permit relied on', () => {
 
   it('takes the units from a ground read only when one is kept', () => {
     expect(unitsFromGroundRead(undefined)).toBeNull()
+  })
+
+  it("carries each unit's share of the block from a ground read, slivers apart, plans ranked by share", () => {
+    const feature = (fsp: string, fdu: string, overlapHa: number, sharePercent: number) => ({
+      id: `FSP and FDU ${fsp} ${fdu}`,
+      name: '',
+      details: [],
+      identifiers: [
+        { label: 'FSP', value: fsp },
+        { label: 'FDU', value: fdu },
+      ],
+      overlapHa,
+      sharePercent,
+    })
+    const read = {
+      instruments: [
+        {
+          instrument: 'fsp-forest-development-unit',
+          status: 'read',
+          features: [feature('119', '2', 3.1, 11.3), feature('24', '3', 27.42, 99.987)],
+          coveredHa: 27.42,
+          slivers: [{ id: 'FSP and FDU 24 1', name: '', overlapM2: 36 }],
+        },
+        { instrument: 'fsp-forest-development-unit-submitted', status: 'read', features: [], coveredHa: 0 },
+      ],
+    } as unknown as GroundRead
+    const units = unitsFromGroundRead(read)!
+    expect(units.map((u) => [u.fspId, u.fduId, u.sliver ?? false])).toEqual([
+      ['24', '3', false],
+      ['24', '1', true],
+      ['119', '2', false],
+    ])
+    expect(units[0].sharePercent).toBe(99.987)
+    expect(units[1].overlapHa).toBeCloseTo(0.0036)
+  })
+
+  it('puts measured plans before unmeasured ones', () => {
+    const ranked = rankUnits([
+      { fspId: '7', fduId: '1' },
+      { fspId: '163', fduId: '2', overlapHa: 0.5 },
+      { fspId: '24', fduId: '5', overlapHa: 32.7 },
+    ])
+    expect(ranked.map((u) => u.fspId)).toEqual(['24', '163', '7'])
+  })
+
+  it('prints a small share as more than nothing and a near-whole share as less than all', () => {
+    expect(shareText(100)).toBe('100.0%')
+    expect(shareText(99.987)).toBe('99.987%')
+    expect(shareText(11.34)).toBe('11.3%')
+    expect(shareText(0.42)).toBe('0.42%')
+    expect(shareText(0.013)).toBe('0.013%')
+  })
+
+  it("keeps the reviewer's record of a plan measure's steps, per block, and removes it when cleared", () => {
+    const card = { block: 'block-1', fspId: '24', amendment: 26, provision: '6.2', card: 'referral', on: TODAY }
+    let plan = setFspCardRecord(samplePlan(), { ...card, state: 'evidence-held', note: 'Referral letter of 3 May' })
+    expect(plan.acquisition?.cards).toEqual([{ ...card, state: 'evidence-held', note: 'Referral letter of 3 May' }])
+    // A received record that is not the block's is not linked.
+    plan = setFspCardRecord(plan, { ...card, state: 'evidence-held', received: 'received-9' })
+    expect(plan.acquisition?.cards?.[0].received).toBeUndefined()
+    // It reads back from the plan file, and an unknown state or block is left out and counted.
+    const file = JSON.parse(JSON.stringify(plan))
+    file.acquisition.cards.push(
+      { ...card, card: 'x', state: 'complies' },
+      { ...card, block: 'block-404', state: 'open', note: 'n' },
+    )
+    const opened = openPlanFile(file)
+    expect(opened.plan.acquisition?.cards).toEqual(plan.acquisition?.cards)
+    expect(removeBlock(plan, 'block-1').acquisition?.cards).toEqual([])
+    // Back to "not yet checked" with nothing else: no record is kept.
+    expect(setFspCardRecord(plan, { ...card, state: 'open' }).acquisition?.cards).toEqual([])
   })
 })

@@ -13,6 +13,11 @@
  *   the values read from it, each optionally tied to a fact, a crossing, a page and a short quote.
  *   A value feeds nothing until the reviewer uses it (`uses`). The document itself is never stored.
  *
+ * - **Plan measure cards**: per block, the reviewer's record of each step of a forest stewardship
+ *   plan's measure (`fspText.ts` cards): not yet checked, evidence held, the trigger did not occur,
+ *   or the step does not apply here, with a note and the received record holding the evidence. It is
+ *   the reviewer's statement, never a finding, and changes nothing a rule reads.
+ *
  * Parsed by hand and tolerantly: absent stays absent, an item that does not read or names a block
  * or schedule the plan does not have is left out. Out of `usePlanAnalysis` and every check's key.
  *
@@ -162,16 +167,45 @@ export interface ReceivedRecord {
   values: ReceivedValue[]
 }
 
+export const CARD_STATES = ['open', 'evidence-held', 'not-triggered', 'not-applicable'] as const
+export type CardState = (typeof CARD_STATES)[number]
+export const CARD_STATE_LABELS: Record<CardState, string> = {
+  open: 'Not yet checked',
+  'evidence-held': 'Evidence held',
+  'not-triggered': 'Did not arise',
+  'not-applicable': 'Does not apply here',
+}
+
+/** The reviewer's record of one step of a plan's measure on one block. */
+export interface FspCardRecord {
+  block: string
+  fspId: string
+  amendment: number
+  /** The plan's provision id ("6.2") and the card's id within it. */
+  provision: string
+  card: string
+  state: CardState
+  note?: string
+  /** A received record that holds the evidence (`received-<n>`). */
+  received?: string
+  on: string
+}
+
+export const fspCardKey = (r: Pick<FspCardRecord, 'block' | 'fspId' | 'amendment' | 'provision' | 'card'>) =>
+  `${r.block}|${r.fspId}|${r.amendment}|${r.provision}|${r.card}`
+
 export interface Acquisition {
   ids?: BlockRecordIds[]
   requests?: RequestStatus[]
   received?: ReceivedRecord[]
+  cards?: FspCardRecord[]
 }
 
 export const MAX_RECEIVED_QUOTE = 124
 export const MAX_REQUESTS = 5000
 export const MAX_RECEIVED = 2000
 export const MAX_VALUES = 200
+export const MAX_CARD_RECORDS = 5000
 const MAX_TEXT = 2000
 
 // ---------------------------------------------------------------------------------------------
@@ -267,6 +301,31 @@ function parseRequest(
   const events = (Array.isArray(o.events) ? o.events : []).flatMap((e) => parseEvent(e) ?? [])
   if (!events.length) return undefined
   return { gap, channel, block: o.block, schedule: o.schedule, events }
+}
+
+function parseCardRecord(value: unknown, blocks: ReadonlySet<string>): FspCardRecord | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const o = value as JsonObject
+  if (typeof o.block !== 'string' || !blocks.has(o.block)) return undefined
+  const fspId = fspIdToken(o.fspId)
+  const provision = shortText(o.provision, 40)
+  const card = shortText(o.card, 60)
+  const on = dayOf(o.on)
+  const amendment = typeof o.amendment === 'number' && Number.isInteger(o.amendment) ? o.amendment : undefined
+  if (!fspId || amendment === undefined || !provision || !card || !on) return undefined
+  if (!CARD_STATES.includes(o.state as CardState)) return undefined
+  const received = typeof o.received === 'string' && /^received-\d+$/.test(o.received) ? o.received : undefined
+  return defined({
+    block: o.block,
+    fspId,
+    amendment,
+    provision,
+    card,
+    state: o.state as CardState,
+    note: shortText(o.note, MAX_TEXT),
+    received,
+    on,
+  })
 }
 
 function parseUse(value: unknown): ValueUse | undefined {
@@ -381,7 +440,13 @@ export function parseAcquisition(
     (v) => parseReceived(v, blockIds),
     (t) => t.id,
   )
-  const acquisition = defined({ ids, requests, received })
+  const cards = keep(
+    o.cards,
+    MAX_CARD_RECORDS,
+    (v) => parseCardRecord(v, blockIds),
+    (t) => fspCardKey(t),
+  )
+  const acquisition = defined({ ids, requests, received, cards })
   return { acquisition, dropped }
 }
 

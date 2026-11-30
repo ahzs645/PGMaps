@@ -16,10 +16,11 @@
  * on arrival (`keepFields`). DOM- and network-free: `fetch` is passed in.
  */
 import { groundLayer, groundInstrument } from '@/lib/legal/groundInstruments'
-import { readGroundLayer, valueText } from '@/lib/legal/groundLayerRead'
+import { isArea, readGroundLayer, valueText } from '@/lib/legal/groundLayerRead'
 import { keepFields, wfsRead, type Fetch, type Shape } from '@/lib/forestry/wfsReads'
+import { MIN_GROUND_OVERLAP_HA, type GroundOverlay } from '../ground/groundRead'
 import { STANDARDS_UNIT_LAYER } from '../ground/precedent'
-import type { GroundRead } from '../ground/record'
+import { SLIVER_HA, type GroundRead } from '../ground/record'
 
 export const FSP_LAYER = 'fsp-fdu'
 /** The catalogue's instruments read from the FDU layer: approved plans' units and those submitted. */
@@ -32,6 +33,12 @@ export interface FspUnit {
   fduId?: string
   amendment?: string
   status?: string
+  /** The area the unit shares with the block, in hectares; absent where the read did not measure it. */
+  overlapHa?: number
+  /** That area as a share of the block, in percent. */
+  sharePercent?: number
+  /** The unit touches the block by less than `SLIVER_HA`: the two boundaries meeting, not the block inside it. */
+  sliver?: boolean
 }
 
 export interface FspAmendment {
@@ -65,7 +72,8 @@ export function unitsFromGroundRead(read: GroundRead | undefined): FspUnit[] | n
   const rows = read.instruments.filter((r) => FSP_INSTRUMENTS.includes(r.instrument) && r.status !== 'failed')
   if (rows.length < FSP_INSTRUMENTS.length) return null
   const out: FspUnit[] = []
-  for (const r of rows)
+  for (const r of rows) {
+    const status = r.instrument.endsWith('submitted') ? 'SUBMITTED' : 'APPROVED'
     for (const f of r.features) {
       const get = (label: string) => f.identifiers.find((i) => i.label === label)?.value
       const fspId = get('FSP')
@@ -74,49 +82,106 @@ export function unitsFromGroundRead(read: GroundRead | undefined): FspUnit[] | n
         fspId,
         fduId: get('FDU'),
         amendment: get('Amendment'),
-        status: r.instrument.endsWith('submitted') ? 'SUBMITTED' : 'APPROVED',
+        status,
+        overlapHa: f.overlapHa,
+        sharePercent: f.sharePercent,
       })
     }
-  return dedupe(out)
+    for (const s of r.slivers ?? []) {
+      const ids = sliverIds(s.id)
+      if (ids) out.push({ ...ids, status, overlapHa: s.overlapM2 / 10_000, sliver: true })
+    }
+  }
+  return rankUnits(dedupe(out))
 }
 
+/** A share of the block, with as many decimals as it takes to show a small share as more than nothing. */
+export function shareText(percent: number): string {
+  if (percent >= 99.95 && percent < 100) return `${percent.toFixed(3)}%`
+  if (percent >= 1 || percent === 0) return `${percent.toFixed(1)}%`
+  return percent >= 0.1 ? `${percent.toFixed(2)}%` : `${percent.toFixed(3)}%`
+}
+
+/** A sliver keeps only its printed id, "<label> <FSP_ID> <FDU_ID>" (`describeFeature`); read the ids back. */
+function sliverIds(id: string): { fspId: string; fduId?: string } | null {
+  const label = groundLayer(FSP_LAYER)?.feature.id.label
+  if (!label || !id.startsWith(label + ' ')) return null
+  const [fspId, fduId] = id.slice(label.length + 1).split(' ')
+  return fspId ? { fspId, ...(fduId ? { fduId } : {}) } : null
+}
+
+/** One entry per plan, unit and status; where the layer holds several amendments of a unit, the largest overlap. */
 const dedupe = (units: FspUnit[]) => {
-  const seen = new Set<string>()
-  return units.filter((u) => {
+  const byKey = new Map<string, FspUnit>()
+  for (const u of units) {
     const key = `${u.fspId}|${u.fduId ?? ''}|${u.status ?? ''}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+    const held = byKey.get(key)
+    if (!held || (u.overlapHa ?? -1) > (held.overlapHa ?? -1)) byKey.set(key, u)
+  }
+  return [...byKey.values()]
 }
 
-/** Reads the plans' units over the footprint through the ground screen's reader. */
+/**
+ * Plans in order of the most of the block one of their units covers, then each plan's units by
+ * their share; unmeasured units after measured ones. The order is for reading only: a map overlap
+ * says where a plan's units lie, never which plan the permit relied on.
+ */
+export function rankUnits(units: FspUnit[]): FspUnit[] {
+  const best = new Map<string, number>()
+  for (const u of units) best.set(u.fspId, Math.max(best.get(u.fspId) ?? -1, u.overlapHa ?? -1))
+  return [...units].sort(
+    (a, b) =>
+      best.get(b.fspId)! - best.get(a.fspId)! ||
+      a.fspId.localeCompare(b.fspId, undefined, { numeric: true }) ||
+      (b.overlapHa ?? -1) - (a.overlapHa ?? -1) ||
+      (a.fduId ?? '').localeCompare(b.fduId ?? '', undefined, { numeric: true }),
+  )
+}
+
+/**
+ * Reads the plans' units over the footprint through the ground screen's reader. With `measure`
+ * (the ground read's overlay) each unit carries its overlap and share of the block, and a unit the
+ * reader returns that shares less than `MIN_GROUND_OVERLAP_HA` is left out, as the ground read does.
+ */
 export async function readFspUnits({
   footprint,
   fetch,
   signal,
+  measure,
 }: {
   footprint: Shape
   fetch: Fetch
   signal?: AbortSignal
+  measure?: GroundOverlay['measure']
 }): Promise<{ units: FspUnit[]; truncated: boolean }> {
   const layer = groundLayer(FSP_LAYER)
   const instruments = FSP_INSTRUMENTS.map((id) => groundInstrument(id)).filter((x) => x !== undefined)
   if (!layer || instruments.length !== FSP_INSTRUMENTS.length) throw Error('The ground catalogue has no FSP layer.')
   const answer = await readGroundLayer({ layer, instruments, footprint, fetch, signal, cap: MAX_FSP_ROWS })
-  const units = answer.rows.flatMap((row) => {
+  const areas = answer.rows.map((r) => r.geometry).filter(isArea)
+  const measured = measure && areas.length === answer.rows.length && areas.length ? measure(footprint, areas) : null
+  const units = answer.rows.flatMap((row, i): FspUnit[] => {
     const fspId = valueText(row.properties.FSP_ID)
     if (!fspId) return []
+    const overlapHa = measured?.eachHa[i]
+    if (overlapHa !== undefined && overlapHa < MIN_GROUND_OVERLAP_HA) return []
     return [
       {
         fspId,
         fduId: valueText(row.properties.FDU_ID) ?? undefined,
         amendment: valueText(row.properties.FSP_AMENDMENT_NUMBER) ?? undefined,
         status: valueText(row.properties.LIFE_CYCLE_STATUS_CODE) ?? undefined,
+        ...(overlapHa === undefined
+          ? {}
+          : {
+              overlapHa,
+              sharePercent: measured!.footprintHa > 0 ? Math.min(100, (overlapHa / measured!.footprintHa) * 100) : 0,
+              ...(overlapHa < SLIVER_HA ? { sliver: true } : {}),
+            }),
       },
     ]
   })
-  return { units: dedupe(units), truncated: answer.status === 'truncated' }
+  return { units: rankUnits(dedupe(units)), truncated: answer.status === 'truncated' }
 }
 
 /** Each plan's amendments as the layer's rows hold them; `permitIssued` picks the candidate in force then. */

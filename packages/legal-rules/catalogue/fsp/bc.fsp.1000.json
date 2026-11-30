@@ -1,0 +1,822 @@
+{
+  "format": "pgmaps-fsp-text/v1",
+  "fspId": "1000",
+  "title": "BC Timber Sales Seaward (Tłasta) Business Area forest stewardship plan, 2024 to 2029",
+  "transcribedOn": "2026-11-30",
+  "notes": [
+    "Only the provisions PGMaps shows beside a block are transcribed, each quote word for word from the PDF's text layer and checked against its page; the PDF is the authority.",
+    "The cover prints \"FSP ID #: 1000\", the layer's FSP_ID. The text is catalogued under amendment 2: the cover's \"Amendment #2 (February 04, 2026)\" and the document history's \"effective date February 4th, 2026\" match the layer's PLAN_DECISION_DATE and PLAN_START_DATE for amendment 2. Amendment 1's printed date (November 19, 2025) and the cover's approved date (November 26, 2024) match the layer's dates for amendments 1 and 0, whose own texts are not catalogued.",
+    "The layer lists an amendment 3 with LIFE_CYCLE_STATUS_CODE SUBMITTED and no decision, start or approval date; it is listed here as not catalogued and is not in force as far as the layer shows. It adds a fourth unit (FDU_ID 25523) that this text does not list, so that unit has no number here.",
+    "Units are numbered as the plan numbers them in C.1: 1 Central North Coast, 2 South Central Coast, 3 North Vancouver Island.",
+    "The three FDUs are not the plan's operating areas: C.1 says the FDUs cover the whole North Island – Central Coast district (less Malcolm Island) and five Campbell River landscape units, and that within them the holder will primarily operate in BCTS's defined operating areas, which can change during the plan. A block inside an FDU is therefore not shown to be inside an operating area.",
+    "C.2 lists two other holders of the plan, for the SCC FDU only, with their forest licences (amendment 2 added one of them as a signatory). Their names and licence numbers are not kept, nor are the signatories' names.",
+    "Part III A.1 is an undertaking under FPPR s. 12.1(5) to comply with FPPR ss. 35 and 36, and A.2 states the holder is exempt from preparing results or strategies for the timber objective under FPPR s. 12(8). Both are kept as kind \"result-or-strategy\". A.2 is not a general exemption: it covers only the objective set for timber, and every other objective, measure and stocking standard in the plan still applies.",
+    "Part IV A(1) only names the priority invasive species (the last two, purple loosestrife and giant hogweed, are printed on the next page and not quoted), so it has no review card.",
+    "Part V refers to Appendix A for the regeneration delay, stocking standards and free growing heights. The published PDF has 91 pages and ends with Part V: none of its appendices (A to G), including the stocking standards tables, is in it, so the regeneration delay and late free growing dates are not transcribed.",
+    "The plan applies to its holders and, by extension, to timber sale licences and other authorities the Timber Sales Manager grants under it (Part I, B and C). Which plan and amendment a permit relied on is the reviewer's record, never this file's."
+  ],
+  "units": [
+    {
+      "fduId": 24692,
+      "unit": 3,
+      "amendments": [0, 1, 2]
+    },
+    {
+      "fduId": 24693,
+      "unit": 1,
+      "amendments": [0, 1, 2]
+    },
+    {
+      "fduId": 24694,
+      "unit": 2,
+      "amendments": [0, 1, 2]
+    },
+    {
+      "fduId": 25520,
+      "unit": 3,
+      "amendments": [3]
+    },
+    {
+      "fduId": 25521,
+      "unit": 1,
+      "amendments": [3]
+    },
+    {
+      "fduId": 25522,
+      "unit": 2,
+      "amendments": [3]
+    }
+  ],
+  "unitsSource": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG FDU_NAME by FDU_ID, read 2026-11-30, matched to the plan's numbering in Part I, C.1 (the name is not kept)",
+  "revisions": [
+    {
+      "amendment": 0,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2024-11-26",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2024-11-26",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2025-03-28",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 1,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2025-11-19",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2025-11-19",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 2,
+      "text": "catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2026-02-04",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2026-02-04",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2026-02-04",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ],
+      "document": {
+        "role": "consolidated plan including amendments 1 and 2, as published by BC Timber Sales",
+        "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/seaward-tlasta/bcts_seaward_tlasta_fsp_1000_2024-29.pdf",
+        "pdfSha256": "f839b624ff96492eb986e2bc6c8e86692cea90fb77088c86948adb3d211da529",
+        "pages": 91,
+        "read": "2026-11-30",
+        "transcribedFrom": "published PDF, text layer checked against the pages"
+      },
+      "provisions": [
+        {
+          "id": "Cover",
+          "heading": "Approval date, term and what the consolidation includes",
+          "page": 1,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans", "administration"],
+          "quotes": [
+            "FSP ID #: 1000",
+            "APPROVED DATE: NOVEMBER 26, 2024. TERM: November 26, 2024 to November 25, 2029.",
+            "Consolidated Version with Amendment #1 (November 19, 2025) and Amendment #2 (February 04, 2026)."
+          ]
+        },
+        {
+          "id": "Document history",
+          "heading": "What amendments 1 and 2 changed",
+          "page": 9,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans", "administration"],
+          "quotes": [
+            "Amendment #1 (effective date November 19th, 2025) -",
+            "Minor Amendment for administrative purposes:",
+            "Amendment #2 (effective date February 4th, 2026) - The",
+            "Holder for the SCC FDU."
+          ]
+        },
+        {
+          "id": "Part II",
+          "heading": "Term of the plan",
+          "page": 19,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": [
+            "The term of this FSP is five years and begins on the date specified in writing by the minister approving the plan."
+          ]
+        },
+        {
+          "id": "I B",
+          "heading": "Application of the plan",
+          "page": 14,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures"],
+          "quotes": [
+            "Results, strategies, undertakings, measures and standards specified in the plan apply to the",
+            "holders of this FSP and where applicable, by extension to the holder of a timber sale licence, or road",
+            "permit, or other harvest authority granted by the Timber Sales Manager under the jurisdiction of this"
+          ]
+        },
+        {
+          "id": "I C",
+          "heading": "Area to which the plan applies",
+          "page": 16,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures"],
+          "quotes": [
+            "This FSP applies to all cutblocks and roads developed and managed by the FSP Holder.",
+            "does not apply to cutblocks or roads in cutting authorities issued by the Timber Sales Manager",
+            "before the commencement date of this FSP, or to previously harvested areas."
+          ]
+        },
+        {
+          "id": "I C.1",
+          "heading": "Forest development units and operating areas",
+          "page": 16,
+          "kind": "unit",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": [
+            "The plan area is divided into 3 FDUs, which have been established to be in accordance with existing",
+            "Within the 3 larger FDUs there are multiple operating areas, within which the FSP Holder will",
+            "isolation, cutblocks and roads will be developed within BCTS’s defined operating areas.",
+            "development planning, the FDUs in this FSP include the entire area of the North Island – Central",
+            "Coast Resource District, excluding Malcolm Island, and include the Fulmore, Gray, Thurlow, Estero"
+          ]
+        },
+        {
+          "id": "I C.1 FDU 1",
+          "heading": "Forest development unit 1",
+          "page": 16,
+          "kind": "unit",
+          "fdus": [1],
+          "topics": ["plans"],
+          "quotes": ["Central North Coast (CNC),"]
+        },
+        {
+          "id": "I C.1 FDU 2",
+          "heading": "Forest development unit 2",
+          "page": 16,
+          "kind": "unit",
+          "fdus": [2],
+          "topics": ["plans"],
+          "quotes": ["South Central Coast (SCC),"]
+        },
+        {
+          "id": "I C.1 FDU 3",
+          "heading": "Forest development unit 3",
+          "page": 16,
+          "kind": "unit",
+          "fdus": [3],
+          "topics": ["plans"],
+          "quotes": ["and North Vancouver Island (NVI)."]
+        },
+        {
+          "id": "I C.2",
+          "heading": "Holders of the plan",
+          "page": 17,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures"],
+          "quotes": ["This FSP applies to Holder(s) listed below:", "CNC, SCC, and NVI FDUs"]
+        },
+        {
+          "id": "III A.1",
+          "heading": "Soils: undertaking to comply with FPPR ss. 35 and 36",
+          "page": 20,
+          "kind": "result-or-strategy",
+          "fdus": "all",
+          "topics": ["soils"],
+          "quotes": [
+            "The FSP Holder undertakes to comply with sections 35 and 36 of the FPPR.",
+            "s. 35 - Soil Disturbance Limits",
+            "s. 36 - Permanent Access Structure Limits",
+            "FDUs to which these R/S apply: CNC, SCC, NVI"
+          ]
+        },
+        {
+          "id": "III A.2",
+          "heading": "Timber: exempt from specifying results or strategies (FPPR s. 12(8))",
+          "page": 20,
+          "kind": "result-or-strategy",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": [
+            "The FSP Holder is exempt from the requirement to prepare results or strategies for the objective set",
+            "by government for timber - FPPR 12 (8)."
+          ]
+        },
+        {
+          "id": "IV A(1)",
+          "heading": "Invasive plants: priority species",
+          "page": 86,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "For the purpose of the Measures to prevent the introduction and spread of invasive plants,",
+            "priority species are:",
+            "Knotweeds;",
+            "Scotch Broom;",
+            "Yellow Iris;"
+          ],
+          "cards": []
+        },
+        {
+          "id": "IV A(2)",
+          "heading": "Invasive plants: preventing introduction or spread",
+          "page": 87,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "The FSP Holder will prevent the introduction or spread of priority invasive plants and plants",
+            "listed on the Invasive Plants Regulation, if the introduction or spread is likely to be the result of",
+            "the FSP Holder’s Primary Forest Activities."
+          ],
+          "cards": [
+            {
+              "id": "prevent",
+              "title": "Prevent introducing or spreading priority and listed invasive plants",
+              "trigger": {
+                "text": "Introduction or spread is likely to result from the holder's primary forest activities.",
+                "quote": "listed on the Invasive Plants Regulation, if the introduction or spread is likely to be the result of"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "The FSP Holder will prevent the introduction or spread of priority invasive plants and plants"
+              },
+              "action": {
+                "text": "Prevent the introduction or spread of priority invasive plants and plants listed on the Invasive Plants Regulation.",
+                "quote": "The FSP Holder will prevent the introduction or spread of priority invasive plants and plants"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "Records of how invasive plants were considered in planning and carrying out the block's activities"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "IV A(3)",
+          "heading": "Invasive plants: training, and reporting infestations",
+          "page": 87,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "To identify and report infestations of invasive plants associated with the FSP Holder’s Primary",
+            "ensure staff, and personnel conducting authorized Primary Forest Activities are trained",
+            "in the identification of priority invasive plants and plants listed on the Invasive Plants",
+            "report infestations of priority invasive plants and plants listed on the Invasive Plants",
+            "other format that is acceptable to Invasives BC at the earliest opportunity not",
+            "exceeding 30 days from when the plant occurrence is observed or reported to BCTS"
+          ],
+          "cards": [
+            {
+              "id": "training",
+              "title": "Train staff and personnel to identify priority and listed invasive plants",
+              "trigger": {
+                "text": "Staff and personnel conduct authorized primary forest activities in the plan area.",
+                "quote": "ensure staff, and personnel conducting authorized Primary Forest Activities are trained"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "To identify and report infestations of invasive plants associated with the FSP Holder’s Primary"
+              },
+              "action": {
+                "text": "Ensure they are trained to identify priority invasive plants and plants on the Invasive Plants Regulation.",
+                "quote": "in the identification of priority invasive plants and plants listed on the Invasive Plants"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["Training records for the staff and contractors who worked on the block"]
+            },
+            {
+              "id": "report-infestations",
+              "title": "Report infestations to Invasives BC within 30 days",
+              "trigger": {
+                "text": "An infestation of priority or listed invasive plants is observed or reported to BCTS staff.",
+                "quote": "exceeding 30 days from when the plant occurrence is observed or reported to BCTS"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "To identify and report infestations of invasive plants associated with the FSP Holder’s Primary"
+              },
+              "action": {
+                "text": "Report it to Invasives BC through the Report Invasives BC app or another format acceptable to Invasives BC.",
+                "quote": "report infestations of priority invasive plants and plants listed on the Invasive Plants"
+              },
+              "timing": {
+                "text": "At the earliest opportunity, not more than 30 days after it is observed or reported.",
+                "quote": "exceeding 30 days from when the plant occurrence is observed or reported to BCTS"
+              },
+              "exceptions": [],
+              "evidence": [
+                "The report to Invasives BC with its submission date and the date the infestation was observed or reported"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "IV A(4)",
+          "heading": "Invasive plants: limiting disturbance and revegetating exposed soil",
+          "page": 87,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "The FSP Holder will mitigate the conditions suitable for the establishment of invasive plant",
+            "minimizing ground disturbance in areas prone to invasive plants;",
+            "revegetating exposed soil (>0.1 contiguous hectares, excluding the road prism) that has",
+            "been disturbed by Primary Forest Activities authorized by the FSP Holder, within 2",
+            "growing seasons after soil disturbance, recognizing that spring and fall are optimum",
+            "seed used will be either a native seed or an agronomic grass seed that is a grade",
+            "of Common No. 1 Forage Mixture or better;",
+            "“Certificate of Seed Analysis” and any seed lots with invasive seed will be"
+          ],
+          "cards": [
+            {
+              "id": "minimize-disturbance",
+              "title": "Minimize ground disturbance where invasive plants are likely",
+              "trigger": {
+                "text": "Activities in areas prone to invasive plants.",
+                "quote": "minimizing ground disturbance in areas prone to invasive plants;"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "The FSP Holder will mitigate the conditions suitable for the establishment of invasive plant"
+              },
+              "action": {
+                "text": "Minimize ground disturbance.",
+                "quote": "minimizing ground disturbance in areas prone to invasive plants;"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "Site plan or operational notes showing how ground disturbance was limited in invasive-prone areas"
+              ]
+            },
+            {
+              "id": "revegetate",
+              "title": "Revegetate exposed soil over 0.1 ha within two growing seasons",
+              "trigger": {
+                "text": "Primary forest activities authorized by the holder expose soil over more than 0.1 contiguous hectares.",
+                "quote": "revegetating exposed soil (>0.1 contiguous hectares, excluding the road prism) that has"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "The FSP Holder will mitigate the conditions suitable for the establishment of invasive plant"
+              },
+              "action": {
+                "text": "Revegetate the exposed soil.",
+                "quote": "revegetating exposed soil (>0.1 contiguous hectares, excluding the road prism) that has"
+              },
+              "timing": {
+                "text": "Within 2 growing seasons after the soil disturbance.",
+                "quote": "growing seasons after soil disturbance, recognizing that spring and fall are optimum"
+              },
+              "exceptions": [
+                {
+                  "text": "The road prism is excluded.",
+                  "quote": "revegetating exposed soil (>0.1 contiguous hectares, excluding the road prism) that has"
+                }
+              ],
+              "evidence": ["Revegetation records: area, location, date seeded and the date of the soil disturbance"]
+            },
+            {
+              "id": "seed-quality",
+              "title": "Use native or Common No. 1 grade seed, checked by a Certificate of Seed Analysis",
+              "trigger": {
+                "text": "Seed is used to revegetate exposed soil.",
+                "quote": "seed used will be either a native seed or an agronomic grass seed that is a grade"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "The FSP Holder will mitigate the conditions suitable for the establishment of invasive plant"
+              },
+              "action": {
+                "text": "Use native seed or agronomic grass seed of Common No. 1 Forage Mixture grade or better, free of listed invasive species.",
+                "quote": "of Common No. 1 Forage Mixture or better;"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["The Certificate of Seed Analysis for each seed lot used, and any rejected lots"]
+            }
+          ]
+        },
+        {
+          "id": "IV A(5)",
+          "heading": "Invasive plants: a plan to prevent or reduce spread",
+          "page": 87,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "to prevent or reduce the spread of priority invasive plants and plants listed on the Invasive",
+            "consultation with a Provincial Invasive Species Specialist as necessary, develop and implement a",
+            "plan which includes appropriate timelines to prevent or mitigate the spread which may include:",
+            "require all ground based equipment be cleaned of soil and plant material before",
+            "FDUs to which these R/S apply: CNC, SCC, NVI"
+          ],
+          "cards": [
+            {
+              "id": "spread-plan",
+              "title": "Develop and carry out a plan with timelines to prevent or reduce spread",
+              "trigger": {
+                "text": "Spread of priority or listed invasive plants as a result of the holder's primary forest activities.",
+                "quote": "to prevent or reduce the spread of priority invasive plants and plants listed on the Invasive"
+              },
+              "actor": {
+                "text": "The FSP holder, consulting a provincial invasive species specialist as necessary.",
+                "quote": "consultation with a Provincial Invasive Species Specialist as necessary, develop and implement a"
+              },
+              "action": {
+                "text": "Develop and implement a plan, which may include not brushing priority species, cleaning equipment and inspecting material sources.",
+                "quote": "plan which includes appropriate timelines to prevent or mitigate the spread which may include:"
+              },
+              "timing": {
+                "text": "The plan includes its own timelines.",
+                "quote": "plan which includes appropriate timelines to prevent or mitigate the spread which may include:"
+              },
+              "exceptions": [],
+              "evidence": ["The plan, its timelines, any specialist consultation, and records of carrying it out"]
+            }
+          ]
+        },
+        {
+          "id": "IV B",
+          "heading": "Natural range barriers: annual range tenure check",
+          "page": 88,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "The following measures apply to all LUs:",
+            "Each year under the term of this FSP, if conducting Primary Forest Activities in a landscape",
+            "unit with a range tenure, the FSP Holder will confirm, and if applicable, update the range",
+            "tenures information related to the area under the plan.",
+            "On the date of submission of this FSP, the only range tenure in the Plan Area is found in the",
+            "Bella Coola landscape unit."
+          ],
+          "cards": [
+            {
+              "id": "annual-range-check",
+              "title": "Confirm and update range tenure information each year",
+              "trigger": {
+                "text": "A year in which the holder conducts primary forest activities in a landscape unit with a range tenure.",
+                "quote": "Each year under the term of this FSP, if conducting Primary Forest Activities in a landscape"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "unit with a range tenure, the FSP Holder will confirm, and if applicable, update the range"
+              },
+              "action": {
+                "text": "Confirm, and if applicable update, the range tenure information for the plan area.",
+                "quote": "unit with a range tenure, the FSP Holder will confirm, and if applicable, update the range"
+              },
+              "timing": {
+                "text": "Each year of the plan's term.",
+                "quote": "Each year under the term of this FSP, if conducting Primary Forest Activities in a landscape"
+              },
+              "exceptions": [],
+              "evidence": ["The year's range tenure check for the landscape unit, with its date and source"]
+            }
+          ]
+        },
+        {
+          "id": "IV B(3)",
+          "heading": "Natural range barriers: contacting the range tenure holder",
+          "page": 88,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "Before the FSP Holder carries out or authorizes Timber Harvesting or road construction on an",
+            "area that contains or is adjacent to a range tenure, the FSP Holder will contact the range",
+            "tenure holder regarding the planned Timber Harvesting and road construction."
+          ],
+          "cards": [
+            {
+              "id": "contact",
+              "title": "Contact the range tenure holder before harvesting or road construction",
+              "trigger": {
+                "text": "Timber harvesting or road construction is planned on an area containing or adjacent to a range tenure.",
+                "quote": "area that contains or is adjacent to a range tenure, the FSP Holder will contact the range"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "area that contains or is adjacent to a range tenure, the FSP Holder will contact the range"
+              },
+              "action": {
+                "text": "Contact the range tenure holder about the planned harvesting and road construction.",
+                "quote": "tenure holder regarding the planned Timber Harvesting and road construction."
+              },
+              "timing": {
+                "text": "Before the holder carries out or authorizes the harvesting or road construction.",
+                "quote": "Before the FSP Holder carries out or authorizes Timber Harvesting or road construction on an"
+              },
+              "exceptions": [],
+              "evidence": [
+                "Correspondence with the range tenure holder, dated before harvesting or road construction was carried out or authorized"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "IV B(4)",
+          "heading": "Natural range barriers: agreeing and carrying out mitigation",
+          "page": 88,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "Where the range tenure holder referred to in subsection (3) provides to the FSP Holder a",
+            "response, that the planned harvest and road construction has the potential to remove or",
+            "render ineffective a natural range barrier, the FSP Holder will:",
+            "come to an agreement with the range tenure holder on appropriate mitigation",
+            "employ any measures agreed to with the range tenure holder, and",
+            "in the absence of any agreed upon measures, make reasonable mitigation efforts.",
+            "FDUs to which these R/S apply: CNC, SCC, NVI"
+          ],
+          "cards": [
+            {
+              "id": "agree",
+              "title": "Come to an agreement with the range tenure holder on mitigation",
+              "trigger": {
+                "text": "The range tenure holder responds that the planned harvest and road construction could remove or render ineffective a natural range barrier.",
+                "quote": "response, that the planned harvest and road construction has the potential to remove or"
+              },
+              "actor": {
+                "text": "The FSP holder, with the range tenure holder.",
+                "quote": "render ineffective a natural range barrier, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Come to an agreement on appropriate mitigation efforts.",
+                "quote": "come to an agreement with the range tenure holder on appropriate mitigation"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["A record of the agreement with the range tenure holder on mitigation efforts"]
+            },
+            {
+              "id": "employ-measures",
+              "title": "Carry out the measures agreed with the range tenure holder",
+              "trigger": {
+                "text": "Measures have been agreed with the range tenure holder.",
+                "quote": "employ any measures agreed to with the range tenure holder, and"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "render ineffective a natural range barrier, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Employ the agreed measures.",
+                "quote": "employ any measures agreed to with the range tenure holder, and"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["Records showing each agreed measure was carried out, with dates"]
+            },
+            {
+              "id": "reasonable-efforts",
+              "title": "Make reasonable mitigation efforts where no measures are agreed",
+              "trigger": {
+                "text": "The range tenure holder raised a potential impact and no measures were agreed.",
+                "quote": "in the absence of any agreed upon measures, make reasonable mitigation efforts."
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "render ineffective a natural range barrier, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Make reasonable mitigation efforts.",
+                "quote": "in the absence of any agreed upon measures, make reasonable mitigation efforts."
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["A record of why no measures were agreed and the mitigation efforts made"]
+            }
+          ]
+        },
+        {
+          "id": "V(1)",
+          "heading": "Stocking: FPPR s. 44(1) applies to all cutblocks",
+          "page": 89,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["Section 44(1) of the FPPR applies to all cutblocks, within all LUs, harvested under this FSP."]
+        },
+        {
+          "id": "V(2)",
+          "heading": "Stocking: regeneration delay, standards and free growing heights in Appendix A",
+          "page": 89,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "For the purposes of section 44(1)(a) and (b) of the FPPR, the relevant regeneration delay date,",
+            "stocking standards and free growing tree heights for cutblocks harvested under this plan are set",
+            "out in Appendix A. Application of these standards will be determined by the appropriate"
+          ]
+        },
+        {
+          "id": "V(3)",
+          "heading": "Stocking: FPPR s. 44(3) does not apply",
+          "page": 89,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "No commercial thinning, intermediate cutting or removal of individual trees is proposed under",
+            "this plan, so section 44(3) of the FPPR does not apply."
+          ]
+        },
+        {
+          "id": "V(4)",
+          "heading": "Stocking: minimum inter-tree distance",
+          "page": 89,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "The MITD between well-spaced tree is two (2.0) metres, but this can be reduced for site specific",
+            "circumstances identified in the Site Plan, as follows:",
+            "1.6 metres in mechanical site prepared areas (including areas stump treated for root"
+          ]
+        },
+        {
+          "id": "V(5)",
+          "heading": "Stocking: share of acceptable species",
+          "page": 89,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "All acceptable species set out in Appendix A can only account for a combined maximum of 20-",
+            "30% of the free growing silviculture label (well-spaced trees) in a Standard Unit."
+          ]
+        },
+        {
+          "id": "V(7)",
+          "heading": "Stocking: broadleaf minimum stocking on part of a standard unit",
+          "page": 89,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Despite the Minimum Stocking Standard (MSS) as set out in Appendix A, 20% of the Net Area to",
+            "be Reforested (NAR) per Standard Unit (SU) may have a MSS of 800 stems per hectares (sph)."
+          ]
+        },
+        {
+          "id": "V(8)",
+          "heading": "Stocking: acceptable broadleaf crop trees",
+          "page": 89,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["For the FSP Broadleaf stocking standards, an acceptable broadleaf crop tree must:"]
+        }
+      ]
+    },
+    {
+      "amendment": 3,
+      "text": "not-catalogued",
+      "dates": []
+    }
+  ]
+}

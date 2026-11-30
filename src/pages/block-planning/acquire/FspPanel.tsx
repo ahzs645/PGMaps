@@ -12,10 +12,12 @@ import {
   readFspAmendments,
   readFspUnits,
   readStandardsRegimes,
+  shareText,
   unitsFromGroundRead,
   type FspUnit,
   type StandardsRegime,
 } from './fsp'
+import { FspPlanText } from './FspPlanText'
 import { FSP_BASES, FSP_BASIS_LABELS, recordIdsOf, type FspBasis } from './record'
 import { localToday } from './RecordsSection'
 
@@ -61,7 +63,13 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
     setUnits({ status: 'reading' })
     try {
       const { shape } = groundFootprint(plan, block, schedule)
-      const { units: value } = await readFspUnits({ footprint: shape.geometry, fetch: fetchOf, signal })
+      const { groundOverlay } = await import('../oldForest/oldForest')
+      const { units: value } = await readFspUnits({
+        footprint: shape.geometry,
+        fetch: fetchOf,
+        signal,
+        measure: groundOverlay.measure,
+      })
       if (!signal.aborted) setUnits({ status: 'read', value })
     } catch (e) {
       if (!signal.aborted) setUnits({ status: 'failed', error: failure(e) })
@@ -116,6 +124,10 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
                   {u.fduId ? ` · FDU ${u.fduId}` : ''}
                   {u.amendment ? ` · amendment ${u.amendment}` : ''}
                   {u.status ? ` · ${u.status.toLowerCase()}` : ''}
+                  {u.overlapHa !== undefined &&
+                    (u.sliver
+                      ? ` · touches the block by ${Math.max(1, Math.round(u.overlapHa * 10_000))} m²: the boundaries meeting`
+                      : ` · ${shareText(u.sharePercent ?? 0)} of the block`)}
                   {bctsPlanOf(u.fspId) && (
                     <>
                       {' · '}
@@ -134,7 +146,8 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
         <p className="text-2xs text-muted-foreground">
           {units.status !== 'read' && fromGround ? `From On this ground, read ${ground!.readOn}. ` : ''}
           The layer names no holder (no name is read), lists at most five licences, and shows current units: a permit
-          may have relied on an earlier plan.
+          may have relied on an earlier plan. Plans are listed by how much of the block a unit of theirs covers, which
+          says where the units lie, never which plan the permit relied on.
         </p>
         <Button size="sm" variant="outline" disabled={units.status === 'reading'} onClick={() => void readUnits()}>
           {units.status === 'reading'
@@ -145,6 +158,8 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
         </Button>
         {units.status === 'failed' && <InlineAlert tone="error">Not read: {units.error}</InlineAlert>}
       </div>
+
+      <FspPlanText fspIds={fspIds} units={shownUnits} stated={ids.fsp} plan={plan} edit={edit} block={block.id} />
 
       {fspIds.length > 0 && (
         <div className="space-y-1.5">

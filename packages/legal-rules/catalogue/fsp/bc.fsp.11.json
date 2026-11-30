@@ -1,0 +1,1022 @@
+{
+  "format": "pgmaps-fsp-text/v1",
+  "fspId": "11",
+  "title": "Prince George and Stuart Nechako forest stewardship plan",
+  "transcribedOn": "2026-11-30",
+  "notes": [
+    "Only the provisions PGMaps shows beside a block are transcribed, each quote word for word from the PDF's text layer and checked against its page; the PDF is the authority.",
+    "The plan calls itself \"FSP 2\"; the FDU layer holds it as FSP_ID 11. They are tied by the cover's \"Approved November 14, 2017\", which is the layer's PLAN_DECISION_DATE for amendment 43, and by amendment 43's four units matching the four units the plan's Table 3 lists. The layer's FSP_ID 2 is a different plan (2005 to 2011) and is not this one.",
+    "The layer numbers this plan's amendments 43 to 61 (no 48); 43 is its decision of 2017-11-14. The plan's own labels (ARA-nnn, ANRA-nnn) are a separate series.",
+    "The catalogued text is the holder's posted \"Current FSP Text\" (linked from the holder's FSP page, a Google Drive file; the URL here is its direct download). Its cover states \"Updated with Amendment Requiring Approval 15\" and \"Submitted March 20, 2024\", and paragraph 2.1 gives the same submission date. The PDF prints no approval date or decision letter for it, and its document properties title it \"DRAFT\", so PGMaps does not call it approved text.",
+    "Because the PDF prints only a submission date, it is not tied to a layer amendment: it is recorded under its own label, 15, which is not the layer's numbering. Layer amendments 59 (decision 2024-03-28) and 60 (decision 2024-07-29) are the first decided after that submission date; the document does not say whether either is ARA-015.",
+    "The consolidation mixes page footers from earlier versions: pages 1 to 5 print \"March 20, 2024 FSP 2 ARA-015\", and other pages print ARA-013 (March 31, 2023), ARA-012 (June 2021), ARA-009 (September 20, 2021), ARA-002 (July 23, 2018), ANRA-011 (March 3, 2021) or the original \"August 11, 2017 FSP 2\". The footers are recorded as printed and are not read as the date each page took effect.",
+    "The holder's page calls ARA-015 the latest approved amendment, but the layer lists amendment 61 as APPROVED (decision 2025-12-17, approval 2026-02-18) with a fifth unit this text does not list; amendment 61's text is not catalogued, and its fifth unit (FDU_ID 25261) is given no unit number here because the plan text does not number it.",
+    "The plan names its units by letters and by agreement, not by number. Units are numbered 1 to 4 here in the order Table 3 lists them: 1 the multi-holder unit, 2 TFL 30, 3 the community forest agreement's unit, 4 the First Nations woodland licence's unit. Units 3 and 4 are named in the plan by their agreement numbers, which are not kept.",
+    "The plan names its agreement holders and their licences (Tables 1 to 3, Appendices G and H) and signatories; none is kept.",
+    "Appendices A, B, C and E (even-aged, uneven-aged, enhanced and standard-unit stocking standards) are scanned images with no text layer: their tables, regeneration delays and late free growing dates are not transcribed. Appendix D, for the community forest agreement's holder, is text; its general criteria are transcribed (regeneration delay 7 years) but its tables, which carry the late free growing years, are not.",
+    "Section 7.1 sends the community forest agreement's holder to Appendix D and everyone else to Appendices A to C; the provisions are given units 3 and 1, 2, 4 on Table 3's pairing of that holder with unit 3.",
+    "Natural range barrier measures (6.2) ask for contact and an agreement on mitigation and timelines before permit submission; they print no step for carrying out the agreed measures.",
+    "The text prints a five-year term from November 14, 2017. The layer's PLAN_END_DATE varies by amendment (2017-08-23 for 43 to 45, 2022-11-13 for 46 to 55 except 53, 2022-05-13 for 53 and 57 to 59, 2025-03-13 for 56, 2026-03-13 for 60 and 61); end dates are not recorded as amendment dates here.",
+    "The layer also lists FSP_ID 1067, starting 2026-03-12, whose unit names match this plan's units 2 to 4. It is a separate plan and is not transcribed here.",
+    "The plan applies to its agreement holders and agreements (3.1). Which plan and amendment a permit relied on is the reviewer's record, never this file's."
+  ],
+  "units": [
+    {
+      "fduId": 19360,
+      "unit": 1,
+      "amendments": [43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57]
+    },
+    {
+      "fduId": 19361,
+      "unit": 2,
+      "amendments": [43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57]
+    },
+    {
+      "fduId": 19362,
+      "unit": 3,
+      "amendments": [43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57]
+    },
+    {
+      "fduId": 19363,
+      "unit": 4,
+      "amendments": [43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57]
+    },
+    {
+      "fduId": 24606,
+      "unit": 1,
+      "amendments": [58, 59, 60]
+    },
+    {
+      "fduId": 24607,
+      "unit": 3,
+      "amendments": [58, 59, 60]
+    },
+    {
+      "fduId": 24608,
+      "unit": 4,
+      "amendments": [58, 59, 60]
+    },
+    {
+      "fduId": 24609,
+      "unit": 2,
+      "amendments": [58, 59, 60]
+    },
+    {
+      "fduId": 25257,
+      "unit": 1,
+      "amendments": [61]
+    },
+    {
+      "fduId": 25258,
+      "unit": 3,
+      "amendments": [61]
+    },
+    {
+      "fduId": 25259,
+      "unit": 4,
+      "amendments": [61]
+    },
+    {
+      "fduId": 25260,
+      "unit": 2,
+      "amendments": [61]
+    }
+  ],
+  "unitsSource": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG FDU_NAME by FDU_ID, read 2026-11-30, matched to the order of the plan's Table 3 (the name is not kept: two units are named by agreement numbers)",
+  "revisions": [
+    {
+      "amendment": 15,
+      "text": "catalogued",
+      "dates": [],
+      "document": {
+        "role": "the holder's posted consolidation, stating it is updated with amendment requiring approval 15 (submitted March 20, 2024); no approval is printed",
+        "url": "https://drive.google.com/uc?export=download&id=15L7kSPbVp-XBcIhzHpBrrNa5SdOpCoBx",
+        "pdfSha256": "368c614d79e6cd3a34c178044a748015e2cde180b53ec50e2c57ac04eff8871a",
+        "pages": 62,
+        "read": "2026-11-30",
+        "transcribedFrom": "published PDF, text layer checked against the pages"
+      },
+      "provisions": [
+        {
+          "id": "Cover",
+          "heading": "What the consolidation states it is",
+          "page": 1,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans", "administration"],
+          "quotes": [
+            "Approved November 14, 2017",
+            "Updated with Amendment Requiring Approval 15",
+            "Submitted March 20, 2024"
+          ]
+        },
+        {
+          "id": "2",
+          "heading": "Date of submission, commencement of term and term",
+          "page": 7,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": [
+            "The date of submission of this Forest Stewardship Plan (this “FSP”) is March 20, 2024.",
+            "The Commencement of Term for this FSP is November 14, 2017.",
+            "The Term of this FSP is 5 years from the Commencement of Term."
+          ]
+        },
+        {
+          "id": "3.1",
+          "heading": "Application of the plan to its agreement holders",
+          "page": 8,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures"],
+          "quotes": ["Subject to Paragraph 4.1 and 4.2 this FSP applies to the Agreement Holders. and Agreements"]
+        },
+        {
+          "id": "3.4",
+          "heading": "Cutblocks and roads from before the plan (FRPA s. 197(7))",
+          "page": 9,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures", "roads"],
+          "quotes": [
+            "the results, strategies, measures and stocking requirements of FSP 2 apply to each agreement",
+            "harvesting on the cutblock has not commenced,",
+            "the results, strategies and measures of FSP 2 apply to each road that is the subject of a road",
+            "permit granted to an Agreement Holder if the road permit was granted before the approval of this",
+            "FSP, and is still in effect on the Commencement of Term of FSP 2."
+          ]
+        },
+        {
+          "id": "4.1",
+          "heading": "Forest development units in effect on the date of submission",
+          "page": 9,
+          "kind": "unit",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": ["The following forest development units are in effect on the Date of Submission of this FSP."]
+        },
+        {
+          "id": "4 Figure 1",
+          "heading": "Unit boundaries and land left out of the units",
+          "page": 10,
+          "kind": "unit",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures"],
+          "quotes": [
+            "Figure 1 shows the boundaries of all FDU’s in this FSP.",
+            "Woodlots, private land, Indian reserves, Lheidli T’enneh Designated Areas and any other lands with",
+            "fall within the FDU area, are not to be considered part the FDU area and may or may not be shown on"
+          ]
+        },
+        {
+          "id": "6.1",
+          "heading": "Invasive plants: definition and annual training",
+          "page": 32,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "the measures for all FDU’s are",
+            "Invasive Plants are those plants listed in the Invasive Plants Regulation.",
+            "On an annual basis the Agreement Holders will train staff and contractors through annual",
+            "Identifying priority invasive plants that exist or threaten to establish within the Agreement",
+            "Prevention mechanisms such as:",
+            "Discussion around not parking equipment in areas infested with invasive"
+          ],
+          "cards": [
+            {
+              "id": "annual-training",
+              "title": "Train staff and contractors each year in invasive plant identification and prevention",
+              "trigger": {
+                "text": "Every year, across all of the plan's units.",
+                "quote": "On an annual basis the Agreement Holders will train staff and contractors through annual"
+              },
+              "actor": {
+                "text": "The agreement holders.",
+                "quote": "On an annual basis the Agreement Holders will train staff and contractors through annual"
+              },
+              "action": {
+                "text": "Train staff and contractors to identify priority invasive plants in the holders' area and in prevention, such as not parking equipment in infested areas.",
+                "quote": "Identifying priority invasive plants that exist or threaten to establish within the Agreement"
+              },
+              "timing": {
+                "text": "Annually.",
+                "quote": "On an annual basis the Agreement Holders will train staff and contractors through annual"
+              },
+              "exceptions": [],
+              "evidence": [
+                "Training records for the year: date, who attended, and the invasive plant and prevention topics covered"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(c)",
+          "heading": "Invasive plants: identifying known sites and high-risk sites",
+          "page": 33,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "on an annual basis, the area of known and newly identified sites of invasive plants, and sites",
+            "with a priority rating of high and extremely high risk to invasive plant establishment, as outlined",
+            "in Table 12 will be identified using information gathered from provincial resources and/or",
+            "These sites are less than or equal to 0.25 ha and there is a good",
+            "These sites are less than or equal to 0.5 ha and must have a"
+          ],
+          "cards": [
+            {
+              "id": "identify-sites",
+              "title": "Identify known invasive plant sites and high or extremely high risk sites each year",
+              "trigger": {
+                "text": "Every year, for known and newly identified invasive plant sites and sites rated high or extremely high risk in Table 12.",
+                "quote": "with a priority rating of high and extremely high risk to invasive plant establishment, as outlined"
+              },
+              "actor": {
+                "text": "The agreement holders, using provincial information and/or their own staff.",
+                "quote": "in Table 12 will be identified using information gathered from provincial resources and/or"
+              },
+              "action": {
+                "text": "Identify the area of those sites; Table 12 defines extremely high risk (0.25 ha or less) and high risk (0.5 ha or less).",
+                "quote": "on an annual basis, the area of known and newly identified sites of invasive plants, and sites"
+              },
+              "timing": {
+                "text": "Annually.",
+                "quote": "on an annual basis, the area of known and newly identified sites of invasive plants, and sites"
+              },
+              "exceptions": [],
+              "evidence": [
+                "The year's list or map of invasive plant sites and high-risk sites near the block, and its sources"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(d)",
+          "heading": "Invasive plants: recording and reporting new sites",
+          "page": 33,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "where the Agreement Holders staff or contractors identify new sites of priority invasive plants,",
+            "within the Agreement Holders area, a record containing site location and plant species will be",
+            "documented and reported to an invasive plant specialist."
+          ],
+          "cards": [
+            {
+              "id": "record-and-report",
+              "title": "Record and report new priority invasive plant sites to an invasive plant specialist",
+              "trigger": {
+                "text": "Staff or contractors find a new site of priority invasive plants in the holders' area.",
+                "quote": "where the Agreement Holders staff or contractors identify new sites of priority invasive plants,"
+              },
+              "actor": {
+                "text": "The agreement holders' staff or contractors.",
+                "quote": "where the Agreement Holders staff or contractors identify new sites of priority invasive plants,"
+              },
+              "action": {
+                "text": "Document a record with the site location and plant species and report it to an invasive plant specialist.",
+                "quote": "within the Agreement Holders area, a record containing site location and plant species will be"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The site record (location, species) and the report sent to an invasive plant specialist, with its date"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(e)",
+          "heading": "Invasive plants: re-vegetating disturbed ground at identified sites",
+          "page": 33,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "within the sites in subparagraph (c), areas disturbed by the Agreement Holder through",
+            "road/landing construction that have not been or are not to be reforested, within harvested",
+            "cutblocks and road right-of-ways, will be re-vegetated within one year of completion of the",
+            "harvest/construction to minimize seedbed available for colonization by invasive plants, and;"
+          ],
+          "cards": [
+            {
+              "id": "revegetate",
+              "title": "Re-vegetate road and landing disturbance at identified sites within one year",
+              "trigger": {
+                "text": "Road or landing construction by the agreement holder disturbs ground within the sites identified under (c), in cutblocks or road rights-of-way.",
+                "quote": "within the sites in subparagraph (c), areas disturbed by the Agreement Holder through"
+              },
+              "actor": {
+                "text": "The agreement holder.",
+                "quote": "within the sites in subparagraph (c), areas disturbed by the Agreement Holder through"
+              },
+              "action": {
+                "text": "Re-vegetate the disturbed areas to minimize seedbed for invasive plants.",
+                "quote": "cutblocks and road right-of-ways, will be re-vegetated within one year of completion of the"
+              },
+              "timing": {
+                "text": "Within one year of completing the harvest or construction.",
+                "quote": "cutblocks and road right-of-ways, will be re-vegetated within one year of completion of the"
+              },
+              "exceptions": [
+                {
+                  "text": "Areas that have been or are to be reforested are not included.",
+                  "quote": "road/landing construction that have not been or are not to be reforested, within harvested"
+                }
+              ],
+              "evidence": [
+                "Seeding or re-vegetation records for the disturbed areas: location, date, and the completion date of harvest or construction"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(f)",
+          "heading": "Invasive plants: grass seed mix standard",
+          "page": 33,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "the seed mix used in all grass seeding activities shall meet or exceed the Common #No.1",
+            "Forage Mixture specifications as defined by the Seeds Act"
+          ],
+          "cards": [
+            {
+              "id": "seed-mix",
+              "title": "Use grass seed meeting Common No. 1 Forage Mixture under the Seeds Act",
+              "trigger": {
+                "text": "Any grass seeding activity.",
+                "quote": "the seed mix used in all grass seeding activities shall meet or exceed the Common #No.1"
+              },
+              "actor": {
+                "text": "The agreement holders (the plan does not name who seeds).",
+                "quote": "the seed mix used in all grass seeding activities shall meet or exceed the Common #No.1"
+              },
+              "action": {
+                "text": "Use a seed mix that meets or exceeds the Common No. 1 Forage Mixture specifications.",
+                "quote": "Forage Mixture specifications as defined by the Seeds Act"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["Seed lot tags or certificates showing the grade of the seed mix used"]
+            }
+          ]
+        },
+        {
+          "id": "6.2",
+          "heading": "Natural range barriers: definition and annual range tenure update",
+          "page": 33,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "the measures for all FDU’s are",
+            "In this section the term natural range barriers refers to a river, rockface, dense timber, or any",
+            "other naturally occurring feature that stops or significantly impedes livestock movement to and",
+            "On an annual basis, the agreement holders will obtain the most recent range tenure holder",
+            "information from the District range staff and update contact information and spatial datasets"
+          ],
+          "cards": [
+            {
+              "id": "annual-range-update",
+              "title": "Get current range tenure holder information from district range staff each year",
+              "trigger": {
+                "text": "Every year, across all of the plan's units.",
+                "quote": "On an annual basis, the agreement holders will obtain the most recent range tenure holder"
+              },
+              "actor": {
+                "text": "The agreement holders.",
+                "quote": "On an annual basis, the agreement holders will obtain the most recent range tenure holder"
+              },
+              "action": {
+                "text": "Obtain the latest range tenure holder information from district range staff and update contacts and spatial data.",
+                "quote": "information from the District range staff and update contact information and spatial datasets"
+              },
+              "timing": {
+                "text": "Annually.",
+                "quote": "On an annual basis, the agreement holders will obtain the most recent range tenure holder"
+              },
+              "exceptions": [],
+              "evidence": [
+                "The year's request to district range staff and the updated range tenure contacts and map layer, with dates"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2(c)",
+          "heading": "Natural range barriers: contacting range tenure holders before permit submission",
+          "page": 33,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "Prior to permit submission for cutblocks and/or road construction, any range tenure holder",
+            "identified under (b) that holds a range tenure overlapping the proposed submission areas will be",
+            "contacted by the agreement holder to communicate development plans and asked to provide",
+            "input on potential impacts to natural range barriers;"
+          ],
+          "cards": [
+            {
+              "id": "contact-before-submission",
+              "title": "Contact overlapping range tenure holders before submitting the permit",
+              "trigger": {
+                "text": "Cutblocks or road construction are planned where a range tenure identified under (b) overlaps the proposed submission area.",
+                "quote": "identified under (b) that holds a range tenure overlapping the proposed submission areas will be"
+              },
+              "actor": {
+                "text": "The agreement holder.",
+                "quote": "contacted by the agreement holder to communicate development plans and asked to provide"
+              },
+              "action": {
+                "text": "Tell the range tenure holder about the development plans and ask for input on impacts to natural range barriers.",
+                "quote": "contacted by the agreement holder to communicate development plans and asked to provide"
+              },
+              "timing": {
+                "text": "Before the cutting or road permit is submitted.",
+                "quote": "Prior to permit submission for cutblocks and/or road construction, any range tenure holder"
+              },
+              "exceptions": [],
+              "evidence": [
+                "Correspondence with each overlapping range tenure holder, dated before permit submission, and any reply"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2(d)",
+          "heading": "Natural range barriers: agreeing on mitigation before permit submission",
+          "page": 33,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "Where the range tenure holder indicates that harvesting or road construction will remove or",
+            "render ineffective a natural range barrier, mitigative measures and implementation timelines will",
+            "be agreed upon by the range tenure holder and the agreement holder prior to permit submission."
+          ],
+          "cards": [
+            {
+              "id": "agree-mitigation",
+              "title": "Agree mitigation measures and timelines with the range tenure holder before submission",
+              "trigger": {
+                "text": "The range tenure holder indicates harvesting or road construction will remove or render ineffective a natural range barrier.",
+                "quote": "Where the range tenure holder indicates that harvesting or road construction will remove or"
+              },
+              "actor": {
+                "text": "The range tenure holder and the agreement holder together.",
+                "quote": "be agreed upon by the range tenure holder and the agreement holder prior to permit submission."
+              },
+              "action": {
+                "text": "Agree on mitigative measures and implementation timelines.",
+                "quote": "render ineffective a natural range barrier, mitigative measures and implementation timelines will"
+              },
+              "timing": {
+                "text": "Before the permit is submitted.",
+                "quote": "be agreed upon by the range tenure holder and the agreement holder prior to permit submission."
+              },
+              "exceptions": [],
+              "evidence": [
+                "The agreed mitigation measures and timelines, recorded with the range tenure holder, dated before permit submission"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "7.1",
+          "heading": "Stocking standards: Appendices A to C",
+          "page": 34,
+          "kind": "stocking",
+          "fdus": [1, 2, 4],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Where an agreement holder of this FSP is required under the Act and regulations to establish a free growing",
+            "stand in respect of timber harvesting governed by this FSP, the agreement holder, with the exception of the",
+            "accordance with the regeneration and free growing stocking standards in Appendices A through C."
+          ]
+        },
+        {
+          "id": "7.1 Appendix D",
+          "heading": "Stocking standards: Appendix D for the community forest agreement's holder",
+          "page": 34,
+          "kind": "stocking",
+          "fdus": [3],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "cutblocks, as per section 44(1) of the FPPR do so in accordance with the regeneration and free growing",
+            "stocking standards in Appendix D"
+          ]
+        },
+        {
+          "id": "7.1 Appendix F",
+          "heading": "Stocking standards where FPPR s. 44(3) exempts the holder: Appendix F",
+          "page": 34,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Where an agreement holder of this FSP is exempted by the Act and regulations from establishing a free",
+            "on all cutblocks, as per section 44(4), subject to Paragraph 7.2, do so in accordance with the stocking",
+            "standards in Appendix F."
+          ]
+        },
+        {
+          "id": "7.1.1",
+          "heading": "Conifer to brush height ratios at free growing",
+          "page": 34,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Where conifer to brush height ratios are required to be assessed at Free Growing, trees will",
+            "be 125% above competing deciduous in the ESSF BEC zone and 150% above in all other"
+          ]
+        },
+        {
+          "id": "7.2.1",
+          "heading": "Variation: regeneration delay extended where natural ingress is used",
+          "page": 34,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Despite Paragraph 7.1, an agreement holder of this FSP may apply the following stocking standards in the",
+            "Regeneration delay of 4 years may be extended to 7 years where natural ingress is used to",
+            "achieve regeneration standards for minimum preferred and acceptable and minimum"
+          ]
+        },
+        {
+          "id": "7.2.5",
+          "heading": "Variation: maximum density",
+          "page": 35,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "The maximum density for Lodgepole Pine leading stands in all site series is 20,000",
+            "series are 10,000 countable coniferous stems per hectare."
+          ]
+        },
+        {
+          "id": "7.2.6",
+          "heading": "Variation: minimum inter-tree distance after mechanical site preparation",
+          "page": 35,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Where the MITD is 2.0 metres the MITD may be reduced to 1.6 metres for areas where",
+            "Mechanical Site Preparation occurs."
+          ]
+        },
+        {
+          "id": "7.2.7",
+          "heading": "Variation: standard units in Appendix E",
+          "page": 35,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "In the Standard Units identified in Appendix E, the standards listed in Appendix E shall",
+            "apply, subject to variations 7.2.1 through 7.2.9"
+          ]
+        },
+        {
+          "id": "Appendix D",
+          "heading": "Appendix D general criteria (the community forest agreement's holder)",
+          "page": 47,
+          "kind": "stocking",
+          "fdus": [3],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "The regeneration delay period is 7 years on all blocks.",
+            "At free growing, acceptable coniferous species are considered preferred.",
+            "The maximum countable conifer stems per hectare in all site series is 20,000 for stands"
+          ]
+        }
+      ],
+      "label": "The holder's consolidation ARA-015 (its own numbering, not the layer's)"
+    },
+    {
+      "amendment": 43,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2017-11-14",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2017-11-14",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2018-03-29",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 44,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2018-04-13",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2018-04-13",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2018-04-13",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 45,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2018-07-30",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2018-07-28",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2019-01-31",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 46,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2019-01-31",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2019-01-31",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 47,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2019-04-25",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2019-04-25",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 49,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2019-09-03",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2019-09-03",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 50,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2020-02-05",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2020-02-05",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2020-02-24",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 51,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2019-10-30",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2019-10-30",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 52,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2019-12-05",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2019-12-05",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 53,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2021-10-08",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2021-10-08",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2021-10-08",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 54,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2020-12-11",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2020-12-11",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 55,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2021-05-06",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2021-05-06",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 56,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2021-07-19",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2021-07-19",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2021-10-07",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 57,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2023-06-29",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2023-06-29",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2024-06-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 58,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2023-07-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2023-07-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2024-07-26",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 59,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2024-03-28",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2024-03-28",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2025-02-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 60,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2024-07-29",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2024-07-29",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2025-02-26",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 61,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2025-12-17",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2025-12-17",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2026-02-18",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    }
+  ]
+}

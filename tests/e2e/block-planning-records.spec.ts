@@ -123,6 +123,12 @@ test('a crossing’s missing records are drafted, tracked and, once received, us
   await fsp.getByRole('button', { name: 'Read the units over this block' }).click()
   await expect(fsp.getByTestId('fsp-units')).toContainText('FSP 24 · FDU 1 · amendment 27')
   await expect(fsp.getByTestId('fsp-units')).toContainText('BC Timber Sales Prince George FSP #24')
+  await expect(fsp.getByTestId('fsp-units')).toContainText('of the block')
+  // FSP 24's catalogued text: amendment 26's, the plan's until an amendment is stated.
+  const planText = fsp.getByTestId('fsp-plan-text')
+  await expect(planText.getByTestId('fsp-plan-text-state')).toContainText('No amendment is stated')
+  await expect(planText.getByTestId('fsp-provision-6.2')).toContainText('within 2 years of completion')
+  await expect(planText.getByTestId('fsp-provision-6.2')).toContainText('PDF p. 37')
   await fsp.getByRole('button', { name: 'Read the amendments of FSP 24' }).click()
   const history = fsp.getByTestId('fsp-history-24')
   await expect(history).toContainText('The layer holds nothing before amendment 25')
@@ -133,6 +139,27 @@ test('a crossing’s missing records are drafted, tracked and, once received, us
   await choose(fsp.getByRole('combobox', { name: 'How the plan was identified' }), { value: 'bcts-page' })
   await fsp.getByTestId('fsp-statement').getByRole('button', { name: 'Keep this' }).click()
   await expect(fsp.getByTestId('fsp-statement')).toContainText('FSP 24, amendment 26')
+  await expect(planText.getByTestId('fsp-plan-text-state')).toContainText('You stated amendment 26')
+  // A step of the range barrier measure: the plan's words beside PGMaps' reading, and the reviewer's record.
+  const range = planText.getByTestId('fsp-provision-6.2')
+  await range
+    .getByRole('button', { name: /Install an artificial range barrier/ })
+    .first()
+    .click()
+  const card = range
+    .locator('[data-testid^="fsp-card-6.2-"]')
+    .filter({ hasText: 'within 2 years of completion' })
+    .first()
+  await expect(card).toContainText('The plan: “by forest operations within 2 years of completion.”')
+  await choose(card.getByRole('combobox', { name: /^Your record:/ }), 'Evidence held')
+  // Folded, the step shows the reviewer's record as its summary.
+  const step = range.getByRole('button', { name: /Install an artificial range barrier/ }).first()
+  await step.click()
+  await expect(step).toContainText('Evidence held')
+  // The stocking table: the variant's rows, as the table prints them.
+  const table = planText.getByTestId('fsp-provision-Table 6').getByTestId('fsp-stocking-table')
+  await choose(table.getByRole('combobox', { name: /variant/ }), 'SBS mk1')
+  await expect(table.locator('tbody tr').first()).toContainText('1600')
 
   await records.scrollIntoViewIfNeeded()
   await records.screenshot({ path: 'tmp/records/records-section.png' })

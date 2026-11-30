@@ -4,6 +4,7 @@ import { spatialFacts, type Measurement } from '../../../packages/legal-rules/en
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { TabBar } from '@/components/ui/tab-bar'
 import { FormField, SelectField, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { downloadText } from '@/lib/download'
 import { assess, READABLE_ENGINE_VERSIONS } from '../../../packages/legal-rules/engine/evaluate'
@@ -25,6 +26,13 @@ import { defaults, loadLibrary, installPacks } from './registry'
 import { currentReleases } from '../block-planning/review/releaseHistory'
 
 const CoverageMap = lazy(() => import('./CoverageMap'))
+
+type WorkbenchTab = 'review' | 'packs' | 'coverage'
+const WORKBENCH_TABS: { value: WorkbenchTab; label: string }[] = [
+  { value: 'review', label: 'Review' },
+  { value: 'packs', label: 'Packs' },
+  { value: 'coverage', label: 'Law coverage' },
+]
 
 /** One case: the releases chosen, the legal assessment date and the facts entered per release. */
 export interface ReviewCase {
@@ -99,6 +107,13 @@ export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
   const [library, setLibrary] = useState(defaults)
   const [info, setInfo] = useState(''),
     [busy, setBusy] = useState(true)
+  const [tab, setTab] = useState<WorkbenchTab>('review')
+  // The coverage map loads the stored law; it mounts the first time its tab opens and stays mounted.
+  const [coverageSeen, setCoverageSeen] = useState(false)
+  const showTab = (next: WorkbenchTab) => {
+    setTab(next)
+    if (next === 'coverage') setCoverageSeen(true)
+  }
   function change(part: Partial<ReviewCase>, available = library) {
     const next = { ...(plan?.review ?? local), ...part }
     if (plan)
@@ -238,224 +253,276 @@ export default function LegalWorkbench({ plan }: { plan?: PlanReview } = {}) {
       setBusy(false)
     }
   }
-  return (
-    <section className={plan ? 'space-y-4' : 'mx-auto max-w-7xl space-y-6 px-4 pb-12 pt-20 md:px-8 md:pt-10'}>
-      <header>
-        <h2 className="text-xl font-semibold">{plan ? 'Legal review' : 'Legal rules workbench'}</h2>
-        {plan && <p>{plan.subject}</p>}
-        <p className="mt-2 text-muted-foreground">
-          Install versioned instruments, record case evidence and trace each finding to its provision.
-        </p>
-      </header>
-      <fieldset
-        disabled={busy}
-        className={plan ? 'space-y-4' : 'grid min-w-0 gap-6 lg:grid-cols-[minmax(240px,1fr)_2fr]'}
-      >
-        <aside className="space-y-4">
-          <h2 className="text-xl font-semibold">Pack library</h2>
-          {library.map((p) => (
-            <div className="space-y-1 rounded-lg border p-3" key={releaseKey(p)}>
-              <label className="flex items-start gap-2 font-medium">
-                <input
-                  type="checkbox"
-                  checked={selected.includes(releaseKey(p))}
-                  onChange={(e) => select(p, e.target.checked)}
-                />
-                {p.title} · {p.version}
-              </label>
-              <p className="text-sm">{p.description}</p>
-              {p.relatedPacks?.map((link) => (
-                <p key={link.id} className="text-xs text-muted-foreground">
-                  {library.find((other) => other.id === link.id)?.title ?? link.id} · {link.relationship}
-                </p>
-              ))}
-              <small>
-                Assessment dates {releaseWindow(p).from} – {releaseWindow(p).through}
-                {releaseWindow(p).checkedOn
-                  ? ' (its sources checked unchanged on ' + releaseWindow(p).checkedOn + ')'
-                  : ''}
-              </small>
-              <div>
-                <Button size="sm" variant="outline" onClick={() => save(p, releaseKey(p) + '.json')}>
-                  Download pack
-                </Button>
-              </div>
-            </div>
-          ))}
-          <FormField label="Install JSON packs" description="Installed releases are saved in this browser.">
-            <input type="file" accept=".json,application/json" multiple onChange={(e) => void readFiles(e, 'packs')} />
-          </FormField>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => save(authoringSchema(), 'legal-pack-v1.schema.json')}>
-              Download schema
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => save(example, 'example-water-monitoring.json')}>
-              Download example pack
-            </Button>
-          </div>
-        </aside>
-        <section className="min-w-0 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold">Assessment</h2>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                change({ sets: {} })
-                setInfo('Started an empty case for the selected releases.')
-              }}
-            >
-              New assessment
-            </Button>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FormField label="Legal assessment date">
-              <input
-                className={FORM_INPUT_CLASS}
-                type="date"
-                value={date}
-                onChange={(e) => change({ date: e.target.value })}
-              />
-            </FormField>
-            <FormField
-              label="Open facts or assessment"
-              description="Accepts a fact set, patch assessment with legal facts, or saved workbench assessment."
-            >
-              <input type="file" accept=".json" onChange={(e) => void readFiles(e, 'case')} />
-            </FormField>
-          </div>
-          {info && (
-            <p role="status" className="whitespace-pre-wrap rounded border p-2 text-sm">
-              {info}
+  const packsPart = (
+    <>
+      <h2 className="text-xl font-semibold">Pack library</h2>
+      {library.map((p) => (
+        <div className="space-y-1 rounded-lg border p-3" key={releaseKey(p)}>
+          <label className="flex items-start gap-2 font-medium">
+            <input
+              type="checkbox"
+              checked={selected.includes(releaseKey(p))}
+              onChange={(e) => select(p, e.target.checked)}
+            />
+            {p.title} · {p.version}
+          </label>
+          <p className="text-sm">{p.description}</p>
+          {p.relatedPacks?.map((link) => (
+            <p key={link.id} className="text-xs text-muted-foreground">
+              {library.find((other) => other.id === link.id)?.title ?? link.id} · {link.relationship}
             </p>
-          )}
-          {!packs.length && <p>Select an instrument from the pack library.</p>}
-          {packs.map((p) => (
-            <details open key={releaseKey(p)} className="rounded border p-4">
-              <summary className="cursor-pointer font-semibold">{p.title} · case facts</summary>
-              <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                {p.facts.map((f) => {
-                  const input = inputs.find((set) => set.pack === p.id)?.facts.find((x) => x.id === f.id)
-                  if (plan && p.spatialBindings?.some((binding) => binding.fact === f.id))
-                    return (
-                      <div key={f.id}>
-                        <strong>{f.label}</strong>
-                        <p>
-                          {String(input?.value ?? 'Unknown')} · {input?.evidence}
-                        </p>
-                      </div>
-                    )
-                  return (
-                    <div key={f.id} className="space-y-1">
-                      <FactField
-                        fact={f}
-                        value={input?.value ?? undefined}
-                        onChange={(value) => edit(p, f.id, value)}
-                      />
-                      {input && (
-                        <FormField label={'Evidence for ' + f.label}>
-                          <input
-                            className={FORM_INPUT_CLASS}
-                            defaultValue={input.evidence}
-                            key={input.evidence}
-                            onBlur={(e) => edit(p, f.id, input.value, e.target.value)}
-                          />
-                        </FormField>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </details>
           ))}
-          {problem && <p role="alert">{problem}</p>}
-          <h2 className="text-xl font-semibold">Findings</h2>
-          {report?.releases.map((release) => (
-            <section key={releaseKey(release.pack)} className="space-y-2">
-              <h3 className="font-semibold">{release.pack.title}</h3>
-              {release.findings.map((row) => (
-                <details key={row.rule} className="rounded border p-3">
-                  <summary className="cursor-pointer">
-                    {row.title} · {statusLabels[row.status]}
-                  </summary>
-                  <p className="my-2 text-sm">
-                    <a href={row.source.url} className="underline">
-                      {row.source.title}, {row.provision}
-                    </a>
+          <small>
+            Assessment dates {releaseWindow(p).from} – {releaseWindow(p).through}
+            {releaseWindow(p).checkedOn ? ' (its sources checked unchanged on ' + releaseWindow(p).checkedOn + ')' : ''}
+          </small>
+          <div>
+            <Button size="sm" variant="outline" onClick={() => save(p, releaseKey(p) + '.json')}>
+              Download pack
+            </Button>
+          </div>
+        </div>
+      ))}
+      <FormField label="Install JSON packs" description="Installed releases are saved in this browser.">
+        <input type="file" accept=".json,application/json" multiple onChange={(e) => void readFiles(e, 'packs')} />
+      </FormField>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={() => save(authoringSchema(), 'legal-pack-v1.schema.json')}>
+          Download schema
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => save(example, 'example-water-monitoring.json')}>
+          Download example pack
+        </Button>
+      </div>
+    </>
+  )
+  const assessmentPart = (
+    <>
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold">Assessment</h2>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            change({ sets: {} })
+            setInfo('Started an empty case for the selected releases.')
+          }}
+        >
+          New assessment
+        </Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="Legal assessment date">
+          <input
+            className={FORM_INPUT_CLASS}
+            type="date"
+            value={date}
+            onChange={(e) => change({ date: e.target.value })}
+          />
+        </FormField>
+        <FormField
+          label="Open facts or assessment"
+          description="Accepts a fact set, patch assessment with legal facts, or saved workbench assessment."
+        >
+          <input type="file" accept=".json" onChange={(e) => void readFiles(e, 'case')} />
+        </FormField>
+      </div>
+      {!packs.length && <p>Select an instrument from the pack library.</p>}
+      {packs.map((p) => (
+        <details open key={releaseKey(p)} className="rounded border p-4">
+          <summary className="cursor-pointer font-semibold">{p.title} · case facts</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            {p.facts.map((f) => {
+              const input = inputs.find((set) => set.pack === p.id)?.facts.find((x) => x.id === f.id)
+              if (plan && p.spatialBindings?.some((binding) => binding.fact === f.id))
+                return (
+                  <div key={f.id}>
+                    <strong>{f.label}</strong>
+                    <p>
+                      {String(input?.value ?? 'Unknown')} · {input?.evidence}
+                    </p>
+                  </div>
+                )
+              return (
+                <div key={f.id} className="space-y-1">
+                  <FactField fact={f} value={input?.value ?? undefined} onChange={(value) => edit(p, f.id, value)} />
+                  {input && (
+                    <FormField label={'Evidence for ' + f.label}>
+                      <input
+                        className={FORM_INPUT_CLASS}
+                        defaultValue={input.evidence}
+                        key={input.evidence}
+                        onBlur={(e) => edit(p, f.id, input.value, e.target.value)}
+                      />
+                    </FormField>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </details>
+      ))}
+      {problem && <p role="alert">{problem}</p>}
+    </>
+  )
+  const findingsPart = (
+    <>
+      <h2 className="text-xl font-semibold">Findings</h2>
+      {report?.releases.map((release) => (
+        <section key={releaseKey(release.pack)} className="space-y-2">
+          <h3 className="font-semibold">{release.pack.title}</h3>
+          {release.findings.map((row) => (
+            <details key={row.rule} className="rounded border p-3">
+              <summary className="cursor-pointer">
+                {row.title} · {statusLabels[row.status]}
+              </summary>
+              <p className="my-2 text-sm">
+                <a href={row.source.url} className="underline">
+                  {row.source.title}, {row.provision}
+                </a>
+              </p>
+              <RuleFlow
+                pack={release.pack}
+                rule={release.pack.rules.find((r) => r.id === row.rule)!}
+                finding={row}
+                facts={release.facts}
+                date={date}
+              />
+              {'finding' in row && <p>{row.finding}</p>}
+              {'actions' in row &&
+                row.actions.map((a, i) => (
+                  <p key={i} className="text-sm">
+                    <strong>{a.kind}</strong> · {a.description}
                   </p>
-                  <RuleFlow
-                    pack={release.pack}
-                    rule={release.pack.rules.find((r) => r.id === row.rule)!}
-                    finding={row}
-                    facts={release.facts}
-                    date={date}
-                  />
-                  {'finding' in row && <p>{row.finding}</p>}
-                  {'actions' in row &&
-                    row.actions.map((a, i) => (
-                      <p key={i} className="text-sm">
-                        <strong>{a.kind}</strong> · {a.description}
-                      </p>
-                    ))}
-                  {['scope' in row ? row.scope : undefined, 'condition' in row ? row.condition : undefined].map(
-                    (stage, i) =>
-                      stage?.trace.length ? (
-                        <div key={i} className="mt-2">
-                          <strong>{i === 0 ? 'Scope' : 'Trigger'}</strong>
-                          {stage.trace.map((group, k) => (
-                            <div key={k} className="my-1 rounded bg-muted p-2 text-sm">
-                              {stage.trace.length > 1 && <strong>Alternative {k + 1}</strong>}
-                              {group.map((t, j) => (
-                                <div key={j}>
-                                  {release.pack.facts.find((f) => f.id === t.fact)?.label} · {t.operator}{' '}
-                                  {JSON.stringify(t.expected)} · entered{' '}
-                                  {t.actual === null ? 'unknown' : String(t.actual)} ·{' '}
-                                  {t.result === null ? 'missing evidence' : t.result ? 'matched' : 'did not match'}
-                                </div>
-                              ))}
+                ))}
+              {['scope' in row ? row.scope : undefined, 'condition' in row ? row.condition : undefined].map(
+                (stage, i) =>
+                  stage?.trace.length ? (
+                    <div key={i} className="mt-2">
+                      <strong>{i === 0 ? 'Scope' : 'Trigger'}</strong>
+                      {stage.trace.map((group, k) => (
+                        <div key={k} className="my-1 rounded bg-muted p-2 text-sm">
+                          {stage.trace.length > 1 && <strong>Alternative {k + 1}</strong>}
+                          {group.map((t, j) => (
+                            <div key={j}>
+                              {release.pack.facts.find((f) => f.id === t.fact)?.label} · {t.operator}{' '}
+                              {JSON.stringify(t.expected)} · entered {t.actual === null ? 'unknown' : String(t.actual)}{' '}
+                              · {t.result === null ? 'missing evidence' : t.result ? 'matched' : 'did not match'}
                             </div>
                           ))}
                         </div>
-                      ) : null,
-                  )}
-                </details>
-              ))}
-            </section>
+                      ))}
+                    </div>
+                  ) : null,
+              )}
+            </details>
           ))}
-          <Button
-            disabled={!report || !packs.length}
-            onClick={() =>
-              report && save(plan ? { ...report, planEvidence: plan.evidence() } : report, 'legal-assessment.json')
-            }
-          >
-            Export reproducible assessment
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            Advisory findings. An instrument selection does not establish applicability. Source windows describe
-            coverage of the installed releases. BC materials are unofficial transcriptions derived from the Province of
-            British Columbia under the{' '}
-            <a className="underline" href="https://www.bclaws.gov.bc.ca/standards/Licence.html">
-              King’s Printer Licence
-            </a>
-            .
-          </p>
         </section>
+      ))}
+      <Button
+        disabled={!report || !packs.length}
+        onClick={() =>
+          report && save(plan ? { ...report, planEvidence: plan.evidence() } : report, 'legal-assessment.json')
+        }
+      >
+        Export reproducible assessment
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        Advisory findings. An instrument selection does not establish applicability. Source windows describe coverage of
+        the installed releases. BC materials are unofficial transcriptions derived from the Province of British Columbia
+        under the{' '}
+        <a className="underline" href="https://www.bclaws.gov.bc.ca/standards/Licence.html">
+          King’s Printer Licence
+        </a>
+        .
+      </p>
+    </>
+  )
+  const status = info && (
+    <p role="status" className="whitespace-pre-wrap rounded border p-2 text-sm">
+      {info}
+    </p>
+  )
+  if (plan)
+    return (
+      <section className="space-y-4">
+        <header>
+          <h2 className="text-xl font-semibold">Legal review</h2>
+          <p>{plan.subject}</p>
+          <p className="mt-2 text-muted-foreground">
+            Install versioned instruments, record case evidence and trace each finding to its provision.
+          </p>
+        </header>
+        <fieldset disabled={busy} className="space-y-4">
+          <aside className="space-y-4">{packsPart}</aside>
+          <section className="min-w-0 space-y-4">
+            {assessmentPart}
+            {status}
+            {findingsPart}
+          </section>
+        </fieldset>
+      </section>
+    )
+  return (
+    <section className="mx-auto max-w-7xl space-y-4 px-4 pb-12 pt-20 md:px-8 md:pt-10">
+      <header>
+        <h2 className="text-xl font-semibold">Legal rules workbench</h2>
+        <p className="mt-2 text-muted-foreground">
+          Review a case, trace each finding to its provision and see what the law coverage reaches.
+        </p>
+      </header>
+      <TabBar<WorkbenchTab>
+        label="Legal rules workbench"
+        idPrefix="legal-workbench"
+        variant="underline"
+        value={tab}
+        onChange={showTab}
+        options={WORKBENCH_TABS}
+      />
+      {status}
+      <fieldset disabled={busy} className="min-w-0">
+        <div
+          role="tabpanel"
+          id="legal-workbench-panel-review"
+          aria-labelledby="legal-workbench-tab-review"
+          hidden={tab !== 'review'}
+          className="grid min-w-0 gap-6 lg:grid-cols-[minmax(300px,2fr)_3fr]"
+        >
+          <section className="min-w-0 space-y-4">{assessmentPart}</section>
+          <section className="min-w-0 space-y-4">{findingsPart}</section>
+        </div>
+        <aside
+          role="tabpanel"
+          id="legal-workbench-panel-packs"
+          aria-labelledby="legal-workbench-tab-packs"
+          hidden={tab !== 'packs'}
+          className="max-w-3xl space-y-4"
+        >
+          {packsPart}
+        </aside>
       </fieldset>
-      {!plan && (
-        <section className="space-y-3" aria-labelledby="law-coverage-heading">
-          <h2 id="law-coverage-heading" className="text-xl font-semibold">
-            Law coverage
-          </h2>
-          <p className="max-w-3xl text-sm text-muted-foreground">
-            Every section of the forestry statutes and regulations, and every provision of the Omineca land use orders,
-            with whether a rule or a map screen reaches it and what a section-by-section reading found missing. Select a
-            section to read it.
-          </p>
-          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the coverage map…</p>}>
-            <CoverageMap />
-          </Suspense>
-        </section>
-      )}
+      <div
+        role="tabpanel"
+        id="legal-workbench-panel-coverage"
+        aria-labelledby="legal-workbench-tab-coverage"
+        hidden={tab !== 'coverage'}
+      >
+        {coverageSeen && (
+          <section className="space-y-3" aria-labelledby="law-coverage-heading">
+            <h2 id="law-coverage-heading" className="text-xl font-semibold">
+              Law coverage
+            </h2>
+            <p className="max-w-3xl text-sm text-muted-foreground">
+              Every section of the forestry statutes and regulations, and every provision of the Omineca land use
+              orders, with whether a rule or a map screen reaches it and what a section-by-section reading found
+              missing. Select a section to read it.
+            </p>
+            <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the coverage map…</p>}>
+              <CoverageMap />
+            </Suspense>
+          </section>
+        )}
+      </div>
     </section>
   )
 }

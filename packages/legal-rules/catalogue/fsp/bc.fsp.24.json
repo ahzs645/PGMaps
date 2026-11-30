@@ -1,0 +1,4725 @@
+{
+  "format": "pgmaps-fsp-text/v1",
+  "fspId": "24",
+  "title": "BC Timber Sales Prince George Business Area forest stewardship plan, 2023 to 2028",
+  "transcribedOn": "2026-11-30",
+  "notes": [
+    "Only the provisions PGMaps shows beside a block are transcribed, each quote word for word from the PDF's text layer and checked against its page; the PDF is the authority.",
+    "The plan names its agreement holders and their licences (s. 3.1, Table 1) and the licensees of two tree farm licences; none is kept here.",
+    "FDU 6 adopts another holder's plan (FSP 822) for its results, strategies, measures and stocking; that plan is not transcribed.",
+    "The plan applies to BCTS agreement holders and to permits approved to a holder of it on or after its commencement date (s. 3.2). Which plan and amendment a permit relied on is the reviewer's record, never this file's.",
+    "Amendment numbering: the 2023 plan's file is named \"amd24\" (pg_fsp_24_amd24_feb_03_2023_2028.pdf), while the FDU layer's first amendment for FSP 24 is 25. It is recorded as amendment 25 because the dates tie it: the district manager's letter of 3 February 2023 approves the plan for the term 3 February 2023 to 2 February 2028 (letter p. 1), the plan's cover and its s. 2.1 submission date read 2023-02-03 (PDF pp. 1, 7), and the layer gives amendment 25 PLAN_DECISION_DATE and PLAN_START_DATE 2023-02-03 and PLAN_END_DATE 2028-02-02. No document numbers it 25; neither the plan's text nor the letter states an amendment number.",
+    "Date conflict: the layer's AMENDMENT_APPROVAL_DATE for amendment 25 is 2023-05-11, three months after the letter's approval of 3 February 2023. Nothing published explains the later date (it may be when the record was entered or a later change approved without its own number); both are kept, each with its source.",
+    "The 2023 plan's PDF says DRAFT in its document properties (Title) and was created on 14 February 2023, eleven days after the approval; its pages carry no draft mark. It is the copy BCTS publishes as the 3 February 2023 plan, not a copy certified as the one approved, so its role says what it is.",
+    "The 2023 approval letter is a separate PDF (2 pages, SHA-256 7d19d1104df3fb7d589581746f506fa569d19210e45fc412925043d524a9f640); its provision \"Approval\" carries its own `document` and its page is the letter's. The letter names its addressee, signatory, copied officials and an agreement holder with its licence; none is kept, and its follow-up recommendations to BCTS about meetings with First Nations are not transcribed.",
+    "In the 2023 plan the stocking sections are numbered as they were before amendment 26: FDU 6's stocking is 7.2.2 and the milestone dates 7.2.3 (PDF pp. 38-39). Amendment 26 inserted 7.2.2 Commercial Thinning and renumbered them 7.2.3 and 7.2.4.",
+    "6.1(4) to 6.1(6) (training, reporting, seed grade) are transcribed for both texts, as branches the plan numbers; amendment 26's file had stopped at (3). Where a branch names no one, its card's actor gives 6.1's opening words with a null quote, since the actor is printed on 6.1's page, not the branch's.",
+    "The 2023 plan's 6.1(2) and (3) refer to a risk summary \"in table below\" (PDF p. 36), but the 2023 text has no such table; amendment 26 adds the Invasive Plant Site Risk table.",
+    "What amendment 26 changed in invasive plants, from the summary of changes (https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/prince-george/pg_fsp_24_amd26_summary_of_changes_ct_2024_01_24.pdf, PDF pp. 6-7, item 4): the site risk ranking in 6.1 was updated to the new ranking system (\"Updated the new raking system associate with invasive plant site risk\", sic, p. 6); in 6.1(1) the sources after \"the provincial inventories\" (the FLNRO Invasive Alien Plant Program, district range staff, regional experts, other agencies) were deleted; the Invasive Plant Site Risk table was added under 6.1(2); and 6.1(6) gained the sentence that the invasive species classification is in the support documents (the last two read from the two texts, PDF p. 36 of each).",
+    "What amendment 26 changed in stocking, from the same summary (PDF pp. 8-10, items 5 and the Table 5 note): 7.2 gains 7.2.2 Commercial Thinning (FPPR s. 44(4) thinning deemed exempt from free growing under s. 44(3)(h) when the retention conditions hold for 12 months), 7.2.15 (\"At free growing, acceptable coniferous species are considered preferred.\", p. 9) and 7.2.16, Interior Deviation from Potential beyond commercial thinning; and Table 5's ICHwk3 standards for site series 01 and 05 were combined, with hemlock now listed (\"Hw is now listed in the stocking standards found in our FSP document\", p. 10). The summary's item 1 names an agreement holder and its licence; it is not kept.",
+    "Table 6 is one page in amendment 26's PDF (p. 52): p. 53 holds Tables 7 and 8, not Table 6. Its printed title begins with a licensee's name, left out of the quote and the title. Table 6 has no tree height over brush column.",
+    "Tables 5 and 6: preferred and acceptable species were told apart by each species code's x position against the eight SPP column headings (pdftotext -bbox; every code within 1 pt of its column's centre), and each row was checked against its page's -layout text: zone, variant, every species and height in order, and every stocking value. Site series printed over several lines were joined where each line ends with \"/\". Codes are as printed (\"PL\" in Table 5's ICH mm 08 and throughout Table 6, \"PLI\" elsewhere)."
+  ],
+  "units": [
+    {
+      "fduId": 22370,
+      "unit": 1,
+      "amendments": [25]
+    },
+    {
+      "fduId": 22366,
+      "unit": 2,
+      "amendments": [25]
+    },
+    {
+      "fduId": 22367,
+      "unit": 3,
+      "amendments": [25]
+    },
+    {
+      "fduId": 22369,
+      "unit": 4,
+      "amendments": [25]
+    },
+    {
+      "fduId": 22368,
+      "unit": 5,
+      "amendments": [25]
+    },
+    {
+      "fduId": 22371,
+      "unit": 6,
+      "amendments": [25]
+    },
+    {
+      "fduId": 25016,
+      "unit": 1,
+      "amendments": [26, 27]
+    },
+    {
+      "fduId": 25017,
+      "unit": 2,
+      "amendments": [26, 27]
+    },
+    {
+      "fduId": 25018,
+      "unit": 3,
+      "amendments": [26, 27]
+    },
+    {
+      "fduId": 25019,
+      "unit": 4,
+      "amendments": [26, 27]
+    },
+    {
+      "fduId": 25020,
+      "unit": 5,
+      "amendments": [26, 27]
+    },
+    {
+      "fduId": 25021,
+      "unit": 6,
+      "amendments": [26, 27]
+    }
+  ],
+  "unitsSource": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG FDU_NAME by FDU_ID, read 2026-11-30 (the name is not kept: a unit name can carry its holder’s name elsewhere)",
+  "revisions": [
+    {
+      "amendment": 25,
+      "text": "catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2023-02-03",
+          "source": "District manager's approval letter of 3 February 2023, PDF p. 1"
+        },
+        {
+          "kind": "start",
+          "value": "2023-02-03",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2023-05-11",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ],
+      "document": {
+        "role": "the plan BCTS publishes as approved on 3 February 2023 (its file name says amd24; the layer numbers this approval 25); the approval letter is a separate PDF",
+        "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/prince-george/pg_fsp_24_amd24_feb_03_2023_2028.pdf",
+        "pdfSha256": "ba672b649929d40806b5190a17f760070350d036d308234c120b43ea51de019f",
+        "pages": 54,
+        "read": "2026-11-30",
+        "transcribedFrom": "published PDF, text layer checked against the pages"
+      },
+      "provisions": [
+        {
+          "id": "2",
+          "heading": "Submission date, term and commencement date",
+          "page": 7,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": [
+            "The date of submission for FSP is 02/03/2023.",
+            "The Term of this FSP is 5 years from the Commencement Date.",
+            "The Commencement Date for this FSP is the Date of Approval."
+          ]
+        },
+        {
+          "id": "3.2",
+          "heading": "Application of this FSP",
+          "page": 7,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures"],
+          "quotes": [
+            "BCTS agreement holders on or after the commencement date",
+            "Cutting permits and/or road permits approved to a holder of this FSP on or after the commencement date."
+          ]
+        },
+        {
+          "id": "4 FDU 1",
+          "heading": "Forest development unit 1",
+          "page": 7,
+          "kind": "unit",
+          "fdus": [1],
+          "topics": ["plans"],
+          "quotes": [
+            "FDU 1 encompasses the Prince George Forest District portion of the Prince George Timber Supply Area",
+            "excluding the currently approved Caribou Chilcotin Land Use Plan (CCLUP) Areas, Community Watersheds, TFL 30, TFL 53"
+          ]
+        },
+        {
+          "id": "4 FDU 2",
+          "heading": "Forest development unit 2",
+          "page": 8,
+          "kind": "unit",
+          "fdus": [2],
+          "topics": ["plans"],
+          "quotes": ["FDU 2 encompasses the entire area of TFL 30"]
+        },
+        {
+          "id": "4 FDU 3",
+          "heading": "Forest development unit 3",
+          "page": 8,
+          "kind": "unit",
+          "fdus": [3],
+          "topics": ["plans"],
+          "quotes": ["FDU 3 encompasses the entire area of TFL53"]
+        },
+        {
+          "id": "4 FDU 4",
+          "heading": "Forest development unit 4",
+          "page": 8,
+          "kind": "unit",
+          "fdus": [4],
+          "topics": ["plans"],
+          "quotes": ["FDU 4 encompasses Mackenzie Timber Supply Area excluding FDU 6."]
+        },
+        {
+          "id": "4 FDU 5",
+          "heading": "Forest development unit 5",
+          "page": 8,
+          "kind": "unit",
+          "fdus": [5],
+          "topics": ["plans"],
+          "quotes": ["encompasses all the BCTS operating areas in the Robson Valley Timber Supply Area"]
+        },
+        {
+          "id": "4 FDU 6",
+          "heading": "Forest development unit 6",
+          "page": 8,
+          "kind": "unit",
+          "fdus": [6],
+          "topics": ["plans"],
+          "quotes": ["For the purposes of this FDU, BCTS will adopt the OBO FSP."]
+        },
+        {
+          "id": "5.1.1.3.1",
+          "heading": "Agriculture development areas and settlement reserve areas",
+          "page": 15,
+          "kind": "result-or-strategy",
+          "fdus": [1, 2, 3, 4, 5],
+          "topics": ["designated-areas", "soils"],
+          "quotes": [
+            "will be conducted in accordance with the direction in the Land Use Objectives section of the",
+            "ensure that the permanent access structure in the block does not exceed 7% of the gross area."
+          ]
+        },
+        {
+          "id": "6.1",
+          "heading": "Measures for preventing the introduction or spread of invasive plants",
+          "page": 35,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "All measures are applicable across all FDUs of this FSP.",
+            "the FSP Holder to prevent the introduction or spread of invasive plants",
+            "introduction or spread is likely to be the result of forest operations carried out",
+            "Prior to conducting primary forest activities, on areas within each FDU,",
+            "the area of known sites of invasive plants, and sites considered as high",
+            "will be identified using information gathered from the",
+            "provincial inventories, the FLNRO Invasive Alien Plant Program (IAPP),",
+            "forest district range staff, regional experts, or other agencies."
+          ],
+          "cards": [
+            {
+              "id": "identify-risk-sites",
+              "title": "Identify known invasive plant sites and high-risk sites before primary activities",
+              "trigger": {
+                "text": "Primary forest activities are planned on an area within FDUs 1 to 5.",
+                "quote": "Prior to conducting primary forest activities, on areas within each FDU,"
+              },
+              "actor": {
+                "text": "The FSP Holder (BCTS), for operations by it or a BCTS agreement holder.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants"
+              },
+              "action": {
+                "text": "Identify the known invasive plant sites and the sites at high or extremely high risk of establishment.",
+                "quote": "the area of known sites of invasive plants, and sites considered as high"
+              },
+              "timing": {
+                "text": "Before primary forest activities start on the area.",
+                "quote": "Prior to conducting primary forest activities, on areas within each FDU,"
+              },
+              "exceptions": [
+                {
+                  "text": "The measures apply where introduction or spread is likely to result from operations under the plan.",
+                  "quote": "introduction or spread is likely to be the result of forest operations carried out"
+                }
+              ],
+              "evidence": [
+                "The pre-harvest identification of invasive plant sites and risk ratings for the block, with its date and sources",
+                "The inventory query or map extract the identification was based on"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(2)",
+          "heading": "Seeding exposed mineral soil on high and extremely high risk sites",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "greater than 0.25 hectares in areas of extremely high risk or",
+            "greater than 0.5 hectares in areas of high risk",
+            "will be seeded with grass and legumes within one year of disturbance.",
+            "This measure excludes areas that are to be reforested, and the road surface of active roads"
+          ],
+          "cards": [
+            {
+              "id": "seed-exposed-soil",
+              "title": "Seed exposed mineral soil over the size limits on high and extremely high risk sites",
+              "trigger": {
+                "text": "A forest operation disturbs contiguous exposed mineral soil over 0.25 ha (extremely high risk) or 0.5 ha (high risk) on a site identified under (1).",
+                "quote": "greater than 0.25 hectares in areas of extremely high risk or"
+              },
+              "actor": {
+                "text": "The FSP holder, under the opening words of 6.1.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "Seed the disturbed area with grass and legumes.",
+                "quote": "will be seeded with grass and legumes within one year of disturbance."
+              },
+              "timing": {
+                "text": "Within one year of the disturbance.",
+                "quote": "will be seeded with grass and legumes within one year of disturbance."
+              },
+              "exceptions": [
+                {
+                  "text": "Areas to be reforested and the road surface of active roads are excluded.",
+                  "quote": "This measure excludes areas that are to be reforested, and the road surface of active roads"
+                }
+              ],
+              "evidence": [
+                "Seeding records for the block or road: date, location and area seeded, and the date of the disturbance",
+                "The area and risk rating of each disturbed site the seeding responded to"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(3)",
+          "heading": "Monitoring seeded sites",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "Sites referred to in subparagraph (2) will be monitored over the year following seeding to ensure they are re- vegetated.",
+            "Monitoring and reseeding will occur until the site is determined to be low risk"
+          ],
+          "cards": [
+            {
+              "id": "monitor-seeded-sites",
+              "title": "Monitor seeded sites over the year after seeding",
+              "trigger": {
+                "text": "A site was seeded under (2).",
+                "quote": "Sites referred to in subparagraph (2) will be monitored over the year following seeding to ensure they are re- vegetated."
+              },
+              "actor": {
+                "text": "The FSP holder, under the opening words of 6.1.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "Monitor the seeded site to confirm it re-vegetates.",
+                "quote": "Sites referred to in subparagraph (2) will be monitored over the year following seeding to ensure they are re- vegetated."
+              },
+              "timing": {
+                "text": "Over the year following seeding.",
+                "quote": "Sites referred to in subparagraph (2) will be monitored over the year following seeding to ensure they are re- vegetated."
+              },
+              "exceptions": [],
+              "evidence": [
+                "Monitoring records for each seeded site within the year after seeding, with what re-vegetated"
+              ]
+            },
+            {
+              "id": "reseed-until-low-risk",
+              "title": "Keep monitoring and reseeding until the site is low risk",
+              "trigger": {
+                "text": "A seeded site has not yet been determined to be low risk.",
+                "quote": "Monitoring and reseeding will occur until the site is determined to be low risk"
+              },
+              "actor": {
+                "text": "The FSP holder, under the opening words of 6.1.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "Continue monitoring and reseed the site.",
+                "quote": "Monitoring and reseeding will occur until the site is determined to be low risk"
+              },
+              "timing": {
+                "text": "Until the site is determined to be low risk for invasive plant establishment.",
+                "quote": "Monitoring and reseeding will occur until the site is determined to be low risk"
+              },
+              "exceptions": [],
+              "evidence": ["Reseeding records and the assessment that determined the site low risk, with its date"]
+            }
+          ]
+        },
+        {
+          "id": "6.1(4)",
+          "heading": "Training in identifying invasive plants",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "Ensure field staff, BCTS Agreement Holders and contractors are trained in",
+            "identifying and documenting invasive plant species."
+          ],
+          "cards": [
+            {
+              "id": "train-field-staff",
+              "title": "Train field staff, agreement holders and contractors to identify invasive plants",
+              "trigger": {
+                "text": "Field staff, BCTS agreement holders and contractors work under the plan.",
+                "quote": "Ensure field staff, BCTS Agreement Holders and contractors are trained in"
+              },
+              "actor": {
+                "text": "The FSP holder, under the opening words of 6.1.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "Ensure they are trained in identifying and documenting invasive plant species.",
+                "quote": "identifying and documenting invasive plant species."
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "Training records or attendance lists for the staff, agreement holder and contractor crews who worked on the block"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(5)",
+          "heading": "Reporting invasive plant infestations",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "Invasive plant infestations identified by the holder of this FSP within",
+            "proposed development areas will be reported as follows:",
+            "All new invasive plant infestations will be reported through the Report-A-",
+            "Weed app or Report-Invasive-BC App or Report online",
+            "All new and existing invasive plant species information will be included",
+            "site plans and/or silviculture plans"
+          ],
+          "cards": [
+            {
+              "id": "report-new-infestations",
+              "title": "Report new infestations found in proposed development areas",
+              "trigger": {
+                "text": "The FSP holder identifies an invasive plant infestation within a proposed development area.",
+                "quote": "Invasive plant infestations identified by the holder of this FSP within"
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "Invasive plant infestations identified by the holder of this FSP within"
+              },
+              "action": {
+                "text": "Report each new infestation through Report-A-Weed, Report-Invasive-BC or the online report.",
+                "quote": "All new invasive plant infestations will be reported through the Report-A-"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The report submitted for each new infestation found in the block's development area, with its date"
+              ]
+            },
+            {
+              "id": "infestations-in-site-plans",
+              "title": "Include new and existing invasive plant information in site or silviculture plans",
+              "trigger": {
+                "text": "Invasive plants are identified within a proposed development area.",
+                "quote": "Invasive plant infestations identified by the holder of this FSP within"
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "Invasive plant infestations identified by the holder of this FSP within"
+              },
+              "action": {
+                "text": "Include the new and existing invasive plant information in the site plan or silviculture plan.",
+                "quote": "All new and existing invasive plant species information will be included"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["The block's site plan or silviculture plan showing the invasive plant information"]
+            }
+          ]
+        },
+        {
+          "id": "6.1(6)",
+          "heading": "Seed for the seeding in (2)",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "The seed used for the purposes of subparagraph (2) will meet or",
+            "Common Number 1 Forage Mix specifications as defined by"
+          ],
+          "cards": [
+            {
+              "id": "seed-grade",
+              "title": "Use seed meeting Common Number 1 Forage Mix for the seeding in (2)",
+              "trigger": {
+                "text": "Seed is used for the seeding required under (2).",
+                "quote": "The seed used for the purposes of subparagraph (2) will meet or"
+              },
+              "actor": {
+                "text": "The FSP holder, under the opening words of 6.1.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "Use seed that meets or exceeds the Seeds Act's Common Number 1 Forage Mix specifications.",
+                "quote": "Common Number 1 Forage Mix specifications as defined by"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["The seed lot's certificate or analysis showing Common Number 1 Forage Mix grade or better"]
+            }
+          ]
+        },
+        {
+          "id": "6.1 FDU 6",
+          "heading": "Invasive plants in forest development unit 6",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [6],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": ["The holder of this FSP will adopt the results and strategies as written in the OBO FSP."],
+          "cards": [
+            {
+              "id": "follow-adopted-plan",
+              "title": "In FDU 6, follow the adopted plan (FSP 822) for invasive plants",
+              "trigger": {
+                "text": "Operations under the plan in FDU 6.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "action": {
+                "text": "Follow the results and strategies the adopted plan (FSP 822) sets for invasive plants.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The adopted plan's (FSP 822) invasive plants measures in force at the time, and the records they call for in FDU 6"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2",
+          "heading": "Measures to mitigate the loss of natural range barriers",
+          "page": 37,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "The following measures will be taken by the FSP Holder in all FDU areas that",
+            "Each year under the term of this FSP, the areas within FDUs that are",
+            "the areas within FDUs that are occupied by or adjacent to range tenures will be updated",
+            "information gathered from district range staff, or regional experts.",
+            "On an annual basis (through the operating plan referral), the range",
+            "the range tenure holder will be identified and informed of planned harvest and road construction within or adjacent",
+            "Where the range tenure holder indicates that the planned harvest and",
+            "road construction will remove or render ineffective a natural range",
+            "barrier, the holder of this FSP will:",
+            "Modify the planned activities, or",
+            "Install an artificial range barrier to replace that barrier rendered ineffective",
+            "by forest operations within 2 years of completion."
+          ],
+          "cards": [
+            {
+              "id": "update-range-tenure-areas",
+              "title": "Update the areas occupied by or next to range tenures each year",
+              "trigger": {
+                "text": "A year of the plan's term in FDUs 1 to 5 that contain or adjoin range tenures.",
+                "quote": "Each year under the term of this FSP, the areas within FDUs that are"
+              },
+              "actor": {
+                "text": "The FSP Holder.",
+                "quote": "The following measures will be taken by the FSP Holder in all FDU areas that"
+              },
+              "action": {
+                "text": "Update the areas occupied by or adjacent to range tenures from district range staff or regional experts.",
+                "quote": "the areas within FDUs that are occupied by or adjacent to range tenures will be updated"
+              },
+              "timing": {
+                "text": "Each year of the plan's term.",
+                "quote": "Each year under the term of this FSP, the areas within FDUs that are"
+              },
+              "exceptions": [],
+              "evidence": ["The year's update of range tenure areas, with its date and its sources"]
+            },
+            {
+              "id": "inform-range-holder",
+              "title": "Inform the range tenure holder of planned harvest and roads through the referral",
+              "trigger": {
+                "text": "Harvest or road construction is planned within or next to a range tenure.",
+                "quote": "the range tenure holder will be identified and informed of planned harvest and road construction within or adjacent"
+              },
+              "actor": {
+                "text": "The FSP Holder.",
+                "quote": "The following measures will be taken by the FSP Holder in all FDU areas that"
+              },
+              "action": {
+                "text": "Identify the range tenure holder and inform them of the planned harvest and road construction.",
+                "quote": "the range tenure holder will be identified and informed of planned harvest and road construction within or adjacent"
+              },
+              "timing": {
+                "text": "Annually, through the operating plan referral.",
+                "quote": "On an annual basis (through the operating plan referral), the range"
+              },
+              "exceptions": [],
+              "evidence": [
+                "The operating plan referral to the range tenure holder that included the block or road, with its date",
+                "Any response from the range tenure holder about natural range barriers"
+              ]
+            },
+            {
+              "id": "modify-planned-activities",
+              "title": "If a natural range barrier would be lost, modify the planned activities",
+              "trigger": {
+                "text": "The range tenure holder indicates the planned harvest and road construction will remove or render ineffective a natural range barrier.",
+                "quote": "Where the range tenure holder indicates that the planned harvest and"
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "barrier, the holder of this FSP will:"
+              },
+              "action": {
+                "text": "Modify the planned activities (the other choice is an artificial barrier, the next card).",
+                "quote": "Modify the planned activities, or"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["The changed block or road plan and how it keeps the natural range barrier effective"]
+            },
+            {
+              "id": "install-artificial-barrier",
+              "title": "Install an artificial range barrier within 2 years of completion",
+              "trigger": {
+                "text": "The range tenure holder indicates the planned harvest and road construction will remove or render ineffective a natural range barrier, and the activities are not modified.",
+                "quote": "Where the range tenure holder indicates that the planned harvest and"
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "barrier, the holder of this FSP will:"
+              },
+              "action": {
+                "text": "Install an artificial range barrier to replace the barrier forest operations rendered ineffective.",
+                "quote": "Install an artificial range barrier to replace that barrier rendered ineffective"
+              },
+              "timing": {
+                "text": "Within 2 years of completion of the forest operations.",
+                "quote": "by forest operations within 2 years of completion."
+              },
+              "exceptions": [],
+              "evidence": [
+                "The artificial range barrier's installation record: type, location and date, and the completion date of the operations"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2 FDU 6",
+          "heading": "Natural range barriers in forest development unit 6",
+          "page": 37,
+          "kind": "measure",
+          "fdus": [6],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": ["The holder of this FSP will adopt the results and strategies as written in the OBO FSP."],
+          "cards": [
+            {
+              "id": "follow-adopted-plan",
+              "title": "In FDU 6, follow the adopted plan (FSP 822) for natural range barriers",
+              "trigger": {
+                "text": "Operations under the plan in FDU 6.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "action": {
+                "text": "Follow the results and strategies the adopted plan (FSP 822) sets for natural range barriers.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The adopted plan's (FSP 822) natural range barriers measures in force at the time, and the records they call for in FDU 6"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "7.1",
+          "heading": "Stocking requirements: general standards",
+          "page": 38,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "do so in accordance with the coniferous, deciduous, and multi-layer stocking standards in Appendix A.",
+            "the regeneration delay is 4 years on all standards units using these standards.",
+            "the regeneration delay is 7 years on all standards units using these standards."
+          ]
+        },
+        {
+          "id": "7.2.1",
+          "heading": "Stocking standards in forest development unit 3",
+          "page": 38,
+          "kind": "stocking",
+          "fdus": [3],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["Site plans developed within FDU 3, will reference the stocking standards in Table 6"]
+        },
+        {
+          "id": "7.2.2",
+          "heading": "Stocking standards in forest development unit 6",
+          "page": 38,
+          "kind": "stocking",
+          "fdus": [6],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["Site plans developed within FDU 6, will reference the stocking standards as written in the OBO"]
+        },
+        {
+          "id": "7.2.3",
+          "heading": "Milestone dates",
+          "page": 39,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "A standards unit with a regeneration delay of 4 years may be extended to 7 years where natural regeneration is used",
+            "The late free growing date is 20 years in all standards units."
+          ]
+        },
+        {
+          "id": "Approval",
+          "heading": "The district manager's approval of the 2023 plan",
+          "page": 1,
+          "kind": "decision",
+          "fdus": "all",
+          "topics": ["plans", "administration"],
+          "quotes": [
+            "February 3, 2023",
+            "submitted on August 8, 2022 and revised on February 3, 2023",
+            "As the delegated decision maker under section 16(1) of FRPA, I hereby approve your Forest",
+            "Stewardship Plan for a 5-year term in accordance with Section 6 of FRPA.",
+            "The term of the plan is from February 3, 2023 to February 2, 2028."
+          ],
+          "document": {
+            "role": "district manager's approval letter (a separate PDF from the plan)",
+            "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/prince-george/pg_fsp_24_dm_approval_letter_2023-02-03.pdf",
+            "pdfSha256": "7d19d1104df3fb7d589581746f506fa569d19210e45fc412925043d524a9f640",
+            "pages": 2,
+            "read": "2026-11-30",
+            "transcribedFrom": "published PDF, text layer checked against the pages"
+          }
+        }
+      ]
+    },
+    {
+      "amendment": 26,
+      "text": "catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2025-02-24",
+          "source": "District manager's approval letter, PDF p. 57"
+        },
+        {
+          "kind": "start",
+          "value": "2025-02-24",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2025-03-14",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ],
+      "document": {
+        "role": "consolidated plan with the amendment's approval letter",
+        "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/prince-george/pg_fsp_24_amd26_ct_final_2024_01_24.pdf",
+        "pdfSha256": "97409060639a325633689b3a8f861464749cc3db5c7279886b41627473592b26",
+        "pages": 57,
+        "read": "2026-11-30",
+        "transcribedFrom": "published PDF, text layer checked against the pages"
+      },
+      "provisions": [
+        {
+          "id": "2",
+          "heading": "Submission date, term and commencement date",
+          "page": 5,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": [
+            "The Term of this FSP is 5 years from the Commencement Date.",
+            "The Commencement Date for this FSP is the Date of Approval."
+          ]
+        },
+        {
+          "id": "3.2",
+          "heading": "Application of this FSP",
+          "page": 5,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures"],
+          "quotes": [
+            "BCTS agreement holders on or after the commencement date",
+            "Cutting permits and/or road permits approved to a holder of this FSP on or after the commencement date."
+          ]
+        },
+        {
+          "id": "4 FDU 1",
+          "heading": "Forest development unit 1",
+          "page": 5,
+          "kind": "unit",
+          "fdus": [1],
+          "topics": ["plans"],
+          "quotes": [
+            "FDU 1 encompasses the Prince George Forest District portion of the Prince George Timber Supply Area",
+            "excluding the currently approved Caribou Chilcotin Land Use Plan (CCLUP) Areas, Community Watersheds, TFL 30, TFL 53"
+          ]
+        },
+        {
+          "id": "4 FDU 2",
+          "heading": "Forest development unit 2",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [2],
+          "topics": ["plans"],
+          "quotes": ["FDU 2 encompasses the entire area of TFL 30"]
+        },
+        {
+          "id": "4 FDU 3",
+          "heading": "Forest development unit 3",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [3],
+          "topics": ["plans"],
+          "quotes": ["FDU 3 encompasses the entire area of TFL53"]
+        },
+        {
+          "id": "4 FDU 4",
+          "heading": "Forest development unit 4",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [4],
+          "topics": ["plans"],
+          "quotes": ["FDU 4 encompasses Mackenzie Timber Supply Area excluding FDU 6."]
+        },
+        {
+          "id": "4 FDU 5",
+          "heading": "Forest development unit 5",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [5],
+          "topics": ["plans"],
+          "quotes": ["encompasses all the BCTS operating areas in the Robson Valley Timber Supply Area"]
+        },
+        {
+          "id": "4 FDU 6",
+          "heading": "Forest development unit 6",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [6],
+          "topics": ["plans"],
+          "quotes": ["For the purposes of this FDU, BCTS will adopt the OBO FSP."]
+        },
+        {
+          "id": "5.1.1.3.1",
+          "heading": "Agriculture development areas and settlement reserve areas",
+          "page": 13,
+          "kind": "result-or-strategy",
+          "fdus": [1, 2, 3, 4, 5],
+          "topics": ["designated-areas", "soils"],
+          "quotes": [
+            "will be conducted in accordance with the direction in the Land Use Objectives section of the",
+            "ensure that the permanent access structure in the block does not exceed 7% of the gross area."
+          ]
+        },
+        {
+          "id": "6.1",
+          "heading": "Measures for preventing the introduction or spread of invasive plants",
+          "page": 35,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "All measures are applicable across all FDUs of this FSP.",
+            "will be identified using information gathered from the provincial inventories.",
+            "Prior to conducting primary forest activities, on areas within each FDU,",
+            "the FSP Holder to prevent the introduction or spread of invasive plants",
+            "the area of known sites of invasive plants, and sites considered as high",
+            "introduction or spread is likely to be the result of forest operations carried out"
+          ],
+          "cards": [
+            {
+              "id": "identify-risk-sites",
+              "title": "Identify known invasive plant sites and high-risk sites before primary activities",
+              "trigger": {
+                "text": "Primary forest activities are planned on an area within FDUs 1 to 5.",
+                "quote": "Prior to conducting primary forest activities, on areas within each FDU,"
+              },
+              "actor": {
+                "text": "The FSP Holder (BCTS), for operations by it or a BCTS agreement holder.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants"
+              },
+              "action": {
+                "text": "Identify the known invasive plant sites and the sites at high or extremely high risk of establishment.",
+                "quote": "the area of known sites of invasive plants, and sites considered as high"
+              },
+              "timing": {
+                "text": "Before primary forest activities start on the area.",
+                "quote": "Prior to conducting primary forest activities, on areas within each FDU,"
+              },
+              "exceptions": [
+                {
+                  "text": "The measures apply where introduction or spread is likely to result from operations under the plan.",
+                  "quote": "introduction or spread is likely to be the result of forest operations carried out"
+                }
+              ],
+              "evidence": [
+                "The pre-harvest identification of invasive plant sites and risk ratings for the block, with its date and sources",
+                "The inventory query or map extract the identification was based on"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(2)",
+          "heading": "Seeding exposed mineral soil on high and extremely high risk sites",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "greater than 0.25 hectares in areas of extremely high risk or",
+            "greater than 0.5 hectares in areas of high risk",
+            "will be seeded with grass and legumes within one year of disturbance.",
+            "This measure excludes areas that are to be reforested, and the road surface of active roads"
+          ],
+          "cards": [
+            {
+              "id": "seed-exposed-soil",
+              "title": "Seed exposed mineral soil over the size limits on high and extremely high risk sites",
+              "trigger": {
+                "text": "A forest operation disturbs contiguous exposed mineral soil over 0.25 ha (extremely high risk) or 0.5 ha (high risk) on a site identified under (1).",
+                "quote": "greater than 0.25 hectares in areas of extremely high risk or"
+              },
+              "actor": {
+                "text": "The FSP holder, under the opening words of 6.1.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "Seed the disturbed area with grass and legumes.",
+                "quote": "will be seeded with grass and legumes within one year of disturbance."
+              },
+              "timing": {
+                "text": "Within one year of the disturbance.",
+                "quote": "will be seeded with grass and legumes within one year of disturbance."
+              },
+              "exceptions": [
+                {
+                  "text": "Areas to be reforested and the road surface of active roads are excluded.",
+                  "quote": "This measure excludes areas that are to be reforested, and the road surface of active roads"
+                }
+              ],
+              "evidence": [
+                "Seeding records for the block or road: date, location and area seeded, and the date of the disturbance",
+                "The area and risk rating of each disturbed site the seeding responded to"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(3)",
+          "heading": "Monitoring seeded sites",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "Sites referred to in subparagraph (2) will be monitored over the year following seeding to ensure they are re- vegetated.",
+            "Monitoring and reseeding will occur until the site is determined to be low risk"
+          ],
+          "cards": [
+            {
+              "id": "monitor-seeded-sites",
+              "title": "Monitor seeded sites over the year after seeding",
+              "trigger": {
+                "text": "A site was seeded under (2).",
+                "quote": "Sites referred to in subparagraph (2) will be monitored over the year following seeding to ensure they are re- vegetated."
+              },
+              "actor": {
+                "text": "The FSP holder, under the opening words of 6.1.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "Monitor the seeded site to confirm it re-vegetates.",
+                "quote": "Sites referred to in subparagraph (2) will be monitored over the year following seeding to ensure they are re- vegetated."
+              },
+              "timing": {
+                "text": "Over the year following seeding.",
+                "quote": "Sites referred to in subparagraph (2) will be monitored over the year following seeding to ensure they are re- vegetated."
+              },
+              "exceptions": [],
+              "evidence": [
+                "Monitoring records for each seeded site within the year after seeding, with what re-vegetated"
+              ]
+            },
+            {
+              "id": "reseed-until-low-risk",
+              "title": "Keep monitoring and reseeding until the site is low risk",
+              "trigger": {
+                "text": "A seeded site has not yet been determined to be low risk.",
+                "quote": "Monitoring and reseeding will occur until the site is determined to be low risk"
+              },
+              "actor": {
+                "text": "The FSP holder, under the opening words of 6.1.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "Continue monitoring and reseed the site.",
+                "quote": "Monitoring and reseeding will occur until the site is determined to be low risk"
+              },
+              "timing": {
+                "text": "Until the site is determined to be low risk for invasive plant establishment.",
+                "quote": "Monitoring and reseeding will occur until the site is determined to be low risk"
+              },
+              "exceptions": [],
+              "evidence": ["Reseeding records and the assessment that determined the site low risk, with its date"]
+            }
+          ]
+        },
+        {
+          "id": "6.1(4)",
+          "heading": "Training in identifying invasive plants",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "Ensure field staff, BCTS Agreement Holders and contractors are trained in",
+            "identifying and documenting invasive plant species."
+          ],
+          "cards": [
+            {
+              "id": "train-field-staff",
+              "title": "Train field staff, agreement holders and contractors to identify invasive plants",
+              "trigger": {
+                "text": "Field staff, BCTS agreement holders and contractors work under the plan.",
+                "quote": "Ensure field staff, BCTS Agreement Holders and contractors are trained in"
+              },
+              "actor": {
+                "text": "The FSP holder, under the opening words of 6.1.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "Ensure they are trained in identifying and documenting invasive plant species.",
+                "quote": "identifying and documenting invasive plant species."
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "Training records or attendance lists for the staff, agreement holder and contractor crews who worked on the block"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(5)",
+          "heading": "Reporting invasive plant infestations",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "Invasive plant infestations identified by the holder of this FSP within",
+            "proposed development areas will be reported as follows:",
+            "All new invasive plant infestations will be reported through the Report-A-",
+            "Weed app or Report-Invasive-BC App or Report online",
+            "All new and existing invasive plant species information will be included",
+            "site plans and/or silviculture plans"
+          ],
+          "cards": [
+            {
+              "id": "report-new-infestations",
+              "title": "Report new infestations found in proposed development areas",
+              "trigger": {
+                "text": "The FSP holder identifies an invasive plant infestation within a proposed development area.",
+                "quote": "Invasive plant infestations identified by the holder of this FSP within"
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "Invasive plant infestations identified by the holder of this FSP within"
+              },
+              "action": {
+                "text": "Report each new infestation through Report-A-Weed, Report-Invasive-BC or the online report.",
+                "quote": "All new invasive plant infestations will be reported through the Report-A-"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The report submitted for each new infestation found in the block's development area, with its date"
+              ]
+            },
+            {
+              "id": "infestations-in-site-plans",
+              "title": "Include new and existing invasive plant information in site or silviculture plans",
+              "trigger": {
+                "text": "Invasive plants are identified within a proposed development area.",
+                "quote": "Invasive plant infestations identified by the holder of this FSP within"
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "Invasive plant infestations identified by the holder of this FSP within"
+              },
+              "action": {
+                "text": "Include the new and existing invasive plant information in the site plan or silviculture plan.",
+                "quote": "All new and existing invasive plant species information will be included"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["The block's site plan or silviculture plan showing the invasive plant information"]
+            }
+          ]
+        },
+        {
+          "id": "6.1(6)",
+          "heading": "Seed for the seeding in (2), and the invasive species classification",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "The seed used for the purposes of subparagraph (2) will meet or",
+            "Common Number 1 Forage Mix specifications as defined by",
+            "Invasive species classification can be found in the support documents."
+          ],
+          "cards": [
+            {
+              "id": "seed-grade",
+              "title": "Use seed meeting Common Number 1 Forage Mix for the seeding in (2)",
+              "trigger": {
+                "text": "Seed is used for the seeding required under (2).",
+                "quote": "The seed used for the purposes of subparagraph (2) will meet or"
+              },
+              "actor": {
+                "text": "The FSP holder, under the opening words of 6.1.",
+                "quote": "the FSP Holder to prevent the introduction or spread of invasive plants",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "Use seed that meets or exceeds the Seeds Act's Common Number 1 Forage Mix specifications.",
+                "quote": "Common Number 1 Forage Mix specifications as defined by"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["The seed lot's certificate or analysis showing Common Number 1 Forage Mix grade or better"]
+            }
+          ]
+        },
+        {
+          "id": "6.1 FDU 6",
+          "heading": "Invasive plants in forest development unit 6",
+          "page": 36,
+          "kind": "measure",
+          "fdus": [6],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": ["The holder of this FSP will adopt the results and strategies as written in the OBO FSP."],
+          "cards": [
+            {
+              "id": "follow-adopted-plan",
+              "title": "In FDU 6, follow the adopted plan (FSP 822) for invasive plants",
+              "trigger": {
+                "text": "Operations under the plan in FDU 6.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "action": {
+                "text": "Follow the results and strategies the adopted plan (FSP 822) sets for invasive plants.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The adopted plan's (FSP 822) invasive plants measures in force at the time, and the records they call for in FDU 6"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2",
+          "heading": "Measures to mitigate the loss of natural range barriers",
+          "page": 37,
+          "kind": "measure",
+          "fdus": [1, 2, 3, 4, 5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "the areas within FDUs that are occupied by or adjacent to range tenures will be updated",
+            "the range tenure holder will be identified and informed of planned harvest and road construction within or adjacent",
+            "Modify the planned activities, or",
+            "Install an artificial range barrier to replace that barrier rendered ineffective",
+            "by forest operations within 2 years of completion.",
+            "Each year under the term of this FSP, the areas within FDUs that are",
+            "The following measures will be taken by the FSP Holder in all FDU areas that",
+            "On an annual basis (through the operating plan referral), the range",
+            "Where the range tenure holder indicates that the planned harvest and",
+            "barrier, the holder of this FSP will:"
+          ],
+          "cards": [
+            {
+              "id": "update-range-tenure-areas",
+              "title": "Update the areas occupied by or next to range tenures each year",
+              "trigger": {
+                "text": "A year of the plan's term in FDUs 1 to 5 that contain or adjoin range tenures.",
+                "quote": "Each year under the term of this FSP, the areas within FDUs that are"
+              },
+              "actor": {
+                "text": "The FSP Holder.",
+                "quote": "The following measures will be taken by the FSP Holder in all FDU areas that"
+              },
+              "action": {
+                "text": "Update the areas occupied by or adjacent to range tenures from district range staff or regional experts.",
+                "quote": "the areas within FDUs that are occupied by or adjacent to range tenures will be updated"
+              },
+              "timing": {
+                "text": "Each year of the plan's term.",
+                "quote": "Each year under the term of this FSP, the areas within FDUs that are"
+              },
+              "exceptions": [],
+              "evidence": ["The year's update of range tenure areas, with its date and its sources"]
+            },
+            {
+              "id": "inform-range-holder",
+              "title": "Inform the range tenure holder of planned harvest and roads through the referral",
+              "trigger": {
+                "text": "Harvest or road construction is planned within or next to a range tenure.",
+                "quote": "the range tenure holder will be identified and informed of planned harvest and road construction within or adjacent"
+              },
+              "actor": {
+                "text": "The FSP Holder.",
+                "quote": "The following measures will be taken by the FSP Holder in all FDU areas that"
+              },
+              "action": {
+                "text": "Identify the range tenure holder and inform them of the planned harvest and road construction.",
+                "quote": "the range tenure holder will be identified and informed of planned harvest and road construction within or adjacent"
+              },
+              "timing": {
+                "text": "Annually, through the operating plan referral.",
+                "quote": "On an annual basis (through the operating plan referral), the range"
+              },
+              "exceptions": [],
+              "evidence": [
+                "The operating plan referral to the range tenure holder that included the block or road, with its date",
+                "Any response from the range tenure holder about natural range barriers"
+              ]
+            },
+            {
+              "id": "modify-planned-activities",
+              "title": "If a natural range barrier would be lost, modify the planned activities",
+              "trigger": {
+                "text": "The range tenure holder indicates the planned harvest and road construction will remove or render ineffective a natural range barrier.",
+                "quote": "Where the range tenure holder indicates that the planned harvest and"
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "barrier, the holder of this FSP will:"
+              },
+              "action": {
+                "text": "Modify the planned activities (the other choice is an artificial barrier, the next card).",
+                "quote": "Modify the planned activities, or"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": ["The changed block or road plan and how it keeps the natural range barrier effective"]
+            },
+            {
+              "id": "install-artificial-barrier",
+              "title": "Install an artificial range barrier within 2 years of completion",
+              "trigger": {
+                "text": "The range tenure holder indicates the planned harvest and road construction will remove or render ineffective a natural range barrier, and the activities are not modified.",
+                "quote": "Where the range tenure holder indicates that the planned harvest and"
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "barrier, the holder of this FSP will:"
+              },
+              "action": {
+                "text": "Install an artificial range barrier to replace the barrier forest operations rendered ineffective.",
+                "quote": "Install an artificial range barrier to replace that barrier rendered ineffective"
+              },
+              "timing": {
+                "text": "Within 2 years of completion of the forest operations.",
+                "quote": "by forest operations within 2 years of completion."
+              },
+              "exceptions": [],
+              "evidence": [
+                "The artificial range barrier's installation record: type, location and date, and the completion date of the operations"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2 FDU 6",
+          "heading": "Natural range barriers in forest development unit 6",
+          "page": 37,
+          "kind": "measure",
+          "fdus": [6],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": ["The holder of this FSP will adopt the results and strategies as written in the OBO FSP."],
+          "cards": [
+            {
+              "id": "follow-adopted-plan",
+              "title": "In FDU 6, follow the adopted plan (FSP 822) for natural range barriers",
+              "trigger": {
+                "text": "Operations under the plan in FDU 6.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "actor": {
+                "text": "The holder of the FSP.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "action": {
+                "text": "Follow the results and strategies the adopted plan (FSP 822) sets for natural range barriers.",
+                "quote": "The holder of this FSP will adopt the results and strategies as written in the OBO FSP."
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The adopted plan's (FSP 822) natural range barriers measures in force at the time, and the records they call for in FDU 6"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "7.1",
+          "heading": "Stocking requirements: general standards",
+          "page": 38,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "do so in accordance with the coniferous, deciduous, and multi-layer stocking standards in Appendix A.",
+            "the regeneration delay is 4 years on all standards units using these standards.",
+            "the regeneration delay is 7 years on all standards units using these standards."
+          ]
+        },
+        {
+          "id": "7.2.1",
+          "heading": "Stocking standards in forest development unit 3",
+          "page": 38,
+          "kind": "stocking",
+          "fdus": [3],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["Site plans developed within FDU 3, will reference the stocking standards in Table 6"]
+        },
+        {
+          "id": "7.2.3",
+          "heading": "Stocking standards in forest development unit 6",
+          "page": 39,
+          "kind": "stocking",
+          "fdus": [6],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["Site plans developed within FDU 6, will reference the stocking standards as written in the OBO"]
+        },
+        {
+          "id": "7.2.4",
+          "heading": "Milestone dates",
+          "page": 39,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "A standards unit with a regeneration delay of 4 years may be extended to 7 years where natural regeneration is used",
+            "The late free growing date is 20 years in all standards units."
+          ]
+        },
+        {
+          "id": "Table 5",
+          "heading": "Coniferous stocking standards, single layer",
+          "page": 46,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["Table 5 Coniferous Stocking Standards - Single Layer"],
+          "table": {
+            "pages": [46, 47, 48, 49, 50, 51],
+            "title": "Coniferous stocking standards - single layer",
+            "hasHeightOverBrush": true,
+            "rows": [
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "dk",
+                "siteSeries": ["101a"],
+                "preferred": [
+                  ["PLI", "1.6"],
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "acceptable": [["SB", "0.8"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "dk",
+                "siteSeries": ["102"],
+                "preferred": [["PLI", "1.2"]],
+                "acceptable": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"],
+                  ["SB", "0.6"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "dk",
+                "siteSeries": ["103", "101b"],
+                "preferred": [
+                  ["PLI", "1.6"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [
+                  ["BL", "0.8"],
+                  ["SB", "0.8"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "dk",
+                "siteSeries": ["104a", "104b"],
+                "preferred": [
+                  ["PLI", "1.6"],
+                  ["SX", "0.8"],
+                  ["SB", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "dk",
+                "siteSeries": ["110", "111"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"],
+                  ["SB", "0.6"]
+                ],
+                "acceptable": [["BL", "0.6"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "dk",
+                "siteSeries": ["Wb09"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"],
+                  ["SB", "0.6"]
+                ],
+                "acceptable": [["BL", "0.6"]],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "dk",
+                "siteSeries": ["Wb03", "Ws15"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"],
+                  ["SB", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "wk1",
+                "siteSeries": ["101"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "wk1",
+                "siteSeries": ["102"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [["SX", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "wk1",
+                "siteSeries": ["104"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["SB", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "wk1",
+                "siteSeries": ["103"],
+                "preferred": [
+                  ["PLI", "1.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "wk1",
+                "siteSeries": ["110"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "wk1",
+                "siteSeries": ["Wb09", "Ws15"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"],
+                  ["SB", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "wk2",
+                "siteSeries": ["101", "104", "110"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "wk2",
+                "siteSeries": ["102"],
+                "preferred": [["PLI", "1.4"]],
+                "acceptable": [["SX", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "wk2",
+                "siteSeries": ["103"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["SB", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "BWBS",
+                "variant": "wk2",
+                "siteSeries": ["111"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mm1",
+                "siteSeries": ["01", "04", "05", "06"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "acceptable": [["PLI", "1.6"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mm1",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["BL", "0.6"],
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mm1",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [["BL", "0.6"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mm1",
+                "siteSeries": ["07"],
+                "preferred": [
+                  ["BL", "0.6"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [["PLI", "1.2"]],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mv1",
+                "siteSeries": ["01"],
+                "preferred": [
+                  ["BL", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["PLI", "1.6"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mv1",
+                "siteSeries": ["02"],
+                "preferred": [["PLI", "1.2"]],
+                "acceptable": [["BL", "0.6"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mv1",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mv1",
+                "siteSeries": ["04"],
+                "preferred": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [["PLI", "1.2"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mv1",
+                "siteSeries": ["05"],
+                "preferred": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [["PLI", "1.2"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mv2",
+                "siteSeries": ["01", "04", "05"],
+                "preferred": [
+                  ["BL", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["PLI", "1.6"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mv2",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["PLI", "1.6"],
+                  ["BL", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mv2",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [["SB", "0.6"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 46,
+                "zone": "ESSF",
+                "variant": "mv2",
+                "siteSeries": ["06"],
+                "preferred": [
+                  ["BL", "0.6"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [["PLI", "1.2"]],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "mv3",
+                "siteSeries": ["01", "04", "05", "06"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "acceptable": [["PLI", "1.6"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "mv3",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [["BL", "0.6"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "mv3",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [["PLI", "1.2"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "mv3",
+                "siteSeries": ["07"],
+                "preferred": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [["PLI", "1.2"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "mv3",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [["BL", "0.6"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "mv4",
+                "siteSeries": ["01", "04"],
+                "preferred": [
+                  ["PLI", "1.6"],
+                  ["BL", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "mv4",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [["BL", "0.6"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "mv4",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [["SB", "0.6"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "mv4",
+                "siteSeries": ["05"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wc2",
+                "siteSeries": ["01", "04", "05", "06", "07"],
+                "preferred": [
+                  ["BL", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["PLI", "1.6"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wc2",
+                "siteSeries": ["02"],
+                "preferred": [["PLI", "1.2"]],
+                "acceptable": [
+                  ["BL", "0.6"],
+                  ["SX", "0.6"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wc2",
+                "siteSeries": ["03"],
+                "preferred": [["SX", "0.6"]],
+                "acceptable": [
+                  ["BL", "0.6"],
+                  ["PLI", "1.2"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wc2",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["BL", "0.6"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [["PLI", "1.2"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wc2",
+                "siteSeries": ["09"],
+                "preferred": [["PLI", "1.2"]],
+                "acceptable": [
+                  ["BL", "0.6"],
+                  ["SX", "0.6"]
+                ],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wc3",
+                "siteSeries": ["01"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "acceptable": [["PLI", "1.6"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wc3",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [["PLI", "1.2"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wc3",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["BL", "0.6"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wk1",
+                "siteSeries": ["01", "03", "04", "05"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "acceptable": [["PLI", "1.6"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wk1",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [["PLI", "1.2"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wk1",
+                "siteSeries": ["06", "07"],
+                "preferred": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wk2",
+                "siteSeries": ["01", "02", "04", "05"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wk2",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "acceptable": [["PLI", "1.6"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ESSF",
+                "variant": "wk2",
+                "siteSeries": ["06"],
+                "preferred": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "125"
+              },
+              {
+                "page": 47,
+                "zone": "ICH",
+                "variant": "mm",
+                "siteSeries": ["01"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"],
+                  ["CW", "1.0"]
+                ],
+                "acceptable": [
+                  ["BL", "1.0"],
+                  ["HW", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 47,
+                "zone": "ICH",
+                "variant": "mm",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["PLI", "1.4"]
+                ],
+                "acceptable": [
+                  ["HW", "0.8"],
+                  ["CW", "0.8"],
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 47,
+                "zone": "ICH",
+                "variant": "mm",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["HW", "1.0"],
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [
+                  ["BL", "1.0"],
+                  ["CW", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 47,
+                "zone": "ICH",
+                "variant": "mm",
+                "siteSeries": ["04"],
+                "preferred": [
+                  ["CW", "1.0"],
+                  ["HW", "1.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [
+                  ["BL", "1.0"],
+                  ["PLI", "2.0"],
+                  ["PW", "2.0"],
+                  ["FDI", "1.4"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 47,
+                "zone": "ICH",
+                "variant": "mm",
+                "siteSeries": ["05"],
+                "preferred": [
+                  ["CW", "1.0"],
+                  ["HW", "1.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [
+                  ["BL", "1.0"],
+                  ["FDI", "1.4"],
+                  ["PLI", "2.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 47,
+                "zone": "ICH",
+                "variant": "mm",
+                "siteSeries": ["06"],
+                "preferred": [
+                  ["CW", "0.8"],
+                  ["HW", "0.8"],
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 47,
+                "zone": "ICH",
+                "variant": "mm",
+                "siteSeries": ["07"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SB", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 47,
+                "zone": "ICH",
+                "variant": "mm",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["CW", "0.8"],
+                  ["HW", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [
+                  ["BL", "0.8"],
+                  ["PL", "1.4"]
+                ],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "vk2",
+                "siteSeries": ["01", "04"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"],
+                  ["CW", "1.0"]
+                ],
+                "acceptable": [
+                  ["PLI", "2.0"],
+                  ["BL", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "vk2",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["FDI", "0.8"],
+                  ["HW", "0.8"]
+                ],
+                "acceptable": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"],
+                  ["CW", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "vk2",
+                "siteSeries": ["03"],
+                "preferred": [["FDI", "1.4"]],
+                "acceptable": [
+                  ["PLI", "2.0"],
+                  ["CW", "1.0"],
+                  ["SX", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "vk2",
+                "siteSeries": ["05"],
+                "preferred": [
+                  ["SX", "1.0"],
+                  ["BL", "1.0"],
+                  ["CW", "1.0"]
+                ],
+                "acceptable": [["PLI", "2.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "vk2",
+                "siteSeries": ["06"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"],
+                  ["CW", "0.8"]
+                ],
+                "acceptable": [["PLI", "1.4"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "vk2",
+                "siteSeries": ["07"],
+                "preferred": [["PLI", "1.4"]],
+                "acceptable": [
+                  ["SX", "0.8"],
+                  ["SB", "0.8"]
+                ],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk1",
+                "siteSeries": ["01"],
+                "preferred": [
+                  ["CW", "1.0"],
+                  ["FDI", "1.4"],
+                  ["HW", "1.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [
+                  ["BL", "1.0"],
+                  ["PW", "2.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk1",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["FDI", "1.0"],
+                  ["PLI", "1.4"]
+                ],
+                "acceptable": [
+                  ["CW", "0.8"],
+                  ["PW", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk1",
+                "siteSeries": ["04"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [
+                  ["CW", "1.0"],
+                  ["PW", "2.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk1",
+                "siteSeries": ["05"],
+                "preferred": [
+                  ["CW", "1.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [
+                  ["BL", "1.0"],
+                  ["FDI", "1.4"],
+                  ["PW", "2.0"],
+                  ["HW", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk1",
+                "siteSeries": ["06"],
+                "preferred": [
+                  ["BL", "0.8"],
+                  ["CW", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [
+                  ["HW", "0.8"],
+                  ["PW", "1.4"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk1",
+                "siteSeries": ["07"],
+                "preferred": [
+                  ["CW", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [
+                  ["BL", "0.8"],
+                  ["HW", "0.8"],
+                  ["PW", "1.4"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk1",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["CW", "0.8"],
+                  ["SX", "0.8"],
+                  ["HW", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk3",
+                "siteSeries": ["01", "05"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["CW", "1.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [
+                  ["PLI", "2.0"],
+                  ["BL", "1.0"],
+                  ["HW", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk3",
+                "siteSeries": ["02"],
+                "preferred": [["PLI", "1.4"]],
+                "acceptable": [
+                  ["HW", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk3",
+                "siteSeries": ["03", "04"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["PLI", "2.0"]
+                ],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["CW", "1.0"],
+                  ["HW", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk3",
+                "siteSeries": ["06"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["CW", "0.8"]
+                ],
+                "acceptable": [
+                  ["PLI", "1.4"],
+                  ["BL", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk3",
+                "siteSeries": ["07"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["PLI", "1.4"]
+                ],
+                "acceptable": [
+                  ["HW", "0.8"],
+                  ["CW", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk3",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["CW", "0.8"]
+                ],
+                "acceptable": [
+                  ["BL", "0.8"],
+                  ["HW", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "ICH",
+                "variant": "wk3",
+                "siteSeries": ["09"],
+                "preferred": [["PLI", "1.4"]],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dh1",
+                "siteSeries": ["01", "06"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dh1",
+                "siteSeries": ["02"],
+                "preferred": [["PLI", "1.4"]],
+                "acceptable": [["SX", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dh1",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["FDI", "1.0"],
+                  ["PLI", "1.4"],
+                  ["LW", "1.4"]
+                ],
+                "acceptable": [["PW", "1.4"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dh1",
+                "siteSeries": ["04"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dh1",
+                "siteSeries": ["05"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [
+                  ["SB", "1.0"],
+                  ["SX", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dh1",
+                "siteSeries": ["07"],
+                "preferred": [
+                  ["FDI", "1.0"],
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dh1",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SB", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dw1",
+                "siteSeries": ["01", "04", "05"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dw1",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["FDI", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dw1",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dw1",
+                "siteSeries": ["06", "07", "08"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dw1",
+                "siteSeries": ["09"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dw2",
+                "siteSeries": ["01", "05", "06"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 48,
+                "zone": "SBS",
+                "variant": "dw2",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["FDI", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw2",
+                "siteSeries": ["03", "04"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw2",
+                "siteSeries": ["07"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["SB", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw2",
+                "siteSeries": ["08", "09"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [
+                  ["FDI", "1.4"],
+                  ["BL", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw2",
+                "siteSeries": ["10"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw2",
+                "siteSeries": ["11"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["SB", "0.8"]],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw3",
+                "siteSeries": ["01"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw3",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["FDI", "1.0"]
+                ],
+                "acceptable": [["SX", "1.0"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw3",
+                "siteSeries": ["03"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [["SX", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw3",
+                "siteSeries": ["05"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["SB", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw3",
+                "siteSeries": ["04"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [["SX", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw3",
+                "siteSeries": ["06", "08"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw3",
+                "siteSeries": ["07"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw3",
+                "siteSeries": ["09"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "dw3",
+                "siteSeries": ["10"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"],
+                  ["SB", "0.8"],
+                  ["LT", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mc2",
+                "siteSeries": ["01", "03", "04", "05", "06", "08", "09"],
+                "preferred": [
+                  ["PLI", "1.6"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mc2",
+                "siteSeries": ["02"],
+                "preferred": [["PLI", "1.2"]],
+                "acceptable": [
+                  ["BL", "0.6"],
+                  ["SX", "0.6"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mc2",
+                "siteSeries": ["07"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"],
+                  ["SB", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mc2",
+                "siteSeries": ["10", "11"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [["BL", "0.6"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mc2",
+                "siteSeries": ["12"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"],
+                  ["SB", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mc3",
+                "siteSeries": ["01", "07"],
+                "preferred": [
+                  ["PLI", "1.6"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mc3",
+                "siteSeries": ["02", "03", "05", "06"],
+                "preferred": [["PLI", "1.6"]],
+                "acceptable": [["SX", "0.8"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mc3",
+                "siteSeries": ["04"],
+                "preferred": [
+                  ["PLI", "1.6"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["SB", "0.8"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mc3",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"]
+                ],
+                "acceptable": [["BL", "0.6"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mc3",
+                "siteSeries": ["09"],
+                "preferred": [
+                  ["PLI", "1.2"],
+                  ["SX", "0.6"],
+                  ["SB", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mh",
+                "siteSeries": ["01", "05", "06"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mh",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["FDI", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mh",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["FDI", "1.0"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mh",
+                "siteSeries": ["04", "07", "08"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mh",
+                "siteSeries": ["09"],
+                "preferred": [["SX", "0.8"]],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["01", "05", "07"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["02", "03"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [["SX", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["04"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["BL", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["06"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["SB", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 49,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["09"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["10"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"],
+                  ["SB", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mk2",
+                "siteSeries": ["01", "03", "05"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mk2",
+                "siteSeries": ["02"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [["SX", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mk2",
+                "siteSeries": ["04"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["SB", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mk2",
+                "siteSeries": ["06"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["01", "04", "06"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["FDI", "1.0"]
+                ],
+                "acceptable": [["SX", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [["SX", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["05", "07"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [
+                  ["BL", "1.0"],
+                  ["PLI", "2.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["09"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["10"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["SB", "0.8"]],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "vk",
+                "siteSeries": ["01", "03", "04"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [
+                  ["PLI", "2.0"],
+                  ["BL", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "vk",
+                "siteSeries": ["02"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [
+                  ["BL", "1.0"],
+                  ["SX", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "vk",
+                "siteSeries": ["05", "07"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "vk",
+                "siteSeries": ["06"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "vk",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"],
+                  ["SB", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "vk",
+                "siteSeries": ["09"],
+                "preferred": [["PLI", "1.4"]],
+                "acceptable": [
+                  ["BL", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "vk",
+                "siteSeries": ["10"],
+                "preferred": [
+                  ["BL", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["01", "04", "05"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["FDI", "0.8"]
+                ],
+                "acceptable": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["BL", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["06", "07", "08"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["09", "10"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["11"],
+                "preferred": [
+                  ["PLI", "1.4"],
+                  ["SX", "0.8"],
+                  ["SB", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["12"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["SB", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk2",
+                "siteSeries": ["01", "03"],
+                "preferred": [
+                  ["PLI", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk2",
+                "siteSeries": ["02"],
+                "preferred": [["PLI", "1.4"]],
+                "acceptable": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk2",
+                "siteSeries": ["04"],
+                "preferred": [["PLI", "2.0"]],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["SB", "1.0"]
+                ],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 50,
+                "zone": "SBS",
+                "variant": "wk2",
+                "siteSeries": ["05"],
+                "preferred": [
+                  ["BL", "1.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["PLI", "2.0"]],
+                "tss": "1200",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6",
+                "htOverBrushPct": "150"
+              },
+              {
+                "page": 51,
+                "zone": "SBS",
+                "variant": "wk2",
+                "siteSeries": ["06"],
+                "preferred": [
+                  ["BL", "0.8"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["PLI", "1.4"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0",
+                "htOverBrushPct": "150"
+              }
+            ]
+          }
+        },
+        {
+          "id": "Table 6",
+          "heading": "Stocking standards for TFL 53 (FDU 3)",
+          "page": 52,
+          "kind": "stocking",
+          "fdus": [3],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["TFL 53 Stocking Standards - FDU 3"],
+          "table": {
+            "pages": [52],
+            "title": "TFL 53 stocking standards - FDU 3",
+            "hasHeightOverBrush": false,
+            "rows": [
+              {
+                "page": 52,
+                "zone": "ESSF",
+                "variant": "wk1",
+                "siteSeries": ["01", "03", "04", "05"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "acceptable": [["PL", "1.6"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "ESSF",
+                "variant": "wk1",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [["PL", "1.2"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "ESSF",
+                "variant": "wk1",
+                "siteSeries": ["06", "07", "09"],
+                "preferred": [
+                  ["SX", "0.6"],
+                  ["BL", "0.6"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["01", "04", "05", "07"],
+                "preferred": [
+                  ["PL", "2.0"],
+                  ["SX", "1.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["02"],
+                "preferred": [["PL", "1.4"]],
+                "acceptable": [["SX", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["PL", "2.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [["SX", "1.0"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["06"],
+                "preferred": [["PL", "2.0"]],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["SB", "1.0"]
+                ],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["08"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["PL", "2.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["09"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["PL", "1.4"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mk1",
+                "siteSeries": ["10"],
+                "preferred": [
+                  ["PL", "1.4"],
+                  ["SX", "0.8"],
+                  ["SB", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["01", "04", "06", "08"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["PL", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["FDI", "1.0"],
+                  ["PL", "1.4"]
+                ],
+                "acceptable": [["SX", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["PL", "2.0"]
+                ],
+                "acceptable": [["SX", "1.0"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["05"],
+                "preferred": [
+                  ["PL", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["07"],
+                "preferred": [
+                  ["SX", "1.0"],
+                  ["PL", "2.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["09"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["PL", "1.4"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "mw",
+                "siteSeries": ["10"],
+                "preferred": [
+                  ["PL", "1.4"],
+                  ["SX", "0.8"]
+                ],
+                "acceptable": [["SB", "0.8"]],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "dw1",
+                "siteSeries": ["01", "06", "07", "08"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["PL", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "dw1",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["FDI", "1.0"],
+                  ["PL", "1.4"]
+                ],
+                "acceptable": [],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "dw1",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["PL", "2.0"]
+                ],
+                "acceptable": [],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "dw1",
+                "siteSeries": ["04", "05"],
+                "preferred": [
+                  ["FDI", "1.4"],
+                  ["PL", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "dw1",
+                "siteSeries": ["09"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["PL", "1.4"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["01", "04", "05"],
+                "preferred": [
+                  ["PL", "2.0"],
+                  ["SX", "1.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["02"],
+                "preferred": [
+                  ["PL", "1.4"],
+                  ["FDI", "0.8"]
+                ],
+                "acceptable": [
+                  ["SX", "0.8"],
+                  ["BL", "0.8"]
+                ],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["03"],
+                "preferred": [
+                  ["PL", "2.0"],
+                  ["FDI", "1.4"]
+                ],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["BL", "1.0"]
+                ],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["06", "07", "08"],
+                "preferred": [
+                  ["PL", "2.0"],
+                  ["SX", "1.0"]
+                ],
+                "acceptable": [["BL", "1.0"]],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["09", "10"],
+                "preferred": [
+                  ["SX", "0.8"],
+                  ["PL", "1.4"]
+                ],
+                "acceptable": [["BL", "0.8"]],
+                "tss": "1000",
+                "mssPa": "500",
+                "mssP": "400",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["11"],
+                "preferred": [
+                  ["PL", "1.4"],
+                  ["SX", "0.8"],
+                  ["SB", "0.8"]
+                ],
+                "acceptable": [],
+                "tss": "400",
+                "mssPa": "200",
+                "mssP": "200",
+                "mitd": "1.0"
+              },
+              {
+                "page": 52,
+                "zone": "SBS",
+                "variant": "wk1",
+                "siteSeries": ["12"],
+                "preferred": [["PL", "2.0"]],
+                "acceptable": [
+                  ["SX", "1.0"],
+                  ["SB", "1.0"]
+                ],
+                "tss": "1600",
+                "mssPa": "700",
+                "mssP": "600",
+                "mitd": "1.6"
+              }
+            ]
+          }
+        },
+        {
+          "id": "Approval",
+          "heading": "The district manager's approval of amendment 26",
+          "page": 57,
+          "kind": "decision",
+          "fdus": "all",
+          "topics": ["plans", "administration"],
+          "quotes": [
+            "February 24, 2025",
+            "I hereby approve this Amendment #26 request.",
+            "amend the stocking standards, update invasive species risk ranking measure and administrative updates."
+          ]
+        }
+      ]
+    },
+    {
+      "amendment": 27,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2025-04-28",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2025-04-28",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    }
+  ]
+}
