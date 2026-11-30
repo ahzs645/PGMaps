@@ -182,7 +182,9 @@ export function decideCheck(input: {
       const last = lastOrderFile(id, previous)
       if (last && last.sha !== r.pdfSha256)
         why.push(`${id}: the signed PDF is not the file read at the check of ${last.on}.`)
-      else if (!last && r.textLayer && r.quotesFound * 2 <= r.quotes)
+      // A receipt records observations even for a failed check. Re-reading the same bytes
+      // does not repair an inadequate text layer or independently validate a transcription.
+      if (r.textLayer && r.quotesFound * 2 <= r.quotes)
         why.push(`${id}: the PDF's text prints ${r.quotesFound} of its transcription's ${r.quotes} quotes.`)
     }
     results[`${pack.id}@${pack.version}`] = why.length ? { confirmed: false, why } : { confirmed: true }
