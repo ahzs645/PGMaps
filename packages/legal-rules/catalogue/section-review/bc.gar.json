@@ -92,7 +92,7 @@
         "ground:scenic-area"
       ],
       "gapPriority": "low",
-      "gapNote": "Rules now name the order and test the alteration entered from the visual quality page against the category; the planner does not read that page’s measurement itself.",
+      "gapNote": "Rules now name the order and test the alteration against the category. From release 1.2.0 the visual quality page hands over its own run's perspective figure (via-perspective-v1), withheld while the run is missing, stale or provisional; the block planner still asks it. The category's definition stays the reviewer's judgement.",
       "topics": [
         "visual-quality",
         "objectives"

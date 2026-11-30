@@ -22,6 +22,7 @@
  * deciding where they disagree.
  */
 
+import { parseReviewCase, type ReviewCase } from '@/lib/legal/review/reviewCase'
 import { parseRouteCardReview, type RouteCardReview } from '@/lib/forestry/routeCard/review'
 import type { DesignSource, FormReview } from './pdf/fs1252'
 import { runFigures } from './runFigures'
@@ -709,6 +710,12 @@ export type ViaReview = {
    * public layer answers, their own Other Considerations paragraphs and the figures those ask for. A record of review.
    */
   routeCard?: RouteCardReview
+  /**
+   * The legal check of the visual quality objective (`legalCheck.ts`, scope `view`): the releases, the date and the
+   * reviewer's answers. The run's perspective figure reaches it as a measurement, never written here. A record of
+   * review: never a run input.
+   */
+  legal?: ReviewCase
 }
 
 /** The fields step 4 records: kept per group of views (`ViaReview.stations`) or, on a road, at the top. */
@@ -1114,6 +1121,7 @@ export function parseViaReview(raw: unknown): ViaReview | undefined {
   )
   // Each group's step 4 is read as a review's own would be, keeping only its step 4 fields.
   const routeCard = parseRouteCardReview(value.routeCard)
+  const legal = parseReviewCase(value.legal)
   const stations = namedRecords(value.stations, (entry) => {
     const read = parseViaReview(entry)
     return read ? topLevelStep4(read) : {}
@@ -1147,6 +1155,7 @@ export function parseViaReview(raw: unknown): ViaReview | undefined {
     ...(landformRecords ? { landformRecords } : {}),
     ...(stations ? { stations } : {}),
     ...(routeCard ? { routeCard } : {}),
+    ...(legal ? { legal } : {}),
   }
 }
 

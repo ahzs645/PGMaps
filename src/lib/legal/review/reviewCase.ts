@@ -35,3 +35,31 @@ export const emptyReviewCase = (releases: readonly string[], date: string): Revi
   date,
   sets: {},
 })
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+const MAX_RELEASES = 100
+
+/**
+ * A saved case read back tolerantly: undefined when it does not read as a case (so the tool starts
+ * a fresh one), its releases kept as written, and only fact sets shaped as `pgmaps-legal-facts/v1`.
+ * Each set's answers are checked against its pack when the review opens, as the planner does.
+ */
+export function parseReviewCase(raw: unknown): ReviewCase | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const value = raw as Record<string, unknown>
+  if (typeof value.date !== 'string' || !ISO_DATE.test(value.date)) return undefined
+  if (!Array.isArray(value.selected)) return undefined
+  const selected = value.selected
+    .filter((v): v is string => typeof v === 'string' && v.includes('@'))
+    .slice(0, MAX_RELEASES)
+  const sets: Record<string, FactSet> = {}
+  const rawSets = value.sets && typeof value.sets === 'object' && !Array.isArray(value.sets) ? value.sets : {}
+  for (const [key, set] of Object.entries(rawSets as Record<string, unknown>)) {
+    if (!set || typeof set !== 'object') continue
+    const s = set as Partial<FactSet>
+    if (s.format !== 'pgmaps-legal-facts/v1' || typeof s.pack !== 'string' || typeof s.version !== 'string') continue
+    if (!Array.isArray(s.facts)) continue
+    sets[key] = s as FactSet
+  }
+  return { selected, date: value.date, sets }
+}

@@ -160,6 +160,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
             instruments={blockInstruments}
             review={blockCase(plan, block.id)}
             measurements={[]}
+            measures={[]}
             hints={{
               ...landOfferHints({
                 plan,

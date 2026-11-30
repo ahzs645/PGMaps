@@ -1,0 +1,9 @@
+{
+  "id": "via-perspective-v1",
+  "title": "Perspective-view alteration from the assessment station (visual quality page)",
+  "inputs": ["landform polygon", "proposed and existing openings with green-up", "DEM and canopy height", "assessment station and eye height"],
+  "crs": "EPSG:3005",
+  "outputs": [{"id":"cumulative-percent","type":"number","unit":"%"}],
+  "method": "The visual quality page's sightline run (src/pages/dev-forestry/analysis.ts): the share of the landform's visible green face, in perspective from the run's assessment station, taken by existing openings not yet greened up, other disturbance and the proposed blocks together (AlterationBreakdown.cumulativePercent), read through runFigures. Estimated from terrain sightlines, not measured on a photograph.",
+  "missing": "Unknown when nothing has been run, the scene changed since the run, or the run is provisional (any of runFigures' gaps): the figure is withheld, never printed or handed to a rule. The legal test is the category's definition in FPPR s. 1.1; the figure is evidence for that judgement."
+}

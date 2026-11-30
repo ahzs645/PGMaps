@@ -18,7 +18,9 @@
  * DOM- and network-free.
  */
 import { operations, spatialFacts, type Measurement } from '../../../../packages/legal-rules/engine/spatialFacts'
-import type { Pack, Scalar } from '../../../../packages/legal-rules/src/contract'
+import { releaseKey, type FactSet, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
+import { DEFAULT_ENTERED_IN } from './caseEdits'
+import type { ReviewCase } from './reviewCase'
 
 export type { Measurement }
 
@@ -81,4 +83,39 @@ export function boundOutputs(
   return packs.flatMap((p) =>
     (p.spatialBindings ?? []).map((b) => ({ pack: p.id, fact: b.fact, operation: b.operation, output: b.output })),
   )
+}
+
+/**
+ * The bindings of `pack` that this tool measures. `measures` lists the operations the tool runs;
+ * a binding to any other operation is an ordinary question there, answered by the reviewer, so a
+ * release can bind a figure one tool measures and still be reviewed in a tool that does not.
+ * Absent, every binding is measured (the block planner's landscape review).
+ */
+export function boundHere(pack: Pack, measures?: readonly string[]) {
+  return (pack.spatialBindings ?? []).filter((b) => !measures || measures.includes(b.operation))
+}
+
+/**
+ * Each release's facts as the evaluator reads them: the case's answers, with every fact this tool
+ * measures replaced by its measurement (unknown where none was handed over).
+ */
+export function caseInputs(
+  packs: readonly Pack[],
+  review: ReviewCase,
+  measurements: Measurement[],
+  { measures, enteredIn = DEFAULT_ENTERED_IN }: { measures?: readonly string[]; enteredIn?: string } = {},
+): FactSet[] {
+  return packs.map((p) => {
+    const set: FactSet = review.sets[releaseKey(p)] ?? {
+      format: 'pgmaps-legal-facts/v1',
+      pack: p.id,
+      version: p.version,
+      source: `Entered in ${enteredIn}`,
+      facts: [],
+    }
+    const here = boundHere(p, measures)
+    const derived = spatialFacts({ ...p, spatialBindings: here }, measurements)
+    const locked = new Set(derived.map((f) => f.id))
+    return { ...set, facts: [...set.facts.filter((f) => !locked.has(f.id)), ...derived] }
+  })
 }

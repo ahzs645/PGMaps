@@ -8,7 +8,8 @@ import { ToolDisclosure } from '@/components/ui/tool-section'
 import { ACTION_KIND } from '@/lib/legal/decisionTree'
 import { cn } from '@/lib/utils'
 import { assess } from '../../../packages/legal-rules/engine/evaluate'
-import { spatialFacts, type Measurement } from '../../../packages/legal-rules/engine/spatialFacts'
+import type { Measurement } from '../../../packages/legal-rules/engine/spatialFacts'
+import { boundHere, caseInputs } from '@/lib/legal/review/measurements'
 import {
   releaseKey,
   type Claim,
@@ -378,6 +379,12 @@ export interface CaseReviewProps {
   signals?: ExceptionSignal[]
   /** Where answers are entered, for their evidence: "the block planner", "the road designer". */
   enteredIn?: string
+  /**
+   * The calculations this tool runs (operation ids, `packages/legal-rules/spatial/`): a fact a release
+   * binds to one of them is shown as measured, never asked. A fact bound to another tool's calculation is
+   * asked here. Absent, every bound fact is measured.
+   */
+  measures?: readonly string[]
   testId?: string
 }
 
@@ -396,21 +403,11 @@ export function CaseReview({
   caseLabel,
   signals,
   enteredIn = DEFAULT_ENTERED_IN,
+  measures,
   testId,
 }: CaseReviewProps) {
   const packs = library.filter((p) => instruments.includes(p.id) && review.selected.includes(releaseKey(p)))
-  const inputs = packs.map((p) => {
-    const set: FactSet = review.sets[releaseKey(p)] ?? {
-      format: 'pgmaps-legal-facts/v1',
-      pack: p.id,
-      version: p.version,
-      source: `Entered in ${enteredIn}`,
-      facts: [],
-    }
-    const derived = spatialFacts(p, measurements)
-    const locked = new Set(derived.map((f) => f.id))
-    return { ...set, facts: [...set.facts.filter((f) => !locked.has(f.id)), ...derived] }
-  })
+  const inputs = caseInputs(packs, review, measurements, { measures, enteredIn })
   let report: ReturnType<typeof assess> | undefined
   let problem = ''
   try {
@@ -423,7 +420,7 @@ export function CaseReview({
   // Every release's questions first, so a question two instruments ask is asked under one of them.
   const askedBy = new Map(
     (report?.releases ?? []).map((release) => {
-      const measured = new Set((release.pack.spatialBindings ?? []).map((b) => b.fact))
+      const measured = new Set(boundHere(release.pack, measures).map((b) => b.fact))
       return [releaseKey(release.pack), questions(release.pack, release.facts, release.findings, measured)] as const
     }),
   )

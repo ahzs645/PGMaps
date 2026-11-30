@@ -640,6 +640,11 @@ export type SidebarProps = {
   /** Step 1: the road and the proposed cutblocks. */
   setup: ReactNode
   /**
+   * Step 5: the visual quality objective's rules with the run's figure handed over (`LegalObjectiveCheck`). A review
+   * record, never a run input.
+   */
+  legalCheck?: ReactNode
+  /**
    * Step 1, under the cutblocks: a block's route card and the Other Considerations drafted from it (`RouteCardPanel`).
    * Read only while open, so its section's open state is the page's.
    */
@@ -778,6 +783,7 @@ export function Sidebar({
   onOpenExport,
   onAddRoadDisturbance,
   setup,
+  legalCheck,
   routeCard,
   routeCardOpen,
   onRouteCardOpenChange,
@@ -817,6 +823,7 @@ export function Sidebar({
   // An archive can hold a thousand existing openings: their rows mount only while the section is open, and then only
   // those near the view (`VirtualResultList`). Folded, each tap re-rendered every row (about 2.3 s on a phone).
   const [openingsOpen, setOpeningsOpen] = useState(false)
+  const [legalCheckOpen, setLegalCheckOpen] = useState(false)
   const { viewpoint, targets, thresholds } = scene
 
   const blocks = targets.filter((target) => target.role === 'block')
@@ -2039,6 +2046,19 @@ export function Sidebar({
             </div>
           </div>
         </ToolSection>
+        {legalCheck && (
+          <ToolSection
+            title="Legal check"
+            summary="The objective's rules, beside your rating"
+            help="The visual quality objective orders and FPPR s. 1.1, read as rules (bc.omineca.visual-quality). The run's perspective figure is handed over when the run is ready and withheld otherwise; the objective and the order are your answers. A screen beside the VIA's rating, never a determination."
+            toggleProps={{ 'data-forestry-disclosure': 'legal-check' }}
+            open={legalCheckOpen}
+            onOpenChange={setLegalCheckOpen}
+          >
+            {/* Mounted only while open: the rule library loads with it, not with the page. */}
+            {legalCheckOpen && legalCheck}
+          </ToolSection>
+        )}
       </div>
 
       {/* Reading, not controls: kept folded under every step rather than inside one. */}

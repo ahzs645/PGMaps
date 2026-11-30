@@ -1,8 +1,10 @@
 import patch from '../spatial/patch-analysis.json'
 import riparian from '../spatial/riparian-analysis.json'
+import viaPerspective from '../spatial/via-perspective.json'
 import type { Pack, FactSet, Scalar } from '../src/contract'
 
-export const operations = [patch, riparian]
+/** Every described calculation a release may bind a fact to (`spatialBindings`). Add a new one here. */
+export const operations = [patch, riparian, viaPerspective]
 export type Measurement = { operation: string; output: string; value: Scalar | null; evidence: string }
 
 /** A release binds an engine output by name and unit. Missing measurements stay unknown. */
