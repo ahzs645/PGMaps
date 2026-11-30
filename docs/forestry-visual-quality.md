@@ -6146,7 +6146,16 @@ package a content key (everything but `createdAt`). To an engine that lists
 `scene-keys`, a page that still holds that package is sent the key alone and
 is ready in about 0.1 s; one that does not hold it answers
 `pgmaps-engine-scene-needed` and gets the package whole. An engine that lists
-neither gets the plain package, as before. With both, one view through PGMaps
+neither gets the plain package, as before. To an engine that also lists
+`packed-arrays-v2`, an array goes narrowed where that gives the same doubles
+back exactly (`narrowNumbers`): category codes and years as bytes or 16-bit
+integers, centimetre heights and hundredth closures as integers with their
+divisor (`{ $packed, data, nullValue, divisor }`, read as
+`data[i] === nullValue ? null : data[i] / divisor`); anything else stays a
+`Float64Array`. On a capture-sized Salisbury VP2 package (12 km of terrain at
+30 m, 15 km at 60 m, stems to 4 km) the posted arrays fell from 38.6 MB to
+14.5 MB (the stems stay doubles), gzipped 4.4 to 4.1 MB, the key unchanged;
+narrowing adds a few hundred ms to the pack in Node. With both, one view through PGMaps
 read 12-17 s for worldgen and 13-15 s for Nanite Forest. Nanite Forest's
 browser cache of grown trees is now off unless its URL carries `&treecache=1`
 (it held about 120 MB a scene in every browser profile for about a second of

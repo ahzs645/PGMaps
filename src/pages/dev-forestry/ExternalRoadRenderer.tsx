@@ -27,7 +27,7 @@ import type { EngineChannel } from './engineChannel'
 import { EngineSurface } from './EngineSurface'
 import { captureTransfer, type EngineCaptureRequest } from './engineCapture'
 import type { ScenePackage } from './scenePackage'
-import { ACCEPTS_PACKED_ARRAYS, engineAccepts, packScene } from './scenePosting'
+import { ACCEPTS_NARROW_ARRAYS, ACCEPTS_PACKED_ARRAYS, engineAccepts, packScene } from './scenePosting'
 import { sceneForEngine } from './sceneComponents'
 import { TREE_TILE_CAPABILITY, TREE_TILE_INTERVAL_MS, type createLiveTreeTiles } from './liveTreeTiles'
 import { captureForEngine, withTimeLeft } from './engineRequests'
@@ -149,7 +149,7 @@ export function ExternalRoadRenderer({
         post({ type: 'pgmaps-scene', scene })
         return
       }
-      const packed = packScene(scene)
+      const packed = packScene(scene, { narrow: engineAccepts(accepts, ACCEPTS_NARROW_ARRAYS) })
       post({ type: 'pgmaps-scene', scene: packed.scene, key: packed.key }, packed.transfer)
     }
     const sendCamera = () => {

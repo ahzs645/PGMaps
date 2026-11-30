@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ScenePackage } from './scenePackage'
-import { ACCEPTS_PACKED_ARRAYS, engineAccepts, PACK_MIN_LENGTH, packScene, unpackScene } from './scenePosting'
+import {
+  ACCEPTS_PACKED_ARRAYS,
+  engineAccepts,
+  narrowNumbers,
+  PACK_MIN_LENGTH,
+  packScene,
+  readNarrow,
+  unpackScene,
+} from './scenePosting'
 
 /** A small package in the real shape: grids with nulls, stems, rings, short lists. */
 function scene(over: (pkg: Record<string, unknown>) => void = () => {}): ScenePackage {
@@ -120,5 +128,52 @@ describe('posting a scene package', () => {
     expect(engineAccepts([ACCEPTS_PACKED_ARRAYS], ACCEPTS_PACKED_ARRAYS)).toBe(true)
     expect(engineAccepts(undefined, ACCEPTS_PACKED_ARRAYS)).toBe(false)
     expect(engineAccepts('packed-arrays', ACCEPTS_PACKED_ARRAYS)).toBe(false)
+  })
+
+  it('narrows for an engine that takes packed-arrays-v2, and unpacking still gives the package back exactly', () => {
+    // The package's own rounding: heights to the centimetre, closure to the hundredth, codes and years as integers.
+    const rounded = scene((pkg) => {
+      for (const grid of [pkg.terrain, pkg.farTerrain] as Array<{ heights: Array<number | null> }>)
+        grid.heights = grid.heights.map((h) => (h === null ? null : Math.round(h * 100) / 100))
+      ;(pkg.terrain as { burntYear: Array<number | null> }).burntYear[9] = 2017
+    })
+    const untouched = structuredClone(rounded)
+    const plain = packScene(structuredClone(rounded))
+    const packed = packScene(rounded, { narrow: true })
+    expect(packed.key).toBe(plain.key)
+    const sent = packed.scene as unknown as Record<string, Record<string, { $packed?: string; divisor?: number }>>
+    expect(sent.terrain.cover.$packed).toBe('uint8')
+    expect(sent.terrain.canopy).toMatchObject({ $packed: 'uint8', divisor: 10 })
+    expect(sent.terrain.heights).toMatchObject({ $packed: 'int32', divisor: 100 })
+    expect(sent.terrain.burntYear.$packed).toBe('int16')
+    // Stems carry unrounded crown widths here: they stay doubles.
+    expect(sent.trees.data).toBeInstanceOf(Float64Array)
+    const bytes = (list: ArrayBuffer[]) => list.reduce((n, b) => n + b.byteLength, 0)
+    expect(bytes(packed.transfer)).toBeLessThan(bytes(plain.transfer) / 2)
+    const arrived = structuredClone(packed.scene, { transfer: packed.transfer })
+    expect(unpackScene(arrived)).toEqual(untouched)
+  })
+
+  it('narrows only what reads back as the same double', () => {
+    const of = (values: Array<number | null>) => Float64Array.from(values, (v) => (v === null ? Number.NaN : v))
+    const back = (values: Array<number | null>) => {
+      const narrowed = narrowNumbers(of(values))
+      return narrowed ? readNarrow(narrowed) : null
+    }
+    for (const values of [
+      [0, 6, null, 254],
+      [255, -3, null],
+      [1234.56, 0.01, -17.38, null],
+      [0.123, 0.5, 2019],
+      [70000.25, -1e6],
+      [0.1 + 0.2, 1],
+    ])
+      expect(back(values) ?? values).toEqual(values)
+    expect(narrowNumbers(of([0.1 + 0.2, 1]))).toBeNull()
+    expect(narrowNumbers(of([0, 6, null, 254]))?.$packed).toBe('uint8')
+    expect(narrowNumbers(of([255, -3, null]))?.$packed).toBe('int16')
+    expect(narrowNumbers(of([1.5, 2 ** -30]))?.$packed).toBe('float32')
+    // -0 reads back as 0, as JSON writes it.
+    expect(readNarrow(narrowNumbers(of([-0, 0.25]))!)).toEqual([0, 0.25])
   })
 })
