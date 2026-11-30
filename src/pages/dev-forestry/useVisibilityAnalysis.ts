@@ -34,10 +34,22 @@ const IDLE_REVERSE: ReverseState = { status: 'idle', progress: null, result: nul
  * is terminated and its id is no longer current, so nothing else ever would,
  * and a forward run left `running` held the road view and the batch tools.
  */
+/** Points a worker's answers at this request: a kept worker serves one request after another. */
+function bindWorker(
+  worker: Worker,
+  onMessage: (event: MessageEvent<AnalysisWorkerResponse>) => void,
+  onError: (event: ErrorEvent) => void,
+) {
+  worker.onmessage = onMessage
+  worker.onerror = onError
+}
+
 export function useVisibilityAnalysis() {
   const [state, setState] = useState<AnalysisState>(IDLE_STATE)
   const [reverseState, setReverseState] = useState<ReverseState>(IDLE_REVERSE)
   const workerRef = useRef<Worker | null>(null)
+  /** Whether the worker has a request it has not answered. An idle worker is kept for the next run. */
+  const busyRef = useRef(false)
   const requestIdRef = useRef(0)
   /** Settles the run in flight as cancelled; cleared once that run settles on its own. */
   const settleRef = useRef<(() => void) | null>(null)
@@ -45,6 +57,7 @@ export function useVisibilityAnalysis() {
   const disposeWorker = useCallback(() => {
     workerRef.current?.terminate()
     workerRef.current = null
+    busyRef.current = false
   }, [])
 
   useEffect(() => disposeWorker, [disposeWorker])
@@ -66,32 +79,44 @@ export function useVisibilityAnalysis() {
       onMessage: (message: AnalysisWorkerResponse) => void,
       onFailure: (message: string) => void,
     ) => {
-      disposeWorker()
+      // A worker still working on a run is stopped; an idle one is kept, with the terrain tiles and the vegetation
+      // reads it holds (`analysis.worker.ts`), so standing at the next viewpoint does not read the inventory again.
+      if (busyRef.current) disposeWorker()
       requestIdRef.current += 1
       const requestId = requestIdRef.current
 
-      let worker: Worker
-      try {
-        worker = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })
-      } catch (error) {
-        settleRef.current = null
-        onFailure(`Could not start the analysis worker: ${error instanceof Error ? error.message : String(error)}`)
-        return
-      }
-      workerRef.current = worker
-
-      worker.onmessage = (event: MessageEvent<AnalysisWorkerResponse>) => {
-        if (event.data.requestId !== requestIdRef.current) return
-        if (event.data.type !== 'progress') settleRef.current = null
-        onMessage(event.data)
+      let worker = workerRef.current
+      if (!worker) {
+        try {
+          worker = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })
+        } catch (error) {
+          settleRef.current = null
+          onFailure(`Could not start the analysis worker: ${error instanceof Error ? error.message : String(error)}`)
+          return
+        }
+        workerRef.current = worker
       }
 
-      worker.onerror = (event) => {
-        if (requestId !== requestIdRef.current) return
-        settleRef.current = null
-        onFailure(event.message || 'The analysis worker stopped unexpectedly')
-      }
+      bindWorker(
+        worker,
+        (event) => {
+          if (event.data.requestId !== requestIdRef.current) return
+          if (event.data.type !== 'progress') {
+            settleRef.current = null
+            busyRef.current = false
+          }
+          onMessage(event.data)
+        },
+        (event) => {
+          if (requestId !== requestIdRef.current) return
+          settleRef.current = null
+          // A worker that stopped is not used again.
+          disposeWorker()
+          onFailure(event.message || 'The analysis worker stopped unexpectedly')
+        },
+      )
 
+      busyRef.current = true
       worker.postMessage({ type: request.type, requestId, input: request.input })
     },
     [disposeWorker],
