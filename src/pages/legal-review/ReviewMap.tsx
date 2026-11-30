@@ -104,6 +104,7 @@ export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey 
           lineColor={colour as never}
           lineWidth={2.5}
           selectedId={selected}
+          selectionColor={CASE_COLOURS.selected}
           onFeatureClick={(id) => onSelect(String(id))}
           hoverHtml={hover}
         />
@@ -114,6 +115,7 @@ export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey 
           color={colour as never}
           width={3}
           selectedId={selected}
+          selectionColor={CASE_COLOURS.selected}
           onFeatureClick={(id) => onSelect(String(id))}
           hoverHtml={hover}
         />

@@ -16,6 +16,9 @@ import { useWorkspaceLayout } from '@/components/interfaces/useWorkspaceLayout'
 import { workspaceFrameProps } from '@/components/interfaces/workspaceFrame'
 import { layoutIcons, type CommandState } from '@/components/interfaces/workspaceKit'
 import { useLibrary } from '@/components/legal/CaseReview'
+import { LEGAL_THEME_CLASS, usePlexFonts } from '@/components/legal/legalTheme'
+import { PackagesPanel } from '@/pages/legal-workbench/PackagesPanel'
+import { chooseRelease } from '@/lib/legal/review/caseEdits'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { StyledSelect } from '@/components/ui/form-field'
@@ -29,7 +32,7 @@ import { TileLayoutPicker, readSavedTileLayouts, resolveTileLayout } from '@/com
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { sketchPolygon } from '@/lib/geo/mapSketch'
 import { defaults } from '@/lib/legal/library'
-import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
+import { DEFAULT_ASSESSMENT_DATE, REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { cn } from '@/lib/utils'
 import { ExportDialog } from './ExportDialog'
 import { FindingsTable } from './FindingsTable'
@@ -99,6 +102,7 @@ export default function LegalReviewTool({
   storageBroken,
 }: LegalReviewToolProps) {
   const navigate = useNavigate()
+  usePlexFonts()
   // --- The review --------------------------------------------------------------------------------
   const [file, setFile] = useState(initialFile)
   const [notes, setNotes] = useState(initialNotes)
@@ -671,6 +675,29 @@ export default function LegalReviewTool({
         {() => <FindingsTable summaries={summaries} selected={selected} onSelect={setSelected} />}
       </TilePane>
     ),
+    packages: (
+      <TilePane title={current ? `Packages · ${current.name}` : 'Packages'}>
+        {() => (
+          <div className="lw lw-pane min-h-0 flex-1 overflow-auto rounded-md p-3" data-testid="legal-review-packages">
+            <PackagesPanel
+              key={current?.scope ?? 'all'}
+              library={library}
+              selected={current?.review.selected ?? []}
+              date={current?.review.date ?? DEFAULT_ASSESSMENT_DATE}
+              initialFilter={current?.scope ?? 'all'}
+              compact
+              useLabel={current ? 'Case' : 'Use'}
+              onSelect={(pack, on) => {
+                if (!current) return setNotice({ text: 'Choose or add a case first.', error: true })
+                setFile((f) =>
+                  updateCase(f, current.id, { review: chooseRelease(current.review, pack.id, on ? pack : null) }),
+                )
+              }}
+            />
+          </div>
+        )}
+      </TilePane>
+    ),
   }
   const body = (
     <MapSectionLayout
@@ -716,7 +743,8 @@ export default function LegalReviewTool({
         data-fullscreen={workspaceRoot.fullscreen || undefined}
         data-testid="legal-review-interface"
         className={cn(
-          'lp-workspace relative flex h-full min-h-0 flex-col gap-2 overflow-hidden pt-1.5',
+          'lp-workspace relative flex h-full min-h-0 flex-col gap-2 overflow-hidden bg-background pt-1.5',
+          LEGAL_THEME_CLASS,
           toolbar && !sideGuide && 'max-md:!pt-[calc(env(safe-area-inset-top)+var(--app-navbar-offset,4rem))]',
           '[&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-menu [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:bg-background',
         )}

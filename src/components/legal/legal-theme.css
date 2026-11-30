@@ -1,0 +1,202 @@
+/*
+ * The legal pages' palette (`/dev/legal-rules`, `/dev/forestry/legal-review`): the workbench's
+ * green-grey paper, IBM Plex, and one status palette (rule green, screen blue, gap amber, other
+ * grey). `.lw-theme` restates the application's own tokens (src/index.css) inside it, so every
+ * shared control, map panel and badge under it takes these colours without a copy of its own.
+ *
+ * It sets the palette the runtime theme writes (`--interface-light-*`, `--interface-dark-*`,
+ * src/lib/interfaceTheme.ts), which `:root` and `.geo-toolkit` read, and the status tokens on the
+ * toolkit's workspaces as well, because `.geo-toolkit` restates those itself.
+ */
+.lw-theme {
+  --interface-light-background: 90 11.1% 96.5%;
+  --interface-light-foreground: 150 12.5% 12.5%;
+  --interface-light-card: 0 0% 100%;
+  --interface-light-card-foreground: 150 12.5% 12.5%;
+  --interface-light-popover: 0 0% 100%;
+  --interface-light-popover-foreground: 150 12.5% 12.5%;
+  --interface-light-primary: 158.4 49.6% 24.1%;
+  --interface-light-primary-foreground: 90 11.1% 96.5%;
+  --interface-light-secondary: 84 12.8% 92.4%;
+  --interface-light-secondary-foreground: 150 12.5% 12.5%;
+  --interface-light-muted: 84 12.8% 92.4%;
+  --interface-light-muted-foreground: 147.3 5.6% 38.6%;
+  --interface-light-accent: 148 27.3% 89.2%;
+  --interface-light-accent-foreground: 158.4 49.6% 24.1%;
+  --interface-light-border: 110 7.5% 84.3%;
+  --interface-light-input: 110 7.5% 84.3%;
+  --interface-light-ring: 158.4 49.6% 24.1%;
+  --interface-light-raised: 0 0% 100%;
+  --interface-light-raised-muted: 84 12.8% 92.4%;
+  --interface-light-selected: 148 27.3% 89.2%;
+  --interface-light-selected-alpha: 1;
+  --interface-light-selected-border: 153.6 40% 55%;
+  --interface-light-selected-focus: 158.4 49.6% 24.1%;
+  --interface-light-link: 158.4 49.6% 24.1%;
+  --interface-light-link-hover: 158.4 49.6% 18%;
+  --interface-light-map-surround: 84 12.8% 92.4%;
+
+  --interface-dark-background: 150 10% 7.8%;
+  --interface-dark-foreground: 132 10.2% 90.4%;
+  --interface-dark-card: 150 10.3% 11.4%;
+  --interface-dark-card-foreground: 132 10.2% 90.4%;
+  --interface-dark-popover: 150 10.3% 11.4%;
+  --interface-dark-popover-foreground: 132 10.2% 90.4%;
+  --interface-dark-primary: 151.7 37.9% 62.7%;
+  --interface-dark-primary-foreground: 150 10% 7.8%;
+  --interface-dark-secondary: 145.7 9.1% 15.1%;
+  --interface-dark-secondary-foreground: 132 10.2% 90.4%;
+  --interface-dark-muted: 145.7 9.1% 15.1%;
+  --interface-dark-muted-foreground: 147.3 5.8% 62.5%;
+  --interface-dark-accent: 153.3 30.3% 17.5%;
+  --interface-dark-accent-foreground: 151.7 37.9% 62.7%;
+  --interface-dark-border: 150 10.3% 22.7%;
+  --interface-dark-input: 150 10.3% 22.7%;
+  --interface-dark-ring: 151.7 37.9% 62.7%;
+  --interface-dark-raised: 150 10.3% 11.4%;
+  --interface-dark-raised-muted: 145.7 9.1% 15.1%;
+  --interface-dark-selected: 153.3 30.3% 17.5%;
+  --interface-dark-selected-alpha: 1;
+  --interface-dark-selected-border: 151.7 37.9% 40%;
+  --interface-dark-selected-focus: 151.7 37.9% 62.7%;
+  --interface-dark-link: 151.7 37.9% 62.7%;
+  --interface-dark-link-hover: 151.7 37.9% 72%;
+  --interface-dark-map-surround: 145.7 9.1% 15.1%;
+  font-family:
+    'IBM Plex Sans',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+
+/*
+ * Custom properties built from var() resolve where they are declared, so the chain `:root` builds
+ * is stated again here: plain elements under `.lw-theme` then read this palette too.
+ */
+.lw-theme {
+  --interface-background: var(--interface-light-background);
+  --interface-foreground: var(--interface-light-foreground);
+  --interface-card: var(--interface-light-card);
+  --interface-card-foreground: var(--interface-light-card-foreground);
+  --interface-popover: var(--interface-light-popover);
+  --interface-popover-foreground: var(--interface-light-popover-foreground);
+  --interface-primary: var(--interface-light-primary);
+  --interface-primary-foreground: var(--interface-light-primary-foreground);
+  --interface-secondary: var(--interface-light-secondary);
+  --interface-secondary-foreground: var(--interface-light-secondary-foreground);
+  --interface-muted: var(--interface-light-muted);
+  --interface-muted-foreground: var(--interface-light-muted-foreground);
+  --interface-accent: var(--interface-light-accent);
+  --interface-accent-foreground: var(--interface-light-accent-foreground);
+  --interface-border: var(--interface-light-border);
+  --interface-input: var(--interface-light-input);
+  --interface-ring: var(--interface-light-ring);
+  --interface-selected: var(--interface-light-selected);
+  --interface-selected-alpha: var(--interface-light-selected-alpha);
+  --interface-selected-border: var(--interface-light-selected-border);
+  --interface-selected-focus: var(--interface-light-selected-focus);
+  --interface-link: var(--interface-light-link);
+  --interface-link-hover: var(--interface-light-link-hover);
+  --interface-map-surround: var(--interface-light-map-surround);
+  --raised: var(--interface-light-raised);
+  --raised-muted: var(--interface-light-raised-muted);
+  --muted-foreground-on-track: var(--interface-muted-foreground);
+  --background: var(--interface-background);
+  --foreground: var(--interface-foreground);
+  --card: var(--interface-card);
+  --card-foreground: var(--interface-card-foreground);
+  --popover: var(--interface-popover);
+  --popover-foreground: var(--interface-popover-foreground);
+  --primary: var(--interface-primary);
+  --primary-foreground: var(--interface-primary-foreground);
+  --secondary: var(--interface-secondary);
+  --secondary-foreground: var(--interface-secondary-foreground);
+  --muted: var(--interface-muted);
+  --muted-foreground: var(--interface-muted-foreground);
+  --accent: var(--interface-accent);
+  --accent-foreground: var(--interface-accent-foreground);
+  --border: var(--interface-border);
+  --input: var(--interface-input);
+  --ring: var(--interface-ring);
+  --selected: var(--interface-selected);
+  --selected-alpha: var(--interface-selected-alpha);
+  --selected-border: var(--interface-selected-border);
+  --selected-focus: var(--interface-selected-focus);
+  --link: var(--interface-link);
+  --link-hover: var(--interface-link-hover);
+  --map-surround: var(--interface-map-surround);
+}
+.dark .lw-theme {
+  --interface-background: var(--interface-dark-background);
+  --interface-foreground: var(--interface-dark-foreground);
+  --interface-card: var(--interface-dark-card);
+  --interface-card-foreground: var(--interface-dark-card-foreground);
+  --interface-popover: var(--interface-dark-popover);
+  --interface-popover-foreground: var(--interface-dark-popover-foreground);
+  --interface-primary: var(--interface-dark-primary);
+  --interface-primary-foreground: var(--interface-dark-primary-foreground);
+  --interface-secondary: var(--interface-dark-secondary);
+  --interface-secondary-foreground: var(--interface-dark-secondary-foreground);
+  --interface-muted: var(--interface-dark-muted);
+  --interface-muted-foreground: var(--interface-dark-muted-foreground);
+  --interface-accent: var(--interface-dark-accent);
+  --interface-accent-foreground: var(--interface-dark-accent-foreground);
+  --interface-border: var(--interface-dark-border);
+  --interface-input: var(--interface-dark-input);
+  --interface-ring: var(--interface-dark-ring);
+  --interface-selected: var(--interface-dark-selected);
+  --interface-selected-alpha: var(--interface-dark-selected-alpha);
+  --interface-selected-border: var(--interface-dark-selected-border);
+  --interface-selected-focus: var(--interface-dark-selected-focus);
+  --interface-link: var(--interface-dark-link);
+  --interface-link-hover: var(--interface-dark-link-hover);
+  --interface-map-surround: var(--interface-dark-map-surround);
+  --raised: var(--interface-dark-raised);
+  --raised-muted: var(--interface-dark-raised-muted);
+}
+
+/* Status: rule green (success), screen blue (info), gap amber (warning), a high gap red (danger). */
+.lw-theme,
+.lw-theme .geo-toolkit {
+  --success: 153.6 59.5% 30%;
+  --success-foreground: 153.6 59.5% 24%;
+  --success-surface: 142.5 41.4% 88.6%;
+  --success-border: 153.6 40% 60%;
+  --info: 214.2 56.3% 42.2%;
+  --info-foreground: 214.2 56.3% 34%;
+  --info-surface: 215 54.5% 91.4%;
+  --info-border: 214.2 50% 70%;
+  --warning: 28.4 72.4% 41.2%;
+  --warning-foreground: 28.4 72.4% 32%;
+  --warning-surface: 30 66.7% 89.4%;
+  --warning-border: 28.4 60% 62%;
+  --danger: 4.2 76.5% 40%;
+  --danger-foreground: 4.2 76.5% 32%;
+  --danger-surface: 8.6 77.8% 92.9%;
+  --danger-border: 4.2 60% 65%;
+}
+.dark .lw-theme,
+.dark .lw-theme .geo-toolkit,
+.lw-theme .geo-toolkit[data-theme='dark'] {
+  --success: 149.1 44.8% 56.7%;
+  --success-foreground: 149.1 44.8% 72%;
+  --success-surface: 149 33.3% 17.1%;
+  --success-border: 149.1 35% 32%;
+  --info: 216.1 67.3% 70%;
+  --info-foreground: 216.1 67.3% 80%;
+  --info-surface: 217.3 38.9% 18.6%;
+  --info-border: 216.1 40% 36%;
+  --warning: 28.9 74.9% 64.1%;
+  --warning-foreground: 28.9 74.9% 76%;
+  --warning-surface: 30 43.2% 17.3%;
+  --warning-border: 28.9 45% 34%;
+  --danger: 8.7 83.4% 69.2%;
+  --danger-foreground: 8.7 83.4% 80%;
+  --danger-surface: 9 42.6% 18.4%;
+  --danger-border: 8.7 45% 36%;
+}
+.lw-theme .font-mono,
+.lw-theme code {
+  font-family: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+}

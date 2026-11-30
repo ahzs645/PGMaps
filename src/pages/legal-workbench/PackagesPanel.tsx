@@ -8,21 +8,37 @@ import { LwDialog, Pill, Timeline, TimelineAxis, longDate } from './parts'
 
 const save = (data: unknown, file: string) => downloadText(JSON.stringify(data, null, 2), file, 'application/json')
 
-type Filter = 'all' | ReviewScopeId | 'installed'
+export type Filter = 'all' | ReviewScopeId | 'installed'
 
 export interface PackagesPanelProps {
   library: readonly Pack[]
   selected: readonly string[]
   date: string
   onSelect: (pack: Pack, on: boolean) => void
-  onInstall: (e: ChangeEvent<HTMLInputElement>) => void
+  /** Installing releases: the workbench only. Absent, the install row is left out. */
+  onInstall?: (e: ChangeEvent<HTMLInputElement>) => void
+  /** The filter it opens on, such as the selected case's scope; key the panel to change it later. */
+  initialFilter?: Filter
+  /** One short line in place of the full introduction, for a pane beside a review. */
+  compact?: boolean
+  /** Who the ticked releases belong to, in the use column's heading. */
+  useLabel?: string
 }
 
 /** Every instrument in the library: its releases along one time axis, what each holds, and which the case uses. */
-export function PackagesPanel({ library, selected, date, onSelect, onInstall }: PackagesPanelProps) {
+export function PackagesPanel({
+  library,
+  selected,
+  date,
+  onSelect,
+  onInstall,
+  initialFilter = 'all',
+  compact,
+  useLabel = 'Use',
+}: PackagesPanelProps) {
   const rows = useMemo(() => instrumentRows(library), [library])
   const span = useMemo(() => timelineSpan(rows), [rows])
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>(initialFilter)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<ReleaseRow | null>(null)
   const q = query.trim().toLowerCase()
@@ -44,12 +60,14 @@ export function PackagesPanel({ library, selected, date, onSelect, onInstall }: 
     <div className="lw-panel">
       <section className="lw-section" aria-labelledby="lw-packs-h">
         <h2 id="lw-packs-h">Package by package</h2>
-        <p className="lw-muted">
-          A package is one instrument’s rules as JSON: its questions, its rules with the provision and quoted words each
-          rests on, and the exceptions the law makes. Each instrument keeps a current release and the dated releases
-          that read the law as it stood earlier; a case uses the one whose window holds its date. Tick a release to use
-          it in the review.
-        </p>
+        {!compact && (
+          <p className="lw-muted">
+            A package is one instrument’s rules as JSON: its questions, its rules with the provision and quoted words
+            each rests on, and the exceptions the law makes. Each instrument keeps a current release and the dated
+            releases that read the law as it stood earlier; a case uses the one whose window holds its date. Tick a
+            release to use it in the review.
+          </p>
+        )}
         <div className="lw-legend" aria-label="Timeline legend">
           <span>
             <i className="lw-sw accent" />
@@ -64,26 +82,38 @@ export function PackagesPanel({ library, selected, date, onSelect, onInstall }: 
             The case’s date, {longDate(date)}
           </span>
         </div>
-        <div className="lw-btns">
-          <label className="lw-field" style={{ minWidth: 240 }}>
-            <span>Install JSON packs</span>
-            <input
-              className="lw-file"
-              type="file"
-              accept=".json,application/json"
-              multiple
-              aria-label="Install JSON packs"
-              onChange={onInstall}
-            />
-            <small>Installed releases are saved in this browser.</small>
-          </label>
-          <button type="button" className="lw-btn" onClick={() => save(authoringSchema(), 'legal-pack-v1.schema.json')}>
-            Download schema
-          </button>
-          <button type="button" className="lw-btn" onClick={() => save(example, 'example-water-monitoring.json')}>
-            Download example pack
-          </button>
-        </div>
+        {compact && (
+          <p className="lw-muted lw-small">
+            Each instrument’s releases along one axis, the case’s date marked. Tick a release to read the case against
+            it; a case uses the one whose window holds its date.
+          </p>
+        )}
+        {onInstall && (
+          <div className="lw-btns">
+            <label className="lw-field" style={{ minWidth: 240 }}>
+              <span>Install JSON packs</span>
+              <input
+                className="lw-file"
+                type="file"
+                accept=".json,application/json"
+                multiple
+                aria-label="Install JSON packs"
+                onChange={onInstall}
+              />
+              <small>Installed releases are saved in this browser.</small>
+            </label>
+            <button
+              type="button"
+              className="lw-btn"
+              onClick={() => save(authoringSchema(), 'legal-pack-v1.schema.json')}
+            >
+              Download schema
+            </button>
+            <button type="button" className="lw-btn" onClick={() => save(example, 'example-water-monitoring.json')}>
+              Download example pack
+            </button>
+          </div>
+        )}
         <div className="lw-chiprow" role="group" aria-label="Show packages">
           {filters
             .filter((f) => f.n > 0 || f.id === 'all')
@@ -115,6 +145,8 @@ export function PackagesPanel({ library, selected, date, onSelect, onInstall }: 
         {shown.map((row) => (
           <InstrumentCard
             key={row.id}
+            useLabel={useLabel}
+            compact={compact}
             row={row}
             span={span}
             date={date}
@@ -137,7 +169,11 @@ function InstrumentCard({
   selected,
   onSelect,
   onOpen,
+  useLabel,
+  compact,
 }: {
+  useLabel: string
+  compact?: boolean
   row: InstrumentRow
   span: { from: string; through: string }
   date: string
@@ -178,7 +214,7 @@ function InstrumentCard({
           {row.from} → {row.through}
         </span>
       </div>
-      <p className="lw-small">{row.description}</p>
+      {!compact && <p className="lw-small">{row.description}</p>}
       <div style={{ display: 'grid', gap: 4 }}>
         <Timeline span={span} releases={row.releases} marker={date} label={`${row.title}: release windows`} />
         <TimelineAxis span={span} />
@@ -187,7 +223,7 @@ function InstrumentCard({
         <table className="lw-table">
           <thead>
             <tr>
-              <th>Use</th>
+              <th>{useLabel}</th>
               <th>Release</th>
               <th>Assesses</th>
               <th className="n">Rules</th>

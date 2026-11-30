@@ -1,5 +1,5 @@
 /*
- * The legal rules workbench's own look (`/dev/legal-rules`): one reading column, IBM Plex type, and
+ * The legal pages' own look (`/dev/legal-rules`, and the legal review tool's panes): one reading column, IBM Plex type, and
  * four status colours shared by every part of the page: rule (green), screen (blue), gap (amber),
  * other (grey). Everything is scoped under `.lw` so nothing reaches the rest of the application; the
  * dark values follow the application's `.dark` class.
@@ -847,4 +847,29 @@
 }
 .lw-timeline i.old {
   background: var(--lw-other);
+}
+
+/* A pane beside a map (the legal review tool): the same parts at a denser scale. */
+.lw.lw-pane {
+  font-size: 13px;
+  min-height: 0;
+}
+.lw-pane h2 {
+  font-size: 1.05rem;
+}
+.lw-pane h3 {
+  font-size: 0.92rem;
+}
+.lw-pane .lw-table {
+  font-size: 0.82rem;
+}
+.lw-pane .lw-table th,
+.lw-pane .lw-table td {
+  padding: 5px 8px;
+}
+.lw-pane .lw-pack {
+  padding: 12px 14px;
+}
+.lw-pane .lw-legend {
+  font-size: 0.78rem;
 }

@@ -141,16 +141,4 @@ export function LwDialog({
   )
 }
 
-/** IBM Plex, loaded once for the page; the system faces stand in until it arrives or when offline. */
-export function usePlexFonts() {
-  useEffect(() => {
-    const id = 'lw-plex-fonts'
-    if (document.getElementById(id)) return
-    const link = document.createElement('link')
-    link.id = id
-    link.rel = 'stylesheet'
-    link.href =
-      'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap'
-    document.head.appendChild(link)
-  }, [])
-}
+export { usePlexFonts } from '@/components/legal/legalTheme'

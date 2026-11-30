@@ -63,6 +63,8 @@ It keeps the review in this browser (`pgmaps-legal-review`, a `work` store) and 
 
 `/dev/legal-rules` (`src/pages/legal-workbench/`) has its own look, scoped under `.lw` in `workbench.css` (IBM Plex, and one status palette: rule green, screen blue, gap amber, other grey). Its tabs: _Overview_ (short answers computed from the library, the profile and the coverage review; every package's release windows on one axis), _Scenarios_, _Review_ (one case against any releases, with the scenario's dates and what to look for), _Packages_ (each instrument's releases, windows, rules, exceptions and questions, with the release ticked for the case; a release the profile no longer lists is _superseded_) and _Law coverage_ (source by source, then the section map). Its counts are read from the packs every time (`packageIndex.ts`, DOM-free), never stored. `?tab=` names the tab shown.
 
+Both legal pages share one look: `src/components/legal/legalTheme.ts` brings the palette (`legal-theme.css`, class `lw-theme`, which restates the application's tokens so every shared control under it takes the palette) and the pages' own classes (`legal-page.css`, under `.lw`; `lw-pane` for the denser scale beside a map). The legal review tool wears it whole: its map colours a case by standing in the same four colours (`colors.ts`), _Findings by case_ draws each case's share bar, and its _Packages_ pane is the workbench's `PackagesPanel`, opened on the selected case's scope, with that case's releases ticked and its date marked; ticking one changes the case's release (`chooseRelease`).
+
 ## What is left
 
 Built on 30 November 2026. Take these in order; when one is built, move its rule into the sections above and delete it here.

@@ -1,10 +1,13 @@
-/** How a case is drawn on the map by its standing: raised, waiting on answers, settled, or not assessed. */
+/**
+ * How a case is drawn on the map by its standing, in the legal pages' palette (`legal-theme.css`):
+ * raised amber, waiting on answers blue, settled green, not assessed grey; the selected case in ink.
+ */
 export const CASE_COLOURS = {
-  raised: '#b42318',
-  open: '#b54708',
-  settled: '#2f6f4f',
-  notAssessed: '#667085',
-  selected: '#1d4ed8',
+  raised: '#b5651d',
+  open: '#2f63a8',
+  settled: '#1f7a52',
+  notAssessed: '#8a948e',
+  selected: '#1c2420',
 } as const
 export type CaseStanding = Exclude<keyof typeof CASE_COLOURS, 'selected'>
 
