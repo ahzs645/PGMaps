@@ -32,4 +32,4 @@ Whether the road is constructed is offered (**Use**) for a road designed here, n
 
 - §50(2)'s maintenance beyond the clearing width, §37 landslides, §79 maintenance and §82 deactivation are not asked.
 - The block planner still asks every road figure: it draws no roads.
-- The standalone build carries `packages/legal-rules/` whole (`scripts/road-design/manifest.mjs`, `SHARED` and `EXTRAS`), about 30 MB of source, because its packs and law texts are loaded by `import.meta.glob`.
+- The standalone export follows static imports and literal `import.meta.glob` calls. It copies the full bundled pack and law-text library the review loads, but not unrelated files in `packages/legal-rules/`.
