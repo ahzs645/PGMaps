@@ -13,6 +13,7 @@ import {
   removeBlock,
   removeSchedule,
   setCrossingReview,
+  setFspCardRecord,
   setRecordIds,
   updateCrossing,
 } from '../edits'
@@ -580,5 +581,25 @@ describe('the plan a permit relied on', () => {
     expect(shareText(11.34)).toBe('11.3%')
     expect(shareText(0.42)).toBe('0.42%')
     expect(shareText(0.013)).toBe('0.013%')
+  })
+
+  it("keeps the reviewer's record of a plan measure's steps, per block, and removes it when cleared", () => {
+    const card = { block: 'block-1', fspId: '24', amendment: 26, provision: '6.2', card: 'referral', on: TODAY }
+    let plan = setFspCardRecord(samplePlan(), { ...card, state: 'evidence-held', note: 'Referral letter of 3 May' })
+    expect(plan.acquisition?.cards).toEqual([{ ...card, state: 'evidence-held', note: 'Referral letter of 3 May' }])
+    // A received record that is not the block's is not linked.
+    plan = setFspCardRecord(plan, { ...card, state: 'evidence-held', received: 'received-9' })
+    expect(plan.acquisition?.cards?.[0].received).toBeUndefined()
+    // It reads back from the plan file, and an unknown state or block is left out and counted.
+    const file = JSON.parse(JSON.stringify(plan))
+    file.acquisition.cards.push(
+      { ...card, card: 'x', state: 'complies' },
+      { ...card, block: 'block-404', state: 'open', note: 'n' },
+    )
+    const opened = openPlanFile(file)
+    expect(opened.plan.acquisition?.cards).toEqual(plan.acquisition?.cards)
+    expect(removeBlock(plan, 'block-1').acquisition?.cards).toEqual([])
+    // Back to "not yet checked" with nothing else: no record is kept.
+    expect(setFspCardRecord(plan, { ...card, state: 'open' }).acquisition?.cards).toEqual([])
   })
 })

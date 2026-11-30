@@ -1,0 +1,1723 @@
+{
+  "format": "pgmaps-fsp-text/v1",
+  "fspId": "109",
+  "title": "BC Timber Sales Cascades forest stewardship plan, Merritt and Lillooet timber supply areas",
+  "transcribedOn": "2026-11-30",
+  "notes": [
+    "Only the provisions PGMaps shows beside a block are transcribed, each quote word for word from the PDF's text layer and checked against its page; the PDF is the authority.",
+    "The PDF does not print its FSP number. It is taken as FSP 109 from the published file name (cascades_full_fsp_109_amendment12.pdf) and because the layer's FSP_ID 109 holds exactly the plan's thirty units, in the plan's order.",
+    "The published PDF is a consolidated plan whose cover lists the original term, two extensions and amendments 4, 10, 11 and 12 (PDF p. 1). It holds no approval letter or decision, and prints no date for any amendment. It is filed under amendment 12 by its own label (cover and file name), which is the layer's amendment number 12; no printed date ties it to the layer's dates for amendment 12, and whether it is the approved text of amendment 12 is not shown.",
+    "The plan's dates disagree with each other: the cover prints \"May 23rd 2018\" and \"Commencing: June 12, 2018\", while s. 2 (PDF p. 9) prints a submission date of May 22, 2018 and a commencement date of July 1, 2018. The layer's PLAN_START_DATE for amendment 6 is 2018-06-12. Both are kept as printed; none is chosen.",
+    "The layer holds amendments 6 to 13 for FSP 109 (read 2026-11-30); amendments the cover names below 6 (Amend. 4) are not in the layer and are not listed here. The layer's amendment numbers do not run in date order (amendment 8 starts 2020-05-11, before amendment 7's 2021-12-31). The layer's PLAN_END_DATE is 2021-06-12 for amendment 6, 2023-06-11 for amendment 8 and 2028-06-11 for amendments 7 and 9 to 13; the file keeps no end date, which the format has no kind for.",
+    "Amendment 13 (layer decision, start and approval 2026-11-12) is later than this PDF; its text is not catalogued.",
+    "Unit numbers: the plan numbers its units in two tables, each from 1 (s. 4.1, Table 1 for the Merritt TSA, FDU 1 to 12; Table 2 for the Lillooet TSA, FDU 1 to 18), so the same number names two units. Here units are numbered 1 to 30 in the order the plan lists them: unit n is Table 1 FDU n for n up to 12, and unit 12 + n is Table 2 FDU n. Each unit provision's id keeps the plan's own table and number. The layer's FDU_IDs 20001 to 20030 follow the same order and were matched by FDU_NAME; three names are spelled slightly differently in the layer and were matched by their place in the list.",
+    "The plan's s. 4.3 lists declared areas by timber sale licence and block (Table 3); none is kept.",
+    "Natural range barriers are s. 6.1 and invasive plants s. 7.1. In s. 6.1(b)(ii) the plan joins two conditions in one clause: a known barrier and the range agreement holder's failure to respond; it is one step here. The plan prints the ministry acronym in (b)(ii) as \"MFLRNORD\"; the quote keeps it.",
+    "Invasive plants s. 7.1(c) refers to \"table 9\" for the activities and criteria, but the seeding table that follows is captioned \"Table 10. Seeding requirement table for invasive species.\" (PDF p. 56); the list of tables also gives Table 9 to a scenic-area table. Kept as printed, not resolved.",
+    "Stocking: s. 8 applies the Appendix A standards (Table 11, the Thompson Okanagan Regional Stocking Standards, even-aged, dated Dec. 9th 2021, and the multi-layer standards in Appendix A-2); the tables are not transcribed. The general provisions set no single regeneration delay or late free growing date: each standards unit's row of Table 11 prints its own. Section 8 also names a cutblock list in \"Appendix D to this FSP\", which this PDF does not contain (its appendices end at Appendix C, the maps).",
+    "Appendix A's variation V-3 (wildfire damage) prints overlapping, garbled text in the PDF's text layer (PDF p. 61) and is not transcribed."
+  ],
+  "units": [
+    {
+      "fduId": 20001,
+      "unit": 1,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 1"
+    },
+    {
+      "fduId": 20002,
+      "unit": 2,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 2"
+    },
+    {
+      "fduId": 20003,
+      "unit": 3,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 3"
+    },
+    {
+      "fduId": 20004,
+      "unit": 4,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 4"
+    },
+    {
+      "fduId": 20005,
+      "unit": 5,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 5"
+    },
+    {
+      "fduId": 20006,
+      "unit": 6,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 6"
+    },
+    {
+      "fduId": 20007,
+      "unit": 7,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 7"
+    },
+    {
+      "fduId": 20008,
+      "unit": 8,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 8"
+    },
+    {
+      "fduId": 20009,
+      "unit": 9,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 9"
+    },
+    {
+      "fduId": 20010,
+      "unit": 10,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 10"
+    },
+    {
+      "fduId": 20011,
+      "unit": 11,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 11"
+    },
+    {
+      "fduId": 20012,
+      "unit": 12,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Merritt TSA FDU 12"
+    },
+    {
+      "fduId": 20013,
+      "unit": 13,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 1"
+    },
+    {
+      "fduId": 20014,
+      "unit": 14,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 2"
+    },
+    {
+      "fduId": 20015,
+      "unit": 15,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 3"
+    },
+    {
+      "fduId": 20016,
+      "unit": 16,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 4"
+    },
+    {
+      "fduId": 20017,
+      "unit": 17,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 5"
+    },
+    {
+      "fduId": 20018,
+      "unit": 18,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 6"
+    },
+    {
+      "fduId": 20019,
+      "unit": 19,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 7"
+    },
+    {
+      "fduId": 20020,
+      "unit": 20,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 8"
+    },
+    {
+      "fduId": 20021,
+      "unit": 21,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 9"
+    },
+    {
+      "fduId": 20022,
+      "unit": 22,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 10"
+    },
+    {
+      "fduId": 20023,
+      "unit": 23,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 11"
+    },
+    {
+      "fduId": 20024,
+      "unit": 24,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 12"
+    },
+    {
+      "fduId": 20025,
+      "unit": 25,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 13"
+    },
+    {
+      "fduId": 20026,
+      "unit": 26,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 14"
+    },
+    {
+      "fduId": 20027,
+      "unit": 27,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 15"
+    },
+    {
+      "fduId": 20028,
+      "unit": 28,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 16"
+    },
+    {
+      "fduId": 20029,
+      "unit": 29,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 17"
+    },
+    {
+      "fduId": 20030,
+      "unit": 30,
+      "amendments": [6, 7, 8, 9, 10, 11, 12, 13],
+      "label": "Lillooet TSA FDU 18"
+    }
+  ],
+  "unitsSource": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG FDU_NAME by FDU_ID, read 2026-11-30, matched to the plan’s s. 4.1 Tables 1 and 2 and numbered 1 to 30 in the plan’s order (see notes; the name is not kept)",
+  "revisions": [
+    {
+      "amendment": 6,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2018-06-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2018-06-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2018-06-21",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 7,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2021-12-31",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2021-12-31",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2022-01-04",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 8,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2020-05-11",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2020-05-11",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 9,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2023-06-20",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2023-06-20",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2023-06-26",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 10,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2023-06-23",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2023-06-23",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2024-01-09",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 11,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2024-06-27",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2024-06-27",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    },
+    {
+      "amendment": 12,
+      "text": "catalogued",
+      "dates": [
+        {
+          "kind": "start",
+          "value": "2024-12-06",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2024-12-06",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ],
+      "document": {
+        "role": "consolidated plan as published under amendment 12’s label, its cover listing the term, two extensions and amendments 4, 10, 11 and 12; no approval letter or decision in the PDF",
+        "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/merritt-lillooet-tsa/cascades_full_fsp_109_amendment12.pdf",
+        "pdfSha256": "5a84324e6dc4e73fd02450a67e3780dd3c95d210649d5dac2b3dbc3e1a3852a2",
+        "pages": 135,
+        "read": "2026-11-30",
+        "transcribedFrom": "published PDF, text layer checked against the pages"
+      },
+      "provisions": [
+        {
+          "id": "Cover: term",
+          "heading": "Cover: the plan's original term",
+          "page": 1,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": ["FSP Term: 3 Years (2018-2021)", "Commencing: June 12, 2018"]
+        },
+        {
+          "id": "Cover: extension one",
+          "heading": "Cover: first extension of the term",
+          "page": 1,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": ["FSP Extension Term one: 2 years (2021-2023)", "Commencing: June 12, 2021 – Expires June 11, 2023"]
+        },
+        {
+          "id": "Cover: extension two",
+          "heading": "Cover: second extension of the term",
+          "page": 1,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": ["FSP 2nd Extension term: 5 years (June 12, 2023- June 11, 2028)"]
+        },
+        {
+          "id": "Cover: amendments",
+          "heading": "Cover: amendments the cover lists",
+          "page": 1,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans", "administration"],
+          "quotes": [
+            "Amend. 4: Visual Amendment for Fire Salvage in Copper/Garrison",
+            "Amend. 10: Thompson Okanagan Stocking Standards (2021 Directive).",
+            "Amend 11: Admin Fix for Table Of Contents Numbering",
+            "Amend 12: Removal of \"without unduly\" and add Natural Range Barrier definition"
+          ]
+        },
+        {
+          "id": "2",
+          "heading": "FSP dates and term",
+          "page": 9,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": [
+            "The date of submission of this FSP is May 22, 2018.",
+            "The term of this FSP is 3 years beginning on the commencement date.",
+            "The commencement date for the term of this FSP is July 1, 2018, which represents the date after",
+            "which the previous FSP ended."
+          ]
+        },
+        {
+          "id": "3",
+          "heading": "Applicability of this FSP",
+          "page": 10,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures"],
+          "quotes": [
+            "this FSP applies to each of the following located within an",
+            "timber sale licenses advertised or entered into by the TSM on or after the",
+            "commencement date, and/ or",
+            "road permits granted by the TSM on or after the commencement date."
+          ]
+        },
+        {
+          "id": "4.1",
+          "heading": "Landscape units as forest development units",
+          "page": 10,
+          "kind": "unit",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": [
+            "Thirty (30) Forest Development Units (FDUs) have been identified in this FSP that incorporate the",
+            "The FDUs are based on the Landscape Units, except in two ways.",
+            "There is no intention to propose development in these areas; rather this area is include to",
+            "track resource values."
+          ]
+        },
+        {
+          "id": "4.1 Table 1 FDU 1",
+          "heading": "Merritt TSA forest development unit 1",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [1],
+          "topics": ["plans"],
+          "quotes": [
+            "1 Coldwater",
+            "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 1 FDU 2",
+          "heading": "Merritt TSA forest development unit 2",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [2],
+          "topics": ["plans"],
+          "quotes": ["2 Haynes", "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 1 FDU 3",
+          "heading": "Merritt TSA forest development unit 3",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [3],
+          "topics": ["plans"],
+          "quotes": [
+            "3 Lower Nicola",
+            "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 1 FDU 4",
+          "heading": "Merritt TSA forest development unit 4",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [4],
+          "topics": ["plans"],
+          "quotes": ["4 McNulty", "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 1 FDU 5",
+          "heading": "Merritt TSA forest development unit 5",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [5],
+          "topics": ["plans"],
+          "quotes": ["5 Otter", "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 1 FDU 6",
+          "heading": "Merritt TSA forest development unit 6",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [6],
+          "topics": ["plans"],
+          "quotes": [
+            "6 Similkameen",
+            "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 1 FDU 7",
+          "heading": "Merritt TSA forest development unit 7",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [7],
+          "topics": ["plans"],
+          "quotes": [
+            "7 Smith-Willis",
+            "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 1 FDU 8",
+          "heading": "Merritt TSA forest development unit 8",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [8],
+          "topics": ["plans"],
+          "quotes": ["8 Spius", "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 1 FDU 9",
+          "heading": "Merritt TSA forest development unit 9",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [9],
+          "topics": ["plans"],
+          "quotes": ["9 Summers", "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 1 FDU 10",
+          "heading": "Merritt TSA forest development unit 10",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [10],
+          "topics": ["plans"],
+          "quotes": ["10 Swakum", "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 1 FDU 11",
+          "heading": "Merritt TSA forest development unit 11",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [11],
+          "topics": ["plans"],
+          "quotes": [
+            "11 Tulameen",
+            "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 1 FDU 12",
+          "heading": "Merritt TSA forest development unit 12",
+          "page": 10,
+          "kind": "unit",
+          "fdus": [12],
+          "topics": ["plans"],
+          "quotes": [
+            "12 Upper Nicola",
+            "Table 1: Merritt TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 1",
+          "heading": "Lillooet TSA forest development unit 1",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [13],
+          "topics": ["plans"],
+          "quotes": ["1 Bridge", "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 2 FDU 2",
+          "heading": "Lillooet TSA forest development unit 2",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [14],
+          "topics": ["plans"],
+          "quotes": [
+            "2 Carpenter Lake North",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 3",
+          "heading": "Lillooet TSA forest development unit 3",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [15],
+          "topics": ["plans"],
+          "quotes": [
+            "3 Carpenter Lake South",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 4",
+          "heading": "Lillooet TSA forest development unit 4",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [16],
+          "topics": ["plans"],
+          "quotes": [
+            "4 Connel Creek",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 5",
+          "heading": "Lillooet TSA forest development unit 5",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [17],
+          "topics": ["plans"],
+          "quotes": [
+            "5 Duffey Lake",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 6",
+          "heading": "Lillooet TSA forest development unit 6",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [18],
+          "topics": ["plans"],
+          "quotes": [
+            "6 French Bar",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 7",
+          "heading": "Lillooet TSA forest development unit 7",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [19],
+          "topics": ["plans"],
+          "quotes": ["7 Gun", "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 2 FDU 8",
+          "heading": "Lillooet TSA forest development unit 8",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [20],
+          "topics": ["plans"],
+          "quotes": ["8 Hurley", "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 2 FDU 9",
+          "heading": "Lillooet TSA forest development unit 9",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [21],
+          "topics": ["plans"],
+          "quotes": ["9 Kwoik", "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 2 FDU 10",
+          "heading": "Lillooet TSA forest development unit 10",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [22],
+          "topics": ["plans"],
+          "quotes": [
+            "10 Lost Creek",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 11",
+          "heading": "Lillooet TSA forest development unit 11",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [23],
+          "topics": ["plans"],
+          "quotes": [
+            "11 Murray",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 12",
+          "heading": "Lillooet TSA forest development unit 12",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [24],
+          "topics": ["plans"],
+          "quotes": [
+            "12 Pavilion",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 13",
+          "heading": "Lillooet TSA forest development unit 13",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [25],
+          "topics": ["plans"],
+          "quotes": ["13 Siska", "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 2 FDU 14",
+          "heading": "Lillooet TSA forest development unit 14",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [26],
+          "topics": ["plans"],
+          "quotes": [
+            "14 Spruce Lake",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 15",
+          "heading": "Lillooet TSA forest development unit 15",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [27],
+          "topics": ["plans"],
+          "quotes": ["15 Stein", "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"]
+        },
+        {
+          "id": "4.1 Table 2 FDU 16",
+          "heading": "Lillooet TSA forest development unit 16",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [28],
+          "topics": ["plans"],
+          "quotes": [
+            "16 Texas Creek",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 17",
+          "heading": "Lillooet TSA forest development unit 17",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [29],
+          "topics": ["plans"],
+          "quotes": [
+            "17 Watson Bar",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "4.1 Table 2 FDU 18",
+          "heading": "Lillooet TSA forest development unit 18",
+          "page": 11,
+          "kind": "unit",
+          "fdus": [30],
+          "topics": ["plans"],
+          "quotes": [
+            "18 Yalakom",
+            "Table 2. Lillooet TSA Forest Development Units for the BCTS Cascades District Forest"
+          ]
+        },
+        {
+          "id": "6.1",
+          "heading": "Natural range barriers: where the measures apply, and mitigation actions",
+          "page": 53,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "be undertaken by the FSP Holder in all FDU areas that contain, or are adjacent to range tenures.",
+            "Mitigation Actions means activities or range development installations constructed",
+            "or installed consistent with Ministry standards and subject to Ministry approval, that",
+            "have the purpose of replacing a Natural Range Barrier rendered ineffective by",
+            "Range Agreement Holder means the holder of a range tenure as defined under"
+          ],
+          "cards": [
+            {
+              "id": "mitigation-to-ministry-standard",
+              "title": "Build or install mitigation actions to Ministry standards, subject to Ministry approval",
+              "trigger": {
+                "text": "A mitigation action replaces a natural range barrier made ineffective by harvesting or road construction.",
+                "quote": "have the purpose of replacing a Natural Range Barrier rendered ineffective by"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "be undertaken by the FSP Holder in all FDU areas that contain, or are adjacent to range tenures."
+              },
+              "action": {
+                "text": "Construct or install the mitigation action consistent with Ministry standards, subject to Ministry approval.",
+                "quote": "or installed consistent with Ministry standards and subject to Ministry approval, that"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The Ministry standard or specification the installation follows",
+                "The Ministry’s approval of the mitigation action, with its date"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1 Definitions",
+          "heading": "Natural range barriers: what a barrier and a mitigation strategy are",
+          "page": 54,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "Natural Range Barrier means a naturally occurring feature or a combination",
+            "of naturally occurring features, including the following, that stops or significantly",
+            "impedes livestock movement to and from an area adjacent to the feature or",
+            "Natural Range Barrier (NRB) Mitigation Strategy means a plan developed",
+            "What Mitigation Actions are to be undertaken;",
+            "Who is responsible for undertaking the Mitigation Actions;",
+            "Where the Mitigation Actions will occur; and",
+            "When the Mitigation Actions will be completed."
+          ],
+          "cards": [
+            {
+              "id": "strategy-contents",
+              "title": "Write each mitigation strategy with what, who, where and when",
+              "trigger": {
+                "text": "An NRB Mitigation Strategy is developed under s. 6.1(b) or (c).",
+                "quote": "Natural Range Barrier (NRB) Mitigation Strategy means a plan developed"
+              },
+              "actor": {
+                "text": "The FSP holder developing the strategy, under the opening words of 6.1.",
+                "quote": "be undertaken by the FSP Holder in all FDU areas that contain, or are adjacent to range tenures.",
+                "from": "6.1"
+              },
+              "action": {
+                "text": "State the mitigation actions, who is responsible, where they occur and when they will be completed.",
+                "quote": "What Mitigation Actions are to be undertaken;"
+              },
+              "timing": {
+                "text": "The strategy itself states when its actions will be completed.",
+                "quote": "When the Mitigation Actions will be completed."
+              },
+              "exceptions": [],
+              "evidence": [
+                "The NRB Mitigation Strategy, showing its actions, responsibility, location and completion dates"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(a)",
+          "heading": "Natural range barriers: annual referral within 500 m of range tenure",
+          "page": 54,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "rendering ineffective Natural Range Barriers, the FSP Holder will:",
+            "On an annual basis, where new harvesting or road construction activities are",
+            "proposed within or adjacent to (within 500m) existing Range Tenure, refer the",
+            "proposed activities to the potentially affected range agreement holder.",
+            "Specify the location of the proposed harvesting and road construction; and",
+            "Request that the range agreement holder identify the location Natural",
+            "Range Barriers that may be rendered ineffective by the proposed harvesting"
+          ],
+          "cards": [
+            {
+              "id": "annual-referral",
+              "title": "Refer proposed harvesting and roads within 500 m of range tenure each year",
+              "trigger": {
+                "text": "New harvesting or road construction is proposed within, or within 500 m of, an existing range tenure.",
+                "quote": "proposed within or adjacent to (within 500m) existing Range Tenure, refer the"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "rendering ineffective Natural Range Barriers, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Refer the proposals to the affected range agreement holder, giving their location and asking where barriers may be made ineffective.",
+                "quote": "proposed activities to the potentially affected range agreement holder."
+              },
+              "timing": {
+                "text": "Once a year.",
+                "quote": "On an annual basis, where new harvesting or road construction activities are"
+              },
+              "exceptions": [],
+              "evidence": [
+                "The year’s referral to each range agreement holder, with its date and the response timeline it set",
+                "The locations of proposed harvesting and roads the referral gave"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(b)(i)",
+          "heading": "Natural range barriers: a barrier the range agreement holder identifies",
+          "page": 54,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "rendering ineffective Natural Range Barriers, the FSP Holder will:",
+            "Prior to harvesting a cutblock or constructing a road:",
+            "Where the range agreement holder responds within the timelines specified",
+            "in the referral and identifies a Natural Range Barrier that will be removed or",
+            "rendered ineffective, develop a NRB Mitigation Strategy, incorporating the",
+            "information communicated by the range agreement holder to the extent that",
+            "it is practicable to do so;"
+          ],
+          "cards": [
+            {
+              "id": "strategy-from-holder-response",
+              "title": "Develop a mitigation strategy from the range agreement holder’s response",
+              "trigger": {
+                "text": "The range agreement holder responds within the referral’s timelines and identifies a barrier that will be removed or made ineffective.",
+                "quote": "in the referral and identifies a Natural Range Barrier that will be removed or"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "rendering ineffective Natural Range Barriers, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Develop an NRB Mitigation Strategy incorporating what the range agreement holder said.",
+                "quote": "rendered ineffective, develop a NRB Mitigation Strategy, incorporating the"
+              },
+              "timing": {
+                "text": "Before harvesting the cutblock or constructing the road.",
+                "quote": "Prior to harvesting a cutblock or constructing a road:"
+              },
+              "exceptions": [
+                {
+                  "text": "The holder’s information is incorporated only as far as practicable.",
+                  "quote": "it is practicable to do so;"
+                }
+              ],
+              "evidence": [
+                "The range agreement holder’s response, with its date against the referral’s timeline",
+                "The NRB Mitigation Strategy, dated before harvesting or road construction began"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(b)(ii)",
+          "heading": "Natural range barriers: a known barrier and no response to the referral",
+          "page": 54,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "rendering ineffective Natural Range Barriers, the FSP Holder will:",
+            "Prior to harvesting a cutblock or constructing a road:",
+            "Where there is knowledge of a Natural Range Barrier, and where the",
+            "Range Agreement fails to respond to the referral, advise the MFLRNORD",
+            "District Range staff and ask for any input they may have;"
+          ],
+          "cards": [
+            {
+              "id": "no-response-known-barrier",
+              "title": "Tell District range staff of a known barrier when the referral gets no response",
+              "trigger": {
+                "text": "A natural range barrier is known, and the range agreement holder has not responded to the referral (both together).",
+                "quote": "Where there is knowledge of a Natural Range Barrier, and where the"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "rendering ineffective Natural Range Barriers, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Advise the ministry’s District range staff and ask for their input.",
+                "quote": "District Range staff and ask for any input they may have;"
+              },
+              "timing": {
+                "text": "Before harvesting the cutblock or constructing the road.",
+                "quote": "Prior to harvesting a cutblock or constructing a road:"
+              },
+              "exceptions": [],
+              "evidence": [
+                "The referral and the record that no response came within its timeline",
+                "The notice to District range staff and any input they gave, with dates"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(b)(iii)",
+          "heading": "Natural range barriers: no agreement with the range agreement holder",
+          "page": 54,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "rendering ineffective Natural Range Barriers, the FSP Holder will:",
+            "Prior to harvesting a cutblock or constructing a road:",
+            "Where a NRB Mitigation Strategy cannot be agreed to with a range",
+            "agreement holder, develop a NRB Mitigation Strategy with input from the",
+            "MFLNRORD District Range Staff;"
+          ],
+          "cards": [
+            {
+              "id": "disagreement-district-input",
+              "title": "Develop the strategy with District range staff where the holder does not agree",
+              "trigger": {
+                "text": "A mitigation strategy cannot be agreed with the range agreement holder.",
+                "quote": "Where a NRB Mitigation Strategy cannot be agreed to with a range"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "rendering ineffective Natural Range Barriers, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Develop the NRB Mitigation Strategy with input from the ministry’s District range staff.",
+                "quote": "agreement holder, develop a NRB Mitigation Strategy with input from the"
+              },
+              "timing": {
+                "text": "Before harvesting the cutblock or constructing the road.",
+                "quote": "Prior to harvesting a cutblock or constructing a road:"
+              },
+              "exceptions": [],
+              "evidence": [
+                "Record that agreement with the range agreement holder was sought and not reached",
+                "District range staff’s input and the resulting strategy, with dates"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(b)(iv)",
+          "heading": "Natural range barriers: communicating the strategy",
+          "page": 54,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "rendering ineffective Natural Range Barriers, the FSP Holder will:",
+            "Prior to harvesting a cutblock or constructing a road:",
+            "Communicate the NRB Mitigation Strategy to the range agreement holder;"
+          ],
+          "cards": [
+            {
+              "id": "communicate-strategy",
+              "title": "Send the mitigation strategy to the range agreement holder",
+              "trigger": {
+                "text": "An NRB Mitigation Strategy has been developed for the cutblock or road.",
+                "quote": "Communicate the NRB Mitigation Strategy to the range agreement holder;"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "rendering ineffective Natural Range Barriers, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Communicate the strategy to the range agreement holder.",
+                "quote": "Communicate the NRB Mitigation Strategy to the range agreement holder;"
+              },
+              "timing": {
+                "text": "Before harvesting the cutblock or constructing the road.",
+                "quote": "Prior to harvesting a cutblock or constructing a road:"
+              },
+              "exceptions": [],
+              "evidence": ["The strategy as sent to the range agreement holder, with the date sent"]
+            }
+          ]
+        },
+        {
+          "id": "6.1(b)(v)",
+          "heading": "Natural range barriers: where no range tenure is assigned",
+          "page": 54,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "rendering ineffective Natural Range Barriers, the FSP Holder will:",
+            "Prior to harvesting a cutblock or constructing a road:",
+            "Where new harvesting or road construction is proposed in an area where",
+            "Range Tenure is not currently assigned, refer the proposal to the",
+            "MFLNRORD District Range Staff;"
+          ],
+          "cards": [
+            {
+              "id": "no-tenure-refer-district",
+              "title": "Refer proposals where no range tenure is assigned to District range staff",
+              "trigger": {
+                "text": "New harvesting or road construction is proposed where no range tenure is currently assigned.",
+                "quote": "Range Tenure is not currently assigned, refer the proposal to the"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "rendering ineffective Natural Range Barriers, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Refer the proposal to the ministry’s District range staff.",
+                "quote": "Range Tenure is not currently assigned, refer the proposal to the"
+              },
+              "timing": {
+                "text": "Before harvesting the cutblock or constructing the road.",
+                "quote": "Prior to harvesting a cutblock or constructing a road:"
+              },
+              "exceptions": [],
+              "evidence": ["The referral to District range staff, with its date and the proposal’s location"]
+            }
+          ]
+        },
+        {
+          "id": "6.1(c)",
+          "heading": "Natural range barriers: a barrier the ministry identifies",
+          "page": 54,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "rendering ineffective Natural Range Barriers, the FSP Holder will:",
+            "Where the Ministry responsible for Range responds within the timelines",
+            "specified in the referral and identifies that a Natural Range Barrier will be",
+            "removed or rendered ineffective, develop a NRB Mitigation Strategy,",
+            "incorporating the information communicated by the MFLNRORD District Range"
+          ],
+          "cards": [
+            {
+              "id": "strategy-from-ministry-response",
+              "title": "Develop a mitigation strategy from the ministry’s response",
+              "trigger": {
+                "text": "The ministry responsible for range responds within the referral’s timelines and identifies a barrier that will be removed or made ineffective.",
+                "quote": "specified in the referral and identifies that a Natural Range Barrier will be"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "rendering ineffective Natural Range Barriers, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Develop an NRB Mitigation Strategy incorporating what District range staff said.",
+                "quote": "removed or rendered ineffective, develop a NRB Mitigation Strategy,"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The ministry’s response, with its date against the referral’s timeline",
+                "The NRB Mitigation Strategy drawing on it"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(d)",
+          "heading": "Natural range barriers: carrying out the strategy",
+          "page": 54,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "rendering ineffective Natural Range Barriers, the FSP Holder will:",
+            "Conduct activities that are the responsibility of the FSP holder consistent with",
+            "the NRB Mitigation Strategy."
+          ],
+          "cards": [
+            {
+              "id": "carry-out-strategy",
+              "title": "Carry out the FSP holder’s part of the mitigation strategy",
+              "trigger": {
+                "text": "An NRB Mitigation Strategy assigns activities to the FSP holder.",
+                "quote": "Conduct activities that are the responsibility of the FSP holder consistent with"
+              },
+              "actor": {
+                "text": "The FSP holder.",
+                "quote": "rendering ineffective Natural Range Barriers, the FSP Holder will:"
+              },
+              "action": {
+                "text": "Conduct its activities consistent with the strategy, on the strategy’s own schedule.",
+                "quote": "Conduct activities that are the responsibility of the FSP holder consistent with"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "Record of each mitigation action the strategy assigns to the FSP holder, with its completion date",
+                "Comparison of what was done with the strategy’s what, where and when"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "7.1",
+          "heading": "Invasive plants: where the measures apply and the invasive plant zone",
+          "page": 55,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "All FDUs.",
+            "Invasive Plant Zone means the zone as determined by the Holders of this FSP, and",
+            "updated on an annual basis, designed to encompass, and buffer by 500 metres, the",
+            "known locations of Invasive Plants contained in the Invasive Plant Regulation",
+            "The known locations are those identified in the Invasive Alien Plant Program maintained"
+          ],
+          "cards": [
+            {
+              "id": "update-zone",
+              "title": "Update the invasive plant zone each year from IAPP locations",
+              "trigger": {
+                "text": "Each year of the plan’s term.",
+                "quote": "updated on an annual basis, designed to encompass, and buffer by 500 metres, the"
+              },
+              "actor": {
+                "text": "The holders of this FSP.",
+                "quote": "Invasive Plant Zone means the zone as determined by the Holders of this FSP, and"
+              },
+              "action": {
+                "text": "Determine the zone: the known invasive plant locations in the Invasive Alien Plant Program, buffered by 500 m.",
+                "quote": "The known locations are those identified in the Invasive Alien Plant Program maintained"
+              },
+              "timing": {
+                "text": "Once a year.",
+                "quote": "updated on an annual basis, designed to encompass, and buffer by 500 metres, the"
+              },
+              "exceptions": [],
+              "evidence": ["The year’s invasive plant zone map, with its date and the IAPP data used"]
+            }
+          ]
+        },
+        {
+          "id": "7.1(a)",
+          "heading": "Invasive plants: annual training",
+          "page": 55,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "The Holder of this FSP will provide annual training to personnel on reporting and",
+            "identification of the High Priority Invasive Plants."
+          ],
+          "cards": [
+            {
+              "id": "annual-training",
+              "title": "Train personnel each year to identify and report high priority invasive plants",
+              "trigger": {
+                "text": "Each year of the plan’s term.",
+                "quote": "The Holder of this FSP will provide annual training to personnel on reporting and"
+              },
+              "actor": {
+                "text": "The holder of this FSP.",
+                "quote": "The Holder of this FSP will provide annual training to personnel on reporting and"
+              },
+              "action": {
+                "text": "Train personnel in identifying and reporting the high priority invasive plants the plan lists for each TSA.",
+                "quote": "identification of the High Priority Invasive Plants."
+              },
+              "timing": {
+                "text": "Once a year.",
+                "quote": "The Holder of this FSP will provide annual training to personnel on reporting and"
+              },
+              "exceptions": [],
+              "evidence": ["The year’s training record: date, content and personnel trained by role"]
+            }
+          ]
+        },
+        {
+          "id": "7.1(b)",
+          "heading": "Invasive plants: reporting new infestations",
+          "page": 56,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "The Holder of this FSP will ensure that a previously unidentified High Priority",
+            "Invasive Plant infestation within the FDU, as identified by personnel, is reported",
+            "through the Report-A-Weed app (www.gov.bc.ca/invasive-species) within 30 days",
+            "of the Holder of this FSP becoming aware of the new infestation."
+          ],
+          "cards": [
+            {
+              "id": "report-within-30-days",
+              "title": "Report a new high priority infestation through Report-A-Weed within 30 days",
+              "trigger": {
+                "text": "Personnel find a previously unidentified high priority invasive plant infestation in an FDU.",
+                "quote": "Invasive Plant infestation within the FDU, as identified by personnel, is reported"
+              },
+              "actor": {
+                "text": "The holder of this FSP.",
+                "quote": "The Holder of this FSP will ensure that a previously unidentified High Priority"
+              },
+              "action": {
+                "text": "Ensure the infestation is reported through the Report-A-Weed app.",
+                "quote": "through the Report-A-Weed app (www.gov.bc.ca/invasive-species) within 30 days"
+              },
+              "timing": {
+                "text": "Within 30 days of the holder becoming aware of it.",
+                "quote": "of the Holder of this FSP becoming aware of the new infestation."
+              },
+              "exceptions": [],
+              "evidence": [
+                "Date the holder became aware of the infestation",
+                "The Report-A-Weed submission, with its date"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "7.1(c) and (d)",
+          "heading": "Invasive plants: seeding exposed mineral soil",
+          "page": 56,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "If a Holder of this FSP exposes mineral soil:",
+            "the exposure results from the activities in table 9,",
+            "the exposure meets the criteria in the table 9, and",
+            "it is likely that an invasive plant will be introduced or spread as a result of this",
+            "exposure, the Holder of this FSP will seed the exposed area in accordance with",
+            "Table 10. Seeding requirement table for invasive species.",
+            "At the time the activity takes place, the activity",
+            "A holder of this FSP referred to in subsection (c) will seed with a seed or forage",
+            "mixture that meets or exceeds Canada Common Number 1 Forage Mixtures as",
+            "At least 90% of the total area exposed in a calendar year that requires seeding",
+            "under subsection (c), by July 1 of the immediately following calendar year; and",
+            "The remainder of such exposed area prior to December 31 of the same",
+            "immediately following calendar year.",
+            "Prior to seeding, the Certificated of Seed Analysis must be requested and",
+            "reviewed to ensure that the batch does not contain High Priority Invasive"
+          ],
+          "cards": [
+            {
+              "id": "seed-90-percent",
+              "title": "Seed at least 90% of the year’s exposed area by July 1 of the next year",
+              "trigger": {
+                "text": "The holder exposes mineral soil in an FDU through an activity and area the seeding table lists, where invasive plants are likely to be introduced or spread.",
+                "quote": "it is likely that an invasive plant will be introduced or spread as a result of this"
+              },
+              "actor": {
+                "text": "The holder of this FSP.",
+                "quote": "exposure, the Holder of this FSP will seed the exposed area in accordance with"
+              },
+              "action": {
+                "text": "Seed with a mix meeting or exceeding Canada Common Number 1 Forage Mixtures, or native shrubs.",
+                "quote": "mixture that meets or exceeds Canada Common Number 1 Forage Mixtures as"
+              },
+              "timing": {
+                "text": "At least 90% of a calendar year’s exposed area by July 1 of the following year.",
+                "quote": "under subsection (c), by July 1 of the immediately following calendar year; and"
+              },
+              "exceptions": [],
+              "evidence": [
+                "Area of mineral soil exposed in each calendar year that requires seeding, by activity",
+                "Seeding records with dates and areas, showing the share seeded by July 1"
+              ]
+            },
+            {
+              "id": "seed-remainder",
+              "title": "Seed the rest of the exposed area by December 31 of the next year",
+              "trigger": {
+                "text": "Exposed area that requires seeding remains unseeded after the 90% step.",
+                "quote": "The remainder of such exposed area prior to December 31 of the same"
+              },
+              "actor": {
+                "text": "The holder of this FSP.",
+                "quote": "A holder of this FSP referred to in subsection (c) will seed with a seed or forage"
+              },
+              "action": {
+                "text": "Seed the remainder of the exposed area.",
+                "quote": "The remainder of such exposed area prior to December 31 of the same"
+              },
+              "timing": {
+                "text": "Before December 31 of the year following the exposure.",
+                "quote": "immediately following calendar year."
+              },
+              "exceptions": [],
+              "evidence": ["Seeding records completing the year’s exposed area, with dates"]
+            },
+            {
+              "id": "check-seed-certificate",
+              "title": "Review the certificate of seed analysis before seeding",
+              "trigger": {
+                "text": "The holder is about to seed under s. 7.1(d).",
+                "quote": "A holder of this FSP referred to in subsection (c) will seed with a seed or forage"
+              },
+              "actor": {
+                "text": "The holder of this FSP.",
+                "quote": "A holder of this FSP referred to in subsection (c) will seed with a seed or forage"
+              },
+              "action": {
+                "text": "Request and review the certificate of seed analysis to confirm the batch holds no high priority invasive species.",
+                "quote": "reviewed to ensure that the batch does not contain High Priority Invasive"
+              },
+              "timing": {
+                "text": "Before seeding.",
+                "quote": "Prior to seeding, the Certificated of Seed Analysis must be requested and"
+              },
+              "exceptions": [],
+              "evidence": ["Certificate of seed analysis for each seed batch, with the date reviewed"]
+            }
+          ]
+        },
+        {
+          "id": "7.1(e)",
+          "heading": "Invasive plants: re-seeding insufficiently revegetated areas",
+          "page": 56,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "If within an Invasive Plant Zone, where:",
+            "Within 24 months of the grass seeding identified in subsection (d) above, it is",
+            "identified during road inspections that the area is insufficiently revegetated",
+            "(<10% cover), then the exposed area will be re-seeded at least once in addition",
+            "to the seeding identified in subparagraph (d) above."
+          ],
+          "cards": [
+            {
+              "id": "re-seed",
+              "title": "Re-seed areas in an invasive plant zone found under 10% cover within 24 months",
+              "trigger": {
+                "text": "In an invasive plant zone, a road inspection within 24 months of the seeding finds the area insufficiently revegetated (under 10% cover).",
+                "quote": "identified during road inspections that the area is insufficiently revegetated"
+              },
+              "actor": {
+                "text": "The holder of this FSP, as in 7.1(c) and (d).",
+                "quote": "exposure, the Holder of this FSP will seed the exposed area in accordance with",
+                "from": "7.1(c) and (d)"
+              },
+              "action": {
+                "text": "Re-seed the exposed area at least once more.",
+                "quote": "(<10% cover), then the exposed area will be re-seeded at least once in addition"
+              },
+              "timing": {
+                "text": "The shortfall is found within 24 months of the seeding; the plan sets no time for the re-seeding itself.",
+                "quote": "Within 24 months of the grass seeding identified in subsection (d) above, it is"
+              },
+              "exceptions": [],
+              "evidence": [
+                "Road inspection records within 24 months of seeding, with the cover observed",
+                "Record of the re-seeding, with its date"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "8",
+          "heading": "Stocking standards: applicability",
+          "page": 56,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "All stocking requirements are applicable across the entire FSP area (all FDUs).",
+            "Legal Reference: Section 29 (2) of the Act and Section 16 and 44(1) of the FPPR"
+          ]
+        },
+        {
+          "id": "8 General Standards",
+          "heading": "Stocking standards: general standards and Appendix A",
+          "page": 57,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "A holder of this FSP that is establishing a free growing stand:",
+            "On an area within a cutblock listed in Appendix D to this FSP;",
+            "Will do so in accordance with the stocking standards set out in Appendix A to this FSP.",
+            "These stocking standards, as previously",
+            "approved, will remain in effect until changes are required to implement the updated"
+          ]
+        },
+        {
+          "id": "9.1.7",
+          "heading": "Appendix A-1: the coniferous stocking standards table",
+          "page": 65,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": ["Table 11. Thompson Okanagan Regional Stocking Standards Even Aged (Dec. 9th 2021)"]
+        },
+        {
+          "id": "G-1",
+          "heading": "Appendix A general standard: crop tree assessment",
+          "page": 59,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Regeneration and free growing surveys will be conducted under the oversight of a Forest",
+            "Professional and/or Accredited Surveyor."
+          ]
+        },
+        {
+          "id": "G-2",
+          "heading": "Appendix A general standard: intermediate cutting",
+          "page": 59,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "it shall be deemed an intermediate harvest where the harvested stand",
+            "greater than 20 m2 average basal must be retained in trees with a diameter at breast height of ≥",
+            "the licensee shall hold a free growing obligation on the harvested area"
+          ]
+        },
+        {
+          "id": "G-4",
+          "heading": "Appendix A general standard: maximum density",
+          "page": 60,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "No maximum density for Even-Aged Stands.",
+            "The maximum density for Uneven-Aged Stands is 25,000 Countable trees for Layer 3."
+          ]
+        },
+        {
+          "id": "G-7",
+          "heading": "Appendix A general standard: fire management stocking standards",
+          "page": 60,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Fire management stocking standards will be developed where Fuel Management Prescriptions are",
+            "Within 2 km of high value infrastructure or resource values on the land base as identified in an",
+            "As directed by the District Manager."
+          ]
+        },
+        {
+          "id": "V-1",
+          "heading": "Variation: multiple harvest entries",
+          "page": 61,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Where harvesting occurs over multiple years on SUs with a 4-year regeneration delay, regeneration",
+            "delay may be extended by 4 years after the start of the last harvest entry."
+          ]
+        },
+        {
+          "id": "V-2",
+          "heading": "Variation: seven-year regeneration delay",
+          "page": 61,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Within two years of harvest completion, and following a post-harvest assessment, if an SU with a 4-",
+            "year regeneration delay is prescribed for natural regeneration or direct seeding, the regeneration",
+            "delay may be varied to 7 years."
+          ]
+        },
+        {
+          "id": "V-4",
+          "heading": "Variation: reduced minimum inter-tree distance",
+          "page": 61,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Consistent with the Guidebook, the following reduced MITD’s will apply:",
+            "Rocky Sites – The MITD may be reduced to 1.0 m on rocky sites where:"
+          ]
+        },
+        {
+          "id": "V-6",
+          "heading": "Variation: mule deer winter range",
+          "page": 62,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation", "wildlife"],
+          "quotes": [
+            "Douglas-fir will be considered a preferred species for the purposes of the stocking",
+            "standards in addition to the species listed in Appendix A-1."
+          ]
+        },
+        {
+          "id": "V-10",
+          "heading": "Variation: consistency with GAR orders",
+          "page": 63,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation", "wildlife"],
+          "quotes": [
+            "The stocking standards will be varied to the extent required such that they are consistent with",
+            "identified management objectives of the applicable GAR order."
+          ]
+        },
+        {
+          "id": "V-12",
+          "heading": "Variation: intermediate cutting approved by a District Manager",
+          "page": 64,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "As approved by a District Manager at the site level, where a stand is harvested consistent with FPPR",
+            "greater than 15 m2 average basal must be retained in trees with a diameter at breast high of ≥"
+          ]
+        }
+      ]
+    },
+    {
+      "amendment": 13,
+      "text": "not-catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2026-11-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2026-11-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2026-11-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ]
+    }
+  ]
+}

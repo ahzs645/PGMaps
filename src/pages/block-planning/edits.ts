@@ -37,6 +37,7 @@ import { setLinkedFact } from './review/linkedFacts'
 import { accepts, releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import {
   dayOf,
+  fspCardKey,
   fspIdToken,
   identifierToken,
   nextReceivedId,
@@ -44,6 +45,7 @@ import {
   recordIdsOf,
   type Acquisition,
   type BlockRecordIds,
+  type FspCardRecord,
   type FspStatement,
   type ReceivedRecord,
   type RequestEvent,
@@ -526,6 +528,7 @@ function withAcquisition(
   if (a.ids) next.ids = a.ids.filter((i) => keepBlock(i.block))
   if (a.requests) next.requests = a.requests.filter((r) => keepBlock(r.block) && keepSchedule(r.schedule))
   if (a.received) next.received = a.received.filter((r) => keepBlock(r.block))
+  if (a.cards) next.cards = a.cards.filter((r) => keepBlock(r.block))
   return { acquisition: next }
 }
 
@@ -588,6 +591,35 @@ export function recordRequestEvent(
     else requests = [...requests, { gap: gap.id, channel, block: gap.block, schedule: gap.schedule, events: [clean] }]
   }
   return { ...plan, acquisition: { ...plan.acquisition, requests } }
+}
+
+/**
+ * Records the reviewer's state of one step of a plan's measure on a block, replacing the last; the
+ * state "not yet checked" with no note removes the record. It is the reviewer's record: nothing reads
+ * it but the panel and the exports.
+ */
+export function setFspCardRecord(plan: Plan, record: Omit<FspCardRecord, 'on'> & { on: string }): Plan {
+  if (!plan.blocks.some((b) => b.id === record.block) || !dayOf(record.on)) return plan
+  const key = fspCardKey(record)
+  const others = (plan.acquisition?.cards ?? []).filter((r) => fspCardKey(r) !== key)
+  const note = record.note?.trim()
+  const received =
+    record.received && plan.acquisition?.received?.some((r) => r.id === record.received && r.block === record.block)
+      ? record.received
+      : undefined
+  const keep = record.state !== 'open' || note || received
+  const kept: FspCardRecord = {
+    block: record.block,
+    fspId: record.fspId,
+    amendment: record.amendment,
+    provision: record.provision,
+    card: record.card,
+    state: record.state,
+    on: record.on,
+    ...(note ? { note } : {}),
+    ...(received ? { received } : {}),
+  }
+  return { ...plan, acquisition: { ...plan.acquisition, cards: keep ? [...others, kept] : others } }
 }
 
 /** Keeps a record that came back, as the reviewer's transcription; its values feed nothing until used. */

@@ -1,0 +1,868 @@
+{
+  "format": "pgmaps-fsp-text/v1",
+  "fspId": "508",
+  "title": "Fort Nelson multi-holder forest stewardship plan",
+  "transcribedOn": "2026-11-30",
+  "notes": [
+    "Only the provisions PGMaps shows beside a block are transcribed, each quote word for word from the PDF's text layer and checked against its page; the PDF is the authority.",
+    "The plan's FSP number is read from its cover (PDF p. 1, \"FSP Tracker # 508\") and matches the layer's FSP_ID 508.",
+    "The plan is held jointly by BC Timber Sales and other agreement holders, a licensee and a community forest among them. Its cover, s. 1.2 (Table 1), s. 4.3 (Table 4) and s. 8.0 name the holders, their forest licence and community forest agreement and the signatories; none of these names or numbers is kept here.",
+    "The published PDF is the plan as submitted: it prints \"The date of submission of this FSP is April 23rd, 2021\" (s. 2.0, PDF p. 5), carries no amendment label, and holds no approval letter or decision. It is filed under amendment 0 because it is the original plan and the layer holds only amendment 0 for FSP 508, whose decision date (2021-05-12) follows the printed submission date; no printed approval date ties it to that decision, and whether the approved text differs from this copy is not known.",
+    "The term runs \"five years beginning on the date specified by the Minister\" (s. 2.0); the PDF does not print that date. The layer's PLAN_END_DATE for both units is 2026-05-12 (read 2026-11-30); the layer lists no extension or later amendment. The file keeps no end date, which the format has no kind for.",
+    "Units are the plan's own numbers (s. 4.1, Table 2: FDU 1 and FDU 2), matched to the layer's FDU_ID by FDU_NAME. The plan says no activities are planned in FDU 2 (PDF p. 6).",
+    "Natural range barriers are s. 6.1 and invasive plants s. 6.2. In s. 6.1 item 2 the plan prints one sentence across letters b) and c) (\"unless an\" / \"alternative timeframe is agreed upon...\"); it is read here as one branch with its exception.",
+    "Stocking: s. 7.1 refers to the stocking standards without naming the appendix; ss. 7.1.3, 7.1.5 and 7.1.6 name Appendix A (PDF pp. 21-23), whose tables are not transcribed. Conflict, not resolved: s. 7.1.1 sets a 4-year regeneration date (7 with natural ingress), while Appendix A's RGD column prints 5 or 7 years for its standards.",
+    "Appendices B to E print no content in this PDF (the maps are referred to the FSP tracker; the cutting permit, road permit and declared-area lists are empty)."
+  ],
+  "units": [
+    {
+      "fduId": 22131,
+      "unit": 1,
+      "amendments": [0]
+    },
+    {
+      "fduId": 22132,
+      "unit": 2,
+      "amendments": [0]
+    }
+  ],
+  "unitsSource": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG FDU_NAME by FDU_ID, read 2026-11-30, matched to the plan's s. 4.1 Table 2 (the name is not kept)",
+  "revisions": [
+    {
+      "amendment": 0,
+      "text": "catalogued",
+      "dates": [
+        {
+          "kind": "decision",
+          "value": "2021-05-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_DECISION_DATE"
+        },
+        {
+          "kind": "start",
+          "value": "2021-05-12",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, PLAN_START_DATE"
+        },
+        {
+          "kind": "approval",
+          "value": "2021-05-13",
+          "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ],
+      "document": {
+        "role": "plan as submitted (submission date April 23rd, 2021, printed in s. 2.0); no approval decision in the PDF, not shown to be the approved text",
+        "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/peace-liard/bcts_tpl_fort_nelson_mult__licensee_fsp_508.pdf",
+        "pdfSha256": "857aa0a4f685dbdbbc17d43efd05192623084814790d34141fa22ff64ba79157",
+        "pages": 27,
+        "read": "2026-11-30",
+        "transcribedFrom": "published PDF, text layer checked against the pages"
+      },
+      "provisions": [
+        {
+          "id": "2.0",
+          "heading": "Term of the forest stewardship plan",
+          "page": 5,
+          "kind": "term",
+          "fdus": "all",
+          "topics": ["plans"],
+          "quotes": [
+            "The date of submission of this FSP is April 23rd, 2021",
+            "The Term of this FSP is five years beginning on the date specified by the Minister."
+          ]
+        },
+        {
+          "id": "1.2",
+          "heading": "Agreement holders and agreements",
+          "page": 5,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures"],
+          "quotes": ["This FSP applies to the agreement holders and agreements indicated in Table 1."]
+        },
+        {
+          "id": "4.3",
+          "heading": "Agreement holders by forest development unit, and land outside the units",
+          "page": 8,
+          "kind": "application",
+          "fdus": "all",
+          "topics": ["plans", "forest-tenures", "designated-areas"],
+          "quotes": [
+            "Results, Strategies, Measures and Stocking Standards for one or more FDUs apply to the Agreement",
+            "holders identified in Table 4.",
+            "Woodlots, private land, Indian Reserves, Provincial Parks and Protected Areas and any other lands",
+            "with legal encumbrances which preclude harvesting by the applicable Agreement holders of this FSP",
+            "that fall within the FDU area are not considered to be part of the FDU area"
+          ]
+        },
+        {
+          "id": "4.1 FDU 1",
+          "heading": "Forest development unit 1",
+          "page": 5,
+          "kind": "unit",
+          "fdus": [1],
+          "topics": ["plans"],
+          "quotes": ["1 Fort Nelson"]
+        },
+        {
+          "id": "4.1 FDU 2",
+          "heading": "Forest development unit 2",
+          "page": 6,
+          "kind": "unit",
+          "fdus": [2],
+          "topics": ["plans", "designated-areas"],
+          "quotes": [
+            "The holders of this FSP consider land use planning incomplete for this FDU",
+            "There are no activities planned in this FDU.",
+            "It is a place holder to allow for future changes and updates"
+          ]
+        },
+        {
+          "id": "6.1",
+          "heading": "Natural range barriers: annual referral of cutblock plans",
+          "page": 15,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "in all FDUs that contain or are adjacent to Range tenures, to mitigate the effect of removing or",
+            "rendering ineffective Natural range barriers by the Agreement holder:",
+            "On an annual basis, provide to Range tenure holders cutblock plans for comment."
+          ],
+          "cards": [
+            {
+              "id": "annual-referral",
+              "title": "Send cutblock plans to range tenure holders for comment each year",
+              "trigger": {
+                "text": "The agreement holder plans cutblocks in an FDU that contains or is adjacent to range tenures.",
+                "quote": "in all FDUs that contain or are adjacent to Range tenures, to mitigate the effect of removing or"
+              },
+              "actor": {
+                "text": "The agreement holder of this plan.",
+                "quote": "rendering ineffective Natural range barriers by the Agreement holder:"
+              },
+              "action": {
+                "text": "Provide its cutblock plans to the range tenure holders for comment.",
+                "quote": "On an annual basis, provide to Range tenure holders cutblock plans for comment."
+              },
+              "timing": {
+                "text": "Once a year.",
+                "quote": "On an annual basis, provide to Range tenure holders cutblock plans for comment."
+              },
+              "exceptions": [],
+              "evidence": [
+                "The year's cutblock plans as sent to each range tenure holder, with the date sent",
+                "Comments the range tenure holders returned on those plans"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(2)",
+          "heading": "Natural range barriers: mitigation where planned development affects a barrier",
+          "page": 15,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "Where the Range tenure holder or other qualified person indicates the planned development",
+            "will remove or render ineffective a natural range barrier the Agreement holder will:",
+            "reach an agreement with the Range tenure holder on mitigation measures prior to harvesting; and,",
+            "implement the agreed upon mitigation measure within one snow free season following harvesting, unless an",
+            "alternative timeframe is agreed upon by the agreement holder and the Range tenure holder;",
+            "if the Agreement holder and Range tenure holder cannot agree on mitigation measures,",
+            "the Agreement holder will implement alternative mitigation measures.",
+            "Examples of mitigation measures include, but are not limited to, cattle guards, debris fences, windrows,",
+            "debris log placement, wing fencing and fence line establishment."
+          ],
+          "cards": [
+            {
+              "id": "agree-before-harvest",
+              "title": "Agree mitigation with the range tenure holder before harvesting",
+              "trigger": {
+                "text": "The range tenure holder or another qualified person says the planned development will remove or make a natural range barrier ineffective.",
+                "quote": "Where the Range tenure holder or other qualified person indicates the planned development"
+              },
+              "actor": {
+                "text": "The agreement holder of this plan.",
+                "quote": "will remove or render ineffective a natural range barrier the Agreement holder will:"
+              },
+              "action": {
+                "text": "Reach an agreement with the range tenure holder on mitigation measures.",
+                "quote": "reach an agreement with the Range tenure holder on mitigation measures prior to harvesting; and,"
+              },
+              "timing": {
+                "text": "Before harvesting.",
+                "quote": "reach an agreement with the Range tenure holder on mitigation measures prior to harvesting; and,"
+              },
+              "exceptions": [
+                {
+                  "text": "Where the two cannot agree, the agreement holder implements alternative mitigation measures instead (a separate step).",
+                  "quote": "if the Agreement holder and Range tenure holder cannot agree on mitigation measures,"
+                }
+              ],
+              "evidence": [
+                "The range tenure holder's or qualified person's notice that the development affects a barrier",
+                "The agreed mitigation measures, with the date agreed and both parties named by role"
+              ]
+            },
+            {
+              "id": "implement-agreed-mitigation",
+              "title": "Implement the agreed mitigation within one snow-free season after harvesting",
+              "trigger": {
+                "text": "Mitigation measures have been agreed with the range tenure holder for a barrier the development affects.",
+                "quote": "reach an agreement with the Range tenure holder on mitigation measures prior to harvesting; and,"
+              },
+              "actor": {
+                "text": "The agreement holder of this plan.",
+                "quote": "will remove or render ineffective a natural range barrier the Agreement holder will:"
+              },
+              "action": {
+                "text": "Implement the agreed mitigation measure (for example cattle guards, debris fences, windrows or fencing).",
+                "quote": "implement the agreed upon mitigation measure within one snow free season following harvesting, unless an"
+              },
+              "timing": {
+                "text": "Within one snow-free season following harvesting.",
+                "quote": "implement the agreed upon mitigation measure within one snow free season following harvesting, unless an"
+              },
+              "exceptions": [
+                {
+                  "text": "Another timeframe applies where the agreement holder and the range tenure holder agree on one.",
+                  "quote": "alternative timeframe is agreed upon by the agreement holder and the Range tenure holder;"
+                }
+              ],
+              "evidence": [
+                "Harvest completion date for the block",
+                "Record of the mitigation installed, with its completion date",
+                "Any alternative timeframe agreed with the range tenure holder, in writing"
+              ]
+            },
+            {
+              "id": "no-agreement-alternative",
+              "title": "Implement alternative mitigation where no agreement is reached",
+              "trigger": {
+                "text": "The agreement holder and the range tenure holder cannot agree on mitigation measures.",
+                "quote": "if the Agreement holder and Range tenure holder cannot agree on mitigation measures,"
+              },
+              "actor": {
+                "text": "The agreement holder of this plan.",
+                "quote": "the Agreement holder will implement alternative mitigation measures."
+              },
+              "action": {
+                "text": "Implement alternative mitigation measures of its own choosing.",
+                "quote": "the Agreement holder will implement alternative mitigation measures."
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "Record that agreement on mitigation was sought and not reached",
+                "Record of the alternative mitigation implemented, with its date"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.1(3)",
+          "heading": "Natural range barriers: a barrier break found after harvesting or road construction",
+          "page": 15,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 18"
+          },
+          "topics": ["plans", "range-and-grazing"],
+          "quotes": [
+            "Where identified within one year after harvesting or road construction that a natural range",
+            "barrier has been removed or rendered ineffective by the agreement holder, the agreement",
+            "holder will follow the same process as per 2 above except the timeline will be within one snow",
+            "free season following knowledge of that natural range barrier break."
+          ],
+          "cards": [
+            {
+              "id": "later-discovery-process",
+              "title": "Follow the item 2 process for a barrier break found within a year of the work",
+              "trigger": {
+                "text": "Within one year after harvesting or road construction it is identified that the agreement holder removed or made a natural range barrier ineffective.",
+                "quote": "Where identified within one year after harvesting or road construction that a natural range"
+              },
+              "actor": {
+                "text": "The agreement holder of this plan.",
+                "quote": "barrier has been removed or rendered ineffective by the agreement holder, the agreement"
+              },
+              "action": {
+                "text": "Follow the process in item 2: agree mitigation with the range tenure holder, or implement alternative mitigation where no agreement is reached.",
+                "quote": "holder will follow the same process as per 2 above except the timeline will be within one snow"
+              },
+              "timing": {
+                "text": "The branch's timeline is set from knowledge of the break, not from harvesting (see the next step).",
+                "quote": "free season following knowledge of that natural range barrier break."
+              },
+              "exceptions": [],
+              "evidence": [
+                "Record of when and how the barrier break was identified, and the harvest or road completion date",
+                "The mitigation agreed with the range tenure holder, or the record that none was agreed"
+              ]
+            },
+            {
+              "id": "later-discovery-timing",
+              "title": "Implement mitigation within one snow-free season of learning of the break",
+              "trigger": {
+                "text": "A barrier break found within one year after harvesting or road construction is being mitigated under item 3.",
+                "quote": "Where identified within one year after harvesting or road construction that a natural range"
+              },
+              "actor": {
+                "text": "The agreement holder of this plan.",
+                "quote": "barrier has been removed or rendered ineffective by the agreement holder, the agreement"
+              },
+              "action": {
+                "text": "Complete the mitigation for the break.",
+                "quote": "holder will follow the same process as per 2 above except the timeline will be within one snow"
+              },
+              "timing": {
+                "text": "Within one snow-free season following knowledge of the break.",
+                "quote": "free season following knowledge of that natural range barrier break."
+              },
+              "exceptions": [],
+              "evidence": [
+                "Date the agreement holder learned of the barrier break",
+                "Record of the mitigation installed, with its completion date"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2 Definitions",
+          "heading": "Invasive plants: areas disturbed, seeding and known areas",
+          "page": 15,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "areas of exposed mineral soil greater than 0.1 ha from our primary forest",
+            "activities outside the net area to reforest (NAR).",
+            "the first 50m of rehabilitated roads and a 20 m buffer",
+            "on permanent access structures will be treated if disturbed.",
+            "The maintained running surface of permanent access structures will not be treated.",
+            "“Seeded” means using a seed mix that has been checked to ensure regulated or undesirable plants",
+            "are not introduced and a “certificate of seed analysis” has been obtained as proof of this check.",
+            "Canada Common Number 1 Forage Mixture or a native seed mix will be used.",
+            "Seed mixtures containing invasive plants will not be used.",
+            "“Area of known” means areas where invasive plants are known to occur based on the provincial",
+            "and a 500m buffer around those areas."
+          ],
+          "cards": [
+            {
+              "id": "checked-seed-mix",
+              "title": "Seed only with a checked, certified mix free of invasive plants",
+              "trigger": {
+                "text": "Disturbed areas are seeded under s. 6.2(f).",
+                "quote": "“Seeded” means using a seed mix that has been checked to ensure regulated or undesirable plants"
+              },
+              "actor": {
+                "text": "The agreement holder seeding the areas it disturbed, as in 6.2(f).",
+                "quote": "within the sites noted in subparagraph (c), areas disturbed by the Agreement holder will",
+                "from": "6.2(f)"
+              },
+              "action": {
+                "text": "Use Canada Common Number 1 Forage Mixture or a native mix, checked and with a certificate of seed analysis, and no mix containing invasive plants.",
+                "quote": "Canada Common Number 1 Forage Mixture or a native seed mix will be used."
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "Certificate of seed analysis for each seed lot used",
+                "Name or composition of the seed mix used on the block"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2(b)",
+          "heading": "Invasive plants: annual training",
+          "page": 16,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "On an annual basis the Agreement holders will train woodlands staff and longer term",
+            "(greater than 1 year) woodlands contractors in:",
+            "Identifying invasive plants that exist or threaten to establish within the",
+            "Best practices for preventing the spread of invasive plants (current"
+          ],
+          "cards": [
+            {
+              "id": "annual-training",
+              "title": "Train woodlands staff and longer-term contractors each year",
+              "trigger": {
+                "text": "Each year of the plan's term.",
+                "quote": "On an annual basis the Agreement holders will train woodlands staff and longer term"
+              },
+              "actor": {
+                "text": "The agreement holders.",
+                "quote": "On an annual basis the Agreement holders will train woodlands staff and longer term"
+              },
+              "action": {
+                "text": "Train woodlands staff and contractors working over a year in identifying invasive plants and in best practices against their spread.",
+                "quote": "Identifying invasive plants that exist or threaten to establish within the"
+              },
+              "timing": {
+                "text": "Once a year.",
+                "quote": "On an annual basis the Agreement holders will train woodlands staff and longer term"
+              },
+              "exceptions": [
+                {
+                  "text": "Contractors engaged for one year or less are not named.",
+                  "quote": "(greater than 1 year) woodlands contractors in:"
+                }
+              ],
+              "evidence": [
+                "The year's training record: date, topics, and who attended by role or contractor type",
+                "Training material used, including the best-practices document referred to"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2(c)",
+          "heading": "Invasive plants: identifying known and new sites each year",
+          "page": 16,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "on an annual basis, the Agreement holder will identify area of known sites and newly",
+            "identified sites of invasive plants using information gathered from the provincial resources",
+            "and Agreement holder’s staff;"
+          ],
+          "cards": [
+            {
+              "id": "identify-sites",
+              "title": "Identify known and newly found invasive plant sites each year",
+              "trigger": {
+                "text": "Each year of the plan's term.",
+                "quote": "on an annual basis, the Agreement holder will identify area of known sites and newly"
+              },
+              "actor": {
+                "text": "The agreement holder.",
+                "quote": "on an annual basis, the Agreement holder will identify area of known sites and newly"
+              },
+              "action": {
+                "text": "Identify areas of known sites (with the plan's 500 m buffer) and new sites, from the provincial resources and its own staff.",
+                "quote": "identified sites of invasive plants using information gathered from the provincial resources"
+              },
+              "timing": {
+                "text": "Once a year.",
+                "quote": "on an annual basis, the Agreement holder will identify area of known sites and newly"
+              },
+              "exceptions": [],
+              "evidence": [
+                "The year's map or list of known and new invasive plant sites, with its date",
+                "The provincial data and staff observations it was drawn from"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2(d)",
+          "heading": "Invasive plants: site plans of cutblocks in known areas",
+          "page": 16,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "Any cutblocks that overlap areas identified in part (c) will have that information identified in",
+            "the cutblock(s) site plan.",
+            "The site plan will identify at least 2 best practices to follow to"
+          ],
+          "cards": [
+            {
+              "id": "site-plan-best-practices",
+              "title": "Record the overlap and at least two best practices in the site plan",
+              "trigger": {
+                "text": "A cutblock overlaps an area identified under s. 6.2(c).",
+                "quote": "Any cutblocks that overlap areas identified in part (c) will have that information identified in"
+              },
+              "actor": {
+                "text": "6.2(d) names no one: it says what the cutblock’s site plan will identify.",
+                "quote": null
+              },
+              "action": {
+                "text": "Identify the overlap in the cutblock's site plan and name at least two best practices to prevent spread.",
+                "quote": "The site plan will identify at least 2 best practices to follow to"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The cutblock's site plan, showing the overlap with known invasive plant areas",
+                "The best practices the site plan names (at least two)"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2(e)",
+          "heading": "Invasive plants: reporting new sites",
+          "page": 16,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "where the Agreement holder’s staff or contractors identify new sites of invasive plants,",
+            "within any of the FDU’s, a record containing site location and plant species will be",
+            "documented and reported using an accepted format (to the Invasive Alien Plant Program)",
+            "such as the application “report a weed”."
+          ],
+          "cards": [
+            {
+              "id": "report-new-sites",
+              "title": "Record and report new invasive plant sites found by staff or contractors",
+              "trigger": {
+                "text": "The agreement holder's staff or contractors find a new invasive plant site in an FDU.",
+                "quote": "where the Agreement holder’s staff or contractors identify new sites of invasive plants,"
+              },
+              "actor": {
+                "text": "The agreement holder.",
+                "quote": "where the Agreement holder’s staff or contractors identify new sites of invasive plants,"
+              },
+              "action": {
+                "text": "Document the site's location and species and report it to the Invasive Alien Plant Program in an accepted format.",
+                "quote": "documented and reported using an accepted format (to the Invasive Alien Plant Program)"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [],
+              "evidence": [
+                "The record of the new site: location and plant species",
+                "Confirmation of the report to the Invasive Alien Plant Program, with its date"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "6.2(f)",
+          "heading": "Invasive plants: seeding disturbed areas in known sites",
+          "page": 16,
+          "kind": "measure",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 17"
+          },
+          "topics": ["plans", "salvage-and-forest-health"],
+          "quotes": [
+            "within the sites noted in subparagraph (c), areas disturbed by the Agreement holder will",
+            "be seeded within one year of completion of the harvest/construction to minimize seedbed",
+            "If the areas disturbed are not successfully re- vegetated within two years of being disturbed,",
+            "the seeding will be repeated,",
+            "limited to areas of productive soil being available for the seed to establish."
+          ],
+          "cards": [
+            {
+              "id": "seed-within-one-year",
+              "title": "Seed disturbed areas in known sites within a year of completing the work",
+              "trigger": {
+                "text": "The agreement holder disturbs areas (over 0.1 ha of exposed mineral soil outside the NAR, and the road edges s. 6.2 names) within sites identified under (c).",
+                "quote": "within the sites noted in subparagraph (c), areas disturbed by the Agreement holder will"
+              },
+              "actor": {
+                "text": "The agreement holder.",
+                "quote": "within the sites noted in subparagraph (c), areas disturbed by the Agreement holder will"
+              },
+              "action": {
+                "text": "Seed the disturbed areas.",
+                "quote": "be seeded within one year of completion of the harvest/construction to minimize seedbed"
+              },
+              "timing": {
+                "text": "Within one year of completing the harvest or construction.",
+                "quote": "be seeded within one year of completion of the harvest/construction to minimize seedbed"
+              },
+              "exceptions": [],
+              "evidence": [
+                "Harvest or construction completion date",
+                "Seeding record: areas, date and seed lot",
+                "Map of the disturbed areas against the known invasive plant sites"
+              ]
+            },
+            {
+              "id": "repeat-seeding",
+              "title": "Seed again where disturbed areas are not re-vegetated within two years",
+              "trigger": {
+                "text": "Seeded disturbed areas are not successfully re-vegetated within two years of being disturbed.",
+                "quote": "If the areas disturbed are not successfully re- vegetated within two years of being disturbed,"
+              },
+              "actor": {
+                "text": "The agreement holder.",
+                "quote": "within the sites noted in subparagraph (c), areas disturbed by the Agreement holder will"
+              },
+              "action": {
+                "text": "Repeat the seeding.",
+                "quote": "the seeding will be repeated,"
+              },
+              "timing": {
+                "text": "The plan sets no time for this",
+                "quote": null
+              },
+              "exceptions": [
+                {
+                  "text": "Only where productive soil is available for the seed to establish.",
+                  "quote": "limited to areas of productive soil being available for the seed to establish."
+                }
+              ],
+              "evidence": [
+                "Assessment of re-vegetation about two years after disturbance",
+                "Record of the repeat seeding, or why the ground lacks productive soil"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "7.1",
+          "heading": "Stocking requirements: general standards",
+          "page": 16,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "section 44(1) of that regulation will apply to every area where the Agreement holder of this FSP is required to establish a",
+            "The standards are subject to the Variations from General Standards in paragraph 7.2 where a"
+          ]
+        },
+        {
+          "id": "7.1.1",
+          "heading": "Regeneration date",
+          "page": 17,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "The Regeneration Date is 4 years after the commencement date of the cutblock.",
+            "The Regeneration Date of 4 years may be extended to 7 years where natural ingress is used to achieve regeneration"
+          ]
+        },
+        {
+          "id": "7.1.2",
+          "heading": "Free growing date",
+          "page": 17,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "The late free growing date for all Standard Units will be 20 years after the commencement date of the cutblock."
+          ]
+        },
+        {
+          "id": "7.1.5",
+          "heading": "Application of the regeneration standard in Appendix A",
+          "page": 17,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "For the implementation of the regeneration standard in Appendix A the Agreement holders will use the",
+            "standards to manage for the purposes of all reforestation efforts up to but not including Free Growing"
+          ]
+        },
+        {
+          "id": "7.1.7",
+          "heading": "Maximum coniferous density",
+          "page": 17,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "countable coniferous stems per hectare. All other species and mixed pine stands in all site series are",
+            "limited to a maximum of 15,000 countable coniferous stems per hectare."
+          ]
+        },
+        {
+          "id": "7.1.11",
+          "heading": "Crop tree versus brush height ratios",
+          "page": 18,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "For all conifer BWBS standard units the relative brush height requirement is 150%.",
+            "For the remaining deciduous standards the relative brush height requirement is 100%."
+          ]
+        },
+        {
+          "id": "7.2 Fuel Hazard Mitigation",
+          "heading": "Variation: fire management stocking standards",
+          "page": 18,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Despite section 7.1, an Agreement holder of this FSP will apply the following rules or stocking",
+            "Fire management stocking standards will be applied in the following circumstances:",
+            "Within 2 km (±200 m) of a Wildland Urban Interface as identified within the Provincial",
+            "Deciduous shall be considered non-deleterious.",
+            "Coniferous densities shall be half of the required stocking for the site series."
+          ]
+        },
+        {
+          "id": "7.2 Riparian Management Zones",
+          "heading": "Variation: brush and deciduous retained in riparian management zones",
+          "page": 18,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation", "riparian"],
+          "quotes": [
+            "Where brush and deciduous has been retained as part of retention requirements in FSP sections 5.3 it"
+          ]
+        },
+        {
+          "id": "7.2 Moose browse management",
+          "heading": "Variation: moose browse species not counted as competition",
+          "page": 18,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation", "wildlife"],
+          "quotes": [
+            "In moose management areas birch, willow, alder and dogwood will not be considered competition to",
+            "conifers during free growing assessments."
+          ]
+        },
+        {
+          "id": "7.2 Moose browse management, caribou areas",
+          "heading": "Variation: moose browse variance does not apply in caribou recovery areas",
+          "page": 19,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation", "wildlife"],
+          "quotes": [
+            "This variance will not apply in areas identified by the BC government and First Nations as areas",
+            "important for the recovery of boreal caribou."
+          ]
+        },
+        {
+          "id": "7.2 Enhanced Stocking Standards",
+          "heading": "Variation: enhanced stocking standards",
+          "page": 19,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "the target stocking standard can be raised by 400 and the minimum by 200.",
+            "A minimum planting prescription targeting 1600sph is required"
+          ]
+        },
+        {
+          "id": "7.2 Pine Stem Rust Spacing Exemption",
+          "heading": "Variation: pine stem rust exemption from maximum density",
+          "page": 19,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation", "salvage-and-forest-health"],
+          "quotes": [
+            "In pine-leading strata with greater than 20% incidence of stem rusts and exceeding the Maximum",
+            "the stratum will be exempt from the requirements of Maximum Coniferous Density stated in 7.1.7."
+          ]
+        },
+        {
+          "id": "7.2 Minimum inter-tree distance",
+          "heading": "Variation: reduced minimum inter-tree distance",
+          "page": 19,
+          "kind": "stocking",
+          "fdus": "all",
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 16"
+          },
+          "topics": ["plans", "reforestation"],
+          "quotes": [
+            "Minimum inter-tree distance will be reduced from 2.0 meters to 1.6 meters for a standard unit, where",
+            "there is a lack of suitable plantable microsites that prevents the achievement of target regeneration"
+          ]
+        }
+      ]
+    }
+  ]
+}

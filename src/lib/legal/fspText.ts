@@ -39,6 +39,64 @@ export interface FspProvision {
   /** From the shared vocabulary, `catalogue/topics.json`. */
   topics: string[]
   quotes: string[]
+  /** For a measure: the steps a reviewer can check, each read from the provision's own quotes. */
+  cards?: FspCard[]
+  /** For a stocking table: its rows, every value as printed. */
+  table?: FspStockingTable
+  /** Where the provision is printed in another document of the same amendment (its approval letter). */
+  document?: FspDocument
+}
+
+/** One part of a card: PGMaps' plain reading and the quote of the provision it rests on (none for "no time set"). */
+export interface FspCardPart {
+  text: string
+  quote: string | null
+  /** Another provision of the same text whose quote it is: a branch whose actor only the section's opening names. */
+  from?: string
+}
+
+/**
+ * One step of a measure a reviewer can check: who does what, when, unless what, and the record that
+ * would show it. The text is PGMaps' reading of the quotes, never the plan's words; the evidence is
+ * what PGMaps would ask for. A card is never a finding: whether the step happened is the reviewer's record.
+ */
+export interface FspCard {
+  id: string
+  title: string
+  trigger: FspCardPart
+  actor: FspCardPart
+  action: FspCardPart
+  timing: FspCardPart
+  exceptions: FspCardPart[]
+  evidence: string[]
+}
+
+/** A stocking standards table: rows by biogeoclimatic zone, variant and site series. */
+export interface FspStockingTable {
+  title: string
+  pages: number[]
+  hasHeightOverBrush: boolean
+  rows: FspStockingRow[]
+}
+
+export interface FspStockingRow {
+  page: number
+  zone: string
+  variant: string
+  siteSeries: string[]
+  /** [species, minimum free growing height in m] as printed. */
+  preferred: [string, string][]
+  acceptable: [string, string][]
+  /** Target stocking, preferred and acceptable (well-spaced stems/ha). */
+  tss: string
+  /** Minimum stocking, preferred and acceptable. */
+  mssPa: string
+  /** Minimum stocking, preferred. */
+  mssP: string
+  /** Minimum inter-tree distance (m). */
+  mitd: string
+  /** Tree height over brush (minimum %), where the table has the column. */
+  htOverBrushPct?: string
 }
 
 export interface FspDate {
@@ -57,9 +115,21 @@ export interface FspDocument {
   transcribedFrom: string
 }
 
+/**
+ * One amendment of the plan. `amendment` is the FDU layer's number, except where a document cannot
+ * be tied to one: it then carries its own number with `label`, the document's own name for it
+ * ("the holder's consolidation ARA-015"), which is what is shown.
+ */
 export type FspRevision =
-  | { amendment: number; text: 'not-catalogued'; dates: FspDate[] }
-  | { amendment: number; text: 'catalogued'; dates: FspDate[]; document: FspDocument; provisions: FspProvision[] }
+  | { amendment: number; label?: string; text: 'not-catalogued'; dates: FspDate[] }
+  | {
+      amendment: number
+      label?: string
+      text: 'catalogued'
+      dates: FspDate[]
+      document: FspDocument
+      provisions: FspProvision[]
+    }
 
 export interface FspText {
   format: 'pgmaps-fsp-text/v1'
@@ -67,8 +137,12 @@ export interface FspText {
   title: string
   transcribedOn: string
   notes?: string[]
-  /** The layer's `FDU_ID` of each of the plan's units, by amendment: amendment 25's ids are not in unit order. */
-  units: { fduId: number; unit: number; amendments: number[] }[]
+  /**
+   * The layer's `FDU_ID` of each of the plan's units, by amendment (FSP 24's amendment 25 ids are not in
+   * unit order). `unit` numbers them for the provisions' `fdus`; `label` is the plan's own name for a
+   * unit where its units are not one series (FSP 109 numbers Merritt's and Lillooet's from 1 each).
+   */
+  units: { fduId: number; unit: number; label?: string; amendments: number[] }[]
   unitsSource: string
   revisions: FspRevision[]
 }
@@ -108,7 +182,13 @@ export function parseFspText(raw: unknown): FspText {
       const pat = `${rat} ${p.id}`
       if (ids.has(p.id)) throw Error(`${pat}: appears twice.`)
       ids.add(p.id)
-      if (!Number.isInteger(p.page) || p.page < 1 || p.page > doc.pages) throw Error(`${pat}: page is not in the PDF.`)
+      const own = p.document ?? doc
+      if (
+        p.document &&
+        (!/^https:\/\//.test(own.url) || !/^[0-9a-f]{64}$/.test(own.pdfSha256) || !Number.isInteger(own.pages))
+      )
+        throw Error(`${pat}: its own document needs its PDF, the PDF's SHA-256 and its page count.`)
+      if (!Number.isInteger(p.page) || p.page < 1 || p.page > own.pages) throw Error(`${pat}: page is not in the PDF.`)
       if (!FSP_PROVISION_KINDS.includes(p.kind)) throw Error(`${pat}: unknown kind ${p.kind}.`)
       if (p.fdus !== 'all' && (!Array.isArray(p.fdus) || !p.fdus.length || p.fdus.some((n) => !Number.isInteger(n))))
         throw Error(`${pat}: fdus is "all" or the plan's unit numbers.`)
@@ -116,16 +196,88 @@ export function parseFspText(raw: unknown): FspText {
       if (!p.quotes?.length) throw Error(`${pat}: give at least one quote.`)
       for (const q of p.quotes)
         if (q.length > MAX_FSP_QUOTE_CHARS) throw Error(`${pat}: a quote is ${q.length} characters; keep it under 125.`)
+      if (p.table) checkTable(p.table, pat, own.pages)
     }
+    for (const p of r.provisions) checkCards(p, `${rat} ${p.id}`, r.provisions)
     if (!ids.size) throw Error(`${rat}: a catalogued text has no provisions.`)
   }
   if (!numbers.size) throw Error(`${at}: no amendments.`)
   return { ...o, fspId: String(o.fspId), revisions: [...o.revisions].sort((a, b) => a.amendment - b.amendment) }
 }
 
+function checkCards(p: FspProvision, at: string, all: FspProvision[]) {
+  if (!p.cards) return
+  if (p.kind !== 'measure') throw Error(`${at}: only a measure has cards.`)
+  const ids = new Set<string>()
+  const part = (x: FspCardPart | undefined, what: string, cat: string, quoteNeeded = true) => {
+    if (!x || typeof x.text !== 'string' || !x.text.trim() || x.text.length > 200)
+      throw Error(`${cat}: ${what} needs PGMaps' reading in 200 characters or fewer.`)
+    if (x.quote === null && !quoteNeeded) return
+    const source = x.from === undefined ? p : all.find((o) => o.id === x.from)
+    if (typeof x.quote !== 'string' || !source?.quotes.includes(x.quote))
+      throw Error(`${cat}: ${what} must rest on one of the provision's own quotes, or of the provision it names.`)
+  }
+  for (const c of p.cards) {
+    const cat = `${at} card ${c.id}`
+    if (!c.id || ids.has(c.id)) throw Error(`${cat}: a card id is missing or appears twice.`)
+    ids.add(c.id)
+    if (!c.title?.trim() || c.title.length > 90)
+      throw Error(`${cat}: the title is missing or longer than 90 characters.`)
+    part(c.trigger, 'its trigger', cat)
+    // A provision may name no one: its actor is then PGMaps' statement of that, with no quote.
+    part(c.actor, 'its actor', cat, false)
+    part(c.action, 'its action', cat)
+    part(c.timing, 'its timing', cat, false)
+    for (const x of c.exceptions ?? []) part(x, 'an exception', cat)
+    if (!c.evidence?.length || c.evidence.some((e) => !e.trim() || e.length > 140))
+      throw Error(`${cat}: give the evidence that would show the step, each 140 characters or fewer.`)
+  }
+}
+
+function checkTable(t: FspStockingTable, at: string, pages: number) {
+  if (!t.title?.trim() || !t.pages?.length || t.pages.some((n) => !Number.isInteger(n) || n < 1 || n > pages))
+    throw Error(`${at}: a table needs its title and its pages in the PDF.`)
+  if (!t.rows?.length) throw Error(`${at}: a table has no rows.`)
+  const text = (v: unknown) => typeof v === 'string' && v.trim() !== ''
+  for (const [i, r] of t.rows.entries()) {
+    const rat = `${at} row ${i + 1}`
+    if (!t.pages.includes(r.page)) throw Error(`${rat}: its page is not one of the table's.`)
+    if (!text(r.zone) || !text(r.variant) || !r.siteSeries?.length || !r.siteSeries.every(text))
+      throw Error(`${rat}: zone, variant and site series are required.`)
+    for (const list of [r.preferred, r.acceptable])
+      if (!Array.isArray(list) || list.some((x) => !Array.isArray(x) || x.length !== 2 || !text(x[0]) || !text(x[1])))
+        throw Error(`${rat}: species are [species, height] pairs as printed.`)
+    if (!r.preferred.length) throw Error(`${rat}: a row has at least one preferred species.`)
+    for (const k of ['tss', 'mssPa', 'mssP', 'mitd'] as const) if (!text(r[k])) throw Error(`${rat}: ${k} is missing.`)
+    if (t.hasHeightOverBrush !== text(r.htOverBrushPct))
+      throw Error(`${rat}: height over brush does not match the table.`)
+  }
+}
+
+/** The rows of a stocking table for a biogeoclimatic variant ("SBS mk1"), every site series. */
+export function stockingRowsFor(t: FspStockingTable, zone: string, variant: string) {
+  return t.rows.filter((r) => r.zone === zone && r.variant === variant)
+}
+
+/** The table's variants, as "ZONE variant", in the order the table prints them. */
+export function stockingVariants(t: FspStockingTable): string[] {
+  return [...new Set(t.rows.map((r) => `${r.zone} ${r.variant}`))]
+}
+
 /** The plan's unit number for a layer `FDU_ID`, as the file maps it; undefined when the file does not. */
 export const fspUnitOf = (text: FspText, fduId: string | number | undefined) =>
   fduId === undefined ? undefined : text.units.find((u) => u.fduId === Number(fduId))?.unit
+
+/** The document a provision is printed in: its own, else its amendment's. */
+export const fspDocumentOf = (r: Extract<FspRevision, { text: 'catalogued' }>, p: FspProvision) =>
+  p.document ?? r.document
+
+/** How the plan names its unit `n`: its own label, else "FDU n". */
+export const fspUnitLabel = (text: FspText, n: number) =>
+  text.units.find((u) => u.unit === n && u.label)?.label ?? `FDU ${n}`
+
+/** How an amendment is named: its document's own label, else "Amendment n". */
+export const fspRevisionName = (r: FspRevision) => r.label ?? `Amendment ${r.amendment}`
 
 /** The page link a PDF viewer opens at: `#page=n`. */
 export const fspPageUrl = (doc: FspDocument, page: number) => `${doc.url.replace(/#.*$/, '')}#page=${page}`

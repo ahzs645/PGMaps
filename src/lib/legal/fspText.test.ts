@@ -1,7 +1,16 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { citedSpan, findSection, type LawSource } from './lawText'
-import { fspPageUrl, fspProvisionFor, fspStatedText, fspUnitOf, parseFspText, type FspText } from './fspText'
+import {
+  fspPageUrl,
+  fspProvisionFor,
+  fspStatedText,
+  fspUnitOf,
+  parseFspText,
+  stockingRowsFor,
+  stockingVariants,
+  type FspText,
+} from './fspText'
 import { parseProvision } from './provisions'
 
 const root = new URL('../../../packages/legal-rules/', import.meta.url)
@@ -89,5 +98,36 @@ describe('forest stewardship plan texts', () => {
     const page = structuredClone(base)
     page.revisions[1].provisions[0].page = 58
     expect(() => parseFspText(page)).toThrow(/not in the PDF/)
+  })
+
+  it('rest every card on a quote of its own provision, or of the one it names, and never call a step done', () => {
+    const t = texts.find(([, x]) => x.fspId === '24')![1]
+    const a26 = t.revisions.find((r) => r.amendment === 26)!
+    if (a26.text !== 'catalogued') throw Error('amendment 26 is catalogued')
+    const cards = a26.provisions.flatMap((p) => p.cards ?? [])
+    expect(cards.length).toBeGreaterThan(5)
+    const words = JSON.stringify(cards)
+    expect(words).not.toMatch(/\b(complies|compliant|was done|has been done|met the)\b/i)
+    const base = read('catalogue/fsp/bc.fsp.24.json')
+    const bad = structuredClone(base)
+    const measure = bad.revisions[1].provisions.find((p: { cards?: unknown[] }) => p.cards?.length)
+    measure.cards[0].action.quote = 'words the plan never printed'
+    expect(() => parseFspText(bad)).toThrow(/own quotes/)
+  })
+
+  it('hold the stocking tables row by row, Table 6 for FDU 3 only', () => {
+    const t = texts.find(([, x]) => x.fspId === '24')![1]
+    const a26 = t.revisions.find((r) => r.amendment === 26)!
+    if (a26.text !== 'catalogued') throw Error('amendment 26 is catalogued')
+    const t5 = a26.provisions.find((p) => p.id === 'Table 5')!
+    const t6 = a26.provisions.find((p) => p.id === 'Table 6')!
+    expect(t5.fdus).toBe('all')
+    expect(t6.fdus).toEqual([3])
+    expect(t5.table!.rows.length).toBeGreaterThan(100)
+    expect(t6.table!.hasHeightOverBrush).toBe(false)
+    expect(stockingVariants(t6.table!)).toContain('SBS mk1')
+    const mk1 = stockingRowsFor(t6.table!, 'SBS', 'mk1')
+    expect(mk1.every((r) => r.preferred.length > 0 && r.tss)).toBe(true)
+    expect(JSON.stringify(t6)).not.toMatch(/Dunkley/i)
   })
 })

@@ -159,7 +159,7 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
         {units.status === 'failed' && <InlineAlert tone="error">Not read: {units.error}</InlineAlert>}
       </div>
 
-      <FspPlanText fspIds={fspIds} units={shownUnits} stated={ids.fsp} />
+      <FspPlanText fspIds={fspIds} units={shownUnits} stated={ids.fsp} plan={plan} edit={edit} block={block.id} />
 
       {fspIds.length > 0 && (
         <div className="space-y-1.5">
