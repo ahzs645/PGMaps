@@ -7,16 +7,8 @@
 import { parse, type PathCommand } from 'opentype.js'
 import type { Glyph, LetteringFont } from './lettering'
 
-/** What kind of font file the bytes are, by their signature. */
-export function fontFormat(bytes: Uint8Array): 'truetype' | 'opentype' | 'woff' | 'woff2' | null {
-  if (bytes.length < 4) return null
-  const tag = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3])
-  if (tag === '\0\x01\0\0' || tag === 'true') return 'truetype'
-  if (tag === 'OTTO') return 'opentype'
-  if (tag === 'wOFF') return 'woff'
-  if (tag === 'wOF2') return 'woff2'
-  return null
-}
+import { fontFormat } from './fontFormat'
+export { fontFormat }
 
 const round = (value: number) => Number(value.toFixed(3))
 /**

@@ -88,7 +88,7 @@ describe('map theme files', () => {
   })
 
   it('sets the map from a theme: the page 8 theme draws page 8, lettered from its own fonts', async () => {
-    const options = mapThemeOptions(await readMapTheme(await page8Theme()))
+    const options = await mapThemeOptions(await readMapTheme(await page8Theme()))
     expect(options).toMatchObject({ coverage: 'page8', labelSet: 'page8', hatchStyle: 'patch', minIslandKm2: 1 })
     expect(options.lettering?.places?.name).toBe('Great Forest Small Caps')
     expect(options.lettering?.body?.src).toMatch(/^data:font\/ttf;base64,/)

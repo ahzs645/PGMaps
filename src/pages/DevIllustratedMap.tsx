@@ -318,10 +318,14 @@ export default function DevIllustratedMap() {
         : isGeographic
           ? `rainforest-to-rockies-geographic${coverage === 'northern' ? '-northern' : coverage === 'page8' ? '-page8-coverage' : ''}${patchStyle ? '-page8' : ''}.svg`
           : 'rainforest-to-rockies-schematic.svg'
-  // The drawing's tabs follow the worker; the live map and the swatch follow the deferred settings.
+  // The live map's hatch reports its own tiles: kept as a yes/no and the last failure, so a page this
+  // size re-renders when they change, not on every tile.
+  const [hatchDrawing, setHatchDrawing] = useState(false)
+  const [hatchError, setHatchError] = useState<string | null>(null)
+  // The drawing's tabs follow the worker; the live map its hatch tiles; the swatch the deferred settings.
   const updating = drawsMap
     ? mapDrawing.pending || !mapDrawing.drawn
-    : deferredHatch !== hatch || deferredPatchHatch !== patchHatch
+    : deferredHatch !== hatch || deferredPatchHatch !== patchHatch || (view === 'live' && hatchDrawing)
   const download = async () => {
     if (currentSvg !== null) return downloadText(currentSvg, filename, SVG_TYPE)
     setDownloading(true)
@@ -700,7 +704,15 @@ export default function DevIllustratedMap() {
             Reset hatching
           </Button>
           <span className="text-xs text-muted-foreground" role="status">
-            {updating ? 'Updating drawing…' : 'Drawing current'}
+            {view === 'live'
+              ? hatchError && !hatchDrawing
+                ? `Hatch: ${hatchError}`
+                : updating
+                  ? 'Drawing hatch tiles…'
+                  : 'Map current'
+              : updating
+                ? 'Updating drawing…'
+                : 'Drawing current'}
           </span>
         </div>
       </SidebarSection>
@@ -795,6 +807,10 @@ export default function DevIllustratedMap() {
         <LiveHatchMap
           className="h-full"
           onShowDrawing={() => chooseView('map')}
+          onHatchStatus={(status) => {
+            setHatchDrawing(status.drawing > 0)
+            setHatchError(status.error)
+          }}
           coverage={coverage}
           hatchStyle={hatchStyle}
           hatch={deferredHatch}

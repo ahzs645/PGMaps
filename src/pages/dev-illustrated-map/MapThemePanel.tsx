@@ -84,8 +84,8 @@ export default function MapThemePanel({ current, onApply }: MapThemePanelProps) 
     }
   }
 
-  const apply = (files: MapThemeFiles) => {
-    onApply(mapThemeOptions(files))
+  const apply = async (files: MapThemeFiles) => {
+    onApply(await mapThemeOptions(files))
     setActive(files)
     setName(files.theme.name)
   }
@@ -94,10 +94,10 @@ export default function MapThemePanel({ current, onApply }: MapThemePanelProps) 
     run(async () => {
       setSelected(value)
       if (!value) return
-      if (value.startsWith('preset:')) apply(await presetFiles(value.slice(7)))
+      if (value.startsWith('preset:')) await apply(await presetFiles(value.slice(7)))
       else {
         const stored = saved.find((theme) => `saved:${theme.id}` === value)
-        if (stored) apply(await readMapTheme(stored.zip))
+        if (stored) await apply(await readMapTheme(stored.zip))
       }
     })
 
@@ -109,7 +109,7 @@ export default function MapThemePanel({ current, onApply }: MapThemePanelProps) 
       await saveMapTheme({ id, name: files.theme.name, savedAt: new Date().toISOString(), zip })
       setSaved(await listMapThemes())
       setSelected(`saved:${id}`)
-      apply(files)
+      await apply(files)
       setStatus({ kind: 'info', text: `Imported ${files.theme.name} with ${files.theme.fonts.length} font(s).` })
     })
 

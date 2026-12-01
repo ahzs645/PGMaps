@@ -11,7 +11,7 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { organicHatchRecipe, type OrganicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
 import { geojsonBasemapStyle } from '@pgmaps/geo-toolkit/map'
 import { Map, MapControls, useMap } from '@/components/ui/map'
-import { MapFillLayer, MapHatchLayer } from '@/components/ui/map-layers'
+import { MapFillLayer, MapHatchLayer, type MapHatchStatus } from '@/components/ui/map-layers'
 import type { HatchOptions, PatchHatchStyleOptions } from '@/lib/illustratedMap'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
 import { MapLineLayer } from '@/components/ui/map-layers'
@@ -35,6 +35,8 @@ export interface LiveHatchMapProps {
    * keeps its settings and the drawing, which needs no GPU, stays one click away.
    */
   onShowDrawing?: () => void
+  /** The hatch's own tile work (`MapHatchLayer`'s `onStatus`), for the workshop's status line. */
+  onHatchStatus?: (status: MapHatchStatus) => void
   coverage: NonNullable<GeographicMapOptions['coverage']>
   hatchStyle: NonNullable<GeographicMapOptions['hatchStyle']>
   hatch: HatchOptions
@@ -192,7 +194,14 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           interactive={false}
           layerOrder={1}
         />
-        <MapHatchLayer id={LIVE_HATCH_LAYER_ID} recipe={recipe} areas={areas} layerOrder={2} visible={shown.hatching} />
+        <MapHatchLayer
+          id={LIVE_HATCH_LAYER_ID}
+          recipe={recipe}
+          areas={areas}
+          layerOrder={2}
+          visible={shown.hatching}
+          onStatus={props.onHatchStatus}
+        />
         {(props.channelGap ?? 0) > 0 && (
           // Every shore drawn in the sea's colour over the land and hatch: the drawing's channel gap.
           <MapFillLayer

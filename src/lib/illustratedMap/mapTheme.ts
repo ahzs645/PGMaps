@@ -14,7 +14,7 @@ import { organicHatchRecipe, parseOrganicHatchRecipe, type OrganicHatchRecipe } 
 import type { GeographicMapOptions } from './geographic'
 import type { HatchOptions, PatchHatchStyleOptions } from './hatching'
 import type { LetteringFont } from './lettering'
-import { fontFormat, letteringFontFromBytes } from './letteringFont'
+import { fontFormat } from './fontFormat'
 
 export const MAP_THEME_TYPE = 'pgmaps-map-theme'
 export const MAP_THEME_VERSION = 1
@@ -101,8 +101,11 @@ const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((n) => n.toSt
 export const sha256 = async (bytes: Uint8Array) =>
   hex(await crypto.subtle.digest('SHA-256', bytes.slice().buffer as ArrayBuffer))
 
-/** A font file's problem as a theme font, or null: its kind and size, and whether it reads. */
-export function themeFontProblem(bytes: Uint8Array, file: string): string | null {
+/**
+ * A font file's problem as a theme font, or null: its kind and size, and whether it reads. The font
+ * reader (opentype.js) is loaded here, when a theme's fonts are read, never with the page.
+ */
+export async function themeFontProblem(bytes: Uint8Array, file: string): Promise<string | null> {
   if (bytes.byteLength > MAP_THEME_LIMITS.fontBytes) return `${file} is larger than 12 MB.`
   const format = fontFormat(bytes)
   if (!format) return `${file} is not a TrueType, OpenType or WOFF font.`
@@ -111,6 +114,7 @@ export function themeFontProblem(bytes: Uint8Array, file: string): string | null
   const expected = { truetype: 'ttf', opentype: 'otf', woff: 'woff' }[format]
   if (extension !== expected) return `${file} is a ${format} font; name it .${expected}.`
   try {
+    const { letteringFontFromBytes } = await import('./letteringFont')
     letteringFontFromBytes(bytes)
   } catch (error) {
     return `${file} could not be read as a font: ${(error as Error).message}`
@@ -146,7 +150,7 @@ export async function writeMapTheme(
   const fonts: MapThemeFont[] = []
   const members: Record<string, Uint8Array> = {}
   for (const { bytes, ...font } of theme.fonts) {
-    const problem = themeFontProblem(bytes, font.file)
+    const problem = await themeFontProblem(bytes, font.file)
     if (problem) throw new Error(problem)
     fonts.push({ ...font, sha256: await sha256(bytes) })
     members[font.file] = bytes
@@ -199,7 +203,7 @@ export async function readMapTheme(bytes: Uint8Array): Promise<MapThemeFiles> {
     const data = members[font.file]
     if (!data) throw new Error(`The theme lists ${font.file}, but the ZIP does not have it.`)
     if ((await sha256(data)) !== font.sha256) throw new Error(`${font.file} is not the file the theme was saved with.`)
-    const problem = themeFontProblem(data, font.file)
+    const problem = await themeFontProblem(data, font.file)
     if (problem) throw new Error(problem)
     fonts.set(font.id, data)
   }
@@ -243,13 +247,21 @@ export function hatchSettingsFromRecipe(recipe: OrganicHatchRecipe): {
  * What a theme sets on the geographic map, with its fonts read: the map settings, the hatch, and
  * the lettering fonts (outlined) and body font (embedded).
  */
-export function mapThemeOptions(
+export async function mapThemeOptions(
   { theme, fonts }: MapThemeFiles,
-  read: (id: string) => LetteringFont = (id) => {
-    const font = theme.fonts.find((candidate) => candidate.id === id)!
-    return letteringFontFromBytes(fonts.get(id)!, { name: font.family, capitalAlternates: font.capitalAlternates })
-  },
-): GeographicMapOptions {
+  given?: (id: string) => LetteringFont,
+): Promise<GeographicMapOptions> {
+  // The font reader loads here, when a theme is applied.
+  const reader = given ? null : await import('./letteringFont')
+  const read =
+    given ??
+    ((id: string) => {
+      const font = theme.fonts.find((candidate) => candidate.id === id)!
+      return reader!.letteringFontFromBytes(fonts.get(id)!, {
+        name: font.family,
+        capitalAlternates: font.capitalAlternates,
+      })
+    })
   const { places, regions, body } = theme.lettering
   const bodyFont = body ? theme.fonts.find((font) => font.id === body) : undefined
   const bodyBytes = body ? fonts.get(body) : undefined
