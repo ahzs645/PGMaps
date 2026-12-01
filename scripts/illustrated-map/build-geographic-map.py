@@ -305,7 +305,10 @@ def main():
                        "northArrowReferenceCoordinate": compass_coordinate,
                        "northArrowRotationDegrees": north_rotation},
         "land": path_geometry(land), "bcLand": path_geometry(bc_land),
-        "coastalCoverage": path_geometry(coastal), "coastalLand": path_geometry(coastal_land),
+        # coastalLand: its bounds and counts only. Nothing draws its path (the drawing reads its
+        # bounds), and its 1 MB string was bundled into both the page and the drawing worker.
+        "coastalCoverage": path_geometry(coastal),
+        "coastalLand": {k: v for k, v in path_geometry(coastal_land).items() if k != "d"},
         "roads": route_drawings, "places": anchors, "motifs": motifs, "trees": tree_anchors,
         "shields": shields, "checkpoints": checkpoints,
         "provenance": {"land": land_provenance, "roads": road_provenance,

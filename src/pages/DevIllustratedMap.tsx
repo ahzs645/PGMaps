@@ -33,6 +33,7 @@ import {
   DEFAULT_CHANNEL_GAP,
   DEFAULT_GEOGRAPHIC_OPTIONS,
   PAGE8_EDITION,
+  withEdition,
   VANCOUVER_ISLAND_HIGHWAY_1,
   GEOGRAPHIC_MAP_INFO,
   type GeographicMapOptions,
@@ -226,13 +227,12 @@ export default function DevIllustratedMap() {
   // The drawing is built only for the tabs that show it, in a worker (`useDrawing`): with the
   // patch style it takes about two seconds, which used to freeze the page on every change. A
   // download from another tab asks the worker for it then.
+  // Hatching shows the drawing too, small, beside page 8 ("Compare at map scale").
   const drawsMap = view === 'map' || view === 'hatching' || view === 'compare'
-  const mapJob = useMemo<DrawingJob>(() => {
-    if (geometry === 'schematic') {
-      const options = { hatch, composition, layers }
-      return { request: { kind: 'schematic', options }, build: () => buildIllustratedMapSvg(options) }
-    }
-    const options: GeographicMapOptions = {
+  // The workshop's geographic settings as options: what the drawing is built from, and what the
+  // Page 8 edition and a theme are applied over, so the three cannot drift apart.
+  const geographicOptions = useMemo<GeographicMapOptions>(
+    () => ({
       hatch,
       composition,
       layers,
@@ -248,26 +248,33 @@ export default function DevIllustratedMap() {
       compassLettering,
       lettering,
       vectorMasks,
+    }),
+    [
+      hatch,
+      composition,
+      layers,
+      coverage,
+      hatchStyle,
+      patchHatch,
+      channelGap,
+      labelSet,
+      lakes,
+      minIslandKm2,
+      minLakeKm2,
+      hiddenRoads,
+      compassLettering,
+      lettering,
+      vectorMasks,
+    ],
+  )
+  const mapJob = useMemo<DrawingJob>(() => {
+    if (geometry === 'schematic') {
+      const options = { hatch, composition, layers }
+      return { request: { kind: 'schematic', options }, build: () => buildIllustratedMapSvg(options) }
     }
+    const options = geographicOptions
     return { request: geographicRequest(options), build: () => buildGeographicMapSvg(options) }
-  }, [
-    hatch,
-    composition,
-    layers,
-    geometry,
-    coverage,
-    hatchStyle,
-    patchHatch,
-    channelGap,
-    labelSet,
-    lakes,
-    minIslandKm2,
-    minLakeKm2,
-    hiddenRoads,
-    compassLettering,
-    lettering,
-    vectorMasks,
-  ])
+  }, [hatch, composition, layers, geometry, geographicOptions])
   const mapDrawing = useDrawing(drawsMap ? mapJob : null)
   const overlayJob = useMemo<DrawingJob | null>(() => {
     if (geometry !== 'schematic' || view !== 'compare' || comparisonMode !== 'overlay') return null
@@ -290,9 +297,13 @@ export default function DevIllustratedMap() {
   )
   const showLandMask = isGeographic && view === 'hatching' && hatchingPreview === 'land-mask'
   const landMaskSvg = useMemo(() => (showLandMask ? buildGeographicLandMaskSvg() : ''), [showLandMask])
-  const sheetSvg = useMemo(() => buildElementSheetSvg(), [])
+  // The element sheet is built only while Elements is open (it is its preview and its download).
+  const showsElements = view === 'elements'
   const element = ELEMENT_CATALOG.find((entry) => entry.id === elementId)
-  const elementSvg = useMemo(() => (elementId === 'all' ? sheetSvg : buildElementSvg(elementId)), [elementId, sheetSvg])
+  const elementSvg = useMemo(
+    () => (!showsElements ? '' : elementId === 'all' ? buildElementSheetSvg() : buildElementSvg(elementId)),
+    [showsElements, elementId],
+  )
   const currentSvg =
     view === 'elements' ? elementSvg : view === 'hatching' ? (showLandMask ? landMaskSvg : swatchSvg) : null
   const filename =
@@ -554,16 +565,8 @@ export default function DevIllustratedMap() {
               type="button"
               size="xs"
               variant="outline"
-              onClick={() => {
-                setCoverage(PAGE8_EDITION.coverage)
-                setHatchStyle(PAGE8_EDITION.hatchStyle)
-                setChannelGap(PAGE8_EDITION.channelGap)
-                setPage8Labels(true)
-                setIslandHighway(false)
-                setSmallCapsCompass(true)
-                setMinIslandKm2(PAGE8_EDITION.minIslandKm2)
-                setMinLakeKm2(PAGE8_EDITION.minLakeKm2)
-              }}
+              // The whole preset, through the path a theme takes (vector clips for print included).
+              onClick={() => applyTheme(withEdition(geographicOptions, PAGE8_EDITION))}
             >
               Page 8 edition
             </Button>
@@ -791,6 +794,7 @@ export default function DevIllustratedMap() {
       <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading the map…</p>}>
         <LiveHatchMap
           className="h-full"
+          onShowDrawing={() => chooseView('map')}
           coverage={coverage}
           hatchStyle={hatchStyle}
           hatch={deferredHatch}

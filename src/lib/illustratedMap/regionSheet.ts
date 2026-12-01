@@ -117,7 +117,17 @@ export function regionSheetOps(
   ops.push(
     ...organicHatchOps(
       { x: 0, y: 0, w: width, h: height },
-      { seed, spacing, bandHeight, strokeWidth, curvature, color, ...(opacity < 1 ? { opacity } : {}) },
+      {
+        seed,
+        spacing,
+        bandHeight,
+        strokeWidth,
+        curvature,
+        color,
+        ...(opacity < 1 ? { opacity } : {}),
+        // A patch recipe (page 8's) keeps its style: without it the sheet fell back to continuous bands.
+        ...(recipe.style === 'patch' ? { style: 'patch' as const, patch: recipe.patch } : {}),
+      },
       recipe.scale,
     ),
   )

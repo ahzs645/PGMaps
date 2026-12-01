@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { organicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
+import { ORGANIC_HATCH_PRESETS, organicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
+import { organicHatchOps } from '@/lib/mapSheet/symbols'
 import { standaloneSheetSvg } from '@/lib/mapSheet/renderSvg'
 import geography from './geography.generated.json'
 import { pathPointLists, polygonPathRings, regionSheetOps, type RegionGeography } from './regionSheet'
@@ -20,6 +21,24 @@ const island: RegionGeography = {
 }
 
 describe('region sheet', () => {
+  it('draws a patch recipe as patches, as the drawing does, not as continuous bands', () => {
+    const recipe = ORGANIC_HATCH_PRESETS['page-8-reference'].recipe
+    expect(recipe.style).toBe('patch')
+    const hatch = (r: typeof recipe) => regionSheetOps(island, { recipe: r }).ops.filter((op) => op.op === 'curves')
+    const patch = hatch(recipe)
+    // The same settings as continuous bands: what the sheet drew before it passed the style on.
+    const bands = hatch(organicHatchRecipe({ ...recipe, style: undefined, patch: undefined }))
+    expect(patch.length).toBeGreaterThan(0)
+    expect(JSON.stringify(patch)).not.toBe(JSON.stringify(bands))
+    // The same strokes as the shared renderer draws for the patch fill.
+    const direct = organicHatchOps(
+      { x: 0, y: 0, w: 300, h: 200 },
+      { ...recipe, style: 'patch', patch: recipe.patch },
+      recipe.scale,
+    )
+    expect(JSON.stringify(patch)).toBe(JSON.stringify(direct))
+  })
+
   it('reads polygon and line paths', () => {
     expect(polygonPathRings(island.land.d)).toHaveLength(3)
     expect(pathPointLists('M1,2 L3,4 M5 6 L7 8')).toEqual([

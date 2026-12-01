@@ -5,6 +5,7 @@
  * taken as WGS84, within 2 m in BC. No DOM or network access.
  */
 import proj4 from 'proj4'
+import { RecentCache } from '@/lib/recentCache'
 import type { HatchTileAreas, LngLatRings } from '@pgmaps/geo-toolkit/patterns'
 import data from './geography.generated.json'
 import {
@@ -132,7 +133,12 @@ function geography() {
   return cache
 }
 
-const filtered = new Map<string, LngLatRings>()
+/**
+ * Filtered land is megabytes for each island and lake size a slider passes through: keep the few
+ * used last (the current choice among them), not every one.
+ */
+const LAND_CACHE_ENTRIES = 6
+const filtered = new RecentCache<string, LngLatRings>(LAND_CACHE_ENTRIES)
 /** Land rings as `landPath` filters them: without lakes, or without islands or lakes under a size. */
 function landRings(kind: 'land' | 'bcLand', filter: LandFilter): LngLatRings {
   const { lakes = true, minIslandKm2 = 0, minLakeKm2 = 0 } = filter
@@ -275,7 +281,7 @@ export function nestRings(all: LngLatRings): number[][][][] {
   return [...polygons.values()]
 }
 
-const landCache = new Map<string, GeoJSON.FeatureCollection>()
+const landCache = new RecentCache<string, GeoJSON.FeatureCollection>(LAND_CACHE_ENTRIES)
 /**
  * Land in the frame (all of it, or BC's) as GeoJSON polygons, for a basemap: with their lakes as
  * holes, or with `lakes` false every lake filled as land.
@@ -297,7 +303,7 @@ export function liveLandGeoJson(kind: 'land' | 'bcLand', filter: boolean | LandF
   return collection
 }
 
-const areaCache = new Map<string, HatchTileAreas>()
+const areaCache = new RecentCache<string, HatchTileAreas>(LAND_CACHE_ENTRIES)
 /**
  * Where the live hatch paints for a coverage choice: BC dry land (lakes as holes, unless `lakes`
  * is false), intersected
@@ -341,7 +347,7 @@ export function liveFrameBounds(): [[number, number], [number, number]] {
   ]
 }
 
-const roadCache = new Map<string, GeoJSON.FeatureCollection>()
+const roadCache = new RecentCache<string, GeoJSON.FeatureCollection>(LAND_CACHE_ENTRIES)
 /**
  * The drawing's highways as lines on the ground (`drawnRoads`: hidden stretches left out), each
  * with its `role` (`primary`, `supporting`), `route` and `jurisdiction`. The same object for the

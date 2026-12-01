@@ -10,6 +10,7 @@ import {
   landPath,
   journeyInsetAccent,
   PAGE8_EDITION,
+  withEdition,
   PAGE8_JOURNEY_REGION,
   PLACE_LABELS,
   VANCOUVER_ISLAND_HIGHWAY_1,
@@ -155,6 +156,18 @@ describe('channel gap', () => {
   })
 })
 
+describe('applying an edition', () => {
+  it('takes every one of the edition’s options and keeps the rest', () => {
+    const current = { coverage: 'coastal', vectorMasks: false, lakes: false, minIslandKm2: 5, hiddenRoads: [] } as const
+    const applied = withEdition(current, PAGE8_EDITION)
+    for (const [key, value] of Object.entries(PAGE8_EDITION))
+      expect(applied[key as keyof typeof applied], key).toEqual(value)
+    // Options the edition does not name stay as they were.
+    expect(applied.lakes).toBe(false)
+    expect(applied.hiddenRoads).not.toBe(PAGE8_EDITION.hiddenRoads)
+  })
+})
+
 describe('page 8 edition', () => {
   const svg = buildGeographicMapSvg(PAGE8_EDITION)
   const document = parse(svg)
@@ -185,6 +198,7 @@ describe('page 8 edition', () => {
 
   it('prints as vectors: clips and a water stroke, no masks', () => {
     expect(svg).not.toContain('<mask')
+    expect(svg).not.toContain('<image')
     expect(byId(document, 'geo-channel-gap')).toBeTruthy()
     expect(svg).toContain('<clipPath id="geo-compass-clearance"')
     expect(svg).toContain('<g clip-path="url(#geo-compass-clearance)">')

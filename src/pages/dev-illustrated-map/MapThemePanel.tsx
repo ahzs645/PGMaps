@@ -37,15 +37,17 @@ const ROLE_LABELS = { places: 'Place names', regions: 'Region names', body: 'Foo
 
 async function presetFiles(id: string): Promise<MapThemeFiles> {
   const preset = MAP_THEME_PRESETS.find((candidate) => candidate.id === id)!
-  const fonts = new Map<string, Uint8Array>()
-  const entries = []
-  for (const { fontPath, ...font } of preset.fonts) {
-    const response = await fetch(withBase(`/${fontPath}`))
-    if (!response.ok) throw new Error(`Could not load ${font.family} (${response.status}).`)
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    fonts.set(font.id, bytes)
-    entries.push({ ...font, sha256: await sha256(bytes) })
-  }
+  // The fonts are independent files (1.6 MB for page 8): fetched side by side, kept in the theme's order.
+  const loaded = await Promise.all(
+    preset.fonts.map(async ({ fontPath, ...font }) => {
+      const response = await fetch(withBase(`/${fontPath}`))
+      if (!response.ok) throw new Error(`Could not load ${font.family} (${response.status}).`)
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      return { font, bytes, sha256: await sha256(bytes) }
+    }),
+  )
+  const fonts = new Map(loaded.map(({ font, bytes }) => [font.id, bytes]))
+  const entries = loaded.map(({ font, sha256 }) => ({ ...font, sha256 }))
   return { theme: { ...preset.theme, fonts: entries }, fonts }
 }
 

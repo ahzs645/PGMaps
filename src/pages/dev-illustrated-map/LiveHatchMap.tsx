@@ -5,7 +5,9 @@
  * shields, places and names standing on the ground (`LiveIllustrations`). The land is the
  * drawing's own, put back on the ground. The workshop's *Map layers* switch each part.
  */
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { InlineAlert } from '@/components/ui/map-panels'
 import { organicHatchRecipe, type OrganicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
 import { geojsonBasemapStyle } from '@pgmaps/geo-toolkit/map'
 import { Map, MapControls, useMap } from '@/components/ui/map'
@@ -28,6 +30,11 @@ import LiveIllustrations from './LiveIllustrations'
 export const LIVE_HATCH_LAYER_ID = 'illustrated-live-hatch'
 
 export interface LiveHatchMapProps {
+  /**
+   * Opens the drawing, offered when the live map cannot start (no WebGL, a lost GPU): the workshop
+   * keeps its settings and the drawing, which needs no GPU, stays one click away.
+   */
+  onShowDrawing?: () => void
   coverage: NonNullable<GeographicMapOptions['coverage']>
   hatchStyle: NonNullable<GeographicMapOptions['hatchStyle']>
   hatch: HatchOptions
@@ -128,6 +135,30 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
     () => liveIllustrations({ composition: props.composition, labelSet: props.labelSet, lettering: props.lettering }),
     [props.composition, props.labelSet, props.lettering],
   )
+  // MapLibre can fail as it starts (no WebGL2, a lost GPU). Say so here, with the cause, rather than
+  // letting the route's error screen take the whole workshop and its settings with it.
+  const [createError, setCreateError] = useState<string | null>(null)
+  if (createError)
+    return (
+      <div
+        className={props.className ?? 'h-[min(72vh,760px)] min-h-[420px] overflow-hidden rounded-lg border'}
+        data-testid="live-hatch-map-unavailable"
+      >
+        <div className="mx-auto max-w-md p-6">
+          <InlineAlert tone="warning" title="The live map could not start in this browser">
+            <p>{createError}</p>
+            <p className="mt-2">
+              The live map needs WebGL. The drawing does not: it shows the same map with your settings.
+            </p>
+            {props.onShowDrawing && (
+              <Button size="sm" className="mt-3" onClick={props.onShowDrawing}>
+                Open the drawing
+              </Button>
+            )}
+          </InlineAlert>
+        </div>
+      </div>
+    )
   return (
     <div
       className={props.className ?? 'h-[min(72vh,760px)] min-h-[420px] overflow-hidden rounded-lg border'}
@@ -136,6 +167,9 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
       <Map
         styles={styles}
         viewport={{ center: [(west + east) / 2, (south + north) / 2], zoom: 4.6 }}
+        onCreateError={(error) =>
+          setCreateError(error instanceof Error && error.message ? error.message : 'The map failed to start.')
+        }
         controls={<MapControls showZoom />}
       >
         {filtered && (

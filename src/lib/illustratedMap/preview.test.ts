@@ -23,4 +23,19 @@ describe('illustrated SVG preview', () => {
     expect(buildPreviewSvg(svg)).toBe(svg)
     expect(buildPreviewSvg('<svg><path d="M0 0L1 1"/></svg>')).toBe('<svg><path d="M0 0L1 1"/></svg>')
   })
+
+  it('batches page 8’s patch field the same way, with newlines between strokes', () => {
+    const start =
+      '<g data-generator="patch-hatch-v1" data-seed="8" fill="none" stroke="currentColor" stroke-linecap="round">'
+    const svg = `<svg>${start}\n<path d="M1 2C3 4 5 6 7 8" stroke-width="1.31"/>\n<path d="M9 10C11 12 13 14 15 16" stroke-width="1.31"/>\n</g></svg>`
+    expect(buildPreviewSvg(svg)).toBe(
+      `<svg>${start}<path d="M1 2C3 4 5 6 7 8 M9 10C11 12 13 14 15 16" stroke-width="1.31"/></g></svg>`,
+    )
+  })
+
+  it('leaves a group with an inherited stroke opacity alone', () => {
+    const svg =
+      '<svg><g data-generator="patch-hatch-v1" stroke-opacity="0.5"><path d="M1 2L3 4" stroke-width="1"/><path d="M5 6L7 8" stroke-width="1"/></g></svg>'
+    expect(buildPreviewSvg(svg)).toBe(svg)
+  })
 })

@@ -1,5 +1,6 @@
 /** Geographic land/roads with the reconstructed page 8 illustration style. */
 import data from './geography.generated.json'
+import { RecentCache } from '@/lib/recentCache'
 import {
   buildHatchPaths,
   buildPatchHatchPaths,
@@ -102,6 +103,16 @@ export const PAGE8_EDITION = {
   minLakeKm2: 2,
 } as const satisfies GeographicMapOptions
 
+/**
+ * Settings with an edition applied over them: every one of the edition's options, the rest kept.
+ * The workshop's edition button goes through this and the theme path, so a control can never
+ * apply part of a preset (the Page 8 button once left out `vectorMasks`, and its PDF printed the
+ * masked groups as images).
+ */
+export function withEdition(options: GeographicMapOptions, edition: GeographicMapOptions): GeographicMapOptions {
+  return { ...options, ...edition, hiddenRoads: [...(edition.hiddenRoads ?? options.hiddenRoads ?? [])] }
+}
+
 /** A rounded rectangle as one path, so it can be cut out of an even-odd clip. */
 const roundedRectPath = (x: number, y: number, w: number, h: number, r: number) =>
   `M${n(x + r)} ${n(y)}H${n(x + w - r)}A${n(r)} ${n(r)} 0 0 1 ${n(x + w)} ${n(y + r)}V${n(y + h - r)}A${n(r)} ${n(r)} 0 0 1 ${n(x + w - r)} ${n(y + h)}H${n(x + r)}A${n(r)} ${n(r)} 0 0 1 ${n(x)} ${n(y + h - r)}V${n(y + r)}A${n(r)} ${n(r)} 0 0 1 ${n(x + r)} ${n(y)}Z`
@@ -172,7 +183,12 @@ export interface LandFilter {
 /** Square kilometres to square drawing units at the map's one scale. */
 const km2ToUnits = (km2: number) => km2 * 1e6 * data.projection.scale ** 2
 
-const filteredPaths = new Map<string, string>()
+/**
+ * Filtered land is megabytes for each island and lake size a slider passes through: keep the few
+ * used last (the current choice among them), not every one.
+ */
+const LAND_CACHE_ENTRIES = 6
+const filteredPaths = new RecentCache<string, string>(LAND_CACHE_ENTRIES)
 /**
  * A land path as drawn: as built (lakes as holes), or filtered. The build writes outer rings and
  * holes with opposite windings (`polygons` and `holes` in the data count them), so a lake is a

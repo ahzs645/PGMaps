@@ -197,6 +197,7 @@ The workshop is laid out as a map page (`MapSectionLayout`): its controls are th
 - Each 512 px tile is a window of the open field, drawn in a worker. It is inked only on BC land (lakes as holes) within the chosen coverage, on the same 4 × 4 sample grid as the strokes.
 - Tiles of one recipe meet without a seam, so a pan shows more of the same field. Nothing repeats, unlike the 512 px `fill-pattern` tile a map sheet uses.
 - The field is anchored to the ground at the land's north-west corner, and measured in CSS pixels at each tile's zoom. Its strokes keep their size on screen up to the last field zoom: 13 for the patch style and 10 for the continuous field, whose cost grows with distance from the anchor. Past that, MapLibre enlarges the last level's tiles and the strokes grow with the ground.
+- Where MapLibre cannot start (no WebGL2, a lost GPU), the pane says so with the cause and offers the **Drawing**, which needs no GPU, keeping every setting (`onCreateError`). The route's error screen used to take the whole workshop.
 - The land is the drawing's own, put back on the ground (`liveGeography.ts`). It undoes the artboard fit, inverts BC Albers with proj4, and nests the even-odd rings into polygons by their winding. All eight land/water checkpoints come back within 0.002° of their source coordinates. Each lake hole is tested only against the islands whose box holds it, smallest first, through a 64 × 64 grid of their boxes, and the mainland's ring through a banded edge index. Testing every hole against every vertex of the mainland took 1.6 s on opening the tab; it now takes under 0.1 s and nests every ring the same way, which `liveGeography.test.ts` pins against the old method.
 
 Measured with `scripts/map-loading/measure.mjs` and `setups/illustrated-live-hatch.mjs` (docs/map-layer-loading.md, **What was measured**):
@@ -229,7 +230,11 @@ Measured in headless Chromium on the dev server, the same journey on main and on
 | _Place names and title_ off                 | 1.9 s                      | 0.26 s                       | 2.1 s              | 0.21 s               |
 | Open the Live map tab                       | 2.4 s                      | 0.97 s                       | 2.9 s              | 2.0 s                |
 
-What is left on the page's thread is the browser drawing the 6 MB preview SVG (an `<img>` of SVG is drawn there) and, on the live map, MapLibre's own work, which software rendering in a container inflates. The worker reads its own copy of the geography (`geography.generated.json`, about 1.3 MB compressed), so the Map tab downloads it twice on a first visit.
+What is left on the page's thread is the browser drawing the preview SVG (an `<img>` of SVG is drawn there) and, on the live map, MapLibre's own work, which software rendering in a container inflates. The worker reads its own copy of the geography (`geography.generated.json`, 1.39 MB gzip since December 2026), so the Map tab downloads it twice on a first visit.
+
+The preview batches the hatch's strokes into one path a stroke width (`buildPreviewSvg`, `preview.ts`), for the continuous field and page 8's patch field alike; every stroke keeps its own coordinates, and downloads keep one path a stroke so an editor can select each. A group with an inherited `stroke-opacity` is left alone, since strokes that become one path stop darkening each other where they cross. Page 8's drawing goes from 28,048 paths to 3 hatch paths, and Chromium decodes and paints it in 438 ms instead of 636 ms at 1× and 593 ms instead of 756 ms at 2× (headless, software rendering, median of four, December 2026). The pictures differ only in antialiasing where strokes overlap: 8.4% of pixels at 1×, by 0.18 of 255 on average and 57 at most, at a single edge pixel that cannot be told apart at six times magnification.
+
+`coastalLand` keeps its bounds and counts but no longer its path: nothing drew it, and its 1 MB string was bundled into both the page and the worker (`build-geographic-map.py` leaves it out; the file went from 4.88 MB to 3.85 MB, 1.77 MB to 1.39 MB gzip). Land filtered for an island or lake size is kept for the six sizes used last (`RecentCache`, `src/lib/recentCache.ts`), not for every value a slider passes through.
 
 ## A real region outside BC: Te Waipounamu / South Island
 
@@ -288,7 +293,7 @@ In the South Island PDF the place mark is one form XObject, placed 19 times.
 - **Channels open.** `channelGap` 1.2, as in the workshop.
 - **Vector print.** `vectorMasks` draws the channel gap as a water-coloured stroke over land and hatch, and the compass and illustration clearances as even-odd clip paths. On screen it is the same as the masks, but Chromium's PDF turns SVG masks into 300 ppi images. With it the printed PDF has no images: `node scripts/illustrated-map/svg-to-pdf.mjs geographic-page8.svg geographic-page8.pdf`.
 
-The workshop's **Page 8 edition** button sets all of these, and _Page 8 labels only_ switches the label set by itself.
+The workshop's **Page 8 edition** button applies `PAGE8_EDITION` whole, through `withEdition` and the path a theme takes, so a control can never apply part of it; _Page 8 labels only_ switches the label set by itself. Until December 2026 the button set the options one by one and left out `vectorMasks`, so the map it drew printed its masked groups as images (reported by the vector review of 1 December 2026; `geographic.test.ts` now holds every edition option and the edition's SVG free of masks and images).
 
 ## Lakes and waves
 
