@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "slug": "bc-rule-of-road",
+  "title": "Two rules. One province.",
+  "kind": "map-story",
+  "theme": "slate",
+  "owner": "PGMaps · PofBC artwork",
+  "created": "2026-12-01",
+  "updated": "Story authored 2026-12-01",
+  "region": "British Columbia · Prince George",
+  "status": "Historical interpretation · provisional boundary",
+  "summary": "British Columbia’s switch from left to right, 1920–1922. Two posters, a dividing line, and Prince George’s place in the change.",
+  "sourceNote": "1911, 1920 and 1921 Highway Acts; contemporary Public Works notice and newspaper reporting; supplied provisional traffic-district GIS, version 0.1; PofBC vector reconstructions. Modern basemap is for orientation.",
+  "details": [
+    "Follow the July 1920 split and January 1, 1922, 6 a.m. changeover through a scrolling map story.",
+    "Explore the two posters, Prince George’s District 2 setting, and six portions of the statutory dividing line.",
+    "The final changeover time follows the 1921 amendment. The drawn boundary remains a provisional reconstruction."
+  ],
+  "image": {
+    "src": "/data/story-documents/bc-rule-of-road/media/cover.svg",
+    "alt": "A map of British Columbia introduces the two traffic districts and the province’s 1920–1922 change of driving rule."
+  },
+  "links": [
+    {
+      "label": "1920 notice · PofBC",
+      "href": "https://projects.ahmadjalil.com/PofBC/?view=posters&poster=rule-of-road-1920"
+    },
+    {
+      "label": "1921 notice · PofBC",
+      "href": "https://projects.ahmadjalil.com/PofBC/?view=posters&poster=rule-of-road-1921"
+    },
+    {
+      "label": "1920 district definition",
+      "href": "https://www.bclaws.gov.bc.ca/civix/document/id/hstats/hstats/2090836532#page=2"
+    },
+    {
+      "label": "1921 changeover amendment",
+      "href": "https://www.bclaws.gov.bc.ca/civix/document/id/hstats/hstats/981092018#page=2"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Traffic districts",
+      "value": "2"
+    },
+    {
+      "label": "Historical notices",
+      "value": "2"
+    },
+    {
+      "label": "Boundary segments",
+      "value": "6"
+    }
+  ],
+  "layers": [
+    {
+      "id": "districts",
+      "label": "Provisional traffic districts, 1920–1921",
+      "type": "boundary",
+      "checked": true
+    },
+    {
+      "id": "places",
+      "label": "Present-day reference locations",
+      "type": "point",
+      "checked": true
+    }
+  ],
+  "legend": [
+    {
+      "label": "District 1 · keep left",
+      "color": "#aa4a3a"
+    },
+    {
+      "label": "District 2 · keep right",
+      "color": "#236b76"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Which side?",
+      "title": "Which side?",
+      "text": "British Columbia’s change from left-hand to right-hand traffic, explained with the notices, legislation and provisional geographic reconstruction.",
+      "focus": "British Columbia, 1920–1922",
+      "visibleLayerIds": []
+    },
+    {
+      "label": "Two notices",
+      "title": "Two notices",
+      "text": "British Columbia’s change from left-hand to right-hand traffic, explained with the notices, legislation and provisional geographic reconstruction.",
+      "focus": "British Columbia, 1920–1922",
+      "visibleLayerIds": []
+    },
+    {
+      "label": "The change",
+      "title": "The change",
+      "text": "British Columbia’s change from left-hand to right-hand traffic, explained with the notices, legislation and provisional geographic reconstruction.",
+      "focus": "British Columbia, 1920–1922",
+      "visibleLayerIds": []
+    },
+    {
+      "label": "The dividing line",
+      "title": "The dividing line",
+      "text": "British Columbia’s change from left-hand to right-hand traffic, explained with the notices, legislation and provisional geographic reconstruction.",
+      "focus": "British Columbia, 1920–1922",
+      "visibleLayerIds": []
+    },
+    {
+      "label": "Why wait?",
+      "title": "Why wait?",
+      "text": "British Columbia’s change from left-hand to right-hand traffic, explained with the notices, legislation and provisional geographic reconstruction.",
+      "focus": "British Columbia, 1920–1922",
+      "visibleLayerIds": []
+    },
+    {
+      "label": "One rule at six",
+      "title": "One rule at six",
+      "text": "British Columbia’s change from left-hand to right-hand traffic, explained with the notices, legislation and provisional geographic reconstruction.",
+      "focus": "British Columbia, 1920–1922",
+      "visibleLayerIds": []
+    },
+    {
+      "label": "Sources & map",
+      "title": "Sources & map",
+      "text": "British Columbia’s change from left-hand to right-hand traffic, explained with the notices, legislation and provisional geographic reconstruction.",
+      "focus": "British Columbia, 1920–1922",
+      "visibleLayerIds": []
+    }
+  ],
+  "files": [
+    {
+      "label": "Story document",
+      "detail": "Native editorial JSON with maps, chapters and citations; linked in Sources & map"
+    },
+    {
+      "label": "District polygons",
+      "detail": "Provisional WGS84 GeoJSON; linked in Sources & map"
+    },
+    {
+      "label": "Boundary segments",
+      "detail": "Six provisional segments with provenance; linked in Sources & map"
+    },
+    {
+      "label": "Reconstruction notes",
+      "detail": "Methods, date amendment and limitations; linked in Sources & map"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "accent": "#236b76",
+    "document": {
+      "schema": "pgmaps-editorial-v1",
+      "data": "/data/story-documents/bc-rule-of-road/story.json"
+    },
+    "map": {
+      "center": [
+        -126.54,
+        53.3
+      ],
+      "zoom": 4,
+      "minZoom": 0,
+      "maxZoom": 14,
+      "basemap": "auto"
+    },
+    "options": {
+      "sectionUrl": true
+    },
+    "layers": [],
+    "places": []
+  }
+}

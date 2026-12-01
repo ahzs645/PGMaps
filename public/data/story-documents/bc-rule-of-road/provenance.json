@@ -1,0 +1,145 @@
+{
+  "version": "0.2-story-dates",
+  "geometry_version": "supplied-v0.1-unchanged",
+  "status": "Provisional historical reconstruction",
+  "supplied_inputs": {
+    "traffic_districts_1920.geojson": {
+      "sha256": "a9cdc8c1d8ddb0ab94dd20b632764891965b6a5be8927d7445b0c28629e6d382",
+      "geometry_sha256": "3c6d8c7e9a9bf142f0fa8188d280b98452dab8cf812be8d8adddd5a16e4f5585",
+      "features": 2
+    },
+    "traffic_boundary_segments_1920.geojson": {
+      "sha256": "8b487e49b4c7b3b674c630596c1de5d9d6390a5985b03c0817df527942b40679",
+      "geometry_sha256": "68b11b27f53e0e78d9f18223beef434fb64423d095610203c806ceb9d8dc283d",
+      "features": 6
+    },
+    "reference_places.geojson": {
+      "sha256": "c7304d851ecdf75d597c3d556e124001f010a6499007f48d1ceb7b0818c5bc82",
+      "geometry_sha256": "da786fa598862dba80987be04ffad9899e4d94744101c6848bb9ad72a6d27ffb",
+      "features": 10
+    }
+  },
+  "date_correction": {
+    "superseded_default": "1921-12-31",
+    "replacement_local_civil": "1922-01-01T06:00:00",
+    "authority": "SBC 1921 (Second Session), c.18, s.3",
+    "source_url": "https://www.bclaws.gov.bc.ca/civix/document/id/hstats/hstats/981092018#page=2",
+    "scope": "District 1 changeover and split-rule display interval",
+    "time_reference": "Local civil time stated in the statute; no UTC offset asserted."
+  },
+  "geometry": {
+    "crs": "EPSG:4326",
+    "coordinates_modified": false,
+    "districts_sha256": "3c6d8c7e9a9bf142f0fa8188d280b98452dab8cf812be8d8adddd5a16e4f5585",
+    "segments_sha256": "68b11b27f53e0e78d9f18223beef434fb64423d095610203c806ceb9d8dc283d",
+    "scope": "Generalized land-only display; no marine jurisdiction",
+    "all_segments_provisional": true,
+    "sources": [
+      "https://www.bclaws.gov.bc.ca/civix/document/id/hstats/hstats/2090836532#page=2",
+      "User-supplied bc-traffic-districts-1920 v0.1; see data-notes.md"
+    ]
+  },
+  "posters": [
+    {
+      "file": "media/rule-of-road-1920.svg",
+      "source_url": "https://raw.githubusercontent.com/ahzs645/PofBC/58da0181cad5ff1df9ff03906368a5e0fcc24afb/src/posters/rule-of-road/rule-of-road-1920.svg",
+      "sha256": "bb13baebedd236ae53932aed31d365ec9e85887aa1036b16442956ef18664267",
+      "status": "PofBC vector reconstruction, not an original scan",
+      "modified": false
+    },
+    {
+      "file": "media/rule-of-road-1921.svg",
+      "source_url": "https://raw.githubusercontent.com/ahzs645/PofBC/58da0181cad5ff1df9ff03906368a5e0fcc24afb/src/posters/rule-of-road/rule-of-road-1921.svg",
+      "sha256": "0b61a1c5e94627e8ac76cff2e49ecda3a9c174fd3a766b6a28bf99a29d4bffce",
+      "status": "PofBC vector reconstruction, not an original scan",
+      "modified": false
+    }
+  ],
+  "derived_drawings": {
+    "projection": "Spherical Web Mercator for explanatory display",
+    "files": [
+      "media/cover.svg",
+      "media/boundary-map.svg",
+      "media/keep-left.svg",
+      "media/keep-right.svg",
+      "media/boundary-S01.svg",
+      "media/boundary-S02.svg",
+      "media/boundary-S03.svg",
+      "media/boundary-S04.svg",
+      "media/boundary-S05.svg",
+      "media/boundary-S06.svg"
+    ],
+    "renderer": "scripts/prepare-bc-rule-of-road-assets.py",
+    "road_diagrams": "Illustrative; no historical road markings asserted"
+  },
+  "files": {
+    "districts.geojson": {
+      "bytes": 160617,
+      "sha256": "cc1580def2654ff401cad63086ff497b1b1cae8cef8e1d9dbec4d914621f0f58"
+    },
+    "boundary-segments.geojson": {
+      "bytes": 6689,
+      "sha256": "b7aecc69a5dedd9e4d2fbd40c658168cd5ecebb409b07f5f2bf2f21f61ae82a5"
+    },
+    "places.geojson": {
+      "bytes": 2516,
+      "sha256": "4bf97f5906db28b494c8081b8322dbc519371253a432efdbfbaebe9a4438b592"
+    },
+    "boundary-anchors.geojson": {
+      "bytes": 1929,
+      "sha256": "2fd26e667e39d052214a18e7b77bfe4768a1fe2ca5877724a67b43144f8abef4"
+    },
+    "data-notes.md": {
+      "bytes": 4265,
+      "sha256": "131fef80d740a9ba5ed703b51d19285b8653c55bdbbe310f0d31ce6711cc902d"
+    },
+    "media/boundary-S01.svg": {
+      "bytes": 141421,
+      "sha256": "e04120b90db6152c7613c7bb20c06e38dbd8fe34330a4a65e8491c7d874e9976"
+    },
+    "media/boundary-S02.svg": {
+      "bytes": 140036,
+      "sha256": "97d8e9ce67ec9c0694f2e4ccf7eab90d745817b3a8d05357e70c96c6a2820081"
+    },
+    "media/boundary-S03.svg": {
+      "bytes": 140493,
+      "sha256": "1f072bb130a7705851558731b9c9e1deb95a4d9f5fa52dddf420b4dd0c144eea"
+    },
+    "media/boundary-S04.svg": {
+      "bytes": 137459,
+      "sha256": "6669c93aa3ac1dae28ed868837ec793030296d779b86ccebce8b0c1379f51ffc"
+    },
+    "media/boundary-S05.svg": {
+      "bytes": 139130,
+      "sha256": "3dc48f205533cfa94e7630e1e5c2d0d81bf78919b3a9776b828af2ae270f5290"
+    },
+    "media/boundary-S06.svg": {
+      "bytes": 127453,
+      "sha256": "50ad8d44e50731570ad450b7b95fbee1f3e97f985ea6fb086e69c107fecf4164"
+    },
+    "media/boundary-map.svg": {
+      "bytes": 136802,
+      "sha256": "fdb42fd95771a882400a7c3c1ac7445ea151e4a6d3f9782d1826c266aad1c552"
+    },
+    "media/cover.svg": {
+      "bytes": 64380,
+      "sha256": "a902784d4296afd53a2bd20cf5b758ef9f93ca48f2763142f36d8542bb70cf78"
+    },
+    "media/keep-left.svg": {
+      "bytes": 1268,
+      "sha256": "da177c8988f17338a5450d7bbe34ab2f4b9f15c7cdd64f65edb115f6482f537c"
+    },
+    "media/keep-right.svg": {
+      "bytes": 1272,
+      "sha256": "6b560822d06e0a18f2ae1b7712231ea67e0917c8373ce6e461baae8019201f32"
+    },
+    "media/rule-of-road-1920.svg": {
+      "bytes": 353775,
+      "sha256": "bb13baebedd236ae53932aed31d365ec9e85887aa1036b16442956ef18664267"
+    },
+    "media/rule-of-road-1921.svg": {
+      "bytes": 472950,
+      "sha256": "0b61a1c5e94627e8ac76cff2e49ecda3a9c174fd3a766b6a28bf99a29d4bffce"
+    }
+  }
+}
