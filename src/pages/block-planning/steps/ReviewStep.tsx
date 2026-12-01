@@ -129,6 +129,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
           ))}
         </div>
         <CaseReview
+          dateNote="Separate from the year on the map."
           library={library}
           instruments={[ORDER_INSTRUMENT]}
           review={landscape}
@@ -155,6 +156,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
         </SelectField>
         {block ? (
           <CaseReview
+            dateNote="Separate from the year on the map."
             key={block.id}
             library={library}
             instruments={blockInstruments}
@@ -305,6 +307,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
           </FormField>
           <GrazingEvidence plan={plan} edit={edit} block={block} schedule={grazing.record.schedule} library={library} />
           <CaseReview
+            dateNote="Separate from the year on the map."
             library={library}
             instruments={[RANGE_INSTRUMENT]}
             review={grazing.record.review}

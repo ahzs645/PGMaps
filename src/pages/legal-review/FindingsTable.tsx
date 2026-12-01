@@ -64,8 +64,6 @@ export function FindingsTable({
         <thead>
           <tr>
             <th>Case</th>
-            <th>Scope</th>
-            <th>Date</th>
             <th className="n">Raised</th>
             <th className="n">Open</th>
             <th className="n">Settled</th>
@@ -85,20 +83,27 @@ export function FindingsTable({
                 onClick={() => onSelect(s.id)}
                 data-case={s.id}
               >
-                <td>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <td style={{ minWidth: 190 }}>
+                  <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                     <span
                       aria-hidden="true"
                       className="lw-sw"
-                      style={{ backgroundColor: CASE_COLOURS[standing], borderRadius: 9999, width: 9, height: 9 }}
+                      style={{
+                        backgroundColor: CASE_COLOURS[standing],
+                        borderRadius: 9999,
+                        width: 9,
+                        height: 9,
+                        flex: 'none',
+                      }}
                     />
                     <b>{s.name}</b>
                     <span className="sr-only">{CASE_STANDING_WORDS[standing]}</span>
                   </span>
+                  <div className="note">
+                    {REVIEW_SCOPES[s.scope].label} · <span className="lw-mono">{s.date}</span>
+                  </div>
                   {s.error && <div className="note">{s.error}</div>}
                 </td>
-                <td>{REVIEW_SCOPES[s.scope].label}</td>
-                <td className="lw-mono">{s.date}</td>
                 <td className="n">{s.raised}</td>
                 <td className="n">{s.open}</td>
                 <td className="n">{s.settled}</td>

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { FlaskConical } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DisclosureRow } from '@/components/ui/disclosure'
 import { ToolSection } from '@/components/ui/tool-section'
 import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
 import {
@@ -123,7 +124,6 @@ export function CaseScenarioPanel({
         </Badge>
         <span className="text-muted-foreground">{SCENARIO_KINDS[scenario.kind].label}</span>
       </p>
-      <p>{scenario.summary}</p>
       {dates.length > 1 && (
         <div className="flex flex-wrap gap-1" role="group" aria-label="Review the case on">
           {dates.map((d) => (
@@ -154,20 +154,23 @@ export function CaseScenarioPanel({
           ))}
         </ul>
       )}
-      <p className="text-muted-foreground">
-        {scenario.provenance}
-        {scenario.link && (
-          <>
-            {' '}
-            <a className="underline" href={scenario.link.url} target="_blank" rel="noopener noreferrer">
-              {scenario.link.label}
-            </a>
-          </>
-        )}
-      </p>
-      <Link className="underline" to={workbenchLink(scenario.id)}>
-        Open it in the legal rules workbench
-      </Link>
+      <DisclosureRow title="About this scenario" summary={scenario.summary}>
+        <p>{scenario.summary}</p>
+        <p className="text-muted-foreground">
+          {scenario.provenance}
+          {scenario.link && (
+            <>
+              {' '}
+              <a className="underline" href={scenario.link.url} target="_blank" rel="noopener noreferrer">
+                {scenario.link.label}
+              </a>
+            </>
+          )}
+        </p>
+        <Link className="underline" to={workbenchLink(scenario.id)}>
+          Open it in the legal rules workbench
+        </Link>
+      </DisclosureRow>
     </div>
   )
 }

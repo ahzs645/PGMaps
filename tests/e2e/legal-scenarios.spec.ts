@@ -31,8 +31,16 @@ test('a scenario opened from the workbench becomes a case in the legal review to
   await page.getByRole('link', { name: 'Open Omineca block over 60 ha in the legal review tool' }).click()
   await expect(page).toHaveURL(/\/dev\/forestry\/legal-review/)
   await expect(page.getByTestId('case-scenario')).toContainText('Raised for review')
-  const fppr = page.getByTestId('legal-review-case').locator('[data-release="bc.fppr@1.3.0"]').first()
+  // The review opens on what is left to do: the raised rule first, with its instrument.
+  const review = page.getByTestId('legal-review-case')
+  const raised = review.locator('[data-worklist="raised"]')
+  await expect(raised.locator('[data-raised="limit-60"]')).toContainText('Cutblock size · 60 ha regions')
+  await expect(raised.locator('[data-raised="limit-60"]')).toContainText('BC Forest Planning and Practices Regulation')
+  // The complete record, under its kinds of law, is one press away and counts the same release.
+  await review.getByRole('button', { name: 'All rules, by law' }).click()
+  const fppr = review.locator('[data-release="bc.fppr@1.3.0"]').first()
   await expect(fppr).toContainText('1 need review')
+  await review.getByRole('button', { name: 'To do', exact: true }).click()
   // The review tool's own list adds another scenario beside it.
   await page.getByRole('tab', { name: /Cases/ }).click()
   await page.getByRole('button', { name: 'Add the scenario A culvert on a fish stream without fish passage' }).click()
@@ -78,4 +86,52 @@ test('packages show their releases and rules, and the coverage map opens a secti
     .getByRole('listitem', { name: /^s\. 64:/ })
     .click()
   await expect(page.getByRole('dialog')).toContainText('s. 64')
+})
+
+test('the review tool lists what is left to do, keeps an answered question in place, and shows what the date leaves unassessed', async ({
+  page,
+}) => {
+  await page.goto('/dev/forestry/legal-review?scenario=dry-creek')
+  const review = page.getByTestId('legal-review-case')
+  await expect(review).toHaveAttribute('data-review-view', 'todo')
+  // The four tiles: each is a switch named with its count.
+  const tiles = review.getByLabel('What the review comes to')
+  const count = async (label: RegExp) =>
+    Number((await tiles.getByRole('button', { name: label }).getAttribute('aria-label'))!.match(/: (\d+)\./)![1])
+  const questions = await count(/^Questions to answer/)
+  expect(await count(/^Raised for review/)).toBe(1)
+  expect(await count(/^Rules not assessed/)).toBeGreaterThan(0)
+
+  // One press answers a yes or no; the question stays where it was, and the count drops.
+  const mackenzie = review.getByRole('region', { name: 'Mackenzie landscape biodiversity order' })
+  await expect(mackenzie.getByTestId('question-decides')).toContainText('Decides 4 rules')
+  await mackenzie.getByRole('button', { name: 'No', exact: true }).click()
+  await expect(mackenzie.getByRole('button', { name: 'No', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(mackenzie).toContainText('Answered. It stays here until you leave this list.')
+  expect(await count(/^Questions to answer/)).toBe(questions - 1)
+  // Pressed again, the answer is taken back.
+  await mackenzie.getByRole('button', { name: 'No', exact: true }).click()
+  expect(await count(/^Questions to answer/)).toBe(questions)
+
+  // A tile shows its part alone.
+  await tiles.getByRole('button', { name: /^Rules not assessed/ }).click()
+  await expect(review.locator('[data-worklist]')).toHaveCount(1)
+  const gaps = review.locator('[data-worklist="not-assessed"]')
+  await expect(gaps.getByTestId('review-date-gaps')).toContainText('not the same as not applying')
+  await expect(gaps.locator('[data-gap^="bc.land-status@"]')).toContainText('No stored release holds 2014-09-17')
+  await review.getByRole('button', { name: 'Show everything' }).click()
+
+  // The Releases pane says the same of the same instruments, and moves a case to the release that holds its date.
+  const pane = page.getByTestId('legal-review-release-pane')
+  await expect(pane.getByTestId('case-releases-summary')).toContainText('not the same as not applying')
+  await expect(pane.locator('[data-instrument="bc.land-status"]')).toHaveAttribute('data-coverage', 'before')
+  const fppr = pane.locator('[data-instrument="bc.fppr"]')
+  await expect(fppr).toHaveAttribute('data-coverage', 'covered')
+  await fppr.getByRole('button', { name: /^All \d+ releases/ }).click()
+  await fppr.getByRole('button', { name: 'Use BC Forest Planning and Practices Regulation 1.3.0' }).click()
+  await expect(fppr).toHaveAttribute('data-coverage', 'other')
+  expect(await count(/^Raised for review/)).toBe(0)
+  await fppr.getByRole('button', { name: /^Read it on release 1\.3\.2014063001/ }).click()
+  await expect(fppr).toHaveAttribute('data-coverage', 'covered')
+  expect(await count(/^Raised for review/)).toBe(1)
 })

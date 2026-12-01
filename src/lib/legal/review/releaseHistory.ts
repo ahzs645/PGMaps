@@ -204,3 +204,74 @@ export function changeReviewDate(
   }
   return next
 }
+
+/** How an instrument's listed releases stand against a review's date. */
+export type DateCoverage =
+  /** The release in use holds the date. */
+  | { kind: 'covered'; pack: Pack }
+  /** Another listed release holds the date: the case can be moved to it. */
+  | { kind: 'other'; holds: Pack }
+  /** The date is before the first day any listed release covers. */
+  | { kind: 'before'; earliest: string }
+  /** The date is after the last day any listed release covers. */
+  | { kind: 'after'; latest: string }
+  /** The date falls between two releases' windows, in neither. */
+  | { kind: 'between'; after: string; before: string }
+  /** No release of the instrument is in use, or none is in the library. */
+  | { kind: 'unused' }
+
+/**
+ * Whether the release a case uses for `instrument` holds `date`, and when it does not, whether one
+ * the profile lists does, or how far the nearest stored text is. It says what the library holds,
+ * never what the law was: a date no release holds is not assessed.
+ */
+export function dateCoverage(
+  date: string,
+  instrument: string,
+  chosen: string | undefined,
+  entries: readonly string[],
+  library: readonly Pack[],
+): DateCoverage {
+  const byKey = (key: string) => library.find((p) => releaseKey(p) === key)
+  const inUse = chosen ? byKey(chosen) : undefined
+  if (!inUse) return { kind: 'unused' }
+  if (covers(inUse, date)) return { kind: 'covered', pack: inUse }
+  const line = releaseLines(entries).find((l) => l.instrument === instrument)
+  const listed = (line?.keys ?? []).map(byKey).filter((p): p is Pack => !!p)
+  const holds = listed.find((p) => covers(p, date))
+  if (holds) return { kind: 'other', holds }
+  // Judged across the listed releases and the one in use, which may be installed outside the profile.
+  const windows = [...new Set([...listed, inUse])].map((p) => releaseWindow(p))
+  const earlier = windows.filter((w) => w.through < date).map((w) => w.through)
+  const later = windows.filter((w) => w.from > date).map((w) => w.from)
+  const after = earlier.sort().at(-1)
+  const before = later.sort()[0]
+  if (after && before) return { kind: 'between', after, before }
+  return before ? { kind: 'before', earliest: before } : { kind: 'after', latest: after ?? date }
+}
+
+/** A date gap's coverage in a sentence: what the library holds for the instrument round the date. */
+export function dateCoverageText(coverage: DateCoverage, date: string): string {
+  switch (coverage.kind) {
+    case 'covered':
+      return `Release ${coverage.pack.version} holds ${date}.`
+    case 'other':
+      return `Release ${coverage.holds.version} holds ${date}; the case uses another.`
+    case 'before':
+      return `No stored release holds ${date}: the earliest starts ${coverage.earliest}.`
+    case 'after':
+      return `No stored release holds ${date}: the latest was checked to ${coverage.latest}.`
+    case 'between':
+      return `No stored release holds ${date}: one ends ${coverage.after} and the next starts ${coverage.before}.`
+    case 'unused':
+      return 'Not used in this case.'
+  }
+}
+
+/** Moves a case to `target` for its instrument, carrying the answers asked the same way. */
+export function moveToRelease(review: ReviewCase, target: Pack, library: readonly Pack[]): ReviewCase {
+  const chosen = review.selected.find((k) => instrumentOf(k) === target.id)
+  const current = library.find((p) => releaseKey(p) === chosen)
+  const next = chooseRelease(review, target.id, target)
+  return current && releaseKey(current) !== releaseKey(target) ? carryAnswers(next, current, target) : next
+}

@@ -11,6 +11,9 @@ import {
   carryAnswers,
   changeReviewDate,
   currentReleases,
+  dateCoverage,
+  dateCoverageText,
+  moveToRelease,
   overlappingWindows,
   PROFILE_RELEASES,
   releaseLines,
@@ -259,5 +262,65 @@ describe('changing the date of a case', () => {
       }
       expect(carryAnswers(withEarlier, from, changed).sets[releaseKey(changed)].claims).toEqual([earlierClaim])
     }
+  })
+})
+
+describe('what the library holds round a date', () => {
+  const block = profile.blockReleases
+  const chosenOn = (date: string, instrument: string) =>
+    releasesOn(date, block, library).find((k) => instrumentOf(k) === instrument)
+
+  it('says the release in use holds the date', () => {
+    const key = chosenOn('2016-11-16', 'bc.fppr')
+    expect(dateCoverage('2016-11-16', 'bc.fppr', key, block, library)).toEqual({ kind: 'covered', pack: byKey(key!) })
+  })
+
+  it('names the earliest stored text for a date before every release', () => {
+    const date = '2003-06-01'
+    const coverage = dateCoverage(date, 'bc.fppr', chosenOn(date, 'bc.fppr'), block, library)
+    const earliest = releaseLines(block)
+      .find((l) => l.instrument === 'bc.fppr')!
+      .keys.map((k) => releaseWindow(byKey(k)).from)
+      .sort()[0]
+    expect(coverage).toEqual({ kind: 'before', earliest })
+    expect(dateCoverageText(coverage, date)).toContain(`the earliest starts ${earliest}`)
+  })
+
+  it('offers the listed release that holds the date when the case uses another', () => {
+    const date = '2016-11-16'
+    const current = releaseLines(block).find((l) => l.instrument === 'bc.fppr')!.keys[0]
+    const coverage = dateCoverage(date, 'bc.fppr', current, block, library)
+    expect(coverage.kind).toBe('other')
+    if (coverage.kind !== 'other') return
+    expect(releaseKey(coverage.holds)).toBe(chosenOn(date, 'bc.fppr'))
+    // Moving there carries the answers asked the same way, and leaves the old set where it was.
+    const review: ReviewCase = {
+      selected: [current],
+      date,
+      sets: {
+        [current]: {
+          format: 'pgmaps-legal-facts/v1',
+          pack: 'bc.fppr',
+          version: byKey(current).version,
+          source: 'test',
+          facts: [{ id: 'applicable', value: true, evidence: 'test' }],
+        },
+      },
+    }
+    const moved = moveToRelease(review, coverage.holds, library)
+    expect(moved.selected).toEqual([releaseKey(coverage.holds)])
+    expect(moved.sets[releaseKey(coverage.holds)].facts.map((f) => f.id)).toContain('applicable')
+    expect(moved.sets[current]).toBe(review.sets[current])
+  })
+
+  it('never reports a date after every window as covered', () => {
+    const date = '2031-01-01'
+    const coverage = dateCoverage(date, 'bc.fppr', chosenOn(date, 'bc.fppr'), block, library)
+    expect(coverage.kind).toBe('after')
+    expect(dateCoverageText(coverage, date)).toMatch(/No stored release holds 2031-01-01/)
+  })
+
+  it('reads an instrument the case does not use as unused', () => {
+    expect(dateCoverage('2020-01-01', 'bc.fppr', undefined, block, library)).toEqual({ kind: 'unused' })
   })
 })

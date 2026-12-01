@@ -17,8 +17,6 @@ import { workspaceFrameProps } from '@/components/interfaces/workspaceFrame'
 import { layoutIcons, type CommandState } from '@/components/interfaces/workspaceKit'
 import { useLibrary } from '@/components/legal/CaseReview'
 import '@/components/legal/legal-page.css'
-import { PackagesPanel } from '@/pages/legal-workbench/PackagesPanel'
-import { chooseRelease } from '@/lib/legal/review/caseEdits'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { StyledSelect } from '@/components/ui/form-field'
@@ -32,8 +30,9 @@ import { TileLayoutPicker, readSavedTileLayouts, resolveTileLayout } from '@/com
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { sketchPolygon } from '@/lib/geo/mapSketch'
 import { defaults } from '@/lib/legal/library'
-import { DEFAULT_ASSESSMENT_DATE, REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
+import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { cn } from '@/lib/utils'
+import { CaseReleases } from './CaseReleases'
 import { ExportDialog } from './ExportDialog'
 import { FindingsTable } from './FindingsTable'
 import { REVIEW_STEPS, type ReviewCommand, type ReviewEditor } from './interface/commands'
@@ -645,7 +644,13 @@ export default function LegalReviewTool({
               onReplay={replay}
             />
           )}
-          {s.id === 'releases' && <ReleasesStep legalCase={current} library={library} />}
+          {s.id === 'releases' && (
+            <ReleasesStep
+              legalCase={current}
+              library={library}
+              onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
+            />
+          )}
         </section>
       ))}
     </MapSidebarShell>
@@ -675,23 +680,14 @@ export default function LegalReviewTool({
       </TilePane>
     ),
     packages: (
-      <TilePane title={current ? `Packages · ${current.name}` : 'Packages'}>
+      <TilePane title={current ? `Releases · ${current.name}` : 'Releases'}>
         {() => (
-          <div className="lw lw-pane min-h-0 flex-1 overflow-auto rounded-md p-3" data-testid="legal-review-packages">
-            <PackagesPanel
-              key={current?.scope ?? 'all'}
+          <div className="min-h-0 flex-1 overflow-auto rounded-md">
+            <CaseReleases
+              legalCase={current}
               library={library}
-              selected={current?.review.selected ?? []}
-              date={current?.review.date ?? DEFAULT_ASSESSMENT_DATE}
-              initialFilter={current?.scope ?? 'all'}
-              compact
-              useLabel={current ? 'Case' : 'Use'}
-              onSelect={(pack, on) => {
-                if (!current) return setNotice({ text: 'Choose or add a case first.', error: true })
-                setFile((f) =>
-                  updateCase(f, current.id, { review: chooseRelease(current.review, pack.id, on ? pack : null) }),
-                )
-              }}
+              onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
+              testId="legal-review-release-pane"
             />
           </div>
         )}

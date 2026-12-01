@@ -1,4 +1,5 @@
 import { CaseReview } from '@/components/legal/CaseReview'
+import { Badge } from '@/components/ui/badge'
 import { InlineAlert } from '@/components/ui/map-panels'
 import type { ReviewCase } from '@/lib/legal/review/reviewCase'
 import { REVIEW_SCOPES, scopeInstruments } from '@/lib/legal/review/scopes'
@@ -32,19 +33,25 @@ export function CaseReviewStep({
       </div>
     )
   return (
-    <div className="space-y-2 px-1 py-2">
-      <p className="px-2 text-xs text-muted-foreground">
-        {legalCase.name} · {REVIEW_SCOPES[legalCase.scope].label}. Advisory findings: a raised rule asks for review,
-        never that the case fails, and nothing here decides that an exception applies.
-      </p>
+    <div className="space-y-3 px-3 py-3">
+      <header className="space-y-1">
+        <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-foreground">
+          <span className="min-w-0">{legalCase.name}</span>
+          <Badge tone="neutral" size="sm">
+            {REVIEW_SCOPES[legalCase.scope].label}
+          </Badge>
+        </h3>
+        <p className="text-2xs leading-4 text-muted-foreground">
+          Advisory findings: a raised rule asks for review, never that the case fails, and nothing here decides that an
+          exception applies.
+        </p>
+      </header>
       {scenario && (
-        <div className="px-2">
-          <CaseScenarioPanel
-            scenario={scenario}
-            date={legalCase.review.date}
-            onReplay={(date) => onReplay?.(legalCase.id, date)}
-          />
-        </div>
+        <CaseScenarioPanel
+          scenario={scenario}
+          date={legalCase.review.date}
+          onReplay={(date) => onReplay?.(legalCase.id, date)}
+        />
       )}
       <CaseReview
         key={legalCase.id}
@@ -54,6 +61,7 @@ export function CaseReviewStep({
         onChange={(review) => onChange(legalCase.id, review)}
         measurements={[]}
         measures={[]}
+        defaultView="todo"
         enteredIn={ENTERED_IN}
         caseLabel={REVIEW_SCOPES[legalCase.scope].caseLabel}
         testId="legal-review-case"

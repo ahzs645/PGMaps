@@ -217,6 +217,7 @@ function CrossingDetail({
       <CrossingEvidencePanel plan={plan} record={record} library={library} edit={edit} keepPacks={keepPacks} />
       <SameStreamOffer plan={plan} record={record} library={library} edit={edit} />
       <CaseReview
+        dateNote="Separate from the year on the map."
         library={library}
         instruments={[...CROSSING_INSTRUMENTS]}
         review={record.review}
