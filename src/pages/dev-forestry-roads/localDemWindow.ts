@@ -7,6 +7,7 @@
  *
  * No DOM and no network: the files are passed in, so the tests run on Node's `Blob`.
  */
+import { blobTiff } from '@/lib/geotiffBlob'
 import { MAX_ROAD_RASTER_CELLS, preparedTerrain, roadProjection } from './terrain'
 import type { Coordinate } from './types'
 
@@ -35,32 +36,6 @@ interface OpenedDem {
   corner: [number, number]
   cell: [number, number]
   noData: number | null
-}
-
-/**
- * Byte ranges served from the file itself, so geotiff reads a local file the way it reads a COG:
- * only the header and the strips a window crosses. Its own `fromBlob` needs the browser's
- * `FileReader`; `Blob.slice` works in a worker, a page and the tests alike.
- */
-async function blobTiff(file: Blob) {
-  const { BaseClient, fromCustomClient } = await import('geotiff')
-  class BlobClient extends BaseClient {
-    async request(options?: { headers?: HeadersInit }) {
-      const range = /bytes=(\d+)-(\d+)/.exec(new Headers(options?.headers).get('Range') ?? '')
-      const start = range ? Number(range[1]) : 0,
-        end = Math.min(file.size - 1, range ? Number(range[2]) : file.size - 1)
-      const data = await file.slice(start, end + 1).arrayBuffer()
-      const headers: Record<string, string> = { 'content-range': `bytes ${start}-${end}/${file.size}` }
-      // geotiff's BaseResponse declares its abstract status getter as void.
-      return {
-        ok: true,
-        status: 206,
-        getHeader: (name: string) => headers[name.toLowerCase()],
-        getData: () => Promise.resolve(data),
-      } as unknown as import('geotiff').BaseResponse
-    }
-  }
-  return fromCustomClient(new BlobClient('local-file'), { allowFullFile: false, blockSize: 65536, cacheSize: 64 })
 }
 
 async function openDem(file: DemFile): Promise<OpenedDem> {

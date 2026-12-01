@@ -247,6 +247,22 @@ Sample header from LAZ `bc_092b051_1_3_1_…laz`: 982,601,829 bytes, **161,695,7
 
 **A downloaded tile does load (added 10 November 2026).** The LAZ files use LASzip's layered chunked compression (`compressor` 3, 50,000 points a chunk) with a chunk table at the end of the file. `src/lib/lidar/lazChunkTable.ts` decodes that table, and Import & data reads a local tile one chunk at a time with laz-perf's `ChunkDecoder`, in a few workers, so memory never holds the whole file. One pass keeps either an even overview of the tile (about 2 million points) or every point inside the map view (up to 3 million, thinned evenly above that). Measured: the 245 MB, 44.5-million-point 2024 Prince George tile (`bc_093g097_1_1_2_xyes_8_utm10_20240713`) reads into an overview in about 5 s in Chrome. The bc_092b051 tile above is 983 MB and 161.7 million points; its chunk table is the unit-test fixture `tests/fixtures/lidarbc-chunk-table.bin`. Converting the whole file to COPC in the browser is still out: unpacked, a tile is 3–5 GB, past WebAssembly's 4 GB limit, which is why GeoLibre's in-browser `lidar_convert` (Whitebox WASM) fails on files this size.
 
+## Listed is not covered (added 1 December 2026)
+
+A tile in the index is a footprint, not coverage. The 1:20,000 DEM sheets of a survey are cut to whole BCGS sheets even where the survey flew only a corner, and the files are written over the whole sheet with no-data elsewhere. The provincial data extent (layer 0) does not help: it is the union of the tile footprints, and holds 99.99% of sheet 093i003.
+
+What does tell is the same survey's point-cloud tiles. A DEM or DSM is made from its survey's points, so a 1:2,500 square with no point-cloud tile of that survey (same `year` and `oper_name`) holds no elevations. Checked by reading the files themselves over HTTP ranges (every 200th row and column, which the object store answers to `curl`), all NDMP Floodplains 2019:
+
+| Sheet   | Same-survey point-cloud tiles | Elevations in the file                  | Squares with a tile but no elevations | Squares with elevations but no tile |
+| ------- | ----------------------------- | --------------------------------------- | ------------------------------------- | ----------------------------------- |
+| 093i003 | 1 of 64 (the SW square)       | 9.7 ha of the sheet's 14,580 ha, 0.067% | 0                                     | 0                                   |
+| 093b020 | 42 of 64                      | 57% of the raster                       | 2                                     | 0                                   |
+| 093g055 | 41 of 64                      | 53% of the raster                       | 4                                     | 0                                   |
+
+No square without a point-cloud tile held an elevation, and a few with one held none (a tile can carry a sliver of points). So the share of a raster under its survey's point-cloud tiles is an upper bound on where it holds elevations: 093i003 reads "at most 1.6%" from the index and measures 0.067%. The 093i003 figure is exact, from every row of the 618 MB file. A survey with no point-cloud tiles anywhere in the index (some of the oldest sheets) cannot be checked this way.
+
+`/dev/lidar/coverage/`'s **Check an area** is built on this (`src/lib/lidar/lidarBcArea.ts`, `lidarBcAreaCoverage.ts`): import a block (GeoJSON, zipped shapefile, KML) or draw one, and the page reads every product's tiles under it, measures each in BC Albers, and says per tile and per survey how much of the area is listed and how much can hold data. A picked raster tile's card gives the same upper bound for the whole tile. **Measure downloaded files** (`demFileCoverage.ts`) gives the exact figure: the reader picks the GeoTIFFs they downloaded and the page reads only the rows the area's sample points fall on, through `Blob` slices. The whole 093i003 sheet measures in about 4 s in Chrome (250,000 points 24 m apart), and gives 0.07% (9.7 ha), the same as reading every row.
+
 ## Helper scripts used
 
 These are in `/private/tmp/claude-501/-Users-ahmadjalil-github-PGMaps/1855de75-ed3c-400d-8b01-2674179873f6/scratchpad/scripts/`:

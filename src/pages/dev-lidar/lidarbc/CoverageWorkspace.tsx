@@ -7,8 +7,9 @@ import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
-import { Map } from '@/components/ui/map'
-import { MapGeoJsonLayer } from '@/components/ui/map-layers'
+import { Map, useMap } from '@/components/ui/map'
+import { MapGeoJsonLayer, MapImageLayer, type MapQuadCoordinates } from '@/components/ui/map-layers'
+import { MapSketchLayers, useMapSketch } from '@/components/ui/map-sketch'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import {
   InlineAlert,
@@ -23,6 +24,12 @@ import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { readGeoFile } from '@/lib/geoFileImport'
+import { sketchPolygon } from '@/lib/geo/mapSketch'
+import { AREA_MAX_PARTS, type AreaShape, type TileOutline } from '@/lib/lidar/lidarBcArea'
+import { tileId, type TileCoverage } from '@/lib/lidar/lidarBcAreaCoverage'
+import { sampleRgba } from '@/lib/lidar/demFileCoverage'
+import { areaChoices, joinedArea, type PickedTile } from '@/lib/lidar/lidarBcSelection'
 import type { Basemap } from '../basemaps'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { LIDAR_BASE } from '../workspaceTools'
@@ -41,6 +48,7 @@ import {
   type LidarBcTile,
   type LonLatBounds,
   type TileFilter,
+  productById,
 } from '@/lib/lidar/bcLidarIndex'
 import {
   isCapped,
@@ -49,6 +57,19 @@ import {
   useLidarBcViewTiles,
   useLidarBcYearCounts,
 } from './useBcLidarIndex'
+import { useDemMeasure, useLidarBcArea, useTileEvidence } from './useLidarBcArea'
+import {
+  AREA_COLOUR,
+  AreaResults,
+  AreaSource,
+  MeasureFiles,
+  PICKED_COLOUR,
+  PickedTiles,
+  VERDICT_COLOURS,
+  formatShare,
+  verdictText,
+  type AreaInput,
+} from './AreaPanel'
 
 const SATELLITE_STYLE: StyleSpecification = {
   version: 8,
@@ -105,6 +126,58 @@ function tableColumns(product: LidarBcProduct) {
   ]
 }
 
+const VERDICT_EXPRESSION = [
+  'match',
+  ['get', 'verdict'],
+  ...Object.entries(VERDICT_COLOURS).flat(),
+  '#94a3b8',
+] as unknown as string
+
+function bboxOf(shape: AreaShape): [number, number, number, number] {
+  const points = (shape.type === 'Polygon' ? [shape.coordinates] : shape.coordinates).flat(2)
+  const xs = points.map((p) => p[0]),
+    ys = points.map((p) => p[1])
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+}
+
+/** Brings a newly set area into view. */
+function FitToArea({ shape }: { shape: AreaShape }) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const [west, south, east, north] = bboxOf(shape)
+    map.fitBounds(
+      [
+        [west, south],
+        [east, north],
+      ],
+      { padding: 60, maxZoom: 15, duration: 600 },
+    )
+  }, [map, isLoaded, shape])
+  return null
+}
+
+/** The measured samples as a picture over the area. */
+function MeasuredLayer({ grid }: { grid: Parameters<typeof sampleRgba>[0] }) {
+  const image = useMemo(() => new ImageData(sampleRgba(grid), grid.width, grid.height), [grid])
+  return (
+    <MapImageLayer
+      id="lidarbc-measured"
+      layerOrder={4}
+      image={image}
+      coordinates={grid.corners as MapQuadCoordinates}
+      resampling="nearest"
+      opacity={1}
+    />
+  )
+}
+
+const pickOf = (product: LidarBcProduct, feature: TileFeature | TileOutline): PickedTile => ({
+  id: tileId(product.id, feature.properties),
+  productId: product.id,
+  tile: feature as TileOutline,
+})
+
 /**
  * Where BC has LiDAR, which products and grids cover a place, and the files to download, read live
  * from the province's tile index. Files are links only: their host allows no cross-site reads.
@@ -118,16 +191,110 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
     setSelected(null)
   }
   const [view, setView] = useState<{ bounds: LonLatBounds; zoom: number } | null>(null)
-  const [selected, setSelected] = useState<TileFeature | null>(null)
+  /** The tile whose card heads the sidebar. */
+  const [selected, setSelected] = useState<PickedTile | null>(null)
+  /** Tiles picked to download, in the order picked. */
+  const [picked, setPicked] = useState<PickedTile[]>([])
+  const pickedIds = useMemo(() => new Set(picked.map((p) => p.id)), [picked])
+  const [area, setArea] = useState<AreaInput | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [importError, setImportError] = useState('')
+  const [measureShown, setMeasureShown] = useState(true)
+  const sketch = useMapSketch()
+  const drawingArea = sketch.state.mode === 'drawing'
   const [sheetCollapse, setSheetCollapse] = useState(0)
   const sidebar = useRef<HTMLSpanElement>(null)
-  const selectedId = selected?.properties.OBJECTID
+  const selectedId = selected?.id
   // A picked tile's card heads the sidebar; bring it into view.
   useEffect(() => {
     if (selectedId != null)
       sidebar.current?.parentElement?.querySelector('[data-map-sidebar-scroll]')?.scrollTo({ top: 0 })
   }, [selectedId])
   const product = LIDAR_BC_PRODUCTS.find((item) => item.id === productId)!
+  const selectedProduct = selected ? productById(selected.productId)! : product
+  const areaShape = area?.shape ?? null
+  const areaState = useLidarBcArea(areaShape)
+  const measure = useDemMeasure(areaShape)
+  const evidence = useTileEvidence(selectedProduct, selected?.tile ?? null)
+  /** A finished drawing becomes the area. */
+  const finishDrawing = () => {
+    const polygon = sketch.canFinish ? sketchPolygon(sketch.state.points) : null
+    sketch.clear()
+    if (!polygon) return
+    setImportError('')
+    setArea({ name: 'Drawn area', choices: [{ label: 'Drawn area', shape: polygon }], chosen: 0, shape: polygon })
+  }
+  const importBlock = (file: File) => {
+    setImporting(true)
+    setImportError('')
+    readGeoFile(file)
+      .then(({ name, collection }) => {
+        const choices = areaChoices(collection)
+        // Every polygon at once while the index can take them; else the first, and the reader picks.
+        const chosen = choices.length === 1 || choices.length > AREA_MAX_PARTS ? 0 : -1
+        setArea({ name, choices, chosen, shape: chosen < 0 ? joinedArea(choices) : choices[chosen].shape })
+      })
+      .catch((error) => setImportError(error instanceof Error ? error.message : 'The file could not be read.'))
+      .finally(() => setImporting(false))
+  }
+  const chooseArea = (index: number) =>
+    setArea((previous) =>
+      previous
+        ? {
+            ...previous,
+            chosen: index,
+            shape: index < 0 ? joinedArea(previous.choices) : previous.choices[index].shape,
+          }
+        : previous,
+    )
+  const togglePick = (item: PickedTile) => {
+    const had = pickedIds.has(item.id)
+    setPicked(had ? picked.filter((p) => p.id !== item.id) : [...picked, item])
+    setSelected(had ? (selected?.id === item.id ? null : selected) : item)
+  }
+  const pickRows = (rows: TileCoverage[]) =>
+    setPicked((list) => {
+      const have = new Set(list.map((p) => p.id))
+      return [
+        ...list,
+        ...rows
+          .filter((row) => !have.has(row.id))
+          .map((row) => ({ id: row.id, productId: row.productId, tile: row.tile })),
+      ]
+    })
+  const areaTiles = useMemo<FeatureCollection | null>(() => {
+    const rows = areaState.coverage?.tiles.filter((t) => t.productId === product.id)
+    if (!rows?.length) return null
+    return {
+      type: 'FeatureCollection',
+      features: rows.map((row) => ({
+        type: 'Feature',
+        geometry: row.tile.geometry,
+        properties: { ...row.tile.properties, verdict: row.verdict, note: verdictText(row) },
+      })),
+    }
+  }, [areaState.coverage, product.id])
+  /** Over a raster's tiles, its surveys' point-cloud tiles: the only ground the raster can hold elevations on. */
+  const surveyPointClouds = useMemo<FeatureCollection | null>(() => {
+    const coverage = areaState.coverage
+    if (!coverage || product.id === 'pointcloud') return null
+    const surveys = new Set(coverage.tiles.filter((t) => t.productId === product.id).map((t) => t.survey))
+    const rows = coverage.tiles.filter((t) => t.productId === 'pointcloud' && surveys.has(t.survey))
+    return rows.length
+      ? { type: 'FeatureCollection', features: rows.map((row) => ({ ...row.tile, properties: {} })) }
+      : null
+  }, [areaState.coverage, product.id])
+  const areaFeature = useMemo<FeatureCollection | null>(
+    () =>
+      areaShape
+        ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: areaShape, properties: {} }] }
+        : null,
+    [areaShape],
+  )
+  const pickedCollection = useMemo<FeatureCollection | null>(
+    () => (picked.length ? { type: 'FeatureCollection', features: picked.map((p) => p.tile) } : null),
+    [picked],
+  )
   const coverage = useLidarBcCoverage()
   const years = useLidarBcYearCounts(LIDAR_BC_PRODUCTS)
   const inView = useLidarBcViewTiles(product, view, filter)
@@ -141,12 +308,18 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
   }, [coverage.data, year])
   const tiles = useMemo(() => (inView.tiles?.features ?? []) as TileFeature[], [inView.tiles])
   const selectedCollection = useMemo<FeatureCollection | null>(
-    () => (selected ? { type: 'FeatureCollection', features: [selected] } : null),
+    () => (selected ? { type: 'FeatureCollection', features: [selected.tile] } : null),
     [selected],
   )
   const choose = (feature: TileFeature | undefined) => {
-    setSelected(feature ?? null)
+    setSelected(feature ? pickOf(product, feature) : null)
     if (feature) setSheetCollapse((n) => n + 1)
+  }
+  /** A click on a tile selects it, or unselects it when it was selected. */
+  const clickTile = (feature: TileFeature | TileOutline | undefined) => {
+    if (!feature) return
+    togglePick(pickOf(product, feature))
+    setSheetCollapse((n) => n + 1)
   }
   const tableSources = useMemo(
     () =>
@@ -168,13 +341,14 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
   )
   const table = useMapTable({
     sources: tableSources,
-    selectedRowId: selected ? String(selected.properties.OBJECTID) : null,
+    selectedRowId: selected?.productId === product.id ? String(selected.tile.properties.OBJECTID) : null,
     onSelectRow: (row) => choose(row as TileFeature),
     url: false,
     inlineButton: true,
   })
   const viewBytes = inView.count == null ? null : estimatedBytes(product, inView.count)
-  const file = selected ? storedFile(product, selected.properties) : null
+  const file = selected ? storedFile(selectedProduct, selected.tile.properties) : null
+  const selectedProps = selected?.tile.properties
   const drawing = view != null && view.zoom >= product.minZoom
 
   return (
@@ -191,42 +365,90 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
       }
       sidebar={
         <>
-          {selected && file && (
+          {selected && selectedProps && file && (
             <SidebarSection
-              title={`Tile ${selected.properties.maptile}`}
-              subtitle={`${product.label} · ${product.grid}`}
+              title={`Tile ${selectedProps.maptile}`}
+              subtitle={`${selectedProduct.label} · ${selectedProduct.grid}`}
               actions={
-                <TextButton onClick={() => setSelected(null)} aria-label="Clear selected tile">
-                  Clear
+                <TextButton onClick={() => setSelected(null)} aria-label="Close the tile card">
+                  Close
                 </TextButton>
               }
             >
               <KeyValueRows
                 rows={[
-                  { label: 'Acquired', value: selected.properties.year },
-                  !!selected.properties.oper_name && { label: 'Project', value: selected.properties.oper_name },
-                  !!selected.properties.contract && { label: 'Contract', value: selected.properties.contract },
-                  selected.properties.density != null && {
+                  { label: 'Acquired', value: selectedProps.year },
+                  !!selectedProps.oper_name && { label: 'Project', value: selectedProps.oper_name },
+                  !!selectedProps.contract && { label: 'Contract', value: selectedProps.contract },
+                  selectedProps.density != null && {
                     label: 'Point density',
-                    value: `${selected.properties.density} pts/m²`,
+                    value: `${selectedProps.density} pts/m²`,
                   },
-                  !!selected.properties.spacing && { label: 'Cell size', value: selected.properties.spacing },
-                  !!selected.properties.projection && { label: 'Projection', value: selected.properties.projection },
+                  !!selectedProps.spacing && { label: 'Cell size', value: selectedProps.spacing },
+                  !!selectedProps.projection && { label: 'Projection', value: selectedProps.projection },
                   { label: 'Format', value: file.format },
-                  product.medianBytes != null && {
+                  selectedProduct.medianBytes != null && {
                     label: 'Typical size',
-                    value: `~${formatBytes(product.medianBytes)}`,
+                    value: `~${formatBytes(selectedProduct.medianBytes)}`,
                   },
                 ]}
               />
-              {file.url && (
-                <Button asChild size="sm" className="mt-3 w-full">
-                  <a href={file.url} download>
-                    <Download aria-hidden="true" />
-                    Download {file.format} from LidarBC
-                  </a>
-                </Button>
+              {selectedProduct.id !== 'pointcloud' && (
+                <div className="mt-2 text-xs" role="status">
+                  {evidence.loading ? (
+                    <p className="text-muted-foreground">Checking the survey&rsquo;s point-cloud tiles…</p>
+                  ) : evidence.error ? (
+                    <p className="text-muted-foreground">Could not check where it has data: {evidence.error}</p>
+                  ) : evidence.row?.verdict === 'likely-empty' ? (
+                    <InlineAlert tone="warning">
+                      Likely an empty file: its survey has no point-cloud tile over this {selectedProduct.grid} tile, so
+                      it can hold no elevations.
+                    </InlineAlert>
+                  ) : evidence.row?.verdict === 'partial' ? (
+                    <InlineAlert tone="warning">
+                      Elevations over at most {formatShare(evidence.row.withPointClouds ?? 0)} of this tile: its
+                      survey&rsquo;s point-cloud tiles cover only that much of it.
+                    </InlineAlert>
+                  ) : evidence.row?.verdict === 'covered' ? (
+                    <p className="text-muted-foreground">Its survey&rsquo;s point-cloud tiles cover the whole tile.</p>
+                  ) : evidence.row?.verdict === 'unknown' ? (
+                    <p className="text-muted-foreground">
+                      Its survey has no point clouds in the index, so where it holds elevations cannot be checked here.
+                    </p>
+                  ) : null}
+                </div>
               )}
+              <div className="mt-3 flex flex-col gap-2">
+                {file.url && (
+                  <Button asChild size="sm" className="w-full">
+                    <a href={file.url} download>
+                      <Download aria-hidden="true" />
+                      Download {file.format} from LidarBC
+                    </a>
+                  </Button>
+                )}
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  <TextButton onClick={() => togglePick(selected)}>
+                    {pickedIds.has(selected.id) ? 'Unselect' : 'Add to selection'}
+                  </TextButton>
+                  {file.format !== 'LAZ' && (
+                    <TextButton
+                      onClick={() => {
+                        const label = `Tile ${selectedProps.maptile} (${selectedProps.year})`
+                        setImportError('')
+                        setArea({
+                          name: label,
+                          choices: [{ label, shape: selected.tile.geometry }],
+                          chosen: 0,
+                          shape: selected.tile.geometry,
+                        })
+                      }}
+                    >
+                      Measure the downloaded file
+                    </TextButton>
+                  )}
+                </div>
+              </div>
               {file.url && file.format === 'LAZ' && (
                 <p className="mt-2 text-2xs text-muted-foreground">
                   Then open it in{' '}
@@ -237,8 +459,8 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
                   to.
                 </p>
               )}
-              {selected.properties.s3RptUrl && (
-                <ExternalLink className="mt-2 flex w-fit" href={selected.properties.s3RptUrl}>
+              {selectedProps.s3RptUrl && (
+                <ExternalLink className="mt-2 flex w-fit" href={selectedProps.s3RptUrl}>
                   <FileText className="mr-1 inline size-3.5" aria-hidden="true" />
                   Accuracy report
                 </ExternalLink>
@@ -251,6 +473,49 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
               )}
             </SidebarSection>
           )}
+          <AreaSource
+            area={area}
+            sketch={sketch}
+            onFinishDrawing={finishDrawing}
+            importing={importing}
+            importError={importError}
+            onImport={importBlock}
+            onChoose={chooseArea}
+            onClear={() => {
+              setArea(null)
+              setImportError('')
+            }}
+          />
+          {area && (
+            <AreaResults
+              state={areaState}
+              product={product}
+              onProduct={(id) => {
+                setProductId(id)
+                changeFilter({ detail: null })
+              }}
+              picked={pickedIds}
+              onToggle={(row) => togglePick({ id: row.id, productId: row.productId, tile: row.tile })}
+              onPick={pickRows}
+              onFocus={(row) => {
+                setSelected({ id: row.id, productId: row.productId, tile: row.tile })
+                setSheetCollapse((n) => n + 1)
+              }}
+            />
+          )}
+          {area && <MeasureFiles measure={measure} shown={measureShown} onShown={setMeasureShown} />}
+          <PickedTiles
+            picked={picked}
+            onRemove={(id) => {
+              setPicked((list) => list.filter((p) => p.id !== id))
+              setSelected((current) => (current?.id === id ? null : current))
+            }}
+            onClear={() => setPicked([])}
+            onFocus={(p) => {
+              setSelected(p)
+              setSheetCollapse((n) => n + 1)
+            }}
+          />
           <SidebarSection
             title="Product"
             actions={
@@ -435,6 +700,7 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
           {shownCoverage && (
             <MapGeoJsonLayer
               data={shownCoverage}
+              layerOrder={1}
               color={yearColorExpression('YEAR_')}
               fillOpacity={drawing ? 0.08 : 0.35}
               lineWidth={0.8}
@@ -444,11 +710,16 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
           {drawing && inView.tiles && (
             <MapGeoJsonLayer
               data={inView.tiles}
+              layerOrder={2}
               idProperty="OBJECTID"
               color={yearColorExpression('year')}
-              fillOpacity={0.35}
+              fillOpacity={areaTiles ? 0.06 : 0.35}
               lineWidth={0.8}
-              onFeatureClick={(id) => choose(tiles.find((t) => String(t.properties.OBJECTID) === String(id)))}
+              onFeatureClick={
+                drawingArea
+                  ? undefined
+                  : (id) => clickTile(tiles.find((t) => String(t.properties.OBJECTID) === String(id)))
+              }
               hoverHtml={(p) =>
                 mapTooltipHtml({
                   title: [p.maptile, p.year, p.density != null ? `${p.density} pts/m²` : p.spacing]
@@ -458,9 +729,87 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
               }
             />
           )}
-          {selectedCollection && (
-            <MapGeoJsonLayer data={selectedCollection} color="#e11d48" fillOpacity={0} lineWidth={3} lineOpacity={1} />
+          {areaTiles && (
+            <MapGeoJsonLayer
+              data={areaTiles}
+              layerOrder={3}
+              idProperty="OBJECTID"
+              color={VERDICT_EXPRESSION}
+              fillOpacity={0.3}
+              lineWidth={1.2}
+              lineOpacity={0.9}
+              pickPriority={1}
+              onFeatureClick={
+                drawingArea
+                  ? undefined
+                  : (id) =>
+                      clickTile(
+                        areaState.coverage?.tiles.find(
+                          (t) => t.productId === product.id && String(t.tile.properties.OBJECTID) === String(id),
+                        )?.tile,
+                      )
+              }
+              hoverHtml={(p) =>
+                mapTooltipHtml({
+                  title: [p.maptile, p.year].filter((part) => part != null && String(part).trim() !== '').join(' · '),
+                  subtitle: String(p.note ?? ''),
+                })
+              }
+            />
           )}
+          {surveyPointClouds && (
+            <MapGeoJsonLayer
+              data={surveyPointClouds}
+              layerOrder={3.5}
+              color={VERDICT_COLOURS.covered}
+              fillOpacity={0.35}
+              lineWidth={1}
+              lineOpacity={0.9}
+            />
+          )}
+          {measure.result && measureShown && <MeasuredLayer grid={measure.result.grid} />}
+          {areaFeature && (
+            <MapGeoJsonLayer
+              data={areaFeature}
+              layerOrder={5}
+              color={AREA_COLOUR}
+              fillOpacity={0}
+              lineWidth={2.5}
+              lineOpacity={1}
+            />
+          )}
+          {pickedCollection && (
+            <MapGeoJsonLayer
+              data={pickedCollection}
+              layerOrder={6}
+              color={PICKED_COLOUR}
+              fillOpacity={0.12}
+              lineWidth={2.5}
+              lineOpacity={1}
+            />
+          )}
+          {selectedCollection && (
+            <MapGeoJsonLayer
+              data={selectedCollection}
+              layerOrder={7}
+              color="#e11d48"
+              fillOpacity={0}
+              lineWidth={3}
+              lineOpacity={1}
+            />
+          )}
+          {areaShape && <FitToArea shape={areaShape} />}
+          <MapSketchLayers
+            shape="polygon"
+            mode={sketch.state.mode}
+            points={sketch.state.points}
+            cursor={sketch.cursor}
+            onAdd={sketch.add}
+            onFinish={finishDrawing}
+            onCursor={sketch.setCursor}
+            onRemoveLast={sketch.undo}
+            testId="lidarbc-area"
+          />
           <MapTableBridge table={table} />
         </Map>
         <div className="absolute left-2 top-[calc(var(--map-mobile-toolbar-height,0px)_+_0.5rem)] z-20 md:top-2">
@@ -489,8 +838,57 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
             ticks={[String(YEAR_STOPS[0][0]), String(YEAR_STOPS[YEAR_STOPS.length - 1][0])]}
           />
           <MapLegendNote className="mt-1.5">
-            {drawing ? 'Boxes are tiles; select one to download it.' : 'Shaded: LiDAR coverage. Zoom in for tiles.'}
+            {drawing
+              ? 'Boxes are tiles; click one to select it, again to unselect.'
+              : 'Shaded: LiDAR coverage. Zoom in for tiles.'}
           </MapLegendNote>
+          {areaTiles && (
+            <div className="mt-2 space-y-1 border-t pt-2 text-xs" aria-label="Tiles under the area">
+              <p className="font-medium text-foreground">Under your area</p>
+              {(
+                [
+                  [
+                    product.id === 'pointcloud' ? 'listed' : 'covered',
+                    product.id === 'pointcloud' ? 'Point-cloud tile' : 'Data throughout',
+                  ],
+                  ...(product.id === 'pointcloud'
+                    ? []
+                    : [
+                        ['partial', 'Data in part only'],
+                        ['likely-empty', 'Likely empty here'],
+                        ['unknown', 'Cannot check'],
+                      ]),
+                ] as [keyof typeof VERDICT_COLOURS, string][]
+              ).map(([verdict, label]) => (
+                <p key={verdict} className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block size-2.5 rounded-sm"
+                    style={{ background: VERDICT_COLOURS[verdict] }}
+                  />
+                  {label}
+                </p>
+              ))}
+              {surveyPointClouds && (
+                <p className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block size-2.5 rounded-sm"
+                    style={{ background: VERDICT_COLOURS.covered, opacity: 0.6 }}
+                  />
+                  The survey&rsquo;s point clouds: elevations possible
+                </p>
+              )}
+              <p className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-block size-2.5 rounded-sm border-2"
+                  style={{ borderColor: PICKED_COLOUR }}
+                />
+                Selected
+              </p>
+            </div>
+          )}
         </MapLegendPanel>
       </div>
     </LidarToolLayout>
