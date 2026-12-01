@@ -261,7 +261,14 @@ What does tell is the same survey's point-cloud tiles. A DEM or DSM is made from
 
 No square without a point-cloud tile held an elevation, and a few with one held none (a tile can carry a sliver of points). So the share of a raster under its survey's point-cloud tiles is an upper bound on where it holds elevations: 093i003 reads "at most 1.6%" from the index and measures 0.067%. The 093i003 figure is exact, from every row of the 618 MB file. A survey with no point-cloud tiles anywhere in the index (some of the oldest sheets) cannot be checked this way.
 
-`/dev/lidar/coverage/`'s **Check an area** is built on this (`src/lib/lidar/lidarBcArea.ts`, `lidarBcAreaCoverage.ts`): import a block (GeoJSON, zipped shapefile, KML) or draw one, and the page reads every product's tiles under it, measures each in BC Albers, and says per tile and per survey how much of the area is listed and how much can hold data. A picked raster tile's card gives the same upper bound for the whole tile. **Measure downloaded files** (`demFileCoverage.ts`) gives the exact figure: the reader picks the GeoTIFFs they downloaded and the page reads only the rows the area's sample points fall on, through `Blob` slices. The whole 093i003 sheet measures in about 4 s in Chrome (250,000 points 24 m apart), and gives 0.07% (9.7 ha), the same as reading every row.
+`/dev/lidar/coverage/` is built on this as four steps (`src/lib/lidar/lidarBcArea.ts`, `lidarBcAreaCoverage.ts`, `lidarBcDownloadPlan.ts`):
+
+1. **Your blocks**: import blocks (GeoJSON, zipped shapefile, KML, KMZ; every polygon of a file becomes a block named by its block attribute) or draw them, add more, remove one or clear all. Up to 25 are checked at once.
+2. **What LidarBC has there**: every product's tiles under the blocks, measured in BC Albers, with the share each product is listed over and the share it can hold data over, per survey and per block. A picked raster tile's card gives the same upper bound for the whole tile.
+3. **Choose what to download**: for a bare-earth DEM, a surface model or a point cloud, each survey's files on each grid is an option (year, project, cell size or density, files, size, the share it can hold data over), with a recommended combination first: newest survey first, finest grid first within it, an older file only for ground the newer ones leave. A file that is likely empty, or that reaches under 0.1% of the blocks, is left out and counted. The files of the chosen options are listed with their links, and as a links file, CSV and outlines.
+4. **Check the downloaded files** (`demFileCoverage.ts`) gives the exact figure: the reader picks the GeoTIFFs they downloaded and the page reads only the rows the blocks' sample points fall on, through `Blob` slices. The whole 093i003 sheet measures in about 4 s in Chrome (250,000 points 24 m apart), and gives 0.07% (9.7 ha), the same as reading every row.
+
+The road designer's **Load 1 m DEM → LidarBC** list runs the same check on its tiles (`lidarBcDemEvidence.ts`).
 
 ## Helper scripts used
 

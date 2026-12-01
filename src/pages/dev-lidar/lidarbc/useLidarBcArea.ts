@@ -5,6 +5,7 @@ import {
   readAreaIndex,
   readTileEvidence,
   surveyKey,
+  type AreaIndex,
   type AreaShape,
   type TileOutline,
 } from '@/lib/lidar/lidarBcArea'
@@ -19,6 +20,8 @@ const fetcher: typeof fetch = (input, init) => fetch(input, init)
 
 export interface AreaState {
   coverage: AreaCoverage | null
+  /** The index as read, for measuring each block on its own. */
+  index: AreaIndex | null
   /** `null` while reading, or when the status layer could not be read (`statusError`). */
   status: LidarBcStatus[] | null
   statusError: boolean
@@ -30,6 +33,7 @@ export interface AreaState {
 interface AreaAnswer {
   shape: AreaShape
   attempt: number
+  index: AreaIndex | null
   coverage: AreaCoverage | null
   error: string
 }
@@ -57,11 +61,17 @@ export function useLidarBcArea(shape: AreaShape | null): AreaState {
       .then((list) => setStatus({ shape, list }))
       .catch((e) => !aborted(e) && setStatus({ shape, list: null }))
     readAreaIndex(shape, fetcher, abort.signal)
-      .then((index) => setAnswer({ shape, attempt, coverage: areaCoverage(shape, index), error: '' }))
+      .then((index) => setAnswer({ shape, attempt, index, coverage: areaCoverage(shape, index), error: '' }))
       .catch(
         (e) =>
           !aborted(e) &&
-          setAnswer({ shape, attempt, coverage: null, error: message(e, 'The LidarBC index could not be read.') }),
+          setAnswer({
+            shape,
+            attempt,
+            index: null,
+            coverage: null,
+            error: message(e, 'The LidarBC index could not be read.'),
+          }),
       )
     return () => abort.abort()
   }, [shape, attempt])
@@ -69,6 +79,7 @@ export function useLidarBcArea(shape: AreaShape | null): AreaState {
   const currentStatus = shape && status?.shape === shape ? status : null
   return {
     coverage: current?.coverage ?? null,
+    index: current?.index ?? null,
     status: currentStatus?.list ?? null,
     statusError: !!currentStatus && currentStatus.list == null,
     loading: !!shape && !current,

@@ -95,6 +95,14 @@ the roads have no public LiDAR (no 1:2,500 tiles, no point-cloud tiles, no HRDEM
 share of the area with elevations and names any file that had none there; a load with no elevations
 at all is refused and the terrain is unchanged.
 
+Before anything is downloaded, each listed tile also says whether it can hold elevations under the
+area (`lidarBcDemEvidence.ts`, loaded with the list): the LiDAR coverage page's check
+(`src/lib/lidar/lidarBcAreaCoverage.ts`), which sets each DEM against its own survey's point-cloud
+tiles. A DEM holds no elevations where its survey published no points, so a sheet whose survey has
+no point-cloud tile under the area reads _Likely empty here_ and is listed last; one partly under them
+reads _at most N%_. A survey with no point clouds in the index cannot be checked and says so. The check
+is an upper bound and never stops a load; the load's own share stays the measurement.
+
 Above the tiles the dialog states LidarBC's acquisition status for the area (`lidarBcStatus`, the
 layer behind LidarBC's availability dashboard): planned, flown ("Actual Acquisition") or available,
 by year. It is the only public sign of LiDAR flown but not yet published; the reference block's roads read
@@ -118,24 +126,24 @@ link can be dead where BC publishes no file. Findings behind this:
 
 ## Limits and budgets
 
-| Limit                           | Value      | Enforcing constant/code                               | When exceeded                                |
-| ------------------------------- | ---------- | ----------------------------------------------------- | -------------------------------------------- |
-| Native cells per box            | 4,194,304  | `terrain.ts` `MAX_ROAD_RASTER_CELLS` / `detailWindow` | Larger feature envelopes split into bounded native tiles |
-| Boxes per download              | 64         | `hrdem.ts` `HRDEM_MAX_DOWNLOAD_BOXES`                 | Boxes are cut into batches (`demDownloadBatches`); the dialog starts on the first |
-| Native cells per download       | 32 million | `HRDEM_MAX_DOWNLOAD_CELLS`                            | As above; or omit boxes or reduce the buffer |
-| Buffer                          | 0–2,000 m  | `detailWindow`                                        | Invalid input refused; UI offers 0–1,000 m   |
-| Mosaic items per box            | 4          | `HRDEM_MAX_ITEMS`                                     | Refused, with no unbounded pagination        |
-| Time per box                    | 90 s       | `HRDEM_TIMEOUT_MS`                                    | Aborted and recorded as unread               |
-| Individual byte response        | 32 MiB     | `HRDEM_MAX_RANGE_BYTES` / `RangeClient`               | Refused; whole-file HTTP 200 also refused    |
-| Byte transfer per mosaic/window | 64 MiB     | `RangeClient`                                         | Refused; choose a smaller box                |
-| Range requests at once          | 4          | `RangeClient` read queue                              | Further ranges queue                         |
-| Open mosaics in a batch         | 2          | `readHrdemWindow` session cache                       | Older handles released                       |
-| Native boxes at once            | 1          | `downloadHrdemBoxes`                                  | Reads sequentially and can be cancelled      |
-| FSR queries at once             | 2          | `detailFsr.ts` `loadDetailFsrs`                       | Further local windows queue                  |
-| LidarBC tiles listed per area   | 60         | `lidarBcDem.ts` `LIDAR_BC_MAX_TILES`                  | List is cut and says so; choose a smaller area |
-| LidarBC files read at once      | 12         | `localDemWindow.ts` `LOCAL_DEM_MAX_FILES`             | Refused; load fewer files                    |
-| LidarBC cells read back         | 4,194,304  | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`        | Refused, naming the cell size that fits; pick one road or a smaller buffer |
-| LidarBC cell size               | 1–4 × the file's cell | `LOCAL_DEM_MAX_CELL_FACTOR`                 | Refused                                      |
+| Limit                           | Value                 | Enforcing constant/code                               | When exceeded                                                                     |
+| ------------------------------- | --------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Native cells per box            | 4,194,304             | `terrain.ts` `MAX_ROAD_RASTER_CELLS` / `detailWindow` | Larger feature envelopes split into bounded native tiles                          |
+| Boxes per download              | 64                    | `hrdem.ts` `HRDEM_MAX_DOWNLOAD_BOXES`                 | Boxes are cut into batches (`demDownloadBatches`); the dialog starts on the first |
+| Native cells per download       | 32 million            | `HRDEM_MAX_DOWNLOAD_CELLS`                            | As above; or omit boxes or reduce the buffer                                      |
+| Buffer                          | 0–2,000 m             | `detailWindow`                                        | Invalid input refused; UI offers 0–1,000 m                                        |
+| Mosaic items per box            | 4                     | `HRDEM_MAX_ITEMS`                                     | Refused, with no unbounded pagination                                             |
+| Time per box                    | 90 s                  | `HRDEM_TIMEOUT_MS`                                    | Aborted and recorded as unread                                                    |
+| Individual byte response        | 32 MiB                | `HRDEM_MAX_RANGE_BYTES` / `RangeClient`               | Refused; whole-file HTTP 200 also refused                                         |
+| Byte transfer per mosaic/window | 64 MiB                | `RangeClient`                                         | Refused; choose a smaller box                                                     |
+| Range requests at once          | 4                     | `RangeClient` read queue                              | Further ranges queue                                                              |
+| Open mosaics in a batch         | 2                     | `readHrdemWindow` session cache                       | Older handles released                                                            |
+| Native boxes at once            | 1                     | `downloadHrdemBoxes`                                  | Reads sequentially and can be cancelled                                           |
+| FSR queries at once             | 2                     | `detailFsr.ts` `loadDetailFsrs`                       | Further local windows queue                                                       |
+| LidarBC tiles listed per area   | 60                    | `lidarBcDem.ts` `LIDAR_BC_MAX_TILES`                  | List is cut and says so; choose a smaller area                                    |
+| LidarBC files read at once      | 12                    | `localDemWindow.ts` `LOCAL_DEM_MAX_FILES`             | Refused; load fewer files                                                         |
+| LidarBC cells read back         | 4,194,304             | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`        | Refused, naming the cell size that fits; pick one road or a smaller buffer        |
+| LidarBC cell size               | 1–4 × the file's cell | `LOCAL_DEM_MAX_CELL_FACTOR`                           | Refused                                                                           |
 
 Provider requests do not poll or automatically retry failures. Large native loads and downloads
 require the explicit action in the review dialog. The geometry and budgets are covered by unit

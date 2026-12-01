@@ -46,6 +46,11 @@ export interface TileCoverage {
    */
   withPointClouds: number | null
   verdict: TileVerdict
+  /**
+   * The part of the area that can hold this tile's data, in BC Albers: the tile's part of the area,
+   * less what its survey's point-cloud tiles leave out. `null` when there is none.
+   */
+  canHold: Geometry | null
 }
 
 export interface ProductCoverage {
@@ -120,12 +125,18 @@ export function areaCoverage(shape: AreaShape, index: AreaIndex): AreaCoverage {
     if (part.productId === 'pointcloud')
       pointCloudParts.set(part.survey, [...(pointCloudParts.get(part.survey) ?? []), part.g])
   const pointCloudUnion = new Map([...pointCloudParts].map(([key, list]) => [key, manyUnion(list)]))
+  // Surveys with point-cloud tiles anywhere in the index read, under this shape or not: an index read
+  // for several blocks is measured over each block too, and a survey flown under one is known.
+  const listedPointClouds = new Set(
+    index.products
+      .filter((p) => p.productId === 'pointcloud')
+      .flatMap((p) => p.tiles.map((t) => surveyKey(t.properties))),
+  )
   /** Whether the index can say where a survey's rasters hold elevations. */
-  const checkable = (survey: string) => pointCloudUnion.has(survey) || index.pointCloudsElsewhere[survey] === true
+  const checkable = (survey: string) =>
+    pointCloudUnion.has(survey) || listedPointClouds.has(survey) || index.pointCloudsElsewhere[survey] === true
 
   const tiles: TileCoverage[] = []
-  /** Per tile, the part of the area that can hold its data. */
-  const possible = new Map<string, Geometry | null>()
   for (const part of parts) {
     const id = tileId(part.productId, part.tile.properties)
     const inAreaM2 = area(part.g)
@@ -137,7 +148,6 @@ export function areaCoverage(shape: AreaShape, index: AreaIndex): AreaCoverage {
       canHold = under ? intersection(part.g, under) : null
       withPointClouds = share(area(canHold), inAreaM2)
     }
-    possible.set(id, canHold)
     tiles.push({
       id,
       productId: part.productId,
@@ -147,6 +157,7 @@ export function areaCoverage(shape: AreaShape, index: AreaIndex): AreaCoverage {
       shareOfArea: share(inAreaM2, areaM2),
       withPointClouds,
       verdict: verdictFor(withPointClouds, pointCloud),
+      canHold,
     })
   }
 
@@ -157,11 +168,8 @@ export function areaCoverage(shape: AreaShape, index: AreaIndex): AreaCoverage {
       productId,
       tiles: own.length,
       listedShare: share(unionArea(ownParts.map((p) => p.g)), areaM2),
-      possibleShare: share(unionArea(own.map((t) => possible.get(t.id) ?? null)), areaM2),
-      uncheckedShare: share(
-        unionArea(own.filter((t) => t.verdict === 'unknown').map((t) => possible.get(t.id) ?? null)),
-        areaM2,
-      ),
+      possibleShare: share(unionArea(own.map((t) => t.canHold)), areaM2),
+      uncheckedShare: share(unionArea(own.filter((t) => t.verdict === 'unknown').map((t) => t.canHold)), areaM2),
       truncated,
     }
   })
@@ -186,7 +194,7 @@ export function areaCoverage(shape: AreaShape, index: AreaIndex): AreaCoverage {
               unionArea(parts.filter((p) => p.survey === key && p.productId === id).map((p) => p.g)),
               areaM2,
             ),
-            possibleShare: share(unionArea(list.map((t) => possible.get(t.id) ?? null)), areaM2),
+            possibleShare: share(unionArea(list.map((t) => t.canHold)), areaM2),
           },
         ]
       }),

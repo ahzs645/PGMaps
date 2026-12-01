@@ -8,7 +8,6 @@
  *
  * No DOM and no network: `fetch` is passed in, so the tests run anywhere.
  */
-import type { Feature, MultiPolygon, Polygon, Position } from 'geojson'
 import {
   LIDAR_BC_PRODUCTS,
   LIDAR_BC_SERVICE,
@@ -16,6 +15,15 @@ import {
   type LidarBcProductId,
   type LidarBcTile,
 } from './bcLidarIndex'
+
+// The global GeoJSON types: the road designer's standalone build lists no `geojson` package.
+type Feature<G extends GeoJSON.Geometry | null = GeoJSON.Geometry, P = GeoJSON.GeoJsonProperties> = GeoJSON.Feature<
+  G,
+  P
+>
+type MultiPolygon = GeoJSON.MultiPolygon
+type Polygon = GeoJSON.Polygon
+type Position = GeoJSON.Position
 
 export type AreaShape = Polygon | MultiPolygon
 export type TileOutline = Feature<Polygon | MultiPolygon, LidarBcTile>
@@ -197,13 +205,19 @@ export interface AreaIndex {
 }
 
 /**
- * The index under an area: every product's tiles, then, for each survey with rasters there but no
- * point-cloud tile, whether that survey published point clouds at all.
+ * The index under an area: every product's tiles (or those of `productIds`, with point clouds), then,
+ * for each survey with rasters there but no point-cloud tile, whether that survey published point
+ * clouds at all.
  */
-export async function readAreaIndex(shape: AreaShape, fetcher: typeof fetch, signal?: AbortSignal): Promise<AreaIndex> {
-  const products = await Promise.all(
-    LIDAR_BC_PRODUCTS.map((product) => readProductTiles(product, shape, fetcher, signal)),
-  )
+export async function readAreaIndex(
+  shape: AreaShape,
+  fetcher: typeof fetch,
+  signal?: AbortSignal,
+  /** Products to read; point clouds are always read, since they are the rasters' evidence. */
+  productIds?: readonly LidarBcProductId[],
+): Promise<AreaIndex> {
+  const wanted = LIDAR_BC_PRODUCTS.filter((p) => !productIds || p.id === 'pointcloud' || productIds.includes(p.id))
+  const products = await Promise.all(wanted.map((product) => readProductTiles(product, shape, fetcher, signal)))
   const withPointClouds = new Set(
     (products.find((p) => p.productId === 'pointcloud')?.tiles ?? []).map((t) => surveyKey(t.properties)),
   )

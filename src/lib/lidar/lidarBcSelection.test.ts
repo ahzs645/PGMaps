@@ -23,6 +23,7 @@ describe('an area from a block file', () => {
       features: [
         { type: 'Feature', properties: { BLOCK: 'A12' }, geometry: square(-122.8, 53.9) },
         { type: 'Feature', properties: {}, geometry: square(-122.7, 53.9) },
+        { type: 'Feature', properties: { name: 'PG-7' }, geometry: square(-122.6, 53.9) },
         {
           type: 'Feature',
           properties: { name: 'road' },
@@ -37,7 +38,7 @@ describe('an area from a block file', () => {
       ],
     }
     const choices = areaChoices(file)
-    expect(choices.map((c) => c.label)).toEqual(['BLOCK A12', 'Polygon 2'])
+    expect(choices.map((c) => c.label)).toEqual(['BLOCK A12', 'Polygon 2', 'PG-7'])
     expect(joinedArea(choices).type).toBe('MultiPolygon')
     expect(joinedArea(choices.slice(0, 1))).toBe(choices[0].shape)
   })

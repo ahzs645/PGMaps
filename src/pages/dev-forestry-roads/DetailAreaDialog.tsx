@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatBytes } from '@/lib/lidar/bcLidarIndex'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -16,6 +17,7 @@ import {
 } from './hrdem'
 import { cdedTilesFor } from './cdedDem'
 import { findLidarBcDem, type LidarBcDemTile, type LidarBcStatus } from './lidarBcDem'
+import type { LidarBcDemEvidence } from './lidarBcDemEvidence'
 import { cellFactorFor, LOCAL_DEM_MAX_CELL_FACTOR } from './localDemWindow'
 import { localMetricGrid, MAX_ROAD_RASTER_CELLS } from './terrain'
 import type { Coordinate, RoadProject } from './types'
@@ -365,7 +367,14 @@ type LidarState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; tiles: LidarBcDemTile[]; truncated: boolean; acquisition: LidarBcStatus[] | null }
+  | {
+      status: 'ready'
+      tiles: LidarBcDemTile[]
+      truncated: boolean
+      acquisition: LidarBcStatus[] | null
+      /** By tile link; `null` while read, or when it could not be read. */
+      evidence: Map<string, LidarBcDemEvidence> | null
+    }
 
 /** The LidarBC DEM tiles under `ring`, read live from the index whenever the area changes. */
 function useLidarBcTiles(ring: Coordinate[] | null): LidarState {
@@ -374,12 +383,24 @@ function useLidarBcTiles(ring: Coordinate[] | null): LidarState {
   useEffect(() => {
     if (!key) return
     const controller = new AbortController()
-    findLidarBcDem(JSON.parse(key) as Coordinate[], fetch, controller.signal).then(
-      (found) =>
-        setAnswer({
-          key,
-          state: { status: 'ready', tiles: found.tiles, truncated: found.truncated, acquisition: found.status },
-        }),
+    const area = JSON.parse(key) as Coordinate[]
+    // Whether each tile can hold elevations here: extra, so the tiles list without it.
+    const evidence = import('./lidarBcDemEvidence')
+      .then(({ lidarBcDemEvidence }) => lidarBcDemEvidence(area, fetch, controller.signal))
+      .catch(() => null)
+    findLidarBcDem(area, fetch, controller.signal).then(
+      (found) => {
+        const ready = {
+          status: 'ready' as const,
+          tiles: found.tiles,
+          truncated: found.truncated,
+          acquisition: found.status,
+        }
+        setAnswer({ key, state: { ...ready, evidence: null } })
+        void evidence.then(
+          (map) => !controller.signal.aborted && map && setAnswer({ key, state: { ...ready, evidence: map } }),
+        )
+      },
       (error: unknown) => {
         if (!controller.signal.aborted)
           setAnswer({
@@ -429,7 +450,7 @@ function LidarBcTileList({ state, problem }: { state: LidarState; problem: strin
         <li>Choose Load downloaded files… and pick them. Only this area&apos;s cells are read from them.</li>
       </ol>
       <ul className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-2 text-xs" aria-label="LidarBC DEM tiles">
-        {state.tiles.map((tile) => (
+        {orderedByEvidence(state.tiles, state.evidence).map((tile) => (
           <li key={tile.url} className="flex flex-wrap items-baseline justify-between gap-x-2">
             <a
               href={tile.url}
@@ -444,6 +465,7 @@ function LidarBcTileList({ state, problem }: { state: LidarState; problem: strin
               {tile.grid} · {tile.year} · {tile.project} · {tile.spacing}
               {tile.estimatedBytes ? ` · about ${formatBytes(tile.estimatedBytes)}` : ''}
             </span>
+            <EvidenceNote evidence={state.evidence?.get(tile.url)} />
           </li>
         ))}
       </ul>
@@ -452,10 +474,47 @@ function LidarBcTileList({ state, problem }: { state: LidarState; problem: strin
       )}
       <p className="text-xs text-muted-foreground">
         A listed tile is the tile&apos;s footprint, not its coverage: a 1:20,000 sheet from a floodplain flight can be
-        empty under the road. Loading reports how much of the area has elevations, and refuses files with none. Sizes
-        are typical for the product; the index has none. LidarBC states CGVD2013 heights for its DEMs.
+        empty under the road. Each tile says how much of the area its survey&apos;s point clouds reach, at most where it
+        can hold elevations; likely empty ones are listed last. Loading reports how much of the area has elevations, and
+        refuses files with none. Sizes are typical for the product; the index has none. LidarBC states CGVD2013 heights
+        for its DEMs.
       </p>
     </div>
+  )
+}
+
+/** Tiles that can hold elevations here first, then those that cannot be checked, likely empty last. */
+function orderedByEvidence(tiles: LidarBcDemTile[], evidence: Map<string, LidarBcDemEvidence> | null) {
+  if (!evidence) return tiles
+  const rank = (tile: LidarBcDemTile) => {
+    const verdict = evidence.get(tile.url)?.verdict
+    return verdict === 'likely-empty' ? 2 : verdict === 'unknown' || !verdict ? 1 : 0
+  }
+  return tiles
+    .map((tile, i) => ({ tile, i }))
+    .sort((a, b) => rank(a.tile) - rank(b.tile) || a.i - b.i)
+    .map((x) => x.tile)
+}
+
+/** The coverage page's check for one tile: at most how much of the area it holds elevations over. */
+function EvidenceNote({ evidence }: { evidence: LidarBcDemEvidence | undefined }) {
+  if (!evidence) return null
+  const share = (evidence.withPointClouds ?? 0) * 100
+  const text =
+    evidence.verdict === 'likely-empty'
+      ? 'Likely empty here: its survey has no point clouds under this area'
+      : evidence.verdict === 'partial'
+        ? `Elevations over at most ${share < 1 ? share.toFixed(2) : Math.round(share)}% of its part of the area`
+        : evidence.verdict === 'unknown'
+          ? 'Its survey has no point clouds in the index; cannot be checked'
+          : 'Its survey has points throughout its part of the area'
+  return (
+    <span
+      className={cn('w-full', evidence.verdict === 'likely-empty' ? 'text-destructive' : 'text-muted-foreground')}
+      data-testid="lidarbc-evidence"
+    >
+      {text}
+    </span>
   )
 }
 

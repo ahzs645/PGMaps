@@ -1,13 +1,23 @@
 import { useMemo, useState } from 'react'
-import { Download, PenLine, Upload, X } from 'lucide-react'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Download, PenLine, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
+import { DisclosureRow } from '@/components/ui/disclosure'
+import { FileButton } from '@/components/ui/file-button'
+import { FileDropField } from '@/components/ui/file-drop-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import type { MapSketchController } from '@/components/ui/map-sketch'
-import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { InlineAlert, KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
+import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
+import { SaveAsButton } from '@/components/ui/save-as-button'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { ShareBars } from '@/components/ui/share-bars'
 import { StatGroup } from '@/components/ui/stat-group'
-import { StyledSelect } from '@/components/ui/styled-select'
+import { StepSection } from '@/components/ui/step-section'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
-import { DEFAULT_LOCALE } from '@/lib/format'
+import { VirtualResultList } from '@/components/ui/virtual-result-list'
+import { downloadText } from '@/lib/download'
+import { DEFAULT_LOCALE, formatPercent } from '@/lib/format'
 import { GEO_FILE_ACCEPT, GEO_FILE_FORMATS } from '@/lib/geoFileImport'
 import {
   formatBytes,
@@ -17,16 +27,10 @@ import {
   type LidarBcProductId,
 } from '@/lib/lidar/bcLidarIndex'
 import type { AreaShape } from '@/lib/lidar/lidarBcArea'
-import { MEASURE_MAX_FILES, SAMPLE_COLOURS, SAMPLE } from '@/lib/lidar/demFileCoverage'
-import type { TileCoverage, TileVerdict } from '@/lib/lidar/lidarBcAreaCoverage'
-import {
-  pickedBytes,
-  pickedCsv,
-  pickedGeoJson,
-  pickedLinks,
-  type AreaChoice,
-  type PickedTile,
-} from '@/lib/lidar/lidarBcSelection'
+import type { AreaCoverage, TileCoverage, TileVerdict } from '@/lib/lidar/lidarBcAreaCoverage'
+import { MEASURE_MAX_FILES, SAMPLE, SAMPLE_COLOURS } from '@/lib/lidar/demFileCoverage'
+import { DATA_KINDS, type DataKind, type DownloadOption } from '@/lib/lidar/lidarBcDownloadPlan'
+import { pickedBytes, pickedCsv, pickedGeoJson, pickedLinks, type PickedTile } from '@/lib/lidar/lidarBcSelection'
 import { cn } from '@/lib/utils'
 import type { AreaState, useDemMeasure } from './useLidarBcArea'
 
@@ -39,18 +43,23 @@ export const VERDICT_COLOURS: Record<TileVerdict, string> = {
 }
 export const PICKED_COLOUR = '#7c3aed'
 export const AREA_COLOUR = '#0f172a'
+/** Files of the chosen download options, outlined on the map. */
+export const PLANNED_COLOUR = '#0891b2'
 
-const percent = (share: number) => {
-  const value = share * 100
-  if (value > 0 && value < 0.01) return '<0.01%'
-  if (value < 100 && value > 99.9) return '>99.9%'
-  const digits = value < 1 ? 2 : value < 10 ? 1 : 0
-  return `${value.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: digits })}%`
+/** A share as a percentage, with two decimals below 1% and the ends marked (`<0.01%`, `>99.9%`). */
+export function formatShare(share: number) {
+  if (share > 0 && share < 0.0001) return '<0.01%'
+  if (share < 1 && share > 0.999) return '>99.9%'
+  return formatPercent(share, { maximumFractionDigits: share < 0.01 ? 2 : share < 0.1 ? 1 : 0 })
 }
-export const formatShare = percent
+const percent = formatShare
 const hectares = (m2: number) =>
   `${(m2 / 10_000).toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: m2 < 100_000 ? 1 : 0 })} ha`
 const productName = (product: LidarBcProduct) => `${product.label} · ${product.grid}`
+const sizeText = (bytes: number, unmeasured: number) =>
+  `≈ ${formatBytes(bytes)}${unmeasured ? ` + ${unmeasured} of unmeasured size` : ''}`
+const plural = (n: number, one: string, many = `${one}s`) =>
+  `${n.toLocaleString(DEFAULT_LOCALE)} ${n === 1 ? one : many}`
 
 /** What a tile's verdict means for the reader, in a few words. */
 export function verdictText(row: Pick<TileCoverage, 'verdict' | 'withPointClouds'>): string {
@@ -68,156 +77,187 @@ export function verdictText(row: Pick<TileCoverage, 'verdict' | 'withPointClouds
   }
 }
 
-function saveText(text: string, name: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }))
-  const link = Object.assign(document.createElement('a'), { href: url, download: name })
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+const TEXT_FILE = { mime: 'text/plain', extension: 'txt', description: 'Download links' }
+const CSV_FILE = { mime: 'text/csv', extension: 'csv', description: 'CSV table' }
+const GEOJSON_FILE = { mime: 'application/geo+json', extension: 'geojson', description: 'GeoJSON outlines' }
+
+/** Links, CSV and outlines of some tiles; the links file, the one a download manager reads, also by Save as. */
+function TileFiles({ tiles, name }: { tiles: readonly PickedTile[]; name: string }) {
+  const stamp = new Date().toISOString().slice(0, 10)
+  const files = [
+    { label: 'Links (.txt)', type: TEXT_FILE, content: () => pickedLinks(tiles) },
+    { label: 'CSV', type: CSV_FILE, content: () => pickedCsv(tiles) },
+    { label: 'Outlines', type: GEOJSON_FILE, content: () => JSON.stringify(pickedGeoJson(tiles)) },
+  ]
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {files.map((file) => (
+        <Button
+          key={file.label}
+          size="sm"
+          variant="outline"
+          onClick={() => downloadText(file.content(), `${name}-${stamp}.${file.type.extension}`, file.type.mime)}
+        >
+          <Download aria-hidden="true" />
+          {file.label}
+        </Button>
+      ))}
+      <SaveAsButton suggestedName={`${name}-${stamp}`} fileType={TEXT_FILE} content={files[0].content}>
+        Save links as…
+      </SaveAsButton>
+    </div>
+  )
 }
 
-const fileButton = cn(
-  buttonVariants({ variant: 'outline', size: 'sm' }),
-  'cursor-pointer focus-within:ring-2 focus-within:ring-ring',
-)
-
-export interface AreaInput {
+export interface AreaBlock {
+  id: string
   name: string
-  choices: AreaChoice[]
-  /** Index into `choices`, or -1 for all of them joined. */
-  chosen: number
+  /** The file it came from, or "Drawn". */
+  source: string
   shape: AreaShape
 }
 
-/** Where the area comes from: a block file, a drawn shape, and what is set now. */
-export function AreaSource({
-  area,
+/** Step 1: the blocks, from files or drawn, each removable. */
+export function BlocksStep({
+  blocks,
+  areaM2,
   sketch,
   onFinishDrawing,
   importing,
   importError,
+  limitNote,
   onImport,
-  onChoose,
+  onRemove,
   onClear,
+  onShow,
 }: {
-  area: AreaInput | null
+  blocks: readonly AreaBlock[]
+  areaM2: number | null
   sketch: MapSketchController
   onFinishDrawing: () => void
   importing: boolean
   importError: string
-  onImport: (file: File) => void
-  onChoose: (index: number) => void
+  limitNote: string
+  onImport: (files: File[]) => void
+  onRemove: (id: string) => void
   onClear: () => void
+  onShow: (block: AreaBlock) => void
 }) {
   const drawing = sketch.state.mode === 'drawing'
   return (
-    <SidebarSection
-      title="Check an area"
-      subtitle={area ? undefined : 'What LidarBC has under a block: import its outline or draw it.'}
-      actions={
-        area ? (
-          <TextButton onClick={onClear} aria-label="Clear the area">
-            Clear
-          </TextButton>
-        ) : (
-          <InfoTip label="How the area is checked">
-            Every product&rsquo;s tiles under the area are read from LidarBC&rsquo;s index and measured against it. A
-            listed raster is only a footprint: a 1:20,000 sheet can be empty over most of its square. A DEM or DSM is
-            made from its survey&rsquo;s point cloud, so where that survey published no point-cloud tile the raster
-            holds no elevations; the page reports the share that can hold them as &ldquo;at most&rdquo;. To know
-            exactly, download the files and measure them below.
-          </InfoTip>
-        )
+    <StepSection
+      step={1}
+      title="Your blocks"
+      status={blocks.length ? 'done' : 'current'}
+      summary={
+        blocks.length
+          ? `${plural(blocks.length, 'block')}${areaM2 ? ` · ${hectares(areaM2)}` : ''}`
+          : 'Import or draw the blocks to check'
       }
+      defaultOpen
+      contentClassName="px-4 pb-4"
     >
-      {area ? (
-        <div className="space-y-2 text-xs">
-          <p className="font-medium text-foreground">{area.name}</p>
-          {area.choices.length > 1 && (
-            <StyledSelect
-              aria-label="Polygon to check"
-              className="w-full"
-              value={String(area.chosen)}
-              onValueChange={(value) => onChoose(Number(value))}
-              options={[
-                { value: '-1', label: `All ${area.choices.length} polygons` },
-                ...area.choices.map((choice, i) => ({ value: String(i), label: choice.label })),
-              ]}
+      <div className="space-y-2">
+        {blocks.length > 0 && (
+          <ul aria-label="Blocks" className="divide-y rounded-md border">
+            {blocks.map((block) => (
+              <li key={block.id} className="flex items-center">
+                <ResultRow
+                  className="py-2"
+                  title={block.name}
+                  subtitle={block.source}
+                  dotColor={AREA_COLOUR}
+                  onClick={() => onShow(block)}
+                  aria-label={`Show ${block.name} on the map`}
+                />
+                <button
+                  type="button"
+                  className="mr-2 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent"
+                  onClick={() => onRemove(block.id)}
+                  aria-label={`Remove ${block.name}`}
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {drawing ? (
+          <div className="space-y-2 rounded-md border p-2">
+            <p className="text-xs text-muted-foreground">
+              Click the block&rsquo;s corners on the map. Click the first corner or double-click to finish.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={onFinishDrawing} disabled={!sketch.canFinish}>
+                Add block
+              </Button>
+              <Button size="sm" variant="outline" onClick={sketch.undo} disabled={!sketch.canUndo}>
+                Undo
+              </Button>
+              <Button size="sm" variant="ghost" onClick={sketch.clear}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <FileDropField
+              label="Block files"
+              filesLabel={blocks.length ? 'Add more blocks' : 'Import blocks'}
+              accept={GEO_FILE_ACCEPT}
+              multiple
+              disabled={importing}
+              dropHint={`${GEO_FILE_FORMATS}; read in this browser only`}
+              inputProps={{ 'aria-label': 'Import block outlines' }}
+              onFiles={(files) => onImport(files.map((f) => f.file))}
             />
-          )}
-        </div>
-      ) : drawing ? (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">
-            Click the area&rsquo;s corners on the map. Click the first corner or double-click to finish.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={onFinishDrawing} disabled={!sketch.canFinish}>
-              Finish
-            </Button>
-            <Button size="sm" variant="outline" onClick={sketch.undo} disabled={!sketch.canUndo}>
-              Undo
-            </Button>
-            <Button size="sm" variant="ghost" onClick={sketch.clear}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
-            <label className={fileButton} aria-disabled={importing}>
-              <Upload aria-hidden="true" />
-              {importing ? 'Reading…' : 'Import block…'}
-              <input
-                aria-label="Import a block outline"
-                type="file"
-                className="sr-only"
-                accept={GEO_FILE_ACCEPT}
-                disabled={importing}
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  e.target.value = ''
-                  if (file) onImport(file)
-                }}
-              />
-            </label>
-            <Button size="sm" variant="outline" onClick={() => sketch.start('polygon')}>
-              <PenLine aria-hidden="true" />
-              Draw on map
-            </Button>
-          </div>
-          <p className="text-2xs text-muted-foreground">{GEO_FILE_FORMATS}. Read in this browser only.</p>
-        </div>
-      )}
-      {importError && (
-        <InlineAlert tone="error" className="mt-2">
-          {importError}
-        </InlineAlert>
-      )}
-    </SidebarSection>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => sketch.start('polygon')}>
+                <PenLine aria-hidden="true" />
+                Draw a block
+              </Button>
+              {blocks.length > 1 && (
+                <ConfirmRemoveButton
+                  label="Clear all blocks"
+                  question={`Remove all ${blocks.length} blocks?`}
+                  detail="Drawn blocks cannot be brought back; imported ones can be imported again."
+                  onConfirm={onClear}
+                >
+                  Clear all
+                </ConfirmRemoveButton>
+              )}
+            </div>
+          </>
+        )}
+        {importing && <InlineAlert loading>Reading…</InlineAlert>}
+        {importError && <InlineAlert tone="error">{importError}</InlineAlert>}
+        {limitNote && <InlineAlert tone="warning">{limitNote}</InlineAlert>}
+      </div>
+    </StepSection>
   )
 }
 
-/** What LidarBC has under the area, by product and survey, with the current product's tiles to pick. */
-export function AreaResults({
+/** Step 2: what LidarBC has under the blocks, by product, survey and block, and one product's tiles. */
+export function CoverageStep({
   state,
+  perBlock,
   product,
   onProduct,
   picked,
   onToggle,
   onPick,
-  onFocus,
+  onYear,
 }: {
   state: AreaState
+  perBlock: { block: AreaBlock; coverage: AreaCoverage }[]
   product: LidarBcProduct
   onProduct: (id: LidarBcProductId) => void
   picked: ReadonlySet<string>
   onToggle: (row: TileCoverage) => void
   onPick: (rows: TileCoverage[]) => void
-  onFocus: (row: TileCoverage) => void
+  onYear: (year: number) => void
 }) {
   const { coverage } = state
-  const [allRows, setAllRows] = useState(false)
   const rows = useMemo(
     () =>
       (coverage?.tiles ?? [])
@@ -225,94 +265,76 @@ export function AreaResults({
         .sort((a, b) => b.shareOfArea - a.shareOfArea || b.tile.properties.year - a.tile.properties.year),
     [coverage, product.id],
   )
-  const shown = allRows ? rows : rows.slice(0, 40)
   const withData = rows.filter((r) => r.verdict !== 'likely-empty')
-  const pointClouds = coverage?.products.find((p) => p.productId === 'pointcloud')
-  const best = (ids: LidarBcProductId[]) =>
-    Math.max(0, ...(coverage?.products.filter((p) => ids.includes(p.productId)).map((p) => p.possibleShare) ?? []))
+  // The tile list is virtual: it renders only while both folds are open, never hidden (its rows would
+  // measure 0 × 0 and the list would set state without end; docs/shared-ui.md, Result lists).
+  const [stepOpen, setStepOpen] = useState(true)
+  const [tilesOpen, setTilesOpen] = useState(false)
+  const best = (c: AreaCoverage, ids: LidarBcProductId[]) =>
+    Math.max(0, ...c.products.filter((p) => ids.includes(p.productId)).map((p) => p.possibleShare))
+  const shown = coverage?.products.filter((p) => p.tiles > 0) ?? []
   return (
-    <>
-      <SidebarSection
-        title="Available in this area"
-        subtitle={coverage ? `${hectares(coverage.areaM2)} · read live from LidarBC` : undefined}
-        actions={
-          <InfoTip label="What these shares mean">
-            &ldquo;Listed&rdquo; is the share of the area inside a tile the index lists. &ldquo;Can hold data&rdquo;
-            keeps only the part under the same survey&rsquo;s point-cloud tiles: a DEM or DSM has no elevations where
-            its survey has no points, so this is an upper bound. On three 2019 floodplain sheets read in full, no square
-            without a point-cloud tile held an elevation, and sheet 093i003 had elevations over 0.3% of its area. A
-            survey with no point clouds in the index cannot be checked; its rasters count as listed.
-          </InfoTip>
-        }
-      >
-        {state.loading && <p className="text-xs text-muted-foreground">Reading LidarBC&rsquo;s index…</p>}
-        {state.error && (
-          <InlineAlert tone="error">
-            {state.error}{' '}
-            <button type="button" className="underline" onClick={state.retry}>
-              Retry
-            </button>
-          </InlineAlert>
-        )}
+    <StepSection
+      step={2}
+      title="What LidarBC has there"
+      status={coverage ? 'done' : 'current'}
+      open={stepOpen}
+      onOpenChange={setStepOpen}
+      summary={
+        coverage
+          ? `Point clouds ${percent(best(coverage, ['pointcloud']))} · DEM ≤ ${percent(best(coverage, ['dem2500', 'dem20000']))}`
+          : state.loading
+            ? 'Reading LidarBC’s index…'
+            : undefined
+      }
+      reference={
+        <InfoTip label="What these shares mean">
+          &ldquo;Listed&rdquo; is the share of the blocks inside a tile the index lists. &ldquo;Can hold data&rdquo;
+          keeps only the part under the same survey&rsquo;s point-cloud tiles: a DEM or DSM has no elevations where its
+          survey has no points, so this is an upper bound. On three 2019 floodplain sheets read in full, no square
+          without a point-cloud tile held an elevation; sheet 093i003 held elevations over 0.067% of its area. A survey
+          with no point clouds in the index cannot be checked; its rasters count as listed.
+        </InfoTip>
+      }
+      contentClassName="px-4 pb-4"
+    >
+      <ListState loading={state.loading} loadingLabel="Reading LidarBC’s index…" error={state.error || null}>
         {coverage && (
           <div className="space-y-3">
             <StatGroup
               variant="tiles"
               size="sm"
-              aria-label="Share of the area each kind of data can cover"
+              aria-label="Share of the blocks each kind of data can cover"
               items={[
-                { label: 'Point clouds', value: percent(pointClouds?.listedShare ?? 0) },
-                { label: 'Bare-earth DEM', value: `≤ ${percent(best(['dem2500', 'dem20000']))}` },
-                { label: 'Surface model', value: `≤ ${percent(best(['dsm2500', 'dsm10000', 'dsm20000']))}` },
+                { label: 'Point clouds', value: percent(best(coverage, ['pointcloud'])) },
+                { label: 'Bare-earth DEM', value: `≤ ${percent(best(coverage, ['dem2500', 'dem20000']))}` },
+                {
+                  label: 'Surface model',
+                  value: `≤ ${percent(best(coverage, ['dsm2500', 'dsm10000', 'dsm20000']))}`,
+                },
               ]}
             />
-            <table className="w-full text-xs tabular-nums" aria-label="Coverage of the area by product">
-              <thead className="text-2xs text-muted-foreground">
-                <tr>
-                  <th className="py-1 text-left font-medium">Product</th>
-                  <th className="py-1 pl-2 text-right font-medium">Tiles</th>
-                  <th className="py-1 pl-2 text-right font-medium">Listed</th>
-                  <th className="py-1 pl-2 text-right font-medium">Can hold data</th>
-                </tr>
-              </thead>
-              <tbody>
-                {coverage.products.map((p) => {
-                  const item = productById(p.productId)!
-                  return (
-                    <tr
-                      key={p.productId}
-                      className={cn(
-                        'border-t',
-                        p.productId === product.id && 'bg-accent/60',
-                        !p.tiles && 'text-muted-foreground',
-                      )}
-                    >
-                      <td className="py-1 pr-1">
-                        <button
-                          type="button"
-                          className="text-left hover:underline"
-                          onClick={() => onProduct(p.productId)}
-                        >
-                          {productName(item)}
-                        </button>
-                      </td>
-                      <td className="py-1 pl-2 text-right">
-                        {p.tiles.toLocaleString(DEFAULT_LOCALE)}
-                        {p.truncated ? '+' : ''}
-                      </td>
-                      <td className="py-1 pl-2 text-right">{p.tiles ? percent(p.listedShare) : '–'}</td>
-                      <td className="py-1 pl-2 text-right">
-                        {!p.tiles
-                          ? '–'
-                          : p.productId === 'pointcloud'
-                            ? percent(p.possibleShare)
-                            : `≤ ${percent(p.possibleShare)}${p.uncheckedShare > 0 ? '*' : ''}`}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+            {shown.length > 0 ? (
+              <ShareBars
+                aria-label="Each product: listed, and can hold data"
+                layout="stacked"
+                series={[
+                  { label: 'Listed', className: 'bg-slate-400' },
+                  { label: 'Data', className: 'bg-emerald-600' },
+                ]}
+                max={100}
+                items={shown.map((p) => ({
+                  key: p.productId,
+                  label: productName(productById(p.productId)!),
+                  values: [p.listedShare * 100, p.possibleShare * 100],
+                  display: `${plural(p.tiles, 'tile')} · listed ${percent(p.listedShare)} · data ${p.productId === 'pointcloud' ? '' : '≤ '}${percent(p.possibleShare)}${p.uncheckedShare > 0 ? '*' : ''}`,
+                }))}
+                selectedKey={product.id}
+                onSelect={(key) => key && onProduct(key as LidarBcProductId)}
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">LidarBC lists no tiles of any product under the blocks.</p>
+            )}
             {coverage.products.some((p) => p.uncheckedShare > 0) && (
               <p className="text-2xs text-muted-foreground">
                 * Includes rasters from surveys with no point clouds in the index, which cannot be checked.
@@ -320,66 +342,73 @@ export function AreaResults({
             )}
             {coverage.products.some((p) => p.truncated) && (
               <InlineAlert tone="warning">
-                The area lists too many tiles to read them all; choose a smaller area.
+                The blocks list too many tiles to read them all; check fewer at once.
               </InlineAlert>
             )}
-            {coverage.surveys.length > 0 && (
-              <div className="space-y-1.5">
-                <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">Surveys</p>
-                {coverage.surveys.map((s) => (
-                  <div key={s.key} className="rounded border px-2 py-1.5 text-xs">
-                    <p className="font-medium text-foreground">
-                      {s.year} · {s.project || 'Project not stated'}
-                    </p>
-                    <p className="text-muted-foreground">
-                      {s.checkable
-                        ? `Point clouds cover ${percent(s.pointCloudShare)} of the area.`
-                        : 'No point clouds in the index: where its rasters hold elevations cannot be checked.'}
-                    </p>
-                    <p className="text-muted-foreground">
-                      {s.products
-                        .map((p) => {
-                          const item = productById(p.productId)!
-                          const can =
-                            p.productId === 'pointcloud' || !s.checkable ? '' : `, data ≤ ${percent(p.possibleShare)}`
-                          return `${item.label} ${item.grid}: ${p.tiles} listed over ${percent(p.listedShare)}${can}`
-                        })
-                        .join(' · ')}
-                    </p>
-                  </div>
-                ))}
-              </div>
+            {perBlock.length > 1 && (
+              <KeyValueRows
+                variant="divided"
+                size="sm"
+                rows={perBlock.map(({ block, coverage: c }) => ({
+                  label: block.name,
+                  value: `PC ${percent(best(c, ['pointcloud']))} · DEM ≤ ${percent(best(c, ['dem2500', 'dem20000']))}`,
+                }))}
+              />
             )}
-            {coverage.tiles.length === 0 && (
-              <p className="text-xs text-muted-foreground">LidarBC lists no tiles of any product under this area.</p>
+            {coverage.surveys.length > 0 && (
+              <div>
+                <ListHeader count={coverage.surveys.length} noun={['survey', 'surveys']} sticky={false} />
+                <ul aria-label="Surveys under the blocks" className="divide-y rounded-md border">
+                  {coverage.surveys.map((s) => (
+                    <li key={s.key}>
+                      <ResultRow
+                        className="py-2"
+                        title={`${s.year} · ${s.project || 'Project not stated'}`}
+                        subtitle={
+                          s.checkable
+                            ? `Point clouds over ${percent(s.pointCloudShare)} of the blocks`
+                            : 'No point clouds in the index: cannot be checked'
+                        }
+                        meta={s.products
+                          .map((p) => {
+                            const item = productById(p.productId)!
+                            return `${item.label} ${item.grid}: ${p.tiles}`
+                          })
+                          .join(' · ')}
+                        onClick={() => onYear(s.year)}
+                        aria-label={`Show ${s.year} tiles only`}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         )}
-        <p className="mt-2 text-2xs text-muted-foreground">
-          Acquisition status:{' '}
-          {state.status == null
-            ? state.statusError
-              ? 'not read.'
-              : '…'
-            : state.status.length
-              ? state.status.map((s) => `${s.status}${s.year ? ` (${s.year})` : ''}`).join(', ') + '.'
-              : 'none mapped here.'}{' '}
-          <InfoTip label="About the acquisition status">
-            LidarBC&rsquo;s status layer, behind its availability dashboard: planned, flown (&ldquo;Actual
-            Acquisition&rdquo;) or available, by year. It is the only public sign of LiDAR flown but not yet published.
-            Its owner names it &ldquo;Progress_Dummy_Data&rdquo;, so treat it as a lead to confirm with LidarBC, never a
-            promise.
-          </InfoTip>
-        </p>
-      </SidebarSection>
-      {coverage && (
-        <SidebarSection
-          title={`${productName(product)} under the area`}
-          subtitle={
-            rows.length
-              ? `${rows.length} ${rows.length === 1 ? 'tile' : 'tiles'} · click a row or a tile to select it`
-              : 'None listed'
-          }
+      </ListState>
+      <p className="mt-2 text-2xs text-muted-foreground">
+        Acquisition status:{' '}
+        {state.status == null
+          ? state.statusError
+            ? 'not read.'
+            : '…'
+          : state.status.length
+            ? state.status.map((s) => `${s.status}${s.year ? ` (${s.year})` : ''}`).join(', ') + '.'
+            : 'none mapped here.'}{' '}
+        <InfoTip label="About the acquisition status">
+          LidarBC&rsquo;s status layer, behind its availability dashboard: planned, flown (&ldquo;Actual
+          Acquisition&rdquo;) or available, by year. It is the only public sign of LiDAR flown but not yet published.
+          Its owner names it &ldquo;Progress_Dummy_Data&rdquo;, so treat it as a lead to confirm with LidarBC, never a
+          promise.
+        </InfoTip>
+      </p>
+      {coverage && rows.length > 0 && (
+        <DisclosureRow
+          className="mt-3"
+          title={`${productName(product)} tiles (${rows.length.toLocaleString(DEFAULT_LOCALE)})`}
+          summary={`${withData.length.toLocaleString(DEFAULT_LOCALE)} can hold data · click one to select it`}
+          open={tilesOpen}
+          onOpenChange={setTilesOpen}
           actions={
             withData.length > 0 ? (
               <TextButton onClick={() => onPick(withData)}>
@@ -388,176 +417,317 @@ export function AreaResults({
             ) : undefined
           }
         >
-          {rows.length > 0 && (
-            <ul className="space-y-1" aria-label={`${product.label} tiles under the area`}>
-              {shown.map((row) => {
-                const isPicked = picked.has(row.id)
+          {tilesOpen && stepOpen && (
+            <VirtualResultList
+              items={rows}
+              getKey={(row) => row.id}
+              estimateSize={56}
+              label={`${product.label} tiles under the blocks`}
+            >
+              {(row) => (
+                <ResultRow
+                  className="py-2"
+                  title={`${row.tile.properties.maptile} · ${row.tile.properties.year}`}
+                  subtitle={verdictText(row)}
+                  dotColor={VERDICT_COLOURS[row.verdict]}
+                  trailing={percent(row.shareOfArea)}
+                  selected={picked.has(row.id)}
+                  accent="violet"
+                  onClick={() => onToggle(row)}
+                  aria-label={`${picked.has(row.id) ? 'Unselect' : 'Select'} tile ${row.tile.properties.maptile} (${row.tile.properties.year})`}
+                />
+              )}
+            </VirtualResultList>
+          )}
+        </DisclosureRow>
+      )}
+    </StepSection>
+  )
+}
+
+/** Step 3: choose among the ways to get one kind of data, then the files to download. */
+export function DownloadStep({
+  ready,
+  kind,
+  onKind,
+  options,
+  chosen,
+  onChoose,
+  onPickFiles,
+}: {
+  ready: boolean
+  kind: DataKind
+  onKind: (kind: DataKind) => void
+  options: DownloadOption[]
+  chosen: ReadonlySet<string>
+  onChoose: (id: string) => void
+  onPickFiles: (tiles: PickedTile[]) => void
+}) {
+  const files = useMemo(() => {
+    const seen = new Map<string, PickedTile & { gainShare: number }>()
+    for (const option of options)
+      if (chosen.has(option.id))
+        for (const f of option.files)
+          if (!seen.has(f.row.id))
+            seen.set(f.row.id, { id: f.row.id, productId: f.row.productId, tile: f.row.tile, gainShare: f.gainShare })
+    return [...seen.values()]
+  }, [options, chosen])
+  const size = pickedBytes(files)
+  const label = DATA_KINDS.find((k) => k.id === kind)!.label
+  return (
+    <StepSection
+      step={3}
+      title="Choose what to download"
+      status={!ready ? 'todo' : files.length ? 'done' : 'current'}
+      summary={
+        ready
+          ? `${label}: ${plural(files.length, 'file')}${files.length ? ` · ${sizeText(size.bytes, size.unmeasured)}` : ''}`
+          : 'After the check'
+      }
+      reference={
+        <InfoTip label="How the options are made">
+          Each option is one survey&rsquo;s files on one grid. The recommended one takes the newest survey first and,
+          within it, the finest grid (a 6.5 MB 1:2,500 DEM tile before a 600 MB 1:20,000 sheet over the same ground),
+          and adds an older file only for ground the newer ones leave. Files likely empty under your blocks are left out
+          and counted. Sizes are the product&rsquo;s median: the index lists none.
+        </InfoTip>
+      }
+      defaultOpen
+      contentClassName="px-4 pb-4"
+    >
+      {!ready ? (
+        <p className="text-xs text-muted-foreground">Add a block to see the ways to get its data.</p>
+      ) : (
+        <div className="space-y-3">
+          <SegmentedControl
+            label="Kind of data"
+            size="sm"
+            value={kind}
+            options={DATA_KINDS.map((k) => ({ value: k.id, label: k.label }))}
+            onChange={onKind}
+          />
+          {options.length === 0 ? (
+            <p className="text-xs text-muted-foreground">LidarBC lists no {label.toLowerCase()} under your blocks.</p>
+          ) : (
+            <ul aria-label={`Ways to get the ${label.toLowerCase()}`} className="divide-y rounded-md border">
+              {options.map((option) => {
+                const grids = option.productIds.map((id) => productById(id)!)
+                const empty = option.emptySkipped.length
+                const slivers = option.sliverSkipped.length
+                const left = [
+                  empty ? plural(empty, 'likely empty file') : '',
+                  slivers ? `${plural(slivers, 'file')} reaching under 0.1%` : '',
+                ].filter(Boolean)
                 return (
-                  <li key={row.id} className="flex items-start gap-2 text-xs">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5"
-                      checked={isPicked}
-                      onChange={() => onToggle(row)}
-                      aria-label={`Select tile ${row.tile.properties.maptile} (${row.tile.properties.year})`}
+                  <li key={option.id}>
+                    <ResultRow
+                      className="py-2"
+                      title={
+                        option.id === 'best'
+                          ? 'Recommended: newest first'
+                          : `${option.recommended ? 'Recommended: ' : ''}${option.years[0]} · ${option.project || 'Project not stated'}`
+                      }
+                      subtitle={`${grids.map((g) => `${g.grid} ${g.format}`).join(' + ')} · ${option.detail}${option.id === 'best' ? ` · ${option.years.join(', ')}` : ''}`}
+                      meta={
+                        option.files.length
+                          ? `${plural(option.files.length, 'file')} · ${sizeText(option.bytes, option.unmeasured)}${left.length ? ` · left out: ${left.join(', ')}` : ''}`
+                          : `Listed over ${percent(option.listedShare)}, but ${empty ? 'likely empty there' : 'reaching only a sliver'}: nothing to download`
+                      }
+                      trailing={
+                        option.files.length
+                          ? `${kind === 'pointcloud' ? '' : '≤ '}${percent(option.coveredShare)}`
+                          : '–'
+                      }
+                      selected={chosen.has(option.id)}
+                      accent="cyan"
+                      disabled={!option.files.length}
+                      onClick={() => onChoose(option.id)}
                     />
-                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onFocus(row)}>
-                      <span className="font-medium text-foreground">{row.tile.properties.maptile}</span>{' '}
-                      <span className="text-muted-foreground">
-                        {row.tile.properties.year} · {percent(row.shareOfArea)} of the area
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span
-                          aria-hidden="true"
-                          className="inline-block size-2 rounded-full"
-                          style={{ background: VERDICT_COLOURS[row.verdict] }}
-                        />
-                        <span className="text-muted-foreground">{verdictText(row)}</span>
-                      </span>
-                    </button>
                   </li>
                 )
               })}
             </ul>
           )}
-          {rows.length > shown.length && (
-            <TextButton className="mt-1" onClick={() => setAllRows(true)}>
-              Show all {rows.length}
-            </TextButton>
+          {files.length > 0 && (
+            <div className="space-y-2">
+              <ListHeader
+                count={files.length}
+                noun={['file to download', 'files to download']}
+                sticky={false}
+                aside={<span className="text-2xs">{sizeText(size.bytes, size.unmeasured)}</span>}
+              />
+              <ul aria-label="Files to download" className="max-h-72 space-y-1 overflow-y-auto text-xs">
+                {files.map((f) => {
+                  const product = productById(f.productId)!
+                  const file = storedFile(product, f.tile.properties)
+                  return (
+                    <li key={f.id} className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="font-medium">{f.tile.properties.maptile}</span>{' '}
+                        <span className="text-muted-foreground">
+                          {f.tile.properties.year} · {product.grid} {file.format}
+                          {product.medianBytes ? ` · ~${formatBytes(product.medianBytes)}` : ''} · adds{' '}
+                          {percent(f.gainShare)}
+                        </span>
+                      </span>
+                      {file.url && (
+                        <Button asChild size="sm" variant="outline">
+                          <a href={file.url} download aria-label={`Download ${f.tile.properties.maptile}`}>
+                            <Download aria-hidden="true" />
+                            {file.format}
+                          </a>
+                        </Button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <TextButton onClick={() => onPickFiles(files)}>Add these to the selection</TextButton>
+              </div>
+              <TileFiles tiles={files} name={`lidarbc-${kind}`} />
+              <p className="text-2xs text-muted-foreground">
+                The province&rsquo;s store lets a browser download each file but not this page fetch them: download them
+                one by one, or hand the links file to <code>wget -i</code> or a download manager. Then measure the
+                rasters in step 4.
+              </p>
+            </div>
           )}
-        </SidebarSection>
+        </div>
       )}
-    </>
+    </StepSection>
   )
 }
 
-/** Measures downloaded GeoTIFFs over the area: the exact share with elevations. */
-export function MeasureFiles({
+/** Step 4: measure downloaded GeoTIFFs over the blocks, the exact share with elevations. */
+export function MeasureStep({
+  ready,
   measure,
   shown,
   onShown,
 }: {
+  ready: boolean
   measure: ReturnType<typeof useDemMeasure>
   shown: boolean
   onShown: (shown: boolean) => void
 }) {
   const { result } = measure
   return (
-    <SidebarSection
-      title="Measure downloaded files"
-      subtitle="The exact share with elevations, from the files themselves"
-      actions={
+    <StepSection
+      step={4}
+      title="Check the downloaded files"
+      status={!ready ? 'todo' : result ? 'done' : 'current'}
+      summary={result ? `Elevations over ${percent(result.elevationShare)}` : 'The exact share with elevations'}
+      reference={
         <InfoTip label="How files are measured">
           LidarBC&rsquo;s files cannot be read by this page from the province (its store sends no CORS headers), so pick
-          the DEM or DSM GeoTIFFs you downloaded. Each file is read in place, only the rows the area crosses: a 600 MB
-          sheet costs a few megabytes. The area is sampled on a grid at most 1 m apart, up to 250,000 points, and each
-          point reads the file&rsquo;s cell under it. Nothing is uploaded.
+          the DEM or DSM GeoTIFFs you downloaded. Each file is read in place, only the rows the blocks cross: a 600 MB
+          sheet costs a few megabytes. The blocks are sampled on a grid at most 1 m apart, up to 250,000 points, and
+          each point reads the file&rsquo;s cell under it (or one within a point&rsquo;s spacing of it, for a large
+          area). Nothing is uploaded.
         </InfoTip>
       }
+      defaultOpen={false}
+      contentClassName="px-4 pb-4"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <label className={fileButton} aria-disabled={measure.running}>
-          <Upload aria-hidden="true" />
-          Pick GeoTIFFs…
-          <input
-            aria-label="Pick downloaded GeoTIFFs to measure"
-            type="file"
-            className="sr-only"
-            multiple
-            accept=".tif,.tiff"
-            disabled={measure.running}
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? [])
-              e.target.value = ''
-              measure.run(files)
-            }}
-          />
-        </label>
-        {measure.running && (
-          <>
-            <span className="text-xs text-muted-foreground" role="status">
-              Reading… {Math.round(measure.progress * 100)}%
-            </span>
-            <TextButton onClick={measure.cancel}>Cancel</TextButton>
-          </>
-        )}
-      </div>
-      <p className="mt-1 text-2xs text-muted-foreground">Up to {MEASURE_MAX_FILES} files at once.</p>
-      {measure.error && (
-        <InlineAlert tone="error" className="mt-2">
-          {measure.error}
-        </InlineAlert>
-      )}
-      {result && (
-        <div className="mt-2 space-y-2" role="status">
-          <StatGroup
-            variant="tiles"
-            size="sm"
-            aria-label="Measured coverage of the area"
-            items={[
-              { label: 'Elevations', value: percent(result.elevationShare), tone: 'success' },
-              {
-                label: 'Empty in file',
-                value: percent(result.emptyShare),
-                tone: result.emptyShare > 0 ? 'danger' : 'muted',
-              },
-              { label: 'No file', value: percent(result.noFileShare), tone: 'muted' },
-            ]}
-          />
-          <p className="text-xs text-foreground">
-            Elevations cover {percent(result.elevationShare)} of the area (
-            {hectares(result.elevationShare * result.areaM2)}
-            {` of ${hectares(result.areaM2)})`}
-            {result.emptyShare > 0.001
-              ? `; ${percent(result.emptyShare)} lies inside a file with no elevations there`
-              : ''}
-            .
-          </p>
-          <ul className="space-y-1 text-xs">
-            {result.files.map((file) => (
-              <li key={file.name} className="break-all">
-                <span className="font-medium">{file.name}</span>{' '}
-                <span className={cn('text-muted-foreground', file.error && 'text-destructive')}>
-                  {file.error ??
-                    (file.extentShare === 0
-                      ? 'does not reach the area.'
-                      : `elevations over ${percent(file.elevationShare)} of the area (reaches ${percent(file.extentShare)})${file.elevationShare === 0 ? ': empty here.' : '.'}`)}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-2xs text-muted-foreground">
-            {result.samples.toLocaleString(DEFAULT_LOCALE)} points{' '}
-            {result.spacingM.toFixed(result.spacingM < 10 ? 1 : 0)} m apart.
-          </p>
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={shown} onChange={(e) => onShown(e.target.checked)} />
-            Show on the map
-          </label>
-          {shown && (
-            <div className="flex flex-wrap gap-3 text-2xs text-muted-foreground">
-              {(
-                [
-                  [SAMPLE.elevation, 'Elevations'],
-                  [SAMPLE.empty, 'Empty in file'],
-                  [SAMPLE.noFile, 'No file'],
-                ] as const
-              ).map(([state, label]) => (
-                <span key={state} className="flex items-center gap-1">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block size-2.5 rounded-sm"
-                    style={{ background: `rgb(${SAMPLE_COLOURS[state].slice(0, 3).join(',')})` }}
-                  />
-                  {label}
-                </span>
-              ))}
+      {!ready ? (
+        <p className="text-xs text-muted-foreground">Add a block first.</p>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <FileButton
+              label="Pick GeoTIFFs…"
+              accept=".tif,.tiff"
+              multiple
+              disabled={measure.running}
+              inputProps={{ 'aria-label': 'Pick downloaded GeoTIFFs to measure' }}
+              onFiles={(files) => measure.run(files)}
+            />
+            {measure.running && <TextButton onClick={measure.cancel}>Cancel</TextButton>}
+          </div>
+          <p className="text-2xs text-muted-foreground">Up to {MEASURE_MAX_FILES} files at once.</p>
+          {measure.running && <InlineAlert loading>Reading… {Math.round(measure.progress * 100)}%</InlineAlert>}
+          {measure.error && <InlineAlert tone="error">{measure.error}</InlineAlert>}
+          {result && (
+            <div className="space-y-2" role="status">
+              <StatGroup
+                variant="tiles"
+                size="sm"
+                aria-label="Measured coverage of the blocks"
+                items={[
+                  { label: 'Elevations', value: percent(result.elevationShare), tone: 'success' },
+                  {
+                    label: 'Empty in file',
+                    value: percent(result.emptyShare),
+                    tone: result.emptyShare > 0 ? 'danger' : 'muted',
+                  },
+                  { label: 'No file', value: percent(result.noFileShare), tone: 'muted' },
+                ]}
+              />
+              <p className="text-xs text-foreground">
+                Elevations cover {percent(result.elevationShare)} of the blocks (
+                {hectares(result.elevationShare * result.areaM2)}
+                {` of ${hectares(result.areaM2)})`}
+                {result.emptyShare > 0.001
+                  ? `; ${percent(result.emptyShare)} lies inside a file with no elevations there`
+                  : ''}
+                .
+              </p>
+              <KeyValueRows
+                variant="divided"
+                size="sm"
+                rows={result.files.map((file) => ({
+                  label: <span className="break-all">{file.name}</span>,
+                  value: (
+                    <span className={cn(file.error && 'text-destructive')}>
+                      {file.error ??
+                        (file.extentShare === 0
+                          ? 'Does not reach the blocks'
+                          : file.elevationShare === 0
+                            ? 'Empty here'
+                            : `${percent(file.elevationShare)} (reaches ${percent(file.extentShare)})`)}
+                    </span>
+                  ),
+                }))}
+              />
+              <p className="text-2xs text-muted-foreground">
+                {result.samples.toLocaleString(DEFAULT_LOCALE)} points{' '}
+                {result.spacingM.toFixed(result.spacingM < 10 ? 1 : 0)} m apart.
+              </p>
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={shown} onChange={(e) => onShown(e.target.checked)} />
+                Show on the map
+              </label>
+              {shown && <MeasuredLegend />}
+              <TextButton onClick={measure.clear}>Clear</TextButton>
             </div>
           )}
-          <TextButton onClick={measure.clear}>Clear</TextButton>
         </div>
       )}
-    </SidebarSection>
+    </StepSection>
+  )
+}
+
+function MeasuredLegend() {
+  return (
+    <div className="flex flex-wrap gap-3 text-2xs text-muted-foreground">
+      {(
+        [
+          [SAMPLE.elevation, 'Elevations'],
+          [SAMPLE.empty, 'Empty in file'],
+          [SAMPLE.noFile, 'No file'],
+        ] as const
+      ).map(([state, label]) => (
+        <span key={state} className="flex items-center gap-1">
+          <span
+            aria-hidden="true"
+            className="inline-block size-2.5 rounded-sm"
+            style={{ background: `rgb(${SAMPLE_COLOURS[state].slice(0, 3).join(',')})` }}
+          />
+          {label}
+        </span>
+      ))}
+    </div>
   )
 }
 
@@ -575,61 +745,36 @@ export function PickedTiles({
 }) {
   if (!picked.length) return null
   const { bytes, unmeasured } = pickedBytes(picked)
-  const stamp = new Date().toISOString().slice(0, 10)
   return (
     <SidebarSection
       title={`Selected tiles (${picked.length})`}
-      subtitle={`≈ ${formatBytes(bytes)}${unmeasured ? ` + ${unmeasured} of unmeasured size` : ''} to download`}
+      subtitle={`${sizeText(bytes, unmeasured)} to download · click a tile again to unselect it`}
       actions={
         <TextButton onClick={onClear} aria-label="Clear the selected tiles">
           Clear
         </TextButton>
       }
     >
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => saveText(pickedLinks(picked), `lidarbc-links-${stamp}.txt`, 'text/plain')}
-        >
-          <Download aria-hidden="true" />
-          Links (.txt)
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => saveText(pickedCsv(picked), `lidarbc-tiles-${stamp}.csv`, 'text/csv')}
-        >
-          CSV
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() =>
-            saveText(JSON.stringify(pickedGeoJson(picked)), `lidarbc-tiles-${stamp}.geojson`, 'application/geo+json')
-          }
-        >
-          Outlines
-        </Button>
-      </div>
-      <p className="mt-1.5 text-2xs text-muted-foreground">
-        The province&rsquo;s store lets a browser download each file but not this page fetch them, so the links list
-        feeds <code>wget -i</code> or a download manager. Click a tile again to unselect it.
-      </p>
-      <ul className="mt-2 space-y-1 text-xs" aria-label="Selected tiles">
+      <TileFiles tiles={picked} name="lidarbc-tiles" />
+      <ul className="mt-2 divide-y rounded-md border" aria-label="Selected tiles">
         {picked.map((p) => {
           const product = productById(p.productId)!
           const file = storedFile(product, p.tile.properties)
           return (
-            <li key={p.id} className="flex items-center gap-1.5">
-              <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => onFocus(p)}>
-                <span className="font-medium">{p.tile.properties.maptile}</span>{' '}
-                <span className="text-muted-foreground">
-                  {p.tile.properties.year} · {product.label} {product.grid}
-                </span>
-              </button>
+            <li key={p.id} className="flex items-center gap-1 pr-2">
+              <ResultRow
+                className="py-1.5"
+                title={`${p.tile.properties.maptile} · ${p.tile.properties.year}`}
+                subtitle={`${product.label} ${product.grid}`}
+                dotColor={PICKED_COLOUR}
+                onClick={() => onFocus(p)}
+              />
               {file.url && (
-                <ExternalLink href={file.url} className="shrink-0" aria-label={`Download ${p.tile.properties.maptile}`}>
+                <ExternalLink
+                  href={file.url}
+                  className="shrink-0 text-xs"
+                  aria-label={`Download ${p.tile.properties.maptile}`}
+                >
                   {file.format}
                 </ExternalLink>
               )}

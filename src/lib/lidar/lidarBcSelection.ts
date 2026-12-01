@@ -54,7 +54,10 @@ export function areaChoices(collection: FeatureCollection): AreaChoice[] {
   return polygons.map((f, i) => {
     const props = f.properties ?? {}
     const field = NAME_FIELDS.find((key) => props[key] != null && String(props[key]).trim() !== '')
-    return { label: field ? `${field} ${String(props[field]).trim()}` : `Polygon ${i + 1}`, shape: f.geometry }
+    const value = field ? String(props[field]).trim() : ''
+    // A name speaks for itself; a code is shown with its field ("BLOCK A12", "OPENING_ID 1234").
+    const label = !field ? `Polygon ${i + 1}` : /^(name|id)$/i.test(field) ? value : `${field} ${value}`
+    return { label, shape: f.geometry }
   })
 }
 

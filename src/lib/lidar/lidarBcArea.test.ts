@@ -145,6 +145,18 @@ describe('what an area can hold', () => {
     expect(coverage.products[0].possibleShare).toBe(0)
   })
 
+  it('measures one block of several against the index read for all of them', () => {
+    // The 2019 survey's points lie under another block, none under this one.
+    const coverage = areaCoverage(box(-121.5, 54.05, -121.49, 54.06), {
+      products: [
+        { productId: 'pointcloud', tiles: [pointCloud], truncated: false },
+        { productId: 'dem20000', tiles: [sheet], truncated: false },
+      ],
+      pointCloudsElsewhere: {},
+    })
+    expect(coverage.tiles.find((t) => t.productId === 'dem20000')?.verdict).toBe('likely-empty')
+  })
+
   it('cannot check a survey with no point clouds in the index', () => {
     const coverage = areaCoverage(box(-121.5, 54.05, -121.49, 54.06), {
       products: [{ productId: 'dem20000', tiles: [sheet], truncated: false }],

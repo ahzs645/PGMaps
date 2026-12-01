@@ -17,6 +17,8 @@ import {
   MapGradientLegendItem,
   MapLegendNote,
   MapLegendPanel,
+  MapLegendSection,
+  MapSwatch,
   SidebarSection,
 } from '@/components/ui/map-panels'
 import { ShareBars } from '@/components/ui/share-bars'
@@ -26,8 +28,9 @@ import { ToggleRow } from '@/components/ui/toggle-row'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { readGeoFile } from '@/lib/geoFileImport'
 import { sketchPolygon } from '@/lib/geo/mapSketch'
-import { AREA_MAX_PARTS, type AreaShape, type TileOutline } from '@/lib/lidar/lidarBcArea'
-import { tileId, type TileCoverage } from '@/lib/lidar/lidarBcAreaCoverage'
+import { AREA_MAX_PARTS as MAX_BLOCKS, type AreaShape, type TileOutline } from '@/lib/lidar/lidarBcArea'
+import { downloadOptions, type DataKind } from '@/lib/lidar/lidarBcDownloadPlan'
+import { areaCoverage, tileId, type AreaCoverage, type TileCoverage } from '@/lib/lidar/lidarBcAreaCoverage'
 import { sampleRgba } from '@/lib/lidar/demFileCoverage'
 import { areaChoices, joinedArea, type PickedTile } from '@/lib/lidar/lidarBcSelection'
 import type { Basemap } from '../basemaps'
@@ -60,15 +63,17 @@ import {
 import { useDemMeasure, useLidarBcArea, useTileEvidence } from './useLidarBcArea'
 import {
   AREA_COLOUR,
-  AreaResults,
-  AreaSource,
-  MeasureFiles,
+  BlocksStep,
+  CoverageStep,
+  DownloadStep,
+  MeasureStep,
   PICKED_COLOUR,
+  PLANNED_COLOUR,
   PickedTiles,
   VERDICT_COLOURS,
   formatShare,
   verdictText,
-  type AreaInput,
+  type AreaBlock,
 } from './AreaPanel'
 
 const SATELLITE_STYLE: StyleSpecification = {
@@ -140,12 +145,16 @@ function bboxOf(shape: AreaShape): [number, number, number, number] {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
 }
 
-/** Brings a newly set area into view. */
-function FitToArea({ shape }: { shape: AreaShape }) {
+/** Brings blocks into view: the blocks just added, or the one picked in the list. */
+function FitToBlocks({ target }: { target: { shapes: AreaShape[]; n: number } }) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
-    if (!map || !isLoaded) return
-    const [west, south, east, north] = bboxOf(shape)
+    if (!map || !isLoaded || !target.shapes.length) return
+    const boxes = target.shapes.map(bboxOf)
+    const west = Math.min(...boxes.map((b) => b[0])),
+      south = Math.min(...boxes.map((b) => b[1])),
+      east = Math.max(...boxes.map((b) => b[2])),
+      north = Math.max(...boxes.map((b) => b[3]))
     map.fitBounds(
       [
         [west, south],
@@ -153,7 +162,7 @@ function FitToArea({ shape }: { shape: AreaShape }) {
       ],
       { padding: 60, maxZoom: 15, duration: 600 },
     )
-  }, [map, isLoaded, shape])
+  }, [map, isLoaded, target])
   return null
 }
 
@@ -196,9 +205,13 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
   /** Tiles picked to download, in the order picked. */
   const [picked, setPicked] = useState<PickedTile[]>([])
   const pickedIds = useMemo(() => new Set(picked.map((p) => p.id)), [picked])
-  const [area, setArea] = useState<AreaInput | null>(null)
+  const [blocks, setBlocks] = useState<AreaBlock[]>([])
+  const [fitTarget, setFitTarget] = useState<{ shapes: AreaShape[]; n: number }>({ shapes: [], n: 0 })
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
+  const [limitNote, setLimitNote] = useState('')
+  const [kind, setKind] = useState<DataKind>('dem')
+  const [chosenState, setChosenState] = useState<{ coverage: AreaCoverage; kind: DataKind; ids: string[] } | null>(null)
   const [measureShown, setMeasureShown] = useState(true)
   const sketch = useMapSketch()
   const drawingArea = sketch.state.mode === 'drawing'
@@ -212,41 +225,89 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
   }, [selectedId])
   const product = LIDAR_BC_PRODUCTS.find((item) => item.id === productId)!
   const selectedProduct = selected ? productById(selected.productId)! : product
-  const areaShape = area?.shape ?? null
+  /** All blocks as one area: what the index is read for and what files are measured over. */
+  const joined = useMemo<{ shape: AreaShape | null; error: string }>(() => {
+    if (!blocks.length) return { shape: null, error: '' }
+    try {
+      return { shape: joinedArea(blocks.map((b) => ({ label: b.name, shape: b.shape }))), error: '' }
+    } catch (error) {
+      return { shape: null, error: error instanceof Error ? error.message : 'The blocks could not be joined.' }
+    }
+  }, [blocks])
+  const areaShape = joined.shape
   const areaState = useLidarBcArea(areaShape)
   const measure = useDemMeasure(areaShape)
   const evidence = useTileEvidence(selectedProduct, selected?.tile ?? null)
-  /** A finished drawing becomes the area. */
+  const perBlock = useMemo(() => {
+    const index = areaState.index
+    if (!index || blocks.length < 2) return []
+    try {
+      return blocks.map((block) => ({ block, coverage: areaCoverage(block.shape, index) }))
+    } catch {
+      return []
+    }
+  }, [areaState.index, blocks])
+  const options = useMemo(
+    () => (areaState.coverage ? downloadOptions(areaState.coverage, kind) : []),
+    [areaState.coverage, kind],
+  )
+  // The recommended option is chosen until the reader chooses; a new check or kind starts again.
+  const chosenIds = useMemo(() => {
+    if (chosenState && chosenState.coverage === areaState.coverage && chosenState.kind === kind)
+      return new Set(chosenState.ids)
+    const first = options.find((o) => o.files.length)
+    return new Set(first ? [first.id] : [])
+  }, [chosenState, areaState.coverage, kind, options])
+  const chooseOption = (id: string) => {
+    if (!areaState.coverage) return
+    const ids = new Set(chosenIds)
+    if (ids.has(id)) ids.delete(id)
+    else ids.add(id)
+    setChosenState({ coverage: areaState.coverage, kind, ids: [...ids] })
+  }
+  const addBlocks = (added: AreaBlock[]) => {
+    const room = Math.max(0, MAX_BLOCKS - blocks.length)
+    const kept = added.slice(0, room)
+    setLimitNote(
+      added.length > room
+        ? `${added.length - room} ${added.length - room === 1 ? 'polygon was' : 'polygons were'} left out: up to ${MAX_BLOCKS} blocks are checked at once.`
+        : '',
+    )
+    if (!kept.length) return
+    setBlocks((list) => [...list, ...kept])
+    setFitTarget((t) => ({ shapes: kept.map((b) => b.shape), n: t.n + 1 }))
+  }
+  /** A finished drawing becomes a block. */
   const finishDrawing = () => {
     const polygon = sketch.canFinish ? sketchPolygon(sketch.state.points) : null
     sketch.clear()
     if (!polygon) return
     setImportError('')
-    setArea({ name: 'Drawn area', choices: [{ label: 'Drawn area', shape: polygon }], chosen: 0, shape: polygon })
+    const drawn = blocks.filter((b) => b.source === 'Drawn').length + 1
+    addBlocks([{ id: crypto.randomUUID(), name: `Drawn block ${drawn}`, source: 'Drawn', shape: polygon }])
   }
-  const importBlock = (file: File) => {
+  const importBlocks = async (files: File[]) => {
     setImporting(true)
     setImportError('')
-    readGeoFile(file)
-      .then(({ name, collection }) => {
-        const choices = areaChoices(collection)
-        // Every polygon at once while the index can take them; else the first, and the reader picks.
-        const chosen = choices.length === 1 || choices.length > AREA_MAX_PARTS ? 0 : -1
-        setArea({ name, choices, chosen, shape: chosen < 0 ? joinedArea(choices) : choices[chosen].shape })
-      })
-      .catch((error) => setImportError(error instanceof Error ? error.message : 'The file could not be read.'))
-      .finally(() => setImporting(false))
+    const added: AreaBlock[] = []
+    const failed: string[] = []
+    for (const file of files) {
+      try {
+        const { collection } = await readGeoFile(file)
+        for (const choice of areaChoices(collection))
+          added.push({ id: crypto.randomUUID(), name: choice.label, source: file.name, shape: choice.shape })
+      } catch (error) {
+        failed.push(`${file.name}: ${error instanceof Error ? error.message : 'could not be read.'}`)
+      }
+    }
+    setImporting(false)
+    setImportError(failed.join(' '))
+    addBlocks(added)
   }
-  const chooseArea = (index: number) =>
-    setArea((previous) =>
-      previous
-        ? {
-            ...previous,
-            chosen: index,
-            shape: index < 0 ? joinedArea(previous.choices) : previous.choices[index].shape,
-          }
-        : previous,
-    )
+  const removeBlock = (id: string) => {
+    setBlocks((list) => list.filter((b) => b.id !== id))
+    setLimitNote('')
+  }
   const togglePick = (item: PickedTile) => {
     const had = pickedIds.has(item.id)
     setPicked(had ? picked.filter((p) => p.id !== item.id) : [...picked, item])
@@ -284,13 +345,23 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
       ? { type: 'FeatureCollection', features: rows.map((row) => ({ ...row.tile, properties: {} })) }
       : null
   }, [areaState.coverage, product.id])
-  const areaFeature = useMemo<FeatureCollection | null>(
+  const blockFeatures = useMemo<FeatureCollection | null>(
     () =>
-      areaShape
-        ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: areaShape, properties: {} }] }
+      blocks.length
+        ? {
+            type: 'FeatureCollection',
+            features: blocks.map((b) => ({ type: 'Feature', geometry: b.shape, properties: { name: b.name } })),
+          }
         : null,
-    [areaShape],
+    [blocks],
   )
+  /** The files of the chosen download options. */
+  const plannedFiles = useMemo<FeatureCollection | null>(() => {
+    const features = options
+      .filter((o) => chosenIds.has(o.id))
+      .flatMap((o) => o.files.map((f) => ({ ...f.row.tile, properties: { maptile: f.row.tile.properties.maptile } })))
+    return features.length ? { type: 'FeatureCollection', features } : null
+  }, [options, chosenIds])
   const pickedCollection = useMemo<FeatureCollection | null>(
     () => (picked.length ? { type: 'FeatureCollection', features: picked.map((p) => p.tile) } : null),
     [picked],
@@ -431,22 +502,20 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
                   <TextButton onClick={() => togglePick(selected)}>
                     {pickedIds.has(selected.id) ? 'Unselect' : 'Add to selection'}
                   </TextButton>
-                  {file.format !== 'LAZ' && (
-                    <TextButton
-                      onClick={() => {
-                        const label = `Tile ${selectedProps.maptile} (${selectedProps.year})`
-                        setImportError('')
-                        setArea({
-                          name: label,
-                          choices: [{ label, shape: selected.tile.geometry }],
-                          chosen: 0,
+                  <TextButton
+                    onClick={() =>
+                      addBlocks([
+                        {
+                          id: crypto.randomUUID(),
+                          name: `Tile ${selectedProps.maptile} (${selectedProps.year})`,
+                          source: `${selectedProduct.label} ${selectedProduct.grid}`,
                           shape: selected.tile.geometry,
-                        })
-                      }}
-                    >
-                      Measure the downloaded file
-                    </TextButton>
-                  )}
+                        },
+                      ])
+                    }
+                  >
+                    Check it as a block
+                  </TextButton>
                 </div>
               </div>
               {file.url && file.format === 'LAZ' && (
@@ -473,22 +542,27 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
               )}
             </SidebarSection>
           )}
-          <AreaSource
-            area={area}
+          <BlocksStep
+            blocks={blocks}
+            areaM2={areaState.coverage?.areaM2 ?? null}
             sketch={sketch}
             onFinishDrawing={finishDrawing}
             importing={importing}
-            importError={importError}
-            onImport={importBlock}
-            onChoose={chooseArea}
+            importError={importError || joined.error}
+            limitNote={limitNote}
+            onImport={(files) => void importBlocks(files)}
+            onRemove={removeBlock}
             onClear={() => {
-              setArea(null)
+              setBlocks([])
+              setLimitNote('')
               setImportError('')
             }}
+            onShow={(block) => setFitTarget((t) => ({ shapes: [block.shape], n: t.n + 1 }))}
           />
-          {area && (
-            <AreaResults
+          {blocks.length > 0 && (
+            <CoverageStep
               state={areaState}
+              perBlock={perBlock}
               product={product}
               onProduct={(id) => {
                 setProductId(id)
@@ -497,13 +571,24 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
               picked={pickedIds}
               onToggle={(row) => togglePick({ id: row.id, productId: row.productId, tile: row.tile })}
               onPick={pickRows}
-              onFocus={(row) => {
-                setSelected({ id: row.id, productId: row.productId, tile: row.tile })
-                setSheetCollapse((n) => n + 1)
-              }}
+              onYear={(y) => changeFilter({ year: y })}
             />
           )}
-          {area && <MeasureFiles measure={measure} shown={measureShown} onShown={setMeasureShown} />}
+          <DownloadStep
+            ready={!!areaState.coverage}
+            kind={kind}
+            onKind={setKind}
+            options={options}
+            chosen={chosenIds}
+            onChoose={chooseOption}
+            onPickFiles={(tiles) =>
+              setPicked((list) => {
+                const have = new Set(list.map((p) => p.id))
+                return [...list, ...tiles.filter((t) => !have.has(t.id))]
+              })
+            }
+          />
+          <MeasureStep ready={blocks.length > 0} measure={measure} shown={measureShown} onShown={setMeasureShown} />
           <PickedTiles
             picked={picked}
             onRemove={(id) => {
@@ -768,14 +853,25 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
             />
           )}
           {measure.result && measureShown && <MeasuredLayer grid={measure.result.grid} />}
-          {areaFeature && (
+          {plannedFiles && (
             <MapGeoJsonLayer
-              data={areaFeature}
+              data={plannedFiles}
+              layerOrder={4.5}
+              color={PLANNED_COLOUR}
+              fillOpacity={0}
+              lineWidth={2.5}
+              lineOpacity={1}
+            />
+          )}
+          {blockFeatures && (
+            <MapGeoJsonLayer
+              data={blockFeatures}
               layerOrder={5}
               color={AREA_COLOUR}
               fillOpacity={0}
               lineWidth={2.5}
               lineOpacity={1}
+              hoverHtml={(p) => mapTooltipHtml({ title: String(p.name ?? 'Block') })}
             />
           )}
           {pickedCollection && (
@@ -798,7 +894,7 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
               lineOpacity={1}
             />
           )}
-          {areaShape && <FitToArea shape={areaShape} />}
+          <FitToBlocks target={fitTarget} />
           <MapSketchLayers
             shape="polygon"
             mode={sketch.state.mode}
@@ -842,52 +938,38 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
               ? 'Boxes are tiles; click one to select it, again to unselect.'
               : 'Shaded: LiDAR coverage. Zoom in for tiles.'}
           </MapLegendNote>
-          {areaTiles && (
-            <div className="mt-2 space-y-1 border-t pt-2 text-xs" aria-label="Tiles under the area">
-              <p className="font-medium text-foreground">Under your area</p>
+          {blockFeatures && (
+            <MapLegendSection
+              title="Under your blocks"
+              className="mt-2 border-t pt-2"
+              aria-label="Tiles under your blocks"
+            >
               {(
                 [
-                  [
-                    product.id === 'pointcloud' ? 'listed' : 'covered',
-                    product.id === 'pointcloud' ? 'Point-cloud tile' : 'Data throughout',
-                  ],
-                  ...(product.id === 'pointcloud'
-                    ? []
-                    : [
-                        ['partial', 'Data in part only'],
-                        ['likely-empty', 'Likely empty here'],
-                        ['unknown', 'Cannot check'],
-                      ]),
-                ] as [keyof typeof VERDICT_COLOURS, string][]
-              ).map(([verdict, label]) => (
-                <p key={verdict} className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block size-2.5 rounded-sm"
-                    style={{ background: VERDICT_COLOURS[verdict] }}
-                  />
+                  ...(areaTiles
+                    ? product.id === 'pointcloud'
+                      ? [[VERDICT_COLOURS.listed, 'Point-cloud tile', 'square']]
+                      : [
+                          [VERDICT_COLOURS.covered, 'Data throughout', 'square'],
+                          [VERDICT_COLOURS.partial, 'Data in part only', 'square'],
+                          [VERDICT_COLOURS['likely-empty'], 'Likely empty here', 'square'],
+                          [VERDICT_COLOURS.unknown, 'Cannot check', 'square'],
+                        ]
+                    : []),
+                  ...(surveyPointClouds
+                    ? [[VERDICT_COLOURS.covered, 'The survey’s point clouds: data possible', 'square']]
+                    : []),
+                  [AREA_COLOUR, 'Your blocks', 'line'],
+                  ...(plannedFiles ? [[PLANNED_COLOUR, 'Files to download (step 3)', 'line']] : []),
+                  ...(pickedCollection ? [[PICKED_COLOUR, 'Selected tiles', 'line']] : []),
+                ] as [string, string, 'square' | 'line'][]
+              ).map(([colour, label, shape]) => (
+                <p key={label} className="flex items-center gap-1.5 text-xs">
+                  <MapSwatch color={colour} shape={shape} />
                   {label}
                 </p>
               ))}
-              {surveyPointClouds && (
-                <p className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block size-2.5 rounded-sm"
-                    style={{ background: VERDICT_COLOURS.covered, opacity: 0.6 }}
-                  />
-                  The survey&rsquo;s point clouds: elevations possible
-                </p>
-              )}
-              <p className="flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="inline-block size-2.5 rounded-sm border-2"
-                  style={{ borderColor: PICKED_COLOUR }}
-                />
-                Selected
-              </p>
-            </div>
+            </MapLegendSection>
           )}
         </MapLegendPanel>
       </div>

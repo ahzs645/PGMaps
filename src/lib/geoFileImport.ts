@@ -7,8 +7,10 @@
  * `readGeoFile` touches `File`.
  */
 
-export const GEO_FILE_ACCEPT = '.geojson,.json,.zip,.kml,.csv'
-export const GEO_FILE_FORMATS = 'GeoJSON, zipped shapefile, KML or CSV with latitude/longitude columns'
+import { unzipSync } from 'fflate'
+
+export const GEO_FILE_ACCEPT = '.geojson,.json,.zip,.kml,.kmz,.csv'
+export const GEO_FILE_FORMATS = 'GeoJSON, zipped shapefile, KML, KMZ or CSV with latitude/longitude columns'
 
 export interface ImportedCollection {
   /** File name without its extension, as a layer name. */
@@ -272,6 +274,23 @@ export function parseKmlText(text: string): { collection: GeoJSON.FeatureCollect
 }
 
 /**
+ * The KML inside a KMZ: its `doc.kml`, else the first `.kml` at the shallowest level, as Google Earth
+ * reads one. Pictures and other files in the archive are not read.
+ */
+export function kmlFromKmz(bytes: Uint8Array): string {
+  let entries: Record<string, Uint8Array>
+  try {
+    entries = unzipSync(bytes, { filter: (file) => /\.kml$/i.test(file.name) })
+  } catch {
+    throw new GeoFileImportError('This KMZ could not be unzipped.')
+  }
+  const names = Object.keys(entries).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))
+  const name = names.find((n) => /(^|\/)doc\.kml$/i.test(n)) ?? names[0]
+  if (!name) throw new GeoFileImportError('This KMZ holds no KML file.')
+  return new TextDecoder().decode(entries[name])
+}
+
+/**
  * Reads a dropped or chosen file. A `.zip` goes through shpjs, which reprojects
  * from the shapefile's `.prj`; without one, coordinates are taken as degrees.
  */
@@ -294,6 +313,7 @@ export async function readGeoFile(file: File): Promise<ImportedCollection> {
   if (lowerName.endsWith('.geojson') || lowerName.endsWith('.json'))
     return { name, ...parseGeoJsonText(await file.text()) }
   if (lowerName.endsWith('.kml')) return { name, ...parseKmlText(await file.text()) }
+  if (lowerName.endsWith('.kmz')) return { name, ...parseKmlText(kmlFromKmz(new Uint8Array(await file.arrayBuffer()))) }
   if (lowerName.endsWith('.csv')) return { name, ...parseCsvText(await file.text()) }
   throw new GeoFileImportError(`${file.name} is not a supported format. Use ${GEO_FILE_FORMATS}.`)
 }

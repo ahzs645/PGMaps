@@ -89,3 +89,14 @@ describe('parseKmlText', () => {
     expect(polygon.coordinates).toHaveLength(2)
   })
 })
+
+describe('KMZ', () => {
+  it('reads the doc.kml inside the archive', async () => {
+    const { zipSync, strToU8 } = await import('fflate')
+    const { kmlFromKmz } = await import('./geoFileImport')
+    const kml = '<kml><Placemark><name>A</name><Point><coordinates>-122,54</coordinates></Point></Placemark></kml>'
+    const bytes = zipSync({ 'files/other.kml': strToU8('<kml/>'), 'doc.kml': strToU8(kml) })
+    expect(kmlFromKmz(bytes)).toBe(kml)
+    expect(() => kmlFromKmz(zipSync({ 'a.png': new Uint8Array(1) }))).toThrow('no KML')
+  })
+})

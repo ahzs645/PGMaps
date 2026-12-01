@@ -6,7 +6,6 @@
  * (`src/pages/block-planning/oldForest/oldForest.ts`, which re-exports them) so the legal review
  * tool reads the ground through the same overlays. DOM- and network-free.
  */
-import type { LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon, Position } from 'geojson'
 import GeoJSONReader from 'jsts/org/locationtech/jts/io/GeoJSONReader.js'
 import GeoJSONWriter from 'jsts/org/locationtech/jts/io/GeoJSONWriter.js'
 import GeometryFactory from 'jsts/org/locationtech/jts/geom/GeometryFactory.js'
@@ -21,6 +20,15 @@ import IsValidOp from 'jsts/org/locationtech/jts/operation/valid/IsValidOp.js'
 import TopologyPreservingSimplifier from 'jsts/org/locationtech/jts/simplify/TopologyPreservingSimplifier.js'
 import polygonClipping from 'polygon-clipping'
 import { albersToLngLat, lngLatToAlbers } from './bcAlbers'
+
+// The global GeoJSON types: the road designer's standalone build lists no `geojson` package.
+type LineString = GeoJSON.LineString
+type MultiLineString = GeoJSON.MultiLineString
+type MultiPoint = GeoJSON.MultiPoint
+type MultiPolygon = GeoJSON.MultiPolygon
+type Point = GeoJSON.Point
+type Polygon = GeoJSON.Polygon
+type Position = GeoJSON.Position
 
 /** A WGS84 area: a block, a unit, a record's polygon. */
 export type Shape = Polygon | MultiPolygon
