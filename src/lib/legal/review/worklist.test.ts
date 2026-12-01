@@ -8,7 +8,7 @@ import { caseInputs } from './measurements'
 import { findingCounts, questions, type Question } from './questions'
 import type { ReviewCase } from './reviewCase'
 import { REVIEW_SCOPES, scopeInstruments } from './scopes'
-import { reviewLinks, splitQuestion, worklist } from './worklist'
+import { reviewLinks, shownQuestions, splitQuestion, worklist } from './worklist'
 
 /** A case as the shared review evaluates it, with nothing measured by the tool. */
 function read(review: ReviewCase, scope: keyof typeof REVIEW_SCOPES = 'block') {
@@ -103,5 +103,38 @@ describe('a question’s label', () => {
   it('leaves a label without a question alone', () => {
     expect(splitQuestion('Fibre recovery tenure holder')).toEqual({ ask: 'Fibre recovery tenure holder', note: '' })
     expect(splitQuestion('Is it adjacent (§65(1))?')).toEqual({ ask: 'Is it adjacent (§65(1))?', note: '' })
+  })
+})
+
+describe('the questions shown under a release', () => {
+  it('lists the open questions as the worklist orders them until one is answered', () => {
+    expect(shownQuestions(['a', 'b', 'c'], undefined, undefined)).toEqual(['a', 'b', 'c'])
+  })
+  it('keeps the question answered last where it was, and puts what it opened directly below', () => {
+    // "b" was answered: it left the open list and opened "d" and "e".
+    expect(shownQuestions(['a', 'd', 'e', 'c'], ['a', 'b', 'c'], 'b')).toEqual(['a', 'b', 'd', 'e', 'c'])
+  })
+  it('lets an earlier answer go once a later one is kept', () => {
+    // "b" was answered, then "c": only "c" stays among the open ones.
+    expect(shownQuestions(['a', 'd'], ['a', 'b', 'c', 'd'], 'c')).toEqual(['a', 'c', 'd'])
+  })
+})
+
+describe('the order instruments are listed in', () => {
+  it('follows the scope, so a block starts with the land it is on, and no question moves release', () => {
+    const empty = { ...dryCreek(), date: '2026-11-20', sets: {} }
+    const review = {
+      ...empty,
+      selected: read({ ...scenarioReview(scenarioById('woodlot-private')!, defaults).review, sets: {} }).packs.map(
+        releaseKey,
+      ),
+    }
+    const plain = read(review)
+    const ordered = worklist(review, plain.releases, plain.asked, scopeInstruments('block'))
+    expect(ordered.open[0].pack.id).toBe('bc.land-status')
+    const asks = (l: typeof ordered) =>
+      l.open.flatMap((g) => g.questions.map((q) => `${g.pack.id}:${q.question.fact.id}`)).sort()
+    expect(asks(ordered)).toEqual(asks(plain.list))
+    expect(ordered.counts).toEqual(plain.list.counts)
   })
 })

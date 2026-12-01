@@ -103,8 +103,19 @@ export function worklist(
   review: ReviewCase,
   releases: readonly ReleaseReport[],
   asked: ReadonlyMap<string, readonly Question[]>,
+  /**
+   * The instruments in the order the list shows them: the scope's, which puts first the instrument
+   * whose answers decide the most (land status, for a block). Absent, the releases' own order. Which
+   * release asks a shared question is unchanged by it.
+   */
+  order: readonly string[] = [],
 ): Worklist {
   const packs = releases.map((r) => r.pack)
+  const rank = (pack: Pack) => {
+    const at = order.indexOf(pack.id)
+    return at < 0 ? order.length + packs.indexOf(pack) : at
+  }
+  const listed = [...releases].sort((a, b) => rank(a.pack) - rank(b.pack))
   const { linked, waiting } = reviewLinks(review, packs, asked)
   const groups = linkedFactGroups(packs)
   /** The rules waiting on a question: its own release's, then those of the releases asking the same. */
@@ -131,7 +142,7 @@ export function worklist(
       notAssessed: 0,
       rules: 0,
     },
-    packs,
+    packs: listed.map((r) => r.pack),
     raised: [],
     open: [],
     measured: [],
@@ -140,7 +151,7 @@ export function worklist(
     settled: [],
   }
   const gaps = dateGaps(review.date, [...releases])
-  for (const { pack, facts, findings } of releases) {
+  for (const { pack, facts, findings } of listed) {
     const counts = findingCounts(findings)
     list.counts.raised += counts.review
     list.counts.exception += counts.exception
@@ -184,4 +195,24 @@ export function splitQuestion(label: string): { ask: string; note: string } {
   const at = label.indexOf('? ')
   if (at < 0 || at > 160) return { ask: label, note: '' }
   return { ask: label.slice(0, at + 1), note: label.slice(at + 2).trim() }
+}
+
+/**
+ * The questions shown under one release: the open ones in the worklist's order, with the question
+ * answered last kept where it was, so a slip is put right in place and the reviewer sees what the
+ * answer did. A question that answer opened goes directly below it. Earlier answers leave the list
+ * for *Answers given*: kept, they made a finished review longer than an untouched one.
+ */
+export function shownQuestions(
+  open: readonly string[],
+  /** The order shown when the reviewer last answered under this release; absent for any other release. */
+  kept: readonly string[] | undefined,
+  /** The question last answered, while it still holds its answer. */
+  last: string | undefined,
+): string[] {
+  if (!kept || !last) return [...open]
+  const shown = kept.filter((id) => open.includes(id) || id === last)
+  const added = open.filter((id) => !shown.includes(id))
+  const at = shown.indexOf(last)
+  return at < 0 ? [...shown, ...added] : [...shown.slice(0, at + 1), ...added, ...shown.slice(at + 1)]
 }

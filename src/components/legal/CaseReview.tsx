@@ -104,7 +104,7 @@ export function CaseReview({
     }),
   )
   const links = reviewLinks(review, packs, askedBy)
-  const list = worklist(review, releases, askedBy)
+  const list = worklist(review, releases, askedBy, instruments)
   const releaseOf = new Map(releases.map((r) => [r.pack, r]))
   const answer = (
     pack: Pack,

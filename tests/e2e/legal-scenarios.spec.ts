@@ -107,11 +107,21 @@ test('the review tool lists what is left to do, keeps an answered question in pl
   await expect(mackenzie.getByTestId('question-decides')).toContainText('Decides 4 rules')
   await mackenzie.getByRole('button', { name: 'No', exact: true }).click()
   await expect(mackenzie.getByRole('button', { name: 'No', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(mackenzie.getByTestId('question-answered')).toBeVisible()
+  await expect(mackenzie.getByTestId('question-answered')).toContainText('settled 4 rules')
   expect(await count(/^Questions to answer/)).toBe(questions - 1)
   // Pressed again, the answer is taken back.
   await mackenzie.getByRole('button', { name: 'No', exact: true }).click()
   expect(await count(/^Questions to answer/)).toBe(questions)
+
+  // Only the last answer is kept in place: an earlier one leaves the list for Answers given.
+  const minerals = review.getByRole('region', { name: 'BC mineral tenures and mines' })
+  await expect(minerals).toHaveCount(0) // not assessed on this date, so it asks nothing
+  const visual = review.getByRole('region', { name: /^Visual quality objectives/ })
+  await visual.locator('[data-question="scenic-no-vqo"]').getByRole('button', { name: 'No', exact: true }).click()
+  await mackenzie.getByRole('button', { name: 'No', exact: true }).click()
+  await expect(review.getByTestId('question-answered')).toHaveCount(1)
+  await expect(visual.locator('[data-question="scenic-no-vqo"]')).toHaveCount(0)
+  await mackenzie.getByRole('button', { name: 'No', exact: true }).click()
 
   // A tile shows its part alone.
   await tiles.getByRole('button', { name: /^Rules not assessed/ }).click()

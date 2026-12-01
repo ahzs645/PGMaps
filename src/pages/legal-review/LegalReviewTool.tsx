@@ -618,6 +618,7 @@ export default function LegalReviewTool({
                 setFile((f) => removeCase(f, id))
                 setSelected(file.cases.find((c) => c.id !== id)?.id ?? null)
               }}
+              onReview={() => selectWorkflow('review')}
               onTitle={(title) => setFile((f) => ({ ...f, title: title.slice(0, 200) || undefined }))}
               unavailable={UNAVAILABLE}
               scenariosOpen={scenariosOpen}

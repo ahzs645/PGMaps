@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -16,7 +17,7 @@ import type { Question } from '@/lib/legal/review/questions'
 import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
 import { dateCoverage, dateCoverageText, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
 import { formatValue } from '@/lib/legal/review/wording'
-import type { DecidedRule, Worklist } from '@/lib/legal/review/worklist'
+import { shownQuestions, type DecidedRule, type Worklist } from '@/lib/legal/review/worklist'
 import { cn } from '@/lib/utils'
 import { FindingBadge, FindingRow, FindingStatement, FindingTrace } from './ReviewParts'
 
@@ -77,24 +78,26 @@ export interface AnswerOptions {
   onAnswered?: () => void
 }
 
-/**
- * The questions shown under one release: the open ones in the worklist's order, with those answered
- * since the list opened kept where they were, so a row never leaves from under the pointer and a
- * slip is put right in place. A question an answer has just opened goes directly below it.
- */
-export function shownQuestions(
-  open: readonly string[],
-  /** The order shown when the reviewer last answered under this release; absent before that. */
-  kept: readonly string[] | undefined,
-  /** The question last answered, when it is this release's. */
-  last: string | undefined,
-  stillListed: (id: string) => boolean,
-): string[] {
-  if (!kept) return [...open]
-  const shown = kept.filter((id) => open.includes(id) || stillListed(id))
-  const added = open.filter((id) => !shown.includes(id))
-  const at = last ? shown.indexOf(last) : -1
-  return at < 0 ? [...shown, ...added] : [...shown.slice(0, at + 1), ...added, ...shown.slice(at + 1)]
+/** What the review stood at just before an answer, to say what the answer did. */
+interface Before {
+  raised: string[]
+  settled: number
+  questions: number
+}
+
+/** Where the row just answered sat on the screen. */
+interface Anchor {
+  selector: string
+  top: number
+}
+
+/** The nearest ancestor that scrolls. */
+function scrollParent(el: HTMLElement | null): HTMLElement | null {
+  for (let node = el?.parentElement ?? null; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY
+    if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight) return node
+  }
+  return null
 }
 
 export interface ReviewWorklistProps {
@@ -145,27 +148,68 @@ export function ReviewWorklist({
   const show = (part: WorkFilter) => !filter || filter === part
   const valueOf = (pack: Pack, q: Question) => factsOf(pack).facts.find((f) => f.id === q.fact.id)?.value ?? null
   const settledCount = counts.notTriggered + counts.notApplicable
-  // Where each release's questions stood when one of them was last answered (`shownQuestions`).
-  const [kept, setKept] = useState<{ order: Record<string, string[]>; last?: { key: string; id: string } }>({
-    order: {},
-  })
+  // The question answered last, where its release's questions stood then, and what the review came to before it.
+  const [kept, setKept] = useState<{
+    key: string
+    id: string
+    order: string[]
+    before: Before
+    anchor: Anchor | null
+  } | null>(null)
+  const raisedIds = list.raised.map((r) => `${releaseKey(r.pack)}:${r.finding.rule}`)
   const openOf = new Map(list.open.map((g) => [g.pack, g.questions]))
   const groups = list.packs
     .map((pack) => {
       const key = releaseKey(pack)
       const open = openOf.get(pack) ?? []
+      const mine = kept?.key === key && questionOf(pack, kept.id)?.state === 'answered' ? kept : null
       const ids = shownQuestions(
         open.map((w) => w.question.fact.id),
-        kept.order[key],
-        kept.last?.key === key ? kept.last.id : undefined,
-        (id) => questionOf(pack, id)?.state === 'answered',
+        mine?.order,
+        mine?.id,
       )
       return { pack, key, ids, open }
     })
     .filter((g) => g.ids.length > 0)
+  // An answer can add a raised rule above the list or take rows out of it. The row just answered is held where it
+  // was on the screen, so the next press never lands on a different question.
+  const root = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  const rowSelector = (key: string, id: string) => `[data-release-key="${key}"] [data-question="${id}"]`
+  // Held for the few layout passes an answer takes to settle, then let go: the reviewer scrolls freely after.
+  const settling = useRef<{ anchor: Anchor | null; passes: number }>({ anchor: null, passes: 0 })
+  const held = kept?.anchor ?? null
+  useLayoutEffect(() => {
+    if (!held) return
+    if (settling.current.anchor !== held) settling.current = { anchor: held, passes: 3 }
+    if (settling.current.passes <= 0) return
+    settling.current.passes -= 1
+    const row = root.current?.querySelector<HTMLElement>(held.selector)
+    if (!row) return
+    const moved = row.getBoundingClientRect().top - held.top
+    if (Math.abs(moved) >= 1) scrollParent(row)?.scrollBy({ top: moved })
+  })
+  const noteAnswer = (key: string, id: string, ids: string[]) => {
+    // Found by the list's id: this runs on the press, never while rendering.
+    const row = document.getElementById(listId)?.querySelector<HTMLElement>(rowSelector(key, id))
+    setKept({
+      key,
+      id,
+      order: ids,
+      before: { raised: raisedIds, settled: settledCount, questions: counts.questions },
+      anchor: row ? { selector: rowSelector(key, id), top: row.getBoundingClientRect().top } : null,
+    })
+  }
+  /** What the last answer did, read against the review just before it. */
+  const effect = kept && {
+    raised: list.raised.filter((r) => !kept.before.raised.includes(`${releaseKey(r.pack)}:${r.finding.rule}`)),
+    settled: settledCount - kept.before.settled,
+    // The answered question left the count; any more than that were opened by it.
+    opened: counts.questions - (kept.before.questions - 1),
+  }
   const done = !counts.raised && !counts.questions && !counts.openRules
   return (
-    <div className="space-y-4" data-testid="review-worklist">
+    <div ref={root} id={listId} className="space-y-4" data-testid="review-worklist">
       {filter && (
         <p className="flex items-center justify-between gap-2 rounded-md bg-muted px-2 py-1 text-xs">
           <span>
@@ -230,10 +274,15 @@ export function ReviewWorklist({
           <Heading
             title="Questions to answer"
             count={counts.questions}
-            help={`${plural(counts.openRules, 'rule waits', 'rules wait')} on these. Under each instrument, the question that decides the most rules is first. An answer can settle rules or open the next question; one given here stays in place until you leave the list.`}
+            help={`${plural(counts.openRules, 'rule waits', 'rules wait')} on these. Under each instrument, the question that decides the most rules is first. An answer can settle rules or open the next question; the last one given stays in place, with what it did, so it can be taken back.`}
           />
           {groups.map(({ pack, key, ids, open }) => (
-            <section key={key} className="rounded-md border border-border bg-card" aria-label={pack.title}>
+            <section
+              key={key}
+              className="rounded-md border border-border bg-card"
+              aria-label={pack.title}
+              data-release-key={key}
+            >
               <h5 className="flex items-start justify-between gap-2 border-b border-border px-2.5 py-2 text-xs font-semibold text-foreground">
                 <span className="min-w-0">{pack.title}</span>
                 <span className="shrink-0 font-normal tabular-nums text-muted-foreground">
@@ -253,13 +302,38 @@ export function ReviewWorklist({
                     >
                       {answer(pack, question, valueOf(pack, question), {
                         prominent: true,
-                        onAnswered: () => setKept((k) => ({ order: { ...k.order, [key]: ids }, last: { key, id } })),
+                        onAnswered: () => noteAnswer(key, id, ids),
                       })}
                       {work ? (
                         <Decides rules={work.decides} pack={pack} />
                       ) : (
-                        <p className="text-xs text-muted-foreground" data-testid="question-answered">
-                          Answered
+                        <p
+                          className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground"
+                          data-testid="question-answered"
+                        >
+                          <span className="font-medium text-foreground">Answered</span>
+                          {effect && effect.settled > 0 && <span>· settled {plural(effect.settled, 'rule')}</span>}
+                          {effect && effect.opened > 0 && <span>· opened {plural(effect.opened, 'question')}</span>}
+                          {effect?.raised.map(({ pack: raisedPack, finding }) => (
+                            <span
+                              key={`${releaseKey(raisedPack)}:${finding.rule}`}
+                              className="inline-flex items-center gap-1"
+                            >
+                              ·{' '}
+                              <Badge tone="warning" size="sm">
+                                Raised
+                              </Badge>
+                              <TextButton
+                                onClick={() =>
+                                  root.current
+                                    ?.querySelector(`[data-raised="${finding.rule}"]`)
+                                    ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                                }
+                              >
+                                {finding.title}
+                              </TextButton>
+                            </span>
+                          ))}
                         </p>
                       )}
                     </div>
@@ -297,7 +371,9 @@ export function ReviewWorklist({
                   {list.answered.map(({ pack, questions }) => (
                     <div key={releaseKey(pack)} className="space-y-2">
                       <p className="text-2xs font-medium text-muted-foreground">{pack.title}</p>
-                      {questions.map((q) => answer(pack, q, valueOf(pack, q)))}
+                      {questions
+                        .filter((q) => !(kept?.key === releaseKey(pack) && kept.id === q.fact.id))
+                        .map((q) => answer(pack, q, valueOf(pack, q)))}
                     </div>
                   ))}
                 </div>

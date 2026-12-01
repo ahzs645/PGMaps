@@ -23,6 +23,8 @@ export interface CasesStepProps {
   onRename: (id: string, name: string) => void
   onNote: (id: string, note: string) => void
   onRemove: (id: string) => void
+  /** Opens the review of the selected case. */
+  onReview: () => void
   onTitle: (title: string) => void
   /** Why a scope cannot take cases yet (no releases in the profile), by scope. */
   unavailable: Partial<Record<ReviewScopeId, string>>
@@ -47,6 +49,7 @@ export function CasesStep({
   onRename,
   onNote,
   onRemove,
+  onReview,
   onTitle,
   unavailable,
   scenariosOpen,
@@ -59,48 +62,6 @@ export function CasesStep({
   const current = file.cases.find((c) => c.id === selected)
   return (
     <>
-      <ToolSection title="Review" defaultOpen help="The review's title prints on its record and summary.">
-        <FormField label="Title">
-          <input
-            className={FORM_INPUT_CLASS}
-            value={file.title ?? ''}
-            placeholder="Legal review"
-            onChange={(e) => onTitle(e.target.value)}
-          />
-        </FormField>
-      </ToolSection>
-      <ToolSection
-        title="Add cases"
-        defaultOpen
-        help="A case's scope chooses the releases it starts with (the forestry profile). It decides nothing about whether a law applies: each release asks that first."
-      >
-        <div className="space-y-2">
-          <SelectField label="Scope" value={scope} onValueChange={(v) => onScope(v as ReviewScopeId)}>
-            {(Object.keys(REVIEW_SCOPES) as ReviewScopeId[]).map((id) => (
-              <option key={id} value={id} disabled={!!unavailable[id]}>
-                {REVIEW_SCOPES[id].label}
-                {unavailable[id] ? ' (no releases yet)' : ''}
-              </option>
-            ))}
-          </SelectField>
-          <div className="grid grid-cols-2 gap-1.5">
-            <Button type="button" size="sm" onClick={() => onAdd(scope)} disabled={!!unavailable[scope]}>
-              Add {REVIEW_SCOPES[scope].label.toLowerCase()}
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={onImport} disabled={!!unavailable[scope]}>
-              Import GeoJSON…
-            </Button>
-          </div>
-          {unavailable[scope] && <p className="text-xs text-muted-foreground">{unavailable[scope]}</p>}
-        </div>
-      </ToolSection>
-      <ScenarioSection
-        open={scenariosOpen}
-        onOpenChange={onScenariosOpen}
-        onAdd={onAddScenario}
-        onLoadAll={onLoadAllScenarios}
-        sectionRef={scenariosRef}
-      />
       <ToolSection title={`Cases (${file.cases.length})`} defaultOpen>
         {file.cases.length ? (
           <ul className="space-y-1" data-testid="legal-review-cases">
@@ -166,13 +127,60 @@ export function CasesStep({
                 onChange={(e) => onNote(current.id, e.target.value)}
               />
             </FormField>
-            <Button type="button" size="sm" variant="outline" onClick={() => onRemove(current.id)}>
-              <Trash2 className="size-3.5" />
-              Remove case
-            </Button>
+            <div className="flex flex-wrap gap-1.5">
+              <Button type="button" size="sm" onClick={onReview}>
+                Review this case
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => onRemove(current.id)}>
+                <Trash2 className="size-3.5" />
+                Remove case
+              </Button>
+            </div>
           </div>
         </ToolSection>
       )}
+      <ToolSection
+        title="Add cases"
+        defaultOpen
+        help="A case's scope chooses the releases it starts with (the forestry profile). It decides nothing about whether a law applies: each release asks that first."
+      >
+        <div className="space-y-2">
+          <SelectField label="Scope" value={scope} onValueChange={(v) => onScope(v as ReviewScopeId)}>
+            {(Object.keys(REVIEW_SCOPES) as ReviewScopeId[]).map((id) => (
+              <option key={id} value={id} disabled={!!unavailable[id]}>
+                {REVIEW_SCOPES[id].label}
+                {unavailable[id] ? ' (no releases yet)' : ''}
+              </option>
+            ))}
+          </SelectField>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button type="button" size="sm" onClick={() => onAdd(scope)} disabled={!!unavailable[scope]}>
+              Add {REVIEW_SCOPES[scope].label.toLowerCase()}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={onImport} disabled={!!unavailable[scope]}>
+              Import GeoJSON…
+            </Button>
+          </div>
+          {unavailable[scope] && <p className="text-xs text-muted-foreground">{unavailable[scope]}</p>}
+        </div>
+      </ToolSection>
+      <ScenarioSection
+        open={scenariosOpen}
+        onOpenChange={onScenariosOpen}
+        onAdd={onAddScenario}
+        onLoadAll={onLoadAllScenarios}
+        sectionRef={scenariosRef}
+      />
+      <ToolSection title="Review" defaultOpen help="The review's title prints on its record and summary.">
+        <FormField label="Title">
+          <input
+            className={FORM_INPUT_CLASS}
+            value={file.title ?? ''}
+            placeholder="Legal review"
+            onChange={(e) => onTitle(e.target.value)}
+          />
+        </FormField>
+      </ToolSection>
     </>
   )
 }

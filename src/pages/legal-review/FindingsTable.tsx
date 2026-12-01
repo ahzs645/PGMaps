@@ -61,7 +61,16 @@ export function FindingsTable({
       <table className="lw-table">
         <thead>
           <tr>
-            <th>Case</th>
+            <th>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                Case
+                <InfoTip label="About these counts">
+                  Rules counted across each case’s releases. Raised means a rule asks for review, never that the case
+                  fails. Open rules wait on an answer. Settled means not triggered or not applying on the answers given.
+                  Not assessed means the release in use does not cover the case’s date.
+                </InfoTip>
+              </span>
+            </th>
             {COLUMNS.map((c) => (
               <th key={c.key} className="n" title={c.title}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -70,16 +79,6 @@ export function FindingsTable({
                 </span>
               </th>
             ))}
-            <th>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                Share
-                <InfoTip label="About these counts">
-                  Rules counted across each case’s releases. Raised means a rule asks for review, never that the case
-                  fails. Open rules wait on an answer. Settled means not triggered or not applying on the answers given.
-                  Not assessed means the release in use does not cover the case’s date.
-                </InfoTip>
-              </span>
-            </th>
           </tr>
         </thead>
         <tbody>
@@ -114,15 +113,15 @@ export function FindingsTable({
                     {REVIEW_SCOPES[s.scope].label} · <span className="lw-mono">{s.date}</span>
                   </div>
                   {s.error && <div className="note">{s.error}</div>}
+                  <div style={{ marginTop: 5 }}>
+                    <ShareBar s={s} />
+                  </div>
                 </td>
                 {COLUMNS.map((c) => (
                   <td key={c.key} className="n">
                     {s[c.key]}
                   </td>
                 ))}
-                <td style={{ minWidth: 90 }}>
-                  <ShareBar s={s} />
-                </td>
               </tr>
             )
           })}
