@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
+import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { chooseRelease } from '@/lib/legal/review/caseEdits'
 import { changeReviewDate, dateCoverageText, moveToRelease, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
@@ -224,14 +225,14 @@ export function CaseReleases({
   const onUse = (instrument: string, release: Pack | null) =>
     onChange(legalCase.id, release ? moveToRelease(review, release, library) : chooseRelease(review, instrument, null))
   const used = view.rows.length - view.unused.length
-  const group = (title: string, rows: CaseReleaseRow[], note?: string) =>
+  const group = (title: string, rows: CaseReleaseRow[], help?: string) =>
     rows.length > 0 && (
       <section className="space-y-1.5" aria-label={title}>
-        <h4 className="flex items-baseline gap-1.5 text-sm font-semibold text-foreground">
+        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
           {title}
           <span className="font-normal tabular-nums text-muted-foreground">{rows.length}</span>
+          {help && <InfoTip label={`About ${title.toLowerCase()}`}>{help}</InfoTip>}
         </h4>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
         <ul className="space-y-1.5">
           {rows.map((row) => (
             <ReleaseRowCard key={row.instrument} row={row} span={view.span} date={review.date} onUse={onUse} />
@@ -241,8 +242,19 @@ export function CaseReleases({
     )
   return (
     <div className="space-y-3 p-3" data-testid={testId}>
-      <div className="flex flex-wrap items-start gap-3">
-        <FormField label="Legal assessment date" className="w-40 shrink-0">
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+        <FormField
+          label="Legal assessment date"
+          className="w-44 shrink-0"
+          hintAction={
+            <InfoTip label="About the releases a case reads" className="absolute -top-0.5 right-0">
+              Each instrument is read on the release whose stored text was in force on this date; changing the date
+              moves each to the release that holds it. An instrument with no release for the date is not assessed, which
+              is not the same as not applying. A release chosen here takes the answers the one it replaces was asked the
+              same way.
+            </InfoTip>
+          }
+        >
           <input
             type="date"
             className={FORM_INPUT_CLASS}
@@ -253,24 +265,12 @@ export function CaseReleases({
             }
           />
         </FormField>
-        <p className="min-w-48 flex-1 pt-5 text-xs leading-4 text-muted-foreground" data-testid="case-releases-summary">
-          {view.uncovered.length ? (
-            <>
-              <span className="font-medium text-foreground">
-                {view.covered.length} of {used} instruments
-              </span>{' '}
-              are read on a release that holds this date. {plural(view.uncovered.length, 'has', 'have')} none in use, so{' '}
-              {plural(view.rulesNotAssessed, 'rule was', 'rules were')} not assessed, which is not the same as not
-              applying.
-            </>
-          ) : (
-            <>
-              <span className="font-medium text-foreground">
-                {used === 1 ? 'The instrument is' : `All ${used} instruments are`}
-              </span>{' '}
-              read on a release that holds this date. Changing the date moves each to the release that holds it.
-            </>
-          )}
+        <p className="min-w-0 pb-1.5 text-xs text-muted-foreground" data-testid="case-releases-summary">
+          <span className="font-medium text-foreground">
+            {view.covered.length} of {used}
+          </span>{' '}
+          {used === 1 ? 'instrument' : 'instruments'} read on this date
+          {view.uncovered.length > 0 && <> · {plural(view.rulesNotAssessed, 'rule')} not assessed</>}
         </p>
       </div>
       {view.rows.length > 0 && (
@@ -318,12 +318,14 @@ export function CaseReleases({
           The profile lists no releases for {REVIEW_SCOPES[legalCase.scope].label.toLowerCase()} cases yet.
         </p>
       )}
-      <p className="border-t border-border pt-2 text-xs text-muted-foreground">
-        Every package’s rules, exceptions and questions, and installing other releases, are in the{' '}
-        <Link className="underline" to="/dev/legal-rules?tab=packages">
-          rules workbench
+      <p className="border-t border-border pt-2 text-xs">
+        <Link
+          className="underline"
+          to="/dev/legal-rules?tab=packages"
+          title="Every package’s rules, exceptions and questions, and installing other releases"
+        >
+          Packages in the rules workbench
         </Link>
-        .
       </p>
     </div>
   )

@@ -1,5 +1,6 @@
 import { CaseReview } from '@/components/legal/CaseReview'
 import { Badge } from '@/components/ui/badge'
+import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import type { ReviewCase } from '@/lib/legal/review/reviewCase'
 import { REVIEW_SCOPES, scopeInstruments } from '@/lib/legal/review/scopes'
@@ -34,18 +35,15 @@ export function CaseReviewStep({
     )
   return (
     <div className="space-y-3 px-3 py-3">
-      <header className="space-y-1">
-        <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-foreground">
-          <span className="min-w-0">{legalCase.name}</span>
-          <Badge tone="neutral" size="sm">
-            {REVIEW_SCOPES[legalCase.scope].label}
-          </Badge>
-        </h3>
-        <p className="text-2xs leading-4 text-muted-foreground">
-          Advisory findings: a raised rule asks for review, never that the case fails, and nothing here decides that an
-          exception applies.
-        </p>
-      </header>
+      <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-foreground">
+        <span className="min-w-0">{legalCase.name}</span>
+        <Badge tone="neutral" size="sm">
+          {REVIEW_SCOPES[legalCase.scope].label}
+        </Badge>
+        <InfoTip label="Advisory findings" showLabel className="font-normal">
+          A raised rule asks for review, never that the case fails, and nothing here decides that an exception applies.
+        </InfoTip>
+      </h3>
       {scenario && (
         <CaseScenarioPanel
           scenario={scenario}

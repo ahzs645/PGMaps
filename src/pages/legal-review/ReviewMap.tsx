@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/info-tip'
 import { useEffect, useMemo, useRef } from 'react'
 import type { FeatureCollection } from 'geojson'
 import type { StyleSpecification } from 'maplibre-gl'
@@ -74,6 +75,9 @@ export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey 
       }),
     }
   }, [file, summaries])
+  const drawn = (Object.keys(CASE_STANDING_WORDS) as CaseStanding[]).filter((k) =>
+    data.features.some((f) => f.properties?.standing === k),
+  )
   const colour = [
     'match',
     ['get', 'standing'],
@@ -135,14 +139,17 @@ export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey 
         <MapSketch sketch={sketch} color={CASE_COLOURS.selected} testId="legal-review-sketch" />
         <FitToCases file={file} fitKey={fitKey} />
       </Map>
-      <MapLegendPanel title="Cases" collapsible defaultCollapsed="mobile" width="md">
-        <div className="space-y-1">
-          {(Object.keys(CASE_STANDING_WORDS) as CaseStanding[]).map((k) => (
-            <LegendItem key={k} color={CASE_COLOURS[k]} label={CASE_STANDING_WORDS[k]} />
-          ))}
-          <p className="text-2xs text-muted-foreground">A standing, never a determination that a case complies.</p>
-        </div>
-      </MapLegendPanel>
+      {/* Only the standings drawn: a colour no case on the map has is left out, and so is the legend with no shape. */}
+      {drawn.length > 0 && (
+        <MapLegendPanel title="Cases" collapsible defaultCollapsed="mobile" width="md">
+          <div className="space-y-1">
+            {drawn.map((k) => (
+              <LegendItem key={k} color={CASE_COLOURS[k]} label={CASE_STANDING_WORDS[k]} />
+            ))}
+            <InfoTip label="About the case colours">A standing, never a determination that a case complies.</InfoTip>
+          </div>
+        </MapLegendPanel>
+      )}
     </div>
   )
 }

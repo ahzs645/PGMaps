@@ -107,7 +107,7 @@ test('the review tool lists what is left to do, keeps an answered question in pl
   await expect(mackenzie.getByTestId('question-decides')).toContainText('Decides 4 rules')
   await mackenzie.getByRole('button', { name: 'No', exact: true }).click()
   await expect(mackenzie.getByRole('button', { name: 'No', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(mackenzie).toContainText('Answered. It stays here until you leave this list.')
+  await expect(mackenzie.getByTestId('question-answered')).toBeVisible()
   expect(await count(/^Questions to answer/)).toBe(questions - 1)
   // Pressed again, the answer is taken back.
   await mackenzie.getByRole('button', { name: 'No', exact: true }).click()
@@ -123,7 +123,9 @@ test('the review tool lists what is left to do, keeps an answered question in pl
 
   // The Releases pane says the same of the same instruments, and moves a case to the release that holds its date.
   const pane = page.getByTestId('legal-review-release-pane')
-  await expect(pane.getByTestId('case-releases-summary')).toContainText('not the same as not applying')
+  await expect(pane.getByTestId('case-releases-summary')).toContainText(
+    /\d+ of 11 instruments read on this date · \d+ rules not assessed/,
+  )
   await expect(pane.locator('[data-instrument="bc.land-status"]')).toHaveAttribute('data-coverage', 'before')
   const fppr = pane.locator('[data-instrument="bc.fppr"]')
   await expect(fppr).toHaveAttribute('data-coverage', 'covered')

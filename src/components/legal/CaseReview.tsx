@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
+import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
@@ -201,24 +202,27 @@ export function CaseReview({
   return (
     <div className="space-y-3" data-testid={testId} data-review-view={view}>
       <div className="space-y-2">
-        <div className="flex items-start gap-3">
-          <FormField label="Legal assessment date" description={dateNote} className="w-40 shrink-0">
-            <input
-              type="date"
-              className={FORM_INPUT_CLASS}
-              value={review.date}
-              onChange={(e) =>
-                e.target.value && onChange(changeReviewDate(review, e.target.value, PROFILE_RELEASES, library))
-              }
-            />
-          </FormField>
-          <p className="min-w-0 flex-1 pt-5 text-xs leading-4 text-muted-foreground" data-testid="review-reading">
-            Read as the law stood on this date, against {used} instrument{used === 1 ? '' : 's'}
-            {gaps.length
-              ? `; ${gaps.length} ${gaps.length === 1 ? 'has' : 'have'} no release in use that covers it.`
-              : ', each on a release that covers it.'}
-          </p>
-        </div>
+        <FormField
+          label="Legal assessment date"
+          description={dateNote}
+          className="w-44"
+          hintAction={
+            <InfoTip label="About the legal assessment date" className="absolute -top-0.5 right-0">
+              The case is read as the law stood on this date. Each instrument uses the release whose stored text was in
+              force then; changing the date moves each to the release that holds it. An instrument with no release for
+              the date is not assessed, which is not the same as not applying.
+            </InfoTip>
+          }
+        >
+          <input
+            type="date"
+            className={FORM_INPUT_CLASS}
+            value={review.date}
+            onChange={(e) =>
+              e.target.value && onChange(changeReviewDate(review, e.target.value, PROFILE_RELEASES, library))
+            }
+          />
+        </FormField>
         <DisclosureRow
           title="Releases in use"
           summary={gaps.length ? `${used} · ${gaps.length} not covering the date` : `${used} · each covers the date`}
@@ -244,7 +248,7 @@ export function CaseReview({
             )
           })}
           <p className="text-2xs text-muted-foreground">
-            Changing the date moves each instrument to the release that holds it. Other releases are installed on the{' '}
+            Other releases are installed on the{' '}
             <a className="underline" href="/dev/legal-rules">
               legal rules page
             </a>

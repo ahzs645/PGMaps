@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
+import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import {
@@ -34,15 +35,14 @@ function LazyFold({ title, summary, children }: { title: string; summary?: React
   )
 }
 
-function Heading({ children, count, note }: { children: ReactNode; count?: number; note?: ReactNode }) {
+/** A section's heading with its count; what the section means sits behind an (i), not under the heading. */
+function Heading({ title, count, help }: { title: string; count?: number; help?: ReactNode }) {
   return (
-    <div>
-      <h4 className="flex items-baseline gap-1.5 text-sm font-semibold text-foreground">
-        {children}
-        {count !== undefined && <span className="font-normal tabular-nums text-muted-foreground">{count}</span>}
-      </h4>
-      {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
-    </div>
+    <h4 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+      {title}
+      {count !== undefined && <span className="font-normal tabular-nums text-muted-foreground">{count}</span>}
+      {help && <InfoTip label={`About ${title.toLowerCase()}`}>{help}</InfoTip>}
+    </h4>
   )
 }
 
@@ -187,15 +187,10 @@ export function ReviewWorklist({
       {show('raised') && (
         <section className="space-y-2" aria-label="Raised for review" data-worklist="raised">
           <Heading
+            title="Raised for review"
             count={counts.raised}
-            note={
-              counts.raised
-                ? 'A raised rule asks for review. It does not say the case fails, and an exception relied on stays a claim.'
-                : undefined
-            }
-          >
-            Raised for review
-          </Heading>
+            help="A raised rule asks for review. It does not say the case fails, and an exception relied on stays a claim."
+          />
           {list.raised.map(({ pack, finding }) => (
             <article
               key={`${releaseKey(pack)}:${finding.rule}`}
@@ -233,15 +228,10 @@ export function ReviewWorklist({
       {show('questions') && (
         <section className="space-y-2" aria-label="Questions to answer" data-worklist="questions">
           <Heading
+            title="Questions to answer"
             count={counts.questions}
-            note={
-              counts.questions
-                ? `${plural(counts.openRules, 'rule waits', 'rules wait')} on these. Under each instrument, the question that decides the most rules is first; an answer can settle rules or open the next question.`
-                : undefined
-            }
-          >
-            Questions to answer
-          </Heading>
+            help={`${plural(counts.openRules, 'rule waits', 'rules wait')} on these. Under each instrument, the question that decides the most rules is first. An answer can settle rules or open the next question; one given here stays in place until you leave the list.`}
+          />
           {groups.map(({ pack, key, ids, open }) => (
             <section key={key} className="rounded-md border border-border bg-card" aria-label={pack.title}>
               <h5 className="flex items-start justify-between gap-2 border-b border-border px-2.5 py-2 text-xs font-semibold text-foreground">
@@ -268,8 +258,8 @@ export function ReviewWorklist({
                       {work ? (
                         <Decides rules={work.decides} pack={pack} />
                       ) : (
-                        <p className="text-xs text-muted-foreground">
-                          Answered. It stays here until you leave this list.
+                        <p className="text-xs text-muted-foreground" data-testid="question-answered">
+                          Answered
                         </p>
                       )}
                     </div>
@@ -319,12 +309,14 @@ export function ReviewWorklist({
 
       {show('notAssessed') && list.notAssessed.length > 0 && (
         <section className="space-y-2" aria-label="Not assessed on this date" data-worklist="not-assessed">
-          <Heading count={counts.notAssessed}>Not assessed on this date</Heading>
+          <Heading
+            title="Not assessed on this date"
+            count={counts.notAssessed}
+            help="No release in use holds the date. Where another release does, the case can be read on it; where none does, the rules stay unassessed until the law as it stood then is stored."
+          />
           <InlineAlert tone="warning">
             <span data-testid="review-date-gaps">
-              {list.notAssessed.length === 1 ? 'One release does not' : `${list.notAssessed.length} releases do not`}{' '}
-              cover the legal assessment date {date}. Their {plural(counts.notAssessed, 'rule was', 'rules were')} not
-              assessed, which is not the same as not applying.
+              {plural(counts.notAssessed, 'rule')} not assessed on {date}, which is not the same as not applying.
             </span>
           </InlineAlert>
           <ul className="space-y-2">
@@ -370,15 +362,10 @@ export function ReviewWorklist({
       {show('settled') && (
         <section className="space-y-1" aria-label="Settled" data-worklist="settled">
           <Heading
+            title="Settled"
             count={settledCount}
-            note={
-              settledCount
-                ? `${plural(counts.notTriggered, 'rule')} not triggered and ${counts.notApplicable} not applying, on the answers given.`
-                : undefined
-            }
-          >
-            Settled
-          </Heading>
+            help={`${plural(counts.notTriggered, 'rule')} not triggered and ${counts.notApplicable} not applying, on the answers given.`}
+          />
           {list.settled.map(({ pack, findings }) => (
             <LazyFold key={releaseKey(pack)} title={pack.title} summary={plural(findings.length, 'rule')}>
               {() =>
@@ -399,10 +386,8 @@ export function ReviewWorklist({
         </section>
       )}
 
-      <p className="border-t border-border pt-2 text-xs text-muted-foreground">
-        {plural(counts.rules, 'rule')} in all.{' '}
-        <TextButton onClick={onShowAll}>See every rule under its Act, regulation or order</TextButton>, with its
-        provision’s decision flowchart.
+      <p className="border-t border-border pt-2">
+        <TextButton onClick={onShowAll}>All {plural(counts.rules, 'rule')}, by law</TextButton>
       </p>
     </div>
   )

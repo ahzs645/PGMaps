@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/info-tip'
 import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
 import { CASE_COLOURS, CASE_STANDING_WORDS } from './colors'
 import type { CaseSummary } from './reviewFile'
@@ -12,6 +13,8 @@ function ShareBar({ s }: { s: CaseSummary }) {
   return (
     <div
       className="lw-bar"
+      // Narrower than the workbench's bar, so four counts and the bar fit a pane beside the map.
+      style={{ minWidth: 72 }}
       title={`${s.raised} raised, ${s.open} waiting, ${s.settled} settled, ${s.notAssessed} not assessed`}
     >
       {seg(s.raised, CASE_COLOURS.raised)}
@@ -21,6 +24,19 @@ function ShareBar({ s }: { s: CaseSummary }) {
     </div>
   )
 }
+
+/** The four counts, each column headed by the colour its share of the bar is drawn in: the table's own legend. */
+const COLUMNS = [
+  { key: 'raised', label: 'Raised', colour: CASE_COLOURS.raised, title: 'Rules raised for review' },
+  { key: 'open', label: 'Open', colour: CASE_COLOURS.open, title: 'Rules waiting on an answer' },
+  { key: 'settled', label: 'Settled', colour: CASE_COLOURS.settled, title: 'Rules not triggered or not applying' },
+  {
+    key: 'notAssessed',
+    label: 'Not assessed',
+    colour: 'var(--lw-other)',
+    title: 'Rules of a release that does not cover the case’s date',
+  },
+] as const
 
 /** Every case's rule counts in one table; a row chooses the case. */
 export function FindingsTable({
@@ -42,33 +58,28 @@ export function FindingsTable({
     )
   return (
     <div className="lw lw-pane min-h-0 flex-1 overflow-auto p-2" data-testid="legal-review-findings">
-      <div className="lw-legend lw-small" style={{ padding: '2px 10px 8px' }}>
-        <span>
-          <i className="lw-sw gap" />
-          Raised for review
-        </span>
-        <span>
-          <i className="lw-sw screen" />
-          Waiting on an answer
-        </span>
-        <span>
-          <i className="lw-sw rule" />
-          Settled
-        </span>
-        <span>
-          <i className="lw-sw other" />
-          Not assessed on its date
-        </span>
-      </div>
       <table className="lw-table">
         <thead>
           <tr>
             <th>Case</th>
-            <th className="n">Raised</th>
-            <th className="n">Open</th>
-            <th className="n">Settled</th>
-            <th className="n">Not assessed</th>
-            <th>Share</th>
+            {COLUMNS.map((c) => (
+              <th key={c.key} className="n" title={c.title}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <i className="lw-sw" style={{ background: c.colour, margin: 0 }} />
+                  {c.label}
+                </span>
+              </th>
+            ))}
+            <th>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                Share
+                <InfoTip label="About these counts">
+                  Rules counted across each case’s releases. Raised means a rule asks for review, never that the case
+                  fails. Open rules wait on an answer. Settled means not triggered or not applying on the answers given.
+                  Not assessed means the release in use does not cover the case’s date.
+                </InfoTip>
+              </span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -83,7 +94,7 @@ export function FindingsTable({
                 onClick={() => onSelect(s.id)}
                 data-case={s.id}
               >
-                <td style={{ minWidth: 190 }}>
+                <td style={{ minWidth: 160 }}>
                   <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                     <span
                       aria-hidden="true"
@@ -104,11 +115,12 @@ export function FindingsTable({
                   </div>
                   {s.error && <div className="note">{s.error}</div>}
                 </td>
-                <td className="n">{s.raised}</td>
-                <td className="n">{s.open}</td>
-                <td className="n">{s.settled}</td>
-                <td className="n">{s.notAssessed}</td>
-                <td style={{ minWidth: 120 }}>
+                {COLUMNS.map((c) => (
+                  <td key={c.key} className="n">
+                    {s[c.key]}
+                  </td>
+                ))}
+                <td style={{ minWidth: 90 }}>
                   <ShareBar s={s} />
                 </td>
               </tr>
@@ -116,10 +128,6 @@ export function FindingsTable({
           })}
         </tbody>
       </table>
-      <p className="lw-fine" style={{ marginTop: 8 }}>
-        Rule counts across each case&apos;s releases. Raised means a rule asks for review, never that the case fails;
-        settled means not triggered or not applying on the answers given.
-      </p>
     </div>
   )
 }
