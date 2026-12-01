@@ -29,25 +29,51 @@
  *
  * DOM- and network-free. Geometry is measured in BC Albers (EPSG:3005).
  */
-import type { LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon, Position } from 'geojson'
-import GeoJSONReader from 'jsts/org/locationtech/jts/io/GeoJSONReader.js'
-import GeoJSONWriter from 'jsts/org/locationtech/jts/io/GeoJSONWriter.js'
-import GeometryFactory from 'jsts/org/locationtech/jts/geom/GeometryFactory.js'
+import type { MultiPolygon, Polygon, Position } from 'geojson'
 import Envelope from 'jsts/org/locationtech/jts/geom/Envelope.js'
 import PointLocation from 'jsts/org/locationtech/jts/algorithm/PointLocation.js'
 import STRtree from 'jsts/org/locationtech/jts/index/strtree/STRtree.js'
 import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
 import BufferParameters from 'jsts/org/locationtech/jts/operation/buffer/BufferParameters.js'
-import DistanceOp from 'jsts/org/locationtech/jts/operation/distance/DistanceOp.js'
 import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
-import UnaryUnionOp from 'jsts/org/locationtech/jts/operation/union/UnaryUnionOp.js'
-import PrecisionModel from 'jsts/org/locationtech/jts/geom/PrecisionModel.js'
 import GeometryPrecisionReducer from 'jsts/org/locationtech/jts/precision/GeometryPrecisionReducer.js'
-import IsValidOp from 'jsts/org/locationtech/jts/operation/valid/IsValidOp.js'
 import TopologyPreservingSimplifier from 'jsts/org/locationtech/jts/simplify/TopologyPreservingSimplifier.js'
-import polygonClipping from 'polygon-clipping'
-import { albersToLngLat, lngLatToAlbers } from '../../dev-avast/projection'
+import { albersToLngLat } from '@/lib/geo/bcAlbers'
+import {
+  coarse,
+  factory,
+  polygonal,
+  robust,
+  writer,
+  SQ_M_PER_HA,
+  toAlbers,
+  area,
+  intersects,
+  intersection,
+  manyUnion,
+  union,
+} from '@/lib/geo/albersOverlay'
+// The overlays the ground reads take moved to shared code; the planner keeps importing them from here.
+export {
+  toAlbers,
+  area,
+  intersects,
+  intersection,
+  manyUnion,
+  union,
+  joinShapes,
+  overlapsWith,
+  grownFootprint,
+  corridorAround,
+  crossingOverlay,
+  linesNearFootprint,
+  pointsNearFootprint,
+  nearFootprint,
+  clipShape,
+  overlapAreaMatrix,
+  groundOverlay,
+} from '@/lib/geo/albersOverlay'
 import type { Shape } from '../plan'
 import { EXCLUDED_KINDS, type ExcludedArea, type ExcludedKind } from './landBase'
 import type { CountedArea, Corridor, Stand } from './reads'
@@ -60,7 +86,6 @@ export { firstShortfall } from '../records'
 export const INTERIOR_BUFFER_METRES = 200
 /** Interior ground narrower than this is left out (the 2005 method's "> 200 m wide"). */
 export const INTERIOR_MIN_WIDTH_METRES = 200
-const SQ_M_PER_HA = 10_000
 
 export type InteriorMethod = '2005' | '2004'
 
@@ -86,98 +111,6 @@ export interface Reset {
   year: number
   geometry: Polygon | MultiPolygon
 }
-
-const factory = new GeometryFactory()
-const reader = new GeoJSONReader(factory)
-const writer = new GeoJSONWriter()
-
-/** Projected coordinates on a 1 cm grid: noise below that is what makes JSTS's overlays fail to node. */
-const snap = ([x, y]: number[]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]
-/** Retries a failed overlay on a 10 cm grid, the usual cure for a non-noded intersection. */
-const coarse = new PrecisionModel(10)
-/** The polygons of a geometry: an overlay can leave lines and points beside them, and JSTS's overlay refuses mixed collections. */
-function polygonal(g: Geometry): Geometry {
-  const type = (x: Geometry) => (x as unknown as { getGeometryType(): string }).getGeometryType()
-  if (type(g) !== 'GeometryCollection') return g
-  const polys: Geometry[] = []
-  const walk = (x: Geometry) => {
-    const t = type(x)
-    if (t === 'Polygon') polys.push(x)
-    else if (t === 'MultiPolygon' || t === 'GeometryCollection')
-      for (let i = 0; i < x.getNumGeometries(); i++) walk(x.getGeometryN(i))
-  }
-  walk(g)
-  return factory.createMultiPolygon(polys as never) as unknown as Geometry
-}
-
-function robust<T>(op: (...g: Geometry[]) => T, ...raw: Geometry[]): T {
-  const inputs = raw.map(polygonal)
-  try {
-    return op(...inputs)
-  } catch (e) {
-    if (!(e instanceof Error) || !/non-noded|TopologyException|found non-noded/i.test(`${e.name} ${e.message}`)) throw e
-    return op(...inputs.map((g) => GeometryPrecisionReducer.reduce(g, coarse)))
-  }
-}
-
-/** WGS84 to BC Albers on the 1 cm grid; shared with the Mackenzie calculation (`mackenzie.ts`). */
-export const toAlbers = (shape: { type: string; coordinates: unknown }): Geometry => {
-  const ring = (r: Position[]) => r.map(([x, y]) => snap(lngLatToAlbers(x, y)))
-  const project = (c: unknown, depth: number): unknown =>
-    depth === 0 ? ring(c as Position[]) : (c as unknown[]).map((x) => project(x, depth - 1))
-  const depth = { LineString: -1, MultiLineString: 0, Polygon: 1, MultiPolygon: 2 }[shape.type]
-  if (depth === undefined) throw Error(`Unexpected geometry ${shape.type}.`)
-  const coordinates =
-    depth === -1
-      ? (shape.coordinates as Position[]).map(([x, y]) => lngLatToAlbers(x, y))
-      : project(shape.coordinates, depth)
-  let g = reader.read({ type: shape.type, coordinates })
-  if (g.getDimension() === 2 && !IsValidOp.isValid(g)) g = BufferOp.bufferOp(g, 0)
-  return g
-}
-
-export const area = (g: Geometry | null) => (g ? g.getArea() : 0)
-/** Envelopes only: the overlay that follows finds whether they really meet. */
-export const intersects = (a: Geometry, b: Geometry) => a.getEnvelopeInternal().intersects(b.getEnvelopeInternal())
-export const intersection = (a: Geometry, b: Geometry): Geometry | null => {
-  if (!intersects(a, b)) return null
-  const g = robust((x, y) => OverlayOp.intersection(x, y), a, b)
-  return g.isEmpty() || !(g.getArea() > 0) ? null : g
-}
-/**
- * Unions many polygons with polygon-clipping's sweep line: JSTS's cascaded union took 21 s for
- * A6's old stands (about 2,000 polygons) where this takes 0.4 s, with the same interior to the
- * hectare. JSTS takes over if both grids fail.
- */
-export function manyUnion(list: Geometry[]): Geometry | null {
-  if (list.length < 2) return union(list)
-  const coords = list.flatMap((g) => {
-    const j = writer.write(polygonal(g)) as { type: string; coordinates: unknown }
-    return j.type === 'Polygon' ? [j.coordinates] : j.type === 'MultiPolygon' ? (j.coordinates as unknown[]) : []
-  }) as number[][][][]
-  if (!coords.length) return null
-  // polygon-clipping can fail to find a segment on near-coincident vertices; a coarser grid cures it.
-  for (const grid of [0.1, 1]) {
-    try {
-      const snapped = coords.map((poly) =>
-        poly.map((ring) => ring.map(([x, y]) => [Math.round(x / grid) * grid, Math.round(y / grid) * grid])),
-      ) as Parameters<typeof polygonClipping.union>[0][]
-      const [first, ...rest] = snapped
-      const out = polygonClipping.union(first, ...rest)
-      return out.length ? reader.read({ type: 'MultiPolygon', coordinates: out }) : null
-    } catch {
-      // Try the coarser grid, then JSTS.
-    }
-  }
-  return union(list)
-}
-
-export const union = (list: Geometry[]): Geometry | null =>
-  list.length === 0
-    ? null
-    : list.length === 1
-      ? list[0]
-      : robust((c) => UnaryUnionOp.union(c), factory.createGeometryCollection(list))
 
 /** Pine leads when the code starts with P; deciduous when it is none of the conifer letters. */
 export function leadingGroup(code: string | null): 'pine' | 'deciduous' | 'conifer' | null {
@@ -826,176 +759,4 @@ function lineWithin(line: Geometry, within: Geometry): Geometry | null {
     g = OverlayOp.intersection(a, b)
   }
   return isEmpty(g) ? null : g
-}
-
-/** Joins WGS84 polygons into one shape (the Map 2 reader's `union`). */
-export function joinShapes(shapes: Shape[]): Shape {
-  const joined = union(
-    shapes.map((s) => {
-      let g = reader.read(s)
-      if (!IsValidOp.isValid(g)) g = BufferOp.bufferOp(g, 0)
-      return g
-    }),
-  )
-  if (!joined) throw Error('The unit has no polygons.')
-  const out = writer.write(joined) as Shape
-  if (out.type !== 'Polygon' && out.type !== 'MultiPolygon') throw Error('The unit’s polygons did not form an area.')
-  return out
-}
-
-/**
- * How much of a footprint each of `others` covers, in BC Albers hectares, through the same
- * projection and overlays as the calculation; `coveredHa` dissolves the overlaps, so ground two of
- * them share is counted once. Used for the grazing review's mapped evidence.
- */
-export function overlapsWith(
-  footprint: Shape,
-  others: Shape[],
-): { footprintHa: number; eachHa: number[]; coveredHa: number } {
-  const base = toAlbers(footprint)
-  const pieces = others.map((g) => intersection(base, toAlbers(g)))
-  const covered = manyUnion(pieces.filter((g): g is Geometry => g !== null))
-  return {
-    footprintHa: area(base) / SQ_M_PER_HA,
-    eachHa: pieces.map((g) => area(g) / SQ_M_PER_HA),
-    coveredHa: area(covered) / SQ_M_PER_HA,
-  }
-}
-
-/** A line overlay's length, retried on the 10 cm grid if JSTS fails to node it. */
-function lengthWithin(line: Geometry, within: Geometry): number {
-  if (!intersects(line, within)) return 0
-  try {
-    return OverlayOp.intersection(line, within).getLength()
-  } catch (e) {
-    if (!(e instanceof Error) || !/non-noded|TopologyException/i.test(`${e.name} ${e.message}`)) throw e
-    const [a, b] = [line, within].map((g) => GeometryPrecisionReducer.reduce(g, coarse))
-    return OverlayOp.intersection(a, b).getLength()
-  }
-}
-
-/** A BC Albers area back in WGS84. */
-function toLngLat(g: Geometry): Shape {
-  const j = writer.write(polygonal(g)) as unknown as Shape
-  const ring = (r: Position[]) => r.map(([x, y]) => albersToLngLat(x, y) as Position)
-  return j.type === 'Polygon'
-    ? { type: 'Polygon', coordinates: j.coordinates.map(ring) }
-    : { type: 'MultiPolygon', coordinates: j.coordinates.map((poly) => poly.map(ring)) }
-}
-
-/** The footprint grown by `metres` in BC Albers, back in WGS84: what a read near the footprint asks for. */
-export function grownFootprint(footprint: Shape, metres: number): Shape {
-  return toLngLat(BufferOp.bufferOp(toAlbers(footprint), metres))
-}
-
-/**
- * The ground within `metres` of some lines and within `pointMetres` of some points, in WGS84,
- * simplified by a tenth of the margin: what the crossing read asks for streams along the roads it
- * found (`crossings/mappedRead.ts`). Simplifying inside the margin only ever asks for less than the
- * margin by that tenth, never for ground farther away.
- */
-export function corridorAround(
-  lines: Position[][],
-  metres: number,
-  points: Position[] = [],
-  pointMetres = metres,
-): Shape | null {
-  const parts: Geometry[] = []
-  for (const line of lines)
-    if (line.length >= 2) parts.push(BufferOp.bufferOp(toAlbers({ type: 'LineString', coordinates: line }), metres))
-  for (const [x, y] of points)
-    parts.push(BufferOp.bufferOp(reader.read({ type: 'Point', coordinates: lngLatToAlbers(x, y) }), pointMetres))
-  if (!parts.length) return null
-  let joined: Geometry
-  try {
-    joined = UnaryUnionOp.union(factory.createGeometryCollection(parts))
-  } catch {
-    joined = UnaryUnionOp.union(GeometryPrecisionReducer.reduce(factory.createGeometryCollection(parts), coarse))
-  }
-  return toLngLat(TopologyPreservingSimplifier.simplify(joined, metres / 10) as Geometry)
-}
-
-/** The overlays the crossing read takes (`CrossingOverlay` in `crossings/mappedRead.ts`). */
-export const crossingOverlay = { grow: grownFootprint, corridor: corridorAround }
-
-/**
- * Each line's length in metres inside the footprint and within `metres` of it (inside included),
- * and the same for all of them joined, so a stretch two records share is counted once.
- */
-export function linesNearFootprint(
-  footprint: Shape,
-  metres: number,
-  lines: (LineString | MultiLineString)[],
-): { each: { insideM: number; nearM: number }[]; insideM: number; nearM: number } {
-  const base = toAlbers(footprint)
-  const grown = BufferOp.bufferOp(base, metres)
-  const geoms = lines.map((l) => toAlbers(l))
-  const each = geoms.map((g) => ({ insideM: lengthWithin(g, base), nearM: lengthWithin(g, grown) }))
-  if (geoms.length < 2) return { each, insideM: each[0]?.insideM ?? 0, nearM: each[0]?.nearM ?? 0 }
-  const collection = factory.createGeometryCollection(geoms)
-  let joined: Geometry
-  try {
-    joined = UnaryUnionOp.union(collection)
-  } catch {
-    joined = UnaryUnionOp.union(GeometryPrecisionReducer.reduce(collection, coarse))
-  }
-  return { each, insideM: lengthWithin(joined, base), nearM: lengthWithin(joined, grown) }
-}
-
-/** How many of each record's points lie within `metres` of the footprint (inside included), and inside it. */
-export function pointsNearFootprint(
-  footprint: Shape,
-  metres: number,
-  points: (Point | MultiPoint)[],
-): { insideCount: number; nearCount: number }[] {
-  const base = toAlbers(footprint)
-  return points.map((p) => {
-    let insideCount = 0
-    let nearCount = 0
-    for (const [x, y] of p.type === 'Point' ? [p.coordinates] : p.coordinates) {
-      const distance = DistanceOp.distance(
-        base,
-        reader.read({ type: 'Point', coordinates: lngLatToAlbers(x, y) }),
-      ) as number
-      if (distance <= metres) nearCount++
-      if (distance === 0) insideCount++
-    }
-    return { insideCount, nearCount }
-  })
-}
-
-/** The three overlays the grazing review's lines and points take (`NearOverlay` in `grazingEvidence.ts`). */
-export const nearFootprint = { grow: grownFootprint, lines: linesNearFootprint, points: pointsNearFootprint }
-
-/** The part of `a` inside `b`, in WGS84, or `null` where they share no area. */
-export function clipShape(a: Shape, b: Shape): Shape | null {
-  const g = intersection(toAlbers(a), toAlbers(b))
-  return g ? toLngLat(g) : null
-}
-
-/**
- * The area each item shares with each region, in hectares, `[region][item]`, each projected once;
- * 0 where they share none (touching along an edge is not sharing ground). Used for the ground read's
- * precedent (openings in an instrument), which leaves a sliver out (`SLIVER_HA`, `ground/record.ts`).
- */
-export function overlapAreaMatrix(regions: Shape[], items: Shape[]): number[][] {
-  const r = regions.map((s) => toAlbers(s))
-  const it = items.map((s) => toAlbers(s))
-  return r.map((region) =>
-    it.map((item) =>
-      region.getEnvelopeInternal().intersects(item.getEnvelopeInternal())
-        ? area(intersection(region, item)) / SQ_M_PER_HA
-        : 0,
-    ),
-  )
-}
-
-/** The overlays the ground read takes (`GroundOverlay` in `ground/groundRead.ts`). */
-export const groundOverlay = {
-  measure: overlapsWith,
-  grow: grownFootprint,
-  clip: clipShape,
-  overlapHa: overlapAreaMatrix,
-  lines: linesNearFootprint,
-  points: pointsNearFootprint,
 }

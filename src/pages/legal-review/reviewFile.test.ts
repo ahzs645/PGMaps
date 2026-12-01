@@ -9,6 +9,9 @@ import {
   addCase,
   addScenarioCase,
   assessCase,
+  CASE_SCHEDULE,
+  caseGroundKey,
+  caseGroundState,
   caseScenario,
   casePacks,
   emptyReviewFile,
@@ -18,6 +21,7 @@ import {
   readShape,
   removeCase,
   reviewRecord,
+  saveCaseGroundRead,
   scenarioReviewFile,
   summarize,
   updateCase,
@@ -65,13 +69,14 @@ describe('the legal review file', () => {
     const [summary] = summarize(file, defaults)
     expect(summary.raised).toBe(0)
     expect(summary.open + summary.settled + summary.notAssessed).toBeGreaterThan(0)
-    // An answer that triggers the objective rule raises it.
+    // An answer that brings the objective in lists it as a law that applies (`rule-roles.json`), never as a rule raised.
     const c = file.cases[0]
     const pack = casePacks(c, defaults)[0]
     file = updateCase(file, c.id, { review: setFact(c.review, pack, 'vqo', 'Retention') })
     const after = summarize(file, defaults)[0]
-    expect(after.raised).toBeGreaterThan(0)
-    expect(caseStanding(after)).toBe('raised')
+    expect(after.applies).toBeGreaterThan(0)
+    expect(after.raised).toBe(0)
+    expect(caseStanding(after)).not.toBe('raised')
   })
 
   it('a case dated where no release covers it is not assessed, never settled', () => {
@@ -203,5 +208,53 @@ describe('example scenarios as cases', () => {
     const stale = parseReviewFile({ ...made.file, cases: [{ ...made.file.cases[0], scenario: 'no-such-scenario' }] })
     expect(stale.file.cases[0].scenario).toBeUndefined()
     expect(reviewRecord(made.file, defaults, '2026-11-30').cases[0]).toMatchObject({ scenario: 'dry-creek' })
+  })
+})
+
+describe('a case’s ground read', () => {
+  const made = addCase(emptyReviewFile(), 'block', { shape: square, date: '2026-11-27' })
+  const key = caseGroundKey(made.file.cases[0])!
+  const read = {
+    block: made.id,
+    schedule: CASE_SCHEDULE,
+    shape: key.shape,
+    footprint: key.signature,
+    readOn: '2026-11-27',
+    footprintHa: 1,
+    catalogue: '1.0.0',
+    instruments: [],
+  }
+
+  it('is keyed to the case and its polygons, and never taken for a point', () => {
+    expect(key.block).toBe(made.id)
+    expect(caseGroundKey({ id: 'p', shape: { type: 'Point', coordinates: [-122.8, 53.9] } })).toBeNull()
+    expect(caseGroundKey({ id: 'n' })).toBeNull()
+  })
+
+  it('is kept only for the shape it was read on, and goes out of date with the shape or the date', () => {
+    const kept = saveCaseGroundRead(made.file, read)
+    expect(caseGroundState(kept.cases[0]).kind).toBe('current')
+    expect(saveCaseGroundRead(made.file, { ...read, footprint: 'other' })).toBe(made.file)
+    const moved = updateCase(kept, made.id, {
+      shape: { ...square, coordinates: [[...square.coordinates[0].map(([x, y]) => [x + 0.01, y])]] },
+    })
+    expect(caseGroundState(moved.cases[0])).toMatchObject({ kind: 'stale' })
+    const earlier = updateCase(kept, made.id, { review: { ...kept.cases[0].review, date: '2020-01-01' } })
+    expect(caseGroundState(earlier.cases[0])).toMatchObject({
+      kind: 'stale',
+      why: expect.stringContaining('2020-01-01'),
+    })
+  })
+
+  it('reads back from the file, and one that does not read is left out with a note', () => {
+    const kept = saveCaseGroundRead(made.file, read)
+    const back = parseReviewFile(JSON.parse(JSON.stringify(kept)))
+    expect(back.file.cases[0].groundRead?.footprint).toBe(key.signature)
+    expect(back.notes).toEqual([])
+    const broken = JSON.parse(JSON.stringify(kept))
+    broken.cases[0].groundRead = { block: made.id }
+    const dropped = parseReviewFile(broken)
+    expect(dropped.file.cases[0].groundRead).toBeUndefined()
+    expect(dropped.notes.join(' ')).toMatch(/ground read could not be read/)
   })
 })

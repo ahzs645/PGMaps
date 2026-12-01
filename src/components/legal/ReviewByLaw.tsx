@@ -1,3 +1,4 @@
+import { askedAs } from '@/lib/legal/review/questionWording'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -65,7 +66,7 @@ export function ReviewByLaw({
           {group.releases.map(({ pack, first, alsoUnder, sections }) => {
             const release = releaseOf.get(pack)!
             const asked = askedBy.get(releaseKey(pack))!
-            const counts = findingCounts(release.findings)
+            const counts = findingCounts(release.findings, pack.id)
             const gap = gaps.find((g) => g.pack === pack)
             const facts = release.facts
             const value = (fact: Fact) => facts.facts.find((f) => f.id === fact.id)?.value ?? null
@@ -87,8 +88,12 @@ export function ReviewByLaw({
                     <span className="font-normal text-muted-foreground">
                       {' '}
                       · {counts.review} need review
-                      {counts.exception ? ` (${counts.exception} relying on an exception)` : ''} · {counts.open} need an
-                      answer · {counts.clear} not triggered · {counts.notApplicable} do not apply
+                      {counts.exception ? ` (${counts.exception} relying on an exception)` : ''}
+                      {counts.applies
+                        ? ` · ${counts.applies} ${counts.applies === 1 ? 'says' : 'say'} a law applies`
+                        : ''}{' '}
+                      · {counts.open} need an answer · {counts.clear} not triggered · {counts.notApplicable} do not
+                      apply
                       {counts.outsideDates ? ` · ${counts.outsideDates} not assessed on this date` : ''}
                       {elsewhere ? ` · rules also under ${elsewhere}` : ''}
                     </span>
@@ -173,7 +178,8 @@ export function ReviewByLaw({
                       {rest.map((q) =>
                         q.state === 'measured' ? (
                           <p key={q.fact.id} className="text-xs">
-                            <span className="font-medium">{q.fact.label}:</span> {formatValue(q.fact, value(q.fact))}
+                            <span className="font-medium">{askedAs(pack.id, q.fact)}</span>{' '}
+                            {formatValue(q.fact, value(q.fact))}
                             <span className="block text-muted-foreground">
                               Measured in {enteredIn} · {facts.facts.find((f) => f.id === q.fact.id)?.evidence}
                             </span>

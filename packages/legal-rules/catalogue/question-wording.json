@@ -1,0 +1,371 @@
+{
+  "format": "pgmaps-question-wording/v1",
+  "about": "A plain question for each fact a release words as a label or a statement. The review shows it as the question, with the release's own wording beside it; it is display only and changes no release, rule, answer or carry-over (`answerEquivalence.ts` compares the release's own label). Write an entry from the release's label without changing what is asked: keep every qualifier the label states in the plain question or let the release's wording beside it carry it, and never add a condition the label does not have. Every fact a scope asks that its release words without a question mark has an entry (`questionWording.test.ts`).",
+  "entries": [
+    {
+      "instrument": "bc.forest-operations",
+      "fact": "review-days",
+      "ask": "For how many days was the plan, or the amendment that added the block, open for public review and comment?"
+    },
+    {
+      "instrument": "bc.forest-permits",
+      "fact": "fom-review-days",
+      "ask": "For how many days did the forest operations map’s review and comment period run, counted from when both notices were out?"
+    },
+    {
+      "instrument": "bc.forest-permits",
+      "fact": "fom-years",
+      "ask": "How many years passed from the start of the map’s review period to the permit application?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "applicable",
+      "ask": "Have you confirmed that this FPPR release applies to the operation, its date and its plan?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "holder",
+      "ask": "Is the harvester an agreement holder harvesting timber?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "minor",
+      "ask": "Is the harvest under a minor tenure?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "region",
+      "ask": "Which administrative forest region is the cutblock in?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "nar",
+      "ask": "What is the cutblock’s verified net area to be reforested?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "basal-retained",
+      "ask": "What share of the stand’s pre-harvest basal area does the harvest retain?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "green-up-share",
+      "ask": "Of the existing cutblocks next to this one, what is the smallest share of a net area to be reforested that has greened up?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "combined-area",
+      "ask": "How large are the new cutblock and the non-conforming parts of the existing cutblocks right beside it, together?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "fibre",
+      "ask": "Is the harvester a fibre recovery tenure holder?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "completed",
+      "ask": "Is harvesting on this cutblock complete?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "period-ended",
+      "ask": "Has the April–March period ended with at least one cutblock completed?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "retention-block",
+      "ask": "What share of the completed cutblock is its related wildlife tree retention area?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "retention-period",
+      "ask": "For this holder and period, what share of all completed cutblock area is wildlife tree retention?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "soil-scope",
+      "ask": "Does §35(3)’s soil disturbance limit apply to this holder and net area, once minor tenures, fibre supply licences to cut and substitutions are left out?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "soil-class",
+      "ask": "Is the standards unit mostly sensitive soil under §35(1)?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "soil-disturbance",
+      "ask": "What share of the standards unit is disturbed, leaving out the roadside work area?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "roadside-disturbance",
+      "ask": "What share of the roadside work area is disturbed?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "overlap-scope",
+      "ask": "Do overlapping authorizations under §35(4.1) apply here, with permanent access left out under (4.2)?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "overlap-pct",
+      "ask": "What is the cumulative disturbance where the authorizations overlap?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "access-scope",
+      "ask": "Is the harvester an agreement holder to whom §36’s permanent access limit applies on this cutblock?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "access-pct",
+      "ask": "What share of the cutblock is permanent access the holder built or used?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "logs",
+      "ask": "How many qualifying logs per hectare are left on the cutblock?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "wt-harvest",
+      "ask": "Does the harvest go into the related wildlife tree retention area?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "mature",
+      "ask": "Do the trees on the related cutblock’s net area show the attributes of a mature stand?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "fop-public",
+      "ask": "Does §4.33’s public review of a forest operations plan apply?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "review-days",
+      "ask": "For how many days was the plan open to the public?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "short-authorized",
+      "ask": "Did the minister authorize this shorter review period under §4.33(2), with the dated decision on file?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "amendment-scope",
+      "ask": "Is this a §4.43 amendment, checked against §4.45, with all four §4.44 documents delivered?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "amendment-days",
+      "ask": "How many days have passed since the complete amendment documents were delivered?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "map-record",
+      "ask": "Did the stewardship plan holder publish a §34.2(1) notice, and does it propose disposing of this map record?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "map-years",
+      "ask": "How many years have passed since the §34.2(3)(a) date?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "road-notice",
+      "ask": "Is road construction or deactivation proposed in a community watershed with water licensees or purveyors it affects?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "notice-hours",
+      "ask": "How many hours’ notice did the affected parties get before work started?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "riparian-class",
+      "ask": "What is the verified riparian class of the stream, wetland or lake measured?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "riparian-area-width",
+      "ask": "How wide is the narrowest mapped riparian management area on the side assessed, measured from where the regulation measures it?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "width-47-default",
+      "ask": "Do §47’s default stream widths apply, once flood plains, S1-A specifications, the measuring point and any plan or relief are checked?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "width-48-default",
+      "ask": "Do §48’s default wetland widths apply, once W5 complexes, enclosed uplands, specifications, the measuring point and any plan or relief are checked?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "width-49-default",
+      "ask": "Do §49’s default lake widths apply, once L1-A specifications, the measuring point and any plan or relief are checked?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "riparian-reserve-width",
+      "ask": "How wide is the narrowest mapped reserve zone on the side assessed, measured from where the regulation measures it?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "riparian-management-width",
+      "ask": "How wide is the narrowest mapped management zone on the side assessed, measured from where the regulation measures it?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "minor-rmz",
+      "ask": "Is a minor tenure holder felling in this class of riparian management zone, as §52(1) describes?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "basal-pct",
+      "ask": "What share of the management zone’s basal area is left standing?"
+    },
+    {
+      "instrument": "bc.fppr",
+      "fact": "objective-conflict",
+      "ask": "Is a §92.1 conflict with a Part 4 or Part 5 requirement claimed?"
+    },
+    {
+      "instrument": "bc.mackenzie.biodiversity",
+      "fact": "old-margin",
+      "ask": "After the harvest, how far is old forest in the block’s unit and group above or below the 2010 Table 2 target?"
+    },
+    {
+      "instrument": "bc.mackenzie.biodiversity",
+      "fact": "interior-margin",
+      "ask": "After the harvest, how far is old interior forest above or below the Table 3 target?"
+    },
+    {
+      "instrument": "bc.mackenzie.biodiversity",
+      "fact": "younger-share",
+      "ask": "What share of the live old forest target is met by stands younger than old?"
+    },
+    {
+      "instrument": "bc.omineca.old-growth",
+      "fact": "ogma-area",
+      "ask": "What is the OGMA’s gross area in the source spatial data?"
+    },
+    {
+      "instrument": "bc.omineca.old-growth",
+      "fact": "ogma-disturbed-percent",
+      "ask": "What share of the OGMA’s gross area do this proposal and earlier minor activity disturb?"
+    },
+    {
+      "instrument": "bc.omineca.old-growth",
+      "fact": "ogma-disturbed-ha",
+      "ask": "How much of the OGMA do this proposal and earlier minor activity disturb?"
+    },
+    {
+      "instrument": "bc.omineca.old-growth",
+      "fact": "ogma-removal-percent",
+      "ask": "What share of the OGMA would this proposal remove?"
+    },
+    {
+      "instrument": "bc.omineca.old-growth",
+      "fact": "mugaha-share",
+      "ask": "With this block, what share of the sensitive area’s commercial forest has been harvested in the last 10 years?"
+    },
+    {
+      "instrument": "bc.omineca.old-growth",
+      "fact": "nsog-emphasis",
+      "ask": "What biodiversity emphasis does the order’s Appendix 1, Table 1 give the landscape unit?"
+    },
+    {
+      "instrument": "bc.omineca.visual-quality",
+      "fact": "perspective",
+      "ask": "How much alteration is seen in perspective view from the significant viewpoint?"
+    },
+    {
+      "instrument": "bc.fppr-crossings",
+      "fact": "stream-gradient",
+      "ask": "What is the watercourse’s gradient?"
+    },
+    {
+      "instrument": "bc.water-crossings",
+      "fact": "culvert-diameter",
+      "ask": "What is the culvert’s equivalent diameter?"
+    },
+    {
+      "instrument": "bc.water-crossings",
+      "fact": "culvert-cover",
+      "ask": "How deep is the fill cover over the culvert?"
+    },
+    {
+      "instrument": "bc.water-crossings",
+      "fact": "culvert-fill",
+      "ask": "How high is the fill above the top of the culvert?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "applicable",
+      "ask": "Have you confirmed the order applies to the footprint, tenure, date and plan, including its exclusions and anything that replaced it?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "patch-distance-growth",
+      "ask": "Over the interval chosen, how much did the young-forest distribution move from its Table 7 targets (negative: closer)?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "old-unachievable",
+      "ask": "Have you determined that the old or old interior objectives cannot be met, considering timely and economic harvest of timber rights?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "patch-unachievable",
+      "ask": "Have you determined that the young-forest patch objective cannot be met?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "protected-credit",
+      "ask": "Is credit claimed for an OGMA, park or protected area?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "combined-units",
+      "ask": "Is old forest proposed to be counted together across district boundaries?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "affected-stands",
+      "ask": "Are stands affected by an epidemic or catastrophic event being counted?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "younger-credit",
+      "ask": "Is credit proposed for stands younger than old?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "transition",
+      "ask": "Could an earlier approval, a transition, or a later overlapping order change whether this order applies?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "younger-old-pct",
+      "ask": "What share of the old forest retention objective do younger stands make up?"
+    },
+    {
+      "instrument": "bc.pgtsa.biodiversity",
+      "fact": "younger-interior-pct",
+      "ask": "What share of the old interior forest objective do younger stands make up?"
+    },
+    {
+      "instrument": "bc.fppr-roads",
+      "fact": "rma-alongside",
+      "ask": "How much of the road runs inside riparian management areas, away from stream crossings?"
+    },
+    {
+      "instrument": "bc.fppr-roads",
+      "fact": "unrelieved-cross-drains",
+      "ask": "How many cross-drain sites does the design leave without a culvert?"
+    }
+  ]
+}

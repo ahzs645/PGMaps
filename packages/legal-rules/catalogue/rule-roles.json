@@ -1,0 +1,41 @@
+{
+  "format": "pgmaps-rule-roles/v1",
+  "about": "Rules whose finding says which law or objective reaches the case, and asks for nothing beyond reviewing the case under it. The review lists them as laws that apply, apart from the rules raised for review. Keyed by instrument and rule id, so every release of an instrument that keeps the rule's id reads the same. A listed rule carries only review actions: one asking to submit, obtain an approval, implement or monitor is a check, never a notice (`ruleRoles.test.ts`). Changing this file changes no finding, count of rules or release: it only sorts what is raised.",
+  "applies": [
+    {
+      "instrument": "bc.land-status",
+      "rule": "frpa-reach",
+      "why": "Says FRPA and its practices regulation reach the harvest; the checks are the FPPR's or the WLPPR's own rules."
+    },
+    {
+      "instrument": "bc.land-status",
+      "rule": "frpa-no-reach",
+      "why": "Says FRPA's forest practices do not reach this private land; what does reach it is raised by the rules that follow."
+    },
+    {
+      "instrument": "bc.land-status",
+      "rule": "woodlot-wlppr",
+      "why": "Says the WLPPR, not the FPPR, governs the woodlot licence holder; the checks are the WLPPR's own rules."
+    },
+    {
+      "instrument": "bc.land-status",
+      "rule": "managed-forest-land",
+      "why": "Says the Private Managed Forest Land Act's objectives apply; the checks are the PMFLA's own rules."
+    },
+    {
+      "instrument": "bc.omineca.visual-quality",
+      "rule": "vqo-established",
+      "why": "Says an established visual quality objective applies to the scenic area; the check is the alteration rules and the visual quality assessment."
+    },
+    {
+      "instrument": "bc.omineca.visual-quality",
+      "rule": "pg-vqo",
+      "why": "Says the 2005 Prince George order establishes the objective its map shows; the check is the alteration rules."
+    },
+    {
+      "instrument": "bc.omineca.visual-quality",
+      "rule": "scenic-made-known",
+      "why": "Says FPPR s. 9.2 sets the objective by the sensitivity class; the check is the alteration rules."
+    }
+  ]
+}

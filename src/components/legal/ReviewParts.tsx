@@ -1,3 +1,5 @@
+import { appliesNotice } from '@/lib/legal/review/ruleRoles'
+import { plainQuestion } from '@/lib/legal/review/questionWording'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { DisclosureRow } from '@/components/ui/disclosure'
@@ -39,7 +41,18 @@ export const STATUS_TONE: Record<Status, BadgeTone> = {
  * colour, and whatever the pack's wording adds after the question mark as a quieter line. The
  * control's name stays the whole label.
  */
-function questionLabel(label: string, prominent: boolean): ReactNode {
+function questionLabel(label: string, prominent: boolean, plain?: { ask: string; release: string }): ReactNode {
+  // A fact its release words as a statement reads as the plain question (`questionWording.ts`), the
+  // release's own wording kept beside it: it is what the rule reads.
+  if (plain)
+    return (
+      <>
+        <span className={cn('block', prominent && 'text-sm font-medium leading-5 text-foreground')}>{plain.ask}</span>
+        <span className="mt-0.5 block text-2xs leading-4 text-muted-foreground">
+          As the release words it: {plain.release}
+        </span>
+      </>
+    )
   if (!prominent) return label
   const { ask, note } = splitQuestion(label)
   return (
@@ -52,12 +65,15 @@ function questionLabel(label: string, prominent: boolean): ReactNode {
 
 export function Answer({
   question,
+  instrument,
   value,
   hint,
   prominent = false,
   onChange,
 }: {
   question: Question
+  /** The release's instrument, for the plain wording of a fact it words as a statement. */
+  instrument?: string
   value: Scalar | null
   hint?: ReactNode
   /** Shown as a question to answer (the worklist), not as a field among others. */
@@ -65,8 +81,10 @@ export function Answer({
   onChange: (value: Scalar | undefined) => void
 }) {
   const { fact } = question
-  const name = fact.label + (fact.unit && fact.type === 'number' ? ` (${fact.unit})` : '')
-  const label = questionLabel(name, prominent)
+  const unit = fact.unit && fact.type === 'number' ? ` (${fact.unit})` : ''
+  const name = fact.label + unit
+  const plain = instrument ? plainQuestion(instrument, fact.id) : undefined
+  const label = questionLabel(name, prominent, plain ? { ask: plain + unit, release: fact.label } : undefined)
   // In the worklist a yes or no takes one press; pressing the answer again takes it back.
   if (prominent && fact.type === 'boolean')
     return (
@@ -140,6 +158,7 @@ const fromOption = (fact: Fact, v: string): Scalar | undefined =>
  */
 export function LinkedQuestion({
   question,
+  instrument,
   shared,
   hint,
   prominent,
@@ -147,6 +166,7 @@ export function LinkedQuestion({
   onRecord,
 }: {
   question: Question
+  instrument?: string
   shared: Exclude<SharedQuestion, { kind: 'ask' }>
   hint?: ReactNode
   prominent?: boolean
@@ -155,10 +175,11 @@ export function LinkedQuestion({
 }) {
   const { fact } = question
   const [changing, setChanging] = useState(false)
+  const shown = (instrument && plainQuestion(instrument, fact.id)) || fact.label
   if (shared.kind === 'conflict')
     return (
       <div className="space-y-1 rounded border border-warning/40 p-1.5 text-xs" data-testid="linked-question">
-        <p className="font-medium">{fact.label}</p>
+        <p className="font-medium">{shown}</p>
         <p>The instruments that ask this hold different answers:</p>
         <ul className="list-disc pl-4">
           {shared.answers.map((a) => (
@@ -181,6 +202,7 @@ export function LinkedQuestion({
     return (
       <Answer
         question={question}
+        instrument={instrument}
         value={shared.value}
         prominent={prominent}
         hint={
@@ -198,7 +220,7 @@ export function LinkedQuestion({
   const under = shared.under.title
   return (
     <div className="text-xs" data-testid="linked-question" data-fact={fact.id}>
-      <p className="font-medium">{fact.label}</p>
+      <p className="font-medium">{shown}</p>
       <p className="text-muted-foreground">
         {shared.kind === 'differs' ? (
           <>Answered differently under {under}; choose one answer there.</>
@@ -234,6 +256,13 @@ interface FindingProps {
 /** One badge fits a row: a claimed exception's standing says the rule was raised as well. */
 export function FindingBadge({ pack, finding }: Pick<FindingProps, 'pack' | 'finding'>) {
   const exception = 'exception' in finding ? finding.exception : undefined
+  // A raised rule that only names the law reaching the case reads as that, never as a rule to check (`ruleRoles.ts`).
+  if (!exception && finding.status === 'review_required' && appliesNotice(pack.id, finding.rule))
+    return (
+      <Badge tone="neutral" size="sm">
+        Applies
+      </Badge>
+    )
   if (!exception)
     return (
       <Badge tone={STATUS_TONE[finding.status]} size="sm">

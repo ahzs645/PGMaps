@@ -1,8 +1,13 @@
+import { useMemo, useState } from 'react'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { Button } from '@/components/ui/button'
+import { FramePages } from '@/components/ui/frame-pages'
+import { InfoTip } from '@/components/ui/info-tip'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { downloadText } from '@/lib/download'
 import type { Pack } from '../../../packages/legal-rules/src/contract'
 import { assessCase, reviewRecord, type LegalCase, type ReviewFile } from './reviewFile'
+import { reviewSummaryHtml } from './summaryReport'
 
 const fileName = (title: string | undefined) =>
   (title?.trim() || 'legal-review')
@@ -10,7 +15,12 @@ const fileName = (title: string | undefined) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'legal-review'
 
-/** Save & export: the review file, the reproducible record of every case, and one case for the rules workbench. */
+type SummaryOf = 'case' | 'all'
+
+/**
+ * Save & export: the review summary to hand on (every case, or the case open), the review file, the reproducible
+ * record of every case, and one case for the rules workbench. The summary's preview is the file that downloads.
+ */
 export function ExportDialog({
   open,
   onOpenChange,
@@ -27,9 +37,70 @@ export function ExportDialog({
   const base = fileName(file.title)
   const json = (data: unknown, name: string) => downloadText(JSON.stringify(data, null, 2), name, 'application/json')
   const one = selected ? assessCase(selected, library) : null
+  const [summaryOf, setSummaryOf] = useState<SummaryOf>('case')
+  const of: SummaryOf = selected ? summaryOf : 'all'
+  // The day goes in the document's properties, not on its pages; a preview is built only while the dialog is open.
+  const day = new Date().toISOString().slice(0, 10)
+  const summary = useMemo(
+    () =>
+      open && file.cases.length
+        ? reviewSummaryHtml(file, library, { made: day, cases: of === 'case' && selected ? [selected] : file.cases })
+        : '',
+    [open, file, library, day, of, selected],
+  )
   return (
-    <DialogShell open={open} onOpenChange={onOpenChange} title="Save & export" size="md">
+    <DialogShell open={open} onOpenChange={onOpenChange} title="Save & export" size="lg">
       <div className="space-y-4 text-sm" data-testid="legal-review-export">
+        <section className="space-y-2" data-testid="legal-review-summary">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 font-medium">
+              Review summary
+              <InfoTip label="About the review summary">
+                Where each case stands and what to do next, the rules to check, the laws that apply, the questions still
+                open, what was ruled out and why, and every answer with what it rests on. Print it from the browser for
+                a PDF.
+              </InfoTip>
+            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              {selected && (
+                <SegmentedControl<SummaryOf>
+                  label="Cases in the summary"
+                  size="sm"
+                  value={of}
+                  onChange={setSummaryOf}
+                  options={[
+                    { value: 'case', label: 'This case' },
+                    { value: 'all', label: `Every case (${file.cases.length})` },
+                  ]}
+                />
+              )}
+              <Button
+                type="button"
+                size="sm"
+                disabled={!summary}
+                onClick={() =>
+                  downloadText(
+                    summary,
+                    `${base}${of === 'case' && selected ? `.${selected.id}` : ''}.summary.html`,
+                    'text/html',
+                  )
+                }
+              >
+                Download summary
+              </Button>
+            </div>
+          </div>
+          {summary ? (
+            <FramePages
+              html={summary}
+              title="Review summary"
+              resetKey={of}
+              className="h-[26rem] rounded-md border border-border"
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">Add a case to write a summary.</p>
+          )}
+        </section>
         <section className="space-y-1">
           <h3 className="font-medium">Review file</h3>
           <p className="text-xs text-muted-foreground">

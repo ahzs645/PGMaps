@@ -1,3 +1,4 @@
+import { reviewOutcome } from '@/lib/legal/review/outcome'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
@@ -122,6 +123,7 @@ export function CaseReview({
         <LinkedQuestion
           key={q.fact.id}
           question={q}
+          instrument={pack.id}
           shared={shared}
           hint={hints[q.fact.id]}
           prominent={prominent}
@@ -136,6 +138,7 @@ export function CaseReview({
       <Answer
         key={q.fact.id}
         question={q}
+        instrument={pack.id}
         value={value}
         prominent={prominent}
         hint={
@@ -157,6 +160,7 @@ export function CaseReview({
 
   // A tile shows its part of the worklist alone; pressed again, the whole list.
   const { counts } = list
+  const outcome = reviewOutcome(list, review.date)
   const tile = (part: WorkFilter, item: StatItem): StatItem => ({
     ...item,
     // Four tiles across a sidebar: a little less padding keeps "Not assessed" whole.
@@ -259,6 +263,19 @@ export function CaseReview({
       {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
       {report && (
         <>
+          <div className="space-y-0.5" data-testid="review-outcome" data-outcome={outcome.kind}>
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+              <span className="min-w-0">{outcome.headline}</span>
+              <InfoTip label="What to do next">
+                <ol className="list-decimal space-y-1 pl-4">
+                  {outcome.next.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              </InfoTip>
+            </p>
+            <p className="text-xs text-muted-foreground">{outcome.next[0]}</p>
+          </div>
           <StatGroup
             variant="tiles"
             size="sm"

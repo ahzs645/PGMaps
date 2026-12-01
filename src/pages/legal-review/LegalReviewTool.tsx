@@ -55,6 +55,7 @@ import {
   removeCase,
   scenarioReviewFile,
   summarize,
+  saveCaseGroundRead,
   updateCase,
   type ReviewFile,
 } from './reviewFile'
@@ -643,6 +644,7 @@ export default function LegalReviewTool({
               onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
               scenario={caseScenario(current)}
               onReplay={replay}
+              onGroundRead={(read) => setFile((f) => saveCaseGroundRead(f, read))}
             />
           )}
           {s.id === 'releases' && (

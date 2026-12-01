@@ -7,7 +7,7 @@ import { setLinkedFact } from './linkedFacts'
 import { caseInputs } from './measurements'
 import { findingCounts, questions, type Question } from './questions'
 import type { ReviewCase } from './reviewCase'
-import { REVIEW_SCOPES, scopeInstruments } from './scopes'
+import { newReviewCase, REVIEW_SCOPES, scopeInstruments } from './scopes'
 import { reviewLinks, shownQuestions, splitQuestion, worklist } from './worklist'
 
 /** A case as the shared review evaluates it, with nothing measured by the tool. */
@@ -40,6 +40,23 @@ describe('the review as a worklist', () => {
     const { list } = read(dryCreek())
     expect(list.raised.map((r) => `${r.pack.id}:${r.finding.rule}`)).toEqual(['bc.fppr:limit-40'])
     expect(list.counts.exception).toBe(1)
+  })
+
+  it('lists a rule that only says a law applies apart from the rules raised', () => {
+    const base = newReviewCase('block', '2026-11-27', defaults)
+    const land = defaults.find((p) => p.id === 'bc.land-status' && base.selected.includes(releaseKey(p)))!
+    const packs = defaults.filter((p) => base.selected.includes(releaseKey(p)))
+    const { list, releases } = read(setLinkedFact(base, packs, land, 'land', 'Crown land'))
+    expect(list.applies.map((a) => `${a.pack.id}:${a.finding.rule}`)).toContain('bc.land-status:frpa-reach')
+    expect(list.raised.some((r) => r.finding.rule === 'frpa-reach')).toBe(false)
+    const sum = (pick: (c: ReturnType<typeof findingCounts>) => number) =>
+      releases.reduce((n, r) => n + pick(findingCounts(r.findings, r.pack.id)), 0)
+    expect(list.counts.applies).toBe(sum((c) => c.applies))
+    expect(list.counts.raised).toBe(sum((c) => c.review))
+    // Without the instrument every raised rule counts as raised, as before.
+    expect(releases.reduce((n, r) => n + findingCounts(r.findings).review, 0)).toBe(
+      list.counts.raised + list.counts.applies,
+    )
   })
 
   it('never lists a rule outside its release’s dates as settled or as a question', () => {

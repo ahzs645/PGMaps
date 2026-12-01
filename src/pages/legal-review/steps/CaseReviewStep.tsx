@@ -1,4 +1,7 @@
 import { CaseReview } from '@/components/legal/CaseReview'
+import { offerHints } from '@/components/legal/GroundOffers'
+import { caseOffers, takeOffer, type FactOffer } from '@/lib/legal/ground/caseOffers'
+import type { GroundRead } from '@/lib/legal/ground/groundRecord'
 import { Badge } from '@/components/ui/badge'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -6,7 +9,8 @@ import type { ReviewCase } from '@/lib/legal/review/reviewCase'
 import { REVIEW_SCOPES, scopeInstruments } from '@/lib/legal/review/scopes'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import type { LegalScenario } from '@/lib/legal/scenarios/scenarios'
-import { ENTERED_IN, type LegalCase } from '../reviewFile'
+import { caseGroundState, ENTERED_IN, type LegalCase } from '../reviewFile'
+import { CaseGround } from './CaseGround'
 import { CaseScenarioPanel } from './ScenarioSection'
 
 /**
@@ -19,6 +23,7 @@ export function CaseReviewStep({
   onChange,
   scenario,
   onReplay,
+  onGroundRead,
 }: {
   legalCase: LegalCase | undefined
   library: Pack[]
@@ -26,6 +31,8 @@ export function CaseReviewStep({
   /** The example scenario the case came from, with its other dates. */
   scenario?: LegalScenario
   onReplay?: (id: string, date: string) => void
+  /** Keeps a ground read on its case (`saveCaseGroundRead`). */
+  onGroundRead: (read: GroundRead) => void
 }) {
   if (!legalCase)
     return (
@@ -33,6 +40,15 @@ export function CaseReviewStep({
         <InlineAlert tone="info">Choose or add a case in Cases first.</InlineAlert>
       </div>
     )
+  const ground = caseGroundState(legalCase)
+  const offers = caseOffers(legalCase.review, library, ground.kind === 'current' ? ground.read : undefined, {
+    stale: ground.kind === 'stale' ? ground.why : '',
+    lead: legalCase.shape
+      ? 'Read the ground under From the map, above,'
+      : 'Add a shape to the case and read the ground',
+  })
+  const use = (item: FactOffer) =>
+    offers.readOn && onChange(legalCase.id, takeOffer(legalCase.review, library, item, offers.readOn, ENTERED_IN))
   return (
     <div className="space-y-3 px-3 py-3">
       <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-foreground">
@@ -51,8 +67,10 @@ export function CaseReviewStep({
           onReplay={(date) => onReplay?.(legalCase.id, date)}
         />
       )}
+      <CaseGround legalCase={legalCase} offers={offers} onRead={onGroundRead} onUse={use} />
       <CaseReview
         key={legalCase.id}
+        hints={offerHints(offers, use)}
         library={library}
         instruments={scopeInstruments(legalCase.scope)}
         review={legalCase.review}

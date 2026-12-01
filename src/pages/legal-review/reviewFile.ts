@@ -8,11 +8,15 @@
  * Nothing here decides applicability: a case's scope only chooses which releases it starts with,
  * and every finding is the shared evaluator's. DOM- and network-free.
  */
-import type { Geometry } from 'geojson'
+import type { Geometry, MultiPolygon, Polygon } from 'geojson'
+import { shapeSignature } from '@/lib/geo/shapeSignature'
+import { groundReadDate, groundReadServes, parseGroundRead, type GroundRead } from '@/lib/legal/ground/groundRecord'
 import { assess } from '../../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import { caseInputs, type Measurement } from '@/lib/legal/review/measurements'
-import { findingCounts } from '@/lib/legal/review/questions'
+import { reviewOutcome } from '@/lib/legal/review/outcome'
+import { findingCounts, questions } from '@/lib/legal/review/questions'
+import { worklist } from '@/lib/legal/review/worklist'
 import { parseReviewCase, type ReviewCase } from '@/lib/legal/review/reviewCase'
 import { scenarioById, scenarioReview, SCENARIOS, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import {
@@ -39,6 +43,60 @@ export interface LegalCase {
   note?: string
   /** The example scenario the case was loaded from (`@/lib/legal/scenarios`), when it was. */
   scenario?: string
+  /**
+   * The ground read on the case's shape (`@/lib/legal/ground`), on the reviewer's click, keyed to the
+   * shape it was read for (`caseGroundKey`). Its offers answer nothing until the reviewer uses one.
+   */
+  groundRead?: GroundRead
+}
+
+/** The schedule a case's ground read is filed under: a case has one footprint, never schedules. */
+export const CASE_SCHEDULE = 'case'
+
+/** The part of a case's shape the ground can be read on: its polygons, or null for a point or line. */
+export function caseFootprint(c: Pick<LegalCase, 'shape'>): Polygon | MultiPolygon | null {
+  const g = c.shape
+  if (!g) return null
+  if (g.type === 'Polygon' || g.type === 'MultiPolygon') return g
+  if (g.type === 'GeometryCollection') {
+    const polygons = g.geometries.flatMap((x) =>
+      x.type === 'Polygon' ? [x.coordinates] : x.type === 'MultiPolygon' ? x.coordinates : [],
+    )
+    return polygons.length ? { type: 'MultiPolygon', coordinates: polygons } : null
+  }
+  return null
+}
+
+/** How a case's ground read is keyed: the case, and the signature of the footprint read. */
+export function caseGroundKey(c: Pick<LegalCase, 'id' | 'shape'>) {
+  const footprint = caseFootprint(c)
+  return footprint ? { block: c.id, schedule: CASE_SCHEDULE, shape: c.id, signature: shapeSignature(footprint) } : null
+}
+
+/** How a case's ground read stands: none, current for the case's shape and date, or why it is not. */
+export function caseGroundState(
+  c: LegalCase,
+): { kind: 'none' } | { kind: 'current'; read: GroundRead } | { kind: 'stale'; read: GroundRead; why: string } {
+  const read = c.groundRead
+  if (!read) return { kind: 'none' }
+  const key = caseGroundKey(c)
+  if (!key || read.footprint !== key.signature)
+    return { kind: 'stale', read, why: 'The case’s shape changed since the ground was read. ' }
+  if (!groundReadServes(read, c.review.date))
+    return {
+      kind: 'stale',
+      read,
+      why: `The ground was read for ${groundReadDate(read)}; this review is dated ${c.review.date}. `,
+    }
+  return { kind: 'current', read }
+}
+
+/** Keeps a ground read on its case; one read for another case or footprint is refused. */
+export function saveCaseGroundRead(file: ReviewFile, read: GroundRead): ReviewFile {
+  const c = file.cases.find((x) => x.id === read.block)
+  const key = c && caseGroundKey(c)
+  if (!c || !key || read.footprint !== key.signature || read.schedule !== CASE_SCHEDULE) return file
+  return updateCase(file, c.id, { groundRead: read })
 }
 
 export interface ReviewFile {
@@ -212,6 +270,15 @@ export function parseReviewFile(raw: unknown): { file: ReviewFile; notes: string
     ids.add(c.id)
     const shape = c.shape === undefined ? undefined : readShape(c.shape)
     if (c.shape !== undefined && !shape) notes.push(`${label}'s shape could not be read; the case is kept without it.`)
+    let groundRead: GroundRead | undefined
+    if (c.groundRead !== undefined && shape)
+      try {
+        groundRead = parseGroundRead(c.groundRead, `${label}'s ground read`)
+        if (groundRead.block !== c.id) throw Error('it belongs to another case')
+      } catch {
+        groundRead = undefined
+        notes.push(`${label}'s ground read could not be read and is left out; read the ground again.`)
+      }
     cases.push({
       id: c.id,
       name: label.slice(0, 200),
@@ -220,6 +287,7 @@ export function parseReviewFile(raw: unknown): { file: ReviewFile; notes: string
       ...(shape ? { shape } : {}),
       ...(typeof c.note === 'string' && c.note ? { note: c.note.slice(0, 4000) } : {}),
       ...(typeof c.scenario === 'string' && scenarioById(c.scenario) ? { scenario: c.scenario } : {}),
+      ...(groundRead ? { groundRead } : {}),
     })
   })
   if (value.cases.length > MAX_CASES) notes.push(`Only the first ${MAX_CASES} cases were read.`)
@@ -254,6 +322,20 @@ export function assessCase(
   }
 }
 
+/**
+ * A case as the review's *To do* order lists it (`worklist`): what is raised, what applies, what is
+ * open, what is settled, with its standing (`reviewOutcome`). The printed summary reads this, so it
+ * says what the review says.
+ */
+export function caseWorklist(c: LegalCase, library: readonly Pack[]) {
+  const result = assessCase(c, library)
+  if ('error' in result) return result
+  const releases = result.assessment.releases
+  const asked = new Map(releases.map((r) => [releaseKey(r.pack), questions(r.pack, r.facts, r.findings, new Set())]))
+  const list = worklist(c.review, releases, asked, scopeInstruments(c.scope))
+  return { releases, list, outcome: reviewOutcome(list, c.review.date) }
+}
+
 export interface CaseSummary {
   id: string
   name: string
@@ -261,6 +343,8 @@ export interface CaseSummary {
   date: string
   /** Rules raised for review, rules waiting on an answer, and rules settled (not triggered or not applying). */
   raised: number
+  /** Raised rules that only say a law or objective reaches the case (`ruleRoles.ts`), apart from `raised`. */
+  applies: number
   open: number
   settled: number
   /** Rules whose release does not cover the case's date: not assessed, never "not applying". */
@@ -273,11 +357,13 @@ export function summarize(file: ReviewFile, library: readonly Pack[]): CaseSumma
   return file.cases.map((c) => {
     const base = { id: c.id, name: c.name, scope: c.scope, date: c.review.date }
     const result = assessCase(c, library)
-    if ('error' in result) return { ...base, raised: 0, open: 0, settled: 0, notAssessed: 0, error: result.error }
-    const totals = { raised: 0, open: 0, settled: 0, notAssessed: 0 }
+    if ('error' in result)
+      return { ...base, raised: 0, applies: 0, open: 0, settled: 0, notAssessed: 0, error: result.error }
+    const totals = { raised: 0, applies: 0, open: 0, settled: 0, notAssessed: 0 }
     for (const release of result.assessment.releases) {
-      const counts = findingCounts(release.findings)
+      const counts = findingCounts(release.findings, release.pack.id)
       totals.raised += counts.review
+      totals.applies += counts.applies
       totals.open += counts.open
       totals.settled += counts.clear + counts.notApplicable
       totals.notAssessed += counts.outsideDates
@@ -306,6 +392,7 @@ export function reviewRecord(file: ReviewFile, library: readonly Pack[], made: s
         ...(c.shape ? { shape: c.shape } : {}),
         ...(c.note ? { note: c.note } : {}),
         ...(c.scenario ? { scenario: c.scenario } : {}),
+        ...(c.groundRead ? { groundRead: c.groundRead } : {}),
         ...('error' in result ? { error: result.error } : { assessment: result.assessment }),
       }
     }),

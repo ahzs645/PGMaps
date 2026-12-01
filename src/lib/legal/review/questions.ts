@@ -14,6 +14,7 @@
 import type { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import type { Fact, FactSet, Pack } from '../../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
+import { appliesNotice } from './ruleRoles'
 
 export type Finding = ReturnType<typeof assess>['releases'][number]['findings'][number]
 type Stage = { result: boolean | null; trace: { fact: string; result: boolean | null }[][] }
@@ -86,11 +87,17 @@ export function questions(pack: Pack, facts: FactSet, findings: Finding[], measu
  * How many rules a review has in each state, for a one-line summary. A rule outside its release's
  * dates was not assessed at all: it is counted apart, never as not applying.
  */
-export function findingCounts(findings: Finding[]) {
-  const counts = { review: 0, exception: 0, open: 0, clear: 0, notApplicable: 0, outsideDates: 0 }
+/**
+ * A release's findings by standing. With the release's `instrument`, a raised rule that is only a
+ * notice that a law applies (`ruleRoles.ts`) is counted in `applies`, never in `review`; without
+ * it, every raised rule is in `review`.
+ */
+export function findingCounts(findings: Finding[], instrument?: string) {
+  const counts = { review: 0, applies: 0, exception: 0, open: 0, clear: 0, notApplicable: 0, outsideDates: 0 }
   for (const f of findings) {
     if (f.status === 'review_required') {
-      counts.review++
+      if (instrument && appliesNotice(instrument, f.rule)) counts.applies++
+      else counts.review++
       if ('exception' in f && f.exception) counts.exception++
     } else if (f.status === 'missing_evidence') counts.open++
     else if (f.status === 'condition_not_triggered') counts.clear++

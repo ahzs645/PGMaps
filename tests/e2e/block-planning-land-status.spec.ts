@@ -71,7 +71,9 @@ test('Local Government land is offered as private, answers only on Use, and take
   await ground.getByRole('button', { name: 'Read the instruments on this ground' }).click()
   const context = ground.getByTestId('block-planning-ground-context')
   // The review is dated 17 November 2026, before today: the ground is read as it stood then, and says which layers keep no dates.
-  await expect(ground.getByTestId('block-planning-ground-dated')).toContainText('Read as the ground stood on 2026-11-17')
+  await expect(ground.getByTestId('block-planning-ground-dated')).toContainText(
+    'Read as the ground stood on 2026-11-17',
+  )
   await expect(ground.getByTestId('block-planning-ground-dated')).toContainText("Today's map, not dated")
   await expect(context).toContainText('Indian reserves (Canada Lands Survey): none mapped on the footprint')
   await expect(context).toContainText('First Nations treaty lands: none mapped on the footprint')
@@ -105,7 +107,9 @@ test('Local Government land is offered as private, answers only on Use, and take
   await expect(land).toContainText('Timber from private land carries that land’s timber mark')
   // FRPA's reach is settled as not triggered; four findings, and nothing left to answer. Outside an
   // area-based licence its holder's exclusive right does not apply.
-  await expect(land).toContainText('4 need review · 0 need an answer · 3 not triggered · 5 do not apply')
+  await expect(land).toContainText(
+    '3 need review · 1 says a law applies · 0 need an answer · 3 not triggered · 5 do not apply',
+  )
 
   // The review is listed by kind of instrument. Land status's WLPPR rule continues under Regulations,
   // and policy and letters raise nothing: they stand beside the findings they inform.

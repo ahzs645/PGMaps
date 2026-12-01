@@ -1,0 +1,194 @@
+/**
+ * The review as a document to hand on: one page per case, read from the same worklist and standing
+ * the review shows (`caseWorklist`), laid out as screening tools that hand a result on lay theirs out
+ * (a status line, what was reviewed, what to check and what to do, what applies, what is still open,
+ * what was ruled out and why, every answer with what it rests on, and the limits). Nothing here
+ * decides a rule: it prints what the evaluator found.
+ *
+ * DOM- and network-free.
+ */
+import { releaseKey, type Fact, type Pack } from '../../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
+import { escapeHtml as h } from '@/lib/escapeHtml'
+import { failedByReason } from '@/lib/legal/ground/groundRecord'
+import { groundInstrument } from '@/lib/legal/groundInstruments'
+import { askedAs, plainQuestion } from '@/lib/legal/review/questionWording'
+import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
+import { formatValue, STANDING_WORDS, STATUS_WORDS } from '@/lib/legal/review/wording'
+import { splitQuestion } from '@/lib/legal/review/worklist'
+import { caseGroundState, caseWorklist, casePacks, type LegalCase, type ReviewFile } from './reviewFile'
+
+const STYLE = `
+body { font: 10.5pt/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1a1a1a; margin: 0; background: #fff; }
+.case { max-width: 46rem; margin: 0 auto; padding: 2rem 2.25rem; break-after: page; }
+.case:last-child { break-after: auto; }
+h1 { font-size: 16pt; margin: 0 0 .15rem; }
+h2 { font-size: 11pt; margin: 1.4rem 0 .4rem; padding-bottom: .2rem; border-bottom: 1px solid #d4d4d4; }
+.meta { color: #555; margin: 0 0 .9rem; }
+.status { border: 1px solid #c9c9c9; border-radius: 6px; padding: .6rem .8rem; margin: .4rem 0 0; }
+.status strong { font-size: 11.5pt; }
+.status ol { margin: .35rem 0 0 1.1rem; padding: 0; }
+table { width: 100%; border-collapse: collapse; margin: .2rem 0; }
+th, td { text-align: left; vertical-align: top; padding: .3rem .4rem; border-bottom: 1px solid #e5e5e5; }
+th { font-weight: 600; color: #444; font-size: 9.5pt; }
+.muted { color: #666; }
+.small { font-size: 9pt; }
+ul.plain { list-style: none; margin: 0; padding: 0; }
+ul.plain li { padding: .15rem 0; }
+.none { color: #666; font-style: italic; }
+@page { margin: 14mm; }
+`
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+const window = (p: Pack) => {
+  const w = releaseWindow(p)
+  return `${w.from} to ${w.through}`
+}
+const askOf = (pack: Pack, fact: Fact) => plainQuestion(pack.id, fact.id) ?? splitQuestion(fact.label).ask
+
+function caseSection(c: LegalCase, library: readonly Pack[]): string {
+  const scope = REVIEW_SCOPES[c.scope]
+  const read = caseWorklist(c, library)
+  const head = `<h1>${h(c.name)}</h1><p class="meta">${h(scope.label)} · legal assessment date ${h(c.review.date)}</p>`
+  if ('error' in read)
+    return `<section class="case">${head}<p class="status"><strong>Not evaluated</strong><br>${h(read.error)}</p></section>`
+  const { list, outcome } = read
+  const packs = casePacks(c, library)
+  const parts: string[] = [head]
+
+  parts.push(
+    `<div class="status" data-outcome="${outcome.kind}"><strong>${h(outcome.headline)}</strong><ol>${outcome.next
+      .map((s) => `<li>${h(s)}</li>`)
+      .join('')}</ol></div>`,
+  )
+
+  // What was reviewed: the releases and their windows, the ground read, the reviewer's note.
+  const ground = caseGroundState(c)
+  const groundLine =
+    ground.kind === 'none'
+      ? c.shape
+        ? 'The ground under the case’s shape was not read.'
+        : 'The case has no shape; nothing was read from the map.'
+      : ground.kind === 'stale'
+        ? `A ground read is held, but it is out of date: ${ground.why.trim()} Its offers were not used for this summary.`
+        : `The ground under the case’s shape (${ground.read.footprintHa.toFixed(1)} ha) was read from DataBC on ${ground.read.readOn}${ground.read.asOf ? `, as it stood on ${ground.read.asOf.date} where each layer’s dates allow` : ''}.`
+  const notRead =
+    ground.kind === 'current'
+      ? failedByReason(ground.read.instruments.filter((r) => r.status === 'failed')).map(
+          ({ reason, ids }) =>
+            `Not read: ${ids.map((id) => groundInstrument(id)?.label ?? id).join(', ')} (${reason}).`,
+        )
+      : []
+  parts.push(
+    `<h2>What was reviewed</h2><table><thead><tr><th>Instrument</th><th>Release</th><th>Its text covers</th></tr></thead><tbody>${packs
+      .map(
+        (p) =>
+          `<tr><td>${h(p.title)}</td><td>${h(p.version)}</td><td>${h(window(p))}${list.notAssessed.some((g) => g.gap.pack === p) ? ' <span class="muted">(not the case’s date)</span>' : ''}</td></tr>`,
+      )
+      .join('')}</tbody></table><p>${h(groundLine)}</p>${notRead.map((l) => `<p class="muted">${h(l)}</p>`).join('')}${
+      c.note ? `<p class="muted">${h(c.note)}</p>` : ''
+    }`,
+  )
+
+  // Rules to check: what each says and what to do, with any exception claimed.
+  parts.push(`<h2>Rules to check (${list.counts.raised})</h2>`)
+  parts.push(
+    list.raised.length
+      ? `<table><thead><tr><th>Rule</th><th>What it says</th><th>What to do</th></tr></thead><tbody>${list.raised
+          .map(({ pack, finding }) => {
+            const rule = pack.rules.find((r) => r.id === finding.rule)
+            const exception = 'exception' in finding ? finding.exception : undefined
+            return `<tr><td><strong>${h(finding.title)}</strong><br><span class="small muted">${h(pack.title)} · ${h(finding.source.title)}, ${h(finding.provision)}</span></td><td>${h(rule?.finding ?? '')}${
+              exception
+                ? `<br><span class="small"><strong>${h(STANDING_WORDS[exception.standing])}:</strong> ${h(exception.label)} (${h(exception.provision)})</span>`
+                : ''
+            }</td><td>${(rule?.actions ?? []).map((a) => h(a.description)).join('<br>')}</td></tr>`
+          })
+          .join('')}</tbody></table>`
+      : `<p class="none">No rule is raised to check on the answers given.</p>`,
+  )
+
+  if (list.applies.length)
+    parts.push(
+      `<h2>Laws that apply (${list.counts.applies})</h2><ul class="plain">${list.applies
+        .map(
+          ({ pack, finding, why }) =>
+            `<li><strong>${h(finding.title)}</strong> <span class="small muted">${h(pack.title)}, ${h(finding.provision)}</span><br><span class="small">${h(why)}</span></li>`,
+        )
+        .join('')}</ul>`,
+    )
+
+  if (list.counts.questions)
+    parts.push(
+      `<h2>Questions still open (${list.counts.questions})</h2><table><thead><tr><th>Question</th><th>Asked by</th><th>Rules waiting</th></tr></thead><tbody>${list.open
+        .flatMap((g) => g.questions)
+        .map(
+          (w) =>
+            `<tr><td>${h(askOf(w.pack, w.question.fact))}</td><td>${h(w.pack.title)}</td><td class="small">${h(
+              w.decides.map((d) => d.title).join('; '),
+            )}</td></tr>`,
+        )
+        .join('')}</tbody></table>`,
+    )
+
+  if (list.notAssessed.length)
+    parts.push(
+      `<h2>Not assessed on ${h(c.review.date)} (${list.counts.notAssessed})</h2><ul class="plain">${list.notAssessed
+        .map(
+          ({ gap }) =>
+            `<li>${h(gap.pack.title)} ${h(gap.pack.version)}: ${plural(gap.rules, 'rule')}. Its text covers ${h(window(gap.pack))}. Not assessed is not the same as not applying.</li>`,
+        )
+        .join('')}</ul>`,
+    )
+
+  const settled = list.settled.flatMap(({ pack, findings }) => findings.map((f) => ({ pack, f })))
+  parts.push(
+    `<h2>Ruled out on the answers given (${settled.length})</h2>${
+      settled.length
+        ? `<table><thead><tr><th>Rule</th><th>Instrument</th><th>Why</th></tr></thead><tbody>${settled
+            .map(
+              ({ pack, f }) =>
+                `<tr><td>${h(f.title)} <span class="small muted">${h(f.provision)}</span></td><td class="small">${h(pack.title)}</td><td class="small">${h(STATUS_WORDS[f.status])}</td></tr>`,
+            )
+            .join('')}</tbody></table>`
+        : '<p class="none">No rule is settled yet.</p>'
+    }`,
+  )
+
+  // Every answer, under the release that holds it, with what it rests on.
+  const answers = packs.flatMap((p) =>
+    (c.review.sets[releaseKey(p)]?.facts ?? []).flatMap((a) => {
+      const fact = p.facts.find((f) => f.id === a.id)
+      return fact ? [{ p, fact, a }] : []
+    }),
+  )
+  parts.push(
+    `<h2>Answers given (${answers.length})</h2>${
+      answers.length
+        ? `<table><thead><tr><th>Question</th><th>Answer</th><th>Rests on</th></tr></thead><tbody>${answers
+            .map(
+              ({ p, fact, a }) =>
+                `<tr><td>${h(askedAs(p.id, fact).replace(/:$/, ''))}<br><span class="small muted">${h(p.title)}</span></td><td>${h(formatValue(fact, a.value))}</td><td class="small">${h(a.evidence ?? '')}</td></tr>`,
+            )
+            .join('')}</tbody></table>`
+        : '<p class="none">No question has been answered.</p>'
+    }`,
+  )
+
+  parts.push(
+    `<h2>Limits</h2><p class="small">The review is advisory: a raised rule asks for review and does not say the case fails, it decides no exception and it approves nothing. Each answer is the reviewer’s; an answer taken from the map rests on public layers as read on the date given, and nothing mapped is not proof that nothing is there. Rules of a release whose text does not cover the assessment date were not assessed.</p>`,
+  )
+  return `<section class="case" data-case="${h(c.id)}">${parts.join('\n')}</section>`
+}
+
+/** The summary of `cases` (every case of the file by default) as one HTML document. */
+export function reviewSummaryHtml(
+  file: ReviewFile,
+  library: readonly Pack[],
+  { made, cases = file.cases }: { made: string; cases?: readonly LegalCase[] },
+): string {
+  const title = file.title ?? 'Legal review'
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h(title)}</title><meta name="date" content="${h(made)}"><meta name="description" content="Legal review summary: ${plural(cases.length, 'case')}"><style>${STYLE}</style></head><body>${cases
+    .map((c) => caseSection(c, library))
+    .join('\n')}</body></html>`
+}

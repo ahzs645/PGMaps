@@ -13,6 +13,7 @@ import { linkedFactGroups, releaseKey, type FactSet, type Pack } from '../../../
 import { sharedQuestion, type SharedQuestion } from './linkedFacts'
 import { dateGaps, findingCounts, type DateGap, type Finding, type Question } from './questions'
 import type { ReviewCase } from './reviewCase'
+import { appliesNotice } from './ruleRoles'
 
 /** One release as the evaluator reports it. */
 export interface ReleaseReport {
@@ -68,6 +69,8 @@ export interface Worklist {
     /** Rules raised for review, and how many of them rely on a claimed exception. */
     raised: number
     exception: number
+    /** Raised rules that only say a law or objective reaches the case (`ruleRoles.ts`): listed, never counted as raised. */
+    applies: number
     /** Rules waiting on an answer, and the questions that would settle them. */
     openRules: number
     questions: number
@@ -82,6 +85,8 @@ export interface Worklist {
   /** The releases reviewed, in review order. */
   packs: Pack[]
   raised: { pack: Pack; finding: Finding }[]
+  /** The laws and objectives the answers bring in: raised rules that are notices, each with why. */
+  applies: { pack: Pack; finding: Finding; why: string }[]
   /** The open questions by release, in review order; within a release, the one deciding most rules first. */
   open: { pack: Pack; questions: WorkQuestion[] }[]
   /** Facts the tool measured, shown and never asked. */
@@ -134,6 +139,7 @@ export function worklist(
     counts: {
       raised: 0,
       exception: 0,
+      applies: 0,
       openRules: 0,
       questions: 0,
       answered: 0,
@@ -144,6 +150,7 @@ export function worklist(
     },
     packs: listed.map((r) => r.pack),
     raised: [],
+    applies: [],
     open: [],
     measured: [],
     answered: [],
@@ -152,15 +159,21 @@ export function worklist(
   }
   const gaps = dateGaps(review.date, [...releases])
   for (const { pack, facts, findings } of listed) {
-    const counts = findingCounts(findings)
+    const counts = findingCounts(findings, pack.id)
     list.counts.raised += counts.review
+    list.counts.applies += counts.applies
     list.counts.exception += counts.exception
     list.counts.openRules += counts.open
     list.counts.notTriggered += counts.clear
     list.counts.notApplicable += counts.notApplicable
     list.counts.notAssessed += counts.outsideDates
     list.counts.rules += findings.length
-    for (const finding of findings) if (finding.status === 'review_required') list.raised.push({ pack, finding })
+    for (const finding of findings) {
+      if (finding.status !== 'review_required') continue
+      const notice = appliesNotice(pack.id, finding.rule)
+      if (notice) list.applies.push({ pack, finding, why: notice.why })
+      else list.raised.push({ pack, finding })
+    }
     const own = asked.get(releaseKey(pack)) ?? []
     // Releases holding different answers to one question: the choice is offered where it is asked.
     const toAnswer = own.filter((q) => waiting(pack, q) || linked(pack, q)?.kind === 'conflict')

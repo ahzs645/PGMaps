@@ -131,20 +131,9 @@ export interface PlanChecks {
   mackenzieOldForest?: MackenzieOldForestRecord
 }
 
-/** FNV-1a over a string: a short, stable key for "were these the inputs". */
-export function hashKey(text: string): string {
-  let h = 0x811c9dc5
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  return (h >>> 0).toString(16).padStart(8, '0')
-}
-
-export const shapeSignature = (g: Shape) => {
-  const flat = JSON.stringify(g.coordinates)
-  return `${g.type}:${flat.length}:${hashKey(flat)}`
-}
+// The keys moved to shared code (`src/lib/geo/shapeSignature.ts`); the planner keeps importing them from here.
+import { hashKey, shapeSignature } from '@/lib/geo/shapeSignature'
+export { hashKey, shapeSignature }
 
 const baselineSignature = (plan: Pick<Plan, 'baseline'>) =>
   plan.baseline.map((d) => `${d.id}|${d.year}|${d.kind}|${shapeSignature(d.geometry)}`).join(';')

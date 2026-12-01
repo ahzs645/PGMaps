@@ -80,11 +80,20 @@ export function setLinkedFact(
   pack: Pack,
   id: string,
   value: Scalar | undefined,
-  { resolve = false, enteredIn = DEFAULT_ENTERED_IN }: { resolve?: boolean; enteredIn?: string } = {},
+  {
+    resolve = false,
+    enteredIn = DEFAULT_ENTERED_IN,
+    evidence,
+  }: {
+    resolve?: boolean
+    enteredIn?: string
+    /** What the answer rests on (a mapped offer's basis), kept with it in every linked release. */
+    evidence?: string
+  } = {},
 ): ReviewCase {
   const group = groupOf(packs, pack, id)
   const before = group ? valueIn(review, group.find((m) => releaseKey(m.pack) === releaseKey(pack))!) : null
-  let next = setFact(review, pack, id, value, undefined, enteredIn)
+  let next = setFact(review, pack, id, value, evidence, enteredIn)
   for (const m of group ?? []) {
     if (releaseKey(m.pack) === releaseKey(pack)) continue
     const theirs = valueIn(review, m)
@@ -94,7 +103,11 @@ export function setLinkedFact(
       m.pack,
       m.fact.id,
       value,
-      value === undefined ? undefined : `Entered in ${enteredIn} under ${pack.title}, the same question`,
+      value === undefined
+        ? undefined
+        : evidence
+          ? `${evidence} (under ${pack.title}, the same question)`
+          : `Entered in ${enteredIn} under ${pack.title}, the same question`,
       enteredIn,
     )
   }

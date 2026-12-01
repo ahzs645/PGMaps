@@ -1,3 +1,4 @@
+import { askedAs } from '@/lib/legal/review/questionWording'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -262,10 +263,39 @@ export function ReviewWorklist({
           {!counts.raised && (
             <p className="text-xs text-muted-foreground">
               {done && !counts.notAssessed
-                ? 'Nothing is raised, and no rule waits on an answer.'
+                ? `Nothing is raised to check, and no rule waits on an answer${counts.applies ? '. The laws that apply are listed below' : ''}.`
                 : 'No rule is raised on the answers given so far.'}
             </p>
           )}
+        </section>
+      )}
+
+      {show('raised') && list.applies.length > 0 && (
+        <section className="space-y-2" aria-label="Laws that apply" data-worklist="applies">
+          <Heading
+            title="Laws that apply"
+            count={counts.applies}
+            help="On the answers given, these laws and objectives reach the case. Each asks for nothing on its own: its checks are the rules raised and the questions under it."
+          />
+          <ul className="divide-y divide-border rounded-md border border-border bg-card text-xs">
+            {list.applies.map(({ pack, finding, why }) => (
+              <li key={`${releaseKey(pack)}:${finding.rule}`} className="px-2.5 py-1.5" data-applies={finding.rule}>
+                <LazyFold title={finding.title} summary={<span className="text-muted-foreground">{pack.title}</span>}>
+                  {() => (
+                    <div className="space-y-2">
+                      <p className="text-muted-foreground">{why}</p>
+                      <FindingStatement
+                        pack={pack}
+                        finding={finding}
+                        signals={signals}
+                        onClaim={(claim) => onClaim(pack, finding.rule, claim)}
+                      />
+                    </div>
+                  )}
+                </LazyFold>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -355,7 +385,8 @@ export function ReviewWorklist({
               {list.measured.flatMap(({ pack, facts, questions }) =>
                 questions.map((q) => (
                   <p key={`${releaseKey(pack)}:${q.fact.id}`}>
-                    <span className="font-medium">{q.fact.label}:</span> {formatValue(q.fact, valueOf(pack, q))}
+                    <span className="font-medium">{askedAs(pack.id, q.fact)}</span>{' '}
+                    {formatValue(q.fact, valueOf(pack, q))}
                     <span className="block text-muted-foreground">
                       {facts.facts.find((f) => f.id === q.fact.id)?.evidence}
                     </span>
