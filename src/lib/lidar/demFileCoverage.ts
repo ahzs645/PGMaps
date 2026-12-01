@@ -33,6 +33,25 @@ export const SAMPLE = { outside: 0, noFile: 1, empty: 2, elevation: 3 } as const
 
 export type MeasureFile = Blob & { name: string }
 
+/**
+ * A point cloud's points for measuring, as the page's reader gives them: an even sample of the whole
+ * file (`readLargeLaz`'s overview), in the file's own CRS.
+ */
+export interface PointSample {
+  xs: Float64Array
+  ys: Float64Array
+  epsg: number | null
+  /** The file's extent from its header, in its CRS: [minX, minY, maxX, maxY]. */
+  box: [number, number, number, number]
+  /** Points in the whole file, of which `xs` holds an even sample. */
+  points: number
+}
+
+/** A point cloud counts a sample as covered when a point lies in its square of at least this side. */
+export const POINT_CELL_MIN_METRES = 2
+
+export const isPointCloudFile = (name: string) => /\.(laz|las)$/i.test(name)
+
 export interface FileMeasure {
   name: string
   /** The file's projection, or null when it could not be read. */
@@ -160,7 +179,13 @@ async function openRaster(file: MeasureFile) {
 export async function measureDemFiles(
   files: readonly MeasureFile[],
   shape: AreaShape,
-  options: { signal?: AbortSignal; onProgress?: (done: number) => void; maxSamples?: number } = {},
+  options: {
+    signal?: AbortSignal
+    onProgress?: (done: number) => void
+    maxSamples?: number
+    /** Reads a LAS/LAZ's points (in a browser, `readLargeLaz` in workers); without it they are not read. */
+    readPoints?: (file: MeasureFile, signal?: AbortSignal) => Promise<PointSample>
+  } = {},
 ): Promise<DemMeasure> {
   if (!files.length) throw Error('Choose the downloaded GeoTIFF files.')
   if (files.length > MEASURE_MAX_FILES) throw Error(`Measure at most ${MEASURE_MAX_FILES} files at once.`)
@@ -169,6 +194,11 @@ export async function measureDemFiles(
   const measures: FileMeasure[] = []
   for (const [n, file] of files.entries()) {
     options.signal?.throwIfAborted()
+    if (isPointCloudFile(file.name)) {
+      measures.push(await measurePoints(file, grid, options.readPoints, options.signal))
+      options.onProgress?.((n + 1) / files.length)
+      continue
+    }
     let opened: Awaited<ReturnType<typeof openRaster>>
     try {
       opened = await openRaster(file)
@@ -255,6 +285,75 @@ export async function measureDemFiles(
     noFileShare: counts[SAMPLE.noFile] / grid.inside,
     files: measures,
     grid: { width, height, state, corners },
+  }
+}
+
+/**
+ * Marks the samples a point cloud covers. Its points are an even sample of the file, so a sample
+ * counts as covered when a point lies in its square of the grid the points' own spacing sets (at least
+ * `POINT_CELL_MIN_METRES`, at least the samples' spacing): a gap in the points that wide is ground
+ * with no returns (water, or the edge of the flight), not the thinning.
+ */
+async function measurePoints(
+  file: MeasureFile,
+  grid: Grid,
+  readPoints: ((file: MeasureFile, signal?: AbortSignal) => Promise<PointSample>) | undefined,
+  signal?: AbortSignal,
+): Promise<FileMeasure> {
+  const failed = (message: string): FileMeasure => ({
+    name: file.name,
+    epsg: null,
+    extentShare: 0,
+    elevationShare: 0,
+    error: `Not read: ${message}.`,
+  })
+  if (!readPoints) return failed('point clouds are not read here')
+  let sample: PointSample
+  try {
+    sample = await readPoints(file, signal)
+  } catch (error) {
+    if ((error as { name?: string })?.name === 'AbortError') throw error
+    return failed(error instanceof Error ? error.message : String(error))
+  }
+  const definition = sample.epsg == null ? null : projectedCrsDefinition(sample.epsg)
+  if (!definition) return { ...failed(`its projection (EPSG:${sample.epsg ?? '?'}) is not one this page reads`) }
+  const { minX, maxY, spacing, width, height, state } = grid
+  const [bx0, by0, bx1, by1] = sample.box
+  const fileArea = Math.max(1, (bx1 - bx0) * (by1 - by0))
+  // The kept points' mean spacing: the whole file's area over the points kept.
+  const keptSpacing = Math.sqrt(fileArea / Math.max(1, sample.xs.length))
+  const cell = Math.max(POINT_CELL_MIN_METRES, spacing, 2 * keptSpacing)
+  const cols = Math.ceil((width * spacing) / cell)
+  const cells = new Set<number>()
+  const toAlbers = proj4(definition, BC_ALBERS)
+  for (let i = 0; i < sample.xs.length; i++) {
+    const [x, y] = toAlbers.forward([sample.xs[i], sample.ys[i]])
+    const c = Math.floor((x - minX) / cell),
+      r = Math.floor((maxY - y) / cell)
+    if (c >= 0 && c < cols && r >= 0) cells.add(r * cols + c)
+  }
+  const toFile = proj4(BC_ALBERS, definition)
+  let inExtent = 0,
+    covered = 0
+  for (let row = 0; row < height; row++)
+    for (let col = 0; col < width; col++) {
+      const index = row * width + col
+      if (state[index] === SAMPLE.outside) continue
+      const ax = minX + (col + 0.5) * spacing,
+        ay = maxY - (row + 0.5) * spacing
+      const [fx, fy] = toFile.forward([ax, ay])
+      if (!(fx >= bx0 && fx <= bx1 && fy >= by0 && fy <= by1)) continue
+      inExtent++
+      if (cells.has(Math.floor((maxY - ay) / cell) * cols + Math.floor((ax - minX) / cell))) {
+        covered++
+        state[index] = SAMPLE.elevation
+      } else if (state[index] === SAMPLE.noFile) state[index] = SAMPLE.empty
+    }
+  return {
+    name: file.name,
+    epsg: sample.epsg,
+    extentShare: inExtent / grid.inside,
+    elevationShare: covered / grid.inside,
   }
 }
 

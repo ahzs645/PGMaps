@@ -216,7 +216,8 @@ interface RawVlr extends Vlr {
   raw: Uint8Array
 }
 
-function rawVlrs(metadata: Uint8Array): RawVlr[] {
+/** The VLRs between the header and the point data, each with its raw bytes. */
+export function rawVlrs(metadata: Uint8Array): RawVlr[] {
   const view = new DataView(metadata.buffer, metadata.byteOffset, metadata.byteLength)
   const decoder = new TextDecoder()
   const out: RawVlr[] = []

@@ -281,3 +281,49 @@ describe('measuring downloaded files', () => {
     expect(result.elevationShare).toBeCloseTo(1, 2)
   })
 })
+
+describe('measuring a downloaded point cloud', () => {
+  const utm = proj4(projectedCrsDefinition(3157)!)
+  const block: Polygon = {
+    type: 'Polygon',
+    coordinates: [
+      (
+        [
+          [595000, 5994800],
+          [595200, 5994800],
+          [595200, 5995000],
+          [595000, 5995000],
+          [595000, 5994800],
+        ] as [number, number][]
+      ).map((p) => utm.inverse(p) as [number, number]),
+    ],
+  }
+  // Points every metre over the west half of the block, from a tile that spans all of it.
+  const xs: number[] = [],
+    ys: number[] = []
+  for (let x = 595000.5; x < 595100; x += 1)
+    for (let y = 5994800.5; y < 5995000; y += 1) {
+      xs.push(x)
+      ys.push(y)
+    }
+  const sample = {
+    xs: Float64Array.from(xs),
+    ys: Float64Array.from(ys),
+    epsg: 3157,
+    box: [594900, 5994700, 595300, 5995100] as [number, number, number, number],
+    points: xs.length,
+  }
+  const laz = Object.assign(new Blob(['LASF']), { name: 'tile.laz' })
+
+  it('counts the samples with a point near them, through the reader passed in', async () => {
+    const result = await measureDemFiles([laz], block, { readPoints: async () => sample })
+    expect(result.elevationShare).toBeCloseTo(0.5, 1)
+    expect(result.emptyShare).toBeCloseTo(0.5, 1)
+    expect(result.files[0].extentShare).toBeCloseTo(1, 2)
+  })
+
+  it('says a point cloud was not read when no reader is given', async () => {
+    const result = await measureDemFiles([laz], block)
+    expect(result.files[0].error).toMatch(/^Not read: point clouds/)
+  })
+})

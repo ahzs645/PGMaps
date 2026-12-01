@@ -195,3 +195,84 @@ export async function saveFileAs(options: SaveFileOptions): Promise<SaveFileResu
   download(blob, fileName)
   return { outcome: 'downloaded', fileName }
 }
+
+/** The most a browser without a save dialog is asked to hold before it downloads a streamed file. */
+export const STREAM_MEMORY_LIMIT_BYTES = 1_500_000_000
+
+/** A file written piece by piece: where the person chose, or held and downloaded at the end. */
+export interface SaveStream {
+  /** `disk` writes each piece as it comes; `memory` keeps them until `close`. */
+  kind: 'disk' | 'memory'
+  fileName: string
+  write(bytes: Uint8Array): Promise<void>
+  /** Finishes the file (and, in memory, downloads it). */
+  close(): Promise<void>
+  /** Discards what was written. */
+  abort(reason?: unknown): Promise<void>
+}
+
+/**
+ * Opens a file to write in pieces, for one too large to build first (a LAS of several gigabytes).
+ * Call it inside the click handler: the save dialog opens first. Resolves with `null` when the person
+ * cancels. Without a save dialog (Firefox, Safari, phones) the pieces are kept in memory and
+ * downloaded at `close`, which is refused up front when `expectedBytes` passes
+ * `STREAM_MEMORY_LIMIT_BYTES`.
+ */
+export async function saveFileStream(
+  options: Omit<SaveFileOptions, 'content'> & { expectedBytes?: number },
+): Promise<SaveStream | null> {
+  const environment = options.environment ?? browserEnvironment()
+  const extension = normalizeExtension(options.type.extension)
+  const fileName = saveFileName(options.suggestedName, options.type.extension)
+  if (typeof environment.showSaveFilePicker === 'function') {
+    let handle: SaveHandleLike | null = null
+    try {
+      handle = await environment.showSaveFilePicker({
+        suggestedName: fileName,
+        types: pickerTypes(options.type, extension),
+        excludeAcceptAllOption: false,
+        ...(options.rememberFolderAs
+          ? { id: options.rememberFolderAs.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) }
+          : {}),
+      })
+    } catch (error) {
+      if (isAbort(error)) return null
+      handle = null
+    }
+    if (handle) {
+      const writable = await handle.createWritable()
+      const failed = (cause: unknown) => {
+        const detail = cause instanceof Error && cause.message ? ` (${cause.message})` : ''
+        return new SaveFileError('write-failed', `The file could not be written there${detail}.`, { cause })
+      }
+      return {
+        kind: 'disk',
+        fileName: handle.name || fileName,
+        write: (bytes) => writable.write(new Blob([bytes as BlobPart])).catch((cause) => Promise.reject(failed(cause))),
+        close: () => writable.close().catch((cause) => Promise.reject(failed(cause))),
+        abort: async (reason) => {
+          await writable.abort?.(reason).catch(() => {})
+        },
+      }
+    }
+  }
+  if ((options.expectedBytes ?? 0) > STREAM_MEMORY_LIMIT_BYTES)
+    throw new SaveFileError(
+      'write-failed',
+      `This file is about ${Math.round((options.expectedBytes ?? 0) / 1e9)} GB, more than this browser can hold to download. Use Chrome or Edge on a computer, which write it straight to disk.`,
+    )
+  const parts: Blob[] = []
+  const download = environment.download ?? downloadBlob
+  return {
+    kind: 'memory',
+    fileName,
+    write: async (bytes) => {
+      // A Blob a piece: the browser may keep large blobs on disk rather than in the page's memory.
+      parts.push(new Blob([bytes as BlobPart]))
+    },
+    close: async () => download(new Blob(parts, { type: options.type.mime }), fileName),
+    abort: async () => {
+      parts.length = 0
+    },
+  }
+}

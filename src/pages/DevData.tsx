@@ -13,7 +13,7 @@ import {
   GEO_FILE_FORMATS,
   GeoFileImportError,
   parseGeoJsonText,
-  readGeoFile,
+  readGeoFiles,
   type ImportedCollection,
 } from '@/lib/geoFileImport'
 import { AddDataDialog } from './dev-data/AddDataDialog'
@@ -168,16 +168,13 @@ function DevData() {
     async (files: File[]) => {
       setImportBusy(true)
       setImportError(null)
-      const failures: string[] = []
-      for (const file of files) {
-        try {
-          addImported(file.name, await readGeoFile(file))
-        } catch (error) {
-          failures.push(
-            error instanceof GeoFileImportError ? `${file.name}: ${error.message}` : `${file.name} could not be read.`,
-          )
-        }
-      }
+      // A folder's contents too: a loose shapefile's parts are one layer, ArcGIS's extras passed over.
+      const read = await readGeoFiles(files)
+      for (const imported of read.collections) addImported(imported.name, imported)
+      const failures = [
+        ...read.failures,
+        ...read.unread.map((file) => `${file.name} is not a supported format. Use ${GEO_FILE_FORMATS}.`),
+      ]
       setImportBusy(false)
       if (failures.length > 0) setImportError(failures.join(' '))
       else setLibraryOpen(false)

@@ -11,7 +11,8 @@ import {
 } from '@/lib/lidar/lidarBcArea'
 import { areaCoverage, type AreaCoverage, type TileCoverage } from '@/lib/lidar/lidarBcAreaCoverage'
 import { lidarBcStatus, type LidarBcStatus } from '@/lib/lidar/lidarBcStatus'
-import { measureDemFiles, type DemMeasure, type MeasureFile } from '@/lib/lidar/demFileCoverage'
+import { measureDemFiles, type DemMeasure } from '@/lib/lidar/demFileCoverage'
+import { readPointSample } from '@/lib/lidar/pointSample'
 
 const aborted = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 const message = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback)
@@ -118,65 +119,60 @@ export function useTileEvidence(product: LidarBcProduct, tile: TileOutline | nul
   return { row: current?.row ?? null, loading: checks && !current, error: current?.error ?? '' }
 }
 
-interface MeasureState {
-  shape: AreaShape | null
-  result: DemMeasure | null
-  running: boolean
-  progress: number
-  error: string
-}
-
-/** Measures downloaded GeoTIFFs over an area, on request; a result belongs to the area it measured. */
+/**
+ * Measures downloaded files over an area: GeoTIFFs in place, LAS/LAZ as an even sample of their points
+ * (`readPointSample`, workers). The files stay until cleared and are measured again whenever the area
+ * changes; a result belongs to the area and files it measured.
+ */
 export function useDemMeasure(shape: AreaShape | null) {
-  const [state, setState] = useState<MeasureState>({
-    shape: null,
-    result: null,
-    running: false,
-    progress: 0,
-    error: '',
-  })
+  const [files, setFiles] = useState<File[]>([])
+  const [answer, setAnswer] = useState<{
+    shape: AreaShape
+    files: File[]
+    result: DemMeasure | null
+    error: string
+  } | null>(null)
+  const [progress, setProgress] = useState<{ shape: AreaShape; files: File[]; value: number } | null>(null)
+  const [cancelled, setCancelled] = useState<{ shape: AreaShape; files: File[] } | null>(null)
   const abortRef = useRef<AbortController | null>(null)
-  // A new area stops a measurement of the last one.
-  useEffect(() => () => abortRef.current?.abort(), [shape])
-  const run = useCallback(
-    (files: MeasureFile[]) => {
-      if (!shape || !files.length) return
-      abortRef.current?.abort()
-      const abort = new AbortController()
-      abortRef.current = abort
-      setState({ shape, result: null, running: true, progress: 0, error: '' })
-      measureDemFiles(files, shape, {
-        signal: abort.signal,
-        onProgress: (progress) => !abort.signal.aborted && setState((s) => ({ ...s, progress })),
-      })
-        .then((result) => !abort.signal.aborted && setState({ shape, result, running: false, progress: 1, error: '' }))
-        .catch(
-          (e) =>
-            !aborted(e) &&
-            !abort.signal.aborted &&
-            setState({
-              shape,
-              result: null,
-              running: false,
-              progress: 0,
-              error: message(e, 'The files could not be read.'),
-            }),
-        )
-    },
-    [shape],
-  )
-  const clear = useCallback(() => {
+  useEffect(() => {
+    if (!shape || !files.length) return
+    const abort = new AbortController()
+    abortRef.current = abort
+    measureDemFiles(files, shape, {
+      signal: abort.signal,
+      onProgress: (value) => !abort.signal.aborted && setProgress({ shape, files, value }),
+      // A LAS/LAZ is read as an even sample of its points, in workers.
+      readPoints: (file, signal) => readPointSample(file as File, { signal }),
+    })
+      .then((result) => !abort.signal.aborted && setAnswer({ shape, files, result, error: '' }))
+      .catch(
+        (e) =>
+          !aborted(e) &&
+          !abort.signal.aborted &&
+          setAnswer({ shape, files, result: null, error: message(e, 'The files could not be read.') }),
+      )
+    return () => abort.abort()
+  }, [shape, files])
+  const mine = <T extends { shape: AreaShape; files: File[] }>(value: T | null) =>
+    value && value.shape === shape && value.files === files ? value : null
+  const current = mine(answer)
+  const stopped = !!mine(cancelled)
+  const run = useCallback((next: File[]) => setFiles(next), [])
+  const clear = useCallback(() => setFiles([]), [])
+  const cancel = useCallback(() => {
     abortRef.current?.abort()
-    setState({ shape: null, result: null, running: false, progress: 0, error: '' })
-  }, [])
-  const current = state.shape === shape ? state : null
+    if (shape) setCancelled({ shape, files })
+  }, [shape, files])
   return {
+    /** The files to measure, for the conversion offered beside a LAZ. */
+    files,
     result: current?.result ?? null,
-    running: current?.running ?? false,
-    progress: current?.progress ?? 0,
+    running: !!shape && files.length > 0 && !current && !stopped,
+    progress: mine(progress)?.value ?? 0,
     error: current?.error ?? '',
     run,
-    cancel: clear,
+    cancel,
     clear,
   }
 }

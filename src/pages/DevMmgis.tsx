@@ -30,7 +30,7 @@ import { ResizableSplit } from '@/components/ui/resizable-split'
 import { downloadBlob, downloadText, toCsv } from '@pgmaps/geo-toolkit/export'
 import { captureMapImage } from '@pgmaps/geo-toolkit/map'
 import { featureCollectionBounds } from '@pgmaps/geo-toolkit/calculations'
-import { readGeoFile, parseGeoJsonText } from '@/lib/geoFileImport'
+import { readGeoFiles, parseGeoJsonText } from '@/lib/geoFileImport'
 import { AddDataDialog } from './dev-data/AddDataDialog'
 import type { CatalogEntry } from './dev-data/catalog'
 import { dataLayerTableSource } from './dev-data/layerTableSource'
@@ -560,16 +560,15 @@ export default function DevMmgis() {
       setBusy(true)
       setError('')
       const errors: string[] = []
-      for (const file of input) {
-        try {
-          if (file.size > 32 * 1024 * 1024) throw new Error('Vector imports are limited to 32 MB.')
-          const result = await readGeoFile(file)
-          addCollection(result.name, result.collection)
-          if (result.skipped) errors.push(`${file.name}: skipped ${result.skipped} features without usable geometry.`)
-        } catch (e) {
-          errors.push(`${file.name}: ${e instanceof Error ? e.message : 'Could not read file.'}`)
-        }
+      const tooLarge = input.filter((file) => file.size > 32 * 1024 * 1024)
+      for (const file of tooLarge) errors.push(`${file.name}: Vector imports are limited to 32 MB.`)
+      // A folder's contents too: a loose shapefile's parts are one layer, ArcGIS's extras passed over.
+      const read = await readGeoFiles(input.filter((file) => !tooLarge.includes(file)))
+      for (const result of read.collections) {
+        addCollection(result.name, result.collection)
+        if (result.skipped) errors.push(`${result.name}: skipped ${result.skipped} features without usable geometry.`)
       }
+      errors.push(...read.failures, ...read.unread.map((file) => `${file.name}: not a vector file this map reads.`))
       setBusy(false)
       setError(errors.join(' '))
       if (!errors.length) setLibrary(false)

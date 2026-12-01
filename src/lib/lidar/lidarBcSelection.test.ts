@@ -38,7 +38,7 @@ describe('an area from a block file', () => {
       ],
     }
     const choices = areaChoices(file)
-    expect(choices.map((c) => c.label)).toEqual(['BLOCK A12', 'Polygon 2', 'PG-7'])
+    expect(choices.map((c) => c.label)).toEqual(['A12', 'Polygon 2', 'PG-7'])
     expect(joinedArea(choices).type).toBe('MultiPolygon')
     expect(joinedArea(choices.slice(0, 1))).toBe(choices[0].shape)
   })

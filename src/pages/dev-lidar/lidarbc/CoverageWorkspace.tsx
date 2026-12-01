@@ -26,7 +26,7 @@ import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { DEFAULT_LOCALE } from '@/lib/format'
-import { readGeoFile } from '@/lib/geoFileImport'
+import { readGeoFiles } from '@/lib/geoFileImport'
 import { sketchPolygon } from '@/lib/geo/mapSketch'
 import { AREA_MAX_PARTS as MAX_BLOCKS, type AreaShape, type TileOutline } from '@/lib/lidar/lidarBcArea'
 import { downloadOptions, type DataKind } from '@/lib/lidar/lidarBcDownloadPlan'
@@ -181,6 +181,9 @@ function MeasuredLayer({ grid }: { grid: Parameters<typeof sampleRgba>[0] }) {
   )
 }
 
+/** Downloaded files step 4 measures: GeoTIFF rasters and LAS/LAZ point clouds. */
+const MEASURABLE = /\.(tiff?|laz|las)$/i
+
 const pickOf = (product: LidarBcProduct, feature: TileFeature | TileOutline): PickedTile => ({
   id: tileId(product.id, feature.properties),
   productId: product.id,
@@ -209,6 +212,7 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
   const [fitTarget, setFitTarget] = useState<{ shapes: AreaShape[]; n: number }>({ shapes: [], n: 0 })
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
+  const [importNote, setImportNote] = useState('')
   const [limitNote, setLimitNote] = useState('')
   const [kind, setKind] = useState<DataKind>('dem')
   const [chosenState, setChosenState] = useState<{ coverage: AreaCoverage; kind: DataKind; ids: string[] } | null>(null)
@@ -286,22 +290,44 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
     const drawn = blocks.filter((b) => b.source === 'Drawn').length + 1
     addBlocks([{ id: crypto.randomUUID(), name: `Drawn block ${drawn}`, source: 'Drawn', shape: polygon }])
   }
+  /**
+   * Everything dropped or picked, a folder's contents included: block outlines become blocks (a
+   * loose shapefile's parts joined by name, `readGeoFiles`), downloaded GeoTIFFs and point clouds go
+   * to step 4 to be measured over them, and ArcGIS's index, metadata and lock files are passed over.
+   */
   const importBlocks = async (files: File[]) => {
     setImporting(true)
     setImportError('')
+    setImportNote('')
+    const read = await readGeoFiles(files)
     const added: AreaBlock[] = []
-    const failed: string[] = []
-    for (const file of files) {
+    const failed = [...read.failures]
+    for (const { name, collection } of read.collections) {
       try {
-        const { collection } = await readGeoFile(file)
         for (const choice of areaChoices(collection))
-          added.push({ id: crypto.randomUUID(), name: choice.label, source: file.name, shape: choice.shape })
+          added.push({ id: crypto.randomUUID(), name: choice.label, source: name, shape: choice.shape })
       } catch (error) {
-        failed.push(`${file.name}: ${error instanceof Error ? error.message : 'could not be read.'}`)
+        failed.push(`${name}: ${error instanceof Error ? error.message : 'could not be read.'}`)
       }
     }
+    const data = read.unread.filter((file) => MEASURABLE.test(file.name))
+    const ignored = read.unread.filter((file) => !MEASURABLE.test(file.name))
+    if (data.length) measure.run(data)
     setImporting(false)
     setImportError(failed.join(' '))
+    setImportNote(
+      [
+        data.length
+          ? `${data.length === 1 ? 'One downloaded file goes' : `${data.length} downloaded files go`} to step 4 to be measured.`
+          : '',
+        read.passedOver.length
+          ? `Passed over ${read.passedOver.length} ArcGIS index, metadata and lock ${read.passedOver.length === 1 ? 'file' : 'files'}.`
+          : '',
+        ignored.length ? `Not read: ${ignored.map((f) => f.name).join(', ')}.` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
     addBlocks(added)
   }
   const removeBlock = (id: string) => {
@@ -549,6 +575,7 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
             onFinishDrawing={finishDrawing}
             importing={importing}
             importError={importError || joined.error}
+            importNote={importNote}
             limitNote={limitNote}
             onImport={(files) => void importBlocks(files)}
             onRemove={removeBlock}

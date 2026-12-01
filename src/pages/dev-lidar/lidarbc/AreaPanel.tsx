@@ -6,6 +6,7 @@ import { DisclosureRow } from '@/components/ui/disclosure'
 import { FileButton } from '@/components/ui/file-button'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { InfoTip } from '@/components/ui/info-tip'
+import { LazToLasButton } from '@/components/ui/laz-to-las-button'
 import type { MapSketchController } from '@/components/ui/map-sketch'
 import { InlineAlert, KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
 import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
@@ -125,6 +126,7 @@ export function BlocksStep({
   onFinishDrawing,
   importing,
   importError,
+  importNote,
   limitNote,
   onImport,
   onRemove,
@@ -137,6 +139,7 @@ export function BlocksStep({
   onFinishDrawing: () => void
   importing: boolean
   importError: string
+  importNote: string
   limitNote: string
   onImport: (files: File[]) => void
   onRemove: (id: string) => void
@@ -204,10 +207,11 @@ export function BlocksStep({
             <FileDropField
               label="Block files"
               filesLabel={blocks.length ? 'Add more blocks' : 'Import blocks'}
-              accept={GEO_FILE_ACCEPT}
+              folderLabel="Add a folder"
+              accept={`${GEO_FILE_ACCEPT},.tif,.tiff,.laz,.las`}
               multiple
               disabled={importing}
-              dropHint={`${GEO_FILE_FORMATS}; read in this browser only`}
+              dropHint={`Drop a folder as ArcGIS Pro writes it, or files: ${GEO_FILE_FORMATS}. Downloaded GeoTIFFs and LAZ go to step 4. Read in this browser only`}
               inputProps={{ 'aria-label': 'Import block outlines' }}
               onFiles={(files) => onImport(files.map((f) => f.file))}
             />
@@ -231,6 +235,7 @@ export function BlocksStep({
         )}
         {importing && <InlineAlert loading>Reading…</InlineAlert>}
         {importError && <InlineAlert tone="error">{importError}</InlineAlert>}
+        {importNote && <p className="text-2xs text-muted-foreground">{importNote}</p>}
         {limitNote && <InlineAlert tone="warning">{limitNote}</InlineAlert>}
       </div>
     </StepSection>
@@ -612,6 +617,7 @@ export function MeasureStep({
   onShown: (shown: boolean) => void
 }) {
   const { result } = measure
+  const lazFiles = measure.files.filter((file) => /\.laz$/i.test(file.name))
   return (
     <StepSection
       step={4}
@@ -636,11 +642,11 @@ export function MeasureStep({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <FileButton
-              label="Pick GeoTIFFs…"
-              accept=".tif,.tiff"
+              label="Pick GeoTIFFs, LAZ or LAS…"
+              accept=".tif,.tiff,.laz,.las"
               multiple
               disabled={measure.running}
-              inputProps={{ 'aria-label': 'Pick downloaded GeoTIFFs to measure' }}
+              inputProps={{ 'aria-label': 'Pick downloaded files to measure' }}
               onFiles={(files) => measure.run(files)}
             />
             {measure.running && <TextButton onClick={measure.cancel}>Cancel</TextButton>}
@@ -648,6 +654,24 @@ export function MeasureStep({
           <p className="text-2xs text-muted-foreground">Up to {MEASURE_MAX_FILES} files at once.</p>
           {measure.running && <InlineAlert loading>Reading… {Math.round(measure.progress * 100)}%</InlineAlert>}
           {measure.error && <InlineAlert tone="error">{measure.error}</InlineAlert>}
+          {lazFiles.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-2xs text-muted-foreground">
+                For software that reads LAS only, save a point cloud uncompressed. A tile is 3–5 GB as LAS; Chrome and
+                Edge write it straight to disk.
+              </p>
+              <ul className="space-y-1 text-xs" aria-label="Point clouds to save as LAS">
+                {lazFiles.map((file) => (
+                  <li key={`${file.name}:${file.size}`} className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate" title={file.name}>
+                      {file.name}
+                    </span>
+                    <LazToLasButton file={file} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {result && (
             <div className="space-y-2" role="status">
               <StatGroup

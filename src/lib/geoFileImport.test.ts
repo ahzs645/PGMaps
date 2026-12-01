@@ -100,3 +100,56 @@ describe('KMZ', () => {
     expect(() => kmlFromKmz(zipSync({ 'a.png': new Uint8Array(1) }))).toThrow('no KML')
   })
 })
+
+describe('a dropped folder', () => {
+  it('joins a loose shapefile’s parts, passes over ArcGIS’s extras and hands back other files', async () => {
+    const { writeShapefile } = await import('./gis/shapefile')
+    const { readGeoFiles } = await import('./geoFileImport')
+    const parts = writeShapefile({
+      name: 'WA009',
+      type: 'polygon',
+      fields: [{ name: 'BLOCK', type: 'C', length: 10 }],
+      features: [
+        {
+          parts: [
+            [
+              [-122.8, 53.9],
+              [-122.79, 53.9],
+              [-122.79, 53.91],
+              [-122.8, 53.91],
+              [-122.8, 53.9],
+            ],
+          ],
+          attributes: { BLOCK: 'WA009' },
+        },
+      ],
+    })
+    const asFile = (name: string, bytes: Uint8Array | string) => new File([bytes as BlobPart], name)
+    const byExtension = (ext: string) => Object.entries(parts).find(([name]) => name.toLowerCase().endsWith(ext))![1]
+    const folder = [
+      asFile('WA009.shp', byExtension('.shp')),
+      asFile('WA009.shx', byExtension('.shx')),
+      asFile('WA009.DBF', byExtension('.dbf')),
+      asFile('WA009.prj', byExtension('.prj')),
+      asFile('WA009.sbn', 'index'),
+      asFile('WA009.sbx', 'index'),
+      asFile('WA009.shp.xml', '<metadata/>'),
+      asFile('WA009.shp.LOBBCTSPN.1234.5678.sr.lock', ''),
+      asFile('bc_083d047_2_4_3_xyes_8_utm11_2019.laz', 'LASF'),
+      asFile('ORPHAN.dbf', byExtension('.dbf')),
+    ]
+    const read = await readGeoFiles(folder)
+    expect(read.collections).toHaveLength(1)
+    expect(read.collections[0].name).toBe('WA009')
+    expect(read.collections[0].collection.features[0].properties?.BLOCK).toBe('WA009')
+    expect(read.passedOver).toHaveLength(5)
+    expect(read.unread.map((f) => f.name)).toEqual(['bc_083d047_2_4_3_xyes_8_utm11_2019.laz'])
+    expect(read.failures).toEqual([expect.stringContaining('ORPHAN.dbf came without its .shp')])
+  })
+
+  it('refuses a .shp without its .prj', async () => {
+    const { readGeoFiles } = await import('./geoFileImport')
+    const read = await readGeoFiles([new File(['x'], 'A.shp'), new File(['x'], 'A.dbf')])
+    expect(read.failures).toEqual([expect.stringContaining('A.shp came without its .prj')])
+  })
+})

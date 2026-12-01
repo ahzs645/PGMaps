@@ -7,25 +7,10 @@
  * No DOM and no network.
  */
 import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson'
+import { blockNames } from '@/lib/featureNames'
 import { joinShapes } from '@/lib/geo/albersOverlay'
 import { productById, storedFile, type LidarBcProductId } from './bcLidarIndex'
 import type { AreaShape, TileOutline } from './lidarBcArea'
-
-/** Attributes that usually name a block, in the order they are tried. */
-const NAME_FIELDS = [
-  'BLOCK',
-  'BLOCK_ID',
-  'BLOCKID',
-  'CUTBLOCK',
-  'CUT_BLOCK',
-  'CUTBLOCK_ID',
-  'OPENING_ID',
-  'NAME',
-  'name',
-  'Name',
-  'id',
-  'ID',
-]
 
 export interface AreaChoice {
   label: string
@@ -51,14 +36,13 @@ export function areaChoices(collection: FeatureCollection): AreaChoice[] {
     throw Error(
       'The polygons are not in longitude and latitude. Include the shapefile’s .prj in the zip, or export the block as KML or GeoJSON.',
     )
-  return polygons.map((f, i) => {
-    const props = f.properties ?? {}
-    const field = NAME_FIELDS.find((key) => props[key] != null && String(props[key]).trim() !== '')
-    const value = field ? String(props[field]).trim() : ''
-    // A name speaks for itself; a code is shown with its field ("BLOCK A12", "OPENING_ID 1234").
-    const label = !field ? `Polygon ${i + 1}` : /^(name|id)$/i.test(field) ? value : `${field} ${value}`
-    return { label, shape: f.geometry }
-  })
+  // Named as the visual quality page names blocks: the block's own id, else a number within its
+  // operating area (`src/lib/featureNames.ts`).
+  const names = blockNames(
+    polygons.map((f) => f.properties ?? {}),
+    'Polygon',
+  )
+  return polygons.map((f, i) => ({ label: names[i], shape: f.geometry }))
 }
 
 /** Several polygons as one area (overlaps dissolved). */

@@ -8,9 +8,13 @@
  */
 
 import { unzipSync } from 'fflate'
+import { groupShapefileParts, SHAPEFILE_PARTS_ACCEPT, shapefileLayerProblem } from './shapefileParts'
 
-export const GEO_FILE_ACCEPT = '.geojson,.json,.zip,.kml,.kmz,.csv'
-export const GEO_FILE_FORMATS = 'GeoJSON, zipped shapefile, KML, KMZ or CSV with latitude/longitude columns'
+export const GEO_FILE_ACCEPT = `.geojson,.json,.zip,.kml,.kmz,.csv,${SHAPEFILE_PARTS_ACCEPT}`
+export const GEO_FILE_FORMATS =
+  'GeoJSON, a shapefile (zipped, or its .shp, .dbf and .prj), KML, KMZ or CSV with latitude/longitude columns'
+/** The extensions `readGeoFile` reads on their own. */
+const READABLE = /\.(geojson|json|zip|kml|kmz|csv)$/i
 
 export interface ImportedCollection {
   /** File name without its extension, as a layer name. */
@@ -315,5 +319,68 @@ export async function readGeoFile(file: File): Promise<ImportedCollection> {
   if (lowerName.endsWith('.kml')) return { name, ...parseKmlText(await file.text()) }
   if (lowerName.endsWith('.kmz')) return { name, ...parseKmlText(kmlFromKmz(new Uint8Array(await file.arrayBuffer()))) }
   if (lowerName.endsWith('.csv')) return { name, ...parseCsvText(await file.text()) }
+  if (/\.(shp|dbf|prj|cpg|shx)$/i.test(lowerName))
+    throw new GeoFileImportError(
+      `${file.name} is one part of a shapefile. Add its .shp, .dbf and .prj together (or the whole folder), or zip them.`,
+    )
   throw new GeoFileImportError(`${file.name} is not a supported format. Use ${GEO_FILE_FORMATS}.`)
+}
+
+export interface ReadGeoFiles {
+  /** One a file or shapefile layer that read, in the order given. */
+  collections: ImportedCollection[]
+  /** `name: reason` for each file or layer that did not. */
+  failures: string[]
+  /** ArcGIS's index, metadata and lock files beside a shapefile, passed over by name. */
+  passedOver: string[]
+  /** Files that are not a vector format (a LAZ, a GeoTIFF), for the caller to use or name. */
+  unread: File[]
+}
+
+/**
+ * Reads files picked or dropped together, a folder's contents included: a loose shapefile's .shp,
+ * .dbf, .prj and .cpg are joined into one layer by name (`shapefileParts.ts`) and reprojected from
+ * its .prj, ArcGIS's .shx, .sbn, .sbx, .shp.xml and lock files are passed over, and every other
+ * readable file is read on its own. A layer missing its .shp or .prj fails with that reason.
+ */
+export async function readGeoFiles(files: readonly File[]): Promise<ReadGeoFiles> {
+  const { layers, extras, others } = groupShapefileParts(files, (file) => file.webkitRelativePath || file.name)
+  const result: ReadGeoFiles = { collections: [], failures: [], passedOver: extras.map((f) => f.name), unread: [] }
+  for (const layer of layers) {
+    const problem = shapefileLayerProblem(layer)
+    if (problem || !layer.shp || !layer.prj) {
+      result.failures.push(problem ?? `${layer.name}: a shapefile part is missing.`)
+      continue
+    }
+    try {
+      const shp = (await import('shpjs')).default
+      const parsed = await shp({
+        shp: await layer.shp.arrayBuffer(),
+        dbf: layer.dbf ? await layer.dbf.arrayBuffer() : undefined,
+        prj: await layer.prj.text(),
+        cpg: layer.cpg ? await layer.cpg.text() : undefined,
+      })
+      const read = toFeatureCollection(parsed)
+      if (!read.collection.features.length) throw new GeoFileImportError('The shapefile has no features with geometry.')
+      result.collections.push({ name: baseName(layer.shp.name), ...read })
+    } catch (error) {
+      result.failures.push(
+        `${layer.shp.name}: ${error instanceof GeoFileImportError ? error.message : 'could not be read as a shapefile.'}`,
+      )
+    }
+  }
+  for (const file of others) {
+    if (!READABLE.test(file.name)) {
+      result.unread.push(file)
+      continue
+    }
+    try {
+      result.collections.push(await readGeoFile(file))
+    } catch (error) {
+      result.failures.push(
+        `${file.name}: ${error instanceof GeoFileImportError ? error.message : 'could not be read.'}`,
+      )
+    }
+  }
+  return result
 }
