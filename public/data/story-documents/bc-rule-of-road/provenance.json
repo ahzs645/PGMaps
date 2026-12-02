@@ -1,6 +1,8 @@
 {
-  "version": "0.2-story-dates",
+  "version": "0.3-current-pofbc-artwork",
   "geometry_version": "supplied-v0.1-unchanged",
+  "pofbc_commit": "04220a6d48957e96cee33f06f6227a8a09ae824f",
+  "poster_reconstruction_notes": "Current PofBC hatched line arms are a modern 2026 redraw with an AI-generated picture as the main visual reference, not the original notices' engraving. Lettering uses documented substitutes.",
   "status": "Provisional historical reconstruction",
   "supplied_inputs": {
     "traffic_districts_1920.geojson": {
@@ -41,16 +43,18 @@
   },
   "posters": [
     {
-      "file": "media/rule-of-road-1920.svg",
-      "source_url": "https://raw.githubusercontent.com/ahzs645/PofBC/58da0181cad5ff1df9ff03906368a5e0fcc24afb/src/posters/rule-of-road/rule-of-road-1920.svg",
-      "sha256": "bb13baebedd236ae53932aed31d365ec9e85887aa1036b16442956ef18664267",
+      "year": 1920,
+      "file": "media/rule-of-road-1920-7775ede0a9ee.svg",
+      "source_url": "https://raw.githubusercontent.com/ahzs645/PofBC/04220a6d48957e96cee33f06f6227a8a09ae824f/src/posters/rule-of-road/rule-of-road-1920.svg",
+      "sha256": "7775ede0a9ee00faf1e286e3626ba448d816069123419550bb6f64ede0fb92c9",
       "status": "PofBC vector reconstruction, not an original scan",
       "modified": false
     },
     {
-      "file": "media/rule-of-road-1921.svg",
-      "source_url": "https://raw.githubusercontent.com/ahzs645/PofBC/58da0181cad5ff1df9ff03906368a5e0fcc24afb/src/posters/rule-of-road/rule-of-road-1921.svg",
-      "sha256": "0b61a1c5e94627e8ac76cff2e49ecda3a9c174fd3a766b6a28bf99a29d4bffce",
+      "year": 1921,
+      "file": "media/rule-of-road-1921-7600ab677a0c.svg",
+      "source_url": "https://raw.githubusercontent.com/ahzs645/PofBC/04220a6d48957e96cee33f06f6227a8a09ae824f/src/posters/rule-of-road/rule-of-road-1921.svg",
+      "sha256": "7600ab677a0c0a0efc0a3f34d6b89a1a0050f12da277afdf8878369960934cff",
       "status": "PofBC vector reconstruction, not an original scan",
       "modified": false
     }
@@ -90,8 +94,8 @@
       "sha256": "2fd26e667e39d052214a18e7b77bfe4768a1fe2ca5877724a67b43144f8abef4"
     },
     "data-notes.md": {
-      "bytes": 4265,
-      "sha256": "131fef80d740a9ba5ed703b51d19285b8653c55bdbbe310f0d31ce6711cc902d"
+      "bytes": 4783,
+      "sha256": "362e9e1a90f372959a93e40e434d293543c066f068475238f55168152b532813"
     },
     "media/boundary-S01.svg": {
       "bytes": 141421,
@@ -133,13 +137,13 @@
       "bytes": 1272,
       "sha256": "6b560822d06e0a18f2ae1b7712231ea67e0917c8373ce6e461baae8019201f32"
     },
-    "media/rule-of-road-1920.svg": {
-      "bytes": 353775,
-      "sha256": "bb13baebedd236ae53932aed31d365ec9e85887aa1036b16442956ef18664267"
+    "media/rule-of-road-1920-7775ede0a9ee.svg": {
+      "bytes": 387737,
+      "sha256": "7775ede0a9ee00faf1e286e3626ba448d816069123419550bb6f64ede0fb92c9"
     },
-    "media/rule-of-road-1921.svg": {
-      "bytes": 472950,
-      "sha256": "0b61a1c5e94627e8ac76cff2e49ecda3a9c174fd3a766b6a28bf99a29d4bffce"
+    "media/rule-of-road-1921-7600ab677a0c.svg": {
+      "bytes": 506912,
+      "sha256": "7600ab677a0c0a0efc0a3f34d6b89a1a0050f12da277afdf8878369960934cff"
     }
   }
 }

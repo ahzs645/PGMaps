@@ -20,7 +20,11 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public/data/story-documents/bc-rule-of-road"
 MEDIA = OUT / "media"
-POFBC_COMMIT = "58da0181cad5ff1df9ff03906368a5e0fcc24afb"
+POFBC_COMMIT = "04220a6d48957e96cee33f06f6227a8a09ae824f"
+POSTER_SHA256 = {
+    1920: "7775ede0a9ee00faf1e286e3626ba448d816069123419550bb6f64ede0fb92c9",
+    1921: "7600ab677a0c0a0efc0a3f34d6b89a1a0050f12da277afdf8878369960934cff",
+}
 ACT_1920 = "https://www.bclaws.gov.bc.ca/civix/document/id/hstats/hstats/2090836532#page=2"
 ACT_1921 = "https://www.bclaws.gov.bc.ca/civix/document/id/hstats/hstats/981092018#page=2"
 LEFT, RIGHT, PAPER, INK = "#aa4a3a", "#236b76", "#f4efe4", "#182d32"
@@ -391,11 +395,16 @@ classification is settled by these polygons.
 ## Artwork and derived drawings
 
 The 1920 and 1921 poster SVGs are the **PofBC vector reconstructions**, copied
-without modification from commit `58da0181cad5ff1df9ff03906368a5e0fcc24afb`.
+without modification from commit `04220a6d48957e96cee33f06f6227a8a09ae824f`.
 They are not original scans. Their smaller lettering uses documented substitute
-typefaces, and their arms reuse a related later Provincial Museum reconstruction.
-That does not establish that the same engraving appeared on the original notices.
-The SVG files retain their original descriptive metadata.
+typefaces. The current arms are PofBC's hatched line reconstruction of the
+pre-1987 arms, a modern redraw made in 2026. PofBC identifies an AI-generated
+picture as its main visual reference; it is not the original notices' engraving.
+The SVG files retain their original descriptive metadata. Content-derived
+filenames ensure that browsers request the refreshed artwork after an update.
+
+- [Current PofBC notice and artwork notes](https://github.com/ahzs645/PofBC/blob/04220a6d48957e96cee33f06f6227a8a09ae824f/src/posters/rule-of-road/posters.js)
+- [Hatched line arms source](https://github.com/ahzs645/PofBC/blob/1dfae957ee7e8534b9651c85d864b28d94ead59c/research/identity/arms-variants-2026-11-14/reference/reconstruction-hatched-line.svg)
 
 The cover, boundary diagram and six selected-segment maps are new vector drawings from the supplied
 coordinates. Their display projection is spherical Web Mercator, matching the
@@ -435,19 +444,26 @@ def main():
         (MEDIA / f"boundary-S{number:02d}.svg").write_text(segment_map(districts, segments, number))
     posters = []
     for year in (1920, 1921):
-        name = f"rule-of-road-{year}.svg"
-        url = f"https://raw.githubusercontent.com/ahzs645/PofBC/{POFBC_COMMIT}/src/posters/rule-of-road/{name}"
+        source_name = f"rule-of-road-{year}.svg"
+        expected_sha256 = POSTER_SHA256[year]
+        name = f"rule-of-road-{year}-{expected_sha256[:12]}.svg"
+        url = f"https://raw.githubusercontent.com/ahzs645/PofBC/{POFBC_COMMIT}/src/posters/rule-of-road/{source_name}"
         path = MEDIA / name
         if args.fetch_posters:
             with urllib.request.urlopen(url, timeout=60) as response:
                 path.write_bytes(response.read())
         if not path.exists():
             raise FileNotFoundError(f"Restore {path} using --fetch-posters")
-        posters.append({"file": "media/" + name, "source_url": url, "sha256": sha(path.read_bytes()),
+        actual_sha256 = sha(path.read_bytes())
+        if actual_sha256 != expected_sha256:
+            raise ValueError(f"Pinned poster checksum mismatch: {path}")
+        posters.append({"year": year, "file": "media/" + name, "source_url": url, "sha256": actual_sha256,
                         "status": "PofBC vector reconstruction, not an original scan", "modified": False})
     (OUT / "data-notes.md").write_text(NOTES)
     manifest = {
-        "version": "0.2-story-dates", "geometry_version": "supplied-v0.1-unchanged",
+        "version": "0.3-current-pofbc-artwork", "geometry_version": "supplied-v0.1-unchanged",
+        "pofbc_commit": POFBC_COMMIT,
+        "poster_reconstruction_notes": "Current PofBC hatched line arms are a modern 2026 redraw with an AI-generated picture as the main visual reference, not the original notices' engraving. Lettering uses documented substitutes.",
         "status": "Provisional historical reconstruction", "supplied_inputs": inputs,
         "date_correction": {"superseded_default": "1921-12-31", "replacement_local_civil": "1922-01-01T06:00:00",
                             "authority": "SBC 1921 (Second Session), c.18, s.3", "source_url": ACT_1921,

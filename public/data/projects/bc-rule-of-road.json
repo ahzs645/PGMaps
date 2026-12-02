@@ -6,7 +6,7 @@
   "theme": "slate",
   "owner": "PGMaps · PofBC artwork",
   "created": "2026-12-01",
-  "updated": "Story authored 2026-12-01",
+  "updated": "Posters and newspaper article updated 2026-12-02",
   "region": "British Columbia · Prince George",
   "status": "Historical interpretation · provisional boundary",
   "summary": "British Columbia’s switch from left to right, 1920–1922. Two posters, a dividing line, and Prince George’s place in the change.",
@@ -36,6 +36,10 @@
     {
       "label": "1921 changeover amendment",
       "href": "https://www.bclaws.gov.bc.ca/civix/document/id/hstats/hstats/981092018#page=2"
+    },
+    {
+      "label": "Student-newspaper article · PDF",
+      "href": "/data/story-documents/bc-rule-of-road/article/prince-george-changed-sides.pdf"
     }
   ],
   "catalogMetrics": [
@@ -143,6 +147,10 @@
     {
       "label": "Reconstruction notes",
       "detail": "Methods, date amendment and limitations; linked in Sources & map"
+    },
+    {
+      "label": "Student-newspaper package",
+      "detail": "Article, poster images, captions, source pages and GIS files; linked in Sources & map"
     }
   ],
   "workspace": {
