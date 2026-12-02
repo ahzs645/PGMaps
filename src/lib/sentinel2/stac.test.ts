@@ -27,6 +27,11 @@ describe('Sentinel-2 STAC search', () => {
       query: { 'eo:cloud_cover': { lt: SENTINEL_CLOUD_MAX_PERCENT } },
       sortby: [{ field: 'properties.datetime', direction: 'desc' }],
     })
+    expect(body.query).not.toHaveProperty('view:sun_elevation')
+    expect(sentinelSearchBody(DEMO, yearRange(2024), { minSun: 25 }).query).toEqual({
+      'eo:cloud_cover': { lt: SENTINEL_CLOUD_MAX_PERCENT },
+      'view:sun_elevation': { gte: 25 },
+    })
   })
 
   it("searches a year's leaf-on summer", () => {
@@ -47,6 +52,7 @@ describe('Sentinel-2 STAC search', () => {
       datetime: '2025-08-30T19:29:40.612000Z',
       date: '2025-08-30',
       cloudPercent: expect.closeTo(29.8, 1),
+      sunElevation: null,
       epsg: 32610,
       bbox: [-123.000291, 53.149869, -121.31968, 54.148095],
       assets: {
@@ -94,6 +100,10 @@ describe('Sentinel-2 STAC search', () => {
       assets: Object.fromEntries(['visual', 'red', 'nir', 'scl'].map((k) => [k, { href: `https://x/${k}.tif` }])),
     }
     expect(parseSentinelItem(base)?.epsg).toBe(32611)
+    expect(parseSentinelItem(base)?.sunElevation).toBeNull()
+    expect(
+      parseSentinelItem({ ...base, properties: { ...base.properties, 'view:sun_elevation': 16.3 } })?.sunElevation,
+    ).toBe(16.3)
     expect(
       parseSentinelItem({ ...base, properties: { datetime: '2025-08-01T00:00:00Z', 'proj:epsg': 3005 } }),
     ).toBeNull()

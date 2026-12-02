@@ -237,6 +237,7 @@ describe('reading a series', () => {
     date,
     datetime: `${date}T19:00:00Z`,
     cloudPercent: 5,
+    sunElevation: 45,
     epsg: 32610,
     bbox: null,
     assets: { visual: `${date}/TCI`, red: `${date}/B04`, nir: `${date}/B08`, scl: `${date}/SCL` },

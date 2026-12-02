@@ -6,6 +6,7 @@ import { createSentinelSearch } from './searchCache'
 import {
   SENTINEL_BAND_CACHE_ENTRIES,
   SENTINEL_CLOUD_MAX_PERCENT,
+  SENTINEL_HIGH_SUN_DEG,
   SENTINEL_LIST_CONCURRENCY,
   SENTINEL_RECENT_DAYS,
 } from '@/lib/sentinel2/limits'
@@ -44,6 +45,24 @@ export const modeIndex = (mode: SentinelMode): SentinelIndex | null =>
   mode === 'true-colour' ? null : (mode.replace('-change', '') as SentinelIndex)
 /** Which scenes a search lists: the last two years, or one year's June–September season. */
 export type SentinelRange = 'recent' | number
+/**
+ * Which sun heights a search lists: `high`, only scenes with the sun at `SENTINEL_HIGH_SUN_DEG` or
+ * more (the default: low sun reads shadowed slopes blue), or `any`, every scene with low ones marked.
+ */
+export type SentinelSun = 'high' | 'any'
+
+const SUN_STORAGE_KEY = 'pgmaps-road-sentinel-sun'
+function readSun(): SentinelSun {
+  try {
+    return localStorage.getItem(SUN_STORAGE_KEY) === 'any' ? 'any' : 'high'
+  } catch {
+    return 'high'
+  }
+}
+
+/** Whether a scene was taken with the sun under `SENTINEL_HIGH_SUN_DEG`. */
+export const isLowSun = (scene: Pick<SentinelScene, 'sunElevation'>) =>
+  scene.sunElevation !== null && scene.sunElevation < SENTINEL_HIGH_SUN_DEG
 
 export type SentinelImage = {
   rgba: Uint8ClampedArray
@@ -75,8 +94,8 @@ const isAbort = (error: unknown) => error instanceof DOMException && error.name 
 const message = (error: unknown) =>
   error instanceof SentinelError ? error.message : 'The Sentinel-2 imagery could not be prepared.'
 
-const rangeLabel = (range: SentinelRange) =>
-  range === 'recent' ? `the last ${SENTINEL_RECENT_DAYS / 365} years` : `June–September ${range}`
+const rangeLabel = (range: SentinelRange, sun: SentinelSun) =>
+  `${range === 'recent' ? `the last ${SENTINEL_RECENT_DAYS / 365} years` : `June–September ${range}`}${sun === 'high' ? ` with the sun at ${SENTINEL_HIGH_SUN_DEG}° or more` : ''}`
 
 const newestFirst = (a: SentinelScene, b: SentinelScene) => b.datetime.localeCompare(a.datetime)
 
@@ -110,7 +129,18 @@ export function useSentinel2({
   const win = view
   const windowKey = win?.key ?? ''
   const [range, setRange] = useState<SentinelRange>('recent')
-  const rangeKey = String(range)
+  const [sun, setSunState] = useState<SentinelSun>(readSun)
+  const setSun = useCallback((next: SentinelSun) => {
+    setSunState(next)
+    try {
+      if (next === 'high') localStorage.removeItem(SUN_STORAGE_KEY)
+      else localStorage.setItem(SUN_STORAGE_KEY, next)
+    } catch {
+      // A browser that keeps nothing keeps the choice for this visit.
+    }
+  }, [])
+  // The sun is part of what a search lists, so a catalogue searched for one never serves the other.
+  const rangeKey = `${range}|${sun}`
   const [mode, setMode] = useState<SentinelMode>('true-colour')
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null)
   /** Every scene any search this session listed, by id: the change view's lists draw on it. */
@@ -186,13 +216,13 @@ export function useSentinel2({
   // A pan inside the listed tiles keeps the catalogue; otherwise the window needs its own search.
   const served = !!win && !!epsg && catalogueServes(catalogue, win.bounds, epsg, rangeKey)
   const searchKey = !win ? '' : served ? catalogue!.key : `${rangeKey}|${windowKey}`
-  const latest = useRef({ win, epsg, range, rangeKey, catalogue })
+  const latest = useRef({ win, epsg, range, sun, rangeKey, catalogue })
   useEffect(() => {
-    latest.current = { win, epsg, range, rangeKey, catalogue }
+    latest.current = { win, epsg, range, sun, rangeKey, catalogue }
   })
 
   useEffect(() => {
-    const { win, epsg, range, rangeKey, catalogue } = latest.current
+    const { win, epsg, range, sun, rangeKey, catalogue } = latest.current
     if (!visible || !searchKey || !win || !epsg || problem || catalogue?.key === searchKey) return
     const controller = new AbortController()
     const { signal } = controller
@@ -205,12 +235,13 @@ export function useSentinel2({
           range: range === 'recent' ? recentRange(new Date(), SENTINEL_RECENT_DAYS) : seasonRange(range),
           signal,
           preferEpsg: epsg,
+          ...(sun === 'high' ? { minSun: SENTINEL_HIGH_SUN_DEG } : {}),
         })
         if (signal.aborted) return
         if (!found.length)
           throw new SentinelError(
             'no-scene',
-            `No Sentinel-2 scene under ${SENTINEL_CLOUD_MAX_PERCENT}% cloud covers this view in ${rangeLabel(range)}.`,
+            `No Sentinel-2 scene under ${SENTINEL_CLOUD_MAX_PERCENT}% cloud covers this view in ${rangeLabel(range, sun)}.`,
           )
         setCatalogue({ key: searchKey, searched: win.bounds, epsg, range: rangeKey, scenes: found })
         setKnown((previous) => ({ ...previous, ...Object.fromEntries(found.map((scene) => [scene.id, scene])) }))
@@ -430,6 +461,8 @@ export function useSentinel2({
   return {
     range,
     setRange,
+    sun,
+    setSun,
     mode,
     setMode,
     scenes,

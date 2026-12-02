@@ -4,10 +4,23 @@ import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert, MapGradientLegendItem } from '@/components/ui/map-panels'
 import { RoadSelect } from '../Controls'
-import { SENTINEL_FIRST_YEAR, SENTINEL_RECENT_DAYS, SENTINEL_MIN_ZOOM } from '@/lib/sentinel2/limits'
+import {
+  SENTINEL_FIRST_YEAR,
+  SENTINEL_HIGH_SUN_DEG,
+  SENTINEL_RECENT_DAYS,
+  SENTINEL_MIN_ZOOM,
+} from '@/lib/sentinel2/limits'
 import { NDVI_STOPS, SENTINEL_INDICES, type SentinelIndex } from './indices'
 import { Sentinel2AreaSeries, type AreaDrawing } from './Sentinel2AreaSeries'
-import { isChangeMode, modeIndex, type RatedScene, type Sentinel2State, type SentinelMode } from './useSentinel2'
+import {
+  isChangeMode,
+  isLowSun,
+  modeIndex,
+  type RatedScene,
+  type Sentinel2State,
+  type SentinelMode,
+  type SentinelSun,
+} from './useSentinel2'
 
 const percent = (share: number) => `${Math.round(share * 100)}%`
 const km = (value: number) => value.toFixed(value < 10 ? 1 : 0)
@@ -24,8 +37,15 @@ function sceneValues(scene: RatedScene) {
       : scene.rating === null
         ? 'unread'
         : `clear ${percent(scene.rating.clear)}${scene.rating.coverage < 0.995 ? ` · covers ${percent(scene.rating.coverage)}` : ''}`
-  return `${cloud} · ${clear}`
+  const sun =
+    scene.sunElevation === null ? null : `sun ${Math.round(scene.sunElevation)}°${isLowSun(scene) ? ' low' : ''}`
+  return sun ? `${sun} · ${cloud} · ${clear}` : `${cloud} · ${clear}`
 }
+
+const SUN_OPTIONS: { value: SentinelSun; label: string }[] = [
+  { value: 'high', label: `Sun ${SENTINEL_HIGH_SUN_DEG}° or more (truer colour)` },
+  { value: 'any', label: 'Any sun height' },
+]
 
 const sceneOption = (scene: RatedScene) => ({ value: scene.id, label: `${scene.date} · ${sceneValues(scene)}` })
 
@@ -59,6 +79,12 @@ export function Sentinel2Panel({
   const index = modeIndex(state.mode)
   const spec = index ? SENTINEL_INDICES[index] : null
   const comparing = isChangeMode(state.mode)
+  // The lowest sun among the scenes on the map, rounded, when it is under the high-sun limit.
+  const shownIds = comparing ? [state.pair.before, state.pair.after] : [state.sceneId]
+  const lowSunShown = [...state.scenes, ...pickable]
+    .filter((scene) => shownIds.includes(scene.id) && isLowSun(scene))
+    .map((scene) => Math.round(scene.sunElevation!))
+    .sort((x, y) => x - y)[0]
   return (
     <section
       className={`${state.area || drawing.active ? 'w-80' : 'w-64'} max-w-full overflow-y-auto overscroll-none rounded-md border bg-background/95 p-2 text-xs shadow-sm`}
@@ -109,6 +135,23 @@ export function Sentinel2Panel({
                 ...years.map((year) => ({ value: String(year), label: `${year} Jun–Sep` })),
               ]}
             />
+            <div className="col-span-2 flex items-center gap-1">
+              <div className="min-w-0 flex-1">
+                <RoadSelect
+                  ariaLabel="Sentinel-2 sun height"
+                  value={state.sun}
+                  onValueChange={(value) => state.setSun(value === 'any' ? 'any' : 'high')}
+                  options={SUN_OPTIONS}
+                />
+              </div>
+              <InfoTip label="About the sun height" bubbleClassName="max-w-72">
+                With the sun under {SENTINEL_HIGH_SUN_DEG}° (at Prince George, about mid-October to late February),
+                slopes facing away from it are lit only by the sky, which is blue, so they read blue in true colour, and
+                ESA&apos;s atmospheric correction is at its least reliable. Sun {SENTINEL_HIGH_SUN_DEG}° or more lists
+                only higher-sun scenes, reaching back past the winter; any sun height lists every scene, with low-sun
+                ones marked.
+              </InfoTip>
+            </div>
           </div>
           {paused && <InlineAlert>Zoom in to level {SENTINEL_MIN_ZOOM} to load Sentinel-2 for this view.</InlineAlert>}
           {state.failure && (
@@ -160,12 +203,18 @@ export function Sentinel2Panel({
                         onClick={() => state.setSceneId(scene.id)}
                       >
                         <span className="shrink-0 tabular-nums">{scene.date}</span>
-                        <span className="truncate text-2xs text-muted-foreground">{sceneValues(scene)}</span>
+                        <span className="min-w-0 text-right text-2xs text-muted-foreground">{sceneValues(scene)}</span>
                       </button>
                     </li>
                   ))}
                 </ul>
               )}
+          {lowSunShown && (
+            <InlineAlert>
+              Low sun ({lowSunShown}°): slopes facing away from the sun are lit only by the sky and read blue, and
+              colours and indices there are unreliable. Choose Sun {SENTINEL_HIGH_SUN_DEG}° or more for a truer picture.
+            </InlineAlert>
+          )}
           {state.imageLoading && <InlineAlert loading>Reading imagery…</InlineAlert>}
           {spec && !comparing && state.image && (
             <div className="flex items-start gap-1">

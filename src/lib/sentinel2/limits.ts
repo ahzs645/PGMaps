@@ -9,6 +9,13 @@ export const SENTINEL_COLLECTION = 'sentinel-2-l2a'
 
 /** Scenes whose whole-tile cloud cover is at or above this percentage are not requested. */
 export const SENTINEL_CLOUD_MAX_PERCENT = 60
+/**
+ * The least sun height, degrees, of a scene the layer lists by default ("Sun 25°+"). Lower, slopes
+ * facing away from the sun are lit only by the blue sky and read blue in true colour, and ESA's
+ * atmospheric correction is at its least reliable: at Prince George the sun stays under it from about
+ * mid-October to late February. "Any sun" lists those scenes too, marked.
+ */
+export const SENTINEL_HIGH_SUN_DEG = 25
 /** Scenes listed per search, after keeping one tile per date. */
 export const SENTINEL_MAX_SCENES = 12
 /** Items one search asks for. Neighbouring tiles share dates, so this is more than the list keeps. */

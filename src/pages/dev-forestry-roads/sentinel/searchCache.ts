@@ -42,7 +42,12 @@ export function createSentinelSearch(fetch: FetchLike) {
   }
   return async (options: Omit<Parameters<typeof searchSentinelScenes>[0], 'fetch'>) => {
     // Recent searches use a date (not the current millisecond) so toggling the layer can reuse them.
-    const key = JSON.stringify([options.window, options.range.from.slice(0, 10), options.range.to.slice(0, 10)])
+    const key = JSON.stringify([
+      options.window,
+      options.range.from.slice(0, 10),
+      options.range.to.slice(0, 10),
+      options.minSun ?? null,
+    ])
     const hit = cache.get(key)
     if (hit && Date.now() - hit.at < SENTINEL_SEARCH_CACHE_MS) {
       cache.delete(key)

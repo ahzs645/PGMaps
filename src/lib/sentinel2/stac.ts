@@ -38,6 +38,8 @@ export type SentinelScene = {
   date: string
   /** Whole-tile cloud cover from the item, not the cover over the terrain. */
   cloudPercent: number | null
+  /** Sun height above the horizon at the tile's centre when it was taken, degrees (`view:sun_elevation`). */
+  sunElevation: number | null
   /** The COGs' CRS: WGS84 / UTM north (EPSG:326xx). */
   epsg: number
   /** The tile footprint in degrees, when the item gives one. */
@@ -73,14 +75,25 @@ export function seasonRange(year: number): DateRange {
 export function sentinelSearchBody(
   bounds: LonLatBounds,
   range: DateRange,
-  { limit = SENTINEL_SEARCH_LIMIT, cloudMax = SENTINEL_CLOUD_MAX_PERCENT } = {},
+  {
+    limit = SENTINEL_SEARCH_LIMIT,
+    cloudMax = SENTINEL_CLOUD_MAX_PERCENT,
+    minSun,
+  }: {
+    limit?: number
+    cloudMax?: number
+    /** Least sun height, degrees; absent lists every scene. */ minSun?: number
+  } = {},
 ) {
   return {
     collections: [SENTINEL_COLLECTION],
     bbox: bounds.map((value) => Math.round(value * 1e6) / 1e6),
     datetime: `${range.from}/${range.to}`,
     limit,
-    query: { 'eo:cloud_cover': { lt: cloudMax } },
+    query: {
+      'eo:cloud_cover': { lt: cloudMax },
+      ...(minSun === undefined ? {} : { 'view:sun_elevation': { gte: minSun } }),
+    },
     sortby: [{ field: 'properties.datetime', direction: 'desc' }],
   }
 }
@@ -137,12 +150,14 @@ export function parseSentinelItem(item: StacItem): SentinelScene | null {
   if (!visual || !red || !nir || !scl) return null
   const box = Array.isArray(item.bbox) && item.bbox.length === 4 && item.bbox.every(finite) ? item.bbox : null
   const cloud = properties['eo:cloud_cover']
+  const sun = properties['view:sun_elevation']
   const offsetApplied = properties['earthsearch:boa_offset_applied'] === true
   const scene: SentinelScene = {
     id: item.id,
     datetime,
     date: datetime.slice(0, 10),
     cloudPercent: finite(cloud) ? cloud : null,
+    sunElevation: finite(sun) ? sun : null,
     epsg,
     bbox: box as LonLatBounds | null,
     assets: { visual, red, nir, scl },
@@ -225,6 +240,7 @@ export async function searchSentinelScenes({
   timeoutMs = SENTINEL_REQUEST_TIMEOUT_MS,
   limit,
   max,
+  minSun,
 }: {
   window: LonLatBounds
   range: DateRange
@@ -236,6 +252,8 @@ export async function searchSentinelScenes({
   limit?: number
   /** Scenes kept, one a date (`SENTINEL_MAX_SCENES` unless given). */
   max?: number
+  /** Least sun height, degrees (`SENTINEL_HIGH_SUN_DEG`); absent lists every scene. */
+  minSun?: number
 }): Promise<SentinelScene[]> {
   const timed = timeoutSignal(signal, timeoutMs)
   let body: unknown
@@ -243,7 +261,12 @@ export async function searchSentinelScenes({
     const response = await fetch(SENTINEL_STAC_SEARCH_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(sentinelSearchBody(window, range, limit === undefined ? {} : { limit })),
+      body: JSON.stringify(
+        sentinelSearchBody(window, range, {
+          ...(limit === undefined ? {} : { limit }),
+          ...(minSun === undefined ? {} : { minSun }),
+        }),
+      ),
       signal: timed.signal,
       credentials: 'omit',
       referrerPolicy: 'no-referrer',

@@ -72,13 +72,24 @@ instance id shipped to the browser), and Sentinel-1 radar (its hosted terms were
 
 1. The search asks for scenes over the read window (see [The window](#the-window)) with whole-tile cloud under
    `SENTINEL_CLOUD_MAX_PERCENT`, newest first. **Last 2 years** reaches back
-   `SENTINEL_RECENT_DAYS`; a year reads its June–September scenes, when clearings read best.
+   `SENTINEL_RECENT_DAYS`; a year reads its June–September scenes, when clearings read best. The
+   **sun height** choice (`SentinelSun`, kept in the browser) adds a filter: **Sun 25° or more** (the
+   default) asks only for scenes with `view:sun_elevation` at `SENTINEL_HIGH_SUN_DEG` or more, so in
+   winter the list reaches back to the last high-sun months; **Any sun height** asks for every scene.
 2. Neighbouring tiles share dates. One scene is kept per date: the tile whose footprint holds the
    whole window, then the one in the view's own UTM zone, then the least cloudy.
 3. Each listed scene is rated from a coarse read of its scene classification over the window.
 4. The default is the newest scene at least `SENTINEL_MIN_CLEAR_SHARE` clear and covering
    `SENTINEL_MIN_COVERAGE` of the window; if none is, the one with the most clear ground. The
    default change pair is the oldest and newest such scenes.
+
+Each listed scene shows its sun height, and one under `SENTINEL_HIGH_SUN_DEG` is marked *low*; while
+a low-sun scene is on the map the card says so. Why: on 23 November 2026 (sun 16°) the TCI over the
+training area read vegetation at R 20, G 23, B 24 and shaded ground at 23, 25, 34, against 36, 57, 29
+on 8 July 2024 (sun 57°). With the sun that low, slopes facing away from it are lit only by the blue
+sky, and ESA's atmospheric correction is at its least reliable. The TCI is drawn as ESA writes it; a
+per-band stretch only brightened the blue shadows, so the fix is the choice of scene, not a colour
+correction. At Prince George the sun stays under 25° from about mid-October to late February.
 
 Scenes found by earlier searches stay in the change view's two lists while their tile reaches the
 window, so pick a year, then another year, and compare a scene from each. Both must come from tiles
@@ -203,6 +214,7 @@ plan layer, indices, renders and the area series stay in this folder.
 | Scenes listed per search        | 12                        | `limits.ts` `SENTINEL_MAX_SCENES`                                       | Older scenes left out; pick a year                     |
 | Items asked for per search      | 36                        | `limits.ts` `SENTINEL_SEARCH_LIMIT`                                     | Older dates left out                                   |
 | "Last 2 years"                  | 730 days                  | `limits.ts` `SENTINEL_RECENT_DAYS`                                      | —                                                      |
+| High-sun scenes                 | sun 25° or more           | `limits.ts` `SENTINEL_HIGH_SUN_DEG`                                     | Listed only under Any sun height, marked low           |
 | First year offered              | 2017                      | `limits.ts` `SENTINEL_FIRST_YEAR`                                       | —                                                      |
 | Margin round the view           | 250 m                     | `limits.ts` `SENTINEL_WINDOW_MARGIN_M`                                  | —                                                      |
 | Window size                     | 60 km a side              | `limits.ts` `SENTINEL_MAX_WINDOW_KM`                                    | Overscan cropped about the view; a wider view: "The terrain spans … km; … at most 60 km", no read |
