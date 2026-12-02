@@ -6,7 +6,7 @@ import type { RasterWindow } from '@/lib/rasterSources/window'
 import saved from '../../../pages/dev-lidar/volume/vri.generated.json'
 import response from './fixtures/vri-093g086.json'
 import { commonFootprint } from './compare'
-import { bestAvailable, methodStates, VOLUME_METHODS } from './methods'
+import { bestAvailable, methodStates, setAsideReason, VOLUME_METHODS } from './methods'
 import { polygonEstimate, volumeFieldCandidates } from './polygonArea'
 import { biomassToVolumeScale, rasterEstimate } from './rasterArea'
 import { estimateCoverage, estimateDensity, type VolumeEstimate } from './types'
@@ -110,6 +110,27 @@ describe('a volume raster over an area', () => {
     expect(half.missingHa).toBeGreaterThan(50)
   })
 
+  it('counts ground two overlapping windows share once', () => {
+    const one = rasterEstimate([gridOver(200)], footprint, {
+      methodId: 'x',
+      label: 'x',
+      quantity: 'gross-stem',
+      definition: '',
+      evidence: 'national',
+      source: 'test',
+    })
+    const twice = rasterEstimate([gridOver(200), gridOver(200)], footprint, {
+      methodId: 'x',
+      label: 'x',
+      quantity: 'gross-stem',
+      definition: '',
+      evidence: 'national',
+      source: 'test',
+    })
+    expect(twice.supportedHa).toBeCloseTo(one.supportedHa, 6)
+    expect(twice.totalM3!).toBeCloseTo(one.totalM3!, 6)
+  })
+
   it('turns biomass into stem volume only on stated factors', () => {
     expect(biomassToVolumeScale(0.7, 0.4)).toBeCloseTo(1.75, 9)
     expect(() => biomassToVolumeScale(1.4, 0.4)).toThrow(/stem fraction/)
@@ -182,7 +203,7 @@ describe('choosing the best available figure', () => {
     dates: [],
     source: '',
   }
-  it('leads with a local layer, then VRI, then national, then the scenario', () => {
+  it('leads with a local layer, then VRI, then national, among estimates of the requested quantity', () => {
     const national = {
       ...base,
       methodId: 'nrcan_ntems_gsv_2022',
@@ -196,6 +217,27 @@ describe('choosing the best available figure', () => {
     expect(bestAvailable([national, { ...base, supportedHa: 20, missingHa: 80 }])!.estimate.label).toBe('NTEMS')
     expect(bestAvailable([{ ...base, totalM3: null }])).toBeNull()
     expect(estimateCoverage(base)).toBeCloseTo(0.9)
+  })
+
+  it('never leads with a scenario, a file of unnamed definition, or another quantity', () => {
+    const scenario = { ...base, label: 'CCI', evidence: 'scenario' as const, quantity: 'biomass-scenario' as const }
+    const unnamed = { ...base, label: 'my.tif', evidence: 'imported' as const, quantity: 'unknown' as const }
+    const gross = { ...base, label: 'NTEMS', evidence: 'national' as const, quantity: 'gross-stem' as const }
+    expect(bestAvailable([scenario])).toBeNull()
+    expect(bestAvailable([scenario, unnamed, gross])).toBeNull()
+    expect(bestAvailable([unnamed, base])!.estimate.label).toBe('VRI')
+    expect(bestAvailable([gross, base], { target: 'gross-stem' })!.estimate.label).toBe('NTEMS')
+    expect(setAsideReason(scenario, 'net-inventory')).toMatch(/never the best figure/)
+    expect(setAsideReason(unnamed, 'net-inventory')).toMatch(/no volume definition/)
+    expect(setAsideReason(gross, 'net-inventory')).toMatch(/measures gross stem/i)
+  })
+
+  it('leads with field plots, the more precise field estimate first', () => {
+    const u = (seM3: number) => ({ n: 9, seM3, ci95: [0, 0] as [number, number], basis: '' })
+    const mean = { ...base, label: 'Plot mean', evidence: 'field' as const, uncertainty: u(400) }
+    const corrected = { ...base, label: 'VRI corrected', evidence: 'field' as const, uncertainty: u(150) }
+    expect(bestAvailable([base, mean, corrected])!.estimate.label).toBe('VRI corrected')
+    expect(bestAvailable([base, mean])!.estimate.label).toBe('Plot mean')
   })
 
   it('gives every pathway a state', () => {

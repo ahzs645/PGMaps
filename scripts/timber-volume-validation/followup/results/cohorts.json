@@ -1,0 +1,104 @@
+{
+  "window60": {
+    "n": 147,
+    "exclusions": {
+      "harvest_since_measurement_under_original_rule": 2,
+      "missing_or_invalid_required_lidar_metrics": 1
+    },
+    "tsa_counts": {
+      "100 Mile House TSA": 50,
+      "Quesnel TSA": 24,
+      "Kamloops TSA": 4,
+      "Williams Lake TSA": 14,
+      "North Island TSA": 10,
+      "Arrowsmith TSA": 8,
+      "Sunshine Coast TSA": 1,
+      "Prince George TSA": 2,
+      "MacKenzie TSA": 9,
+      "Dawson Creek TSA": 12,
+      "Fort St. John TSA": 13
+    },
+    "establishment_counts": {
+      "SUP": 60,
+      "VRI": 2,
+      "PSP_G": 70,
+      "PSP_R": 15
+    },
+    "coordinate_sources": {
+      "": 63,
+      "DGPS": 71,
+      "RGPS": 9,
+      "PPP": 4
+    },
+    "sample_support_counts": {
+      "F:1.0": 89,
+      "V:5.0": 55,
+      "F:5.0": 3
+    },
+    "date_gap_counts": {
+      "-1.0": 8,
+      "-8.0": 20,
+      "-5.0": 17,
+      "-6.0": 9,
+      "-10.0": 13,
+      "-9.0": 18,
+      "0.0": 24,
+      "-4.0": 5,
+      "-2.0": 15,
+      "-3.0": 15,
+      "-7.0": 3
+    },
+    "fallback_to_single_cell": 0
+  },
+  "cell20": {
+    "n": 147,
+    "exclusions": {
+      "harvest_since_measurement_under_original_rule": 2,
+      "missing_or_invalid_required_lidar_metrics": 1
+    },
+    "tsa_counts": {
+      "100 Mile House TSA": 50,
+      "Quesnel TSA": 24,
+      "Kamloops TSA": 4,
+      "Williams Lake TSA": 14,
+      "North Island TSA": 10,
+      "Arrowsmith TSA": 8,
+      "Sunshine Coast TSA": 1,
+      "Prince George TSA": 2,
+      "MacKenzie TSA": 9,
+      "Dawson Creek TSA": 12,
+      "Fort St. John TSA": 13
+    },
+    "establishment_counts": {
+      "SUP": 60,
+      "VRI": 2,
+      "PSP_G": 70,
+      "PSP_R": 15
+    },
+    "coordinate_sources": {
+      "": 63,
+      "DGPS": 71,
+      "RGPS": 9,
+      "PPP": 4
+    },
+    "sample_support_counts": {
+      "F:1.0": 89,
+      "V:5.0": 55,
+      "F:5.0": 3
+    },
+    "date_gap_counts": {
+      "-1.0": 8,
+      "-8.0": 20,
+      "-5.0": 17,
+      "-6.0": 9,
+      "-10.0": 13,
+      "-9.0": 18,
+      "0.0": 24,
+      "-4.0": 5,
+      "-2.0": 15,
+      "-3.0": 15,
+      "-7.0": 3
+    },
+    "fallback_to_single_cell": 0
+  }
+}

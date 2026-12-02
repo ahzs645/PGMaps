@@ -10,12 +10,27 @@ import { useAreaVolume } from '@/components/forestry-volume/useAreaVolume'
 import { rasterDeps } from '@/components/raster-data/rasterDeps'
 import { blockNames } from '@/lib/featureNames'
 import { readGeoFiles } from '@/lib/geoFileImport'
-import { joinShapes, type Shape } from '@/lib/geo/albersOverlay'
+import { area as albersArea, joinShapes, SQ_M_PER_HA, toAlbers, type Shape } from '@/lib/geo/albersOverlay'
 import { commonFootprint, type CommonFootprint } from '@/lib/forestry/timberVolume/compare'
 import { VOLUME_DENSITY_STYLE } from '@/lib/forestry/timberVolume/densityClasses'
-import { bestAvailable, methodStates } from '@/lib/forestry/timberVolume/methods'
+import { bestAvailable, methodStates, setAsideReason } from '@/lib/forestry/timberVolume/methods'
 import { polygonEstimate, volumeFieldCandidates } from '@/lib/forestry/timberVolume/polygonArea'
-import { BIOMASS_SCENARIO_DEFAULTS, biomassToVolumeScale, rasterEstimate } from '@/lib/forestry/timberVolume/rasterArea'
+import {
+  BIOMASS_SCENARIO_DEFAULTS,
+  biomassToVolumeScale,
+  rasterEstimate,
+  rasterValueAt,
+} from '@/lib/forestry/timberVolume/rasterArea'
+import { readFieldFile, type FieldFile } from '@/lib/forestry/timberVolume/fieldFile'
+import {
+  compileTrees,
+  fillHeights,
+  mapCorrectedEstimate,
+  plotMeanEstimate,
+  plotsInside,
+  vriValueAt,
+  type CompileOptions,
+} from '@/lib/forestry/timberVolume/fieldSample'
 import type { VolumeEstimate, VolumeEvidence, VolumeQuantity } from '@/lib/forestry/timberVolume/types'
 import type { VriPieceResult } from '@/lib/forestry/timberVolume/vriArea'
 import { VRI_BASELINE_RULES, type VriVolumeRules } from '@/lib/forestry/vriVolume'
@@ -23,6 +38,22 @@ import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { readSourceWindows } from '@/lib/rasterSources/read'
 import type { RasterSource } from '@/lib/rasterSources/types'
 import { shapeBounds, type RasterWindow } from '@/lib/rasterSources/window'
+
+export interface FieldOptions extends CompileOptions {
+  /** What a file of plot volumes measures; trees are always compiled to gross merchantable. */
+  plotQuantity: VolumeQuantity
+  /** Fill missing heights from the file's own measured trees (a Curtis curve per species group). */
+  estimateHeights: boolean
+}
+export const FIELD_DEFAULTS: FieldOptions = {
+  design: { kind: 'fixed', areaHa: 0.04 },
+  bec: 'SBS',
+  minDbhCm: 12.5,
+  topDibCm: 10,
+  stumpM: 0.3,
+  plotQuantity: 'unknown',
+  estimateHeights: true,
+}
 
 export interface VolumeArea {
   id: string
@@ -137,6 +168,11 @@ export function useTimberVolume() {
   const [layers, setLayers] = useState<LayerImport[]>([])
   const [biomass, setBiomass] = useState<BiomassScenario>({ enabled: true, ...BIOMASS_SCENARIO_DEFAULTS, year: 2024 })
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
+  /** Field plots or measured trees brought for the area, and how to compile them. */
+  const [field, setField] = useState<{ name: string; file: FieldFile } | null>(null)
+  const [fieldOptions, setFieldOptions] = useState<FieldOptions>(FIELD_DEFAULTS)
+  /** The quantity the best figure must measure. */
+  const [target, setTarget] = useState<VolumeQuantity>('net-inventory')
 
   // The area in hand: one area, or every area as one.
   const area = useMemo((): VolumeArea | null => {
@@ -206,11 +242,33 @@ export function useTimberVolume() {
   }, [areaKey, rasterKey])
 
   // --- Estimates -----------------------------------------------------------------------------------
+  const fieldCompiled = useMemo(() => {
+    if (field?.file.kind !== 'trees') return null
+    const heights = fieldOptions.estimateHeights ? fillHeights(field.file.trees) : null
+    return { ...compileTrees(heights?.trees ?? field.file.trees, fieldOptions), heights }
+  }, [field, fieldOptions])
+  /** Each plot's m³/ha, its place, and the quantity they measure. */
+  const fieldPlots = useMemo(() => {
+    if (!field) return null
+    if (field.file.kind === 'plots')
+      return {
+        plots: field.file.plots,
+        quantity: fieldOptions.plotQuantity,
+        definition: `${field.file.volumeColumn} from ${field.name}, as its compiler defines it`,
+      }
+    return {
+      plots: fieldCompiled!.plots.map((p) => ({ id: p.id, lonLat: p.lonLat, m3ha: p.merchM3ha })),
+      quantity: 'gross-merchantable' as VolumeQuantity,
+      definition: `Gross merchantable volume of live trees ${fieldOptions.minDbhCm} cm DBH and up, ${fieldOptions.stumpM * 100} cm stump to a ${fieldOptions.topDibCm} cm top, BC taper (Kozak 2002 BEC, FAIBBase); no decay, waste or breakage deducted${fieldCompiled?.heights?.filled ? `; ${fieldCompiled.heights.filled} heights estimated from the file's measured trees` : ''}`,
+    }
+  }, [field, fieldCompiled, fieldOptions])
+
   const results = useMemo(() => {
     if (!area)
       return {
         estimates: [] as VolumeEstimate[],
         comparisons: [] as { estimate: VolumeEstimate; common: CommonFootprint }[],
+        fieldNotes: [] as string[],
       }
     const estimates: VolumeEstimate[] = []
     const rasterSide: { estimate: VolumeEstimate; windows: RasterWindow[]; scale: number }[] = []
@@ -255,6 +313,39 @@ export function useTimberVolume() {
       estimates.push(estimate)
       rasterSide.push({ estimate, windows: biomassRead.value, scale })
     }
+    const fieldNotes: string[] = []
+    if (field && fieldPlots) {
+      const inside = plotsInside(fieldPlots.plots, area.shape)
+      const placed = inside.filter((p) => p.lonLat)
+      if (inside.length < fieldPlots.plots.length)
+        fieldNotes.push(`${fieldPlots.plots.length - inside.length} plots lie outside this area and are left out.`)
+      if (placed.length < inside.length)
+        fieldNotes.push(`${inside.length - placed.length} plots have no coordinates: they count as in the area.`)
+      const meta = { quantity: fieldPlots.quantity, definition: fieldPlots.definition, source: field.name }
+      const areaHa = albersArea(toAlbers(area.shape)) / SQ_M_PER_HA
+      const mean = plotMeanEstimate(
+        inside.map((p) => p.m3ha),
+        areaHa,
+        { ...meta, label: `${field.name}: ${inside.length} field plots` },
+      )
+      if (mean) estimates.push(mean)
+      else fieldNotes.push('Fewer than two plots in this area: no plot estimate.')
+      // Each map with a value at the plots, corrected by them.
+      const maps: { estimate: VolumeEstimate; at: (ll: [number, number]) => number | null }[] = []
+      if (vriResult) maps.push({ estimate: vriResult.estimate, at: (ll) => vriValueAt(vriResult.pieces, ll) })
+      for (const side of rasterSide)
+        if (side.estimate.evidence !== 'scenario')
+          maps.push({ estimate: side.estimate, at: (ll) => rasterValueAt(side.windows, ll, { scale: side.scale }) })
+      for (const m of maps) {
+        const { estimate, why } = mapCorrectedEstimate(
+          placed.map((p) => ({ m3ha: p.m3ha, map: m.at(p.lonLat!) })),
+          m.estimate,
+          { ...meta, label: '' },
+        )
+        if (estimate) estimates.push(estimate)
+        else if (why && placed.length >= 2) fieldNotes.push(`Not corrected by the plots: ${why}.`)
+      }
+    }
     const comparisons = vriResult
       ? rasterSide.map(({ estimate, windows, scale }) => ({
           estimate,
@@ -266,10 +357,14 @@ export function useTimberVolume() {
           ),
         }))
       : []
-    return { estimates, comparisons }
-  }, [area, vriResult, rasters, rasterReads, layers, biomass, biomassRead.value, cci])
+    return { estimates, comparisons, fieldNotes }
+  }, [area, vriResult, rasters, rasterReads, layers, biomass, biomassRead.value, cci, field, fieldPlots])
 
-  const best = useMemo(() => bestAvailable(results.estimates), [results.estimates])
+  const best = useMemo(() => bestAvailable(results.estimates, { target }), [results.estimates, target])
+  const setAside = useMemo(
+    () => results.estimates.map((e) => setAsideReason(e, target)).filter((r): r is string => r !== null),
+    [results.estimates, target],
+  )
   const states = useMemo(
     () => methodStates(results.estimates, { vriFailed: !!vri.error }),
     [results.estimates, vri.error],
@@ -298,8 +393,27 @@ export function useTimberVolume() {
    * blocks); a layer with a volume-like field also becomes a source; GeoTIFFs become volume rasters.
    */
   const importFiles = useCallback(async (files: File[]) => {
-    const read = await readGeoFiles(files)
     const added: string[] = []
+    // A CSV of trees or plot volumes is field data; any other CSV goes on as a GIS file.
+    const rest: File[] = []
+    for (const f of files) {
+      if (!/\.(csv|txt)$/i.test(f.name)) {
+        rest.push(f)
+        continue
+      }
+      try {
+        const file = readFieldFile(await f.text())
+        setField({ name: f.name, file })
+        added.push(
+          file.kind === 'trees'
+            ? `${file.trees.length} measured trees from ${f.name}`
+            : `${file.plots.length} plot volumes from ${f.name}`,
+        )
+      } catch {
+        rest.push(f)
+      }
+    }
+    const read = await readGeoFiles(rest)
     const newAreas: VolumeArea[] = []
     for (const c of read.collections) {
       const polygons = polygonsOf(c.collection)
@@ -384,6 +498,15 @@ export function useTimberVolume() {
     fileSource,
     ...results,
     best,
+    setAside,
+    field,
+    setField,
+    fieldOptions,
+    setFieldOptions,
+    fieldCompiled,
+    fieldPlots,
+    target,
+    setTarget,
     states,
   }
 }

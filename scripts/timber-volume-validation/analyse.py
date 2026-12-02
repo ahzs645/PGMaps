@@ -10,7 +10,7 @@ rows, dropped = [], collections.Counter()
 for p in P:
     v = p['vri'] or {}
     hy = str(v.get('HARVEST_DATE') or '')[:4]
-    if hy and int(hy) >= p['meas_yr'] - 1: dropped['harvested since the plot'] += 1; continue
+    if hy and int(hy) >= p['meas_yr'] - 1: dropped['VRI harvest year at or after the year before measurement'] += 1; continue
     m = p['csm9'] if not math.isnan(p['csm9'].get('chm_p95', float('nan'))) else p['csm1']
     if m.get('chm_p95') is None or math.isnan(m['chm_p95']): dropped['no LiDAR metrics'] += 1; continue
     rows.append(dict(site=p['site'], tsa=p['tsa'], est=p['est'], gap=p['gap'], meas=p['meas_yr'],

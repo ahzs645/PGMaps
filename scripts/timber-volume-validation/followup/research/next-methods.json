@@ -1,0 +1,296 @@
+{
+  "schemaVersion": "1.0",
+  "status": "research_candidates_not_enabled",
+  "methodCount": 12,
+  "scope": "Twelve proposed calculation and estimation extensions; no fitted coefficients, accuracy promises or automatic activation.",
+  "availabilityFlagMeaning": "True means the method can work without that data source if all listed alternative inputs are supplied. It does not mean inputs are available or the method is operational.",
+  "implementationPriorityLegend": {
+    "P1": "Next controlled experiment or foundational input/compilation work",
+    "P2": "Implement after the named input and validation prerequisites are met",
+    "P3": "Research candidate requiring substantial local calibration"
+  },
+  "sourceInterpretation": "Primary sources support component methods and constraints. Combined workflows are proposed designs unless explicitly identified as a published method.",
+  "methods": [
+    {
+      "id": "extension_field_tree_sampling",
+      "title": "Measured-tree volume with fixed-area or prism sampling",
+      "requiredInputs": [
+        "Tree species, DBH, measured or locally calibrated heights, live/dead and defect status",
+        "Horizontal plot area or prism basal-area factor; tree inclusion, boundary and slope rules",
+        "Species/site-appropriate taper or volume equations, utilization limits, sampling design and AOI/stratum areas"
+      ],
+      "formulaOrAlgorithm": "Compile each tree volume v_i under one utilization definition. Fixed area: plot m3/ha = sum(v_i)/plot_area_ha. Full-sweep prism: plot m3/ha = BAF * sum(v_i/g_i), where g_i = pi*(DBH_cm/200)^2 m2. Apply required edge/inclusion corrections; combine plot estimates using the survey design, then multiply stratum mean density by stratum area.",
+      "volumeDefinition": "Measured-tree-based standing volume, m3/ha and AOI m3; report gross, merchantable and net separately, with DBH/top/stump, bark and defect conventions.",
+      "applicableWithoutLidar": true,
+      "applicableWithoutVri": true,
+      "validationNeeded": [
+        "Check tree compilation against the chosen reference engine and known examples.",
+        "Verify plot support, tree expansion, height imputation and treatment of defects.",
+        "Use survey-design variance; a convenience sample does not establish an unbiased AOI total."
+      ],
+      "implementationPriority": "P1",
+      "sourceUrls": [
+        "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/timber-pricing/cruising-manual/cruise_appendix.pdf",
+        "https://github.com/bcgov/FAIBBase"
+      ]
+    },
+    {
+      "id": "extension_tree_list_taper",
+      "title": "Diameter distribution or donor tree list followed by taper compilation",
+      "requiredInputs": [
+        "Representative local donor tree lists or observed diameter distributions by species",
+        "Target basal area or density, height information, species composition and site descriptors",
+        "For distribution recovery, sufficient diameter moments/quantiles or locally fitted relationships",
+        "Tree expansion factors, regional taper equations and explicit utilization limits"
+      ],
+      "formulaOrAlgorithm": "Either impute complete donor tree lists from similar stands or predict/recover species-specific diameter distributions. Assign or model heights, then compute V_per_ha = sum(tree_expansion_factor * tree_taper_volume). Compile each DBH/top/log-length scenario from the same list. Compare empirical imputation with parametric distributions; do not assume one unimodal distribution suits mixed, layered stands.",
+      "volumeDefinition": "Synthetic-tree-list standing volume under explicit utilization rules; imputed diameters/heights remain predictions, not measured trees.",
+      "applicableWithoutLidar": true,
+      "applicableWithoutVri": true,
+      "validationNeeded": [
+        "Hold out whole stands/regions and assess species-size distributions as well as volume.",
+        "Check consistency of density, basal area and QMD; quantify donor/extrapolation limits.",
+        "Propagate imputation, height and taper uncertainty; verify every utilization conversion."
+      ],
+      "implementationPriority": "P2",
+      "sourceUrls": [
+        "https://www.sciencedirect.com/science/article/abs/pii/S0378112702003213",
+        "https://github.com/bcgov/FAIBBase"
+      ]
+    },
+    {
+      "id": "extension_vri_stratum_ratio",
+      "title": "Local VRI ratio calibration by defensible strata",
+      "requiredInputs": [
+        "VRI volume extracted at each field sample's matching support and reference date",
+        "Independent field volume with the identical volume definition",
+        "Defensible strata, plot-design weights, inventory area and sufficient sample coverage"
+      ],
+      "formulaOrAlgorithm": "Within stratum h, estimate R_h = sum(w_i * field_volume_i) / sum(w_i * VRI_volume_i), then predict adjusted_VRI = R_h * VRI. Estimate ratios inside training folds only; flag zero/unstable denominators. This is a proposed local ratio-calibration baseline, not automatic reproduction of the full provincial statistical adjustment or NVAF process.",
+      "volumeDefinition": "The same live/dead, gross/net and utilization definition as the matched field and VRI quantities; no conversion between unlike volume fields.",
+      "applicableWithoutLidar": true,
+      "applicableWithoutVri": false,
+      "validationNeeded": [
+        "Compare against unadjusted VRI on independent spatial/cluster holdouts.",
+        "Match dates and support before fitting; inspect stratum bias and denominator stability.",
+        "Retain existing provincial adjustment provenance to avoid double correction; require probability-sample weights for design-based claims."
+      ],
+      "implementationPriority": "P1",
+      "sourceUrls": [
+        "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/stewardship/forest-analysis-inventory/ground-sample-inventories/vri-audits/planning-reports/tsa-vri-ground-sampling/dawsoncrkfd_vrigs_vpip.pdf",
+        "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/stewardship/forest-analysis-inventory/ground-sample-inventories/vri-audits/tfl3_vrinvaf_adjustment_addendum.pdf"
+      ]
+    },
+    {
+      "id": "extension_vri_lidar_residual",
+      "title": "VRI baseline with a locally fitted lidar residual correction",
+      "requiredInputs": [
+        "VRI baseline and independently measured field volume with matched definitions/dates",
+        "Normalized lidar metrics computed on the field sample support",
+        "Site/species covariates and valid spatial/cluster identifiers"
+      ],
+      "formulaOrAlgorithm": "For training plots compute residual e_i = field_volume_i - VRI_volume_i. Fit a regularized residual model e_hat = f(lidar_metrics, site_covariates), then predict V_hat = VRI + e_hat. Constrain or flag physically invalid results. This candidate combines an existing inventory baseline with structural correction; it is not a named FAIB-approved estimator.",
+      "volumeDefinition": "Corrected prediction of the matched field-volume target, preserving its utilization and net/gross basis.",
+      "applicableWithoutLidar": false,
+      "applicableWithoutVri": false,
+      "validationNeeded": [
+        "Use the same held-out plots to compare raw VRI, VRI ratio, lidar-only and residual models.",
+        "Fit feature selection and correction inside training folds; exclude shared plot clusters across folds.",
+        "Audit date mismatch, disturbances, inventory calibration dependence and extrapolation."
+      ],
+      "implementationPriority": "P1",
+      "sourceUrls": [
+        "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/stewardship/forest-analysis-inventory/lidar_efi_product_delivery_specifications_june2025.pdf",
+        "https://research.fs.usda.gov/download/treesearch/42619.pdf"
+      ]
+    },
+    {
+      "id": "extension_regularized_nonlinear_als",
+      "title": "Regularized or nonlinear area-based lidar volume models",
+      "requiredInputs": [
+        "Precisely located field volumes and compatible plot footprints",
+        "Point-return height, cover and distribution metrics with acquisition/processing metadata",
+        "Adequate local species/site coverage, signed date gaps and spatial/cluster folds"
+      ],
+      "formulaOrAlgorithm": "Compare parsimonious regularized regression, generalized additive models and nonlinear power/log-link models on identical data and folds. Select/tune predictors only within training folds; estimate any log-to-original-scale bias correction from training data. Treat correlated percentiles carefully and preserve predictor definitions when applying the model.",
+      "volumeDefinition": "Direct prediction of one declared field-volume target in m3/ha; gross, merchantable and net variants require separate labels/models.",
+      "applicableWithoutLidar": false,
+      "applicableWithoutVri": true,
+      "validationNeeded": [
+        "Use geographically grouped validation and an untouched strict-date test where feasible.",
+        "Check calibration slope, bias, RMSE, negative predictions and high-volume extrapolation.",
+        "Compare at the intended plot/cell/AOI support; published results from other forests are not BC accuracy evidence."
+      ],
+      "implementationPriority": "P1",
+      "sourceUrls": [
+        "https://www.mdpi.com/2072-4292/15/5/1284",
+        "https://publications.gc.ca/site/eng/9.843782/publication.html",
+        "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/stewardship/forest-analysis-inventory/lidar_efi_product_delivery_specifications_june2025.pdf"
+      ]
+    },
+    {
+      "id": "extension_gross_to_net_components",
+      "title": "Explicit gross-to-merchantable-to-net component model",
+      "requiredInputs": [
+        "Gross live stem volume with known bark, stump/top, tree-size and date basis",
+        "Species/size structure and empirical utilization fractions or tree-level taper inputs",
+        "Local observations of defect, waste and breakage with clearly defined non-overlapping deduction bases"
+      ],
+      "formulaOrAlgorithm": "First derive gross merchantable volume by excluding stump, top and undersized portions under the chosen rules. Then deduct separately defined defects/waste/breakage to derive net merchantable volume. Alternatively fit bounded component fractions from matched observations. Record each component and uncertainty; never apply an invented universal deduction or deduct losses already present in an input.",
+      "volumeDefinition": "Live net merchantable volume in m3/ha and m3 under a declared DBH/top/stump/log-length specification; dead volume remains a separate component.",
+      "applicableWithoutLidar": true,
+      "applicableWithoutVri": true,
+      "validationNeeded": [
+        "Reconcile component sums with tree/plot compilations using identical definitions.",
+        "Validate utilization and deduction components independently where measurements permit.",
+        "Evaluate local species, size and damage strata; propagate component uncertainties and correlations."
+      ],
+      "implementationPriority": "P2",
+      "sourceUrls": [
+        "https://github.com/bcgov/FAIBBase",
+        "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/stewardship/forest-analysis-inventory/data-management/standards/vegcomp_poly_rank1_data_dictionaryv5_2019.pdf",
+        "https://www.mdpi.com/2072-4292/14/9/2204"
+      ]
+    },
+    {
+      "id": "extension_model_assisted_aoi",
+      "title": "Probability-sample model-assisted AOI volume estimation",
+      "requiredInputs": [
+        "Current probability-sample field volumes with frame, inclusion weights, strata and cluster design",
+        "Wall-to-wall auxiliary prediction or a documented multistage remote-sensing sampling design",
+        "Consistent volume definition, dates, sample support and AOI/domain areas"
+      ],
+      "formulaOrAlgorithm": "Estimate AOI total as sum(cell_area_ha * map_prediction_m3_per_ha) plus a sampling-weighted correction for observed-minus-predicted field residuals. Derive weights and variance from the actual design; use the appropriate multistage estimator for lidar strips. A pixel CV error or bootstrap of convenience plots is not a substitute for survey-design uncertainty.",
+      "volumeDefinition": "Survey-estimated AOI/domain total m3 and mean m3/ha, with design-appropriate uncertainty, for the field target definition.",
+      "applicableWithoutLidar": true,
+      "applicableWithoutVri": true,
+      "validationNeeded": [
+        "Verify probability selection, inclusion weights, nonresponse and domain coverage.",
+        "Check estimator and variance calculations against a known survey-design example or simulation.",
+        "Distinguish map prediction, residual correction and resulting total; subjectively located PSPs alone cannot establish design-based inference."
+      ],
+      "implementationPriority": "P2",
+      "sourceUrls": [
+        "https://research.fs.usda.gov/download/treesearch/42619.pdf",
+        "https://www.fs.usda.gov/pnw/pubs/journals/pnw_2024_andersen001.pdf",
+        "https://open.canada.ca/data/dataset/6d6d115f-4cc2-4141-909e-3344b3a72bcf"
+      ]
+    },
+    {
+      "id": "extension_satellite_volume_upscaling",
+      "title": "Satellite upscaling from field plots or calibrated lidar samples",
+      "requiredInputs": [
+        "Seasonally consistent optical/radar imagery, terrain and disturbance history",
+        "Representative field volume targets, or independently calibrated lidar sample volumes with known uncertainty",
+        "Common spatial support, matched dates, source provenance and geographically independent validation plots"
+      ],
+      "formulaOrAlgorithm": "Fit local/regional regression or nearest-neighbour imputation between satellite/site predictors and field targets or calibrated lidar-sample targets, then map uncovered areas. With no lidar, train directly on field targets. Track proxy-label uncertainty and avoid treating lidar-predicted or inventory-imputed labels as independent field truth.",
+      "volumeDefinition": "Mapped prediction of the training target; national gross-stem products and locally defined net merchantable targets are separate outputs.",
+      "applicableWithoutLidar": true,
+      "applicableWithoutVri": true,
+      "validationNeeded": [
+        "Validate against field plots excluded from every upstream calibration stage.",
+        "Use spatial/region holdouts and assess high-volume saturation, disturbance and temporal transfer.",
+        "Propagate uncertainty from the field-to-lidar and lidar-to-satellite stages; aggregate only after footprint/no-data checks."
+      ],
+      "implementationPriority": "P2",
+      "sourceUrls": [
+        "https://doi.org/10.1016/j.rse.2018.07.024",
+        "https://opendata.nfis.org/mapserver/nfis-change_eng.html",
+        "https://essd.copernicus.org/articles/18/2075/2026/essd-18-2075-2026.html"
+      ]
+    },
+    {
+      "id": "extension_historical_structural_bridge",
+      "title": "Reuse historical plots through a structural bridge",
+      "requiredInputs": [
+        "Near-synchronous lidar and field plots for structural calibration",
+        "Historical tree plots with calculable dominant height, relative density and volume",
+        "Locally appropriate self-thinning/density relationships, ecological strata and disturbance/date records"
+      ],
+      "formulaOrAlgorithm": "Calibrate lidar-to-dominant-height and relative-density relationships with near-synchronous plots. Use historical ground plots to model volume as a function of those structural variables and ecological context; apply the composed model to current lidar structure. Recalibrate for BC rather than copying Quebec coefficients or pairing historical volume directly with current lidar.",
+      "volumeDefinition": "Predicted volume at the structural observation date, under locally harmonized tree and utilization definitions.",
+      "applicableWithoutLidar": false,
+      "applicableWithoutVri": true,
+      "validationNeeded": [
+        "Validate each stage and the final volume prediction on independent local plots.",
+        "Assess age/site/species transfer, disturbance exclusions and self-thinning assumptions.",
+        "Evaluate at the intended support; published large-cutblock accuracy does not establish pixel accuracy."
+      ],
+      "implementationPriority": "P3",
+      "sourceUrls": [
+        "https://www.mdpi.com/1999-4907/13/7/985"
+      ]
+    },
+    {
+      "id": "extension_dap_existing_terrain",
+      "title": "Photogrammetric canopy structure over an existing terrain model",
+      "requiredInputs": [
+        "Overlapping stereo aerial/UAV images with camera calibration and accurate positioning",
+        "An independently adequate bare-earth terrain surface, from prior lidar, survey or another verified source",
+        "Near-date local field volume plots and consistent canopy metric definitions"
+      ],
+      "formulaOrAlgorithm": "Reconstruct a photogrammetric surface/point cloud, co-register it with the terrain model and subtract terrain elevation to obtain canopy heights. Derive optical-surface structure/spectral metrics and fit a local field-calibrated volume model. Current lidar is unnecessary; existing terrain quality remains essential because optical imagery generally does not resolve ground under closed canopy.",
+      "volumeDefinition": "Field-calibrated standing-volume prediction, m3/ha; photo-derived canopy geometry alone is not wood volume.",
+      "applicableWithoutLidar": true,
+      "applicableWithoutVri": true,
+      "validationNeeded": [
+        "Check ground model error, vertical datum, image registration and canopy occlusion.",
+        "Validate volume on spatially held-out field plots; do not reuse lidar point-return coefficients for optical-surface metrics.",
+        "Test terrain/forest types and acquisition seasons separately; record whether the terrain itself originated from lidar."
+      ],
+      "implementationPriority": "P2",
+      "sourceUrls": [
+        "https://research.fs.usda.gov/treesearch/58905",
+        "https://doi.org/10.3390/f10050397",
+        "https://www.mdpi.com/2072-4292/11/1/84"
+      ]
+    },
+    {
+      "id": "extension_3pg_volume_scenarios",
+      "title": "3-PG climate and management volume scenarios",
+      "requiredInputs": [
+        "Species-specific 3-PG parameters appropriate to local stands",
+        "Initial age, stocking and biomass/state, monthly climate, soil water/fertility and management history",
+        "Local stem mass-to-volume/allometric relationships and an explicit merchantability model where needed"
+      ],
+      "formulaOrAlgorithm": "Run 3-PG or r3PG to simulate productivity, allocation, mortality and stand development under specified climate/management scenarios. Convert simulated stem state to standing volume with the documented species-specific relationship; apply a separately validated utilization conversion for merchantable/net output. Treat outputs as model scenarios, not new measurements.",
+      "volumeDefinition": "Simulated gross standing stem volume at a stated date; merchantable/net variants require explicitly calibrated conversion and deduction rules.",
+      "applicableWithoutLidar": true,
+      "applicableWithoutVri": true,
+      "validationNeeded": [
+        "Benchmark stand trajectories and volume against independent local repeated measurements.",
+        "Test sensitivity to initial state, climate, soil, species parameters and mortality.",
+        "Separate calibration from evaluation and retain scenario uncertainty; coastal Douglas-fir evidence does not validate all BC species/regions."
+      ],
+      "implementationPriority": "P3",
+      "sourceUrls": [
+        "https://academic.oup.com/forestscience/article-abstract/61/3/586/4583922",
+        "https://github.com/trotsiuk/r3PG"
+      ]
+    },
+    {
+      "id": "extension_hybrid_aba_itd",
+      "title": "Hybrid area-based lidar and individual-crown metrics",
+      "requiredInputs": [
+        "Normalized lidar returns, compatible crown segmentation and optional co-registered imagery",
+        "Near-date field volumes with matching support and exact utilization definitions",
+        "Area-based metrics plus crown height/area/density summaries, with documented sensor preprocessing"
+      ],
+      "formulaOrAlgorithm": "Aggregate individual-crown metrics to the same field/grid support as area-based return metrics, then jointly model one volume target. Compare ABA-only and hybrid predictors on identical folds. Crown detections provide structural features; they do not supply measured DBH or a census of suppressed stems.",
+      "volumeDefinition": "Locally calibrated merchantable or nonmerchantable standing-volume target in m3/ha; keep published custom deduction/log-length definitions separate from FAIB net125.",
+      "applicableWithoutLidar": false,
+      "applicableWithoutVri": true,
+      "validationNeeded": [
+        "Use geographic/stand holdouts and assess whether crown features improve over ABA alone.",
+        "Audit missing/split/merged crowns, point-density differences, radiometry and utilization changes.",
+        "The extracted 38-plot coastal benchmark can test methods separately; selected rounded predictors and mixed thresholds prevent exact independent reproduction or pooling with the existing cohort."
+      ],
+      "implementationPriority": "P2",
+      "sourceUrls": [
+        "https://www.mdpi.com/2072-4292/14/9/2204",
+        "https://www.mdpi.com/article/10.3390/rs14092204/s1"
+      ]
+    }
+  ]
+}

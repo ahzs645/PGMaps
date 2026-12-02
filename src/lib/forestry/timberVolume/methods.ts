@@ -4,7 +4,7 @@
  * a file the person brings, a model run outside the page, or a calibration that does not exist yet.
  * `bestAvailable` picks the figure to lead with, and says why. DOM and network free.
  */
-import { estimateCoverage, type VolumeEstimate } from './types'
+import { estimateCoverage, QUANTITY_LABELS, type VolumeEstimate, type VolumeQuantity } from './types'
 
 export type MethodStatus =
   | 'ready'
@@ -73,12 +73,21 @@ export const VOLUME_METHODS: readonly VolumeMethod[] = [
     page: 'https://catalogue.ceda.ac.uk/uuid/6429d1aafe1e43b9b414e4a5a7f8b903',
   },
   {
-    id: 'bc_faibbase_measured_tree_taper',
-    name: 'Measured trees with BC taper (FAIBBase)',
+    id: 'field_plot_sample',
+    name: 'Field plots: measured trees with BC taper (FAIBBase), or plot volumes',
     role: 'volume',
-    access: 'outside',
-    needs: 'A tree list or plot cruise: species, DBH, height and expansion factors.',
+    access: 'file',
+    needs:
+      'A CSV of trees (plot, species, DBH, height) or of plot m³/ha; a random sample of the area for a total with its error.',
     page: 'https://github.com/bcgov/FAIBBase',
+  },
+  {
+    id: 'field_map_corrected',
+    name: 'A map corrected by field plots (model-assisted total)',
+    role: 'volume',
+    access: 'file',
+    needs: 'Field plots with coordinates, and a map (VRI or a raster) of the same quantity over the area.',
+    page: 'https://research.fs.usda.gov/treesearch/60328',
   },
   {
     id: 'bc_vdyp_natural_stands',
@@ -178,12 +187,17 @@ export const VOLUME_METHODS: readonly VolumeMethod[] = [
   },
 ]
 
-/** Lead with local measured-or-calibrated volume, then the inventory, then national, then scenarios. */
+/**
+ * Among estimates of the requested quantity: lead with a local layer whose definition is named, then
+ * the inventory, then a national map. A scenario never leads (`docs/forestry-timber-volume.md`,
+ * **Best available**).
+ */
 const EVIDENCE_RANK: Record<VolumeEstimate['evidence'], number> = {
-  imported: 0,
-  inventory: 1,
-  national: 2,
-  scenario: 3,
+  field: 0,
+  imported: 1,
+  inventory: 2,
+  national: 3,
+  scenario: 4,
 }
 /** An estimate leads only if it covers this share of the area; else a fuller one leads, with a note. */
 export const BEST_MIN_COVERAGE = 0.5
@@ -193,19 +207,38 @@ export interface BestChoice {
   reason: string
 }
 
-export function bestAvailable(estimates: readonly VolumeEstimate[]): BestChoice | null {
-  const usable = estimates.filter((e) => e.totalM3 !== null)
+/** Why each estimate with a value cannot be the best figure for `target`; empty for those that can. */
+export function setAsideReason(e: VolumeEstimate, target: VolumeQuantity): string | null {
+  if (e.totalM3 === null) return null
+  if (e.evidence === 'scenario') return `${e.label} is a scenario, a sensitivity range, never the best figure`
+  if (e.quantity === 'unknown') return `${e.label} has no volume definition yet: name its quantity in step 2 to rank it`
+  if (e.quantity !== target)
+    return `${e.label} measures ${QUANTITY_LABELS[e.quantity].toLowerCase()}, not ${QUANTITY_LABELS[target].toLowerCase()}`
+  return null
+}
+
+export function bestAvailable(
+  estimates: readonly VolumeEstimate[],
+  { target = 'net-inventory' }: { target?: VolumeQuantity } = {},
+): BestChoice | null {
+  const usable = estimates.filter((e) => e.totalM3 !== null && setAsideReason(e, target) === null)
   if (!usable.length) return null
   const covered = usable.filter((e) => estimateCoverage(e) >= BEST_MIN_COVERAGE)
   const pool = covered.length ? covered : usable
   const [best] = [...pool].sort(
-    (a, b) => EVIDENCE_RANK[a.evidence] - EVIDENCE_RANK[b.evidence] || estimateCoverage(b) - estimateCoverage(a),
+    (a, b) =>
+      EVIDENCE_RANK[a.evidence] - EVIDENCE_RANK[b.evidence] ||
+      // Two field estimates: the more precise one (a map corrected by the plots, usually).
+      (a.uncertainty && b.uncertainty ? a.uncertainty.seM3 - b.uncertainty.seM3 : 0) ||
+      estimateCoverage(b) - estimateCoverage(a),
   )
   const why = {
-    imported: 'a volume layer for this ground (local or calibrated) is preferred over province-wide sources',
+    field:
+      'field plots measured in this area are the most direct evidence, if they were laid out as a probability sample',
+    imported: 'your volume layer for this ground, with its definition named, is preferred over province-wide sources',
     inventory: 'the published BC inventory is the best source here without a local volume layer',
     national: 'no local layer or BC inventory value covers enough of the area; NTEMS is a strategic national map',
-    scenario: 'only the biomass scenario covers the area: treat it as a sensitivity range, not a volume',
+    scenario: '',
   }[best.evidence]
   const thin = !covered.length ? ` No source covers ${BEST_MIN_COVERAGE * 100}% of the area.` : ''
   return { estimate: best, reason: `${best.label}: ${why}.${thin}` }

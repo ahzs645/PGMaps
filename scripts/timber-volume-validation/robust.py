@@ -12,7 +12,9 @@ def run(rows, feat, label, groups=None):
     e = pred - y; b, *_ = np.linalg.lstsq(A, y, rcond=None)
     print(f"{label:58s} n={len(y):3d} bias {e.mean():+6.1f} RMSE {math.sqrt((e**2).mean()):6.1f} ({math.sqrt((e**2).mean())/y.mean()*100:3.0f}%) R² {1-(e**2).sum()/((y-y.mean())**2).sum():.2f}  coef {[round(x,2) for x in b]}")
 def vri(rows, label):
-    y = np.array([r['obs125'] for r in rows]); v = np.array([(r['vri125'] or 0) if r['treed'] else 0 for r in rows]); e = v - y
+    # A treed stand without a published value is missing, never zero (as in analyse.py).
+    rows = [r for r in rows if not (r['treed'] and r['vri125'] is None)]
+    y = np.array([r['obs125'] for r in rows]); v = np.array([r['vri125'] if r['treed'] else 0 for r in rows]); e = v - y
     print(f"{label:58s} n={len(y):3d} bias {e.mean():+6.1f} RMSE {math.sqrt((e**2).mean()):6.1f} ({math.sqrt((e**2).mean())/y.mean()*100:3.0f}%) R² {1-(e**2).sum()/((y-y.mean())**2).sum():.2f}")
 simple = lambda r: [r['p95'] * r['cover']]
 simple2 = lambda r: [1, r['p95'] * r['cover']]

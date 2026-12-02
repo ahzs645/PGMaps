@@ -1,0 +1,187 @@
+{
+  "schema_version": "1.0",
+  "test_date_utc": "2026-12-02",
+  "purpose": "Read-only verification of access and practical ingestion options for Canada's NTEMS 2022 gross stem volume. This is not an AOI timber estimate.",
+  "product": {
+    "name": "NTEMS forest structure: gross stem volume 2022",
+    "layer_name": "CA_gross_stem_volume_2022",
+    "provider_catalogue_url": "https://opendata.nfis.org/mapserver/nfis-change_eng.html",
+    "government_catalogue_url": "https://open.canada.ca/data/en/dataset/659c4e3b-bd54-4685-ae54-3741b10c0c1e",
+    "archive_url": "https://opendata.nfis.org/downloads/forest_change/CA_gross_stem_volume_2022.zip",
+    "map_service_url": "https://opendata.nfis.org/mapserver/cgi-bin/wms_change.cgi"
+  },
+  "archive_access": {
+    "head": {
+      "status": 200,
+      "content_length_bytes": 9632755234,
+      "content_type": "application/zip",
+      "accept_ranges": "bytes",
+      "last_modified": "Tue, 08 Apr 2025 23:50:03 GMT",
+      "etag": "\"23e282e22-6324d02ee7bda\""
+    },
+    "tail_range": {
+      "requested_bytes": 131072,
+      "status": 206,
+      "content_range_matches_request": true,
+      "start_byte_calculated_from_file_size": 9632624162,
+      "end_byte_calculated_from_file_size": 9632755233
+    },
+    "zip64_central_directory": {
+      "retrieved_and_parsed": true,
+      "offset_bytes": 9632754136,
+      "size_bytes": 1000
+    },
+    "main_raster_entry": {
+      "name": "CA_gross_stem_volume_2022.tif",
+      "zip_compression_method_number": 8,
+      "zip_compression_method": "DEFLATE",
+      "compressed_size_bytes": 7220204116,
+      "uncompressed_size_bytes": 7929963091,
+      "local_header_offset_bytes": 4518,
+      "entire_raster_downloaded": false,
+      "numeric_raster_window_read": false,
+      "geotiff_internal_layout_inspected": false
+    },
+    "other_entries_observed": [
+      "CA_gross_stem_volume_2022.lyr",
+      "CA_gross_stem_volume_2022.tfw",
+      "CA_gross_stem_volume_2022.tif.aux.xml",
+      "CA_gross_stem_volume_2022.tif.ovr",
+      "CA_gross_stem_volume_2022.tif.xml",
+      "CA_gross_stem_volume_2022_LISEZMOI.txt",
+      "CA_gross_stem_volume_2022_README.txt"
+    ],
+    "small_members_retrieved": [
+      "README text",
+      "TFW world file",
+      "TIFF AUX XML"
+    ],
+    "small_member_retrieval_method": "Read archive member headers/data using HTTP byte ranges and decompress individual small DEFLATE members; no national raster download."
+  },
+  "readme_metadata_verified": {
+    "reference_year": 2022,
+    "native_pixel_size_metres": 30,
+    "output_quantity": "gross stem volume density",
+    "units": "m3/ha",
+    "volume_definition_summary": "Individual-tree gross volumes estimated by species-specific allometric equations, summed and divided by plot area.",
+    "product_generation_summary": "National Landsat composites plus a lidar-plot framework combining co-located airborne lidar and field observations; nearest-neighbour imputation.",
+    "geography_summary": "Canada's approximately 650 million hectare forested ecosystems.",
+    "intended_use": "Strategic-level forest monitoring and assessment; provider says products are not designed for operational forest management.",
+    "zero_value_meaning": "No tree cover according to the 2022 land-cover map.",
+    "license": "Open Government Licence - Canada",
+    "landsat_composite_window": "August 1 plus or minus 30 days",
+    "projection_description": {
+      "datum": "NAD83",
+      "projection": "Lambert Conformal Conic",
+      "central_meridian_degrees": -95,
+      "latitude_of_origin_degrees": 49,
+      "standard_parallels_degrees": [49, 77],
+      "false_easting_metres": 0,
+      "false_northing_metres": 0,
+      "native_epsg_from_actual_tiff": null
+    },
+    "actual_tiff_nodata_value": null,
+    "actual_tiff_scale_factor": null,
+    "actual_tiff_offset": null,
+    "unverified_fields_explanation": "NoData, scale, offset and CRS authority tags require inspection of the actual numeric GeoTIFF. Zero must not be treated as missing merely because these tags remain unverified."
+  },
+  "world_file_observed": [
+    30,
+    0,
+    0,
+    -30,
+    -2660895.5240000002,
+    2998833.1105
+  ],
+  "auxiliary_statistics_observed": {
+    "minimum": 0,
+    "maximum": 2352.6000976562,
+    "mean": 24.291668264566,
+    "standard_deviation": 87.985882420614,
+    "scope_warning": "These are provider auxiliary raster statistics including national zero/mask behavior; they are not measurements or estimates for the user's area."
+  },
+  "subset_service_tests": {
+    "wcs_2_0_1": {
+      "url": "https://opendata.nfis.org/mapserver/cgi-bin/wms_change.cgi?SERVICE=WCS&REQUEST=GetCapabilities&VERSION=2.0.1",
+      "http_status": 400,
+      "result": "Bad Request"
+    },
+    "wcs_1_0_0": {
+      "url": "https://opendata.nfis.org/mapserver/cgi-bin/wms_change.cgi?SERVICE=WCS&REQUEST=GetCapabilities&VERSION=1.0.0",
+      "xml_root": "ServiceExceptionReport",
+      "response_bytes": 492,
+      "exception_code": "InvalidParameterValue",
+      "exception_locator": "request",
+      "result": "MapServer error reporting WCS request not enabled at this endpoint."
+    },
+    "wms_capabilities": {
+      "url": "https://opendata.nfis.org/mapserver/cgi-bin/wms_change.cgi?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0",
+      "successful_xml_response": true,
+      "response_bytes": 620191,
+      "matching_layer_found": true,
+      "queryable_attribute": "1",
+      "advertised_supported_crs": [
+        "EPSG:42101",
+        "EPSG:4269",
+        "EPSG:4326",
+        "EPSG:42304",
+        "EPSG:3857",
+        "EPSG:3978",
+        "EPSG:3979"
+      ],
+      "crs_warning": "Advertised WMS output CRSs do not establish the numeric GeoTIFF's native CRS tag."
+    },
+    "get_feature_info": {
+      "purpose": "Illustrative Prince George-area access probe, not a user-specified AOI or forest volume result.",
+      "parameters": {
+        "SERVICE": "WMS",
+        "VERSION": "1.1.1",
+        "REQUEST": "GetFeatureInfo",
+        "LAYERS": "CA_gross_stem_volume_2022",
+        "QUERY_LAYERS": "CA_gross_stem_volume_2022",
+        "STYLES": "",
+        "SRS": "EPSG:4326",
+        "BBOX": "-123.01,54.05,-122.99,54.07",
+        "WIDTH": 101,
+        "HEIGHT": 101,
+        "X": 50,
+        "Y": 50,
+        "FORMAT": "image/png",
+        "FEATURE_COUNT": 1
+      },
+      "text_plain": {
+        "http_status": 200,
+        "response_body": "GetFeatureInfo results:\n\nLayer 'CA_gross_stem_volume_2022'\n  Feature 0: \n",
+        "numeric_volume_attribute_returned": false
+      },
+      "gml": {
+        "http_status": 200,
+        "content_type": "application/vnd.ogc.gml",
+        "reported_feature_coordinate": [-122.999009, 54.060307],
+        "result": "Feature with boundedBy/point coordinates only; no numeric volume attribute.",
+        "numeric_volume_attribute_returned": false
+      }
+    }
+  },
+  "conclusions": {
+    "downloadable_national_archive_confirmed": true,
+    "numeric_aoi_window_or_volume_extracted": false,
+    "efficient_remote_numeric_subset_service_confirmed": false,
+    "full_archive_download_performed": false,
+    "application_changes_performed": false,
+    "archive_limitation": "A DEFLATE-compressed TIFF member is not efficiently random-window-readable merely because the containing ZIP server supports HTTP byte ranges.",
+    "recommended_ingestion": [
+      "Download the national ZIP once in a backend data-preparation job.",
+      "Unzip and inspect the numeric TIFF's band type, scale/offset, NoData, CRS and target definition.",
+      "Crop or tile the BC coverage and generate validated Cloud Optimized GeoTIFFs for AOI window reads.",
+      "Compute area-weighted gross volume using valid intersected cell area in hectares; keep 2022 reference year and coverage fraction explicit.",
+      "Compare to local field volumes only after matching gross/net, bark and utilization definitions; do not call it merchantable volume by default."
+    ],
+    "remaining_checks": [
+      "Actual GeoTIFF numeric tags and valid-data mask.",
+      "Exact local AOI overlap and values.",
+      "Current disturbance relative to 2022.",
+      "Local accuracy and compatibility with the field/VRI volume target."
+    ]
+  }
+}

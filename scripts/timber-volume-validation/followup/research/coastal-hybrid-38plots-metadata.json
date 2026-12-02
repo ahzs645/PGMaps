@@ -1,0 +1,64 @@
+{
+  "status": "extracted published numeric benchmark; not new field observations",
+  "article_url": "https://www.mdpi.com/2072-4292/14/9/2204",
+  "article_doi": "10.3390/rs14092204",
+  "supplement_url": "https://www.mdpi.com/article/10.3390/rs14092204/s1",
+  "zip_sha256": "ed3455452b8c60daa10e48b4c3eba5c01bef981dbf2f3b9f7743020260e6d52c",
+  "pdf_sha256": "39e7e84529867198dea786b6647f6dec99b21881a67e894326d23359901ff31b",
+  "extraction": "pdftotext -layout; parse Tables S2-S7 row labels and decimal values; transpose; join site+source_plot_id; assert repeated predictor entries agree",
+  "source_precision": "Tables publish one decimal. z_lcv rounded to .1 loses substantial precision.",
+  "counts": {
+    "OR": 14,
+    "SWS": 12,
+    "SWN": 12
+  },
+  "plot_area_counts": {
+    "0.03": 20,
+    "0.04": 18
+  },
+  "target_units": "m3/ha",
+  "target_definition": {
+    "stump_height_m": 0.3,
+    "top_diameter_cm": 10,
+    "minimum_log_length_m": 10,
+    "dbh_threshold": "12.5cm except SWS09/SWN15 17.5cm; see minimum_dbh_cm",
+    "merchantable": "Kozak regional taper-based live merchantable portion after custom 6% conifer/9% deciduous deduction; dead standing transferred to nonmerchantable",
+    "nonmerchantable": "Undersized stems and short logs excluding stumps/tops, plus dead standing and merchantable netdown; not just all non-live volume",
+    "compatibility": "Not identical to FAIB net125, VRI live125, gross whole-stem or recovered scale volume. Do not pool their labels."
+  },
+  "predictor_units": {
+    "itc_z95_m": "mean of crown-segment 95th point-height percentiles in plot, metres; not plotwide zq95",
+    "z_l1_m": "first L moment of point heights, metres",
+    "zqNN_m": "point-height percentile, metres",
+    "z_quad_mean_m": "quadratic mean of point heights, metres; NOT diameter QMD",
+    "pct_first_above_mode": "percentage first returns above point-height mode",
+    "itc_blue_dn": "mean bright crown pixels blue-channel image digital numbers; site-specific radiometry",
+    "z_aad_m": "average absolute deviation of height, metres",
+    "z_lcv": "L-moment coefficient of variation, dimensionless rounded to .1",
+    "zpcum2_pct": "cumulative percentage returns in second height decile",
+    "zpcum3_pct": "cumulative percentage returns in third height decile",
+    "pct_first_above_2m": "percentage first returns above2m"
+  },
+  "covariate_preprocessing": "Pointcloud randomly thinned to maximum3points/m2 in25m2 windows before normalized metric extraction. Do not relabel as FAIB CSM/CHM metrics without equivalence work.",
+  "evaluation_recommendation": [
+    "Use only as external methodology benchmark; do not append to existing BC147 test.",
+    "Geographic holdout: site_family (OR14 versus Sooke24); optional3-way leave-subsite-out OR14/SWS12/SWN12.",
+    "Random plot CV is an optimistic within-study baseline, not geographic transfer validation.",
+    "Keep plots within a known Sooke block together. OR numeric prefix may be a plot cluster; no verified harvest-block mapping is supplied.",
+    "Plot support differs .03/.04ha. Targets are already perha; do not multiply by plot area to train density models.",
+    "Mixed DBH thresholds and old-growth/high-volume points need separate reporting; no species tree-lists here to harmonize targets.",
+    "Supplement contains selected published predictor sets, not all40 candidates. Cannot independently repeat feature selection or exactly reproduce original RF.",
+    "Do not use opposite volume target as a predictor unless explicitly studying an oracle scenario."
+  ],
+  "checks": {
+    "n_records": 38,
+    "all_ids_unique": true,
+    "repeated_shared_metrics_identical": true,
+    "missing_values": 0,
+    "merchantable_min_m3_ha": 95.4,
+    "merchantable_max_m3_ha": 2599.6,
+    "nonmerchantable_min_m3_ha": 25.2,
+    "nonmerchantable_max_m3_ha": 331.2
+  },
+  "limitations": "No coordinates or complete rawtree/pointcloud records in supplied tables. Numeric extraction checked structurally; sensor/value validation not performed."
+}

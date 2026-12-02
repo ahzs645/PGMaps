@@ -1,0 +1,46 @@
+{
+  "original_selected": 150,
+  "lidar_eligible": 147,
+  "exclusions": {
+    "harvest_since_measurement_under_original_rule": 2,
+    "missing_or_invalid_required_lidar_metrics": 1
+  },
+  "study_mask_paired": 142,
+  "raw_volume_paired": 134,
+  "raw_missing_treed": 5,
+  "raw_missing_explicit_nontreed": 8,
+  "recent_paired": 51,
+  "recent_tsa_counts": {
+    "100 Mile House TSA": 7,
+    "North Island TSA": 3,
+    "Arrowsmith TSA": 2,
+    "Williams Lake TSA": 8,
+    "Quesnel TSA": 1,
+    "Prince George TSA": 2,
+    "MacKenzie TSA": 6,
+    "Dawson Creek TSA": 10,
+    "Fort St. John TSA": 12
+  },
+  "paired_tsa_counts": {
+    "100 Mile House TSA": 46,
+    "Quesnel TSA": 23,
+    "Kamloops TSA": 4,
+    "Williams Lake TSA": 13,
+    "North Island TSA": 4,
+    "Arrowsmith TSA": 8,
+    "Sunshine Coast TSA": 1,
+    "Prince George TSA": 2,
+    "MacKenzie TSA": 9,
+    "Dawson Creek TSA": 11,
+    "Fort St. John TSA": 13
+  },
+  "recent_establishment_counts": {
+    "SUP": 1,
+    "PSP_G": 38,
+    "PSP_R": 12
+  },
+  "recent_all_single_fixed": true,
+  "nontreed_positive_raw": 12,
+  "minimum_recent_area_ha": 0.0399731222694519,
+  "maximum_recent_area_ha": 0.0999860870850348
+}

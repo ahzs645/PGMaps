@@ -32,17 +32,21 @@ Everything under `src/lib/forestry/timberVolume/` is free of DOM and network acc
 
 Every source produces a `VolumeEstimate`, never a bare number:
 
-- **quantity**: net inventory volume, gross stem volume, gross merchantable volume, a biomass
-  scenario or unknown. Different quantities sit side by side and are never added or averaged.
+- **quantity**: net merchantable volume (VRI's, and compiled plot NTWB), gross stem volume, gross
+  merchantable volume, a biomass scenario or unknown. Different quantities sit side by side and are
+  never added or averaged.
 - **definition**: the utilization, live or dead, and what is deducted, in words.
-- **evidence**: `imported` (your layer), `inventory` (VRI), `national` (NTEMS and other national
-  maps) or `scenario` (biomass turned into volume on stated factors).
+- **evidence**: `field` (plots measured in the area), `imported` (your layer), `inventory` (VRI),
+  `national` (NTEMS and other national maps) or `scenario` (biomass turned into volume on stated
+  factors).
 - **totalM3** over **supportedHa** only, with **missingHa** (no value: unmapped, a treed stand with
   no volume at the utilization, no-data cells, ground the raster does not reach) and **excluded**
   ground (known and left out on purpose: non-treed stands, stands under the minimum age), each with
   its hectares and any volume it recorded.
 - **partial** notes (dead volume not reported, an assumed death year, a read that stopped at its
   limit) and **dates**.
+- **uncertainty**, only for an estimate from field plots: the standard error and a 95% interval
+  (Student's t), with the sampling design it assumes.
 
 Missing ground is never zero. A total is Σ(piece area × piece density) in BC Albers hectares, as
 the AVAST rule says; never a mean density × gross area.
@@ -62,16 +66,23 @@ the AVAST rule says; never a mean density × gross area.
 - **ESA CCI biomass as stem volume** (scenario, live): biomass × stem fraction ÷ basic wood density,
   both editable (defaults 0.7 and 0.4 Mg/m³). Labelled a scenario everywhere it prints.
 
+- **Field plots or measured trees** (CSV): section **Field plots** below.
+
 A raster counts a cell when its centre is inside the area. Where the counted cells add up to more
 ground than the polygon has (a ragged edge), each stands for its share, so the density is kept and
-the support never passes the area.
+the support never passes the area. Where two brought windows overlap, a cell centre counts once.
 
 ## Best available
 
-`bestAvailable` takes the estimates with a value covering at least half the area (coverage = all
-but the missing ground) and leads with the strongest evidence: your layer, then VRI, then national,
-then the scenario; coverage breaks a tie. It always says why. It is the best available figure, not
-a validated one.
+The best figure measures one stated quantity: Settings → **The best figure measures** (net
+merchantable by default; gross merchantable or gross stem). `bestAvailable(estimates, { target })`
+considers only estimates of that quantity with a value covering at least half the area (coverage =
+all but the missing ground), and leads with the strongest evidence: field plots, then your layer,
+then VRI, then a national map; coverage breaks a tie. A scenario is never chosen; a brought file is
+ranked only once its volume definition is named in step 2; an estimate of another quantity is
+listed and set aside. `setAsideReason` says why for each, and the page lists them under the best
+figure. With none of the requested quantity, nothing is called best. It is the best available
+figure, not a validated one.
 
 ## Comparing sources
 
@@ -85,8 +96,49 @@ field plots.
 Every pathway in the package is listed with a state for the area: Ready, Partial, Reads for an
 area, No values here, Needs a file, Needs a calibrated model (CHMv2, SCANFI, AlphaEarth and other
 height or embedding models: they predict height or biomass, not merchantable volume, and need local
-plots or LiDAR to become volume), Runs outside this page (VDYP, TIPSY, FAIBBase, plot or LiDAR
-calibration) or Not available here.
+plots or LiDAR to become volume), Runs outside this page (VDYP, TIPSY, plot or LiDAR calibration)
+or Not available here.
+
+## Field plots
+
+A CSV brought with the area's files is read as field data when it has trees or plot volumes
+(`fieldFile.ts`; column names are matched loosely, and FAIB's `faib_tree_detail.csv` reads as is):
+
+- **Trees**: plot (or `CLSTR_ID` and `PLOT`), species, DBH (cm), height (m); optionally live/dead
+  (`LV_D`), BEC zone, a per-tree expansion in trees/ha (`PHF_TREE`) and longitude/latitude. Each tree's
+  volume comes from BC's Kozak (2002) BEC taper equations, ported from FAIBBase
+  (`taper/treeVolume.ts`, `taper/NOTICE.md`): 10 cm slices from a 30 cm stump, merchantable to a 10 cm
+  inside-bark top, no merchantable volume under one 3 m log. It matches FAIBBase's own
+  `treeVolCalculator` to 10⁻⁹ m³ on 192 reference trees and FAIB's compiled `VOL_WSV`/`VOL_MER` on
+  4,987 measured trees from the provincial plot data. Expansion is the file's `PHF_TREE` where
+  given (so nested subplots and plot weights count as designed), else the plot design: fixed area
+  (1 / area) or prism (BAF / basal area). A plot's figure is **gross merchantable** m³/ha of live
+  trees at or above the chosen DBH: no decay, waste or breakage is deducted.
+- **Missing heights** are, by default, estimated from a Curtis curve, ln(H − 1.3) = a + b / DBH,
+  fitted to the file's own measured trees of the same species group (5 or more), or all its measured
+  trees; each estimated height is counted on the page and marked in the export. Turned off, a tree
+  without a height has no volume and its plot reads low, said on the page. Broken tops are not
+  modelled. On ten FAIB VRI clusters near Prince George (36 subplots, 98 of 202 heights measured),
+  the compiled subplot volumes are within −1.4% (median) of FAIB's own compilation, −3.8% in total;
+  the gap is FAIB's own height models and broken tops.
+- **Plot volumes**: a plot column and an m³/ha column, as their compiler defines them: name the
+  quantity in step 2 (unknown until then, so never ranked best).
+
+Plots outside the area are left out; plots without coordinates count as inside. Two estimates follow
+(`fieldSample.ts`):
+
+- **Plot mean**: area × mean plot m³/ha, with standard error area × s / √n and a t-based 95%
+  interval.
+- **A map corrected by the plots** (model-assisted difference estimator): area × (the map's mean
+  over the area + the mean plot − map difference at the plots), with its standard error, for VRI
+  (`vriValueAt`: the piece's density, 0 on ground the rules leave out) and each brought raster. Only
+  when the map measures the plots' quantity and leaves under 1% of the area without a value; else
+  the page says why.
+
+Both assume the plots are a simple random or systematic sample of the area. Plots placed by choice
+(the provincial plots are not a sample of any block) or a stratified cruise need their own design
+weights, and the page says so. The export adds `field-trees.csv` (each tree's volumes, expansion,
+estimated height flag and any problem) and `field-plots.csv`.
 
 ## The heat map
 
@@ -98,8 +150,9 @@ values between stands, so it is not used.
 ## Export
 
 **Save & export** writes a ZIP: `estimates.csv` (every estimate with its quantity, definition,
-supported, missing and excluded ground), `vri-pieces.geojson` (the clipped pieces with their m³/ha)
-and a `README.txt`.
+supported, missing and excluded ground, and a field estimate's standard error and interval),
+`vri-pieces.geojson` (the clipped pieces with their m³/ha), a `README.txt`, and with field data
+`field-trees.csv` and `field-plots.csv`.
 
 ## Volume of any shape
 
@@ -126,11 +179,15 @@ sources read. A LiDAR volume surface on that grid imports as a volume raster as 
 ## Validation
 
 [forestry-timber-volume-validation.md](forestry-timber-volume-validation.md): the app's VRI
-implementations against each other, and VRI, the AVAST derivation, the CCI scenario and LiDAR models
-against 147 BC field plots inside published LiDAR tiles.
+implementations against each other; VRI, the AVAST derivation, the CCI scenario and LiDAR models
+against 147 BC field plots inside published LiDAR tiles; the follow-up benchmark of twelve model
+variants and what PGMaps checked of it; and the sources.
 
 ## Not built yet
 
-VDYP and TIPSY yield runs, LEFI discovery by area, and a reader for FAIB's LiDAR product index
-(today a LiDAR volume surface is made outside the page, as `scripts/timber-volume-validation/`
-does, and imported). They are listed in the Methods pane as running outside this page.
+VDYP and TIPSY yield runs; diameter distributions or donor tree lists from LiDAR or inventory;
+separating gross, merchantable and net losses; LEFI discovery by area; a reader for FAIB's LiDAR
+product index (today a LiDAR volume surface is made outside the page, as
+`scripts/timber-volume-validation/` does, and imported); numeric NTEMS clips (a 9.63 GB archive with
+no clip service); sampling designs other than simple random or systematic; broken tops. The
+follow-up package's `research/next-methods.json` lists them with sources.

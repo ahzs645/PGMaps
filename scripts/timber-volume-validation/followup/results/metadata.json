@@ -1,0 +1,19 @@
+{
+  "input_sha256": "331cdd1a290f81bb48945d775f024472084a3d6f6c1a29e1551a6e5d08f4cd03",
+  "input_name": "plots_all_reconstructed.json",
+  "numpy_version": "2.5.5",
+  "sklearn_version": "1.8.0",
+  "target": "Observed live net merchantable volume, m3/ha, 12.5cm DBH threshold",
+  "context": "Exploratory refit of public plot labels; dates and plot/metric support are not corrected.",
+  "models_are_preselected": true,
+  "caveats": [
+    "No block-level validation or probability-sample inference.",
+    "Random folds are a replication diagnostic, not spatial transfer validation.",
+    "The recent subset is restricted to the original -10..+2 year cohort.",
+    "PSP and nonPSP net volumes use different published loss-factor bases.",
+    "Single fixed-area plots have varying areas; this subset does not by itself match raster support.",
+    "A mean of nine cell percentiles is not the pooled percentile of a 60m window.",
+    "Model and support selection on these results requires a new final holdout.",
+    "No missing VRI values are converted to zero; explicit non-treed exclusions are zero."
+  ]
+}

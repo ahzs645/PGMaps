@@ -19,7 +19,7 @@ type Ring = GeoJSON.Position[]
 const rings = (s: Shape): Ring[][] => (s.type === 'Polygon' ? [s.coordinates] : s.coordinates)
 
 /** Even–odd point in polygon over a shape's parts and holes. */
-function contains(shape: Shape, x: number, y: number) {
+export function contains(shape: Shape, x: number, y: number) {
   let inside = false
   for (const polygon of rings(shape))
     for (const ring of polygon)
@@ -31,7 +31,7 @@ function contains(shape: Shape, x: number, y: number) {
   return inside
 }
 
-function box(shape: Shape): [number, number, number, number] {
+export function box(shape: Shape): [number, number, number, number] {
   let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity]
   for (const polygon of rings(shape))
     for (const [x, y] of polygon[0]) {

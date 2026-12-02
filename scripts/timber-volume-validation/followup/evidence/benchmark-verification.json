@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0",
+  "verification_date_utc": "2026-12-02",
+  "scope": "Independent numerical and cohort audit of frozen exploratory comparisons; not an independent field validation or approval of geographic deployment.",
+  "input_sha256": "331cdd1a290f81bb48945d775f024472084a3d6f6c1a29e1551a6e5d08f4cd03",
+  "file_sha256": {
+    "compare_models.py": "8f7f74300bd81a03348aa3c150d69c96afa395326e5fc2dda7811b6f3ae84c67",
+    "results/metrics.json": "11e2ad4a1a04c2df68ac061fc8746ad0db4d23087882d34222d20e01bddba723",
+    "results/predictions.json": "e8fea35f8954ed5c511ce9b2b93486ddf42ddaa73c25af653bce14c2009b0759",
+    "results/common_recent_holdout.json": "050806c770ac6cff5774e6a7e2582ff7f91daf5db2616db1cfd662bead5cc040"
+  },
+  "full_metric_recalculation": {
+    "metric_records": 246,
+    "prediction_rows": 23874,
+    "all_metrics_recomputed_directly_from_saved_predictions": true,
+    "maximum_absolute_metric_difference": 2.842170943040401e-14,
+    "relative_tolerance": 1e-10,
+    "absolute_tolerance": 1e-09,
+    "duplicate_site_predictions_within_comparison": 0,
+    "target_value_mismatches": 0,
+    "raw_vri_value_mismatches": 0,
+    "masked_vri_value_mismatches": 0,
+    "skipped_folds": 0,
+    "all_models_share_same_scored_sites_and_folds_within_comparison": true,
+    "all_available_sites_scored": true
+  },
+  "cohorts": {
+    "raw_input_n": 150,
+    "lidar_eligible_n": 147,
+    "excluded_harvest_rule_n": 2,
+    "excluded_missing_lidar_n": 1,
+    "common_raw_and_masked_vri_n": 134,
+    "raw_vri_missing_among_eligible_n": 13,
+    "raw_vri_missing_treed_n": 5,
+    "raw_vri_missing_explicit_nontreed_n": 8,
+    "recent_common_n": 51,
+    "recent_and_single_fixed_recent_are_identical_site_sets": true,
+    "cohort_alias_warning": "recent3_paired and single_fixed_recent3_paired duplicate the same 51 sites and TSA results. They are not independent confirmations.",
+    "cell20_and_window60_share_identical_eligible_and_paired_site_sets": true,
+    "prince_george_tsa_paired_n": 2
+  },
+  "representative_independent_refits": [
+    {
+      "model": "lidar_original_ols",
+      "fold": "100 Mile House TSA",
+      "support": "cell20",
+      "cohort": "paired_vri",
+      "training_n": 88,
+      "test_n": 46,
+      "max_absolute_prediction_difference": 5.684341886080801e-13,
+      "absolute_tolerance": 1e-07
+    },
+    {
+      "model": "lidar_log1p",
+      "fold": "100 Mile House TSA",
+      "support": "cell20",
+      "cohort": "paired_vri",
+      "training_n": 88,
+      "test_n": 46,
+      "max_absolute_prediction_difference": 1.0800249583553523e-12,
+      "absolute_tolerance": 1e-07
+    },
+    {
+      "model": "vri_lidar_joint_ridge",
+      "fold": "100 Mile House TSA",
+      "support": "cell20",
+      "cohort": "paired_vri",
+      "training_n": 88,
+      "test_n": 46,
+      "max_absolute_prediction_difference": 1.4210854715202004e-13,
+      "absolute_tolerance": 1e-07
+    }
+  ],
+  "common_recent_holdout": {
+    "records_verified": 24,
+    "unique_common_test_site_sets": 1,
+    "test_sites_per_record": 51,
+    "fold_type": "leave_tsa_out",
+    "fold_names_match_between_training_cohorts": true,
+    "fold_names_match_test_tsa": true,
+    "entire_held_out_tsa_excluded_by_training_definition": true,
+    "observed_values_identical": true,
+    "metric_formulas_independently_recomputed": true,
+    "maximum_absolute_metric_difference": 2.842170943040401e-14,
+    "no_separately_balanced_spatial_folds_pooled": true
+  },
+  "scientific_limits": [
+    "No independent harvest-block total-volume validation is implied by these plot-level checks.",
+    "Only two paired observations are in Prince George TSA.",
+    "The 51 recent observations also share single fixed-area support; date, support, geography and sampling program are confounded.",
+    "Raw versus masked VRI comparisons use a common complete-case cohort; non-treed records with missing raw volume are excluded rather than fabricated.",
+    "All comparisons remain exploratory; selecting a winner from the results requires a new independent final assessment.",
+    "Spatially blocked cross-validation does not by itself supply an AOI uncertainty model or probability-sample inference."
+  ],
+  "status": "passed_with_stated_scope_limits"
+}

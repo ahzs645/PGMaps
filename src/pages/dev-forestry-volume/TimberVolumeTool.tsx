@@ -38,7 +38,7 @@ import { sketchPolygon } from '@/lib/geo/mapSketch'
 import type { VriUtilizationRule } from '@/lib/forestry/vriVolume'
 import { saveFileAs } from '@/lib/saveFile'
 import { cn } from '@/lib/utils'
-import { estimatesCsv, piecesGeoJson, volumeReadme } from './exportFiles'
+import { estimatesCsv, fieldPlotsCsv, fieldTreesCsv, piecesGeoJson, volumeReadme } from './exportFiles'
 import { VOLUME_STEPS, type VolumeCommand, type VolumeEditor } from './interface/commands'
 import {
   DEFAULT_VOLUME_HEADER_TOOLS,
@@ -145,6 +145,12 @@ export default function TimberVolumeTool({
               'estimates.csv': strToU8(estimatesCsv(area.name, state.estimates)),
               'vri-pieces.geojson': strToU8(piecesGeoJson(state.vriPieces)),
               'README.txt': strToU8(volumeReadme(area.name, state.estimates, state.best)),
+              ...(state.fieldCompiled
+                ? {
+                    'field-trees.csv': strToU8(fieldTreesCsv(state.fieldCompiled.trees)),
+                    'field-plots.csv': strToU8(fieldPlotsCsv(state.fieldCompiled.plots)),
+                  }
+                : {}),
             }),
           ],
           { type: 'application/zip' },

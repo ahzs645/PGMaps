@@ -23,8 +23,13 @@ export interface RasterVolumeOptions {
   nodata?: readonly number[]
 }
 
-/** Each window's cells inside the area, with their ground area in hectares. */
+/**
+ * Each window's cells inside the area, with their ground area in hectares. Where windows overlap (two
+ * brought tiles sharing an edge strip), a cell centre already counted is skipped, so no ground counts
+ * twice.
+ */
 export function* cellsInside(windows: readonly RasterWindow[], shape: Shape) {
+  const seen = new Set<string>()
   const lat = (() => {
     const ring = shape.type === 'Polygon' ? shape.coordinates[0] : shape.coordinates[0][0]
     return ring.reduce((sum, [, y]) => sum + y, 0) / ring.length
@@ -36,7 +41,19 @@ export function* cellsInside(windows: readonly RasterWindow[], shape: Shape) {
       { width: window.width, height: window.height, cellOf: windowCellOf(window), cellSizeM: size },
       shape,
     )
-    for (let i = 0; i < mask.length; i++) if (mask[i]) yield { window, index: i, cellHa, value: window.data[i] }
+    for (let i = 0; i < mask.length; i++) {
+      if (!mask[i]) continue
+      if (windows.length > 1) {
+        const x = window.corner[0] + ((i % window.width) + 0.5) * window.cell[0]
+        const y = window.corner[1] + (Math.floor(i / window.width) + 0.5) * window.cell[1]
+        // A hundredth of a cell: the same centre on two windows of one grid, never two neighbours.
+        const step = Math.abs(window.cell[0]) / 100
+        const key = `${window.epsg}:${Math.round(x / step)}:${Math.round(y / step)}`
+        if (seen.has(key)) continue
+        seen.add(key)
+      }
+      yield { window, index: i, cellHa, value: window.data[i] }
+    }
   }
 }
 
@@ -102,3 +119,20 @@ export function biomassToVolumeScale(stemFraction: number, woodDensityMgM3: numb
 
 /** Stated defaults for the biomass scenario: interior BC conifers, edited by the person. */
 export const BIOMASS_SCENARIO_DEFAULTS = { stemFraction: 0.7, woodDensityMgM3: 0.4 } as const
+
+/** A raster's m³/ha at a lon/lat (value × scale), or null off the windows or on no data. */
+export function rasterValueAt(
+  windows: readonly RasterWindow[],
+  [lon, lat]: [number, number],
+  { scale = 1, nodata = [] }: { scale?: number; nodata?: readonly number[] } = {},
+): number | null {
+  for (const w of windows) {
+    const [cx, cy] = windowCellOf(w)(lon, lat)
+    const c = Math.floor(cx),
+      r = Math.floor(cy)
+    if (c < 0 || r < 0 || c >= w.width || r >= w.height) continue
+    const v = w.data[r * w.width + c]
+    return valid(v, w.nodata, nodata) ? v * scale : null
+  }
+  return null
+}

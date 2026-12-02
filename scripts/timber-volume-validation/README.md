@@ -23,3 +23,15 @@ tiles with the most plots, for importing into `/dev/forestry/timber-volume`).
 
 Plots with generalized coordinates (CMI, YSM, NFI) are never used: only PSP, VRI and supplementary
 plots publish real ones.
+
+## Tree volume and the follow-up benchmark
+
+- `extract_kbec.py` writes `src/lib/forestry/timberVolume/taper/kbec.json` from FAIBBase's
+  `R/DIB_ICalculator.R` (Kozak 2002 BEC coefficients). `faibbase_reference.R` runs FAIBBase's own
+  `treeVolCalculator` (sourced from its R files, with fpCompare's operators defined as fpCompare
+  does) on 192 test trees and writes the fixture `treeVolume.test.ts` checks the port against.
+- `followup/`: the independent audit and twelve-model benchmark received on 2 December 2026, with
+  PGMaps' checks (`followup/README.md`, `followup/fold_spread.py`). Its input matrix is gzipped.
+
+The original scripts above now sample FAIB rasters with coordinates transformed into the raster's
+own CRS (EPSG:3153), and `robust.py` keeps a missing VRI value missing, as `analyse.py` does.

@@ -11,6 +11,7 @@ import {
 } from '@/lib/forestry/timberVolume/types'
 import type { VriPieceResult } from '@/lib/forestry/timberVolume/vriArea'
 import type { BestChoice } from '@/lib/forestry/timberVolume/methods'
+import type { CompiledPlot, CompiledTree } from '@/lib/forestry/timberVolume/fieldSample'
 
 const cell = (v: unknown) => {
   const s = v === null || v === undefined ? '' : String(v)
@@ -36,6 +37,9 @@ export function estimatesCsv(areaName: string, estimates: readonly VolumeEstimat
     'partial',
     'dates',
     'source',
+    'se_m3',
+    'ci95_low_m3',
+    'ci95_high_m3',
   ]
   const rows = estimates.map((e) => [
     areaName,
@@ -54,6 +58,9 @@ export function estimatesCsv(areaName: string, estimates: readonly VolumeEstimat
     e.partial.join(' '),
     e.dates.join('; '),
     e.source,
+    fixed(e.uncertainty?.seM3 ?? null, 1),
+    fixed(e.uncertainty?.ci95[0] ?? null, 1),
+    fixed(e.uncertainty?.ci95[1] ?? null, 1),
   ])
   return [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
 }
@@ -101,4 +108,67 @@ export function volumeReadme(areaName: string, estimates: readonly VolumeEstimat
     ...[...new Set(estimates.map((e) => e.source))].map((s) => `  ${s}`),
     '',
   ].join('\r\n')
+}
+
+/** Every measured tree with its BC taper volumes and expansion, so each plot's figure can be checked. */
+export function fieldTreesCsv(trees: readonly CompiledTree[]) {
+  const header = [
+    'plot',
+    'species',
+    'species_group',
+    'dbh_cm',
+    'height_m',
+    'height_estimated',
+    'live',
+    'bec',
+    'per_ha',
+    'whole_stem_m3',
+    'merch_m3',
+    'merch_top_height_m',
+    'merch_m3_per_ha',
+    'problem',
+  ]
+  const rows = trees.map((t) => [
+    t.plot,
+    t.species,
+    t.speciesGroup ?? '',
+    t.dbhCm,
+    t.heightM === null ? '' : Number(t.heightM.toFixed(2)),
+    t.heightEstimated ? 'Y' : 'N',
+    t.live ? 'Y' : 'N',
+    t.bec ?? '',
+    t.perHa.toFixed(4),
+    fixed(t.volume?.wholeStemM3 ?? null, 5),
+    fixed(t.volume?.merchantableM3 ?? null, 5),
+    fixed(t.volume?.topHeightM ?? null, 1),
+    t.merchM3ha.toFixed(3),
+    t.problem ?? '',
+  ])
+  return [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
+}
+
+export function fieldPlotsCsv(plots: readonly CompiledPlot[]) {
+  const header = [
+    'plot',
+    'lon',
+    'lat',
+    'trees',
+    'trees_without_volume',
+    'stems_per_ha',
+    'basal_area_m2_ha',
+    'merch_m3_ha',
+    'whole_stem_m3_ha',
+  ]
+  const rows = plots.map((p) => [
+    p.id,
+    p.lonLat?.[0] ?? '',
+    p.lonLat?.[1] ?? '',
+    p.trees,
+    p.missing,
+    p.stemsHa.toFixed(1),
+    p.basalAreaM2ha.toFixed(2),
+    p.merchM3ha.toFixed(2),
+    p.wholeStemM3ha.toFixed(2),
+  ])
+  return [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
 }

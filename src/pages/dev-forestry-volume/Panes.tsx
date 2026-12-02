@@ -24,6 +24,7 @@ const n2 = (v: number) => v.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigi
 const pct = (v: number) => `${Math.round(v * 100)}%`
 
 const EVIDENCE_WORDS: Record<VolumeEstimate['evidence'], string> = {
+  field: 'Field plots',
   inventory: 'Inventory',
   imported: 'Your layer',
   national: 'National map',
@@ -49,6 +50,12 @@ function EstimateDetails({ e }: { e: VolumeEstimate }) {
       {e.partial.map((p) => (
         <p key={p}>{p}</p>
       ))}
+      {e.uncertainty && (
+        <p>
+          95% interval {n0(e.uncertainty.ci95[0])}–{n0(e.uncertainty.ci95[1])} m³ (standard error{' '}
+          {n0(e.uncertainty.seM3)} m³, {e.uncertainty.n} plots), assuming {e.uncertainty.basis}.
+        </p>
+      )}
       {e.dates.length > 0 && <p className="text-muted-foreground">{e.dates.join(' · ')}</p>}
       <p className="text-muted-foreground">{e.source}</p>
     </div>
@@ -113,6 +120,18 @@ export function EstimatesPane({ state }: { state: TimberVolumeState }) {
           </p>
         </section>
       )}
+      {!best && state.estimates.some((e) => e.totalM3 !== null) && (
+        <InlineAlert tone="warning">
+          No estimate of {QUANTITY_LABELS[state.target].toLowerCase()} covers this area, so none is called best.
+        </InlineAlert>
+      )}
+      {state.setAside.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-4 text-2xs text-muted-foreground" data-testid="timber-volume-set-aside">
+          {state.setAside.map((r) => (
+            <li key={r}>{r}.</li>
+          ))}
+        </ul>
+      )}
       {state.estimates.length > 0 && (
         <table className="w-full table-fixed border-collapse" aria-label="Volume estimates">
           <thead className="text-left text-2xs text-muted-foreground">
@@ -150,7 +169,14 @@ export function EstimatesPane({ state }: { state: TimberVolumeState }) {
                         </span>
                       </button>
                     </td>
-                    <td className="py-1 text-right tabular-nums">{e.totalM3 === null ? 'none' : n0(e.totalM3)}</td>
+                    <td className="py-1 text-right tabular-nums">
+                      {e.totalM3 === null ? 'none' : n0(e.totalM3)}
+                      {e.uncertainty && (
+                        <span className="block text-2xs text-muted-foreground">
+                          ± {n0(e.uncertainty.ci95[1] - e.totalM3!)}
+                        </span>
+                      )}
+                    </td>
                     <td className="py-1 text-right tabular-nums">{density === null ? '—' : n0(density)}</td>
                     <td className="py-1 text-right tabular-nums">
                       {pct(estimateCoverage(e))}

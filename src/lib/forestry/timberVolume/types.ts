@@ -8,15 +8,18 @@
 export type VolumeQuantity = 'net-inventory' | 'gross-stem' | 'gross-merchantable' | 'biomass-scenario' | 'unknown'
 
 export const QUANTITY_LABELS: Record<VolumeQuantity, string> = {
-  'net-inventory': 'Net inventory volume',
+  'net-inventory': 'Net merchantable volume',
   'gross-stem': 'Gross stem volume',
   'gross-merchantable': 'Gross merchantable volume',
   'biomass-scenario': 'Stem volume from biomass (scenario)',
   unknown: 'Volume, definition not given',
 }
 
-/** Where a figure comes from: a published inventory, a file the person brought, or a stated scenario. */
-export type VolumeEvidence = 'inventory' | 'imported' | 'national' | 'scenario'
+/**
+ * Where a figure comes from: field plots measured in the area, a file the person brought, a published
+ * inventory, a national map, or a stated scenario.
+ */
+export type VolumeEvidence = 'field' | 'inventory' | 'imported' | 'national' | 'scenario'
 
 export interface VolumeExclusion {
   label: string
@@ -47,6 +50,19 @@ export interface VolumeEstimate {
   /** Projection, acquisition or interpretation dates of what was summed. */
   dates: string[]
   source: string
+  /** A design-based sampling error, for estimates from field plots; absent for a map. */
+  uncertainty?: VolumeUncertainty
+}
+
+export interface VolumeUncertainty {
+  /** Plots behind it. */
+  n: number
+  /** Standard error of the total, m³. */
+  seM3: number
+  /** 95% interval of the total (Student's t on n − 1 degrees of freedom), m³. */
+  ci95: [number, number]
+  /** What the interval assumes, in words. */
+  basis: string
 }
 
 /** Volume per supported hectare, or null. */

@@ -1,0 +1,22 @@
+{
+  "rows": 150,
+  "unique_sites": 150,
+  "unique_tiles": 131,
+  "tiles_failed": 0,
+  "vri_failed": 0,
+  "coordinate_cell_changes": 14,
+  "est": {
+    "SUP": 62,
+    "VRI": 3,
+    "PSP_G": 70,
+    "PSP_R": 15
+  },
+  "bands": {
+    "60": 131
+  },
+  "notes": [
+    "Fresh retrieval; original work-directory files/hashes were not committed, so exact archival input identity cannot be verified.",
+    "CCI intentionally not fetched.",
+    "Metrics use boundless 3x3 extraction and per-archive band names; retain per-band valid-cell counts."
+  ]
+}

@@ -14,6 +14,7 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { area as albersArea, SQ_M_PER_HA, toAlbers } from '@/lib/geo/albersOverlay'
 import { GEO_FILE_ACCEPT } from '@/lib/geoFileImport'
 import { STATUS_LABELS, type MethodStatus } from '@/lib/forestry/timberVolume/methods'
+import { TAPER_BEC_ZONES } from '@/lib/forestry/timberVolume/taper/treeVolume'
 import { QUANTITY_LABELS, type VolumeQuantity } from '@/lib/forestry/timberVolume/types'
 import {
   VRI_AVAST_RULES,
@@ -151,7 +152,7 @@ const kindOptions = (Object.keys(IMPORT_KINDS) as ImportKind[]).map((k) => ({ va
 
 export function SourcesStep({ state }: { state: TimberVolumeState }) {
   const groups: { title: string; statuses: MethodStatus[] }[] = [
-    { title: 'Estimated for this area', statuses: ['ready', 'partial', 'unavailable'] },
+    { title: 'Estimated for this area', statuses: ['ready', 'partial', 'available', 'no-values', 'unavailable'] },
     { title: 'Bring a file', statuses: ['needs-file'] },
     { title: 'Run outside this page', statuses: ['outside'] },
     { title: 'Need a calibrated model first', statuses: ['needs-calibration'] },
@@ -250,6 +251,7 @@ export function SourcesStep({ state }: { state: TimberVolumeState }) {
           ))}
         </section>
       )}
+      <FieldSection state={state} />
       <section className="space-y-1.5 rounded-md border p-1.5" data-testid="timber-volume-biomass">
         <div className="flex items-center gap-1">
           <CheckboxField
@@ -341,6 +343,16 @@ export function SettingsStep({ state }: { state: TimberVolumeState }) {
   const preset = presetOf(rules)
   return (
     <div className="space-y-3 p-2 text-xs" data-testid="timber-volume-settings-step">
+      <FormField label="The best figure measures">
+        <StyledSelect
+          value={state.target}
+          onValueChange={(v) => state.setTarget(v as VolumeQuantity)}
+          options={(['net-inventory', 'gross-merchantable', 'gross-stem'] as const).map((value) => ({
+            value,
+            label: QUANTITY_LABELS[value],
+          }))}
+        />
+      </FormField>
       <FormField label="Rules">
         <StyledSelect
           value={preset}
@@ -399,5 +411,173 @@ export function SettingsStep({ state }: { state: TimberVolumeState }) {
         zero, and dead volume left unreported makes a partial sum.
       </p>
     </div>
+  )
+}
+
+const n1 = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 1 })
+
+/** Field plots or measured trees: how they compile, and what they say about the area. */
+function FieldSection({ state }: { state: TimberVolumeState }) {
+  const { field, fieldOptions: o, setFieldOptions, fieldCompiled, fieldPlots } = state
+  if (!field)
+    return (
+      <p
+        className="rounded-md border border-dashed p-1.5 text-2xs text-muted-foreground"
+        data-testid="timber-volume-field-empty"
+      >
+        <strong>Field plots or measured trees</strong> (CSV, added with the area&apos;s files): trees with plot,
+        species, DBH and height are compiled with BC&apos;s taper equations; a plot and m³/ha column is used as is.
+        Plots laid out at random in the area give a total with its sampling error, and correct a map.
+      </p>
+    )
+  const trees = field.file.kind === 'trees' ? field.file : null
+  const plots = fieldPlots?.plots ?? []
+  const missing = fieldCompiled?.plots.reduce((s, p) => s + p.missing, 0) ?? 0
+  return (
+    <section className="space-y-1.5 rounded-md border p-1.5" data-testid="timber-volume-field">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-semibold">Field plots</h3>
+          <p className="truncate text-2xs text-muted-foreground" title={field.name}>
+            {field.name}: {trees ? `${trees.trees.length} trees in ` : ''}
+            {plots.length} plots
+            {field.file.skipped ? ` · ${field.file.skipped} rows without values skipped` : ''}
+          </p>
+        </div>
+        <Button size="icon-2xs" variant="ghost" aria-label="Remove the field file" onClick={() => state.setField(null)}>
+          <X className="size-3.5" />
+        </Button>
+      </div>
+      {trees ? (
+        <>
+          <div className="grid grid-cols-2 gap-1.5">
+            <FormField label="Plot design">
+              <StyledSelect
+                value={o.design.kind}
+                disabled={!!trees.perHaColumn}
+                onValueChange={(kind) =>
+                  setFieldOptions((x) => ({
+                    ...x,
+                    design: kind === 'prism' ? { kind: 'prism', baf: 5 } : { kind: 'fixed', areaHa: 0.04 },
+                  }))
+                }
+                options={[
+                  { value: 'fixed', label: 'Fixed area' },
+                  { value: 'prism', label: 'Prism (BAF)' },
+                ]}
+              />
+            </FormField>
+            {o.design.kind === 'fixed' ? (
+              <NumberField
+                label="Plot area"
+                unit="ha"
+                value={o.design.areaHa}
+                min={0.001}
+                max={1}
+                step={0.005}
+                disabled={!!trees.perHaColumn}
+                onValueChange={(areaHa) => setFieldOptions((x) => ({ ...x, design: { kind: 'fixed', areaHa } }))}
+              />
+            ) : (
+              <NumberField
+                label="BAF"
+                unit="m²/ha"
+                value={o.design.baf}
+                min={0.5}
+                max={40}
+                step={0.5}
+                disabled={!!trees.perHaColumn}
+                onValueChange={(baf) => setFieldOptions((x) => ({ ...x, design: { kind: 'prism', baf } }))}
+              />
+            )}
+            <FormField label="BEC zone (where a tree gives none)">
+              <StyledSelect
+                value={o.bec}
+                onValueChange={(bec) => setFieldOptions((x) => ({ ...x, bec }))}
+                options={TAPER_BEC_ZONES.map((z) => ({ value: z, label: z }))}
+              />
+            </FormField>
+            <FormField label="Smallest merchantable DBH">
+              <StyledSelect
+                value={String(o.minDbhCm)}
+                onValueChange={(v) => setFieldOptions((x) => ({ ...x, minDbhCm: Number(v) }))}
+                options={['12.5', '17.5', '22.5'].map((v) => ({ value: v, label: `${v} cm` }))}
+              />
+            </FormField>
+          </div>
+          <CheckboxField
+            label="Estimate missing heights from this file's measured trees"
+            checked={o.estimateHeights}
+            onCheckedChange={(estimateHeights) => setFieldOptions((x) => ({ ...x, estimateHeights }))}
+          />
+          {fieldCompiled?.heights && fieldCompiled.heights.filled > 0 && (
+            <p className="text-2xs text-muted-foreground" data-testid="timber-volume-field-heights">
+              {fieldCompiled.heights.filled} heights estimated from a Curtis curve, ln(H − 1.3) = a + b/DBH, fitted to
+              measured trees by species group (
+              {fieldCompiled.heights.curves.map((c) => `${c.group}: ${c.n}`).join(', ')}). Each is marked in the export.
+            </p>
+          )}
+          {trees.perHaColumn && (
+            <p className="text-2xs text-muted-foreground">
+              Each tree&apos;s expansion is read from {trees.perHaColumn}, so nested subplots and plot weights count as
+              designed.
+            </p>
+          )}
+          {missing > 0 && (
+            <p className="text-2xs text-warning">
+              {missing} live trees have no volume (no height, or no equation for their species or zone): those plots
+              read low. Heights are never guessed.
+            </p>
+          )}
+        </>
+      ) : (
+        <FormField label="The plot volumes measure">
+          <StyledSelect
+            value={o.plotQuantity}
+            onValueChange={(v) => setFieldOptions((x) => ({ ...x, plotQuantity: v as VolumeQuantity }))}
+            options={(['unknown', 'net-inventory', 'gross-merchantable', 'gross-stem'] as const).map((value) => ({
+              value,
+              label: QUANTITY_LABELS[value],
+            }))}
+          />
+        </FormField>
+      )}
+      {fieldCompiled && fieldCompiled.plots.length > 0 && (
+        <details className="text-2xs">
+          <summary className="cursor-pointer">Plots compiled</summary>
+          <table className="mt-1 w-full table-fixed" aria-label="Compiled field plots">
+            <thead className="text-left text-muted-foreground">
+              <tr>
+                <th className="font-medium">Plot</th>
+                <th className="text-right font-medium">Trees</th>
+                <th className="text-right font-medium">Stems/ha</th>
+                <th className="text-right font-medium">Merch m³/ha</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fieldCompiled.plots.map((p) => (
+                <tr key={p.id} className="border-t">
+                  <td className="truncate" title={p.id}>
+                    {p.id}
+                  </td>
+                  <td className="text-right tabular-nums">{p.trees}</td>
+                  <td className="text-right tabular-nums">{n1(p.stemsHa)}</td>
+                  <td className="text-right tabular-nums">{n1(p.merchM3ha)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+      {state.fieldNotes.map((n) => (
+        <p key={n} className="text-2xs text-muted-foreground">
+          {n}
+        </p>
+      ))}
+      <p className="text-2xs text-muted-foreground">
+        The interval assumes the plots are a simple random or systematic sample of the area. Plots placed by choice, or
+        a cruise with strata, need their own design weights.
+      </p>
+    </section>
   )
 }

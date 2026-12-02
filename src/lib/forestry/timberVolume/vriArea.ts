@@ -122,7 +122,7 @@ const ruleWords = (rules: VriVolumeRules) => {
       : rules.dead === 'full'
         ? 'live + reported dead'
         : 'live + dead on a shelf-life scenario'
-  return `Net inventory volume, ${utilization} DBH utilization, ${dead}${rules.minAge > 0 ? `, stands ${rules.minAge} years and older` : ''}; decay, waste and breakage already deducted`
+  return `Net merchantable volume (VRI), ${utilization} DBH utilization, ${dead}${rules.minAge > 0 ? `, stands ${rules.minAge} years and older` : ''}; decay, waste and breakage already deducted`
 }
 
 /** The VRI estimate over the area under the rules, with each piece's own result. */

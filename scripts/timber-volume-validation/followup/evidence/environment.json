@@ -1,0 +1,8 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "numpy": "2.5.5",
+  "scipy": "1.17.0",
+  "scikit-learn": "1.8.0",
+  "matplotlib": "3.10.8"
+}
