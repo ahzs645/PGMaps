@@ -1,9 +1,9 @@
 /** Stable geographic tiles, independent of the eye and of browser/network state. */
-import { placeTrees, type TreeInstance, type TreePlacementOptions } from './forest'
+import { placeTrees, type Thinning, type TreeInstance, type TreePlacementOptions } from './forest'
 import { placeEdgeTrees } from './harvestedGround'
 import type { PolygonGeometry } from './visibility'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
-import { haversineMeters } from './visibility'
+import { haversineMeters, polygonBounds } from './visibility'
 
 // Load beyond visibility before the anchor advances by 75 m.
 export const FOREST_PATCH_GUARD_METERS = 200
@@ -210,6 +210,75 @@ export function canopyRange(bands: ForestBand[], index: number): [number, number
     index + 1 < bands.length ? bands[index + 1].near : band.far - 300,
     band.far,
   ]
+}
+
+/** What changes between the two harvest phases' placements: the cut ground and what is left standing on it. */
+export type HarvestPlacement = {
+  clearings: ReadonlyArray<PolygonGeometry>
+  openings: ReadonlyArray<PolygonGeometry>
+  thinnings: ReadonlyArray<Thinning>
+}
+export type LngLatBox = [number, number, number, number]
+
+/**
+ * The boxes round every polygon one placement has and the other does not (a block cut after harvest and standing
+ * before it, a thinning that keeps another set of stems): the only ground where the two place different stems. A
+ * polygon in both, the same object or the same shape, is no change; a thinning is the same only when its shape, its
+ * share kept and its prescribed stems are.
+ */
+export function harvestChangeBoxes(from: HarvestPlacement, to: HarvestPlacement): LngLatBox[] {
+  const shapeKey = (geometry: PolygonGeometry) => JSON.stringify(geometry.coordinates)
+  const boxes: LngLatBox[] = []
+  const polygonsApart = (a: ReadonlyArray<PolygonGeometry>, b: ReadonlyArray<PolygonGeometry>) => {
+    const same = new Set<PolygonGeometry>(b)
+    let keys: Set<string> | null = null
+    for (const geometry of a) {
+      if (same.has(geometry)) continue
+      keys ??= new Set(b.filter((other) => !a.includes(other)).map(shapeKey))
+      if (!keys.has(shapeKey(geometry))) boxes.push(polygonBounds(geometry))
+    }
+  }
+  polygonsApart(from.clearings, to.clearings)
+  polygonsApart(to.clearings, from.clearings)
+  polygonsApart(from.openings, to.openings)
+  polygonsApart(to.openings, from.openings)
+  const thinningsApart = (a: ReadonlyArray<Thinning>, b: ReadonlyArray<Thinning>) => {
+    for (const thinning of a) {
+      const twin = b.find(
+        (other) =>
+          other === thinning ||
+          (other.keepFraction === thinning.keepFraction &&
+            other.heightMeters === thinning.heightMeters &&
+            other.prescribed === thinning.prescribed &&
+            shapeKey(other.geometry) === shapeKey(thinning.geometry)),
+      )
+      if (!twin) boxes.push(polygonBounds(thinning.geometry))
+    }
+  }
+  thinningsApart(from.thinnings, to.thinnings)
+  thinningsApart(to.thinnings, from.thinnings)
+  return boxes
+}
+
+/**
+ * Whether a patch grows the same stems in two placements whose only differences lie in `changed`
+ * (`harvestChangeBoxes`): a stem reads only the polygons at its own place, and a far band's canopy tile those within
+ * half a tile of it (`placeTrees` prepares them over the patch's box grown by that much), so a patch whose box, grown
+ * by a whole tile and a margin, meets no changed box places exactly what it placed before. A harvest phase switch takes
+ * such patches over from the other phase's stand rather than growing them again.
+ */
+export function patchUnchangedBy(patch: ForestPatch, band: ForestBand, changed: ReadonlyArray<LngLatBox>): boolean {
+  const margin = (isFarBand(band) ? canopyTileMeters(band) : 0) + band.spacing + 10
+  const lat = (patch.bounds[1] + patch.bounds[3]) / 2
+  const marginLat = margin / 111_320
+  const marginLng = marginLat / Math.max(0.05, Math.cos((lat * Math.PI) / 180))
+  const [west, south, east, north] = [
+    patch.bounds[0] - marginLng,
+    patch.bounds[1] - marginLat,
+    patch.bounds[2] + marginLng,
+    patch.bounds[3] + marginLat,
+  ]
+  return changed.every(([w, s, e, n]) => e < west || w > east || n < south || s > north)
 }
 
 /** How many stand placements keep their placed patches: one harvest phase and the other. */

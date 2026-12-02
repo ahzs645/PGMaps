@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { keepOnlyPatchPlacement, patchCacheFor, releasePatchPlacements } from './forestPatches'
+import {
+  forestBands,
+  forestPatches,
+  growForestPatch,
+  harvestChangeBoxes,
+  keepOnlyPatchPlacement,
+  patchCacheFor,
+  patchUnchangedBy,
+  releasePatchPlacements,
+  type HarvestPlacement,
+} from './forestPatches'
+import { polygonBounds } from './visibility'
+import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 
 describe('the placed patches kept for a stand placement', () => {
   it('hands back the same map when a placement comes back, and a new one for a new placement', () => {
@@ -67,5 +79,88 @@ describe('the placed patches kept for a stand placement', () => {
     expect(stems).toEqual([1])
     expect(releasePatchPlacements(kept, null)).toBe(1)
     expect(kept).toHaveLength(0)
+  })
+})
+
+describe('a harvest phase switch takes over the patches the blocks do not reach', () => {
+  const centre = { lng: -122.6, lat: 53.9 }
+  const eastMetres = 111_320 * Math.cos((centre.lat * Math.PI) / 180)
+  const square = (east: number, north: number, side: number): GeoJSON.Polygon => {
+    const [w, s] = [centre.lng + east / eastMetres, centre.lat + north / 111_320]
+    const [e, n] = [w + side / eastMetres, s + side / 111_320]
+    return {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [w, s],
+          [e, s],
+          [e, n],
+          [w, n],
+          [w, s],
+        ],
+      ],
+    }
+  }
+  const water = square(-900, -900, 200)
+  const block = square(400, 300, 250)
+  const oldCut = square(-500, 600, 150)
+  const before: HarvestPlacement = { clearings: [water, oldCut], openings: [oldCut], thinnings: [] }
+  // After harvest the block is cut: the same water and old cut, the openings rebuilt as new arrays and objects.
+  const after: HarvestPlacement = {
+    clearings: [JSON.parse(JSON.stringify(oldCut)), block, water],
+    openings: [JSON.parse(JSON.stringify(oldCut)), block],
+    thinnings: [],
+  }
+  const level: ElevationSource = { elevationAt: () => 700, elevationAtMercator: () => 700 }
+
+  it('names only the ground the two phases place differently', () => {
+    const boxes = harvestChangeBoxes(before, after)
+    expect(boxes).toEqual([polygonBounds(block), polygonBounds(block)])
+    expect(harvestChangeBoxes(before, before)).toEqual([])
+    const thinned = { geometry: block, keepFraction: 0.4 }
+    expect(harvestChangeBoxes({ ...before, thinnings: [thinned] }, { ...before, thinnings: [{ ...thinned }] })).toEqual(
+      [],
+    )
+    expect(
+      harvestChangeBoxes(
+        { ...before, thinnings: [thinned] },
+        { ...before, thinnings: [{ ...thinned, keepFraction: 0.5 }] },
+      ),
+    ).toEqual([polygonBounds(block), polygonBounds(block)])
+  })
+
+  it('grows exactly the same stems in both phases wherever it takes a patch over', () => {
+    const bands = forestBands(3500)
+    const changed = harvestChangeBoxes(before, after)
+    let taken = 0
+    let grown = 0
+    for (const [index, band] of bands.entries()) {
+      for (const patch of forestPatches(centre, bands, centre.lat)
+        .filter((p) => p.band === index)
+        .slice(0, 60)) {
+        const grow = (inputs: HarvestPlacement) =>
+          growForestPatch(
+            patch,
+            band,
+            {
+              stands: [],
+              inventory: [],
+              heightMeters: 25,
+              clearings: [...inputs.clearings],
+              openings: [...inputs.openings],
+              thinnings: [...inputs.thinnings],
+            },
+            level,
+            centre.lat,
+          )
+        if (patchUnchangedBy(patch, band, changed)) {
+          taken += 1
+          expect(grow(after)).toEqual(grow(before))
+        } else if (JSON.stringify(grow(after)) !== JSON.stringify(grow(before))) grown += 1
+      }
+    }
+    // Most of the stand is taken over; the patches round the block are grown again, and do differ.
+    expect(taken).toBeGreaterThan(grown)
+    expect(grown).toBeGreaterThan(0)
   })
 })

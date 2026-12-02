@@ -166,7 +166,7 @@ import { buildRegrowthStands, DEFAULT_REGROWTH, type ForestHistoryRecord } from 
 import { useDriveTerrain } from './dev-forestry/useDriveTerrain'
 import { forestBackground } from './dev-forestry/driveForestTerrain'
 import type { ForestStatus } from './dev-forestry/ForestOverlay'
-import { treeSunDirection, type TreeInstance } from './dev-forestry/forest'
+import { treeSunDirection, type TreeInstance, type ViewingGapTarget } from './dev-forestry/forest'
 import {
   blockThinning,
   bufferLine,
@@ -227,6 +227,7 @@ import { buildFinalStand, finalStandBearings, finalStandRadius, moveStandOrigin 
 import { ExternalRoadRenderer, type EngineCaptureHandle } from './dev-forestry/ExternalRoadRenderer'
 import { tracePageStep, useBackgroundRenders, type RenderJob } from './dev-forestry/BackgroundRenders'
 import {
+  harvestChangeBoxes,
   keepOnlyPatchPlacement,
   patchCacheFor,
   releasePatchPlacements,
@@ -1012,6 +1013,8 @@ function DevForestryVisuals({
   // The drive's last pose, exactly: the analysis sheet's framed capture stands the eye here. A ref,
   // never state, so a pose report does not re-render the page.
   const drivePoseRef = useRef<DrivePose | null>(null)
+  // Where the drive camera stands this frame, exactly: the drawn stand's viewing gap opens from it (`ForestOverlay`).
+  const driveLiveEyeRef = useRef<{ lng: number; lat: number } | null>(null)
   const [preliminaryDrive, setPreliminaryDrive] = useState(false)
   const [drive, setDrive] = useState<DriveState>(DEFAULT_DRIVE)
   const driveRef = useRef(drive)
@@ -3100,11 +3103,24 @@ function DevForestryVisuals({
     (standingArrows.features.find((feature) => feature.properties?.faced === 1)?.geometry as
       | GeoJSON.Polygon
       | undefined) ?? null
-  const viewingGapTarget = !drive.viewingGap
-    ? null
-    : drive.lookAtTargetId
-      ? (scene.targets.find((target) => target.id === drive.lookAtTargetId)?.geometry ?? null)
-      : facedArrowGeometry
+  const viewingGapBlock = drive.lookAtTargetId
+    ? (scene.targets.find((target) => target.id === drive.lookAtTargetId)?.geometry ?? null)
+    : null
+  // An arrow's gap stops short of every block it meets, so the block's own timber stays drawn before harvest.
+  const viewingGapBlocks = useMemo(
+    () => scene.targets.filter((target) => target.role === 'block').map((target) => target.geometry),
+    [scene.targets],
+  )
+  // Memoized on the geometry, so the stand and the engines see the same target from render to render.
+  const viewingGapTarget = useMemo<ViewingGapTarget | null>(
+    () =>
+      !drive.viewingGap
+        ? null
+        : drive.lookAtTargetId
+          ? viewingGapBlock && { kind: 'block', geometry: viewingGapBlock }
+          : facedArrowGeometry && { kind: 'arrow', geometry: facedArrowGeometry, blocks: viewingGapBlocks },
+    [drive.viewingGap, drive.lookAtTargetId, viewingGapBlock, facedArrowGeometry, viewingGapBlocks],
+  )
   const viewpointHoverHtml = useCallback((properties: Record<string, unknown>) => {
     const kind = properties.kind === 'rec-site' ? 'Recreation site' : 'VLI viewpoint'
     return mapTooltipHtml({
@@ -7757,8 +7773,11 @@ function DevForestryVisuals({
     roadStandReleasedWaiter.current?.()
     roadStandReleasedWaiter.current = null
   }, [roadStandReleased])
-  const forestPatches = useMemo(() => {
-    return patchCacheFor(patchPlacements.current, [
+  // The stand's placed patches, and what the other harvest phase's stand can lend it: placed the same way but for the
+  // cut ground (clearings, openings, thinnings at 2–4), every patch the blocks do not reach is the same, so a switch of
+  // *Before harvest* / *After harvest* grows only the patches round the blocks (`harvestChangeBoxes`).
+  const forestStandPlacement = useMemo(() => {
+    const placement = [
       forestConfiguration.anchorLatitude,
       forestConfiguration.stands,
       forestConfiguration.clearings,
@@ -7768,7 +7787,26 @@ function DevForestryVisuals({
       forestConfiguration.standHeightMeters,
       forestConfiguration.elevation,
       forestConfiguration.farRadiusMeters,
-    ])
+    ] as const
+    const kept = patchPlacements.current
+    const patches = patchCacheFor(kept, placement)
+    const other = kept.find((entry) => entry.patches !== patches)
+    const otherPlacement = other?.placement as typeof placement | undefined
+    const carry =
+      other && otherPlacement && [0, 1, 5, 6, 7, 8].every((i) => otherPlacement[i] === placement[i])
+        ? {
+            patches: other.patches,
+            changed: harvestChangeBoxes(
+              {
+                clearings: otherPlacement[2] ?? [],
+                openings: otherPlacement[3] ?? [],
+                thinnings: otherPlacement[4] ?? [],
+              },
+              { clearings: placement[2] ?? [], openings: placement[3] ?? [], thinnings: placement[4] ?? [] },
+            ),
+          }
+        : null
+    return { patches, carry }
   }, [
     forestConfiguration.anchorLatitude,
     forestConfiguration.stands,
@@ -7780,6 +7818,7 @@ function DevForestryVisuals({
     forestConfiguration.elevation,
     forestConfiguration.farRadiusMeters,
   ])
+  const forestPatches = forestStandPlacement.patches
   forestPatchesRef.current = forestPatches
   // The legend folds while the map shares the screen with the road view or the summary, where it
   // would cover much of a half-width map; a click opens it, until the arrangement changes again.
@@ -7809,10 +7848,12 @@ function DevForestryVisuals({
     routeOutline,
     forestConfiguration,
     forestPatches,
+    forestCarry: forestStandPlacement.carry,
     forestReleased: roadStandReleased,
     treeSun,
     treeShadows: drive.treeShadows,
     viewingGapTarget,
+    liveEye: driveLiveEyeRef,
     previewTerrainMessage: previewTerrain.message,
     forestBackground: forestBackgroundBand,
     forestBackgroundPending: previewTerrain.forestContextLoading,
@@ -10103,6 +10144,7 @@ function DevForestryVisuals({
                                           : lookAtTarget
                                     }
                                     spotBearing={spotBearing}
+                                    liveEye={driveLiveEyeRef}
                                     onPosition={(pose) => {
                                       drivePoseRef.current = pose
                                       const { distanceMeters, stationIndex, lng, lat, bearing } = pose

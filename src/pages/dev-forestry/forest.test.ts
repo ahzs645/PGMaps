@@ -26,6 +26,9 @@ import {
   speciesMixFromInventory,
   groundCoverFromBclcs,
   viewingGapToward,
+  viewingGapAlong,
+  viewingGapFor,
+  inViewingGap,
   type InventoryStand,
 } from './forest'
 import { pointInPolygon, polygonAreaMeters } from './visibility'
@@ -579,6 +582,109 @@ describe('viewing gap toward a block', () => {
     expect(viewingGapToward(CENTRE, far)!.lengthMeters).toBe(1500)
     const around = box(CENTRE.lng - 0.01, CENTRE.lat - 0.01, CENTRE.lng + 0.01, CENTRE.lat + 0.01)
     expect(viewingGapToward(CENTRE, around)).toBeNull()
+  })
+})
+
+describe('viewing gap along an inventory arrow', () => {
+  const metresNorth = (m: number) => m / 111_320
+  const metresEast = (m: number) => m / (111_320 * Math.cos((CENTRE.lat * Math.PI) / 180))
+  const at = (east: number, north: number): [number, number] => [
+    CENTRE.lng + metresEast(east),
+    CENTRE.lat + metresNorth(north),
+  ]
+  // An inventory arrow as the BC layer stores one: a thin polygon from 4 m beside its viewpoint to a head 2.5 km
+  // east-northeast, 120 m across.
+  const arrow: GeoJSON.Polygon = {
+    type: 'Polygon',
+    coordinates: [[at(4, -1), at(2400, 560), at(2440, 640), at(2500, 600), at(2380, 520), at(4, 1), at(4, -1)]],
+  }
+
+  it('opens along the arrow from the viewpoint it starts at', () => {
+    // Read as a block, the tail beside the eye opens nothing: what the road view did before.
+    expect(viewingGapToward(CENTRE, arrow)).toBeNull()
+    const gap = viewingGapAlong(CENTRE, arrow)!
+    expect(gap).not.toBeNull()
+    expect(gap.bearingDegrees).toBeCloseTo((Math.atan2(2500, 600) * 180) / Math.PI, 0)
+    expect(gap.halfAngleDegrees).toBeGreaterThanOrEqual(5)
+    expect(gap.halfAngleDegrees).toBeLessThan(10)
+    expect(gap.lengthMeters).toBe(1500)
+    expect(viewingGapFor(CENTRE, { kind: 'arrow', geometry: arrow })).toEqual(gap)
+  })
+
+  it('opens nothing when the whole arrow is at the eye', () => {
+    const stub: GeoJSON.Polygon = { type: 'Polygon', coordinates: [[at(2, 0), at(30, 2), at(30, -2), at(2, 0)]] }
+    expect(viewingGapAlong(CENTRE, stub)).toBeNull()
+  })
+
+  it('stops short of a block it meets, so the block keeps its timber before harvest', () => {
+    // A block across the arrow 700–900 m out: its standing stems would fall inside a gap that ran to the tip.
+    const across = box(
+      CENTRE.lng + metresEast(700),
+      CENTRE.lat + metresNorth(-100),
+      CENTRE.lng + metresEast(900),
+      CENTRE.lat + metresNorth(400),
+    )
+    // One well off the arrow's line, and one the eye stands in: neither shortens it.
+    const aside = box(
+      CENTRE.lng + metresEast(-900),
+      CENTRE.lat + metresNorth(-900),
+      CENTRE.lng + metresEast(-700),
+      CENTRE.lat + metresNorth(-700),
+    )
+    const around = box(
+      CENTRE.lng + metresEast(-50),
+      CENTRE.lat + metresNorth(-50),
+      CENTRE.lng + metresEast(50),
+      CENTRE.lat + metresNorth(50),
+    )
+    const free = viewingGapAlong(CENTRE, arrow)!
+    expect(viewingGapAlong(CENTRE, arrow, { blocks: [aside, around] })).toEqual(free)
+    const gap = viewingGapFor(CENTRE, { kind: 'arrow', geometry: arrow, blocks: [across, aside, around] })!
+    expect(gap.bearingDegrees).toBe(free.bearingDegrees)
+    expect(gap.halfAngleDegrees).toBe(free.halfAngleDegrees)
+    // The block's west edge is 700 m east: inside the wedge the nearest of it is where the wedge's southern side
+    // crosses it, and the gap ends 30 m before that.
+    const sideBearing = ((gap.bearingDegrees + gap.halfAngleDegrees) * Math.PI) / 180
+    expect(gap.lengthMeters).toBeCloseTo(700 / Math.sin(sideBearing) - 30, -1)
+    expect(gap.lengthMeters).toBeLessThan(free.lengthMeters)
+    // A stem inside the block stands; one in front of it is left out.
+    const along = (metres: number) => [
+      metres * Math.sin((gap.bearingDegrees * Math.PI) / 180),
+      metres * Math.cos((gap.bearingDegrees * Math.PI) / 180),
+    ]
+    expect(inViewingGap(gap, along(750)[0], along(750)[1], 2)).toBe(false)
+    expect(inViewingGap(gap, along(400)[0], along(400)[1], 2)).toBe(true)
+  })
+
+  it('reads a block as a block', () => {
+    const block = box(
+      CENTRE.lng + metresEast(1000),
+      CENTRE.lat,
+      CENTRE.lng + metresEast(1100),
+      CENTRE.lat + metresNorth(50),
+    )
+    expect(viewingGapFor(CENTRE, { kind: 'block', geometry: block })).toEqual(viewingGapToward(CENTRE, block))
+  })
+})
+
+describe('which stems a viewing gap leaves out', () => {
+  // Due east, 5° either side, 300 m out.
+  const gap = { bearingDegrees: 90, halfAngleDegrees: 5, lengthMeters: 300 }
+
+  it('takes a stem whose crown reaches into the wedge, not only one standing in it', () => {
+    // 20 m out and 3 m to the side: the stem is 8.5° off, outside a 5° wedge, but its 2 m crown reaches 5.7° in.
+    expect(inViewingGap(gap, 20, 3, 0)).toBe(false)
+    expect(inViewingGap(gap, 20, 3, 2)).toBe(true)
+    // Further off, the same crown stands clear.
+    expect(inViewingGap(gap, 20, 6, 2)).toBe(false)
+  })
+
+  it('takes a crown over the eye, keeps stems behind and beyond, and keeps everything with no gap', () => {
+    expect(inViewingGap(gap, -1, 0.5, 2)).toBe(true)
+    expect(inViewingGap(gap, -40, 0, 2)).toBe(false)
+    expect(inViewingGap(gap, 310, 0, 2)).toBe(false)
+    expect(inViewingGap(gap, 200, 0, 0)).toBe(true)
+    expect(inViewingGap({ ...gap, lengthMeters: 0 }, 20, 0, 2)).toBe(false)
   })
 })
 

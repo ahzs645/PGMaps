@@ -10,8 +10,7 @@ import { Loader2 } from 'lucide-react'
 import type { MapRef } from '@/components/ui/map'
 import { MapOverlay } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
-import { viewingGapToward } from './forest'
-import type { PolygonGeometry } from './visibility'
+import { viewingGapFor, type ViewingGapTarget } from './forest'
 import type { DrivePose } from './driveController'
 import {
   engineCamera,
@@ -38,7 +37,7 @@ type Props = {
   url: string
   mapRef: RefObject<MapRef | null>
   poseRef: RefObject<DrivePose | null>
-  viewingGapTarget: PolygonGeometry | null
+  viewingGapTarget: ViewingGapTarget | null
   /** The scene package round an eye (the drive's current one when null), or null while the road view cannot make one. */
   buildScene: (eye: { lng: number; lat: number } | null, tileGeneration?: number) => ScenePackage | null
   openTreeTiles: (scene: ScenePackage) => ReturnType<typeof createLiveTreeTiles>
@@ -175,7 +174,7 @@ export function ExternalRoadRenderer({
       })
       post({
         ...camera,
-        ...(engineAccepts(accepts, 'viewing-gap-v1') ? { viewingGap: gap ? viewingGapToward(eye, gap) : null } : {}),
+        ...(engineAccepts(accepts, 'viewing-gap-v1') ? { viewingGap: gap ? viewingGapFor(eye, gap) : null } : {}),
       })
       if (!tiles || !tileReady || commitTiles || tileTimer) return
       tileTimer = window.setTimeout(() => {

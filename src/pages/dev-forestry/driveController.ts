@@ -146,6 +146,8 @@ export class DriveController {
   private lastReport = -Infinity
   private lastPoseKey = ''
   private rotation: { bearing: number; pitch: number } | null = null
+  /** Where the camera was last stood, exactly: the stand reads it each frame (`DriveCamera`'s `liveEye`). */
+  private placedAt: { lng: number; lat: number } | null = null
   private ended = false
   private started = false
   private status: DriveStatus | null = null
@@ -322,6 +324,7 @@ export class DriveController {
       this.lastPoseKey = key
     }
     this.distance = next
+    this.placedAt = { lng: placement.lng, lat: placement.lat }
     this.setStatus('ready', options)
     if (now - this.lastReport > 100) {
       this.lastReport = now
@@ -342,6 +345,10 @@ export class DriveController {
       options.onReachEnd?.()
     }
     if (!options.playing && next < total) this.ended = false
+  }
+  /** Where the camera stands now, exactly; null before the first pose is placed. */
+  get placed(): { lng: number; lat: number } | null {
+    return this.placedAt
   }
   /** The bearing the camera looks along now, for walking forward; null before the first frame. */
   viewBearing(): number | null {

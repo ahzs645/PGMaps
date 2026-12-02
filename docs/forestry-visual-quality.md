@@ -563,8 +563,10 @@ before pictures) each place's views are also drawn before harvest
 (`captureBeforeRenders`) once they are saved, while the road view still stands
 there; the harvest phase is put back, and the renders are kept by saved view in
 the page's `capturedBefore` with the planned key they were taken under. The
-switch to before harvest regrows the whole stand (some 440 patches at a far
-view, minutes in a throttled tab), so `showHarvestPhase` waits on its progress
+switch to before harvest regrows the patches round the blocks (the rest are
+taken over from the after-harvest stand; see **Before and after harvest without
+growing the stand again**), still minutes in a throttled tab at a far view,
+so `showHarvestPhase` waits on its progress
 as a view's own wait does (`waitForStand` over `watchTimber`/`timberGivenUp`:
 the status line reads "Preparing timber 120 of 440", a stand that stops growing
 is given up after `timberStallMs` naming the count, another blocker after
@@ -1510,7 +1512,8 @@ hook's `build` together, never as a download button in the sidebar.
   stand there. In the road view the stood-at viewpoint's arrows drape as
   outlines (the faced one heavier), *Where to look* lists them, and facing one
   sets `DriveState.lookBearing`, which a saved view keeps. *Viewing gap* then
-  opens the drawn timber along that arrow.
+  opens the drawn timber along that arrow (`viewingGapAlong`, **Facing a
+  block** below), up to the first block in its way.
 - **Ground in the road view.** The drawn forest floor, inventory cover, cut-block
   soil and mapped water are drawn whenever the road view is open, timber or not:
   *Standing timber* takes off only the trees. Floor, cover and soil stand aside
@@ -3581,6 +3584,34 @@ what places a stem and nothing else). The last two placements are kept
 (`patchCacheFor`), each harvest phase's arrays are kept per phase, so a before
 render's switch to before harvest and back finds the after-harvest stand again.
 
+**Before and after harvest without growing the stand again.** The road-view
+bar's *Before harvest* / *After harvest* switch changes only the cut ground: the
+blocks' openings, the clearings and the thinnings. A patch's stems depend only
+on the polygons within its own box and half a canopy tile of it (`placeTrees`
+prepares them over that box, and every cell has its own random stream), so a
+patch the blocks do not reach places exactly the same stems in both phases.
+The first switch therefore takes every such patch over from the other phase's
+stand (`harvestChangeBoxes` names the ground the two phases place differently,
+`patchUnchangedBy` tests a patch against it with a whole tile and one spacing
+to spare; `ForestOverlay`'s `carry`) and grows only the patches round the
+blocks. The stand is not rebuilt for it either: `ForestOverlay` reads the cut
+ground, the treated stems and the placements through a ref (`harvestRef`,
+`swapHarvest`), never as dependencies of its effect, so the layers, their
+programs and their atlases stay as they are and only the bands whose patches
+changed are uploaded again. The slash layer and one layer of each treated kind
+are made whatever the phase, empty where it cuts nothing. With a district plan,
+rebuilding the whole stand on a switch was one of the three costly steps of the
+road view's crash. Before, the first switch grew the whole stand again (some 440 patches at
+a far view, minutes in a throttled tab), long enough that the switch looked as
+if it did nothing. `forestPatches.test.ts` grows the taken-over patches in both
+phases and holds them equal. The phase is the drive's display state: it is in
+no run input and no scene fingerprint. Another renderer is still handed a new
+scene package for the other phase. Looking along the road the roadside timber
+hides most blocks in both phases; the cut shows once the view faces the block
+or one of its arrows (*Where to look*, needs a run) with *Viewing gap* on. On the
+Tabor sample at 6.2 km it is a bare patch on the far hill after harvest and
+standing timber before.
+
 ### Harvested ground
 
 After harvest a block's ground is soil; three more things make it read as a
@@ -3884,11 +3915,28 @@ nothing past them, since the assessment station is chosen on bare-earth
 sightlines. So while facing a block the stand leaves out a **viewing gap**: a
 wedge from the eye toward the block, as wide as the block looks plus 3°, out to
 30 m short of its nearest edge (1.5 km at most), as a pullout or a gap in the
-roadside timber would give (`viewingGapToward` in `forest.ts`). It is culled in
-the tree shaders against a per-frame uniform (`u_gap`), not cut as a clearing:
-a clearing that moved with the eye would regrow every forest patch each frame.
-*Viewing gap: on/off* on the road-view panel puts the timber back; no number
-moves either way.
+roadside timber would give (`viewingGapToward` in `forest.ts`). Facing an
+inventory arrow it runs **along** the arrow instead (`viewingGapAlong`): toward
+the arrow's tip, as wide as the arrow's far part looks plus 3°, out to the tip
+(1.5 km at most), stopping 30 m short of the first harvest block inside it
+(`ViewingGapTarget.blocks`), as the gap to a block does, so the block's own
+timber still stands before harvest and the *Before harvest* / *After harvest*
+switch shows the cut. An arrow starts at its viewpoint, a few metres from the eye, so
+read as a block it opened nothing: until December 2026 *Viewing gap along the
+arrow* said it was on and left every tree standing. It is culled in the tree
+shaders against a per-frame uniform (`u_gap`), not cut as a clearing: a
+clearing that moved with the eye would regrow every forest patch each frame.
+
+Two rules keep the gap clear in front of the lens. It opens from where the
+camera stands this frame (`DriveCamera`'s `liveEye`, read by `ForestOverlay`),
+not from the page's eye, which is rounded to about 10 m so the page does not
+re-render as the camera moves: a 5° wedge opened 10 m beside the camera missed
+the stems in front of it. And a stem is left out when its **crown** enters the
+wedge, not only its foot (`inViewingGap`, mirrored by the shaders' `inGap`):
+near the eye a 5° wedge is a metre wide, and stems just beside it stood their
+crowns across the view. A crown over the eye itself is left out too. A stem the
+gap leaves out lays no shadow, by the same rule. *Viewing gap* in *Drawn
+timber* puts the timber back; no number moves either way.
 
 The Worldgen and Nanite road previews accept `viewing-gap-v1` on the live camera channel.
 They also stream detailed trees over a resident coarse canopy on the road. The tile handoff,

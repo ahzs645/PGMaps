@@ -143,12 +143,18 @@ out float v_height;
 vec2 fade(float d) {
   return vec2(smoothstep(u_range.x, u_range.y, d), smoothstep(u_range.z, u_range.w, d));
 }
-// A viewing gap: unit direction (mercator frame), length in metres, cosine of
-// its half-angle. Length 0 is no gap. Stems inside it are not drawn.
+// A viewing gap: unit direction (mercator frame), length in metres, half-angle in
+// radians. Length 0 is no gap. A stem whose crown (reaching reach metres either
+// side of it) enters the wedge is not drawn, nor one whose crown is over the eye
+// (inViewingGap in forest.ts is the same rule).
 uniform vec4 u_gap;
-bool inGap(vec2 offset, float metres) {
-  if (u_gap.z <= 0.0 || metres > u_gap.z || metres < 0.5) return false;
-  return dot(normalize(offset - u_eye.xy), u_gap.xy) > u_gap.w;
+/** This layer's crown half-width per unit of a_scale.x, for the viewing gap. */
+uniform float u_gapReach;
+bool inGap(vec2 offset, float metres, float reach) {
+  if (u_gap.z <= 0.0 || metres > u_gap.z) return false;
+  if (metres <= max(0.5, reach)) return true;
+  float off = acos(clamp(dot(normalize(offset - u_eye.xy), u_gap.xy), -1.0, 1.0));
+  return off - asin(min(1.0, reach / metres)) < u_gap.w;
 }
 /** One metre, in mercator units at this latitude. */
 uniform float u_meterScale;
@@ -171,7 +177,7 @@ void main() {
   vec3 metres = vec3(across.x * a_scale.x, -across.y * a_scale.x, up * a_scale.y);
   v_distance = length(a_offset.xy - u_eye.xy) / u_meterScale;
   v_fade = fade(v_distance);
-  bool shown = v_fade.x > 0.0 && v_fade.y < 1.0 && v_distance >= u_nearCut && !inGap(a_offset.xy, v_distance);
+  bool shown = v_fade.x > 0.0 && v_fade.y < 1.0 && v_distance >= u_nearCut && !inGap(a_offset.xy, v_distance, a_scale.x * u_gapReach);
   gl_Position = shown ? u_matrix * vec4(a_offset + metres * u_meterScale, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 
   if (u_palette > 0.5) {
@@ -301,12 +307,18 @@ out float v_distance;
 vec2 fade(float d) {
   return vec2(smoothstep(u_range.x, u_range.y, d), smoothstep(u_range.z, u_range.w, d));
 }
-// A viewing gap: unit direction (mercator frame), length in metres, cosine of
-// its half-angle. Length 0 is no gap. Stems inside it are not drawn.
+// A viewing gap: unit direction (mercator frame), length in metres, half-angle in
+// radians. Length 0 is no gap. A stem whose crown (reaching reach metres either
+// side of it) enters the wedge is not drawn, nor one whose crown is over the eye
+// (inViewingGap in forest.ts is the same rule).
 uniform vec4 u_gap;
-bool inGap(vec2 offset, float metres) {
-  if (u_gap.z <= 0.0 || metres > u_gap.z || metres < 0.5) return false;
-  return dot(normalize(offset - u_eye.xy), u_gap.xy) > u_gap.w;
+/** This layer's crown half-width per unit of a_scale.x, for the viewing gap. */
+uniform float u_gapReach;
+bool inGap(vec2 offset, float metres, float reach) {
+  if (u_gap.z <= 0.0 || metres > u_gap.z) return false;
+  if (metres <= max(0.5, reach)) return true;
+  float off = acos(clamp(dot(normalize(offset - u_eye.xy), u_gap.xy), -1.0, 1.0));
+  return off - asin(min(1.0, reach / metres)) < u_gap.w;
 }
 uniform float u_meterScale;
 uniform vec2 u_cellSize;
@@ -404,7 +416,7 @@ void main() {
     v_views = vec3(mod(first, u_views), mod(first + 1.0, u_views), smoothstep(own - 0.08, own + 0.08, view - first));
   }
   // A lying crown is one card: crossed foreground planes would stack copies of it.
-  bool shown = v_fade.x > 0.0 && v_fade.y < 1.0 && v_distance >= u_nearCut && !inGap(a_offset.xy, v_distance) &&
+  bool shown = v_fade.x > 0.0 && v_fade.y < 1.0 && v_distance >= u_nearCut && !inGap(a_offset.xy, v_distance, a_scale.x * u_gapReach) &&
     !(v_top > 0.5 && a_corner.z > 0.5) &&
     !(v_tile > 0.5 && (a_ground.z <= 0.0 || v_distance < u_tileFade.x));
   gl_Position = shown ? u_matrix * vec4(a_offset + metres * u_meterScale, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
@@ -1304,9 +1316,11 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
           Math.sin(bearing),
           -Math.cos(bearing),
           gap.lengthMeters,
-          Math.cos((gap.halfAngleDegrees * Math.PI) / 180),
+          (gap.halfAngleDegrees * Math.PI) / 180,
         )
-      } else gl.uniform4f(gapLocation, 0, 0, 0, 1)
+      } else gl.uniform4f(gapLocation, 0, 0, 0, 0)
+      // A card is a_scale.x across; a mesh's crown is CONE_BASE_DIAMETER across in its own units.
+      gl.uniform1f(uniform('u_gapReach'), billboard ? 0.5 : CONE_BASE_DIAMETER / 2)
       gl.uniform4fv(rangeLocation, options.range ?? [-2, -1, 99000, 100000])
       gl.uniform1f(meterScaleLocation, meterScale)
       gl.uniform1f(nearCutLocation, nearCut)

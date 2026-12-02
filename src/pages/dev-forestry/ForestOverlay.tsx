@@ -1,14 +1,16 @@
 /** Stable geographic forest tiles, grown progressively against a fixed DEM. */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useMap } from '@/components/ui/map'
 import {
   TREE_DRAWING_IDS,
   coniferMesh,
   treeDrawing,
-  viewingGapToward,
+  inViewingGap,
+  viewingGapFor,
   type InventoryStand,
   type Thinning,
   type TreeInstance,
+  type ViewingGapTarget,
 } from './forest'
 import { TREE_DRAWINGS, buildImpostorAtlas, drawingPalette } from './impostor'
 import {
@@ -59,7 +61,10 @@ import {
   forestPatches,
   growForestPatch,
   isFarBand,
+  harvestChangeBoxes,
   orderForestPatches,
+  patchUnchangedBy,
+  type LngLatBox,
 } from './forestPatches'
 import { DRIVE_FOREST_CONTEXT_METERS } from './driveForestTerrain'
 import { haversineMeters, type PolygonGeometry } from './visibility'
@@ -119,8 +124,15 @@ export type ForestOverlayProps = {
   active: boolean
   configuration: ForestConfiguration
   centre: { lng: number; lat: number } | null
-  /** A block to keep a viewing gap open toward, from wherever the eye is. */
-  gapTarget?: PolygonGeometry | null
+  /** A block to keep a viewing gap open toward, or an arrow to keep it open along, from wherever the eye is. */
+  gapTarget?: ViewingGapTarget | null
+  /**
+   * Where the camera stands now, written by the drive camera every frame (`DriveCamera`'s `liveEye`). `centre` is
+   * the page's eye, rounded to about 10 m so it re-renders nothing as the camera moves: good enough to grow patches
+   * round, but a viewing gap opened from it started up to 10 m beside the camera and left the stems in front of the
+   * lens standing. Read each frame for the gap and the distance bands; ignored when it is not near `centre`.
+   */
+  liveEye?: RefObject<{ lng: number; lat: number } | null>
   terrainMessage?: string | null
   /**
    * Where the trees' light comes from: a unit vector in the mercator frame (x east, y south, z up).
@@ -148,8 +160,19 @@ export type ForestOverlayProps = {
   background?: ForestBackground | null
   /** The background band's read is still out (`useDriveTerrain`'s `forestContextLoading`). Read each frame. */
   backgroundPending?: boolean
+  /**
+   * The other harvest phase's placed patches and the ground where the two phases differ (`harvestChangeBoxes`): a patch
+   * that ground does not reach is taken from them rather than grown (`patchUnchangedBy`), so switching *Before harvest*
+   * / *After harvest* grows only the patches round the blocks. Read as patches are grown.
+   */
+  carry?: { patches: Map<string, TreeInstance[]>; changed: LngLatBox[] } | null
 }
 const LAYER_ID = 'forestry-trees'
+/** The camera's own place counts only this near the page's rounded eye; farther, it is left from another stand. */
+const LIVE_EYE_REACH_METERS = 100
+/** A viewing gap to the nearest degree and 5 m: the shadows are laid again when it moves that much. */
+const gapKeyOf = (gap: { bearingDegrees: number; halfAngleDegrees: number; lengthMeters: number } | null) =>
+  gap ? `${Math.round(gap.bearingDegrees)},${Math.round(gap.halfAngleDegrees)},${Math.round(gap.lengthMeters / 5)}` : ''
 /** How often a whole stand looks at the eye again, ms: no frame is asked for while nothing moves. */
 const FOREST_IDLE_POLL_MS = 200
 
@@ -158,6 +181,14 @@ export function ForestOverlay(props: ForestOverlayProps) {
   const eyeRef = useRef(props.centre)
   const statusRef = useRef(props.onStatus)
   eyeRef.current = props.centre
+  const liveEyeRef = useRef(props.liveEye)
+  liveEyeRef.current = props.liveEye
+  // Where the camera stands, for each frame: its own place where the drive camera reports one near the page's eye.
+  const cameraEye = () => {
+    const centre = eyeRef.current
+    const live = liveEyeRef.current?.current
+    return live && centre && haversineMeters(live, centre) < LIVE_EYE_REACH_METERS ? live : centre
+  }
   // Read each frame, so the gap follows the eye without regrowing the stand.
   const gapTargetRef = useRef(props.gapTarget ?? null)
   gapTargetRef.current = props.gapTarget ?? null
@@ -167,6 +198,8 @@ export function ForestOverlay(props: ForestOverlayProps) {
   shadowsRef.current = props.shadows ?? false
   const backgroundRef = useRef(props.background ?? null)
   backgroundRef.current = props.background ?? null
+  const carryRef = useRef(props.carry ?? null)
+  carryRef.current = props.carry ?? null
   const backgroundPendingRef = useRef(props.backgroundPending ?? false)
   backgroundPendingRef.current = props.backgroundPending ?? false
   statusRef.current = props.onStatus
@@ -194,6 +227,16 @@ export function ForestOverlay(props: ForestOverlayProps) {
   // invalidate readiness during render, before the replacement effect runs.
   const ownPatches = useMemo(() => ({ configuration, tiles: new Map<string, TreeInstance[]>() }), [configuration]).tiles
   const patches = props.patches ?? ownPatches
+  // What the harvest phase changes: the cut ground, what a prescription leaves and the placements grown on them. Read
+  // by the stand through a ref, never a dependency of its effect: *Before harvest* / *After harvest* swaps the patches
+  // the blocks reach in place, and the layers, their programs and atlases stay as they are. Rebuilding the whole stand
+  // for a phase switch was one of the three costly steps of the road view's crash with a district plan.
+  const harvestNow = useMemo(
+    () => ({ configuration, patches, clearings, openings, thinnings, treated }),
+    [configuration, patches, clearings, openings, thinnings, treated],
+  )
+  const harvestRef = useRef(harvestNow)
+  harvestRef.current = harvestNow
   // The baked cards take about two seconds to make the first time, a drawing at a time between
   // frames; until they are ready the stand is drawn from the silhouettes, then drawn again.
   const [bakedTrees, setBakedTrees] = useState(bakedImpostorAtlas)
@@ -220,16 +263,23 @@ export function ForestOverlay(props: ForestOverlayProps) {
     if (!active || !isLoaded || !map) return
     if (!elevation) {
       statusRef.current?.({
-        configuration,
+        configuration: harvestRef.current.configuration,
         treeCount: 0,
         trianglesPerTree: 0,
         error: terrainMessage ?? 'Loading preview terrain…',
       })
       return
     }
-    statusRef.current?.({ configuration, treeCount: 0, trianglesPerTree: 0, error: null, ready: false })
+    statusRef.current?.({
+      configuration: harvestRef.current.configuration,
+      treeCount: 0,
+      trianglesPerTree: 0,
+      error: null,
+      ready: false,
+    })
     const initialEye = eyeRef.current
     if (!initialEye) return
+    let harvest = harvestRef.current
     const anchorLatitude = sceneLatitude ?? initialEye.lat
     const bands = forestBands(farRadiusMeters, DRIVE_FOREST_CONTEXT_METERS)
     const coreBands = bands.filter((band) => !band.background)
@@ -301,44 +351,45 @@ export function ForestOverlay(props: ForestOverlayProps) {
         look,
       }),
     )
-    // Slash and stumps on cut ground near enough to see them.
-    const debrisLayer =
-      openings && openings.length > 0
-        ? createTreeLayer(`${LAYER_ID}-debris`, {
-            style: 'solid',
-            mesh: debrisMesh(1),
-            range: [-2, -1, DEBRIS_REACH_METERS - 50, DEBRIS_REACH_METERS],
-            look,
-          })
-        : null
+    // Slash and stumps on cut ground near enough to see them. Made whether or not this phase cuts any, so switching
+    // to a phase that does fills it rather than rebuilding the stand.
+    const debrisLayer = createTreeLayer(`${LAYER_ID}-debris`, {
+      style: 'solid',
+      mesh: debrisMesh(1),
+      range: [-2, -1, DEBRIS_REACH_METERS - 50, DEBRIS_REACH_METERS],
+      look,
+    })
     const debrisCache = new Map<string, TreeInstance[]>()
-    // A prescription's stumps, felled trees and logs: placed once, they do not follow the eye's patches.
-    const treatedLayers = treated
-      ? (
-          [
-            ['stump', stumpMesh(), false],
-            ['felled', felledTreeMesh(), true],
-            ['log', logMesh(), true],
-            ['snag', snagMesh(), false],
-          ] as const
-        ).flatMap(([kind, mesh, headings]) => {
-          const stems = treated[kind].flatMap((stem) => {
+    // A prescription's stumps, felled trees and logs: placed once, they do not follow the eye's patches. One layer of
+    // each kind always, filled for the phase shown (`setTreated`), empty before harvest.
+    const treatedLayers = (
+      [
+        ['stump', stumpMesh(), false],
+        ['felled', felledTreeMesh(), true],
+        ['log', logMesh(), true],
+        ['snag', snagMesh(), false],
+      ] as const
+    ).map(([kind, mesh, headings]) => ({
+      kind,
+      layer: createTreeLayer(`${LAYER_ID}-treated-${kind}`, {
+        style: 'solid',
+        mesh,
+        headings,
+        range: [-2, -1, DEBRIS_REACH_METERS - 50, DEBRIS_REACH_METERS],
+        look,
+      }),
+    }))
+    const setTreated = (treated: ForestConfiguration['treated']) => {
+      for (const { kind, layer } of treatedLayers)
+        layer.setTrees(
+          (treated?.[kind] ?? []).flatMap((stem) => {
             const height = elevation.elevationAt(stem.lng, stem.lat)
             return Number.isFinite(height) ? [{ ...stem, elevationMeters: height }] : []
-          })
-          if (stems.length === 0) return []
-          const layer = createTreeLayer(`${LAYER_ID}-treated-${kind}`, {
-            style: 'solid',
-            mesh,
-            headings,
-            range: [-2, -1, DEBRIS_REACH_METERS - 50, DEBRIS_REACH_METERS],
-            look,
-          })
-          layer.setTrees(stems)
-          return [layer]
-        })
-      : []
-    const layers = [...distantLayers, ...(debrisLayer ? [debrisLayer] : []), ...treatedLayers, ...detailLayers]
+          }),
+        )
+    }
+    setTreated(harvest.treated)
+    const layers = [...distantLayers, debrisLayer, ...treatedLayers.map(({ layer }) => layer), ...detailLayers]
     const shadowLayer = createTreeShadowLayer()
     let lastMatrix: ArrayLike<number> | null = null
     let movedAt = performance.now()
@@ -363,7 +414,7 @@ export function ForestOverlay(props: ForestOverlayProps) {
         gl: WebGLRenderingContext | WebGL2RenderingContext,
         args: Parameters<(typeof layers)[0]['render']>[1],
       ) => {
-        const eye = eyeRef.current
+        const eye = cameraEye()
         if (eye) {
           for (const layer of layers) layer.setSun(sunRef.current)
           // Shadows first: they lie on the ground, and every stem is drawn over them.
@@ -372,7 +423,8 @@ export function ForestOverlay(props: ForestOverlayProps) {
             shadowLayer.render(gl, args)
           }
           const target = gapTargetRef.current
-          const gap = target ? viewingGapToward(eye, target) : null
+          const gap = target ? viewingGapFor(eye, target) : null
+          if (target && gapKeyOf(gap) !== shadowGapKey) refreshShadows(nearestTrees)
           // Moving or still, read off the matrix the frame is drawn with: a
           // turn of the head counts as moving as much as a step does.
           const matrix = args.defaultProjectionData?.mainMatrix ?? args.modelViewProjectionMatrix
@@ -399,11 +451,9 @@ export function ForestOverlay(props: ForestOverlayProps) {
             layer.setNearCut(still ? detailRadiusMeters - DETAIL_BLEND_METERS : 0)
             layer.render(gl, args)
           }
-          if (debrisLayer) {
-            debrisLayer.setEye(eye)
-            debrisLayer.render(gl, args)
-          }
-          for (const layer of treatedLayers) {
+          debrisLayer.setEye(eye)
+          debrisLayer.render(gl, args)
+          for (const { layer } of treatedLayers) {
             layer.setEye(eye)
             layer.render(gl, args)
           }
@@ -454,7 +504,7 @@ export function ForestOverlay(props: ForestOverlayProps) {
       },
     }
     map.addLayer(wrapper as never)
-    const cache = patches
+    let cache = harvest.patches
     const uploaded = bands.map(() => forestPatchBatch<TreeInstance>(undefined, new Map()))
     let uploadedDebris = forestPatchBatch<TreeInstance>(undefined, new Map())
     let lastEye = initialEye,
@@ -488,27 +538,28 @@ export function ForestOverlay(props: ForestOverlayProps) {
       )
     }
     let nearestTrees: TreeInstance[] = []
+    // The gap the shadows were last laid for, so a gap that moves with the camera lays them again.
+    let shadowGapKey = ''
     // The stems near enough to lay a shadow, laid again when the eye has moved or the light has.
     let shadowKey = ''
     const refreshShadows = (nearest: TreeInstance[]) => {
       if (!shadowsRef.current) return
       const sun = sunRef.current ?? FIXED_TREE_SUN
       // A stem the viewing gap leaves undrawn lays no shadow either: a wedge of bare ground under
-      // the shadows of the trees taken out of it was a black band across the foreground.
+      // the shadows of the trees taken out of it was a black band across the foreground. The gap is
+      // the one the trees are drawn with: from the camera, by the same rule (`inViewingGap`).
       const target = gapTargetRef.current
-      const gap = target ? viewingGapToward(detailEye, target) : null
-      const gapCos = gap ? Math.cos((gap.halfAngleDegrees * Math.PI) / 180) : 1
-      const gapBearing = gap ? (gap.bearingDegrees * Math.PI) / 180 : 0
-      const eastPerDegree = 111_320 * Math.cos((detailEye.lat * Math.PI) / 180)
+      const eye = cameraEye() ?? detailEye
+      const gap = target ? viewingGapFor(eye, target) : null
+      shadowGapKey = gapKeyOf(gap)
+      const eastPerDegree = 111_320 * Math.cos((eye.lat * Math.PI) / 180)
       const within = nearest.filter((tree) => {
-        const east = (tree.lng - detailEye.lng) * eastPerDegree
-        const north = (tree.lat - detailEye.lat) * 111_320
-        const metres = Math.hypot(east, north)
-        if (metres >= SHADOW_REACH_METERS) return false
-        if (!gap || metres > gap.lengthMeters || metres < 0.5) return true
-        return (east * Math.sin(gapBearing) + north * Math.cos(gapBearing)) / metres <= gapCos
+        const east = (tree.lng - eye.lng) * eastPerDegree
+        const north = (tree.lat - eye.lat) * 111_320
+        if (Math.hypot(east, north) >= SHADOW_REACH_METERS) return false
+        return !gap || !inViewingGap(gap, east, north, (tree.heightMeters * tree.slenderness) / 2)
       })
-      const key = `${within.length}:${detailEye.lng.toFixed(5)},${detailEye.lat.toFixed(5)}:${sun.join(',')}:${gap ? `${gap.bearingDegrees.toFixed(1)},${gap.lengthMeters.toFixed(0)}` : ''}`
+      const key = `${within.length}:${eye.lng.toFixed(5)},${eye.lat.toFixed(5)}:${sun.join(',')}:${shadowGapKey}`
       if (key === shadowKey) return
       shadowKey = key
       shadowLayer.setTrees(within, sun, elevation)
@@ -522,12 +573,10 @@ export function ForestOverlay(props: ForestOverlayProps) {
         const debris = debrisCache.get(patch.key)
         if (debris?.length) debrisGroups.set(patch.key, debris)
       }
-      if (debrisLayer) {
-        const batch = forestPatchBatch(uploadedDebris, debrisGroups)
-        if (batch !== uploadedDebris) {
-          debrisLayer.setTrees(batch.items)
-          uploadedDebris = batch
-        }
+      const debrisBatch = forestPatchBatch(uploadedDebris, debrisGroups)
+      if (debrisBatch !== uploadedDebris) {
+        debrisLayer.setTrees(debrisBatch.items)
+        uploadedDebris = debrisBatch
       }
       count = 0
       groups.forEach((parts, i) => {
@@ -546,7 +595,7 @@ export function ForestOverlay(props: ForestOverlayProps) {
       patchCount = cache.size
       const triangles = layers.reduce((sum, layer) => sum + layer.treeCount * layer.trianglesPerTree, 0)
       statusRef.current?.({
-        configuration,
+        configuration: harvest.configuration,
         treeCount: count,
         ready: cache.size === wanted.length && !backgroundPending,
         backgroundPending,
@@ -564,9 +613,49 @@ export function ForestOverlay(props: ForestOverlayProps) {
       map.triggerRepaint()
     }
     const needsDebrisFor = (patch: (typeof wanted)[number]) =>
-      !!debrisLayer && bands[patch.band].near < DEBRIS_REACH_METERS && !debrisCache.has(patch.key)
+      !!harvest.openings?.length && bands[patch.band].near < DEBRIS_REACH_METERS && !debrisCache.has(patch.key)
+    // The harvest phase changed: keep every patch the cut ground does not reach (it places exactly the same stems in
+    // both phases, `patchUnchangedBy`), and grow again only those round the blocks.
+    const swapHarvest = (next: typeof harvest) => {
+      const changed = harvestChangeBoxes(
+        { clearings: harvest.clearings, openings: harvest.openings ?? [], thinnings: harvest.thinnings ?? [] },
+        { clearings: next.clearings, openings: next.openings ?? [], thinnings: next.thinnings ?? [] },
+      )
+      const unchanged = (patch: (typeof wanted)[number]) => patchUnchangedBy(patch, bands[patch.band], changed)
+      if (next.patches !== cache) {
+        for (const patch of wanted) {
+          const kept = cache.get(patch.key)
+          if (kept && !next.patches.has(patch.key) && unchanged(patch)) next.patches.set(patch.key, kept)
+        }
+        cache = next.patches
+        const keys = new Set(wanted.map((patch) => patch.key))
+        for (const key of cache.keys()) if (!keys.has(key)) cache.delete(key)
+      } else {
+        for (const patch of wanted) if (!unchanged(patch)) cache.delete(patch.key)
+      }
+      for (const patch of wanted) if (!unchanged(patch)) debrisCache.delete(patch.key)
+      if (next.treated !== harvest.treated) setTreated(next.treated)
+      harvest = next
+      dirty = true
+    }
     const tick = (time: number) => {
       if (disposed) return
+      const nextHarvest = harvestRef.current
+      if (nextHarvest !== harvest) {
+        if (
+          nextHarvest.patches !== cache ||
+          nextHarvest.clearings !== harvest.clearings ||
+          nextHarvest.openings !== harvest.openings ||
+          nextHarvest.thinnings !== harvest.thinnings ||
+          nextHarvest.treated !== harvest.treated
+        )
+          swapHarvest(nextHarvest)
+        // Otherwise only the configuration's identity moved (a new object for the same stand): report under it.
+        else {
+          harvest = nextHarvest
+          dirty = true
+        }
+      }
       const eye = eyeRef.current
       // Keep a preloaded guard outside the visible bands before moving the
       // membership anchor. Existing foreground stems never change representation.
@@ -621,29 +710,36 @@ export function ForestOverlay(props: ForestOverlayProps) {
         // over ground its read does not know.
         const own = band.background && background ? background : null
         if (needsTrees) {
+          // The other phase's stand placed exactly these stems here where the harvest does not reach.
+          const carry = carryRef.current
+          const carried =
+            carry && carry.patches !== cache && patchUnchangedBy(patch, band, carry.changed)
+              ? carry.patches.get(patch.key)
+              : undefined
           cache.set(
             patch.key,
-            growForestPatch(
-              patch,
-              band,
-              {
-                stands,
-                clearings,
-                openings,
-                thinnings,
-                inventory: own ? own.inventory : inventory,
-                heightMeters: standHeightMeters,
-                ...(own ? { canopyKnownAt: own.knownAt } : {}),
-              },
-              own ? own.elevation : elevation,
-              anchorLatitude,
-            ),
+            carried ??
+              growForestPatch(
+                patch,
+                band,
+                {
+                  stands,
+                  clearings: harvest.clearings,
+                  openings: harvest.openings,
+                  thinnings: harvest.thinnings,
+                  inventory: own ? own.inventory : inventory,
+                  heightMeters: standHeightMeters,
+                  ...(own ? { canopyKnownAt: own.knownAt } : {}),
+                },
+                own ? own.elevation : elevation,
+                anchorLatitude,
+              ),
           )
         }
         if (needsDebris) {
           debrisCache.set(
             patch.key,
-            placeDebris(openings!, patch.bounds, 12, patch.band + 1).flatMap((pile) => {
+            placeDebris(harvest.openings ?? [], patch.bounds, 12, patch.band + 1).flatMap((pile) => {
               const height = elevation.elevationAt(pile.lng, pile.lat)
               return Number.isFinite(height) ? [{ ...pile, elevationMeters: height }] : []
             }),
@@ -682,14 +778,18 @@ export function ForestOverlay(props: ForestOverlayProps) {
       } catch {
         // The map was removed first: React runs a removed tree's cleanups parent first.
       }
-      statusRef.current?.({ configuration, treeCount: 0, trianglesPerTree: 0, error: null, ready: false })
+      statusRef.current?.({
+        configuration: harvest.configuration,
+        treeCount: 0,
+        trianglesPerTree: 0,
+        error: null,
+        ready: false,
+      })
       // Keep this configuration's CPU placements for reopening; GPU layers are released.
     }
   }, [
     active,
     hasEye,
-    configuration,
-    patches,
     atlas,
     clumpAtlas,
     baked,
@@ -699,10 +799,6 @@ export function ForestOverlay(props: ForestOverlayProps) {
     elevation,
     terrainMessage,
     stands,
-    clearings,
-    openings,
-    thinnings,
-    treated,
     inventory,
     standHeightMeters,
     style,

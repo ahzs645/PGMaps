@@ -1169,6 +1169,128 @@ export function viewingGapToward(
   }
 }
 
+/** What a viewing gap opens toward: a block it stops short of, or an inventory arrow it runs along. */
+export type ViewingGapTarget = {
+  kind: 'block' | 'arrow'
+  geometry: PolygonGeometry
+  /** Blocks an arrow's gap stops short of, so their standing timber stays drawn before harvest. */
+  blocks?: PolygonGeometry[]
+}
+
+/**
+ * The wedge of drawn timber to leave out so the view along an inventory arrow is open: from the eye toward the
+ * arrow's tip, as wide as the arrow's far part looks, out to the tip. An arrow starts at its viewpoint (a median 8 m
+ * from it), so its near vertices say nothing about which way it looks: only the vertices past `nearMeters` set the
+ * gap's width. Read as a block (`viewingGapToward`), the arrow's tail beside the eye opened no gap at all. Null when
+ * the whole arrow is within `nearMeters` of the eye.
+ */
+export function viewingGapAlong(
+  eye: { lng: number; lat: number },
+  arrow: PolygonGeometry,
+  {
+    maxLengthMeters = 1500,
+    marginDegrees = 3,
+    nearMeters = 60,
+    blocks = [],
+    edgeMeters = 30,
+  }: {
+    maxLengthMeters?: number
+    marginDegrees?: number
+    nearMeters?: number
+    blocks?: PolygonGeometry[]
+    edgeMeters?: number
+  } = {},
+): ViewingGap | null {
+  const rings = arrow.type === 'Polygon' ? [arrow.coordinates[0]] : arrow.coordinates.map((polygon) => polygon[0])
+  const latScale = Math.cos((eye.lat * Math.PI) / 180)
+  const far = rings
+    .flatMap((ring) => ring.slice(0, -1))
+    .map(([lng, lat]) => {
+      const east = (lng - eye.lng) * METERS_PER_DEGREE_LAT * latScale
+      const north = (lat - eye.lat) * METERS_PER_DEGREE_LAT
+      return { east, north, distance: Math.hypot(east, north) }
+    })
+    .filter((p) => p.distance >= nearMeters)
+  if (!far.length) return null
+  const tip = far.reduce((best, p) => (p.distance > best.distance ? p : best))
+  const bearing = (Math.atan2(tip.east, tip.north) * 180) / Math.PI
+  const spread = Math.max(
+    ...far.map((p) =>
+      Math.abs((((((Math.atan2(p.east, p.north) * 180) / Math.PI - bearing) % 360) + 540) % 360) - 180),
+    ),
+  )
+  const halfAngleDegrees = Math.min(35, Math.max(5, spread + marginDegrees))
+  const blockEdge = nearestBlockInWedge(eye, bearing, halfAngleDegrees, blocks)
+  return {
+    bearingDegrees: (bearing + 360) % 360,
+    halfAngleDegrees,
+    lengthMeters: Math.max(0, Math.min(maxLengthMeters, tip.distance, blockEdge - edgeMeters)),
+  }
+}
+
+/**
+ * How far from the eye the nearest block outline lies inside a wedge, its edges read every `stepMeters`; Infinity when
+ * none does. A block the eye stands in is passed over: it has no edge to stop short of.
+ */
+function nearestBlockInWedge(
+  eye: { lng: number; lat: number },
+  bearingDegrees: number,
+  halfAngleDegrees: number,
+  blocks: PolygonGeometry[],
+  stepMeters = 5,
+): number {
+  const latScale = Math.cos((eye.lat * Math.PI) / 180)
+  let nearest = Infinity
+  for (const block of blocks) {
+    if (pointInPolygon(block, eye.lng, eye.lat)) continue
+    const rings = block.type === 'Polygon' ? block.coordinates : block.coordinates.flat()
+    for (const ring of rings) {
+      for (let i = 1; i < ring.length; i += 1) {
+        const ax = (ring[i - 1][0] - eye.lng) * METERS_PER_DEGREE_LAT * latScale
+        const ay = (ring[i - 1][1] - eye.lat) * METERS_PER_DEGREE_LAT
+        const bx = (ring[i][0] - eye.lng) * METERS_PER_DEGREE_LAT * latScale
+        const by = (ring[i][1] - eye.lat) * METERS_PER_DEGREE_LAT
+        const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / stepMeters))
+        for (let k = 0; k <= steps; k += 1) {
+          const east = ax + ((bx - ax) * k) / steps
+          const north = ay + ((by - ay) * k) / steps
+          const distance = Math.hypot(east, north)
+          if (distance >= nearest) continue
+          const off = Math.abs(
+            (((((Math.atan2(east, north) * 180) / Math.PI - bearingDegrees) % 360) + 540) % 360) - 180,
+          )
+          if (off <= halfAngleDegrees) nearest = distance
+        }
+      }
+    }
+  }
+  return nearest
+}
+
+/** The viewing gap from the eye for what it opens toward (`viewingGapToward`, `viewingGapAlong`). */
+export function viewingGapFor(eye: { lng: number; lat: number }, target: ViewingGapTarget): ViewingGap | null {
+  return target.kind === 'arrow'
+    ? viewingGapAlong(eye, target.geometry, { blocks: target.blocks })
+    : viewingGapToward(eye, target.geometry)
+}
+
+/**
+ * Whether a stem is left out by a viewing gap: the stem `eastMeters`, `northMeters` from the eye, its crown reaching
+ * `reachMeters` either side of it. A stem counts when its crown, not only its foot, enters the wedge: near the eye a
+ * 5° wedge is a metre wide, and stems just beside it stood their crowns across the view the gap was opened for. A crown
+ * over the eye itself is left out too. Stems beyond the gap's length stand (a block's edge trees). The tree layers'
+ * shaders (`inGap`, `treeLayer.ts`) apply the same rule.
+ */
+export function inViewingGap(gap: ViewingGap, eastMeters: number, northMeters: number, reachMeters: number): boolean {
+  const metres = Math.hypot(eastMeters, northMeters)
+  if (gap.lengthMeters <= 0 || metres > gap.lengthMeters) return false
+  if (metres <= Math.max(0.5, reachMeters)) return true
+  const bearing = (gap.bearingDegrees * Math.PI) / 180
+  const cos = (eastMeters * Math.sin(bearing) + northMeters * Math.cos(bearing)) / metres
+  const off = Math.acos(Math.max(-1, Math.min(1, cos)))
+  return off - Math.asin(Math.min(1, reachMeters / metres)) < (gap.halfAngleDegrees * Math.PI) / 180
+}
+
 /**
  * A polygon the width of a road, along a road.
  *

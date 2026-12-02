@@ -98,6 +98,8 @@ export type SceneLayerData = {
   forestConfiguration: ComponentProps<typeof ForestOverlay>['configuration']
   /** The stand's placed patches, kept across the road view's map closing and reopening. */
   forestPatches: ComponentProps<typeof ForestOverlay>['patches']
+  /** The other harvest phase's patches it can lend (`ForestOverlay`'s `carry`). */
+  forestCarry: ComponentProps<typeof ForestOverlay>['carry']
   /**
    * The road view's stand is put away while another engine draws a capture's place (`RELEASE_ROAD_VIEW_STAND_FOR_ENGINE`):
    * the overlay stands down, so its tree layers leave the map and their GPU buffers go, and it grows again when cleared.
@@ -111,7 +113,9 @@ export type SceneLayerData = {
   treeSun: ComponentProps<typeof ForestOverlay>['sun']
   /** Whether the nearest trees lay shadows on the ground (`ForestOverlay`'s `shadows`). */
   treeShadows: boolean
-  viewingGapTarget: GeoJSON.Polygon | GeoJSON.MultiPolygon | null
+  viewingGapTarget: ComponentProps<typeof ForestOverlay>['gapTarget']
+  /** Where the drive camera stands this frame (`ForestOverlay`'s `liveEye`). */
+  liveEye: ComponentProps<typeof ForestOverlay>['liveEye']
   previewTerrainMessage: string | null
   /** Where "Find a landform from the terrain" reads from: a picked point or an inventory viewpoint. */
   landformVantage: LandformVantagePoint | null
@@ -236,7 +240,9 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
     routeOutline,
     forestConfiguration,
     forestPatches,
+    forestCarry,
     viewingGapTarget,
+    liveEye,
     forestGround,
     previewRoad,
     previewRoadScar,
@@ -420,10 +426,12 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
             active={drive.forest && !data.forestReleased}
             configuration={forestConfiguration}
             patches={forestPatches}
+            carry={forestCarry}
             background={data.forestBackground}
             backgroundPending={data.forestBackgroundPending}
             centre={driveEye}
             gapTarget={viewingGapTarget}
+            liveEye={liveEye}
             terrainMessage={data.previewTerrainMessage}
             sun={data.treeSun}
             shadows={data.treeShadows}

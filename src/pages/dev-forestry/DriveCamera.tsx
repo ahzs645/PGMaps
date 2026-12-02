@@ -1,7 +1,7 @@
 import { useElementSize } from '@/hooks/useElementSize'
 import { useSizeFold, type FoldThresholds } from '@/hooks/useSizeFold'
 import { StyledSelect } from '@/components/ui/form-field'
-import type { ReactNode } from 'react'
+import type { MutableRefObject, ReactNode } from 'react'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, TriangleAlert, X } from 'lucide-react'
@@ -62,6 +62,11 @@ type Props = {
   lookAt: DriveLookAt | null
   spotBearing: number
   onPosition: (position: DrivePose) => void
+  /**
+   * Written every frame with where the camera stands, exactly (`onPosition` reports a few times a second and the
+   * page rounds what it keeps). The drawn stand reads it for its viewing gap (`ForestOverlay`'s `liveEye`).
+   */
+  liveEye?: MutableRefObject<{ lng: number; lat: number } | null>
   onReachEnd?: () => void
   onPause?: () => void
   onExit?: () => void
@@ -254,6 +259,7 @@ export function DriveCamera(props: Props) {
       const walk = standRoad && current.standAt ? offsetFrom(standRoad, current.standAt) : walkRef.current
       const options: DriveOptions = { ...current, ...viewRef.current, walk, onStatus: setStatus }
       controller.tick(time, options)
+      if (current.liveEye) current.liveEye.current = controller.placed
       if (current.playing || held.size > 0 || controller.currentStatus !== 'ready' || time < awakeUntil)
         frame = view.requestAnimationFrame(render)
     }
