@@ -4,6 +4,7 @@
  * Map PDF prints it with the rest. DOM and network free.
  */
 import type { RasterClass } from '@/lib/forestry/blockSheet/styles'
+import type { DrawnCanopySourceId } from '@/lib/forestry/canopy/canopySources'
 import type { PlanLegendSection } from '../planLegendModel'
 
 /** The outline of an area drawn for saving the canopy. */
@@ -22,22 +23,31 @@ export function canopyClassLabel(c: RasterClass) {
   return `Under ${c.max} m`
 }
 
+/** What the legend says of each source under its title. */
+const SOURCE_NOTE: Record<DrawnCanopySourceId, string> = {
+  'meta-chm-v2': 'Meta CHM v2 · modelled, not measured',
+  'eth-2020': 'ETH 2020, 10 m · modelled, not measured',
+  'own-chm': 'From your own files',
+}
+
 export function canopyLegendSection({
   classes,
   opacity,
+  source = 'meta-chm-v2',
   imagery,
   action,
 }: {
   classes: readonly RasterClass[]
   opacity: number
+  source?: DrawnCanopySourceId
   /** The imagery years under the view, e.g. `2016–2020`. */
   imagery?: string | null
   action?: PlanLegendSection['action']
 }): PlanLegendSection {
   return {
     id: 'canopy-height',
-    title: 'Canopy height (CHM v2)',
-    description: `Modelled, not measured · under 5 m clear${imagery ? ` · imagery ${imagery}` : ''}`,
+    title: 'Canopy height',
+    description: `${SOURCE_NOTE[source]} · under 5 m clear${imagery ? ` · imagery ${imagery}` : ''}`,
     ...(action ? { action } : {}),
     entries: classes
       .filter((c) => c.color)

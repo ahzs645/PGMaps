@@ -12,6 +12,7 @@
  * (`readMetaChm`) and passes geotiff.js's writer in.
  */
 import type { RasterClass } from '@/lib/forestry/blockSheet/styles'
+import { ETH_CHM_CREDIT } from './canopySources'
 import { canopyClassOf } from './chmView'
 import {
   mercatorPixel,
@@ -95,16 +96,35 @@ export function chmExportLevel(bounds: LonLatBounds, maxPixels = CHM_EXPORT_MAX_
   return null
 }
 
-/** A ring in the grid's cell coordinates (x right, y down, cell (0, 0) at the window's corner). */
-function gridRing(grid: CanopyGrid, ring: Ring): [number, number][] {
-  return ring.map(([lon, lat]) => {
-    const [x, y] = mercatorPixel(lon, lat, grid.zoom)
-    return [x - grid.x0, y - grid.y0]
-  })
+/**
+ * A grid of cells to clip, on any lon/lat-addressable grid: Meta CHM v2's Mercator window or ETH's
+ * lon/lat one. `cellOf` gives a point's cell coordinates (x right, y down, cell (0, 0) at the window's
+ * corner); `cellSizeM` is a cell's ground size across and down at the window's latitude.
+ */
+export interface ClipGrid {
+  width: number
+  height: number
+  data: Uint8Array
+  cellOf: (lon: number, lat: number) => [number, number]
+  cellSizeM: [number, number]
+}
+
+/** A Meta CHM v2 window as a grid to clip. Mercator cells are square on the ground. */
+export function mercatorClipGrid(grid: CanopyGrid): ClipGrid {
+  return {
+    width: grid.width,
+    height: grid.height,
+    data: grid.data,
+    cellOf: (lon, lat) => {
+      const [x, y] = mercatorPixel(lon, lat, grid.zoom)
+      return [x - grid.x0, y - grid.y0]
+    },
+    cellSizeM: [grid.cellM, grid.cellM],
+  }
 }
 
 /** Marks every cell whose centre is inside the rings (even–odd, so holes stay out). */
-function fillRings(grid: CanopyGrid, rings: [number, number][][], inside: Uint8Array) {
+function fillRings(grid: ClipGrid, rings: [number, number][][], inside: Uint8Array) {
   const xs: number[] = []
   for (let r = 0; r < grid.height; r++) {
     const y = r + 0.5
@@ -124,22 +144,26 @@ function fillRings(grid: CanopyGrid, rings: [number, number][][], inside: Uint8A
   }
 }
 
-/** Marks every cell whose centre lies within `radius` cells of the line. */
-function fillCorridor(grid: CanopyGrid, line: [number, number][], radius: number, inside: Uint8Array) {
-  const r2 = radius * radius
+/** Marks every cell whose centre lies within `bufferM` of the line, measured on the ground. */
+function fillCorridor(grid: ClipGrid, line: [number, number][], bufferM: number, inside: Uint8Array) {
+  const [mx, my] = grid.cellSizeM
+  const rx = bufferM / mx,
+    ry = bufferM / my
+  const r2 = bufferM * bufferM
   const segments = line.length === 1 ? [[line[0], line[0]]] : line.slice(1).map((p, i) => [line[i], p])
   for (const [[ax, ay], [bx, by]] of segments) {
-    const dx = bx - ax,
-      dy = by - ay
+    // In metres from the segment's start.
+    const dx = (bx - ax) * mx,
+      dy = (by - ay) * my
     const length2 = dx * dx + dy * dy
-    const c0 = Math.max(0, Math.floor(Math.min(ax, bx) - radius))
-    const c1 = Math.min(grid.width - 1, Math.ceil(Math.max(ax, bx) + radius))
-    const r0 = Math.max(0, Math.floor(Math.min(ay, by) - radius))
-    const r1 = Math.min(grid.height - 1, Math.ceil(Math.max(ay, by) + radius))
+    const c0 = Math.max(0, Math.floor(Math.min(ax, bx) - rx))
+    const c1 = Math.min(grid.width - 1, Math.ceil(Math.max(ax, bx) + rx))
+    const r0 = Math.max(0, Math.floor(Math.min(ay, by) - ry))
+    const r1 = Math.min(grid.height - 1, Math.ceil(Math.max(ay, by) + ry))
     for (let r = r0; r <= r1; r++)
       for (let c = c0; c <= c1; c++) {
-        const px = c + 0.5 - ax,
-          py = r + 0.5 - ay
+        const px = (c + 0.5 - ax) * mx,
+          py = (r + 0.5 - ay) * my
         const t = length2 ? Math.max(0, Math.min(1, (px * dx + py * dy) / length2)) : 0
         const ex = px - t * dx,
           ey = py - t * dy
@@ -152,18 +176,14 @@ function fillCorridor(grid: CanopyGrid, line: [number, number][], radius: number
  * The grid with every cell outside the shape set to `CHM_EXPORT_NODATA`, in place, and how many cells
  * the shape keeps. A cell is in when its centre is.
  */
-export function clipCanopyGrid(grid: CanopyGrid, shape: ChmExportShape) {
+export function clipCanopyGrid(window: CanopyGrid | ClipGrid, shape: ChmExportShape) {
+  const grid = 'cellOf' in window ? window : mercatorClipGrid(window)
+  const toCells = (ring: Ring) => ring.map(([lon, lat]) => grid.cellOf(lon, lat))
   const inside = new Uint8Array(grid.width * grid.height)
-  if (shape.type === 'Corridor') {
-    // Mercator cells are square on the ground at the grid's latitude: the buffer in cells is the same both ways.
-    fillCorridor(grid, gridRing(grid, shape.line), shape.bufferM / grid.cellM, inside)
-  } else {
+  if (shape.type === 'Corridor') fillCorridor(grid, toCells(shape.line), shape.bufferM, inside)
+  else {
     const polygons = shape.type === 'Polygon' ? [shape.coordinates] : shape.coordinates
-    fillRings(
-      grid,
-      polygons.flat().map((ring) => gridRing(grid, ring)),
-      inside,
-    )
+    fillRings(grid, polygons.flat().map(toCells), inside)
   }
   let kept = 0
   for (let i = 0; i < inside.length; i++) {
@@ -194,6 +214,31 @@ export function chmGeoTiffMetadata(grid: CanopyGrid) {
     ProjectedCSTypeGeoKey: 3857,
     ProjLinearUnitsGeoKey: 9001,
     GeoKeyDirectory: [1, 1, 0, 4, 1024, 0, 1, 1, 1025, 0, 1, 1, 3072, 0, 1, 3857, 3076, 0, 1, 9001],
+    GDAL_NODATA: String(CHM_EXPORT_NODATA),
+  }
+}
+
+/** geotiff.js metadata for an ETH window: its own lon/lat grid (EPSG:4326), pixel is area. */
+export function ethGeoTiffMetadata(window: {
+  width: number
+  height: number
+  col0: number
+  row0: number
+  cellDeg: number
+}) {
+  return {
+    width: window.width,
+    height: window.height,
+    BitsPerSample: [8],
+    SampleFormat: [1],
+    SamplesPerPixel: [1],
+    PhotometricInterpretation: 1,
+    ModelPixelScale: [window.cellDeg, window.cellDeg, 0],
+    ModelTiepoint: [0, 0, 0, -180 + window.col0 * window.cellDeg, 84 - window.row0 * window.cellDeg, 0],
+    GTModelTypeGeoKey: 2,
+    GTRasterTypeGeoKey: 1,
+    GeographicTypeGeoKey: 4326,
+    GeoKeyDirectory: [1, 1, 0, 3, 1024, 0, 1, 2, 1025, 0, 1, 1, 2048, 0, 1, 4326],
     GDAL_NODATA: String(CHM_EXPORT_NODATA),
   }
 }
@@ -254,15 +299,15 @@ ${items.join('\n')}
 `
 }
 
-/** A file name from an area's name: letters, digits, dashes and underscores. */
-export function chmFileStem(name: string) {
+/** A file name from an area's name: letters, digits, dashes and underscores, after the source's prefix. */
+export function chmFileStem(name: string, prefix = 'chm-v2') {
   const stem = name
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^A-Za-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60)
-  return `chm-v2_${stem || 'area'}`
+  return `${prefix}_${stem || 'area'}`
 }
 
 export interface ChmExportFileNote {
@@ -270,47 +315,87 @@ export interface ChmExportFileNote {
   name: string
   width: number
   height: number
-  cellM: number
+  /** A cell's ground size across and down, metres. */
+  cellSizeM: [number, number]
   overview: number
   cells: number
   imagery?: string
 }
 
+/** What a README says of each source the files can come from. */
+const README_SOURCES = {
+  'meta-chm-v2': {
+    title: 'Canopy height (Meta CHM v2), saved from PGMaps road design',
+    grid: [
+      '  The grid is the source grid, EPSG:3857 (WGS 84 / Pseudo-Mercator), never resampled. ArcGIS Pro and',
+      '  QGIS draw it in place over BC Albers; project it with nearest-neighbour resampling if you need it in',
+      '  EPSG:3005 cells.',
+    ],
+    zero: '  0 is both "no canopy" and "no data" in the source.',
+    about: [
+      '  A model\u2019s prediction from satellite imagery, not a laser measurement. Near Prince George its',
+      '  canopy cover matched airborne LiDAR well (r 0.93), but its heights read low by an amount that',
+      '  changes from site to site (7.9 m low at 093G086, 0.5 m on a licensee LiDAR sheet). The imagery is',
+      '  several years old: cuts since then still show as forest. Evidence for review only.',
+    ],
+    credit: `  ${META_CHM_CREDIT}.`,
+  },
+  'eth-2020': {
+    title: 'Canopy height (ETH Global Canopy Height 2020), saved from PGMaps road design',
+    grid: [
+      '  The grid is the source grid, EPSG:4326 (WGS 84 longitude and latitude, 0.3 arc-second cells at the',
+      '  finest level: about 9 m north-south and 5 m east-west here), never resampled. ArcGIS Pro and QGIS',
+      '  draw it in place; project it with nearest-neighbour resampling if you need it in EPSG:3005 cells.',
+    ],
+    zero: '  0 is no canopy; cells the source has no data for are 0 too.',
+    about: [
+      '  A model\u2019s prediction for 2020 from Sentinel-2 imagery trained on GEDI laser footprints (Lang et',
+      '  al. 2023, Nature Ecology & Evolution), not a laser measurement. 10 m cells smooth single crowns and',
+      '  narrow openings; cuts since 2020 still show as forest. Evidence for review only.',
+    ],
+    credit: `  ${ETH_CHM_CREDIT}.`,
+  },
+} as const
+
+/** A cell's size as words: `0.7 m`, or `5.4 x 9.3 m` where it is not square. */
+export function cellText([x, y]: readonly [number, number]) {
+  return Math.abs(x - y) < 0.05 * Math.max(x, y) ? `${x.toFixed(1)} m` : `${x.toFixed(1)} x ${y.toFixed(1)} m`
+}
+
 /** The README beside the files: what they hold and how to open them. */
-export function chmExportReadme(files: readonly ChmExportFileNote[], { classesNote }: { classesNote: string }) {
+export function chmExportReadme(
+  files: readonly ChmExportFileNote[],
+  { classesNote, source = 'meta-chm-v2' }: { classesNote: string; source?: keyof typeof README_SOURCES },
+) {
+  const about = README_SOURCES[source]
   const lines = [
-    'Canopy height (Meta CHM v2), saved from PGMaps road design',
+    about.title,
     '',
     'Files',
     ...files.map(
       (f) =>
-        `  ${f.stem}.tif  ${f.name}: ${f.width} x ${f.height} cells of about ${f.cellM.toFixed(1)} m` +
+        `  ${f.stem}.tif  ${f.name}: ${f.width} x ${f.height} cells of about ${cellText(f.cellSizeM)}` +
         `${f.overview ? ` (overview ${f.overview}: the source halved ${f.overview} time${f.overview > 1 ? 's' : ''} to fit)` : ' (full resolution)'}` +
-        `, ${((f.cells * f.cellM * f.cellM) / 10_000).toFixed(2)} ha inside the area` +
+        `, ${((f.cells * f.cellSizeM[0] * f.cellSizeM[1]) / 10_000).toFixed(2)} ha inside the area` +
         `${f.imagery ? `, imagery ${f.imagery}` : ''}.`,
     ),
     '',
     'What the cells are',
     '  Canopy height in whole metres, one byte a cell, as the source gives it: never corrected.',
-    '  0 is both "no canopy" and "no data" in the source.',
+    about.zero,
     `  ${CHM_EXPORT_NODATA} is no data: outside the area you chose.`,
-    '  The grid is the source grid, EPSG:3857 (WGS 84 / Pseudo-Mercator), never resampled. ArcGIS Pro and',
-    '  QGIS draw it in place over BC Albers; project it with nearest-neighbour resampling if you need it in',
-    '  EPSG:3005 cells.',
+    ...about.grid,
     '',
     'Colours',
     `  ${classesNote}`,
-    '  ArcGIS Pro: the .clr colour map beside each GeoTIFF is the plan’s colours. If the layer opens grey,',
+    '  ArcGIS Pro: the .clr colour map beside each GeoTIFF is the plan\u2019s colours. If the layer opens grey,',
     '  Symbology > Primary symbology: Colormap (or Unique Values) > import the .clr.',
-    '  QGIS: the .qml beside each GeoTIFF is loaded as the layer’s style when it is added.',
+    '  QGIS: the .qml beside each GeoTIFF is loaded as the layer\u2019s style when it is added.',
     '',
     'About the source',
-    '  A model’s prediction from satellite imagery, not a laser measurement. Near Prince George its',
-    '  canopy cover matched airborne LiDAR well (r 0.93), but its heights read low by an amount that',
-    '  changes from site to site (7.9 m low at 093G086, 0.5 m on a licensee LiDAR sheet). The imagery is',
-    '  several years old: cuts since then still show as forest. Evidence for review only.',
+    ...about.about,
     '',
-    `  ${META_CHM_CREDIT}.`,
+    about.credit,
     '  Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Keep this credit with any map made',
     '  from these files.',
     '',

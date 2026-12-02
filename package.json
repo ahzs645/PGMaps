@@ -215,6 +215,7 @@
     "jsts": "^2.12.1",
     "jszip": "^3.10.2",
     "laz-perf": "0.0.7",
+    "lerc": "^3.0.0",
     "lucide-react": "^0.562.0",
     "maplibre-contour": "0.1.1",
     "maplibre-gl": "^6.18.0",

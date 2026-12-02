@@ -317,9 +317,10 @@ export const workspaceCommands = {
     investigation: true,
   },
   canopyHeight: {
-    label: 'Canopy height (CHM v2)',
+    label: 'Canopy height',
     icon: TreePine,
-    description: "Meta's modelled canopy height over the plan, and what the active road's corridor reads off it.",
+    description:
+      "Canopy height over the plan from Meta CHM v2, ETH 2020 or your own canopy height model, and what the active road's corridor reads off Meta CHM v2.",
     investigation: true,
   },
   earthworks: {

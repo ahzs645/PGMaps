@@ -18,7 +18,10 @@ describe('canopyLegendSection', () => {
       '40 m and over',
     ])
     expect(section.entries[0].color).toBe('rgba(255, 127, 127, 0.6)')
-    expect(section.description).toContain('imagery 2016–2020')
+    expect(section.description).toBe('Meta CHM v2 · modelled, not measured · under 5 m clear · imagery 2016–2020')
+    expect(canopyLegendSection({ classes: CANOPY_HEIGHT_CLASSES, opacity: 0.6, source: 'own-chm' }).description).toBe(
+      'From your own files · under 5 m clear',
+    )
     expect(section.action).toBeUndefined()
   })
 })

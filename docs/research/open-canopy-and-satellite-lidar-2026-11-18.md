@@ -214,3 +214,20 @@ Built and tried on 18 November 2026; the contract is
   quadkey is computed (`metaChmTiles`), not looked up.
 - CHM v2's error against LiDAR is not a number to quote for BC. It is −7.9 m at one site and −0.5 m at
   the other, against LiDAR in both.
+
+## Other canopy height maps, checked 2 December 2026
+
+Whether a browser can read each, tested with a byte-range `GET` and a CORS preflight from the site's
+origin. The road plan offers what it can read (`src/lib/forestry/canopy/canopySources.ts`) and lists the
+rest with the reason.
+
+| Source | Where | Browser |
+| --- | --- | --- |
+| ETH Global Canopy Height 2020 (Lang et al. 2023), 10 m | Esri Living Atlas tiled image service `10m_Tree_Canopy_Height` (owner `esri_environment`): 256 px LERC tiles, U8 metres, EPSG:4326, level 13 at 0.3″; a 404 where there is no tile | **Yes**: CORS `*`, also on the 404. Level 13 round Prince George read 0–34 m. Drawn on the plan and saved for GIS |
+| Meta CHM v1 (2024), about 1 m | `s3://dataforgood-fb-data/forests/v1/alsgedi_global_v6_float/chm/{zoom-9 quadkey}.tif` (0212102012's tile is `021210201`, 726 MB) | No: byte ranges work, but no CORS headers and the preflight is refused (403) |
+| UMD/GLAD forest canopy height 2019, 30 m | `gladxfer.umd.edu/Potapov/Forest_height_2019/Forest_height_2019_NAM.tif` (5.7 GB) | No: byte ranges work, no CORS headers |
+| SCANFI v2 (NRCan) | `ftp.maps.canada.ca` (see above); on ArcGIS Online only some 2020 species layers, from a personal account | No |
+| NTEMS forest canopy height 2022 (CFS), 30 m | `opendata.nfis.org/downloads/forest_change/CA_canopy_height_2022.zip`; WMS `wms_change.cgi`, layer `CA_canopy_height_2022` | No: the WMS sends no CORS headers and took 13.6 s for one 256 px image |
+
+GEDI and ICESat-2 stay as above: tracks, not a surface. GEDI does reach this latitude (the September
+2024 pass at 54.06° N), so "nothing north of 51.6° N" is wrong; that pass had no usable shot.

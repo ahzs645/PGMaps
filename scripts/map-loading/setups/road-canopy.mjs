@@ -9,7 +9,7 @@ export async function setup({ page }) {
   )
   const ribbon = page.getByRole('region', { name: 'Command ribbon' })
   await ribbon.getByRole('tablist', { name: 'Ribbon tabs' }).getByRole('tab', { name: 'View', exact: true }).click()
-  await ribbon.getByRole('button', { name: 'Canopy height (CHM v2)', exact: true }).click()
+  await ribbon.getByRole('button', { name: 'Canopy height', exact: true }).click()
   await page.getByRole('button', { name: 'Fullscreen Plan · alignment & terrain', exact: true }).click()
   await page.waitForTimeout(500)
 }

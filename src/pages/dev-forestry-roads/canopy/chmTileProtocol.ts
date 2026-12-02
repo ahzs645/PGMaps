@@ -3,7 +3,9 @@
  * one block of one Source Cooperative COG per tile (`readChmTile`), colours it in the block sheet's
  * classes (or the colours a `?c=` query names, `canopyPaletteParam`) and hands MapLibre an
  * ImageBitmap, which it uses without decoding. The last tiles' heights stay in memory
- * (`CHM_TILE_VALUES_KEPT`), so a change of colours draws them again without reading them again. MapLibre requests tiles
+ * (`CHM_TILE_VALUES_KEPT`), so a change of colours draws them again without reading them again.
+ * `pgmaps-chm://eth/{z}/{x}/{y}` draws ETH's 2020 map the same way, from Esri's lon/lat tiles
+ * (`ethMercatorTile`, `ethFiles.ts`). MapLibre requests tiles
  * as the map moves, keeps parents and children drawn while they load, aborts a tile that leaves the
  * view (the abort reaches the block read) and caches the rest. Browser only.
  *
@@ -17,17 +19,26 @@ import {
   CANOPY_SHEET_COLORS,
   parseCanopyPalette,
 } from '@/lib/forestry/canopy/canopyColouring'
+import { ethMercatorTile } from '@/lib/forestry/canopy/ethTiles'
 import { chmTileDeps } from './chmFiles'
+import { readEthTile } from './ethFiles'
 
 export const CHM_TILE_PROTOCOL = 'pgmaps-chm'
 export const CHM_TILE_URL = `${CHM_TILE_PROTOCOL}://{z}/{x}/{y}`
 /** Tiles whose heights are kept for a change of colours: 256 KB each. */
 export const CHM_TILE_VALUES_KEPT = 64
 
-/** The tile URL for drawn classes in these colours (low to high); the sheet's colours are the plain URL. */
-export function chmTileUrl(colors: readonly string[]) {
+/** The tiled sources the protocol draws: Meta CHM v2 (the plain address) and ETH 2020. */
+export type ChmTileSource = 'meta-chm-v2' | 'eth-2020'
+
+/**
+ * The tile URL of a source in these colours (low to high); Meta CHM v2 in the sheet's colours is the
+ * plain URL.
+ */
+export function chmTileUrl(colors: readonly string[], source: ChmTileSource = 'meta-chm-v2') {
   const param = canopyPaletteParam(colors)
-  return param === canopyPaletteParam(CANOPY_SHEET_COLORS) ? CHM_TILE_URL : `${CHM_TILE_URL}?c=${param}`
+  const base = source === 'eth-2020' ? `${CHM_TILE_PROTOCOL}://eth/{z}/{x}/{y}` : CHM_TILE_URL
+  return param === canopyPaletteParam(CANOPY_SHEET_COLORS) ? base : `${base}?c=${param}`
 }
 
 export interface ChmTileStatus {
@@ -59,9 +70,9 @@ export const chmTileStatus = {
 }
 
 const message = (error: unknown) =>
-  error instanceof Error ? error.message : 'The canopy height map could not be read from Source Cooperative.'
+  error instanceof Error ? error.message : 'The canopy height map could not be read.'
 
-const TILE_PATH = /^pgmaps-chm:\/\/(\d+)\/(\d+)\/(\d+)(?:\?c=([0-9a-f-]+))?$/
+const TILE_PATH = /^pgmaps-chm:\/\/(?:(eth)\/)?(\d+)\/(\d+)\/(\d+)(?:\?c=([0-9a-f-]+))?$/
 
 /** Heights of the last tiles read, most recent last; `null` is a tile with no file. */
 const kept = new Map<string, Uint8Array | null>()
@@ -74,15 +85,19 @@ function keep(key: string, values: Uint8Array | null) {
 async function loadTile(params: { url: string }, abort: AbortController): Promise<{ data: ImageBitmap | null }> {
   const match = TILE_PATH.exec(params.url)
   if (!match) throw Error(`Not a canopy tile: ${params.url}`)
-  const [z, x, y] = match.slice(1, 4).map(Number)
-  const colors = parseCanopyPalette(match[4])
-  if (match[4] && !colors) throw Error(`Not a canopy palette: ${match[4]}`)
+  const eth = match[1] === 'eth'
+  const [z, x, y] = match.slice(2, 5).map(Number)
+  const colors = parseCanopyPalette(match[5])
+  if (match[5] && !colors) throw Error(`Not a canopy palette: ${match[5]}`)
   const classes = colors ? canopyClassesWith(colors) : undefined
-  const key = `${z}/${x}/${y}`
+  const key = `${eth ? 'eth/' : ''}${z}/${x}/${y}`
   update({ reading: status.reading + 1 })
   try {
     let values = kept.get(key)
-    if (values === undefined) values = await readChmTile(z, x, y, chmTileDeps(abort.signal))
+    if (values === undefined)
+      values = eth
+        ? await ethMercatorTile(z, x, y, readEthTile(abort.signal))
+        : await readChmTile(z, x, y, chmTileDeps(abort.signal))
     keep(key, values)
     const start = performance.now()
     const rgba = values && chmTileRgba(values, classes)

@@ -147,7 +147,18 @@ describe('the colour files', () => {
     expect(chmFileStem('Block 12/ä (part 2)')).toBe('chm-v2_Block-12-a-part-2')
     expect(chmFileStem('***')).toBe('chm-v2_area')
     const readme = chmExportReadme(
-      [{ stem: 'chm-v2_A', name: 'A', width: 10, height: 10, cellM: 0.7, overview: 0, cells: 100, imagery: '2018' }],
+      [
+        {
+          stem: 'chm-v2_A',
+          name: 'A',
+          width: 10,
+          height: 10,
+          cellSizeM: [0.7, 0.7],
+          overview: 0,
+          cells: 100,
+          imagery: '2018',
+        },
+      ],
       { classesNote: 'Block sheet classes.' },
     )
     expect(readme).toContain('CC BY 4.0')

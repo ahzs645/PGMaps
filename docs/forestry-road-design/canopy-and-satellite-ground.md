@@ -7,12 +7,36 @@ which measured each source against airborne LiDAR before anything was built.
 
 ## Canopy height on the plan (Meta CHM v2)
 
-**View → Map layers → Canopy height (CHM v2)** (also in the plan's **Map settings** and **Find tools**)
+**View → Map layers → Canopy height** (also in the plan's **Map settings** and **Find tools**)
 draws Meta and WRI's 2026 global canopy height map on the plan from zoom 12 in. It is drawn in the
 block sheet's canopy classes (`CANOPY_HEIGHT_CLASSES`, `src/lib/forestry/blockSheet/styles.ts`), so it
 reads like a company canopy sheet laid beside it, at `CANOPY_LAYER_OPACITY` over the imagery and under
 every engineering layer. It is listed under **Layers → Base map** with its own eye, like the other
 imagery read from the network: _Show all_ never turns it on.
+
+**Sources.** The card's picker chooses what the layer draws (`canopySources.ts`):
+
+- **Meta CHM v2** (the default): described below.
+- **ETH Global Canopy Height 2020** (Lang et al. 2023, 10 m, Sentinel-2 trained on GEDI), read from
+  Esri's Living Atlas tiled image service: 256 px LERC tiles of one byte a cell on a lon/lat grid,
+  CORS `*` (`ethTiles.ts`, `canopy/ethFiles.ts`, decoded with `lerc`). The protocol draws it as
+  `pgmaps-chm://eth/{z}/{x}/{y}`, each map cell the ETH cell under its centre from the coarsest level
+  no coarser than the map's, so colours, the legend and the hand-off work as for CHM v2; from map zoom
+  13 (`ETH_TILE_MAX_ZOOM`) the finest level is enlarged. Not yet measured against LiDAR here.
+- **Your canopy height model**: single-band GeoTIFFs in metres with an EPSG code, loaded with **Load
+  CHM GeoTIFF…** (`canopy/ownChm.ts`) and read through `Blob` slices from the coarsest overview that
+  still fills `OWN_CHM_MAX_SIDE`; drawn as one picture each at its corners (`OwnCanopyLayer.tsx`), in
+  the same classes and colours. Kept for the session only, never in the project. From LiDAR it is a
+  measurement: the one source here to trust for heights.
+
+The rest are listed under **Other canopy sources** with what keeps each out of the browser and how to
+use it instead, checked on 2 December 2026: Meta CHM v1 (Amazon's bucket sends no CORS headers),
+UMD/GLAD 2019 (no CORS, one 5.7 GB file for North America), SCANFI v2 (no CORS, about 3 GB a layer;
+only species layers are on ArcGIS Online), NTEMS 2022 (NFIS's WMS sends no CORS headers and took 13 s
+for one image) and GEDI/ICESat-2 (tracks, not a surface). The corridor read always reads Meta CHM v2,
+and says so when another source is drawn. **Save for GIS** saves the source drawn: Meta CHM v2 on its
+Mercator grid, or ETH on its own lon/lat grid (EPSG:4326, `ethGeoTiffMetadata`), never resampled to
+the other's; a file of your own is already a GIS file.
 
 Its classes are keyed in the plan's **legend** with everything else (`canopy/canopyLegend.ts`), at the
 layer's opacity and with the imagery years under the view at rest, so the Map PDF prints the key
@@ -145,26 +169,31 @@ earlier; the others are the research bench's.
 
 ## Limits
 
-| Limit                      | Value           | Enforced in                                                             | When exceeded                            |
-| -------------------------- | --------------- | ----------------------------------------------------------------------- | ---------------------------------------- |
-| Canopy layer minimum zoom  | 12              | `chmView.ts` `CHM_MIN_ZOOM`                                             | Layer paused, no tile read               |
-| Canopy tile zooms          | 10–16, 512 px   | `chmTiles.ts` `CHM_TILE_MIN_ZOOM`, `CHM_TILE_MAX_ZOOM`, `CHM_TILE_SIZE` | Past 16 the zoom-16 tiles are enlarged   |
-| Canopy block reads at once | 8               | `canopy/chmFiles.ts` `CHM_TILE_MAX_REQUESTS`                            | Later tiles wait their turn              |
-| Canopy files kept open     | 12              | `canopy/chmFiles.ts` `CHM_OPEN_FILES`                                   | The oldest header is read again later    |
-| Canopy tile fade           | 150 ms          | `CanopyHeightLayer.tsx` `CANOPY_FADE_MS`                                | —                                        |
-| Canopy card loading hold   | 250 ms          | `useCanopyHeight.ts` `CANOPY_LOADING_HOLD_MS`                           | Shorter reads show no loading icon       |
-| Canopy tile heights kept   | 64 tiles        | `chmTileProtocol.ts` `CHM_TILE_VALUES_KEPT`                             | Older tiles are read again on a recolour |
-| Canopy file saved for GIS  | 64 M cells      | `chmExport.ts` `CHM_EXPORT_MAX_PIXELS`                                  | Read from the first overview that fits   |
-| Coarsest overview saved    | 5 (about 22 m)  | `chmExport.ts` `CHM_EXPORT_MAX_OVERVIEW`                                | Refused before the save dialog opens     |
-| Road corridor saved        | 60 m each side  | `chmExport.ts` `CHM_EXPORT_ROAD_BUFFER_M`                               | —                                        |
-| Corridor read              | 60 M cells      | `chmView.ts` `CHM_CORRIDOR_MAX_PIXELS`                                  | Refused with a message                   |
-| Corridor margin            | 60 m            | `chmView.ts` `CHM_CORRIDOR_MARGIN_M`                                    | —                                        |
-| Shortest gap listed        | 25 m            | `chmView.ts` `CHM_GAP_MIN_LENGTH_M`                                     | Shorter gaps not listed                  |
-| ICESat-2 request box       | 0.02 deg²       | `sliderule.ts` `ICESAT2_MAX_BOX_DEG2`                                   | The check is not offered for the road    |
-| Granules listed            | 2,000           | `sliderule.ts` `CMR_PAGE`                                               | Refused with a message                   |
-| ICESat-2 bin               | 20 m, 3 photons | `icesat2Check.ts` `ICESAT2_CHECK`                                       | Thinner bins left out                    |
-| Datum flag                 | ±1 m median     | `icesat2Check.ts` `ICESAT2_CHECK.offsetFlagM`                           | Review row is a to-do                    |
-| Bins to judge              | 10              | `icesat2Check.ts` `ICESAT2_CHECK.minBins`                               | Review row is not assessed               |
+| Limit                      | Value           | Enforced in                                                             | When exceeded                                          |
+| -------------------------- | --------------- | ----------------------------------------------------------------------- | ------------------------------------------------------ |
+| Canopy layer minimum zoom  | 12              | `chmView.ts` `CHM_MIN_ZOOM`                                             | Layer paused, no tile read                             |
+| Canopy tile zooms          | 10–16, 512 px   | `chmTiles.ts` `CHM_TILE_MIN_ZOOM`, `CHM_TILE_MAX_ZOOM`, `CHM_TILE_SIZE` | Past 16 the zoom-16 tiles are enlarged                 |
+| Canopy block reads at once | 8               | `canopy/chmFiles.ts` `CHM_TILE_MAX_REQUESTS`                            | Later tiles wait their turn                            |
+| Canopy files kept open     | 12              | `canopy/chmFiles.ts` `CHM_OPEN_FILES`                                   | The oldest header is read again later                  |
+| Canopy tile fade           | 150 ms          | `CanopyHeightLayer.tsx` `CANOPY_FADE_MS`                                | —                                                      |
+| Canopy card loading hold   | 250 ms          | `useCanopyHeight.ts` `CANOPY_LOADING_HOLD_MS`                           | Shorter reads show no loading icon                     |
+| Canopy tile heights kept   | 64 tiles        | `chmTileProtocol.ts` `CHM_TILE_VALUES_KEPT`                             | Older tiles are read again on a recolour               |
+| ETH tiles kept decoded     | 256             | `canopy/ethFiles.ts` `ETH_TILES_KEPT`                                   | Older tiles are fetched again                          |
+| ETH tile fetches at once   | 8               | `canopy/ethFiles.ts` `ETH_MAX_REQUESTS`                                 | Later tiles wait their turn                            |
+| Own CHM drawn side         | 4,096 px        | `canopy/ownChm.ts` `OWN_CHM_MAX_SIDE`                                   | Read from an overview, else thinned (the card says so) |
+| Own CHM read whole         | 64 M cells      | `canopy/ownChm.ts` `OWN_CHM_MAX_SOURCE_CELLS`                           | Refused: clip it to your area first                    |
+| Own CHM files              | 12              | `canopy/ownChm.ts` `OWN_CHM_MAX_FILES`                                  | The rest are left out, by count                        |
+| Canopy file saved for GIS  | 64 M cells      | `chmExport.ts` `CHM_EXPORT_MAX_PIXELS`                                  | Read from the first overview that fits                 |
+| Coarsest overview saved    | 5 (about 22 m)  | `chmExport.ts` `CHM_EXPORT_MAX_OVERVIEW`                                | Refused before the save dialog opens                   |
+| Road corridor saved        | 60 m each side  | `chmExport.ts` `CHM_EXPORT_ROAD_BUFFER_M`                               | —                                                      |
+| Corridor read              | 60 M cells      | `chmView.ts` `CHM_CORRIDOR_MAX_PIXELS`                                  | Refused with a message                                 |
+| Corridor margin            | 60 m            | `chmView.ts` `CHM_CORRIDOR_MARGIN_M`                                    | —                                                      |
+| Shortest gap listed        | 25 m            | `chmView.ts` `CHM_GAP_MIN_LENGTH_M`                                     | Shorter gaps not listed                                |
+| ICESat-2 request box       | 0.02 deg²       | `sliderule.ts` `ICESAT2_MAX_BOX_DEG2`                                   | The check is not offered for the road                  |
+| Granules listed            | 2,000           | `sliderule.ts` `CMR_PAGE`                                               | Refused with a message                                 |
+| ICESat-2 bin               | 20 m, 3 photons | `icesat2Check.ts` `ICESAT2_CHECK`                                       | Thinner bins left out                                  |
+| Datum flag                 | ±1 m median     | `icesat2Check.ts` `ICESAT2_CHECK.offsetFlagM`                           | Review row is a to-do                                  |
+| Bins to judge              | 10              | `icesat2Check.ts` `ICESAT2_CHECK.minBins`                               | Review row is not assessed                             |
 
 ## Not built: SCANFI in the browser
 

@@ -122,6 +122,9 @@ import { canopyExportAreas } from './canopy/canopyExportAreas'
 import { CANOPY_AREA_COLOR, canopyLegendSection } from './canopy/canopyLegend'
 import { canopyYears } from './canopy/saveCanopyForGis'
 import { useCanopyColouring } from './canopy/useCanopyColouring'
+import { useCanopySource, useOwnCanopy } from './canopy/useCanopySource'
+import { OwnCanopyLayer } from './canopy/OwnCanopyLayer'
+import { canopySource as canopySourceInfo } from '@/lib/forestry/canopy/canopySources'
 import { useCanopyHeight } from './canopy/useCanopyHeight'
 import { useCanopyView } from './canopy/useCanopyView'
 import { META_CHM_CREDIT, type LonLatBounds } from '@/lib/forestry/canopy/metaChm'
@@ -3063,6 +3066,8 @@ export function PlanView(input: PlanProps) {
   const [canopyCardClosed, setCanopyCardClosed] = useState(false)
   if (!showCanopy && canopyCardClosed) setCanopyCardClosed(false)
   const canopyColours = useCanopyColouring()
+  const { source: canopyFrom, setSource: setCanopyFrom } = useCanopySource()
+  const ownCanopy = useOwnCanopy()
   const canopyExport = useMemo(
     () => canopyExportAreas(props.project, (id) => props.analyses.get(id)?.centerline),
     [props.project, props.analyses],
@@ -3332,7 +3337,16 @@ export function PlanView(input: PlanProps) {
             </>
           )}
           {showSentinel && !plane && <Sentinel2Layer image={sentinel.image} credit={sentinel.credit} />}
-          {showCanopy && !plane && <CanopyHeightLayer credit={META_CHM_CREDIT} colors={canopyColours.colors} />}
+          {showCanopy && !plane && canopyFrom !== 'own-chm' && (
+            <CanopyHeightLayer
+              credit={canopyFrom === 'meta-chm-v2' ? META_CHM_CREDIT : canopySourceInfo(canopyFrom).credit}
+              colors={canopyColours.colors}
+              source={canopyFrom}
+            />
+          )}
+          {showCanopy && !plane && canopyFrom === 'own-chm' && (
+            <OwnCanopyLayer rasters={ownCanopy.rasters} classes={canopyColours.classes} />
+          )}
           {showSentinel && !plane && sentinel.area && (
             <MapLineLayer
               data={{
@@ -3408,7 +3422,11 @@ export function PlanView(input: PlanProps) {
                     canopyLegendSection({
                       classes: canopyColours.classes,
                       opacity: CANOPY_LAYER_OPACITY,
-                      imagery: canopy.dates && !canopyView.paused ? canopyYears(canopy.dates) : null,
+                      source: canopyFrom,
+                      imagery:
+                        canopyFrom === 'meta-chm-v2' && canopy.dates && !canopyView.paused
+                          ? canopyYears(canopy.dates)
+                          : null,
                       action: canopyCardClosed
                         ? { label: 'Details', onClick: () => setCanopyCardClosed(false) }
                         : undefined,
@@ -3614,7 +3632,7 @@ export function PlanView(input: PlanProps) {
                   ['Contours', showContours, setShowContours],
                   ['Labels', showLabels, setShowLabels],
                   ['Sentinel-2 imagery', showSentinel, setShowSentinel],
-                  ['Canopy height (CHM v2)', showCanopy, setShowCanopy],
+                  ['Canopy height', showCanopy, setShowCanopy],
                   ...(waybackAvailable
                     ? [[commandDef('waybackTimeline').label, waybackActive, props.display.setShowWayback] as const]
                     : []),
@@ -3798,6 +3816,18 @@ export function PlanView(input: PlanProps) {
                 viewBounds={canopyViewBounds}
                 drawing={canopyDrawing}
                 drawnArea={canopyDrawn}
+                source={canopyFrom}
+                onSource={setCanopyFrom}
+                own={ownCanopy}
+                onFit={([w, s, e, n]) =>
+                  navigationMap?.fitBounds(
+                    [
+                      [w, s],
+                      [e, n],
+                    ],
+                    { padding: 48, maxZoom: 17 },
+                  )
+                }
               />
             )}
           </div>
