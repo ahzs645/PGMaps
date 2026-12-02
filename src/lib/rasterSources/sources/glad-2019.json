@@ -1,0 +1,15 @@
+{
+  "id": "glad-2019",
+  "label": "UMD/GLAD forest canopy height 2019",
+  "theme": "canopy-height",
+  "detail": "30 m, modelled from Landsat and GEDI; saturates above about 30 m",
+  "page": "https://glad.umd.edu/dataset/gedi",
+  "credit": "Forest canopy height 2019 © Potapov et al., UMD GLAD",
+  "licence": "Free with citation",
+  "checked": "2026-12-02",
+  "unavailable": "GLAD's server sends no CORS headers, and North America is one 5.7 GB file.",
+  "instead": "Download Forest_height_2019_NAM.tif from GLAD, clip it to your area in GIS, and load the clip.",
+  "access": {
+    "kind": "none"
+  }
+}

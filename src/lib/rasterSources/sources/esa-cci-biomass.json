@@ -1,0 +1,85 @@
+{
+  "id": "esa-cci-biomass",
+  "label": "ESA CCI Biomass v7",
+  "theme": "biomass",
+  "detail": "100 m above-ground biomass, Mg/ha, from radar and lidar; 2015–2024 (ESA Climate Change Initiative)",
+  "page": "https://catalogue.ceda.ac.uk/uuid/6429d1aafe1e43b9b414e4a5a7f8b903",
+  "credit": "Above-ground biomass © ESA Biomass Climate Change Initiative (Santoro et al.), v7.0, CEDA",
+  "licence": "ESA CCI Biomass terms (free use; cite the CEDA record)",
+  "checked": "2026-12-02",
+  "access": {
+    "kind": "cog-tiles",
+    "template": "https://dap.ceda.ac.uk/neodc/esacci/biomass/data/agb/maps/v7.0/geotiff/{year}/{NS}{lat:2}{EW}{lon:3}_ESACCI-BIOMASS-L4-AGB-MERGED-100m-{year}-fv7.0.tif",
+    "tileDeg": 10,
+    "corner": "nw"
+  },
+  "years": [
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024
+  ],
+  "values": {
+    "unit": "Mg/ha",
+    "type": "uint16"
+  },
+  "style": {
+    "kind": "classes",
+    "classes": [
+      {
+        "max": 0,
+        "color": null,
+        "label": "0"
+      },
+      {
+        "min": 0,
+        "max": 25,
+        "color": "#f7fcb9",
+        "label": "0 - 25"
+      },
+      {
+        "min": 25,
+        "max": 50,
+        "color": "#d9f0a3",
+        "label": "25 - 50"
+      },
+      {
+        "min": 50,
+        "max": 100,
+        "color": "#addd8e",
+        "label": "50 - 100"
+      },
+      {
+        "min": 100,
+        "max": 150,
+        "color": "#78c679",
+        "label": "100 - 150"
+      },
+      {
+        "min": 150,
+        "max": 200,
+        "color": "#41ab5d",
+        "label": "150 - 200"
+      },
+      {
+        "min": 200,
+        "max": 300,
+        "color": "#238443",
+        "label": "200 - 300"
+      },
+      {
+        "min": 300,
+        "color": "#005a32",
+        "label": "300 +"
+      }
+    ]
+  },
+  "minZoom": 9,
+  "maxViewCells": 4000000
+}

@@ -1,0 +1,15 @@
+{
+  "id": "alphaearth",
+  "label": "AlphaEarth Foundations embeddings (Google DeepMind)",
+  "theme": "embedding",
+  "detail": "10 m, 64 numbers a cell summarising a year of satellite images, 2017–2025; on Source Cooperative as COGs by UTM zone",
+  "page": "https://source.coop/tge-labs/aef",
+  "credit": "The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind (CC BY 4.0)",
+  "licence": "CC BY 4.0",
+  "checked": "2026-12-02",
+  "unavailable": "Readable from a browser (CORS on Source Cooperative), but its cells are not a value to draw: a model has to turn them into heights, biomass or classes first, and one trained on BC LiDAR and inventory does not exist yet.",
+  "instead": "The next step is a BC model: fit its 64 numbers to LidarBC canopy heights and VRI classes, measure it against held-out LiDAR, then draw its predictions here.",
+  "access": {
+    "kind": "none"
+  }
+}

@@ -201,6 +201,7 @@
                 "stationLabels",
                 "sentinel2",
                 "canopyHeight",
+                "forestData",
                 "waybackTimeline",
                 "earthworks"
               ],

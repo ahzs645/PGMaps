@@ -1,0 +1,23 @@
+{
+  "id": "eth-2020",
+  "label": "ETH Global Canopy Height 2020",
+  "theme": "canopy-height",
+  "detail": "10 m, modelled from Sentinel-2 and GEDI for 2020 (Lang et al. 2023)",
+  "page": "https://langnico.github.io/globalcanopyheight",
+  "credit": "Canopy height 2020 © Lang et al., ETH Zürich (CC BY 4.0), served by Esri ArcGIS Living Atlas",
+  "licence": "CC BY 4.0",
+  "checked": "2026-12-02",
+  "access": {
+    "kind": "esri-tiled-image",
+    "url": "https://tiledimageservices.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/10m_Tree_Canopy_Height/ImageServer"
+  },
+  "values": {
+    "unit": "m",
+    "type": "uint8"
+  },
+  "style": {
+    "kind": "preset",
+    "preset": "block-sheet-canopy"
+  },
+  "minZoom": 12
+}

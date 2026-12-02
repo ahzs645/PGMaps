@@ -218,7 +218,7 @@ Built and tried on 18 November 2026; the contract is
 ## Other canopy height maps, checked 2 December 2026
 
 Whether a browser can read each, tested with a byte-range `GET` and a CORS preflight from the site's
-origin. The road plan offers what it can read (`src/lib/forestry/canopy/canopySources.ts`) and lists the
+origin. The road plan offers what it can read (`src/lib/rasterSources/sources/*.json`) and lists the
 rest with the reason.
 
 | Source | Where | Browser |

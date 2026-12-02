@@ -4,7 +4,6 @@
  * Map PDF prints it with the rest. DOM and network free.
  */
 import type { RasterClass } from '@/lib/forestry/blockSheet/styles'
-import type { DrawnCanopySourceId } from '@/lib/forestry/canopy/canopySources'
 import type { PlanLegendSection } from '../planLegendModel'
 
 /** The outline of an area drawn for saving the canopy. */
@@ -23,23 +22,27 @@ export function canopyClassLabel(c: RasterClass) {
   return `Under ${c.max} m`
 }
 
-/** What the legend says of each source under its title. */
-const SOURCE_NOTE: Record<DrawnCanopySourceId, string> = {
-  'meta-chm-v2': 'Meta CHM v2 · modelled, not measured',
-  'eth-2020': 'ETH 2020, 10 m · modelled, not measured',
-  'own-chm': 'From your own files',
+/** The canopy sources drawn as map tiles (`chmTileProtocol.ts`); every other is drawn by view window. */
+export const CANOPY_TILE_SOURCES: readonly string[] = ['meta-chm-v2', 'eth-2020']
+
+/** What the legend says of a source under its title. */
+export function canopySourceNote(id: string, label: string) {
+  if (id === 'meta-chm-v2') return 'Meta CHM v2 · modelled, not measured'
+  if (id === 'eth-2020') return 'ETH 2020, 10 m · modelled, not measured'
+  return id.startsWith('my:') ? `${label} · yours` : label
 }
 
 export function canopyLegendSection({
   classes,
   opacity,
-  source = 'meta-chm-v2',
+  note = canopySourceNote('meta-chm-v2', 'Meta CHM v2'),
   imagery,
   action,
 }: {
   classes: readonly RasterClass[]
   opacity: number
-  source?: DrawnCanopySourceId
+  /** The source's note, `canopySourceNote`. */
+  note?: string
   /** The imagery years under the view, e.g. `2016–2020`. */
   imagery?: string | null
   action?: PlanLegendSection['action']
@@ -47,7 +50,7 @@ export function canopyLegendSection({
   return {
     id: 'canopy-height',
     title: 'Canopy height',
-    description: `${SOURCE_NOTE[source]} · under 5 m clear${imagery ? ` · imagery ${imagery}` : ''}`,
+    description: `${note} · under 5 m clear${imagery ? ` · imagery ${imagery}` : ''}`,
     ...(action ? { action } : {}),
     entries: classes
       .filter((c) => c.color)

@@ -1,0 +1,15 @@
+{
+  "id": "dynamic-world",
+  "label": "Dynamic World (Google, WRI)",
+  "theme": "land-cover",
+  "detail": "10 m land-cover probabilities for every Sentinel-2 scene since 2015",
+  "page": "https://dynamicworld.app/",
+  "credit": "Dynamic World © Google and World Resources Institute (CC BY 4.0)",
+  "licence": "CC BY 4.0",
+  "checked": "2026-12-02",
+  "unavailable": "Published only in Google Earth Engine, which needs a signed-in account and a server; there is no file a web page can read.",
+  "instead": "Impact Observatory's annual land cover (10 m, 2017–2023) and ESA WorldCover are drawn here instead.",
+  "access": {
+    "kind": "none"
+  }
+}

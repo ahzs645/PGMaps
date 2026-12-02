@@ -1,0 +1,90 @@
+{
+  "id": "esa-worldcover",
+  "label": "ESA WorldCover",
+  "theme": "land-cover",
+  "detail": "10 m land cover in 11 classes from Sentinel-1 and -2, 2020 and 2021",
+  "page": "https://esa-worldcover.org/",
+  "credit": "© ESA WorldCover project (CC BY 4.0), served by Microsoft Planetary Computer",
+  "licence": "CC BY 4.0",
+  "checked": "2026-12-02",
+  "access": {
+    "kind": "stac",
+    "api": "https://planetarycomputer.microsoft.com/api/stac/v1",
+    "collection": "esa-worldcover",
+    "asset": "map",
+    "sign": "planetary-computer"
+  },
+  "years": [
+    2020,
+    2021
+  ],
+  "values": {
+    "unit": "class",
+    "type": "uint8",
+    "nodata": [
+      0
+    ]
+  },
+  "style": {
+    "kind": "categories",
+    "categories": [
+      {
+        "value": 10,
+        "color": "#006400",
+        "label": "Tree cover"
+      },
+      {
+        "value": 20,
+        "color": "#ffbb22",
+        "label": "Shrubland"
+      },
+      {
+        "value": 30,
+        "color": "#ffff4c",
+        "label": "Grassland"
+      },
+      {
+        "value": 40,
+        "color": "#f096ff",
+        "label": "Cropland"
+      },
+      {
+        "value": 50,
+        "color": "#fa0000",
+        "label": "Built-up"
+      },
+      {
+        "value": 60,
+        "color": "#b4b4b4",
+        "label": "Bare or sparse vegetation"
+      },
+      {
+        "value": 70,
+        "color": "#f0f0f0",
+        "label": "Snow and ice"
+      },
+      {
+        "value": 80,
+        "color": "#0064c8",
+        "label": "Permanent water"
+      },
+      {
+        "value": 90,
+        "color": "#0096a0",
+        "label": "Herbaceous wetland"
+      },
+      {
+        "value": 95,
+        "color": "#00cf75",
+        "label": "Mangroves"
+      },
+      {
+        "value": 100,
+        "color": "#fae6a0",
+        "label": "Moss and lichen"
+      }
+    ]
+  },
+  "minZoom": 10,
+  "maxViewCells": 8000000
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CANOPY_HEIGHT_CLASSES } from '@/lib/forestry/blockSheet/styles'
-import { canopyExportAreas, boxArea } from './canopyExportAreas'
-import { canopyLegendSection } from './canopyLegend'
+import { planRasterAreas, boxArea } from '../planRasterAreas'
+import { canopyLegendSection, canopySourceNote } from './canopyLegend'
 
 describe('canopyLegendSection', () => {
   it('keys every drawn class at the layer opacity, with the imagery years', () => {
@@ -19,14 +19,15 @@ describe('canopyLegendSection', () => {
     ])
     expect(section.entries[0].color).toBe('rgba(255, 127, 127, 0.6)')
     expect(section.description).toBe('Meta CHM v2 · modelled, not measured · under 5 m clear · imagery 2016–2020')
-    expect(canopyLegendSection({ classes: CANOPY_HEIGHT_CLASSES, opacity: 0.6, source: 'own-chm' }).description).toBe(
-      'From your own files · under 5 m clear',
-    )
+    expect(
+      canopyLegendSection({ classes: CANOPY_HEIGHT_CLASSES, opacity: 0.6, note: canopySourceNote('my:x', 'Block CHM') })
+        .description,
+    ).toBe('Block CHM · yours · under 5 m clear')
     expect(section.action).toBeUndefined()
   })
 })
 
-describe('canopyExportAreas', () => {
+describe('planRasterAreas', () => {
   const square = (x: number): GeoJSON.Polygon => ({
     type: 'Polygon',
     coordinates: [
@@ -39,7 +40,7 @@ describe('canopyExportAreas', () => {
     ],
   })
   it('offers blocks, map layer polygons and road corridors, and leaves image frames and lines out', () => {
-    const groups = canopyExportAreas(
+    const groups = planRasterAreas(
       {
         context: [
           { id: 'b1', name: 'Block 1', kind: 'harvest', geometry: square(-122) },

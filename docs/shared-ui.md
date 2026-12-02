@@ -1441,6 +1441,16 @@ A response body from such a service is read through `readBoundedText` (`src/lib/
 which refuses an answer past its byte limit rather than drawing part of it; the road designer's
 live BC reads share it.
 
+## Raster data sources
+
+A page that offers raster data (canopy height, biomass, forest loss, land cover, a person's own)
+uses the shared pieces in `src/components/raster-data/` over the source catalogue in
+`src/lib/rasterSources/` ([Raster data sources](raster-sources.md)): `RasterSourcePicker` (sources by
+theme, years, the ones that cannot be read with why, **Add your own**), `RasterViewLayer` with
+`useRasterView` (read by view window, drawn at the window's corners), and `RasterSaveSection` (Save for
+GIS over the host's areas, the view or a drawn area). Never write a reader or a picker for one dataset:
+add a source file, or an access kind to `read.ts` when a new kind of host needs one.
+
 ## Imagery by date
 
 A map that steps through imagery by date uses `ImageryTimeline` (`src/components/ui/imagery-timeline.tsx`)

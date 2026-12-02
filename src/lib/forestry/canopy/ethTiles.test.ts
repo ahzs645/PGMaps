@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { fromArrayBuffer, writeArrayBuffer } from 'geotiff'
-import { CANOPY_SOURCES, isDrawnSource } from './canopySources'
-import { clipCanopyGrid, ethGeoTiffMetadata, CHM_EXPORT_NODATA } from './chmExport'
 import {
   ethCell,
   ethCellDeg,
@@ -70,53 +67,16 @@ describe('ethMercatorTile', () => {
   })
 })
 
-describe('readEthWindow and the ETH GeoTIFF', () => {
-  it('stitches a window on ETH’s own grid and writes it on EPSG:4326', async () => {
+describe('readEthWindow', () => {
+  it('stitches a window on ETH’s own grid from the tiles under it', async () => {
     const bounds: [number, number, number, number] = [-122.72, 53.89, -122.68, 53.91]
     const size = ethExportLevel(bounds, 64_000_000)!
     expect(size.level).toBe(13)
     const window = await readEthWindow(bounds, size.level, fake([]))
     expect(window.width).toBe(size.width)
-    const { cells } = clipCanopyGrid(
-      {
-        width: window.width,
-        height: window.height,
-        data: window.data,
-        cellOf: (lon, lat) => {
-          const [c, r] = ethCell(lon, lat, window.level)
-          return [c - window.col0, r - window.row0]
-        },
-        cellSizeM: [5.4, 9.3],
-      },
-      { type: 'Corridor', line: [[-122.7, 53.9]], bufferM: 30 },
-    )
-    // A 30 m circle of 5.4 × 9.3 m cells: about 56 cells.
-    expect(cells).toBeGreaterThan(40)
-    expect(cells).toBeLessThan(75)
-    const bytes = writeArrayBuffer(
-      window.data,
-      ethGeoTiffMetadata({ ...window, cellDeg: ethCellDeg(window.level) }),
-    ) as ArrayBuffer
-    const image = await (await fromArrayBuffer(bytes)).getImage()
-    expect(image.getGeoKeys().GeographicTypeGeoKey).toBe(4326)
-    expect(image.getGDALNoData()).toBe(CHM_EXPORT_NODATA)
-    const [west, , , north] = image.getBoundingBox()
+    expect(new Set(window.data).size).toBeGreaterThan(1)
     const [lon, lat] = ethCellLonLat(window.col0, window.row0, window.level)
-    expect(west).toBeCloseTo(lon, 9)
-    expect(north).toBeCloseTo(lat, 9)
-  })
-})
-
-describe('the source catalogue', () => {
-  it('draws three sources and says why and how for every other', () => {
-    expect(CANOPY_SOURCES.filter((s) => isDrawnSource(s.id)).map((s) => s.id)).toEqual([
-      'meta-chm-v2',
-      'eth-2020',
-      'own-chm',
-    ])
-    for (const source of CANOPY_SOURCES.filter((s) => !isDrawnSource(s.id))) {
-      expect(source.unavailable).toBeTruthy()
-      expect(source.instead).toBeTruthy()
-    }
+    expect(lon).toBeLessThanOrEqual(bounds[0])
+    expect(lat).toBeGreaterThanOrEqual(bounds[3])
   })
 })

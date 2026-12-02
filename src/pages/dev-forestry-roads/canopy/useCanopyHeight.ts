@@ -30,6 +30,12 @@ export interface CanopyDates {
   listed: number
 }
 
+/** An imagery span as years: `2016–2020`, or one year. */
+export const canopyYears = (d: Pick<CanopyDates, 'from' | 'to'>) => {
+  const [a, b] = [d.from.slice(0, 4), d.to.slice(0, 4)]
+  return a === b ? a : `${a}–${b}`
+}
+
 export interface CanopyCorridor {
   key: string
   summary: CorridorCanopySummary

@@ -1,0 +1,85 @@
+{
+  "id": "io-lulc-annual",
+  "label": "Impact Observatory annual land cover",
+  "theme": "land-cover",
+  "detail": "10 m land cover every year 2017–2023 in 9 classes, from Sentinel-2 (Impact Observatory, Esri, Microsoft); an open alternative to Dynamic World",
+  "page": "https://planetarycomputer.microsoft.com/dataset/io-lulc-annual-v02",
+  "credit": "Land cover © Impact Observatory, Esri and Microsoft (CC BY 4.0), served by Microsoft Planetary Computer",
+  "licence": "CC BY 4.0",
+  "checked": "2026-12-02",
+  "access": {
+    "kind": "stac",
+    "api": "https://planetarycomputer.microsoft.com/api/stac/v1",
+    "collection": "io-lulc-annual-v02",
+    "asset": "data",
+    "sign": "planetary-computer"
+  },
+  "years": [
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023
+  ],
+  "values": {
+    "unit": "class",
+    "type": "uint8",
+    "nodata": [
+      0
+    ]
+  },
+  "style": {
+    "kind": "categories",
+    "categories": [
+      {
+        "value": 1,
+        "color": "#419bdf",
+        "label": "Water"
+      },
+      {
+        "value": 2,
+        "color": "#397d49",
+        "label": "Trees"
+      },
+      {
+        "value": 4,
+        "color": "#7a87c6",
+        "label": "Flooded vegetation"
+      },
+      {
+        "value": 5,
+        "color": "#e49635",
+        "label": "Crops"
+      },
+      {
+        "value": 7,
+        "color": "#c4281b",
+        "label": "Built area"
+      },
+      {
+        "value": 8,
+        "color": "#a59b8f",
+        "label": "Bare ground"
+      },
+      {
+        "value": 9,
+        "color": "#a8ebff",
+        "label": "Snow and ice"
+      },
+      {
+        "value": 10,
+        "color": "#616161",
+        "label": "Clouds"
+      },
+      {
+        "value": 11,
+        "color": "#e3e2c3",
+        "label": "Rangeland"
+      }
+    ]
+  },
+  "minZoom": 10,
+  "maxViewCells": 8000000
+}

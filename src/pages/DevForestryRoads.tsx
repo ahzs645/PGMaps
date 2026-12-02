@@ -5758,6 +5758,7 @@ export default function DevForestryRoads({
     waybackTimeline: () => togglePlanOption(planDisplay.setShowWayback),
     sentinel2: () => togglePlanOption(planDisplay.setShowSentinel),
     canopyHeight: () => togglePlanOption(planDisplay.setShowCanopy),
+    forestData: () => togglePlanOption(planDisplay.setShowForestData),
     earthworks: () => togglePlanOption(planDisplay.setShowEarthwork),
     lidar: () => requestTerrain('lidar'),
     regional: () => loadTerrain('regional'),
@@ -6027,6 +6028,11 @@ export default function DevForestryRoads({
       disabled: imageryOffMap,
       reason: imageryOffMap ? flatPlaneImageryReason : undefined,
       pressed: planDisplay.showCanopy,
+    },
+    forestData: {
+      disabled: imageryOffMap,
+      reason: imageryOffMap ? flatPlaneImageryReason : undefined,
+      pressed: planDisplay.showForestData,
     },
     earthworks: { hidden: !!terrainProfile, disabled: false, pressed: planDisplay.showEarthwork },
     drawBlock: { pressed: mode === 'avoid' && polygonKind === 'harvest' },
@@ -8516,6 +8522,7 @@ export default function DevForestryRoads({
             // Imagery read from the network: shown only by its own eye, never by Show all.
             ...planOverlayRow('sentinel2', planDisplay.setShowSentinel, true),
             ...planOverlayRow('canopyHeight', planDisplay.setShowCanopy, true),
+            ...planOverlayRow('forestData', planDisplay.setShowForestData, true),
             ...planOverlayRow('waybackTimeline', planDisplay.setShowWayback, true),
           ]}
           roadLayers={[

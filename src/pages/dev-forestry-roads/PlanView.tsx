@@ -118,14 +118,18 @@ import { useSentinel2 } from './sentinel/useSentinel2'
 import { useSentinelViewWindow } from './sentinel/useSentinelViewWindow'
 import { CANOPY_LAYER_OPACITY, CanopyHeightLayer } from './canopy/CanopyHeightLayer'
 import { CanopyHeightPanel } from './canopy/CanopyHeightPanel'
-import { canopyExportAreas } from './canopy/canopyExportAreas'
-import { CANOPY_AREA_COLOR, canopyLegendSection } from './canopy/canopyLegend'
-import { canopyYears } from './canopy/saveCanopyForGis'
+import { planRasterAreas } from './planRasterAreas'
+import { CANOPY_AREA_COLOR, CANOPY_TILE_SOURCES, canopyLegendSection, canopySourceNote } from './canopy/canopyLegend'
 import { useCanopyColouring } from './canopy/useCanopyColouring'
-import { useCanopySource, useOwnCanopy } from './canopy/useCanopySource'
-import { OwnCanopyLayer } from './canopy/OwnCanopyLayer'
-import { canopySource as canopySourceInfo } from '@/lib/forestry/canopy/canopySources'
-import { useCanopyHeight } from './canopy/useCanopyHeight'
+import { useCanopySource } from './canopy/useCanopySource'
+import { RasterViewLayer, useRasterView } from '@/components/raster-data/RasterViewLayer'
+import { ForestDataPanel } from './forestData/ForestDataPanel'
+import { rasterLegendSection } from './forestData/forestDataLegend'
+import { useForestDataSource } from './forestData/useForestDataSource'
+
+/** The Forest data layer over the imagery: part-transparent, so the ground still reads. */
+const FOREST_DATA_OPACITY = 0.7
+import { canopyYears, useCanopyHeight } from './canopy/useCanopyHeight'
 import { useCanopyView } from './canopy/useCanopyView'
 import { META_CHM_CREDIT, type LonLatBounds } from '@/lib/forestry/canopy/metaChm'
 import { areaFromFeature, usePlanAreaDrawing, type AreaDrawing, type PlanArea } from './usePlanAreaDrawing'
@@ -2982,7 +2986,16 @@ export function PlanView(input: PlanProps) {
     })
     return { data: fc(features), symbols }
   }, [bufferSettings, hiddenContextKinds, props.hiddenReferenceLayers, props.project.context, reference])
-  const { notesOpen, setNotesOpen, showSentinel, setShowSentinel, showCanopy, setShowCanopy } = props.display
+  const {
+    notesOpen,
+    setNotesOpen,
+    showSentinel,
+    setShowSentinel,
+    showCanopy,
+    setShowCanopy,
+    showForestData,
+    setShowForestData,
+  } = props.display
   const sentinelView = useSentinelViewWindow(props.display.navigationMap, showSentinel)
   const sentinel = useSentinel2({
     visible: showSentinel && !sentinelView.paused,
@@ -3045,13 +3058,19 @@ export function PlanView(input: PlanProps) {
   })
   // A Sentinel-2 series' or a canopy export's area is drawn with one shared sketch, for whichever card
   // started it; the plan's own clicks stand aside meanwhile.
-  const [sketchFor, setSketchFor] = useState<'sentinel' | 'canopy'>('sentinel')
+  const [sketchFor, setSketchFor] = useState<'sentinel' | 'canopy' | 'forest'>('sentinel')
   const [canopyDrawn, setCanopyDrawn] = useState<PlanArea | null>(null)
+  const [forestDrawn, setForestDrawn] = useState<PlanArea | null>(null)
   const areaSketch = usePlanAreaDrawing({
     canStart: !tools.tool && !noteTool && !props.pourPointPicking && ['inspect', 'edit'].includes(props.mode),
-    onArea: (area) => (sketchFor === 'canopy' ? setCanopyDrawn(area) : sentinel.setArea(area)),
+    onArea: (area) =>
+      sketchFor === 'canopy'
+        ? setCanopyDrawn(area)
+        : sketchFor === 'forest'
+          ? setForestDrawn(area)
+          : sentinel.setArea(area),
   })
-  const drawingFor = (owner: 'sentinel' | 'canopy'): AreaDrawing => ({
+  const drawingFor = (owner: 'sentinel' | 'canopy' | 'forest'): AreaDrawing => ({
     ...areaSketch.drawing,
     active: areaSketch.drawing.active && sketchFor === owner,
     canStart: areaSketch.drawing.canStart && !areaSketch.drawing.active,
@@ -3062,17 +3081,45 @@ export function PlanView(input: PlanProps) {
   })
   const sentinelDrawing = drawingFor('sentinel')
   const canopyDrawing = drawingFor('canopy')
+  const forestDrawing = drawingFor('forest')
+  // The Forest data layer: one raster from the shared catalogue, read by view window.
+  const forest = useForestDataSource()
+  const forestView = useRasterView(props.display.navigationMap, {
+    source: forest.source,
+    year: forest.year,
+    files: forest.files,
+    enabled: showForestData,
+  })
+  const [forestCardClosed, setForestCardClosed] = useState(false)
+  if (!showForestData && forestCardClosed) setForestCardClosed(false)
   // Closing the canopy card keeps the layer; the legend's row opens it again, and so does turning the layer on.
   const [canopyCardClosed, setCanopyCardClosed] = useState(false)
   if (!showCanopy && canopyCardClosed) setCanopyCardClosed(false)
   const canopyColours = useCanopyColouring()
-  const { source: canopyFrom, setSource: setCanopyFrom } = useCanopySource()
-  const ownCanopy = useOwnCanopy()
+  const { source: canopyFrom, sourceInfo: canopyInfo, files: canopyFiles, setSource: setCanopyFrom } = useCanopySource()
+  const canopyTiled = CANOPY_TILE_SOURCES.includes(canopyFrom)
+  // A canopy source of the person's (a link, files) is read by view window; Meta's and ETH's are tiles.
+  const canopyRaster = useRasterView(props.display.navigationMap, {
+    source: canopyInfo,
+    files: canopyFiles,
+    enabled: showCanopy && !canopyTiled,
+  })
   const canopyExport = useMemo(
-    () => canopyExportAreas(props.project, (id) => props.analyses.get(id)?.centerline),
+    () => planRasterAreas(props.project, (id) => props.analyses.get(id)?.centerline),
     [props.project, props.analyses],
   )
   const navigationMap = props.display.navigationMap
+  const fitPlanTo = useCallback(
+    ([w, s, e, n]: LonLatBounds) =>
+      navigationMap?.fitBounds(
+        [
+          [w, s],
+          [e, n],
+        ],
+        { padding: 48, maxZoom: 17 },
+      ),
+    [navigationMap],
+  )
   const canopyViewBounds = useCallback((): LonLatBounds | null => {
     if (!navigationMap) return null
     const b = navigationMap.getBounds()
@@ -3337,15 +3384,31 @@ export function PlanView(input: PlanProps) {
             </>
           )}
           {showSentinel && !plane && <Sentinel2Layer image={sentinel.image} credit={sentinel.credit} />}
-          {showCanopy && !plane && canopyFrom !== 'own-chm' && (
-            <CanopyHeightLayer
-              credit={canopyFrom === 'meta-chm-v2' ? META_CHM_CREDIT : canopySourceInfo(canopyFrom).credit}
-              colors={canopyColours.colors}
-              source={canopyFrom}
+          {showForestData && !plane && (
+            <RasterViewLayer
+              idPrefix="road-forest-data"
+              windows={forestView.windows}
+              source={forest.source}
+              opacity={FOREST_DATA_OPACITY}
+              beforeId={(m) => (m.getLayer(SENTINEL_ANCHOR_LAYER_ID) ? SENTINEL_ANCHOR_LAYER_ID : undefined)}
             />
           )}
-          {showCanopy && !plane && canopyFrom === 'own-chm' && (
-            <OwnCanopyLayer rasters={ownCanopy.rasters} classes={canopyColours.classes} />
+          {showCanopy && !plane && canopyTiled && (
+            <CanopyHeightLayer
+              credit={canopyInfo?.credit ?? META_CHM_CREDIT}
+              colors={canopyColours.colors}
+              source={canopyFrom === 'eth-2020' ? 'eth-2020' : 'meta-chm-v2'}
+            />
+          )}
+          {showCanopy && !plane && !canopyTiled && (
+            <RasterViewLayer
+              idPrefix="road-canopy-view"
+              windows={canopyRaster.windows}
+              source={canopyInfo}
+              style={{ kind: 'classes', classes: [...canopyColours.classes] }}
+              opacity={CANOPY_LAYER_OPACITY}
+              beforeId={(m) => (m.getLayer(SENTINEL_ANCHOR_LAYER_ID) ? SENTINEL_ANCHOR_LAYER_ID : undefined)}
+            />
           )}
           {showSentinel && !plane && sentinel.area && (
             <MapLineLayer
@@ -3359,14 +3422,28 @@ export function PlanView(input: PlanProps) {
               interactive={false}
             />
           )}
-          {!plane && areaSketch.draft && (sketchFor === 'canopy' ? showCanopy : showSentinel) && (
-            <MapSketchDraft
-              shape="polygon"
-              points={areaSketch.draft}
-              onAdd={areaSketch.add}
-              onFinish={areaSketch.finish}
-              color={sketchFor === 'canopy' ? CANOPY_AREA_COLOR : '#2563eb'}
-              testId={sketchFor === 'canopy' ? 'road-canopy-sketch' : 'road-sentinel2-sketch'}
+          {!plane &&
+            areaSketch.draft &&
+            (sketchFor === 'canopy' ? showCanopy : sketchFor === 'forest' ? showForestData : showSentinel) && (
+              <MapSketchDraft
+                shape="polygon"
+                points={areaSketch.draft}
+                onAdd={areaSketch.add}
+                onFinish={areaSketch.finish}
+                color={sketchFor === 'sentinel' ? '#2563eb' : CANOPY_AREA_COLOR}
+                testId={`road-${sketchFor === 'sentinel' ? 'sentinel2' : sketchFor}-sketch`}
+              />
+            )}
+          {showForestData && !plane && forestDrawn && (
+            <MapLineLayer
+              data={{
+                type: 'FeatureCollection',
+                features: [{ type: 'Feature', properties: {}, geometry: forestDrawn.geometry }],
+              }}
+              color={CANOPY_AREA_COLOR}
+              width={2}
+              dashArray={[2, 1.5]}
+              interactive={false}
             />
           )}
           {showCanopy && !plane && canopyDrawn && (
@@ -3416,13 +3493,13 @@ export function PlanView(input: PlanProps) {
             sheetLayerSet={sheetLayerSet}
             hiddenContextKinds={hiddenContextKinds}
             visibleContext={visibleContext}
-            extraLegend={
-              showCanopy && !plane
+            extraLegend={[
+              ...(showCanopy && !plane
                 ? [
                     canopyLegendSection({
                       classes: canopyColours.classes,
                       opacity: CANOPY_LAYER_OPACITY,
-                      source: canopyFrom,
+                      note: canopySourceNote(canopyFrom, canopyInfo?.label ?? ''),
                       imagery:
                         canopyFrom === 'meta-chm-v2' && canopy.dates && !canopyView.paused
                           ? canopyYears(canopy.dates)
@@ -3432,8 +3509,21 @@ export function PlanView(input: PlanProps) {
                         : undefined,
                     }),
                   ]
-                : undefined
-            }
+                : []),
+              ...(showForestData && !plane && forest.source
+                ? [
+                    rasterLegendSection({
+                      id: 'forest-data',
+                      source: forest.source,
+                      opacity: FOREST_DATA_OPACITY,
+                      year: forest.year,
+                      action: forestCardClosed
+                        ? { label: 'Details', onClick: () => setForestCardClosed(false) }
+                        : undefined,
+                    }),
+                  ]
+                : []),
+            ]}
             visibleBufferData={bufferData.data}
             bufferSymbols={bufferData.symbols}
             visibleReference={visibleReference}
@@ -3633,6 +3723,7 @@ export function PlanView(input: PlanProps) {
                   ['Labels', showLabels, setShowLabels],
                   ['Sentinel-2 imagery', showSentinel, setShowSentinel],
                   ['Canopy height', showCanopy, setShowCanopy],
+                  ['Forest data', showForestData, setShowForestData],
                   ...(waybackAvailable
                     ? [[commandDef('waybackTimeline').label, waybackActive, props.display.setShowWayback] as const]
                     : []),
@@ -3784,7 +3875,7 @@ export function PlanView(input: PlanProps) {
             />
           </div>
         )}
-        {(showSentinel || showCanopy || props.cornerPanel) && (
+        {(showSentinel || showCanopy || showForestData || props.cornerPanel) && (
           <div className="road-plan-corner absolute right-12 z-30 flex max-w-[calc(100%-4rem)] flex-col items-end gap-2 overflow-hidden">
             {props.cornerPanel && (
               <div className="flex min-h-0 max-w-full shrink" style={{ maxHeight: 'inherit' }}>
@@ -3817,17 +3908,31 @@ export function PlanView(input: PlanProps) {
                 drawing={canopyDrawing}
                 drawnArea={canopyDrawn}
                 source={canopyFrom}
+                sourceInfo={canopyInfo}
                 onSource={setCanopyFrom}
-                own={ownCanopy}
-                onFit={([w, s, e, n]) =>
-                  navigationMap?.fitBounds(
-                    [
-                      [w, s],
-                      [e, n],
-                    ],
-                    { padding: 48, maxZoom: 17 },
-                  )
-                }
+                files={canopyFiles}
+                view={canopyTiled ? null : canopyRaster}
+                onFit={fitPlanTo}
+              />
+            )}
+            {showForestData && !forestCardClosed && (
+              <ForestDataPanel
+                id={forest.id}
+                source={forest.source}
+                year={forest.year}
+                files={forest.files}
+                view={forestView}
+                onSource={forest.setSource}
+                onYear={forest.setYear}
+                onClose={() => {
+                  if (forestDrawing.active) forestDrawing.cancel()
+                  setForestCardClosed(true)
+                }}
+                exportAreas={canopyExport}
+                viewBounds={canopyViewBounds}
+                drawing={forestDrawing}
+                drawnArea={forestDrawn}
+                onFit={fitPlanTo}
               />
             )}
           </div>

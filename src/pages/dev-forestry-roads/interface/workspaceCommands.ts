@@ -82,6 +82,7 @@ import {
   Shovel,
   Tags,
   Trees,
+  Sprout,
   TreePine,
   Truck,
   WavesLadder,
@@ -321,6 +322,13 @@ export const workspaceCommands = {
     icon: TreePine,
     description:
       "Canopy height over the plan from Meta CHM v2, ETH 2020 or your own canopy height model, and what the active road's corridor reads off Meta CHM v2.",
+    investigation: true,
+  },
+  forestData: {
+    label: 'Forest data',
+    icon: Sprout,
+    description:
+      'Biomass, forest loss and land cover over the plan, or a raster of your own, from the shared source catalogue. Evidence only.',
     investigation: true,
   },
   earthworks: {

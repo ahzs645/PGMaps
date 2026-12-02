@@ -1,0 +1,15 @@
+{
+  "id": "scanfi",
+  "label": "SCANFI v2 (NRCan)",
+  "theme": "canopy-height",
+  "detail": "30 m for Canada: height, closure, biomass, age and species every 5 years, 1985–2025",
+  "page": "https://open.canada.ca/data/en/dataset/18e6a919-53fd-41ce-b4e2-44a9707c52dc",
+  "credit": "SCANFI © Natural Resources Canada",
+  "licence": "Open Government Licence – Canada",
+  "checked": "2026-12-02",
+  "unavailable": "NRCan's server sends no CORS headers, and each national layer is about 3 GB; only species layers are on ArcGIS Online.",
+  "instead": "Download a height layer from Open Government, clip it to your area, and load the clip. It is the one source here that dates openings.",
+  "access": {
+    "kind": "none"
+  }
+}

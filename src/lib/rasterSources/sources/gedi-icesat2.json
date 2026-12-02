@@ -1,0 +1,15 @@
+{
+  "id": "gedi-icesat2",
+  "label": "GEDI and ICESat-2 (satellite LiDAR)",
+  "theme": "canopy-height",
+  "detail": "Laser footprints and photons along orbit tracks, not a map",
+  "page": "https://slideruleearth.io/",
+  "credit": "NASA GEDI and ICESat-2 via SlideRule",
+  "licence": "NASA open data",
+  "checked": "2026-12-02",
+  "unavailable": "Tracks hundreds of metres apart, not a surface. GEDI does reach Prince George, but the one 2024 pass over the reference block had no usable shot.",
+  "instead": "ICESat-2's ground photons are Review's ground check; its canopy heights read about 5 m low.",
+  "access": {
+    "kind": "none"
+  }
+}
