@@ -103,7 +103,17 @@ describe('own VIA report recipes', () => {
   it('read back as stored, and through a shared file', () => {
     const copy = editRecipe(copyRecipe(base, new Set(), fixed), {
       layout: { paper: 'legal', cover: true },
-      options: { numberedPairs: true, figurePanorama: 2.4 },
+      options: {
+        numberedPairs: true,
+        figurePanorama: 2.4,
+        calculationPage: 'report',
+        widePairs: 'report',
+        widePairAspect: 3,
+        sheetsFullPage: true,
+        figurePagePaper: 'tabloid',
+        overviewMapAspect: 0.76,
+        locationMapAspect: 0.94,
+      },
       obliquePitch: 75,
       overviewSheetStyle: 'end-map-portrait',
       figureStyle: 'district-greyscale',

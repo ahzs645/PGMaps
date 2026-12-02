@@ -20,9 +20,11 @@ const BAR = '#167aca'
 
 /**
  * Print and screen styles for the figure layouts, added to the report's own (`html.ts`). The figure page is a named
- * page, `via-figure`, letter landscape whatever the report's paper, with no running header (26 prints none).
+ * page, `via-figure`, letter landscape whatever the report's paper (or `via-figure-tabloid`, 11 × 17, when the recipe's
+ * `figurePagePaper` asks), with no running header (26 prints none). The sizes are `FIGURE_PAGE_GEOMETRY`'s.
  */
 export const FIGURES_CSS = `@page via-figure{size:letter landscape;margin:0.45in 0.5in 0.5in;@top-left{content:none}}
+@page via-figure-tabloid{size:17in 11in;margin:0.45in 0.5in 0.5in;@top-left{content:none}}
 .vf-page{page:via-figure;break-before:page;break-after:page;display:grid;grid-template-columns:2.3in 1fr;gap:0.1in;height:7.3in;margin:0;font-family:Arial,Helvetica,sans-serif}
 .vf-side,.vf-main{display:flex;flex-direction:column;gap:0.08in;min-height:0}.vf-main{gap:0.3in}
 .vf-box{border:1px solid #000;text-align:center;font-weight:700;font-size:11px;line-height:1.3;padding:3px 6px}
@@ -35,6 +37,7 @@ export const FIGURES_CSS = `@page via-figure{size:letter landscape;margin:0.45in
 .vf-empty{border:1px dashed #94a3b8;color:#64748b;font-size:11px;text-align:center;padding:10px;font-weight:400}
 .vf-note{font-size:9px;color:#475569;margin:2px 0 0}
 .vf-main .vf-sized{flex:none;align-self:center;width:min(100%,calc(3.05in * var(--ar)))}.vf-main .vf-sized .vf-pic{flex:none;aspect-ratio:var(--ar)}
+.vf-page.vf-tabloid{page:via-figure-tabloid;grid-template-columns:2.83in 1fr;height:10in}.vf-tabloid .vf-main .vf-sized{width:min(100%,calc(3.75in * var(--ar)))}
 .vf-north{position:absolute;top:4px;right:4px;width:16px;height:26px}
 .vf-pair{break-before:page;break-inside:avoid;margin:0}.vf-pair h4{margin:0 0 8px}
 .vf-fit{aspect-ratio:var(--ar);margin:0 auto}.vf-fit img{width:100%;height:100%}
@@ -55,7 +58,7 @@ export const FIGURES_CSS = `@page via-figure{size:letter landscape;margin:0.45in
 .vf-map.vf-compact .vf-fit{width:min(100%,calc(4.2in * var(--ar)))}
 .vf-sheet{page:sheet;break-before:page;break-after:page;display:flex;flex-direction:column;height:10.2in}.vf-sheet .vf-pair-item{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;margin:0}.vf-sheet .vf-pair-item .vf-fit{width:min(100%,calc(9.4in * var(--ar)))}.vf-sheet .vf-pair-item .vf-pic.vf-empty{height:6in}
 .vf-landscape{page:via-figure;break-before:page;margin:0}.vf-landscape .vf-pair-item .vf-fit{width:min(100%,calc(6.3in * var(--ar)))}.vf-grid.vf-landscape .vf-cell .vf-fit{width:min(100%,calc(5.6in * var(--ar)))}
-@media screen{.vf-page{border:1px solid #cbd5e1;padding:12px;margin:16px 0;height:auto;min-height:640px;aspect-ratio:10/7.3}}`
+@media screen{.vf-page{border:1px solid #cbd5e1;padding:12px;margin:16px 0;height:auto;min-height:640px;aspect-ratio:10/7.3}.vf-page.vf-tabloid{min-height:860px;aspect-ratio:16/10}}`
 
 const NORTH_ARROW =
   '<svg class="vf-north" viewBox="0 0 16 26" role="img" aria-label="North"><path d="M8 1 L14 15 L8 12 L2 15 Z" fill="#000" stroke="#fff" stroke-width="0.8"/><text x="8" y="24.5" font-size="9" font-weight="700" text-anchor="middle" fill="#000" stroke="#fff" stroke-width="0.3">N</text></svg>'
@@ -192,7 +195,7 @@ function figurePageHtml(block: FigurePageBlock): string {
       s.label,
     )}</div>${picture(s)}${note(s)}</div>`
   }
-  return `<section class="vf-page"><div class="vf-side"><div class="vf-box vf-title"><span class="vf-number">${e(
+  return `<section class="vf-page${block.paper === 'tabloid' ? ' vf-tabloid' : ''}"><div class="vf-side"><div class="vf-box vf-title"><span class="vf-number">${e(
     block.number,
   )}</span>${e(block.title)}</div><div class="vf-box vf-facts">${block.facts
     .map(factLine)

@@ -7,7 +7,7 @@ import { pdfText, pdfTextUnfolded } from '@/lib/mapSheet/renderPdf'
 
 import { findDocumentFormat } from '../viaDocument/formats'
 import { resolveViaDocument, type DocumentFacts } from '../viaDocument/resolve'
-import { flatBlocks, type AssembledReport, type ReportBlock, type ReportFigure } from './model'
+import { field, fields, flatBlocks, type AssembledReport, type ReportBlock, type ReportFigure } from './model'
 import type { ReportContext, ReportImages } from './parts'
 import { cssColor, reportPdf } from './pdf'
 import { assembleReport, REPORT_RECIPES, withViewsLeftOut } from './recipes'
@@ -313,8 +313,14 @@ describe('the VIA report as a PDF', () => {
     const blocks = flatBlocks(report.blocks)
     expect(blocks.some((b) => b.kind === 'figurePage')).toBe(true)
     const pages = pageSizes(raw(report))
-    // Figure pages are letter landscape whatever the paper.
-    expect(pages).toContainEqual([792, 612])
+    // 26's figure pages are 11 x 17 landscape (`figurePagePaper: 'tabloid'`); without it, letter landscape whatever the
+    // report's paper.
+    expect(pages).toContainEqual([1224, 792])
+    const page = blocks.find((b) => b.kind === 'figurePage')!
+    expect(page).toMatchObject({ paper: 'tabloid' })
+    expect(pageSizes(raw({ ...report, blocks: [report.blocks[0], { ...page, paper: undefined }] }))).toContainEqual([
+      792, 612,
+    ])
     const slots = [
       { label: 'Before', figure: figure('before'), placeholder: '' },
       { label: 'After', figure: figure('after', { dataUrl: JPEG }), placeholder: '' },
@@ -332,6 +338,27 @@ describe('the VIA report as a PDF', () => {
     expect(
       own([{ kind: 'figure', caption: 'End map', figure: figure('end', { width: 792, height: 1224, map }) }]),
     ).toContainEqual([792, 1224])
+  })
+
+  it('prints a full-page sheet as the page itself, its headings only bookmarks and its calculation not repeated', () => {
+    const report = assembled('form-2001-sheets')
+    const sheet = figure('VP 1', { width: 1224, height: 792, fullPage: true })
+    const calc: ReportBlock = fields([field('Percent alteration', '4.2%', 'run')])
+    const text = raw({
+      ...report,
+      blocks: [
+        report.blocks[0],
+        { kind: 'heading', level: 3, text: 'Sheet heading' },
+        { kind: 'figure', figure: sheet, caption: 'VP 1' },
+        calc,
+      ],
+    })
+    const sizes = pageSizes(text)
+    expect(sizes).toContainEqual([1224, 792])
+    const words = drawn(text).join(' ')
+    expect(words).not.toContain('Sheet heading')
+    // The fields after it are the report's own lines, printed in the flow, not in a strip under the sheet.
+    expect(words).toContain('Percent alteration')
   })
 
   it('embeds a picture once however often it prints, and keeps the file small', () => {

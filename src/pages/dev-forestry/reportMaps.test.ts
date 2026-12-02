@@ -199,6 +199,35 @@ describe('report map planning', () => {
     }
     expect(planReportMaps({ ...features, blocks: [], viewpoints: [] }, { width: 800, height: 600 })).toEqual([])
   })
+
+  it('frames the overview and the location maps at the shapes the recipe asks, the regional map at the frame', () => {
+    const square = { width: 600, height: 600 }
+    const near = { width: 564, height: 600 }
+    const [overview, location, regional] = planReportMaps(
+      features,
+      { width: 800, height: 600 },
+      {
+        overview: square,
+        location: near,
+      },
+    )
+    expect(overview.frame).toEqual(square)
+    expect(location.frame).toEqual(near)
+    expect(regional.frame).toBeUndefined()
+    // Every block and viewpoint is still in the square overview.
+    const projection = frameProjectionFor(overview.camera, square)
+    for (const [lng, lat] of [
+      [-122.825, 53.993],
+      [-122.804, 54.024],
+      [-122.777, 54.033],
+    ] as const) {
+      const [x, y] = projection.project(lng, lat)
+      expect(x).toBeGreaterThan(0)
+      expect(x).toBeLessThan(600)
+      expect(y).toBeGreaterThan(0)
+      expect(y).toBeLessThan(600)
+    }
+  })
 })
 
 describe('report map figure', () => {

@@ -7011,6 +7011,8 @@ function DevForestryVisuals({
     figurePageMaps?: boolean
     /** A figure style whose block and opening symbols the maps draw (`figureMapStyle`); the maps' own when absent. */
     mapStyle?: string
+    /** The overview and location maps' shapes, times as wide as tall (the recipe's); `REPORT_MAP_ASPECT`'s when absent. */
+    mapAspects?: { overview?: number; location?: number }
     /**
      * Which groups to capture, when not all (the draft draws one at a time, and a build captures only the groups it
      * has not kept): the plan map's maps, each view's before picture, the overhead and oblique renders.
@@ -7099,7 +7101,14 @@ function DevForestryVisuals({
           ? planFigurePageMaps(features, { width: canvas.clientWidth, height: canvas.clientHeight })
           : []
       if (figurePagePlans.length) images.figurePageMaps = { location: {}, regional: null }
-      const plans = [...planReportMaps(features, frame), ...(sheet ? [sheet] : []), ...figurePagePlans]
+      // A recipe's own shapes (06's square overview, its nearly square location maps): each its own window.
+      const size = canvas ? { width: canvas.clientWidth, height: canvas.clientHeight } : null
+      const shaped = (aspect: number | undefined) => (size && aspect ? captureFrame(size, aspect) : undefined)
+      const frames = {
+        overview: shaped(request.mapAspects?.overview),
+        location: shaped(request.mapAspects?.location),
+      }
+      const plans = [...planReportMaps(features, frame, frames), ...(sheet ? [sheet] : []), ...figurePagePlans]
       try {
         for (const basemap of ['satellite', 'map', 'topo'] as const) {
           const group = plans.filter((entry) => entry.basemap === basemap)

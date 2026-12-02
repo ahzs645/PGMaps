@@ -280,6 +280,28 @@ describe('figure parts', () => {
       expect(extraBlockHtml(one)).toContain('<figcaption>Photograph: Lakeshore</figcaption>')
     })
 
+    it('put a pair of panoramas on a landscape page from the shape the recipe says, or keep it on its own paper', () => {
+      const names = ['Lakeshore']
+      const images = allImages(names)
+      const wide = { width: 900, height: 300 }
+      const ctx = (recipeOptions: ReportContext['recipeOptions'] = {}) =>
+        context('form-2001-analysis-sheets', names, {
+          images: { ...images, before: { Lakeshore: { ...images.before!.Lakeshore, ...wide } } },
+          figures: [{ ...picture('Lakeshore'), ...wide }],
+          recipeOptions,
+        })
+      const pair = (recipeOptions?: ReportContext['recipeOptions']) =>
+        part('photo-simulation-pairs').build(ctx(recipeOptions)).blocks[0] as Extract<
+          ReportBlock,
+          { kind: 'figurePair' }
+        >
+      // 3:1 is past the default 2.5:1.
+      expect(pair().landscape).toBe(true)
+      expect(pair({ widePairAspect: 4 }).landscape).toBeUndefined()
+      // 06 and 07 keep them on legal portrait at the text width.
+      expect(pair({ widePairs: 'report' }).landscape).toBeUndefined()
+    })
+
     it('read a photograph’s date from its ISO day only, never a malformed one', () => {
       expect(photoDate('2020-06-25')).toBe('June 25, 2020')
       expect(photoDate('2020-06-25T18:04:00Z')).toBe('June 25, 2020')

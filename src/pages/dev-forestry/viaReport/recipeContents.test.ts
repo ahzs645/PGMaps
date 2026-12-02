@@ -5,6 +5,7 @@ import {
   baseRecipeOf,
   editedEntries,
   editRecipeContents,
+  editRecipeOption,
   entriesChange,
   entryKeys,
   ownCopy,
@@ -62,6 +63,19 @@ describe('a VIA report recipe as its contents', () => {
     expect(back.recipe.leftOut).toBeUndefined()
     expect(storedRecipe(back.recipe)).not.toHaveProperty('leftOut')
     expect(recipeModified(back.recipe)).toBe(false)
+  })
+
+  it('makes a layout option your own copy on the first change, edits that copy after, and clears an option to blank', () => {
+    const made = editRecipeOption(sheets, 'overviewMapAspect', 1, taken(), fixed)!
+    expect(made.copied).toBe(true)
+    expect(made.recipe.own).toEqual({ basedOn: 'form-2001-sheets' })
+    expect(made.recipe.options).toMatchObject({ sheetsFullPage: true, overviewMapAspect: 1 })
+    expect(editRecipeOption(made.recipe, 'overviewMapAspect', 1, taken(), fixed)).toBeNull()
+    const blank = editRecipeOption(made.recipe, 'overviewMapAspect', undefined, taken(), fixed)!
+    expect(blank.copied).toBe(false)
+    expect(blank.recipe.id).toBe(made.recipe.id)
+    expect(blank.recipe.options).toEqual({ sheetsFullPage: true })
+    expect(recipeModified(blank.recipe)).toBe(false)
   })
 
   it('keeps an off part at its place through moves, and through storage', () => {

@@ -26,7 +26,7 @@
         "photo-simulation-pairs"
       ],
       "layout": { "paper": "letter", "cover": false, "contents": false },
-      "options": { "partialCutGuide": "poster", "viewingAngleClass": true }
+      "options": { "overviewMapAspect": 1, "partialCutGuide": "poster", "viewingAngleClass": true }
     },
     {
       "id": "design-rationale",
@@ -68,7 +68,8 @@
         "notes-2001",
         "calculations"
       ],
-      "layout": { "paper": "letter", "cover": false, "contents": false }
+      "layout": { "paper": "letter", "cover": false, "contents": false },
+      "options": { "sheetsFullPage": true }
     },
     {
       "id": "form-2001-photos",
@@ -120,7 +121,13 @@
         "sign-off",
         "extent-scale"
       ],
-      "layout": { "paper": "legal", "cover": true, "contents": false }
+      "layout": { "paper": "legal", "cover": true, "contents": false },
+      "options": {
+        "calculationPage": "report",
+        "locationMapAspect": 0.94,
+        "overviewMapAspect": 1,
+        "widePairs": "report"
+      }
     },
     {
       "id": "board-comparison",
@@ -140,7 +147,7 @@
         "references"
       ],
       "layout": { "paper": "letter", "cover": true, "contents": true },
-      "options": { "numberedPairs": true }
+      "options": { "numberedPairs": true, "overviewMapAspect": 0.76 }
     },
     {
       "id": "consultant-net-private",
@@ -174,7 +181,8 @@
         "overview-sheet",
         "appendix-sheets"
       ],
-      "layout": { "paper": "letter", "cover": true, "contents": true }
+      "layout": { "paper": "letter", "cover": true, "contents": true },
+      "options": { "sheetsFullPage": true }
     },
     {
       "id": "consultant-gross",
@@ -209,7 +217,7 @@
         "appendix-sheets"
       ],
       "layout": { "paper": "letter", "cover": true, "contents": true },
-      "options": { "plainViewSheets": false }
+      "options": { "plainViewSheets": false, "sheetsFullPage": true }
     },
     {
       "id": "ea-visual-memo",
@@ -220,7 +228,7 @@
       "purpose": "Existing conditions, observer viewpoints, visibility per viewpoint and the effect characterization.",
       "parts": ["ea-visual-memo", "overview-map", "ea-figure-pages", "references"],
       "layout": { "paper": "letter", "cover": false, "contents": false },
-      "options": { "figurePanorama": 2.4 }
+      "options": { "figurePagePaper": "tabloid", "figurePanorama": 3.5 }
     }
   ],
   "parts": [

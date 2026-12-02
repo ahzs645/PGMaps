@@ -446,13 +446,19 @@ const blockNames = (names: readonly string[]) => {
  * viewpoint, its wedge and the blocks inside it, and the regional map `REGIONAL_ZOOM_STEP` zoom levels out from the
  * overview with the overview's ground marked. Empty when there are no blocks and no viewpoints.
  */
-export function planReportMaps(features: ReportMapFeatures, frame: MapFrame): ReportMapPlan[] {
+export function planReportMaps(
+  features: ReportMapFeatures,
+  frame: MapFrame,
+  /** The overview's and the location maps' own windows, when a recipe asks for another shape than `frame`'s. */
+  frames: { overview?: MapFrame; location?: MapFrame } = {},
+): ReportMapPlan[] {
   const blockPoints = features.blocks.flatMap((block) => corners(polygonBounds(block.geometry)))
   const viewpointPoints = features.viewpoints.map((vp): LngLat => [vp.lng, vp.lat])
   const overviewBounds = boundsOf([...blockPoints, ...viewpointPoints])
   if (!overviewBounds) return []
   const plans: ReportMapPlan[] = []
-  const overview = fitCamera(overviewBounds, frame, FIT_PADDING_SHARE, MAX_REPORT_ZOOM, MAP_FURNITURE_SHARE)
+  const overviewFrame = frames.overview ?? frame
+  const overview = fitCamera(overviewBounds, overviewFrame, FIT_PADDING_SHARE, MAX_REPORT_ZOOM, MAP_FURNITURE_SHARE)
   const inventory = features.inventory.some((unit) => unit.code)
   const names = features.blocks.map((block) => block.name)
   plans.push({
@@ -460,6 +466,7 @@ export function planReportMaps(features: ReportMapFeatures, frame: MapFrame): Re
     key: 'overview',
     camera: overview,
     basemap: 'satellite',
+    ...(frames.overview ? { frame: frames.overview } : {}),
     caption: `Proposed ${blockNames(names).replace(/^B/, 'b')}${
       features.viewpoints.length
         ? ` and the ${features.viewpoints.length === 1 ? 'viewpoint' : `${features.viewpoints.length} viewpoints`}`
@@ -478,8 +485,9 @@ export function planReportMaps(features: ReportMapFeatures, frame: MapFrame): Re
     plans.push({
       kind: 'location',
       key: viewpoint.name,
-      camera: fitCamera(bounds, frame, FIT_PADDING_SHARE, MAX_REPORT_ZOOM, MAP_FURNITURE_SHARE),
+      camera: fitCamera(bounds, frames.location ?? frame, FIT_PADDING_SHARE, MAX_REPORT_ZOOM, MAP_FURNITURE_SHARE),
       basemap: 'satellite',
+      ...(frames.location ? { frame: frames.location } : {}),
       viewpoint,
       ...(wedge ? { wedge: { ring: wedge.ring, lengthM: wedge.lengthM } } : {}),
       caption: wedge
@@ -489,7 +497,7 @@ export function planReportMaps(features: ReportMapFeatures, frame: MapFrame): Re
         : `Location map: ${viewpoint.name} and the proposed blocks (the view’s bearing was not kept).`,
     })
   }
-  const projectFrame = frameProjectionFor(overview, frame)
+  const projectFrame = frameProjectionFor(overview, overviewFrame)
   plans.push({
     kind: 'regional',
     key: 'regional',

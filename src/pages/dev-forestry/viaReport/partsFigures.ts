@@ -300,6 +300,7 @@ export function figurePagesPart(id = 'ea-figure-pages', wording?: FigureWording)
         return [
           {
             kind: 'figurePage',
+            ...(ctx.recipeOptions?.figurePagePaper === 'tabloid' ? { paper: 'tabloid' as const } : {}),
             number: fill(w.number, { n: first + at }),
             title: fill(w.page.title, { viewpoint: name }),
             facts,
@@ -402,10 +403,12 @@ export function simulationPairs(
         : slots[0].figure === after.figure
           ? LONE_PICTURE.after
           : LONE_PICTURE.before[source]
-    // A pair of panoramas reads across a landscape page; down a portrait one it fills a third of it (02, 05).
-    const panoramas = slots.every(
-      (slot) => !!slot.figure && slot.figure.width / slot.figure.height >= PANORAMA_PAIR_ASPECT,
-    )
+    // A pair of panoramas reads across a landscape page; down a portrait one it fills a third of it (02, 05). A
+    // recipe may keep them on its own paper at the text width instead (06, 07: `widePairs: 'report'`).
+    const wideFrom = ctx.recipeOptions?.widePairAspect ?? PANORAMA_PAIR_ASPECT
+    const panoramas =
+      ctx.recipeOptions?.widePairs !== 'report' &&
+      slots.every((slot) => !!slot.figure && slot.figure.width / slot.figure.height >= wideFrom)
     return [
       {
         kind: 'figurePair',

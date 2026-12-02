@@ -67,6 +67,13 @@
       "header": [],
       "footer": [{ "use": "via-page-number" }],
       "parts": []
+    },
+    {
+      "id": "figureTabloid",
+      "page": "{{ pages.figureTabloid }}",
+      "header": [],
+      "footer": [{ "use": "via-page-number" }],
+      "parts": []
     }
   ]
 }

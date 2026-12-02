@@ -33,6 +33,7 @@ import {
   type FigureView,
   type SavedFigure,
 } from './FigureSheetPanel'
+import { findPreset } from '@/lib/forestry/viaFigure/presets'
 import { TIMBER_ABSENT, type TimberMeasure } from '@/lib/forestry/viaFigure/timberScreen'
 import { evaluatorFromProfile, FS1252_OFFICE_FIELDS, Fs1252Options, type Fs1252Choice } from './Fs1252Options'
 import {
@@ -94,6 +95,7 @@ import { DRAW_HOW, standInGroups, standInUrl, withStandIns } from './viaReport/d
 import { recipeMakeup } from './viaReport/recipeMakeup'
 import { baseRecipeOf } from './viaReport/recipeContents'
 import { OwnRecipeTools } from './RecipeEditor'
+import { ReportLayoutOptions } from './ReportLayoutOptions'
 import { recipeContentsControls } from './viaReportContentsControls'
 import type { DraftPicture, ReportDraftPages, ReportDraftResult } from './ReportDraftView'
 import { withReportEdit } from './viaReport/edits'
@@ -420,6 +422,8 @@ export function useVisualsExport(input: {
     figurePageMaps?: boolean
     /** A figure style whose block and opening symbols the maps draw (`figureMapStyle`); absent, the maps' own. */
     mapStyle?: string
+    /** The overview and location maps' shapes, times as wide as tall (the recipe's); absent, `REPORT_MAP_ASPECT`'s. */
+    mapAspects?: { overview?: number; location?: number }
     /** Only these groups (the draft draws one at a time; a file captures only those it has not kept). */
     only?: { maps?: boolean; before?: boolean; renders?: boolean }
   }) => Promise<{ images: ReportImages; notes: string[]; beforeRenders?: BeforeRenders }>
@@ -840,6 +844,11 @@ export function useVisualsExport(input: {
 
   // The report: its recipe, its views and a context assembled without figures for the dialog; the file adds them.
   const reportRecipe = allRecipes.find((recipe) => recipe.id === pkg.recipeId) ?? REPORT_RECIPES[0]
+  // The overview and location maps' shapes the recipe asks for (`overviewMapAspect`, `locationMapAspect`).
+  const reportMapAspects = {
+    ...(reportRecipe.options?.overviewMapAspect ? { overview: reportRecipe.options.overviewMapAspect } : {}),
+    ...(reportRecipe.options?.locationMapAspect ? { location: reportRecipe.options.locationMapAspect } : {}),
+  }
   const overviewSheetStyle: OverviewSheetStyle =
     overviewSheetChoice ?? reportRecipe.overviewSheetStyle ?? DEFAULT_OVERVIEW_SHEET_STYLE
   const reportViews: ReportView[] = figureViews.flatMap((view) =>
@@ -1181,6 +1190,8 @@ export function useVisualsExport(input: {
       reportRecipe.parts.includes('ea-figure-pages') ? 'figure-page-maps' : '',
       // The maps draw their blocks and openings in the chosen style.
       reportMapStyle,
+      // And at the recipe's shapes.
+      JSON.stringify(reportMapAspects),
     ].join('|'),
     renders: [
       input.sceneKey,
@@ -1209,6 +1220,7 @@ export function useVisualsExport(input: {
           overviewSheet: { style: overviewSheetStyle, logo: endMapLogo, project: draftSubtitle },
           ...(reportRecipe.parts.includes('ea-figure-pages') ? { figurePageMaps: true } : {}),
           ...(reportMapStyle !== SHEET_SYMBOLS_STYLE ? { mapStyle: reportMapStyle } : {}),
+          ...(Object.keys(reportMapAspects).length ? { mapAspects: reportMapAspects } : {}),
           only: { maps: true },
         }),
       )
@@ -1349,9 +1361,16 @@ export function useVisualsExport(input: {
     // Each view's analysed figure in the report's own style, named as the report names its viewpoint. A report
     // with calculation pages composes them for an 11 × 17 page (`tabloidFigure`), which it prints on its own page.
     const style = reportRecipe.figureStyle ?? recipeFormat(reportRecipe).style ?? DEFAULT_FIGURE_STYLE
-    const tabloid = ['calculations', 'appendix-sheets', 'viewpoint-sections'].some((id) =>
-      reportRecipe.parts.includes(id),
-    )
+    const options = reportRecipe.options ?? {}
+    // On the report's own paper (06, 07: `calculationPage: 'report'`) a calculation's figure is composed at a page's
+    // width and keeps its sky, framed as its before and after pair is; the consultant appendix's sheets stay 11 × 17.
+    const onReportPaper = options.calculationPage === 'report'
+    const tabloid = (
+      onReportPaper ? ['appendix-sheets'] : ['calculations', 'appendix-sheets', 'viewpoint-sections']
+    ).some((id) => reportRecipe.parts.includes(id))
+    // A composed analysis sheet (family A) printed as the page, when the recipe asks (03, 22, 23).
+    const preset = findPreset(style)
+    const fullPage = tabloid && !!options.sheetsFullPage && preset?.family === 'A' && !!preset.sheet?.cells
     const figures: ReportFigure[] = await Promise.all(
       withFigure.map(async (view, index) => {
         const name = names[index] ?? view.name
@@ -1360,6 +1379,7 @@ export function useVisualsExport(input: {
           ...(timber[view.id] ? { timber: timber[view.id] } : {}),
           tabloid,
           rule: recipeFormat(reportRecipe).rule,
+          ...(onReportPaper && !tabloid ? { cropToLandform: false } : {}),
         })
         // Why the picture's pixel figure and the run's can part: the map drew far ground coarser.
         const terrainNote = terrainDetailNote(view.image?.figure?.terrainDetail ?? null)
@@ -1375,6 +1395,7 @@ export function useVisualsExport(input: {
           height: image.height,
           // Composed at its own size for the calculation page, which fits it to its 11 × 17 page.
           ...(tabloid ? { sheet: true } : {}),
+          ...(fullPage ? { fullPage: true } : {}),
         }
         // The engine's figure is not drawn yet: a stand-in the size of PGMaps' own, which it replaces.
         return engineOwed(view.id)
@@ -1490,6 +1511,7 @@ export function useVisualsExport(input: {
         blocks: blocks.map((block) => block.name),
         sheetStyle: overviewSheetStyle,
         figurePageMaps: reportRecipe.parts.includes('ea-figure-pages'),
+        mapAspects: reportMapAspects,
         beforeBy: engineId ? 'engine' : 'pgmaps',
       })
     const images = mode === 'draft' ? standIns(drawnImages) : drawnImages
@@ -2027,6 +2049,7 @@ export function useVisualsExport(input: {
             </StyledSelect>
           </label>
         )}
+        <ReportLayoutOptions recipe={reportRecipe} recipes={allRecipes} onChoose={setPackageRecipeId} />
         {/* Every style with its sample map, so the looks are compared in the open list before one is chosen. */}
         <MapStyleField
           styles={reportMapStyleChoices()}

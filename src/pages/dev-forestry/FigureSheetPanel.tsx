@@ -174,6 +174,8 @@ export type FigureOptions = {
    * taken. Ignored for an engine's figure, whose screened pass measures the same thing.
    */
   timber?: TimberMeasure | null
+  /** False keeps the framed view's sky where the style crops to the landform (a report's calculation framed like its pair). */
+  cropToLandform?: boolean
 }
 
 /** A callout moved into a crop's rows, or null when it falls outside them. */
@@ -242,7 +244,10 @@ export async function figureInput(
   // style keeps its sky.
   let image = figure?.frameImage ? { ...figure.frameImage, caption: screenshot.caption } : screenshot
   const sightline = capturedSightline(figure)
-  const crop = figure?.frameImage && figure.crop && preset.cropToLandform !== false ? figure.crop : null
+  const crop =
+    figure?.frameImage && figure.crop && preset.cropToLandform !== false && options.cropToLandform !== false
+      ? figure.crop
+      : null
   if (crop) image = { ...(await cropImageRows(image, crop)), caption: image.caption }
   const callouts = (figure?.callouts ?? []).flatMap((callout) => {
     const moved = crop ? shiftCallout(callout, crop) : callout

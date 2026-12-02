@@ -24,7 +24,7 @@ import { heading, text, type ReportBlock } from './model'
 import {
   blank,
   blockFacts,
-  calculationFields,
+  calculationAfter,
   CERTIFICATION_STATEMENTS,
   figureFor,
   inventoryAdoption,
@@ -521,7 +521,8 @@ const appendixSheets: ReportPart = {
                 } satisfies ReportBlock,
               ]
             : []),
-        calculationFields(ctx, vp),
+        // A sheet printed as the page carries its calculation; only what it does not carry follows it.
+        ...calculationAfter(ctx, vp, figure),
       )
     }
     return {

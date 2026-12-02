@@ -13,7 +13,8 @@
     "paper": "letter",
     "cover": true,
     "contents": true,
-    "numberedPairs": true
+    "numberedPairs": true,
+    "overviewMapAspect": 0.76
   },
   "changes": [
     {

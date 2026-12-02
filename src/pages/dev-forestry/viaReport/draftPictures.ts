@@ -116,6 +116,8 @@ export interface StandInInput {
   figurePageMaps: boolean
   /** Before pictures come from another engine (`engine`), else from the road view per view (`before:<id>`). */
   beforeBy: 'pgmaps' | 'engine'
+  /** The overview and location maps' shapes the recipe asks for, times as wide as tall (`captureReportImages`). */
+  mapAspects?: { overview?: number; location?: number }
 }
 
 /** At most this many obliques, as `captureReportImages` takes. */
@@ -133,7 +135,10 @@ export function withStandIns(input: StandInInput): ReportImages {
   const sheetAspect = overviewSheetAspect(input.sheetStyle)
   const locationMaps: Record<string, ReportFigure> = { ...(images.locationMaps ?? {}) }
   for (const view of views)
-    locationMaps[view.name] ??= map(`${view.name}: location map with its field of view`, REPORT_MAP_ASPECT.location)
+    locationMaps[view.name] ??= map(
+      `${view.name}: location map with its field of view`,
+      input.mapAspects?.location ?? REPORT_MAP_ASPECT.location,
+    )
   const before: NonNullable<ReportImages['before']> = { ...(images.before ?? {}) }
   for (const view of views)
     if (!before[view.name])
@@ -168,7 +173,11 @@ export function withStandIns(input: StandInInput): ReportImages {
   return {
     ...images,
     overviewMap:
-      images.overviewMap ?? map('Overview map: blocks, viewpoints and visual inventory', REPORT_MAP_ASPECT.overview),
+      images.overviewMap ??
+      map(
+        'Overview map: blocks, viewpoints and visual inventory',
+        input.mapAspects?.overview ?? REPORT_MAP_ASPECT.overview,
+      ),
     overviewSheet:
       images.overviewSheet ??
       // Printed full-size on its own page, as the drawn sheet is.

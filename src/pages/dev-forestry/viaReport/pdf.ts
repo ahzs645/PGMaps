@@ -108,7 +108,15 @@ const WIDE: Style = { ...NORMAL, table: 6.75, tableLh: 8.4, pad: 2 }
 // ---------------------------------------------------------------------------------------------------------------------
 // Pages
 
-export type PageKind = 'portrait' | 'landscape' | 'cover' | 'sheet' | 'sheetFull' | 'sheetPortrait' | 'figure'
+export type PageKind =
+  | 'portrait'
+  | 'landscape'
+  | 'cover'
+  | 'sheet'
+  | 'sheetFull'
+  | 'sheetPortrait'
+  | 'figure'
+  | 'figureTabloid'
 type Paper = AssembledReport['layout']['paper']
 const PAPER: Record<Paper, [number, number]> = { letter: [612, 792], legal: [612, 1008] }
 
@@ -145,8 +153,25 @@ export function pageSpec(kind: PageKind, paper: Paper): PageSpec {
         header: false,
         number: true,
       }
+    case 'figureTabloid':
+      // `@page via-figure-tabloid`: a figure page on 11 × 17 landscape (26's Figures 2 and 3).
+      return {
+        size: [17 * IN, 11 * IN],
+        margin: [0.45 * IN, 0.5 * IN, 0.5 * IN, 0.5 * IN],
+        header: false,
+        number: true,
+      }
   }
 }
+
+/**
+ * A figure page's layout on its paper (`figurePageHtml`'s `.vf-page`): the side column's width, the page's height and
+ * how tall a main picture may be. On 11 × 17 the side maps are 26's 204 pt and its panoramas about 920 pt across.
+ */
+export const FIGURE_PAGE_GEOMETRY = {
+  letter: { sideW: 2.3 * IN, height: 7.3 * IN, mainH: 3.05 * IN },
+  tabloid: { sideW: 2.83 * IN, height: 10 * IN, mainH: 3.75 * IN },
+} as const
 
 interface Ctx {
   pdf: Pdf
@@ -1874,9 +1899,10 @@ const BAR_H = 8.25 * 1.3 + 3
  */
 function figurePage(f: Flow, block: Block<'figurePage'>) {
   const pdf = f.ctx.pdf
-  const H = Math.min(7.3 * IN, f.bottom() - f.y)
+  const geometry = FIGURE_PAGE_GEOMETRY[block.paper ?? 'letter']
+  const H = Math.min(geometry.height, f.bottom() - f.y)
   const top = f.y
-  const sideW = 2.3 * IN
+  const sideW = geometry.sideW
   const mainX = f.x + sideW + 0.1 * IN
   const mainW = f.w - sideW - 0.1 * IN
   const size = 8.25
@@ -1929,7 +1955,7 @@ function figurePage(f: Flow, block: Block<'figurePage'>) {
     const noteH = slot.figure ? smallHeight(f, slot.note, mainW, 6.75) : 0
     if (!slot.figure) return { slot, w: mainW, h: 0, noteH, sized: false }
     const ar = aspectOf(slot.figure, bandOf(slot))
-    const w = Math.min(mainW, 3.05 * IN * ar)
+    const w = Math.min(mainW, geometry.mainH * ar)
     return { slot, w, h: w / ar, noteH, sized: true }
   })
   const fixed = sized.reduce((s, c) => s + (c.sized ? c.h + BAR_H + c.noteH : 0), 0)
@@ -2053,7 +2079,8 @@ export function bodyParts(blocks: readonly ReportBlock[]): Part[] {
       const headings = blocks.slice(i, last + 1)
       i = last + 1
       if (sheetFigure(next)) {
-        const calc = blocks[i + 1]
+        // A sheet printed as the page carries its calculation: what follows it stays in the report's flow.
+        const calc = next.figure?.fullPage ? undefined : blocks[i + 1]
         parts.push({ type: 'sheet', headings, figure: next, calc: calc?.kind === 'fields' ? calc : null })
         if (calc?.kind === 'fields') i++
       } else {
@@ -2061,7 +2088,7 @@ export function bodyParts(blocks: readonly ReportBlock[]): Part[] {
         parts.push({ type: 'wide', blocks: [...headings, next, ...blocks.slice(i + 1, i + 1 + closing)] })
         i += closing
       }
-    } else if (sheetFigure(block) && next?.kind === 'fields') {
+    } else if (sheetFigure(block) && !block.figure?.fullPage && next?.kind === 'fields') {
       parts.push({ type: 'sheet', headings: [], figure: block, calc: next })
       i++
     } else if (isWide(block)) parts.push({ type: 'wide', blocks: [block] })
@@ -2120,7 +2147,7 @@ function drawTopBlock(doc: Pages, block: ReportBlock, next?: ReportBlock) {
     return
   }
   if (block.kind === 'figure' && figure && isSheet(figure)) {
-    if (figure.map) {
+    if (figure.map || figure.fullPage) {
       doc.start('sheetFull')
       picture(doc, figure, { x: 0, y: 0, w: 17 * IN, h: 11 * IN })
       doc.pending = true
@@ -2132,7 +2159,7 @@ function drawTopBlock(doc: Pages, block: ReportBlock, next?: ReportBlock) {
       if (doc.kinds.length && !doc.fresh()) doc.pending = true
       return
     case 'figurePage':
-      doc.start('figure')
+      doc.start(block.paper === 'tabloid' ? 'figureTabloid' : 'figure')
       figurePage(doc, block)
       doc.pending = true
       return
@@ -2193,6 +2220,14 @@ function keepWithNext(doc: Pages, block: ReportBlock, next: ReportBlock) {
 
 /** An analysis sheet on its own 11 × 17 landscape page, its headings over it and its calculation strip under it. */
 function sheetPage(doc: Pages, headings: readonly ReportBlock[], block: Block<'figure'>, calc: Block<'fields'> | null) {
+  if (block.figure?.fullPage && !calc) {
+    // The sheet is the page, full size (03, 22, 23): its headings are the page's bookmarks, never drawn over it.
+    doc.start('sheetFull')
+    for (const h of [...headings, block]) doc.anchors.set(h, doc.kinds.length)
+    picture(doc, block.figure, { x: 0, y: 0, w: 17 * IN, h: 11 * IN })
+    doc.pending = true
+    return
+  }
   doc.start('sheet')
   for (const h of headings) {
     doc.anchor = h

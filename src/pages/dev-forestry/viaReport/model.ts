@@ -45,6 +45,11 @@ export interface ReportFigure {
    * landscape page of its own and fitted to it, as a picture the sheet's shape is (`isSheet`).
    */
   sheet?: boolean
+  /**
+   * A composed analysis sheet (family A) printed as the page, full size with no margin or heading, as 03, 22 and 23
+   * print theirs (`sheetsFullPage`): its headings are bookmarks, and only the lines it does not carry follow it.
+   */
+  fullPage?: boolean
 }
 
 /** What a map picture carries beside the picture itself. Nothing is drawn for what is absent. */
@@ -184,6 +189,8 @@ export type ReportBlock =
    */
   | {
       kind: 'figurePage'
+      /** 11 × 17 landscape (26's Figures 2 and 3) instead of letter landscape (`figurePagePaper`). */
+      paper?: 'tabloid'
       /** "Figure 2". */
       number: string
       /** "Visualization from {viewpoint}". */

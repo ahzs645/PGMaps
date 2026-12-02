@@ -26,6 +26,7 @@ import { DEFAULT_OBLIQUE_PITCH, type ReportRecipe } from './viaReport/recipes'
 import {
   copyRecipe,
   editRecipe,
+  LAYOUT_OPTION_PARTS,
   OBLIQUE_PITCH_RANGE,
   PAPER_SIZES,
   readRecipeFile,
@@ -142,7 +143,8 @@ export function RecipeEditor({ recipe }: { recipe: ReportRecipe }) {
       </div>
       <fieldset className="grid min-w-0 gap-1.5">
         <legend className="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Options</legend>
-        {RECIPE_OPTION_FIELDS.map((field) => {
+        {/* The picture and page options are Save & export's Pictures and pages (`ReportLayoutOptions`), one place. */}
+        {RECIPE_OPTION_FIELDS.filter((field) => !LAYOUT_OPTION_PARTS[field.key]).map((field) => {
           const value = recipe.options?.[field.key]
           if (field.kind === 'flag')
             return (
@@ -174,7 +176,7 @@ export function RecipeEditor({ recipe }: { recipe: ReportRecipe }) {
             <NullableNumberField
               key={field.key}
               label={field.label}
-              description="Blank: pictures keep their own shape."
+              description={field.hint}
               min={field.min}
               max={field.max}
               step={field.step}

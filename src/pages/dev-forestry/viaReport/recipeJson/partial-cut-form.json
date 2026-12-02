@@ -15,7 +15,8 @@
     "cover": false,
     "contents": false,
     "partialCutGuide": "poster",
-    "viewingAngleClass": true
+    "viewingAngleClass": true,
+    "overviewMapAspect": 1
   },
   "changes": [
     {

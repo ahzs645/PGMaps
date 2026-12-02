@@ -12,7 +12,11 @@
   "options": {
     "paper": "legal",
     "cover": true,
-    "contents": false
+    "contents": false,
+    "calculationPage": "report",
+    "widePairs": "report",
+    "overviewMapAspect": 1,
+    "locationMapAspect": 0.94
   },
   "changes": [
     {

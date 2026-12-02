@@ -13,7 +13,8 @@
     "paper": "letter",
     "cover": false,
     "contents": false,
-    "figurePanorama": 2.4
+    "figurePanorama": 3.5,
+    "figurePagePaper": "tabloid"
   },
   "changes": [
     {

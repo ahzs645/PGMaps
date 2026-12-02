@@ -209,6 +209,7 @@ section.cover{page:cover;break-after:page;min-height:80vh;display:flex;flex-dire
 section.cover .logo{width:260px;height:110px}section.cover h1{font-size:34px}section.cover p.sub{font-size:18px;color:#334155}
 nav.contents{break-after:page}nav.contents ol{list-style:none;padding-left:0}nav.contents li{margin:3px 0}nav.contents a{color:inherit;text-decoration:none}
 figure.sheet + table.fields,.sheet-page table.fields{font-size:11px}.sheet-page{page:sheet;display:flex;flex-direction:column;height:10.2in;break-before:page;break-after:page}.sheet-page > *{flex:none}.sheet-page h3,.sheet-page h4{margin:0 0 4px}.sheet-page figure.sheet:not(.full):not(.portrait){page:auto;flex:1 1 auto;min-height:0;height:auto;break-before:auto;break-after:auto}
+.sheet-headings{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 table.sheet-calc{font-size:10px;margin:4px 0 0;table-layout:fixed}table.sheet-calc th{background:#f8fafc;font-weight:600}table.sheet-calc td .blank{min-width:40px}.wide-page{page:wide}.wide-page .wide{page:auto}`
 }
 
@@ -246,7 +247,7 @@ export function closingText(blocks: readonly ReportBlock[], from: number): numbe
 
 /** Pages of their own at the end of a report (analysis sheets, figure pages, photo pairs, map sheets). */
 const OWN_PAGE =
-  /^<(div class="(sheet-page|page-break)|section class="vf-(pair|page)|figure class="(sheet|vf-(map|grid)))/
+  /^<(div class="(sheet-page|sheet-headings|page-break)|section class="vf-(pair|page)|figure class="(sheet|vf-(map|grid)))/
 /** Where the to-complete list goes: before the run of figure pages the report ends on, so it never takes a page alone. */
 function completeAt(parts: readonly string[]): number {
   let at = parts.length
@@ -344,7 +345,10 @@ export function reportHtml(report: AssembledReport, logo: ReportLogo | null, dra
     if (block.kind === 'figure' && block.figure && isPortraitSheet(block.figure))
       return drawn.replace('<figure>', '<figure class="sheet portrait">')
     if (block.kind === 'figure' && block.figure && isSheet(block.figure))
-      return drawn.replace('<figure>', block.figure.map ? '<figure class="sheet full">' : '<figure class="sheet">')
+      return drawn.replace(
+        '<figure>',
+        block.figure.map || block.figure.fullPage ? '<figure class="sheet full">' : '<figure class="sheet">',
+      )
     return drawn
   }
   // A heading never stays behind on the page before a landscape table or an 11 x 17 sheet (a change of page type
@@ -358,7 +362,18 @@ export function reportHtml(report: AssembledReport, logo: ReportLogo | null, dra
     const next = bodyBlocks[last + 1]
     const nextWide = !!next && isWide(next)
     const nextSheet = next?.kind === 'figure' && next.figure && isSheet(next.figure)
-    if (block.kind === 'heading' && (nextWide || nextSheet)) {
+    if (block.kind === 'heading' && nextSheet && next.figure?.fullPage) {
+      // A sheet printed as the page (03, 22, 23): its headings are kept for the contents, never printed over it, and
+      // the lines it does not carry follow in the report's flow.
+      parts.push(
+        `<div class="sheet-headings">${bodyBlocks
+          .slice(i, last + 1)
+          .map(html)
+          .join('')}</div>`,
+        html(next),
+      )
+      i = last + 1
+    } else if (block.kind === 'heading' && (nextWide || nextSheet)) {
       const group = bodyBlocks.slice(i, last + 2).map(html)
       i = last + 1
       const calc = bodyBlocks[i + 1]
@@ -374,7 +389,13 @@ export function reportHtml(report: AssembledReport, logo: ReportLogo | null, dra
         i += closing
       }
       parts.push(`<div class="${nextSheet ? 'sheet-page' : 'wide-page'}">${group.join('')}</div>`)
-    } else if (block.kind === 'figure' && block.figure && isSheet(block.figure) && next?.kind === 'fields') {
+    } else if (
+      block.kind === 'figure' &&
+      block.figure &&
+      isSheet(block.figure) &&
+      !block.figure.fullPage &&
+      next?.kind === 'fields'
+    ) {
       parts.push(`<div class="sheet-page">${html(block)}${sheetFieldsHtml(next)}</div>`)
       i++
     } else parts.push(html(block))

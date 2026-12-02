@@ -12,7 +12,8 @@
   "options": {
     "paper": "letter",
     "cover": true,
-    "contents": true
+    "contents": true,
+    "sheetsFullPage": true
   },
   "changes": [
     {

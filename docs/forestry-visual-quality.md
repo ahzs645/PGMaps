@@ -5903,7 +5903,34 @@ keep every block the after picture marks whole with room for its label
 the band is cut rather than the panorama narrowed; only marks spread over more
 rows than the aspect allows make it taller. It is drawn by the report itself (the
 picture covers a box of the band's shape), so the view's framing, the pictures
-and every figure stay unchanged; a field photograph keeps its own framing. The 2001 forms (`partsDistrict.ts`) carry their own header, block areas
+and every figure stay unchanged; a field photograph keeps its own framing.
+
+**Pictures and pages.** How big each picture prints and on what paper is the
+recipe's choice, set in Save & export's *VIA report* options under *Pictures and
+pages* (`ReportLayoutOptions.tsx`, the fields `layoutOptionFields` lists for the
+recipe's parts, `LAYOUT_OPTION_PARTS` in `userRecipes.ts`). Like any change to a
+shipped recipe, the first one makes your own copy and chooses it
+(`editRecipeOption`); the recipe editor's Options list leaves these out. Each
+field's default is the behaviour before the options existed, and the shipped
+recipes set what their references print:
+
+| Option | Choices | Default | What it does | Set in |
+| --- | --- | --- | --- | --- |
+| `calculationPage` | `sheet`, `report` | `sheet` | The calculation's picture as an 11 × 17 sheet cropped to the landform, or on the report's own paper at the text width, uncropped, framed like the pair (06 and 07, about 2:1-3:1) | appendix-1-report |
+| `widePairs` | `landscape`, `report` | `landscape` | A before/after pair at least `widePairAspect` wide goes on a letter landscape page, or stays on the report's paper at the text width (06, 07) | appendix-1-report |
+| `widePairAspect` | 1.5-8 | 2.5 (`PANORAMA_PAIR_ASPECT`) | Width over height from which a pair counts as wide | — |
+| `sheetsFullPage` | on, off | off | A figure-style family A analysis sheet prints as the whole 11 × 17 page (03, 22, 23): its headings become bookmarks and its calculation cell carries the sightline figure beside the pixel figure; lines the sheet has no cell for follow in the report | form-2001-sheets, consultant-net-private, consultant-gross |
+| `figurePagePaper` | `letter`, `tabloid` | `letter` | The figure pages (`ea-figure-pages`) on letter landscape or 11 × 17 landscape (26), `FIGURE_PAGE_GEOMETRY` | ea-visual-memo |
+| `figurePanorama` | 1.5-4 | none | The figure pages' before and after as a band this wide (26 prints about 3.5) | ea-visual-memo (3.5) |
+| `overviewMapAspect` | 0.5-2 | 4:3 | The overview map's width over height: square 1 (01, 06), portrait about 0.7-0.76 (07, 21) | appendix-1-report (1), partial-cut-form (1), board-comparison (0.76) |
+| `locationMapAspect` | 0.5-2 | 4:3 | Each viewpoint's location map (06 and 07 about 0.94) | appendix-1-report (0.94) |
+
+A map's shape is a capture frame (`captureFrame`, `planReportMaps`' `frames`),
+so the camera is fitted to the shape asked and every block and viewpoint stays
+in it; the draft's stand-ins take the same shapes, and the shapes are part of
+the maps' picture key.
+
+The 2001 forms (`partsDistrict.ts`) carry their own header, block areas
 (gross, leave, net), the criteria rating per viewpoint, the five-question
 summary, certification, notes 1-4 and the design techniques sentence; the
 Kamloops Region summary table (02) prints its twelve numbered rows, notes and

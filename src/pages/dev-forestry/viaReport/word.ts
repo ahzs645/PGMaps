@@ -48,6 +48,7 @@ import {
   bodyParts,
   completeAt,
   cssColor,
+  FIGURE_PAGE_GEOMETRY,
   mix,
   pageSpec,
   runningHeader,
@@ -1203,8 +1204,9 @@ function barSlot(slot: FigureSlot, w: number, h: number, cellWidth: number, pics
  * 2.3 in column, the before and after pictures stacked on the right, each place under its header bar.
  */
 function figurePageBlocks(block: Kind<'figurePage'>, flow: Flow, pics: Pictures): Block[] {
-  const H = Math.min(7.3 * IN, flow.height) - 8
-  const sideW = 2.3 * IN
+  const geometry = FIGURE_PAGE_GEOMETRY[block.paper ?? 'letter']
+  const H = Math.min(geometry.height, flow.height) - 8
+  const sideW = geometry.sideW
   const gapW = 0.1 * IN
   const mainW = flow.width - sideW - gapW
   const size = 8.25
@@ -1246,7 +1248,7 @@ function figurePageBlocks(block: Kind<'figurePage'>, flow: Flow, pics: Pictures)
   const sized = block.main.map((slot) => {
     if (!slot.figure) return { slot, w: mainW, h: 0, sized: false }
     const ar = aspectOf(slot.figure)
-    const w = Math.min(mainW, 3.05 * IN * ar)
+    const w = Math.min(mainW, geometry.mainH * ar)
     return { slot, w, h: w / ar, sized: true }
   })
   const gapMain = 0.3 * IN
@@ -1386,6 +1388,7 @@ export const PAGE_KINDS: readonly PageKind[] = [
   'sheetFull',
   'sheetPortrait',
   'figure',
+  'figureTabloid',
 ]
 
 /** A page kind's Word page set-up from `pageSpec`: its paper given portrait, its turn, margins and header room. */
@@ -1787,7 +1790,7 @@ export function layoutReport(report: AssembledReport, pics: Pictures, furniture:
       return
     }
     if (block.kind === 'figure' && figure && isSheet(figure)) {
-      if (figure.map) {
+      if (figure.map || figure.fullPage) {
         const flow = flowOf('sheetFull')
         pages.own('sheetFull', [picture(figure, flow.width, flow.height - 2, flow, pics)], 'center')
       } else sheetPage([], block, null)
@@ -1798,7 +1801,10 @@ export function layoutReport(report: AssembledReport, pics: Pictures, furniture:
         if (!pages.fresh()) pages.breakNext = true
         return
       case 'figurePage':
-        pages.own('figure', figurePageBlocks(block, flowOf('figure'), pics))
+        {
+          const kind = block.paper === 'tabloid' ? 'figureTabloid' : 'figure'
+          pages.own(kind, figurePageBlocks(block, flowOf(kind), pics))
+        }
         return
       case 'figurePair':
         if (block.sheet || block.landscape) {
@@ -1823,6 +1829,13 @@ export function layoutReport(report: AssembledReport, pics: Pictures, furniture:
 
   /** An analysis sheet on its own 11 × 17 landscape page, its headings over it and its calculation strip under it. */
   const sheetPage = (headings: readonly ReportBlock[], block: Kind<'figure'>, calc: Kind<'fields'> | null) => {
+    if (block.figure?.fullPage && !calc) {
+      // The sheet is the page, full size (03, 22, 23), as the PDF prints it; Word has no hidden heading to keep, so
+      // its headings are not printed over it.
+      const flow = flowOf('sheetFull')
+      pages.own('sheetFull', [picture(block.figure, flow.width, flow.height - 2, flow, pics)], 'center')
+      return
+    }
     const flow = flowOf('sheet')
     const out: Block[] = headings.flatMap((h) => blocksOf(h, flow, pics))
     const calcH = calc ? 2 * 9.4 + 8 + (calc.title ? 16 : 0) : 0

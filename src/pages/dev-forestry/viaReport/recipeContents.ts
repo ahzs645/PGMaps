@@ -196,6 +196,29 @@ export function editRecipeContents(
   return { recipe: editRecipe(own, entriesChange(entries)), copied: !recipe.own }
 }
 
+/**
+ * Option `key` of `recipe` set to `value` (undefined: back to what the option does when absent), the same way a change
+ * to its parts is made (`editRecipeContents`): an own recipe in place, a shipped one as the person's own copy first,
+ * in the same step (`copied`). Null when the value is the one the recipe already has.
+ */
+export function editRecipeOption<K extends keyof NonNullable<ReportRecipe['options']>>(
+  recipe: ReportRecipe,
+  key: K,
+  value: NonNullable<ReportRecipe['options']>[K] | undefined,
+  taken: TakenRecipes,
+  random: () => number = Math.random,
+): { recipe: ReportRecipe; copied: boolean } | null {
+  if (recipe.options?.[key] === value) return null
+  const options = { ...recipe.options }
+  if (value === undefined) delete options[key]
+  else options[key] = value
+  const own = recipe.own ? recipe : ownCopy(recipe, taken, undefined, random)
+  return {
+    recipe: editRecipe(own, { options: Object.keys(options).length ? options : undefined }),
+    copied: !recipe.own,
+  }
+}
+
 const sortedOptions = (options: ReportRecipe['options']) =>
   Object.fromEntries(Object.entries(options ?? {}).sort(([a], [b]) => a.localeCompare(b)))
 

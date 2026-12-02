@@ -11,6 +11,7 @@ import { VIA_STYLE_PRESETS } from '@/lib/forestry/viaFigure/presets'
 import { OVERVIEW_SHEET_STYLES, type OverviewSheetStyle } from '../reportMaps'
 import { VIA_DOCUMENT_FORMATS } from '../viaDocument/formats'
 import type { ReportContext } from './parts'
+import { PANORAMA_PAIR_ASPECT } from './partsFigures'
 import type { ReportRecipe } from './recipes'
 import { REPORT_PARTS } from './registry'
 
@@ -25,6 +26,10 @@ export const MAX_RECIPE_PARTS = 80
 export const OBLIQUE_PITCH_RANGE = { min: 30, max: 80 } as const
 /** Panorama figure pages: how many times as wide as tall (26 prints 2.4). */
 export const PANORAMA_RANGE = { min: 1.5, max: 4 } as const
+/** When a before and after pair counts as wide (`widePairs`), times as wide as tall. */
+export const WIDE_PAIR_RANGE = { min: 1.5, max: 8 } as const
+/** A report map's shape, times as wide as tall: from a tall portrait (23's end map, 0.63) to a wide 2:1. */
+export const MAP_ASPECT_RANGE = { min: 0.5, max: 2 } as const
 const MAX_TEXT = 200
 
 type RecipeOptions = NonNullable<ReportContext['recipeOptions']>
@@ -39,7 +44,16 @@ export type RecipeOptionField =
       choices: ReadonlyArray<{ value: string; label: string }>
       whenAbsent: string
     }
-  | { key: keyof RecipeOptions; label: string; kind: 'number'; min: number; max: number; step: number }
+  | {
+      key: keyof RecipeOptions
+      label: string
+      kind: 'number'
+      min: number
+      max: number
+      step: number
+      /** What a blank field means, and the values the references print. */
+      hint: string
+    }
 
 export const RECIPE_OPTION_FIELDS: readonly RecipeOptionField[] = [
   {
@@ -82,8 +96,89 @@ export const RECIPE_OPTION_FIELDS: readonly RecipeOptionField[] = [
     kind: 'number',
     ...PANORAMA_RANGE,
     step: 0.1,
+    hint: 'Blank: pictures keep their own shape. 26 prints about 3.5.',
+  },
+  {
+    key: 'calculationPage',
+    label: 'Calculation pages',
+    kind: 'choice',
+    choices: [
+      { value: 'sheet', label: 'An 11 × 17 page each, the picture cropped to the landform' },
+      { value: 'report', label: 'On the report’s paper, framed like the pair (06, 07)' },
+    ],
+    whenAbsent: 'sheet',
+  },
+  {
+    key: 'widePairs',
+    label: 'Wide before and after pairs',
+    kind: 'choice',
+    choices: [
+      { value: 'landscape', label: 'Turned onto a landscape page' },
+      { value: 'report', label: 'On the report’s paper at the text width (06, 07)' },
+    ],
+    whenAbsent: 'landscape',
+  },
+  {
+    key: 'widePairAspect',
+    label: 'A pair is wide from, times as wide as tall',
+    kind: 'number',
+    ...WIDE_PAIR_RANGE,
+    step: 0.1,
+    hint: `Blank: ${PANORAMA_PAIR_ASPECT}. 06 and 07 print pairs up to about 3.9 on legal portrait.`,
+  },
+  {
+    key: 'sheetsFullPage',
+    label: 'Print analysis sheets full size, the sheet as the page (03, 22, 23)',
+    kind: 'flag',
+    whenAbsent: false,
+  },
+  {
+    key: 'figurePagePaper',
+    label: 'Figure pages',
+    kind: 'choice',
+    choices: [
+      { value: 'letter', label: 'Letter landscape' },
+      { value: 'tabloid', label: '11 × 17 landscape (26)' },
+    ],
+    whenAbsent: 'letter',
+  },
+  {
+    key: 'overviewMapAspect',
+    label: 'Overview map, times as wide as tall',
+    kind: 'number',
+    ...MAP_ASPECT_RANGE,
+    step: 0.05,
+    hint: 'Blank: 1.33 (4:3). 01 and 06 print it square (1), 07 and 21 portrait (about 0.7).',
+  },
+  {
+    key: 'locationMapAspect',
+    label: 'Location maps, times as wide as tall',
+    kind: 'number',
+    ...MAP_ASPECT_RANGE,
+    step: 0.05,
+    hint: 'Blank: 1.33 (4:3). 06 and 07 print them nearly square (about 0.94).',
   },
 ]
+
+/**
+ * The options that set the report's picture sizes and shapes and the pages they print on, each with the parts it
+ * changes: Save & export offers one only while the recipe prints one of them (`layoutOptionFields`).
+ */
+export const LAYOUT_OPTION_PARTS: Partial<Record<keyof RecipeOptions, readonly string[]>> = {
+  calculationPage: ['calculations', 'viewpoint-sections'],
+  widePairs: ['photo-simulation-pairs', 'viewpoint-sections'],
+  widePairAspect: ['photo-simulation-pairs', 'viewpoint-sections'],
+  sheetsFullPage: ['calculations', 'appendix-sheets'],
+  figurePagePaper: ['ea-figure-pages'],
+  figurePanorama: ['ea-figure-pages'],
+  overviewMapAspect: ['overview-map'],
+  locationMapAspect: ['viewpoint-pages', 'viewpoint-sections', 'ea-figure-pages'],
+}
+
+/** The layout options that change something `parts` prints, in the editor's order. */
+export function layoutOptionFields(parts: readonly string[]): RecipeOptionField[] {
+  return RECIPE_OPTION_FIELDS.filter((field) => LAYOUT_OPTION_PARTS[field.key]?.some((part) => parts.includes(part)))
+}
 
 export const PAPER_SIZES: ReadonlyArray<{ value: 'letter' | 'legal'; label: string }> = [
   { value: 'letter', label: 'Letter' },

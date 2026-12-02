@@ -10,7 +10,8 @@
     "purpose": "As the net-of-private report, on the gross landform with private land left standing."
   },
   "options": {
-    "plainViewSheets": false
+    "plainViewSheets": false,
+    "sheetsFullPage": true
   },
   "changes": [
     {

@@ -206,6 +206,30 @@ export interface ReportContext {
      * analysis sheet (22, the default); false prints the analysis sheets alone (23).
      */
     plainViewSheets?: boolean
+    /**
+     * Where a viewpoint's analysed figure prints in its calculation (`calculations`, `viewpoint-sections`): `sheet`, an
+     * 11 × 17 page of its own with the picture cropped to the landform (the default); `report`, on the report's own
+     * paper at the text width, framed like its before and after pair (06, 07).
+     */
+    calculationPage?: 'sheet' | 'report'
+    /**
+     * Where a before and after pair at least `widePairAspect` times as wide as tall prints: `landscape`, a letter
+     * landscape page of its own (the default); `report`, the report's own paper at the text width (06, 07).
+     */
+    widePairs?: 'landscape' | 'report'
+    /** How many times as wide as tall a pair's pictures are before `widePairs` turns them (2.5 when absent). */
+    widePairAspect?: number
+    /**
+     * A composed analysis sheet (family A, 11 × 17) prints as the page, full size, as 03, 22 and 23 print it; only the
+     * lines it does not carry follow it. Absent, it is fitted under its heading with the calculation strip.
+     */
+    sheetsFullPage?: boolean
+    /** The paper of the figure pages (26): `letter` landscape (the default) or `tabloid`, 11 × 17 landscape. */
+    figurePagePaper?: 'letter' | 'tabloid'
+    /** The overview map's shape, times as wide as tall (4:3 when absent): 1 square (01, 06), about 0.7 portrait (07, 21). */
+    overviewMapAspect?: number
+    /** Each viewpoint's location map, times as wide as tall (4:3 when absent): about 0.94 in 06 and 07. */
+    locationMapAspect?: number
   }
   /**
    * Maps and extra pictures the page captured for the report (`useVisualsExport`); all optional, a part without the
@@ -1244,12 +1268,23 @@ export function calculationFor(
   { beside = false }: { beside?: boolean } = {},
 ): ReportBlock[] {
   const figure = figureFor(ctx, vp.name)
-  const all = calculationFields(ctx, vp)
-  if (!figure) return [all]
-  const picture: ReportBlock = { kind: 'figure', figure, caption: figure.caption }
-  if (!beside || !isSheet(figure)) return [picture, all]
+  const after = calculationAfter(ctx, vp, figure, { beside })
+  return figure ? [{ kind: 'figure', figure, caption: figure.caption }, ...after] : after
+}
+
+/**
+ * What follows a viewpoint's analysed figure: the whole calculation, or, after a figure that carries it (an analysis
+ * sheet printed as the page, `ReportFigure.fullPage`, or with `beside` any sheet), only the lines it does not carry.
+ */
+export function calculationAfter(
+  ctx: ReportContext,
+  vp: DocumentFacts['viewpoints'][number],
+  figure: ReportFigure | null,
+  { beside = false }: { beside?: boolean } = {},
+): ReportBlock[] {
+  if (!figure || !(figure.fullPage || (beside && isSheet(figure)))) return [calculationFields(ctx, vp)]
   const notCarried = [...existingFields(vp), ...terrainField(vp)]
-  return notCarried.length ? [picture, fields(notCarried)] : [picture]
+  return notCarried.length ? [fields(notCarried)] : []
 }
 
 /** What decided which existing openings count: the green-up age, a supplied estimate or a field check, as the run names it, and the existing disturbance's basis. */
