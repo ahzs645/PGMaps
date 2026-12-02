@@ -271,7 +271,9 @@ function useCaptureBridge(
           finished = true
           readyWaiter = null
           if (id) replies.delete(id)
-          reject(new EngineSilentError(`${info.label} did not finish the render in ${CAPTURE_TIMEOUT_MS / 60_000} min.`))
+          reject(
+            new EngineSilentError(`${info.label} did not finish the render in ${CAPTURE_TIMEOUT_MS / 60_000} min.`),
+          )
         }, CAPTURE_TIMEOUT_MS)
         failure = (message) => {
           finished = true
