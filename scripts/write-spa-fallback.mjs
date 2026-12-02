@@ -45,6 +45,7 @@ const spaRoutes = [
   ...[
     'block-planning',
     'legal-review',
+    'timber-volume',
     'patches',
     'road-design',
     'roads',
