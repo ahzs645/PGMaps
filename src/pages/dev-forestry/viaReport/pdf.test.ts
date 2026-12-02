@@ -361,6 +361,22 @@ describe('the VIA report as a PDF', () => {
     expect(words).toContain('Percent alteration')
   })
 
+  it('prints a figure marked not a sheet on the report’s paper, though it comes out at 11 x 17’s shape', () => {
+    const report = assembled('appendix-1-report')
+    const shaped = (sheet?: boolean) =>
+      pageSizes(
+        raw({
+          ...report,
+          blocks: [
+            report.blocks[0],
+            { kind: 'figure', figure: figure('VP 1', { width: 1220, height: 790, sheet }), caption: 'VP 1' },
+          ],
+        }),
+      )
+    expect(shaped()).toContainEqual([1224, 792])
+    expect(shaped(false)).not.toContainEqual([1224, 792])
+  })
+
   it('embeds a picture once however often it prints, and keeps the file small', () => {
     const report = assembled('form-2001-photos')
     const twice: ReportBlock[] = [

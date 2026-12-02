@@ -42,7 +42,9 @@ export interface ReportFigure {
   note?: string
   /**
    * An analysis sheet whatever its shape (`tabloidFigure`'s figure, composed at its own size): printed on an 11 × 17
-   * landscape page of its own and fitted to it, as a picture the sheet's shape is (`isSheet`).
+   * landscape page of its own and fitted to it, as a picture the sheet's shape is (`isSheet`). `false` says it is not
+   * one whatever its shape: a calculation composed for the report's own paper (`calculationPage: 'report'`) can come
+   * out near 11 × 17's shape.
    */
   sheet?: boolean
   /**

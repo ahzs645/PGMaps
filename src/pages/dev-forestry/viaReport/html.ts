@@ -185,7 +185,7 @@ export const isWide = (block: ReportBlock) =>
  * wide for its height (1224 × 792 pt).
  */
 export const isSheet = (figure: { width: number; height: number; sheet?: boolean }) =>
-  !!figure.sheet || Math.abs(figure.width / figure.height - 1224 / 792) < 0.05
+  figure.sheet ?? Math.abs(figure.width / figure.height - 1224 / 792) < 0.05
 /** A map this tall for its width is the portrait 11 × 17 end map (792 × 1224 pt), printed full-size on its own page. */
 export const isPortraitSheet = (figure: { width: number; height: number; map?: unknown }) =>
   !!figure.map && Math.abs(figure.width / figure.height - 792 / 1224) < 0.02

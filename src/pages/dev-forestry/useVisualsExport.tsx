@@ -1394,7 +1394,8 @@ export function useVisualsExport(input: {
           width: image.width,
           height: image.height,
           // Composed at its own size for the calculation page, which fits it to its 11 × 17 page.
-          ...(tabloid ? { sheet: true } : {}),
+          // On the report's paper it is never a sheet, whatever shape it comes out.
+          ...(tabloid ? { sheet: true } : onReportPaper ? { sheet: false } : {}),
           ...(fullPage ? { fullPage: true } : {}),
         }
         // The engine's figure is not drawn yet: a stand-in the size of PGMaps' own, which it replaces.
