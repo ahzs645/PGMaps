@@ -174,7 +174,7 @@ function lengthWithin(line: Geometry, within: Geometry): number {
 }
 
 /** A BC Albers area back in WGS84. */
-function toLngLat(g: Geometry): Shape {
+export function toLngLat(g: Geometry): Shape {
   const j = writer.write(polygonal(g)) as unknown as Shape
   const ring = (r: Position[]) => r.map(([x, y]) => albersToLngLat(x, y) as Position)
   return j.type === 'Polygon'

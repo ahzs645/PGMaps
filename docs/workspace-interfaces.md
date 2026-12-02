@@ -2,7 +2,7 @@
 
 A tool with workspace interfaces lets the person choose how its controls are arranged (a guided
 sidebar, a tabbed ribbon, a dashboard) without the tool becoming two tools. Each interface is an
-arrangement of the same commands, the same panels and the same project. Four tools use it:
+arrangement of the same commands, the same panels and the same project. Five tools use it:
 
 | Tool                                            | Layout file                          | Kit                                                  | Interfaces                                 |
 | ----------------------------------------------- | ------------------------------------ | ---------------------------------------------------- | ------------------------------------------ |
@@ -10,6 +10,7 @@ arrangement of the same commands, the same panels and the same project. Four too
 | Road design (`/dev/forestry/road-design`)       | `public/workspace-layouts.json`      | `src/pages/dev-forestry-roads/interface/roadKit.tsx` | Ribbon, Guided map, Guided mode, Dashboard |
 | Visual quality (`/dev/forestry/visual-quality`) | `public/visuals-layouts.json`        | `src/pages/dev-forestry/interface/visualsKit.tsx`    | Guided mode, Ribbon                        |
 | Legal review (`/dev/forestry/legal-review`)     | `public/legal-review-layouts.json`   | `src/pages/legal-review/interface/`                  | Guided mode, Ribbon                        |
+| Timber volume (`/dev/forestry/timber-volume`)   | `public/timber-volume-layouts.json`  | `src/pages/dev-forestry-volume/interface/`           | Ribbon, Guided mode                        |
 
 The road designer's guide to its own file is
 [forestry-road-design/workspace-layouts.md](forestry-road-design/workspace-layouts.md); the

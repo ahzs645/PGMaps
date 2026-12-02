@@ -363,6 +363,13 @@ Do not generalize this policy to app-owned files explicitly preserved by `script
 - Every gdal3.js call goes through `gdal.ts` (`exclusive` queue, one WORKERFS mount for all inputs). Type geodatabase columns through `layerGeoJson`, not SQLite-dialect CASTs, which type computed columns from the first row.
 - Keep `geometry.ts`, `slope.ts`, `overlay.ts`, `report.ts`, `run.ts`, `inputs.ts`, `workbookRows.ts`, `outputs.ts` and `projection.ts` free of DOM and network access.
 
+## Timber volume
+
+- `docs/forestry-timber-volume.md` is the contract for `/dev/forestry/timber-volume` (`src/pages/dev-forestry-volume/`, `public/timber-volume-layouts.json`, core in `src/lib/forestry/timberVolume/`). Every source gives a `VolumeEstimate` with its quantity, definition, evidence, supported, missing and excluded ground: never a bare number, never a sum or mean of different quantities, and missing ground is never zero.
+- The best available figure comes only from `bestAvailable` (your layer, then VRI, then national, then the scenario, at least half the area covered) and always says why; comparisons only from `commonFootprint`, on ground both cover. A biomass or canopy-height source is a scenario or needs calibration, never labelled merchantable volume.
+- The heat map is VRI m³/ha by stand over the view, never summed: a total always comes from an area. NTEMS and the BC object store send no CORS headers, so they are file imports, never live reads.
+- Keep `src/lib/forestry/timberVolume/*` free of DOM and network access (`fetch` and raster windows passed in).
+
 ## MapLibre 6
 
 - Import MapLibre as a namespace (`import * as maplibregl from 'maplibre-gl'`); v6 has no default export, and a test mock must export names, not `default`.

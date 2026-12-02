@@ -70,6 +70,15 @@ const forestryTools: DevEntry[] = [
     label: '/dev/forestry/road-design',
   },
   {
+    title: 'Timber volume',
+    description:
+      'Estimate timber volume for any area from every source that covers it: live VRI, your own volume layers and rasters, and labelled national fallbacks. Shows the best available figure and why, compares sources on common ground, and maps m³/ha over the view.',
+    href: '/dev/forestry/timber-volume',
+    label: '/dev/forestry/timber-volume',
+    icon: Trees,
+    color: 'bg-green-800',
+  },
+  {
     title: 'AVAST volume',
     description:
       'Run the AVAST volume procedure on candidate blocks: intersect with TimberAnalysis_Base, LiDAR factor, slope classes, and an optional VRI fill for the gaps. Exports the planning workbook, paste-ready rows and a File Geodatabase.',

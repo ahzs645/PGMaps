@@ -47,6 +47,7 @@ const DevFallout = lazy(() => import('@/pages/DevFallout'))
 const BlockPlanning = lazy(() => import('@/pages/BlockPlanningWorkspace'))
 const LegalWorkbench = lazy(() => import('@/pages/legal-workbench/Workspace'))
 const LegalReview = lazy(() => import('@/pages/LegalReviewWorkspace'))
+const TimberVolume = lazy(() => import('@/pages/TimberVolumeWorkspace'))
 const DevForestryVisuals = lazy(() => import('@/pages/ForestryVisualsWorkspace'))
 const DevCcissSuitability = lazy(() => import('@/pages/DevCcissSuitability'))
 const DevAcknowledgement = lazy(() => import('@/pages/DevAcknowledgement'))
@@ -178,6 +179,7 @@ function App() {
             <Route path="/dev/forestry/castor" element={<DevForestryCastor />} />
             <Route path="/dev/forestry/block-planning" element={<BlockPlanning />} />
             <Route path="/dev/forestry/legal-review" element={<LegalReview />} />
+            <Route path="/dev/forestry/timber-volume" element={<TimberVolume />} />
             <Route path="/dev/forestry/patches" element={<LegacyRedirect to="/dev/forestry/block-planning" />} />
             <Route path="/dev/legal-rules" element={<LegalWorkbench />} />
             <Route path="/dev/forestry/road-design" element={<DevForestryRoads />} />
