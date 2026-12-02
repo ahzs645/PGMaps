@@ -324,6 +324,34 @@ describe('the estimate range on the summary', () => {
     expect(page).toContain('A further 5,000 m³ of surplus cut at the high level has no end-haul price.')
     expect(html({})).toContain('No cross-drain spacing is entered')
   })
+  it('never prints a range between two equal figures', () => {
+    const flat = (asIs: { estimate: number; completePercent: number }, estimate: number) =>
+      packageSummaryHtml({
+        ...input(withSummary(withSummary(undefined, { front: 'summary' }), { range: true })),
+        estimate: {},
+        roads: [
+          {
+            name: 'Road A',
+            analysis,
+            review: null,
+            range: {
+              asIs,
+              low: level(estimate, ['As imported: every section closes']),
+              medium: level(estimate, ['As imported: every section closes']),
+              high: level(estimate, ['As imported: every section closes']),
+            } as never,
+          },
+        ],
+      })
+    const closed = flat({ estimate: 652_930, completePercent: 100 }, 652_930)
+    expect(closed).toContain('Every section closes, so no fix changes the estimate: $652,930 at every level.')
+    expect(closed).not.toContain('between $652,930')
+    const open = flat({ estimate: 900_000, completePercent: 90 }, 1_000_000)
+    expect(open).toContain(
+      'Fixing the sections that do not close puts the estimate at $1,000,000 at every level, against $900,000 as imported',
+    )
+    expect(open).not.toContain('between $1,000,000')
+  })
 })
 
 describe('the Preliminary estimate export', () => {

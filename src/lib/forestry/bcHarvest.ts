@@ -218,12 +218,16 @@ export function harvestAgeSummary(evidence: HarvestEvidence | undefined, year: n
           ? String(evidence!.endYear)
           : `${evidence!.startYear}–${evidence!.endYear}`
         : String(evidence!.midYear)
-    return `About ${range} calendar years since estimated harvest (${sourceYears})`
+    // A study dated to the harvest itself (an access investigation as the block was cut) is 0 years on.
+    if (age.maxYears === 0) return `Estimated harvest in ${sourceYears}, the reference year`
+    return `About ${range} ${calendarYears(age.maxYears)} since estimated harvest (${sourceYears})`
   }
   if (age.minYears !== age.maxYears)
     return `${age.minYears}–${age.maxYears} calendar years since reported harvest (${evidence!.startYear}–${evidence!.endYear})`
-  return `${age.minYears} calendar years since reported harvest (${evidence!.endYear})`
+  if (age.minYears === 0) return `Reported harvest in ${evidence!.endYear}, the reference year`
+  return `${age.minYears} ${calendarYears(age.minYears)} since reported harvest (${evidence!.endYear})`
 }
+const calendarYears = (years: number | undefined) => (years === 1 ? 'calendar year' : 'calendar years')
 export function harvestHistoryStyle(
   evidence: HarvestEvidence | undefined,
   year: number,

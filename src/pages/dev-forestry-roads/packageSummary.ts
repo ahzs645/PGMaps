@@ -453,14 +453,29 @@ export function summaryFindings(
       (t, r) => t + (r.range!.high.endHaul && r.range!.high.endHaul.cost === null ? r.range!.high.endHaul.m3 : 0),
       0,
     )
-    if (totals.low !== null && totals.high !== null)
+    if (totals.low !== null && totals.high !== null) {
+      // Never a range "between" two equal figures, and never a fix for sections that already close.
+      const allClose = ranged.every((r) => r.range!.asIs.completePercent >= 100)
+      const level = (value: number) => Math.round(value)
+      const single =
+        level(totals.low) === level(totals.high) &&
+        (totals.medium === null || level(totals.medium) === level(totals.low))
+      const range = `between ${money(totals.low)} (low) and ${money(totals.high)} (high)${totals.medium === null ? '' : `, ${money(totals.medium)} with Review's leading fixes`}`
+      const sentence = allClose
+        ? single
+          ? `Every section closes, so no fix changes the estimate: ${money(totals.low)} at every level.`
+          : `Every section closes as imported; the allowances and the high case put the estimate ${range}.`
+        : single
+          ? `Fixing the sections that do not close puts the estimate at ${money(totals.low)} at every level, against ${money(asIs)} as imported, which leaves those sections out.`
+          : `Fixing the sections that do not close puts the estimate ${range}, against ${money(asIs)} as imported, which leaves those sections out.`
       out.push(
-        `Fixing the sections that do not close puts the estimate between ${money(totals.low)} (low) and ${money(totals.high)} (high)${totals.medium === null ? '' : `, ${money(totals.medium)} with Review's leading fixes`}, against ${money(asIs)} as imported, which leaves those sections out.${
+        `${sentence}${
           unpriced > 0.5
             ? ` A further ${number(unpriced)} m³ of surplus cut at the high level has no end-haul price.`
             : ''
         }`,
       )
+    }
   }
   const flagged = roads.filter((r) => r.slopeSheet?.check?.stretches.length)
   if (flagged.length && slopeSheetMode(input.settings) !== 'off') {

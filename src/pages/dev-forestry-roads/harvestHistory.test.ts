@@ -92,6 +92,11 @@ describe('historical harvest evidence', () => {
       yearMethod: 'estimated-midpoint',
     })
     expect(harvestAgeSummary(feature.harvestEvidence, 2026)).toContain('About 23 calendar years')
+    // A study dated to the harvest year says so rather than "About 0 calendar years"; one year is singular.
+    expect(harvestAgeSummary(feature.harvestEvidence, 2003)).toBe('Estimated harvest in 2003, the reference year')
+    expect(harvestAgeSummary(feature.harvestEvidence, 2004)).toBe(
+      'About 1 calendar year since estimated harvest (2003)',
+    )
     expect(feature.harvestEvidence?.endYear).toBeUndefined()
   })
 
