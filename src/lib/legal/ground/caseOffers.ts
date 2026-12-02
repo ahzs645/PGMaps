@@ -11,8 +11,11 @@
  * DOM- and network-free.
  */
 import { releaseKey, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
+import { groundInstrument } from '../groundInstruments'
+import { evidenceAids } from '../readingAids'
 import { setLinkedFact } from '../review/linkedFacts'
-import type { ReviewCase } from '../review/reviewCase'
+import type { ExceptionSignal, ReviewCase } from '../review/reviewCase'
+import { REVIEW_SCOPES, scopeInstruments, type ReviewScopeId } from '../review/scopes'
 import type { GroundRead } from './groundRecord'
 import { landCandidates, LAND_STATUS_INSTRUMENT, MINERAL_TENURE_INSTRUMENT } from './landCandidates'
 import { MACKENZIE_INSTRUMENT, OLD_GROWTH_INSTRUMENT, orderAreaCandidates } from './orderAreaCandidates'
@@ -208,4 +211,95 @@ export function takeOffer(
     evidence: offerEvidence(readOn, offer.offer.basis),
     ...(enteredIn ? { enteredIn } : {}),
   })
+}
+
+/** What the map would answer, by release key and fact id, with the evidence **Use** would record. */
+export type SuggestedAnswers = Record<string, Record<string, { value: Scalar; evidence: string }>>
+
+/**
+ * What the offers would answer if the reviewer used each one: every offer on a question still
+ * unanswered, taken on a copy of the review exactly as **Use** takes it (`takeOffer`, so a question
+ * other releases ask the same way gets the suggestion too), and only the facts that copy gains.
+ * For drawing the route the suggestions would take beside the answers'; the review is never
+ * changed, and an answer the reviewer gave, even one that differs, always stands.
+ */
+export function suggestedAnswers(review: ReviewCase, library: readonly Pack[], offers: CaseOffers): SuggestedAnswers {
+  if (!offers.readOn) return {}
+  let next = review
+  for (const item of offers.facts)
+    if (item.offer && !item.answered && !item.differs) next = takeOffer(next, library, item, offers.readOn)
+  const out: SuggestedAnswers = {}
+  for (const [key, set] of Object.entries(next.sets)) {
+    const held = new Set((review.sets[key]?.facts ?? []).map((f) => f.id))
+    for (const f of set.facts) {
+      if (held.has(f.id) || f.value === null) continue
+      ;(out[key] ??= {})[f.id] = { value: f.value, evidence: f.evidence ?? '' }
+    }
+  }
+  return out
+}
+
+/** An instrument mapped on a case whose questions another scope's review asks. */
+export interface ReviewedElsewhere {
+  instrument: string
+  label: string
+  /** The releases it informs that this scope does not review. */
+  packs: string[]
+  /** The scopes that review them, in `REVIEW_SCOPES`' order. */
+  scopes: ReviewScopeId[]
+}
+
+/**
+ * Instruments the read found on the case's ground whose catalogue facts belong to releases another
+ * scope reviews (the Prince George TSA biodiversity order's objectives are a Landscape case's; its
+ * old forest in a COFA is the block's, through the old-growth release). A pointer, never a finding:
+ * the case's own scope is the profile's list and stays as it is.
+ */
+export function reviewedElsewhere(read: GroundRead | undefined, scope: ReviewScopeId): ReviewedElsewhere[] {
+  if (!read) return []
+  const here = new Set(scopeInstruments(scope))
+  const others = (Object.keys(REVIEW_SCOPES) as ReviewScopeId[]).filter((s) => s !== scope)
+  const out: ReviewedElsewhere[] = []
+  for (const r of read.instruments) {
+    const entry = r.features.length ? groundInstrument(r.instrument) : undefined
+    if (!entry) continue
+    const packs = [...new Set(entry.facts.map((f) => f.pack))].filter((p) => !here.has(p))
+    const scopes = others.filter((s) => packs.some((p) => scopeInstruments(s).includes(p)))
+    if (scopes.length) out.push({ instrument: r.instrument, label: entry.label, packs, scopes })
+  }
+  return out
+}
+
+/** The Prince George TSA biodiversity order was signed, and took effect, on this day. */
+/**
+ * What a current ground read offers a claim's evidence: for each evidence reading aid holding on the
+ * date (`readingAids.ts`), the ground instruments it names that the read maps on the shape. Evidence
+ * only: offered once the reviewer has chosen that exception, added on their click to the aid's row,
+ * and never a sign that the exception holds (an order mapped on a block says nothing of whether the
+ * plan's strategy is consistent with it). Nothing before the aid's date.
+ */
+export function groundSignals(read: GroundRead | undefined, date: string): ExceptionSignal[] {
+  if (!read) return []
+  return evidenceAids(date).flatMap((aid) =>
+    (aid.ground ?? []).flatMap((id) => {
+      const mapped = read.instruments.find((r) => r.instrument === id && r.features.length)
+      if (!mapped) return []
+      const share = read.footprintHa > 0 ? Math.round((100 * mapped.coveredHa) / read.footprintHa) : undefined
+      const name = groundInstrument(id)?.label ?? id
+      return [
+        {
+          pack: aid.on.instrument,
+          rule: aid.on.rule,
+          exception: aid.on.exception,
+          evidenceOnly: true,
+          row: aid.label,
+          record: `Ground read, ${read.readOn}`,
+          date: read.readOn,
+          text:
+            `The ground read on ${read.readOn} maps the ${name} on ${mapped.coveredHa.toFixed(1)} ha of the ` +
+            `shape${share === undefined ? '' : ` (${share}%)`}. ${aid.note}`,
+        },
+      ]
+    }),
+  )
 }

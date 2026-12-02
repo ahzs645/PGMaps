@@ -6,6 +6,7 @@
  * DOM- and network-free.
  */
 import type { Pack } from '../../../packages/legal-rules/src/contract'
+import { aidSource, contextBeside, evidenceAids, READING_AIDS } from './readingAids'
 import {
   gapsOf,
   sectionKey,
@@ -225,8 +226,9 @@ export function coverageBook({ reviews, index, sources, packs, priority, topics,
       out.push('')
     }
   }
+  // The release's own context, then the reading aids read beside its rules on any date (`readingAids.ts`).
   const beside = shipped.flatMap((p) =>
-    p.rules.flatMap((r) => (r.context ?? []).map((c) => ({ p, r, c, s: p.sources.find((x) => x.id === c.source) }))),
+    p.rules.flatMap((r) => contextBeside(p, r, 'every date').map((c) => ({ p, r, c }))),
   )
   if (beside.length) {
     if (!ruleRows.some(({ p, r }) => groupOf(urlSource(sourceUrl(p, r.source)) ?? '') === 'policy'))
@@ -236,10 +238,27 @@ export function coverageBook({ reviews, index, sources, packs, priority, topics,
       '| Beside the finding | Of | Policy or letter | Provision | What it adds |',
       '| --- | --- | --- | --- | --- |',
     )
-    for (const { p, r, c, s: src } of beside)
+    for (const { p, r, c } of beside) {
+      const aid = c.aid ? READING_AIDS.find((a) => a.id === c.aid) : undefined
+      const of = aid ? `\`${p.id}\`, reading aid \`${aid.id}\` from ${aid.from}` : `\`${p.id}\` ${p.version}`
       out.push(
-        `| ${cell(r.title)} (\`${r.id}\`) | \`${p.id}\` ${p.version} | ${cell(src?.title)} | ${cell(c.provision)} | ${cell(c.note)} |`,
+        `| ${cell(r.title)} (\`${r.id}\`) | ${of} | ${cell(c.source.title)} | ${cell(c.provision)} | ${cell(c.note)} |`,
       )
+    }
+    out.push('')
+  }
+  const rows = evidenceAids()
+  if (rows.length) {
+    out.push('Evidence rows reading aids add to an exception a release lists; they decide nothing:', '')
+    out.push('| Exception | Rule | Source | Provision | Row | From |', '| --- | --- | --- | --- | --- | --- |')
+    for (const aid of rows) {
+      const p = latest.get(aid.on.instrument)
+      const r = p?.rules.find((x) => x.id === aid.on.rule)
+      const x = r?.exceptions?.find((e) => e.id === aid.on.exception)
+      out.push(
+        `| ${cell(x?.label ?? aid.on.exception)} | ${cell(r?.title ?? aid.on.rule)} (\`${aid.on.instrument}\`) | ${cell(aidSource(aid).title)} | ${cell(aid.provision)} | ${cell(aid.label)} | ${aid.from} |`,
+      )
+    }
     out.push('')
   }
 

@@ -13,7 +13,21 @@ import {
   SIZE_EXCEPTION_CAUTION,
 } from '@/lib/legal/review/sizeExceptionEvidence'
 import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
+import { evidenceRows } from '@/lib/legal/readingAids'
 import { describeCheck, STANDING_WORDS } from '@/lib/legal/review/wording'
+
+/** Wide enough to read an exception in two or three lines, never the whole window's width. */
+const EXCEPTION_MENU_CLASS = 'max-w-[min(30rem,var(--radix-select-content-available-width))]'
+
+/**
+ * An exception's label split into its wording and the citation it ends with ("… (§64(2))",
+ * "… (FPPR §44(3)(e))"), so a menu can lead with the citation. A label with none keeps its text.
+ */
+function exceptionWording(label: string): { text: string; cited?: string } {
+  // One level of brackets inside the citation: "(§64(2))", "(FPPR §44(3)(h)–(i))".
+  const m = /^(.*\S)\s*\(((?:[^()]|\([^()]*\))*§(?:[^()]|\([^()]*\))*)\)\s*$/.exec(label)
+  return m ? { text: m[1], cited: m[2] } : { text: label }
+}
 
 const ProvisionLink = lazy(() => import('./ProvisionPreview').then((m) => ({ default: m.ProvisionLink })))
 
@@ -29,20 +43,27 @@ export const STANDING_TONE: Record<ExceptionStanding, BadgeTone> = {
 const OTHER = 'Other evidence'
 
 /**
- * A public record's words added to a claim's evidence, under *Other evidence*: appended to what is
- * there, never replacing it, and once only. The reviewer's click is the only way in.
+ * A public record's words added to a claim's evidence, in the row the signal names when the
+ * exception asks for it (`asked`), else under *Other evidence*: appended to what is there, never
+ * replacing it, and once only. The reviewer's click is the only way in.
  */
-export function withSignalEvidence(claim: Claim, signal: ExceptionSignal): Claim {
-  const current = claim.evidence?.find((e) => e.label === OTHER)
+export function withSignalEvidence(claim: Claim, signal: ExceptionSignal, asked: readonly string[] = []): Claim {
+  const label = signal.row && asked.includes(signal.row) ? signal.row : OTHER
+  const current = claim.evidence?.find((e) => e.label === label)
   if (current?.reference?.includes(signal.text)) return claim
   const reference = [current?.reference, signal.text].filter(Boolean).join(' ')
   const row = {
-    label: OTHER,
+    label,
     reference,
     ...(current?.date ? { date: current.date } : signal.date ? { date: signal.date } : {}),
   }
-  return { ...claim, evidence: [...(claim.evidence ?? []).filter((e) => e.label !== OTHER), row] }
+  return { ...claim, evidence: [...(claim.evidence ?? []).filter((e) => e.label !== label), row] }
 }
+
+/** Whether a signal may be added now: evidence-only ones and older combined §64(2) claims wait for the reviewer's choice. */
+const mayUseSignal = (rule: string, signal: ExceptionSignal, selected?: string) =>
+  (signal.evidenceOnly ? selected === signal.exception : true) &&
+  canUseExceptionSignal(rule, signal.exception, selected)
 
 /**
  * On a raised finding: the exceptions the law makes to its rule, the one the reviewer relies on,
@@ -53,12 +74,15 @@ export function ExceptionClaim({
   pack,
   rule,
   finding,
+  date,
   signals = [],
   onChange,
 }: {
   pack: Pack
   rule: Rule
   finding: Finding
+  /** The review's date: a reading aid's evidence row is asked only on the dates it holds (`readingAids.ts`). */
+  date?: string
   /** Public records bearing on an exception, read on the reviewer's click (`tenureSignals.ts`). */
   signals?: ExceptionSignal[]
   onChange: (claim: Claim | undefined) => void
@@ -67,15 +91,18 @@ export function ExceptionClaim({
   if (!options.length || finding.status !== 'review_required') return null
   const chosen = 'exception' in finding ? finding.exception : undefined
   const claim = chosen?.claim
-  const offered = signals.filter((s) => s.pack === pack.id && options.some((x) => x.id === s.exception))
-  // A legacy §64(2) record is only corroboration for an explicitly selected claim.
+  const offered = signals.filter(
+    (s) => s.pack === pack.id && (!s.rule || s.rule === rule.id) && options.some((x) => x.id === s.exception),
+  )
+  // A legacy §64(2) record, or an evidence-only signal, is only corroboration for an explicitly selected claim.
   const relyOnSignal = (signal: ExceptionSignal) => {
-    if (!canUseExceptionSignal(rule.id, signal.exception, claim?.exception)) return
+    if (!mayUseSignal(rule.id, signal, claim?.exception)) return
     const base: Claim =
       claim && claim.exception === signal.exception ? claim : { rule: rule.id, exception: signal.exception }
-    onChange(withSignalEvidence(base, signal))
+    onChange(withSignalEvidence(base, signal, evidenceRows(pack, rule, signal.exception, date)))
   }
-  const rows = chosen ? [...(chosen.evidence ?? []), OTHER] : []
+  // The release's own rows, then a reading aid's for the date, then the row a reviewer can always add.
+  const rows = chosen ? [...evidenceRows(pack, rule, chosen.id, date), OTHER] : []
   const evidenceOf = (label: string) => claim?.evidence?.find((e) => e.label === label)
   const update = (patch: Partial<Claim>) => claim && onChange({ ...claim, ...patch })
   const setEvidence = (label: string, patch: { reference?: string; date?: string }) => {
@@ -108,7 +135,25 @@ export function ExceptionClaim({
         <StyledSelect
           aria-label={`Exception relied on for ${rule.title}`}
           value={claim?.exception ?? ''}
-          options={[{ value: '', label: 'None' }, ...options.map((x) => ({ value: x.id, label: x.label }))]}
+          options={[
+            { value: '', label: 'None' },
+            ...options.map((x) => {
+              const { text, cited } = exceptionWording(x.label)
+              return {
+                value: x.id,
+                searchText: x.label,
+                // In the menu: the provision first, then the wording, wrapped in a menu of reading width.
+                label: (
+                  <span className="block whitespace-normal py-0.5">
+                    <span className="font-mono font-semibold">{cited ?? x.provision}</span> {text}
+                  </span>
+                ),
+                // On the trigger: one line, cut short; the whole wording is in the menu and the claim below.
+                selectedLabel: `${cited ?? x.provision} · ${text}`,
+              }
+            }),
+          ]}
+          contentClassName={EXCEPTION_MENU_CLASS}
           onValueChange={choose}
         />
       </FormField>
@@ -124,7 +169,7 @@ export function ExceptionClaim({
                 <span className="block">
                   <span className="font-medium">{options.find((x) => x.id === s.exception)!.label}:</span> {s.text}
                 </span>
-                {canUseExceptionSignal(rule.id, s.exception, claim?.exception) ? (
+                {mayUseSignal(rule.id, s, claim?.exception) ? (
                   <TextButton onClick={() => relyOnSignal(s)}>
                     {claim?.exception === s.exception ? 'Add to the evidence' : 'Rely on it, with this as evidence'}
                   </TextButton>

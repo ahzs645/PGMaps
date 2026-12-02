@@ -341,6 +341,8 @@ const texts = (v: unknown, at: string, max = 40) => list(v, at, max).map((s) => 
 const triState = (v: unknown, at: string) => (v === null ? null : bool(v, at))
 const optNum = (o: JsonObject, key: string, at: string, max = 1e9) =>
   optional(o, key, (v) => num(v, `${at} ${key}`, max))
+/** A RESULTS opening id: a whole number, which RESULTS prints below zero for some openings (one near Prince George reads −122160000). */
+const openingId = (v: unknown, at: string) => int(v, at, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
 const ids = (v: unknown, at: string, max = MAX_PRECEDENT_OPENINGS) =>
   list(v, at, max).map((n) => int(n, at, 0, Number.MAX_SAFE_INTEGER))
 
@@ -417,7 +419,7 @@ function contextRead(value: unknown, at: string): GroundContextRead {
 function opening(value: unknown, at: string): PrecedentOpening {
   const o = object(value, at)
   const out: PrecedentOpening = {
-    openingId: int(o.openingId, `${at} openingId`, 0, Number.MAX_SAFE_INTEGER),
+    openingId: openingId(o.openingId, `${at} openingId`),
     denudation: texts(o.denudation, `${at} denudation`),
     sitePrep: texts(o.sitePrep, `${at} sitePrep`),
     planting: texts(o.planting, `${at} planting`),
@@ -455,7 +457,7 @@ function cutBlock(value: unknown, at: string): PrecedentCutBlock {
     const v = optText(o, key, at, 100)
     if (v !== undefined) out[key] = v
   }
-  const opening = optional(o, 'openingId', (v) => int(v, `${at} openingId`, 0, Number.MAX_SAFE_INTEGER))
+  const opening = optional(o, 'openingId', (v) => openingId(v, `${at} openingId`))
   if (opening !== undefined) out.openingId = opening
   const harvested = optional(o, 'harvested', (v) => day(v, `${at} harvested`))
   if (harvested !== undefined) out.harvested = harvested
@@ -507,7 +509,7 @@ function precedent(value: unknown, at: string): GroundPrecedent {
         since: optional(r, 'since', (v) => day(v, `${at} row since`)),
         dated: bool(r.dated, `${at} row dated`),
         openings: list(r.openings, `${at} row openings`, MAX_PRECEDENT_OPENINGS).map((n) =>
-          int(n, `${at} row opening`, 0, Number.MAX_SAFE_INTEGER),
+          openingId(n, `${at} row opening`),
         ),
         earlier: int(r.earlier, `${at} row earlier`, 0, MAX_PRECEDENT_OPENINGS),
         ...(r.touching !== undefined

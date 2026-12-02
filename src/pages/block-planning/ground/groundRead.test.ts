@@ -611,6 +611,19 @@ describe('precedent inside each instrument', () => {
     )
   })
 
+  it('keeps a read whose openings RESULTS numbers below zero, through saving and opening again', async () => {
+    const { read } = await readSample()
+    const negative = {
+      ...read,
+      precedent: {
+        ...read.precedent!,
+        openings: read.precedent!.openings.map((o, i) => (i ? o : { ...o, openingId: -122160000 })),
+        rows: read.precedent!.rows.map((r) => ({ ...r, openings: [...r.openings, -122160000] })),
+      },
+    }
+    expect(parseGroundRead(JSON.parse(JSON.stringify(negative)))).toEqual(negative)
+  })
+
   it('says Not read for a join that failed, never none', async () => {
     const { read } = await readSample({ ...ANSWERS, [PLANTING_LAYER]: 503, [ACTIVITY_LAYER]: 503 })
     const p = read.precedent!

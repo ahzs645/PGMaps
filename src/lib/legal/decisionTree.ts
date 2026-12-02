@@ -7,7 +7,12 @@
  * The evaluator (`engine/evaluate.ts`) decides every finding; this only lays the rules out and
  * reads the same answers. A branch nobody's answers reach stays unlit, an unanswered question
  * stops the route there, and a rule whose route is lit to its end is the rule the evaluator
- * triggers. DOM-free.
+ * triggers.
+ *
+ * A tool may pass what a map read suggests for unanswered questions (`suggested`). The tree then
+ * also marks the route those suggestions would take (`suggestedLit`, `suggestedReached`), apart
+ * from the answers' own: a suggestion never fills `lit`, `reached` or `waiting`, an answer given
+ * always wins over it, and nothing is answered until the reviewer uses the suggestion. DOM-free.
  */
 import { operand, type Fact, type Pack, type Predicate, type Scalar } from '../../../packages/legal-rules/src/contract'
 
@@ -19,6 +24,8 @@ export interface TreeEdge {
   predicate: Predicate | null
   /** true: the case's answer takes this branch; false: it doesn't; null: not answered yet. */
   taken: boolean | null
+  /** The suggestions, not the answers, take this branch (`suggested` given to `decisionTree`). */
+  suggested: boolean
   to: TreeNode
 }
 export interface QuestionNode {
@@ -28,6 +35,8 @@ export interface QuestionNode {
   /** The planner measures this answer (a spatial binding); the reviewer doesn't enter it. */
   measured: boolean
   answer: Scalar | null
+  /** What a map read suggests for it, only while it is unanswered. */
+  suggestion: Scalar | null
   edges: TreeEdge[]
 }
 export interface RuleNode {
@@ -51,6 +60,10 @@ export interface DecisionTree {
   reached: string[]
   /** Questions where the lit route stops for want of an answer. */
   waiting: string[]
+  /** Nodes the suggestions reach that the answers alone do not. */
+  suggestedLit: Set<string>
+  /** Rules the suggestions would reach that the answers alone do not. */
+  suggestedReached: string[]
 }
 
 const SYMBOL: Record<Predicate['op'], string> = { eq: '', ne: 'not ', in: '', gt: '> ', gte: '≥ ', lt: '< ', lte: '≤ ' }
@@ -111,12 +124,14 @@ interface Trie {
 
 /**
  * The tree for some of a pack's rules (all of them by default), with the case's answers.
- * `answers` maps a fact id to its value, `null` when unanswered.
+ * `answers` maps a fact id to its value, `null` when unanswered; `suggested` maps a fact id to what
+ * a map read suggests, read only where the answer is missing.
  */
 export function decisionTree(
   pack: Pack,
   answers: Record<string, Scalar | null>,
   ruleIds: string[] = pack.rules.map((r) => r.id),
+  suggested: Readonly<Record<string, Scalar>> = {},
 ): DecisionTree {
   const rules = pack.rules.filter((r) => ruleIds.includes(r.id))
   const measured = new Set((pack.spatialBindings ?? []).map((b) => b.fact))
@@ -141,16 +156,24 @@ export function decisionTree(
   const lit = new Set<string>()
   const reached: string[] = []
   const waiting: string[] = []
+  const suggestedLit = new Set<string>()
+  const suggestedReached: string[] = []
   const answer = (id: string) => (id in answers ? answers[id] : null)
 
-  /** The node for what follows a point in the trie; `on` says whether the answers reach it. */
-  function build(trie: Trie, on: boolean): TreeNode {
+  /**
+   * The node for what follows a point in the trie; `on` says whether the answers reach it, `could`
+   * whether the answers with the suggestions filling their gaps do (always true where `on` is).
+   */
+  function build(trie: Trie, on: boolean, could: boolean): TreeNode {
     const branches: TreeNode[] = []
     for (const id of trie.rules) {
       const node: RuleNode = { kind: 'rule', id: `r${serial++}`, rule: rules.find((r) => r.id === id)! }
       if (on) {
         lit.add(node.id)
         reached.push(id)
+      } else if (could) {
+        suggestedLit.add(node.id)
+        suggestedReached.push(id)
       }
       branches.push(node)
     }
@@ -164,23 +187,31 @@ export function decisionTree(
     for (const [factId, steps] of byFact) {
       const fact = facts.get(factId)!
       const value = answer(factId)
+      const suggestion = value === null && factId in suggested ? suggested[factId] : null
       const node: QuestionNode = {
         kind: 'question',
         id: `q${serial++}`,
         fact,
         measured: measured.has(factId),
         answer: value,
+        suggestion,
         edges: [],
       }
       if (on) lit.add(node.id)
+      else if (could) suggestedLit.add(node.id)
       if (on && value === null) waiting.push(factId)
       for (const step of steps) {
-        const taken = holds(value, step.predicate, operand(pack, step.predicate))
+        const expected = operand(pack, step.predicate)
+        const taken = holds(value, step.predicate, expected)
+        const takenWith = value === null ? holds(suggestion, step.predicate, expected) : taken
+        const answered = on && taken === true
+        const reaches = could && takenWith === true
         node.edges.push({
           label: branchLabel(pack, fact, step.predicate),
           predicate: step.predicate,
           taken,
-          to: build(step.trie, on && taken === true),
+          suggested: reaches && !answered,
+          to: build(step.trie, answered, reaches),
         })
       }
       branches.push(node)
@@ -189,13 +220,20 @@ export function decisionTree(
     const fork: ForkNode = {
       kind: 'fork',
       id: `f${serial++}`,
-      edges: branches.map((to) => ({ label: '', predicate: null, taken: on ? true : false, to })),
+      edges: branches.map((to) => ({
+        label: '',
+        predicate: null,
+        taken: on ? true : false,
+        suggested: could && !on,
+        to,
+      })),
     }
     if (on) lit.add(fork.id)
+    else if (could) suggestedLit.add(fork.id)
     return fork
   }
-  const root = build(top, true)
-  return { root, lit, reached, waiting: [...new Set(waiting)] }
+  const root = build(top, true, true)
+  return { root, lit, reached, waiting: [...new Set(waiting)], suggestedLit, suggestedReached }
 }
 
 /** The tree as Mermaid text, with the lit route in its own class, for pasting into a document. */
@@ -219,6 +257,10 @@ export function treeToMermaid(tree: DecisionTree) {
   walk(tree.root)
   lines.push('  classDef lit stroke-width:3px')
   if (tree.lit.size) lines.push(`  class ${[...tree.lit].join(',')} lit`)
+  if (tree.suggestedLit.size) {
+    lines.push('  classDef suggested stroke-dasharray:4 3')
+    lines.push(`  class ${[...tree.suggestedLit].join(',')} suggested`)
+  }
   if (on.length) lines.push(`  linkStyle ${on.join(',')} stroke-width:3px`)
   return lines.join('\n')
 }

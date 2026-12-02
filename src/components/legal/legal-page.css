@@ -797,10 +797,13 @@
   font-family: var(--lw-mono);
   color: var(--lw-accent);
 }
+/* Rows take their content's height: with auto rows, a body taller than the dialog shrank every
+   `.lw-scroll` table (a scroll container, minimum height 0) to a sliver instead of scrolling. */
 .lw-dialog .body {
   padding: 14px 20px;
   overflow: auto;
   display: grid;
+  grid-auto-rows: max-content;
   gap: 12px;
   align-content: start;
 }

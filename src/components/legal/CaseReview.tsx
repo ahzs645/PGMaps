@@ -12,6 +12,7 @@ import { boundHere, caseInputs } from '@/lib/legal/review/measurements'
 import { releaseKey, type Pack, type Scalar } from '../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import type { ExceptionSignal, ReviewCase } from '@/lib/legal/review/reviewCase'
+import type { SuggestedAnswers } from '@/lib/legal/ground/caseOffers'
 import { chooseRelease, DEFAULT_ENTERED_IN, instrumentOf, setClaim } from '@/lib/legal/review/caseEdits'
 import { recordLinkedAnswer, setLinkedFact } from '@/lib/legal/review/linkedFacts'
 import { changeReviewDate, moveToRelease, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
@@ -37,6 +38,11 @@ export interface CaseReviewProps {
   measurements: Measurement[]
   /** A line under a question, by fact id. */
   hints?: Partial<Record<string, ReactNode>>
+  /**
+   * What a map read would answer, by release key and fact id (`suggestedAnswers`): drawn as its own
+   * route in the decision flowcharts, never an answer.
+   */
+  suggestions?: SuggestedAnswers
   /** What the questions shared by several provisions are grouped under: "Whole block", "Whole landscape". */
   caseLabel?: string
   /** Public records bearing on an exception, offered beside it (`tenureSignals.ts`); never an answer. */
@@ -75,6 +81,7 @@ export function CaseReview({
   onChange,
   measurements,
   hints = {},
+  suggestions,
   caseLabel,
   signals,
   enteredIn = DEFAULT_ENTERED_IN,
@@ -345,6 +352,7 @@ export function CaseReview({
                 findings: r.findings,
               })),
               caseLabel,
+              { date: review.date },
             )}
             releaseOf={releaseOf}
             askedBy={askedBy}
@@ -361,6 +369,7 @@ export function CaseReview({
               )
             }
             links={links}
+            suggestions={suggestions}
             date={review.date}
             signals={signals}
             enteredIn={enteredIn}

@@ -12,12 +12,12 @@ import {
   readFspAmendments,
   readFspUnits,
   readStandardsRegimes,
-  shareText,
   unitsFromGroundRead,
   type FspUnit,
   type StandardsRegime,
 } from './fsp'
 import { FspPlanText } from './FspPlanText'
+import { FspUnitList } from '@/components/legal/FspPlanText'
 import { FSP_BASES, FSP_BASIS_LABELS, recordIdsOf, type FspBasis } from './record'
 import { localToday } from './RecordsSection'
 
@@ -117,28 +117,7 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
         <p className="font-medium">Plans over this block</p>
         {shownUnits ? (
           shownUnits.length ? (
-            <ul className="space-y-0.5" data-testid="fsp-units">
-              {shownUnits.map((u) => (
-                <li key={`${u.fspId}|${u.fduId}|${u.status}`}>
-                  FSP {u.fspId}
-                  {u.fduId ? ` · FDU ${u.fduId}` : ''}
-                  {u.amendment ? ` · amendment ${u.amendment}` : ''}
-                  {u.status ? ` · ${u.status.toLowerCase()}` : ''}
-                  {u.overlapHa !== undefined &&
-                    (u.sliver
-                      ? ` · touches the block by ${Math.max(1, Math.round(u.overlapHa * 10_000))} m²: the boundaries meeting`
-                      : ` · ${shareText(u.sharePercent ?? 0)} of the block`)}
-                  {bctsPlanOf(u.fspId) && (
-                    <>
-                      {' · '}
-                      <a className="underline" href={bctsPlanOf(u.fspId)!.url} target="_blank" rel="noreferrer">
-                        {bctsPlanOf(u.fspId)!.label}
-                      </a>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <FspUnitList units={shownUnits} link={bctsPlanOf} />
           ) : (
             <p className="text-muted-foreground">No forest development unit is mapped over this block shape.</p>
           )

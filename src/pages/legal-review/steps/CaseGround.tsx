@@ -5,7 +5,7 @@ import { DisclosureCard, DisclosureRow } from '@/components/ui/disclosure'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { groundInstrument, groundLayer } from '@/lib/legal/groundInstruments'
-import type { CaseOffers, FactOffer } from '@/lib/legal/ground/caseOffers'
+import { reviewedElsewhere, type CaseOffers, type FactOffer } from '@/lib/legal/ground/caseOffers'
 import type { GroundStage } from '@/lib/legal/ground/groundRead'
 import {
   asOfLines,
@@ -15,6 +15,7 @@ import {
   type GroundRead,
 } from '@/lib/legal/ground/groundRecord'
 import { plainQuestion } from '@/lib/legal/review/questionWording'
+import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { splitQuestion } from '@/lib/legal/review/worklist'
 import { caseFootprint, caseGroundKey, caseGroundState, CASE_SCHEDULE, type LegalCase } from '../reviewFile'
 
@@ -32,27 +33,31 @@ function OfferRow({ item, onUse }: { item: FactOffer; onUse: () => void }) {
   const ask = plainQuestion(item.pack.id, item.fact) ?? splitQuestion(item.label).ask
   return (
     <li
-      className="flex items-center gap-2 border-t border-border/60 py-1.5 first:border-t-0 first:pt-0"
+      // In a narrow pane the answer and its button wrap under the question rather than squeezing it
+      // to a word a line.
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/60 py-1.5 first:border-t-0 first:pt-0"
       data-testid={`case-offer-${item.fact}`}
     >
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 grow basis-52">
         <span className="block text-foreground">{ask}</span>
         <span className="block truncate text-2xs text-muted-foreground">
           {item.differs ? 'Your answer differs from the map · ' : ''}
           {item.pack.title}
         </span>
       </span>
-      <strong className="shrink-0 text-foreground">{offer.shown}</strong>
-      <InfoTip label="What the mapped answer rests on">{offer.basis}.</InfoTip>
-      {item.answered ? (
-        <Badge tone="neutral" size="sm" className="shrink-0">
-          Used
-        </Badge>
-      ) : (
-        <Button size="sm" variant="outline" className="shrink-0" onClick={onUse}>
-          {item.differs ? 'Use instead' : 'Use'}
-        </Button>
-      )}
+      <span className="ml-auto flex shrink-0 items-center gap-2">
+        <strong className="text-foreground">{offer.shown}</strong>
+        <InfoTip label="What the mapped answer rests on">{offer.basis}.</InfoTip>
+        {item.answered ? (
+          <Badge tone="neutral" size="sm">
+            Used
+          </Badge>
+        ) : (
+          <Button size="sm" variant="outline" onClick={onUse}>
+            {item.differs ? 'Use instead' : 'Use'}
+          </Button>
+        )}
+      </span>
     </li>
   )
 }
@@ -68,11 +73,14 @@ export function CaseGround({
   offers,
   onRead,
   onUse,
+  onAddCase,
 }: {
   legalCase: LegalCase
   offers: CaseOffers
   onRead: (read: GroundRead) => void
   onUse: (item: FactOffer) => void
+  /** Adds a case in another scope on this case's shape and date. */
+  onAddCase?: (scope: ReviewScopeId) => void
 }) {
   const [state, setState] = useState<State>({ status: 'idle' })
   const abort = useRef<AbortController | null>(null)
@@ -99,6 +107,7 @@ export function CaseGround({
         r.features.length ? [groundInstrument(r.instrument)?.label ?? r.instrument] : [],
       )
     : []
+  const elsewhere = ground.kind === 'current' ? reviewedElsewhere(read, legalCase.scope) : []
   const date = legalCase.review.date
 
   async function run() {
@@ -196,6 +205,32 @@ export function CaseGround({
               {read!.asOf ? ` for ${groundReadDate(read!)}` : ''} · {read!.footprintHa.toFixed(1)} ha ·{' '}
               {found.length ? `on it: ${found.join(', ')}` : 'no catalogued instrument mapped on it'}.
             </p>
+            {elsewhere.map((e) => (
+              <div
+                key={e.instrument}
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-border px-2 py-1.5"
+                data-testid="case-ground-elsewhere"
+              >
+                <span className="min-w-0 grow basis-52">
+                  {e.label}: some of its questions are asked in a{' '}
+                  {e.scopes.map((s) => REVIEW_SCOPES[s].label).join(' or ')} case, not in this{' '}
+                  {REVIEW_SCOPES[legalCase.scope].label.toLowerCase()} case.{' '}
+                  <InfoTip label={`Why not in this ${REVIEW_SCOPES[legalCase.scope].label.toLowerCase()} case`}>
+                    A case reviews its scope’s releases ({e.packs.join(', ')} {e.packs.length === 1 ? 'is' : 'are'}{' '}
+                    reviewed as {e.scopes.map((s) => REVIEW_SCOPES[s].label).join(' or ')}).{' '}
+                    {e.scopes.includes('landscape')
+                      ? 'Objectives set for a landscape unit are judged on the unit’s figures, not on one block’s.'
+                      : 'Rules on where a block may go are judged on each block’s own ground.'}
+                  </InfoTip>
+                </span>
+                {onAddCase &&
+                  e.scopes.map((s) => (
+                    <Button key={s} size="sm" variant="outline" className="ml-auto" onClick={() => onAddCase(s)}>
+                      Add a {REVIEW_SCOPES[s].label.toLowerCase()} case here
+                    </Button>
+                  ))}
+              </div>
+            ))}
             {failed.length > 0 && (
               <InlineAlert tone="warning">
                 {failedByReason(failed)

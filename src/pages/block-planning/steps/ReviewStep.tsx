@@ -10,6 +10,7 @@ import { saveRangeReview } from '../edits'
 import { periodYears, type Plan, type RangeReview, type ReviewCase } from '../plan'
 import { extraPacks } from '@/lib/legal/review/caseEdits'
 import { newReviewCase } from '@/lib/legal/review/scopes'
+import { landscapeSignals } from '@/lib/legal/review/landscapeSignals'
 import { CaseReview, useLibrary } from '@/components/legal/CaseReview'
 import { GroundInstruments } from '../ground/GroundInstruments'
 import { MackenzieOldForestSection } from '../MackenzieOldForestSection'
@@ -33,7 +34,10 @@ import { FspPanel } from '../acquire/FspPanel'
 import { blockGaps } from '../acquire/gaps'
 import { recordIdsOf } from '../acquire/record'
 import type { StepProps } from './types'
-import { landOfferHints } from '../review/LandOffers'
+import { currentBlockRead, landOfferHints, landSignals, landSuggestions } from '../review/LandOffers'
+import { readTexts, useFspTexts } from '@/components/legal/useFspTexts'
+import { fspSignals } from '@/lib/legal/ground/fspSignals'
+import { unitsFromGroundRead } from '@/lib/legal/ground/fspUnits'
 import { currentTenureRead, TenureRecords, type KeptTenureRead } from '../review/TenureRecords'
 
 /** The Prince George order is reviewed once for the landscape; every other instrument per block. */
@@ -53,6 +57,13 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
   // The block's tenure records, read on the reviewer's click and kept for the session only.
   const [tenure, setTenure] = useState<KeptTenureRead | null>(null)
   const tenureRead = block ? currentTenureRead(plan, block, plan.reviewSchedule, tenure) : null
+  // The plans the block's current ground read maps, whose text a §12.4 or §12.5 claim may cite.
+  const groundRead = block
+    ? currentBlockRead({ plan, block: block.id, schedule: plan.reviewSchedule, review: blockCase(plan, block.id) })
+    : undefined
+  const fspUnits = unitsFromGroundRead(groundRead)
+  const planIds = [...new Set((fspUnits ?? []).filter((u) => !u.sliver).map((u) => u.fspId))]
+  const fspTexts = useFspTexts(planIds)
   // A crossing's instruments are answered per crossing, never for the block.
   const blockInstruments = [...new Set(library.map((p) => p.id))].filter(
     (id) => id !== ORDER_INSTRUMENT && id !== RANGE_INSTRUMENT && !CROSSING_INSTRUMENTS.includes(id),
@@ -176,9 +187,35 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
               nar: `The drawing’s gross area is ${area.format(blockAreaHa(block.shapes[0].geometry))} ha. Net area to be reforested needs its own survey and exclusions.`,
               ...mackenzieEvidence(plan, block.id),
             }}
+            suggestions={landSuggestions({
+              plan,
+              block: block.id,
+              schedule: plan.reviewSchedule,
+              review: blockCase(plan, block.id),
+              library,
+            })}
             onChange={(review) => edit((p) => keepPacks({ ...p, reviews: { ...p.reviews, [block.id]: review } }))}
             caseLabel="Whole block"
-            signals={tenureRead?.signals}
+            signals={[
+              ...(tenureRead?.signals ?? []),
+              ...landSignals({
+                plan,
+                block: block.id,
+                schedule: plan.reviewSchedule,
+                review: blockCase(plan, block.id),
+              }),
+              // The order's figure from the plan's landscape review, offered to the block's §12.4 claim.
+              ...landscapeSignals(
+                {
+                  name: `The plan’s landscape review (${reviewName})`,
+                  review: landscape,
+                  packs: orderPack ? [orderPack] : [],
+                  measurements,
+                },
+                blockCase(plan, block.id).date,
+              ),
+              ...fspSignals(fspUnits, readTexts(fspTexts, planIds), library, groundRead?.readOn),
+            ]}
             testId="block-planning-block-review"
           />
         ) : (

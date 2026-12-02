@@ -89,6 +89,37 @@ describe('decisionTree', () => {
     expect(tree.reached).toEqual([])
   })
 
+  it('marks the route suggestions would take, apart from the answers, and never in their place', () => {
+    for (const pack of packs) {
+      const next = random(pack.rules.length * 104729)
+      for (let trial = 0; trial < 40; trial++) {
+        const answers: Record<string, Scalar | null> = {}
+        const suggested: Record<string, Scalar> = {}
+        for (const fact of pack.facts) {
+          const options = candidates(pack, fact)
+          if (!options.length) continue
+          const pick = () => options[Math.floor(next() * options.length)]
+          answers[fact.id] = next() < 0.5 ? null : pick()
+          // Some suggestions fall on answered questions, where the answer must win.
+          if (next() < 0.6) suggested[fact.id] = pick()
+        }
+        const plain = decisionTree(pack, answers)
+        const tree = decisionTree(pack, answers, undefined, suggested)
+        const name = `${pack.id}@${pack.version} trial ${trial}`
+        expect([...tree.lit], name).toEqual([...plain.lit])
+        expect(tree.reached, name).toEqual(plain.reached)
+        expect(tree.waiting, name).toEqual(plain.waiting)
+        // As if every suggestion on an unanswered question had been used.
+        const merged = { ...answers }
+        for (const [id, v] of Object.entries(suggested)) if (merged[id] === null || !(id in merged)) merged[id] = v
+        const used = decisionTree(pack, merged)
+        expect([...tree.lit, ...tree.suggestedLit].sort(), name).toEqual([...used.lit].sort())
+        expect([...tree.reached, ...tree.suggestedReached].sort(), name).toEqual([...used.reached].sort())
+        for (const id of tree.suggestedLit) expect(tree.lit.has(id), name).toBe(false)
+      }
+    }
+  }, 20_000)
+
   it('writes Mermaid with the lit route marked', () => {
     const pack = packs.find((p) => p.id === 'bc.fppr' && p.version === '1.1.0')!
     const text = treeToMermaid(decisionTree(pack, {}, ['limit-60']))

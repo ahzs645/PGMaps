@@ -13,7 +13,7 @@ import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
 import { cn } from '@/lib/utils'
 import { placeOn } from '@/pages/legal-workbench/packageIndex'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
-import { caseReleases, type CaseReleaseRow } from './caseReleases'
+import { caseReleases, type CaseReleaseRow } from './caseReleaseRows'
 import type { LegalCase } from './reviewFile'
 
 type Span = { from: string; through: string }

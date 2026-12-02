@@ -14,6 +14,7 @@ import { groundReadDate, groundReadServes, parseGroundRead, type GroundRead } fr
 import { assess } from '../../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import { caseInputs, type Measurement } from '@/lib/legal/review/measurements'
+import type { LandscapeReview } from '@/lib/legal/review/landscapeSignals'
 import { reviewOutcome } from '@/lib/legal/review/outcome'
 import { findingCounts, questions } from '@/lib/legal/review/questions'
 import { worklist } from '@/lib/legal/review/worklist'
@@ -320,6 +321,34 @@ export function assessCase(
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'The case could not be evaluated.' }
   }
+}
+
+/**
+ * The landscape case a case's exception claims may cite (`landscapeSignals`): a landscape case in the
+ * file on the same shape (made by *Add a landscape case here*), the latest reviewed if there are
+ * several. Never a landscape case on another shape, whose figures are another landscape's.
+ */
+export function landscapeOf(file: ReviewFile, c: LegalCase, library: readonly Pack[]): LandscapeReview | undefined {
+  if (c.scope === 'landscape') return undefined
+  const own = caseFootprint(c)
+  if (!own) return undefined
+  const signature = shapeSignature(own)
+  const match = file.cases
+    .filter((x) => x.scope === 'landscape' && x.id !== c.id)
+    .filter((x) => {
+      const footprint = caseFootprint(x)
+      return !!footprint && shapeSignature(footprint) === signature
+    })
+    .sort((a, b) => b.review.date.localeCompare(a.review.date))[0]
+  return match
+    ? {
+        name: `Landscape case “${match.name}”`,
+        review: match.review,
+        packs: casePacks(match, library),
+        measures: [],
+        enteredIn: ENTERED_IN,
+      }
+    : undefined
 }
 
 /**

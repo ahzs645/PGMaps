@@ -27,6 +27,12 @@ export interface ExceptionSignal {
   record: string
   text: string
   date?: string
+  /** The one rule it bears on, where the exception's id is shared by several (`fsp-result`). */
+  rule?: string
+  /** Offered only once the reviewer has chosen the exception: it supports a claim, never makes one. */
+  evidenceOnly?: boolean
+  /** The exception's evidence row it belongs in, when the release asks for one; else *Other evidence*. */
+  row?: string
 }
 
 /** A case using `releases` on `date`, with nothing answered. */

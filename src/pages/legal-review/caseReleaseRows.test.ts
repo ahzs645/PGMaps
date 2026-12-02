@@ -4,7 +4,7 @@ import { defaults } from '@/lib/legal/library'
 import { changeReviewDate, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
 import { newReviewCase, scopeInstruments } from '@/lib/legal/review/scopes'
 import { scenarioById, scenarioReview } from '@/lib/legal/scenarios/scenarios'
-import { caseReleases } from './caseReleases'
+import { caseReleases } from './caseReleaseRows'
 import { summarize, type ReviewFile } from './reviewFile'
 
 describe('the releases a case is read against', () => {

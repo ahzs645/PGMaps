@@ -16,7 +16,8 @@
  */
 import catalogue from '../../../../packages/legal-rules/catalogue/sources.json'
 import versionIndex from '../../../../packages/legal-rules/catalogue/generated/versions/index.json'
-import type { Pack, RuleContext } from '../../../../packages/legal-rules/src/contract'
+import type { Pack } from '../../../../packages/legal-rules/src/contract'
+import { contextBeside, type ShownContext } from '@/lib/legal/readingAids'
 import {
   kindByUrl,
   packSourceGroup,
@@ -57,8 +58,9 @@ export interface ReleaseUnderGroup {
 export interface BesideItem {
   pack: Pack
   finding: Finding
-  context: RuleContext
-  source: { title: string; url: string }
+  /** The release's own context or a reading aid's (`readingAids.ts`). */
+  context: ShownContext
+  source: ShownContext['source']
   /** The heading the finding itself is under. */
   findingGroup: ReviewGroup
 }
@@ -80,7 +82,8 @@ const rank = (g: ReviewGroup) => REVIEW_GROUP_ORDER.indexOf(g)
 export function kindGroups(
   releases: { pack: Pack; questions: Question[]; findings: Finding[] }[],
   caseLabel = WHOLE_CASE.label,
-  kindOf: KindOf = catalogueKind,
+  /** `date`: the review's, for the reading aids beside a finding; none without it. */
+  { kindOf = catalogueKind, date }: { kindOf?: KindOf; date?: string } = {},
 ): KindGroup[] {
   const groups = new Map<ReviewGroup, KindGroup>(
     REVIEW_GROUP_ORDER.map((g) => [g, { group: g, label: REVIEW_GROUP_LABEL[g], releases: [], beside: [] }]),
@@ -119,17 +122,14 @@ export function kindGroups(
     }
     for (const finding of findings) {
       const rule = pack.rules.find((r) => r.id === finding.rule)
-      for (const context of rule?.context ?? []) {
-        const source = pack.sources.find((s) => s.id === context.source)
-        if (!source) continue
+      for (const context of rule ? contextBeside(pack, rule, date) : [])
         groups.get('policy')!.beside.push({
           pack,
           finding,
           context,
-          source: { title: source.title, url: source.url },
+          source: context.source,
           findingGroup: of.get(finding.rule) ?? home,
         })
-      }
     }
   }
   return [...groups.values()].filter((g) => g.releases.length || g.beside.length)

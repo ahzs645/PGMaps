@@ -6,6 +6,7 @@ import { ToolDisclosure } from '@/components/ui/tool-section'
 import { releaseKey, type Claim, type Fact, type Pack, type Scalar } from '../../../packages/legal-rules/src/contract'
 import { dateGapText, findingCounts, type DateGap, type Question } from '@/lib/legal/review/questions'
 import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
+import type { SuggestedAnswers } from '@/lib/legal/ground/caseOffers'
 import { REVIEW_GROUP_LABEL, type KindGroup } from '@/lib/legal/review/kindGroups'
 import { formatValue } from '@/lib/legal/review/wording'
 import type { ReleaseReport, ReviewLinks } from '@/lib/legal/review/worklist'
@@ -21,6 +22,8 @@ export interface ReviewByLawProps {
   /** Each release's provisions, for its decision flowchart. */
   chartTopicsOf: ReadonlyMap<Pack, { id: string; label: string; rules: string[] }[]>
   links: ReviewLinks
+  /** What a map read would answer, by release key: drawn in the flowcharts beside the answers. */
+  suggestions?: SuggestedAnswers
   date: string
   signals?: ExceptionSignal[]
   enteredIn: string
@@ -40,6 +43,7 @@ export function ReviewByLaw({
   gaps,
   chartTopicsOf,
   links: { linked, waiting },
+  suggestions,
   date,
   signals,
   enteredIn,
@@ -72,6 +76,7 @@ export function ReviewByLaw({
             const value = (fact: Fact) => facts.facts.find((f) => f.id === fact.id)?.value ?? null
             const answers = Object.fromEntries(facts.facts.map((f) => [f.id, f.value]))
             const chartTopics = chartTopicsOf.get(pack)!
+            const suggested = suggestions?.[releaseKey(pack)]
             const elsewhere = alsoUnder.map((g) => REVIEW_GROUP_LABEL[g]).join(' and ')
             const Wrap = first ? 'section' : 'div'
             return (
@@ -164,6 +169,7 @@ export function ReviewByLaw({
                             <DecisionFlowchart
                               pack={pack}
                               answers={answers}
+                              suggested={suggested}
                               topics={chartTopics}
                               initialTopic={topic.id}
                               triggerLabel="Decision flowchart"

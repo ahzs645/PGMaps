@@ -252,6 +252,7 @@ export function ReviewWorklist({
               <FindingStatement
                 pack={pack}
                 finding={finding}
+                date={date}
                 signals={signals}
                 onClaim={(claim) => onClaim(pack, finding.rule, claim)}
               />
@@ -287,6 +288,7 @@ export function ReviewWorklist({
                       <FindingStatement
                         pack={pack}
                         finding={finding}
+                        date={date}
                         signals={signals}
                         onClaim={(claim) => onClaim(pack, finding.rule, claim)}
                       />

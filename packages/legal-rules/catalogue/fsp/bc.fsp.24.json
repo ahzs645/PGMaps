@@ -18,7 +18,8 @@
     "What amendment 26 changed in invasive plants, from the summary of changes (https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/prince-george/pg_fsp_24_amd26_summary_of_changes_ct_2024_01_24.pdf, PDF pp. 6-7, item 4): the site risk ranking in 6.1 was updated to the new ranking system (\"Updated the new raking system associate with invasive plant site risk\", sic, p. 6); in 6.1(1) the sources after \"the provincial inventories\" (the FLNRO Invasive Alien Plant Program, district range staff, regional experts, other agencies) were deleted; the Invasive Plant Site Risk table was added under 6.1(2); and 6.1(6) gained the sentence that the invasive species classification is in the support documents (the last two read from the two texts, PDF p. 36 of each).",
     "What amendment 26 changed in stocking, from the same summary (PDF pp. 8-10, items 5 and the Table 5 note): 7.2 gains 7.2.2 Commercial Thinning (FPPR s. 44(4) thinning deemed exempt from free growing under s. 44(3)(h) when the retention conditions hold for 12 months), 7.2.15 (\"At free growing, acceptable coniferous species are considered preferred.\", p. 9) and 7.2.16, Interior Deviation from Potential beyond commercial thinning; and Table 5's ICHwk3 standards for site series 01 and 05 were combined, with hemlock now listed (\"Hw is now listed in the stocking standards found in our FSP document\", p. 10). The summary's item 1 names an agreement holder and its licence; it is not kept.",
     "Table 6 is one page in amendment 26's PDF (p. 52): p. 53 holds Tables 7 and 8, not Table 6. Its printed title begins with a licensee's name, left out of the quote and the title. Table 6 has no tree height over brush column.",
-    "Tables 5 and 6: preferred and acceptable species were told apart by each species code's x position against the eight SPP column headings (pdftotext -bbox; every code within 1 pt of its column's centre), and each row was checked against its page's -layout text: zone, variant, every species and height in order, and every stocking value. Site series printed over several lines were joined where each line ends with \"/\". Codes are as printed (\"PL\" in Table 5's ICH mm 08 and throughout Table 6, \"PLI\" elsewhere)."
+    "Tables 5 and 6: preferred and acceptable species were told apart by each species code's x position against the eight SPP column headings (pdftotext -bbox; every code within 1 pt of its column's centre), and each row was checked against its page's -layout text: zone, variant, every species and height in order, and every stocking value. Site series printed over several lines were joined where each line ends with \"/\". Codes are as printed (\"PL\" in Table 5's ICH mm 08 and throughout Table 6, \"PLI\" elsewhere).",
+    "Section 5.1.2.4 (FPPR s. 9 and s. 12.4, landscape level) and 5.1.1.1.1 (the Prince George landscape biodiversity order in FDU 1) are transcribed for amendment 26 only; the 2023 plan's text of them is not catalogued. FDU 2 and FDU 6 adopt the results and strategies of other holders' plans, which 5.1.2.4.2 and 5.1.2.4.6 name; the names are not kept and those plans are not transcribed."
   ],
   "units": [
     {
@@ -4702,6 +4703,140 @@
             "I hereby approve this Amendment #26 request.",
             "amend the stocking standards, update invasive species risk ranking measure and administrative updates."
           ]
+        },
+        {
+          "id": "5.1.1.1.1",
+          "heading": "Prince George landscape biodiversity order in FDU 1: old forest, and young forest patches",
+          "page": 9,
+          "kind": "result-or-strategy",
+          "fdus": [1],
+          "topics": ["landscape-biodiversity", "old-growth", "plans"],
+          "quotes": [
+            "Order Establishing Landscape Biodiversity Objectives for the Prince George Timber",
+            "The holder of this FSP is a participating licensee in the PG TSA Licensees’",
+            "The following results or strategies apply to the holder of this FSP, which comply with"
+          ]
+        },
+        {
+          "id": "5.1.1.1.1(3)",
+          "heading": "Prince George landscape biodiversity order in FDU 1: young forest patch sizes, and a rationale and strategy when not achieved",
+          "page": 10,
+          "kind": "result-or-strategy",
+          "fdus": [1],
+          "topics": ["landscape-biodiversity", "plans"],
+          "quotes": [
+            "participating agreement holders, in managing young forest toward the target",
+            "patch size distribution and minimum percentages, as measured from the",
+            "If the minimum percentages and patch size distribution cannot be achieved,",
+            "(i) a rationale for the trend away from the patch size distribution, and",
+            "(ii) a strategy for how the objective will be achieved in the shortest time"
+          ]
+        },
+        {
+          "id": "5.1.2.4.1",
+          "heading": "Landscape-level biodiversity (FPPR s. 9) in FDU 1: the result or strategy of 5.1.1.1",
+          "page": 22,
+          "kind": "result-or-strategy",
+          "fdus": [1],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 9"
+          },
+          "topics": ["landscape-biodiversity", "cutblock-size", "plans"],
+          "quotes": [
+            "FPPR Section 9 and Section 12.4.",
+            "The result or strategy for this objective is the same as that set out in Section 5.1.1.1."
+          ]
+        },
+        {
+          "id": "5.1.2.4.2",
+          "heading": "Landscape-level biodiversity (FPPR s. 9) in FDU 2: another holder’s plan adopted",
+          "page": 22,
+          "kind": "result-or-strategy",
+          "fdus": [2],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 9"
+          },
+          "topics": ["landscape-biodiversity", "cutblock-size", "plans"],
+          "quotes": ["The holder of this FSP will adopt the result and strategy we have written in the"]
+        },
+        {
+          "id": "5.1.2.4.3",
+          "heading": "Landscape-level biodiversity (FPPR s. 9) in FDU 3: FPPR ss. 64 and 65 adopted",
+          "page": 22,
+          "kind": "result-or-strategy",
+          "fdus": [3],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 9"
+          },
+          "topics": ["landscape-biodiversity", "cutblock-size", "plans"],
+          "quotes": [
+            "FPPR Section 64 and 65 as of January 14,",
+            "Section 9 of the FPPR, the holder of this FSP adopts, as a result or strategy,",
+            "Section 64 and 65 of the FPPR."
+          ]
+        },
+        {
+          "id": "5.1.2.4.4",
+          "heading": "Landscape-level biodiversity (FPPR s. 9) in FDU 4: the Mackenzie order’s patch size targets",
+          "page": 22,
+          "kind": "result-or-strategy",
+          "fdus": [4],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 9"
+          },
+          "topics": ["landscape-biodiversity", "cutblock-size", "plans"],
+          "quotes": [
+            "Subject to (a), harvest planning of cutblocks will achieve the NDT patch size",
+            "distribution targets and minimum percentages, from the Mackenzie LRMP.",
+            "The holder of the FSP will produce a rationale"
+          ]
+        },
+        {
+          "id": "5.1.2.4.4(a)",
+          "heading": "Landscape-level biodiversity in FDU 4: deviations for forest health, and a rationale for a block that deviates",
+          "page": 23,
+          "kind": "result-or-strategy",
+          "fdus": [4],
+          "topics": ["landscape-biodiversity", "salvage-and-forest-health", "plans"],
+          "quotes": [
+            "if a block deviates from the targets and a strategy will be developed for how the",
+            "may result in deviations from any of the targets referred to in section 1 as",
+            "harvesting of infected or otherwise damaged timber."
+          ]
+        },
+        {
+          "id": "5.1.2.4.5",
+          "heading": "Landscape-level biodiversity (FPPR s. 9) in FDU 5: the Biodiversity Guidebook’s patch size targets",
+          "page": 23,
+          "kind": "result-or-strategy",
+          "fdus": [5],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 9"
+          },
+          "topics": ["landscape-biodiversity", "cutblock-size", "plans"],
+          "quotes": [
+            "Subject to (a), harvest planning of cutblocks will achieve the NDT",
+            "patch size distribution targets, included in the FPC Biodiversity",
+            "produce a rationale if this / a block deviates from the targets"
+          ]
+        },
+        {
+          "id": "5.1.2.4.6",
+          "heading": "Landscape-level biodiversity (FPPR s. 9) in FDU 6: another holder’s plan adopted",
+          "page": 23,
+          "kind": "result-or-strategy",
+          "fdus": [6],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 9"
+          },
+          "topics": ["landscape-biodiversity", "cutblock-size", "plans"],
+          "quotes": ["The holder of this FSP will adopt the results and strategies as written in the"]
         }
       ]
     },

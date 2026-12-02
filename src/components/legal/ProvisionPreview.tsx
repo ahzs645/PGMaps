@@ -13,6 +13,8 @@ import { cn } from '@/lib/utils'
 export interface Citation {
   sourceUrl: string
   sourceTitle: string
+  /** The catalogue id, where two sources share a document (the 2004 Prince George order and its 2005 policy). */
+  sourceId?: string
   provision: string
   /** Words the rule quotes, word for word (`catalogue/rule-quotes.json`); marked in the text. */
   quotes?: string[]
@@ -55,7 +57,7 @@ function useCitation(citation: Citation | null): Loaded {
     let live = true
     // A dated release cites a whole past version: its sections are read from that version's text.
     const version = lawVersionForUrl(citation.sourceUrl)
-    const own = version?.sourceId ?? catalogueIdForUrl(citation.sourceUrl)
+    const own = citation.sourceId ?? version?.sourceId ?? catalogueIdForUrl(citation.sourceUrl)
     const textOf = (id: string) => (version && id === version.sourceId ? version.key : id)
     const kind = own ? catalogueSource(own)?.kind : undefined
     void (async () => {

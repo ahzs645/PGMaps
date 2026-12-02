@@ -47,6 +47,7 @@ import { ReviewMap } from './ReviewMap'
 import { replayOn, scenarioById, scenarioReview, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import {
   addCase,
+  landscapeOf,
   addScenarioCase,
   caseScenario,
   emptyReviewFile,
@@ -645,6 +646,24 @@ export default function LegalReviewTool({
               scenario={caseScenario(current)}
               onReplay={replay}
               onGroundRead={(read) => setFile((f) => saveCaseGroundRead(f, read))}
+              landscape={current ? landscapeOf(file, current, library) : undefined}
+              onAddCase={(scope) => {
+                if (!current?.shape) return
+                try {
+                  const name = `${current.name} · ${REVIEW_SCOPES[scope].label.toLowerCase()}`
+                  const made = addCase(file, scope, {
+                    library,
+                    shape: current.shape,
+                    date: current.review.date,
+                    name,
+                  })
+                  setFile(made.file)
+                  setSelected(made.id)
+                  setNotice({ text: `Added “${name}” on the same shape and date. Read its ground under From the map.` })
+                } catch (e) {
+                  setNotice({ text: failure(e), error: true })
+                }
+              }}
             />
           )}
           {s.id === 'releases' && (

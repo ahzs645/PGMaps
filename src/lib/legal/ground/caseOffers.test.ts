@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { releaseKey } from '../../../../packages/legal-rules/src/contract'
+import { withSignalEvidence } from '@/components/legal/ExceptionClaim'
 import { GROUND_CATALOGUE } from '@/lib/legal/groundInstruments'
 import { defaults } from '@/lib/legal/library'
+import { evidenceRows } from '@/lib/legal/readingAids'
 import { newReviewCase } from '@/lib/legal/review/scopes'
-import { caseOffers, mackenzieNeedsOriginalRecords, NOT_MAPPED, takeOffer } from './caseOffers'
+import {
+  caseOffers,
+  mackenzieNeedsOriginalRecords,
+  groundSignals,
+  NOT_MAPPED,
+  reviewedElsewhere,
+  suggestedAnswers,
+  takeOffer,
+} from './caseOffers'
 import type { GroundRead } from './groundRecord'
 import { LAND, LICENCE_AREAS } from './landCandidates'
 
@@ -59,6 +69,24 @@ describe('the offers a ground read makes to a case', () => {
     expect(land.answered).toBe(false)
   })
 
+  it('suggests what Use would answer, on a copy, and never over an answer given', () => {
+    const offers = caseOffers(review, library, crownRead)
+    const suggested = suggestedAnswers(review, library, offers)
+    const own = suggested[releaseKey(pack('bc.land-status'))]?.land
+    expect(own?.value).toBe(LAND.crown)
+    expect(own?.evidence).toContain(`Mapped on ${DATE}`)
+    // The questions other releases ask the same way are suggested too, as Use would copy them.
+    expect(suggested[releaseKey(pack('bc.woodlot-practices'))]?.land?.value).toBe(LAND.crown)
+    // The review itself is untouched.
+    expect(valueIn(review, 'bc.land-status', 'land')).toBeUndefined()
+    // An answer the reviewer gave stands, even one the map disagrees with.
+    const land = offers.facts.find((f) => f.fact === 'land' && f.pack.id === 'bc.land-status')!
+    const answered = takeOffer(review, library, { ...land, offer: { ...land.offer!, value: LAND.private } }, DATE)
+    const again = suggestedAnswers(answered, library, caseOffers(answered, library, crownRead))
+    expect(again[releaseKey(pack('bc.land-status'))]?.land).toBeUndefined()
+    expect(suggestedAnswers(review, library, caseOffers(review, library, undefined))).toEqual({})
+  })
+
   it('answers only on Use, copying to the releases asking the same and keeping the basis as evidence', () => {
     const offers = caseOffers(review, library, crownRead)
     const land = offers.facts.find((f) => f.fact === 'land' && f.pack.id === 'bc.land-status')!
@@ -100,5 +128,73 @@ describe('the offers a ground read makes to a case', () => {
   it('keeps today’s mapped offers away from a Mackenzie review dated before the 2010 amendment', () => {
     expect(mackenzieNeedsOriginalRecords({ date: '2009-06-01', selected: [] })).toBe(true)
     expect(mackenzieNeedsOriginalRecords({ date: DATE, selected: [] })).toBe(false)
+  })
+})
+
+describe('instruments on the ground that another scope reviews', () => {
+  const feature = { id: 'x', name: 'x', details: [], identifiers: [], overlapHa: 40, sharePercent: 100 }
+  const withOrder: GroundRead = {
+    ...crownRead,
+    instruments: [
+      ...crownRead.instruments,
+      { instrument: 'pg-biodiversity', status: 'read', features: [feature], coveredHa: 40 },
+      { instrument: 'ogma', status: 'read', features: [], coveredHa: 0 },
+    ],
+  }
+
+  it('points a block case to the landscape case for the Prince George TSA order, and back', () => {
+    expect(reviewedElsewhere(withOrder, 'block')).toEqual([
+      expect.objectContaining({
+        instrument: 'pg-biodiversity',
+        packs: ['bc.pgtsa.biodiversity'],
+        scopes: ['landscape'],
+      }),
+    ])
+    expect(reviewedElsewhere(withOrder, 'landscape')).toEqual([
+      expect.objectContaining({ instrument: 'pg-biodiversity', packs: ['bc.omineca.old-growth'], scopes: ['block'] }),
+    ])
+  })
+
+  it('names nothing without a read or a mapped feature', () => {
+    expect(reviewedElsewhere(undefined, 'block')).toEqual([])
+    expect(reviewedElsewhere(crownRead, 'block')).toEqual([])
+  })
+})
+
+describe('what a ground read says beside an exception', () => {
+  const feature = { id: 'x', name: 'x', details: [], identifiers: [], overlapHa: 30, sharePercent: 75 }
+  const withOrder: GroundRead = {
+    ...crownRead,
+    instruments: [
+      ...crownRead.instruments,
+      { instrument: 'pg-biodiversity', status: 'read', features: [feature], coveredHa: 30 },
+    ],
+  }
+
+  it('offers the mapped Prince George TSA order to the 60 ha limit’s §12.4 claim, as evidence only', () => {
+    const [signal] = groundSignals(withOrder, DATE)
+    expect(signal).toMatchObject({ pack: 'bc.fppr', rule: 'limit-60', exception: 'fsp-result', evidenceOnly: true })
+    expect(signal.text).toContain('30.0 ha of the shape (75%)')
+    // The row is the reading aid's, asked beside the shipped release's own rows: the release is unchanged.
+    const fppr = library.find((p) => p.id === 'bc.fppr' && p.version === '1.3.0')!
+    const rule = fppr.rules.find((r) => r.id === 'limit-60')!
+    const own = rule.exceptions!.find((x) => x.id === signal.exception)!.evidence!
+    expect(own).not.toContain(signal.row)
+    const asked = evidenceRows(fppr, rule, signal.exception, DATE)
+    expect(asked).toEqual([...own, signal.row])
+    // Used on the claim, it fills the aid's row; without the row asked it goes under Other evidence.
+    const claim = { rule: 'limit-60', exception: 'fsp-result' }
+    expect(withSignalEvidence(claim, signal, asked).evidence).toEqual([
+      { label: signal.row, reference: signal.text, date: DATE },
+    ])
+    expect(withSignalEvidence(claim, signal, own).evidence?.[0].label).toBe('Other evidence')
+    // Before the order, the row is not asked.
+    expect(evidenceRows(fppr, rule, signal.exception, '2004-10-19')).toEqual(own)
+  })
+
+  it('says nothing without the order on the ground, or for a date before it', () => {
+    expect(groundSignals(crownRead, DATE)).toEqual([])
+    expect(groundSignals(undefined, DATE)).toEqual([])
+    expect(groundSignals(withOrder, '2004-10-19')).toEqual([])
   })
 })

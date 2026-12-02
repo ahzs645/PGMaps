@@ -1,16 +1,21 @@
 import { CaseReview } from '@/components/legal/CaseReview'
+import { readTexts, useFspTexts } from '@/components/legal/useFspTexts'
+import { fspSignals } from '@/lib/legal/ground/fspSignals'
+import { unitsFromGroundRead } from '@/lib/legal/ground/fspUnits'
 import { offerHints } from '@/components/legal/GroundOffers'
-import { caseOffers, takeOffer, type FactOffer } from '@/lib/legal/ground/caseOffers'
+import { caseOffers, groundSignals, suggestedAnswers, takeOffer, type FactOffer } from '@/lib/legal/ground/caseOffers'
 import type { GroundRead } from '@/lib/legal/ground/groundRecord'
 import { Badge } from '@/components/ui/badge'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { landscapeSignals, type LandscapeReview } from '@/lib/legal/review/landscapeSignals'
 import type { ReviewCase } from '@/lib/legal/review/reviewCase'
-import { REVIEW_SCOPES, scopeInstruments } from '@/lib/legal/review/scopes'
+import { REVIEW_SCOPES, scopeInstruments, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import type { LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import { caseGroundState, ENTERED_IN, type LegalCase } from '../reviewFile'
 import { CaseGround } from './CaseGround'
+import { CasePlans } from './CasePlans'
 import { CaseScenarioPanel } from './ScenarioSection'
 
 /**
@@ -24,6 +29,8 @@ export function CaseReviewStep({
   scenario,
   onReplay,
   onGroundRead,
+  onAddCase,
+  landscape,
 }: {
   legalCase: LegalCase | undefined
   library: Pack[]
@@ -33,7 +40,16 @@ export function CaseReviewStep({
   onReplay?: (id: string, date: string) => void
   /** Keeps a ground read on its case (`saveCaseGroundRead`). */
   onGroundRead: (read: GroundRead) => void
+  /** Adds a case in another scope on the selected case's shape and date. */
+  onAddCase?: (scope: ReviewScopeId) => void
+  /** A landscape case on the same shape, whose figures a claim may cite (`landscapeOf`). */
+  landscape?: LandscapeReview
 }) {
+  // The plans mapped over the shape, whose catalogued text a §12.4 or §12.5 claim may cite (`fspSignals`).
+  const shownRead = legalCase ? currentRead(caseGroundState(legalCase)) : undefined
+  const fspUnits = unitsFromGroundRead(shownRead)
+  const planIds = [...new Set((fspUnits ?? []).filter((u) => !u.sliver).map((u) => u.fspId))]
+  const fspTexts = useFspTexts(planIds)
   if (!legalCase)
     return (
       <div className="p-3">
@@ -67,10 +83,17 @@ export function CaseReviewStep({
           onReplay={(date) => onReplay?.(legalCase.id, date)}
         />
       )}
-      <CaseGround legalCase={legalCase} offers={offers} onRead={onGroundRead} onUse={use} />
+      <CaseGround legalCase={legalCase} offers={offers} onRead={onGroundRead} onUse={use} onAddCase={onAddCase} />
+      <CasePlans read={ground.kind === 'current' ? ground.read : undefined} />
       <CaseReview
         key={legalCase.id}
         hints={offerHints(offers, use)}
+        suggestions={suggestedAnswers(legalCase.review, library, offers)}
+        signals={[
+          ...groundSignals(ground.kind === 'current' ? ground.read : undefined, legalCase.review.date),
+          ...landscapeSignals(landscape, legalCase.review.date),
+          ...fspSignals(fspUnits, readTexts(fspTexts, planIds), library, shownRead?.readOn),
+        ]}
         library={library}
         instruments={scopeInstruments(legalCase.scope)}
         review={legalCase.review}
@@ -85,3 +108,6 @@ export function CaseReviewStep({
     </div>
   )
 }
+
+const currentRead = (ground: ReturnType<typeof caseGroundState>) =>
+  ground.kind === 'current' ? ground.read : undefined

@@ -7,6 +7,7 @@ import { FORM_INPUT_CLASS, FormField, NullableNumberField, StyledSelect } from '
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TextButton } from '@/components/ui/text-button'
 import { ACTION_KIND } from '@/lib/legal/decisionTree'
+import { contextBeside } from '@/lib/legal/readingAids'
 import { cn } from '@/lib/utils'
 import {
   releaseKey,
@@ -278,7 +279,7 @@ export function FindingBadge({ pack, finding }: Pick<FindingProps, 'pack' | 'fin
 }
 
 /** What a finding says: its provision, the finding and what to do, the policy beside it and the exception relied on. */
-export function FindingStatement({ pack, finding, signals, onClaim }: Omit<FindingProps, 'facts' | 'date'>) {
+export function FindingStatement({ pack, finding, date, signals, onClaim }: Omit<FindingProps, 'facts'>) {
   const rule = pack.rules.find((r) => r.id === finding.rule)!
   return (
     <>
@@ -307,19 +308,23 @@ export function FindingStatement({ pack, finding, signals, onClaim }: Omit<Findi
             <span className="font-medium">{ACTION_KIND[a.kind]}:</span> {a.description}
           </p>
         ))}
-      {/* Policy or a letter read beside the finding: never its legal basis, and it binds nobody on its own. */}
-      {rule.context?.map((c, i) => {
-        const source = pack.sources.find((s) => s.id === c.source)!
-        return (
-          <p key={`context-${i}`} className="text-muted-foreground">
-            <span className="font-medium">Beside it, not law:</span> {c.note}{' '}
-            <Suspense fallback={<span>{c.provision}</span>}>
-              <ProvisionLink citation={{ sourceUrl: source.url, sourceTitle: source.title, provision: c.provision }} />
-            </Suspense>
-          </p>
-        )
-      })}
-      <ExceptionClaim pack={pack} rule={rule} finding={finding} signals={signals} onChange={onClaim} />
+      {/* Policy or a letter read beside the finding, the release's own or a reading aid's: never its legal basis. */}
+      {contextBeside(pack, rule, date).map((c, i) => (
+        <p key={`context-${i}`} className="text-muted-foreground">
+          <span className="font-medium">Beside it, not law:</span> {c.note}{' '}
+          <Suspense fallback={<span>{c.provision}</span>}>
+            <ProvisionLink
+              citation={{
+                sourceUrl: c.source.url,
+                sourceTitle: c.source.title,
+                sourceId: c.source.id,
+                provision: c.provision,
+              }}
+            />
+          </Suspense>
+        </p>
+      ))}
+      <ExceptionClaim pack={pack} rule={rule} finding={finding} date={date} signals={signals} onChange={onClaim} />
     </>
   )
 }
@@ -412,7 +417,12 @@ export function BesideFindings({ items }: { items: BesideItem[] }) {
         {b.context.note}{' '}
         <Suspense fallback={<span>{b.context.provision}</span>}>
           <ProvisionLink
-            citation={{ sourceUrl: b.source.url, sourceTitle: b.source.title, provision: b.context.provision }}
+            citation={{
+              sourceUrl: b.source.url,
+              sourceTitle: b.source.title,
+              sourceId: b.source.id,
+              provision: b.context.provision,
+            }}
           />
         </Suspense>
       </p>

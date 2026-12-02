@@ -18,13 +18,16 @@
     "Natural range barrier measures (6.2) ask for contact and an agreement on mitigation and timelines before permit submission; they print no step for carrying out the agreed measures.",
     "The text prints a five-year term from November 14, 2017. The layer's PLAN_END_DATE varies by amendment (2017-08-23 for 43 to 45, 2022-11-13 for 46 to 55 except 53, 2022-05-13 for 53 and 57 to 59, 2025-03-13 for 56, 2026-03-13 for 60 and 61); end dates are not recorded as amendment dates here.",
     "The layer also lists FSP_ID 1067, starting 2026-03-12, whose unit names match this plan's units 2 to 4. It is a separate plan and is not transcribed here.",
-    "The plan applies to its agreement holders and agreements (3.1). Which plan and amendment a permit relied on is the reviewer's record, never this file's."
+    "The plan applies to its agreement holders and agreements (3.1). Which plan and amendment a permit relied on is the reviewer's record, never this file's.",
+    "Section 5.5 sends FDU A (unit 1) to paragraph 5.1.2's results and strategies for the Prince George landscape biodiversity order, and Table 8 lists the units that adopt FPPR ss. 64 and 65 instead; Table 8 names units 3 and 4 by their agreement numbers, so only its title and the sentence before it are quoted, and its units are given as 2 to 4 on Table 3's numbering.",
+    "Unit 1 carries the plan's own name for it, FDU A (5.1.2, 5.5). Unit 2 is named in the plan by its tree farm licence and units 3 and 4 by their agreement numbers, so they keep the file's numbers."
   ],
   "units": [
     {
       "fduId": 19360,
       "unit": 1,
-      "amendments": [43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57]
+      "amendments": [43, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57],
+      "label": "FDU A"
     },
     {
       "fduId": 19361,
@@ -44,7 +47,8 @@
     {
       "fduId": 24606,
       "unit": 1,
-      "amendments": [58, 59, 60]
+      "amendments": [58, 59, 60],
+      "label": "FDU A"
     },
     {
       "fduId": 24607,
@@ -64,7 +68,8 @@
     {
       "fduId": 25257,
       "unit": 1,
-      "amendments": [61]
+      "amendments": [61],
+      "label": "FDU A"
     },
     {
       "fduId": 25258,
@@ -670,6 +675,68 @@
             "The regeneration delay period is 7 years on all blocks.",
             "At free growing, acceptable coniferous species are considered preferred.",
             "The maximum countable conifer stems per hectare in all site series is 20,000 for stands"
+          ]
+        },
+        {
+          "id": "5.1.2",
+          "heading": "Prince George landscape biodiversity order: old forest and young forest patches in FDU A",
+          "page": 11,
+          "kind": "result-or-strategy",
+          "fdus": [1],
+          "topics": ["landscape-biodiversity", "old-growth", "plans"],
+          "quotes": [
+            "The following results/strategies relate to the Order Establishing Landscape Biodiversity Objectives for the Prince George",
+            "Supply Area and apply only to FDU A:",
+            "participating agreement holders, manage young forest toward the patch size distribution as set",
+            "measured on a 5 year interval as set out in the reporting protocol contained within",
+            "the trend will be assessed against the target patch size distributions as set out in the Order."
+          ]
+        },
+        {
+          "id": "5.1.2(e)",
+          "heading": "Prince George landscape biodiversity order: a rationale and a strategy when the trend is not toward the distribution",
+          "page": 12,
+          "kind": "result-or-strategy",
+          "fdus": [1],
+          "topics": ["landscape-biodiversity", "plans"],
+          "quotes": [
+            "If a trend toward the patch size distribution has not been achieved, the agreement holders of this",
+            "(i) a rationale for the trend away from the patch size distribution, and",
+            "(ii) a strategy for how the objective will be achieved in the shortest time as is practicable, with"
+          ]
+        },
+        {
+          "id": "5.5",
+          "heading": "Landscape-level biodiversity (FPPR s. 9) in FDU A: the results and strategies of 5.1.2",
+          "page": 16,
+          "kind": "result-or-strategy",
+          "fdus": [1],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 9"
+          },
+          "topics": ["landscape-biodiversity", "cutblock-size", "plans"],
+          "quotes": [
+            "In relation to the objective set by government for wildlife and biodiversity at the landscape",
+            "level set out in section 9 of the FPPR, the results/strategies that apply to the areas of the",
+            "primary forest activity in FDU A are the same as the results/strategies set out in paragraph 5.1.2."
+          ]
+        },
+        {
+          "id": "5.5 Table 8",
+          "heading": "Landscape-level biodiversity (FPPR s. 9) in the units of Table 8: FPPR ss. 64 and 65 adopted",
+          "page": 16,
+          "kind": "result-or-strategy",
+          "fdus": [2, 3, 4],
+          "implements": {
+            "source": "bc.fppr",
+            "provision": "s. 9"
+          },
+          "topics": ["landscape-biodiversity", "cutblock-size", "plans"],
+          "quotes": [
+            "the agreement holder adopts, as a result/strategy for the following FDUs,",
+            "Section 64 and 65 and consistent with 12.1 (3) of the FPPR as those sections were on the",
+            "Table 8: FDUs that adopt Section 64 and 65 and consistent with 12.1 (3) of the FPPR"
           ]
         }
       ],
