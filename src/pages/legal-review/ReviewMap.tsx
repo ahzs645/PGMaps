@@ -14,6 +14,7 @@ import { CASE_STANDING_WORDS, type CaseStanding } from './colors'
 import { useCaseColours } from './useCaseColours'
 import type { CaseSummary, ReviewFile } from './reviewFile'
 import { caseStanding } from './standing'
+import { MapVolumeTool } from '@/components/forestry-volume/MapVolumeTool'
 
 const offline: StyleSpecification = {
   version: 8,
@@ -138,6 +139,7 @@ export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey 
         />
         <MapSketch sketch={sketch} color={CASE_COLOURS.selected} testId="legal-review-sketch" />
         <FitToCases file={file} fitKey={fitKey} />
+        <MapVolumeTool />
       </Map>
       {/* Only the standings drawn: a colour no case on the map has is left out, and so is the legend with no shape. */}
       {drawn.length > 0 && (

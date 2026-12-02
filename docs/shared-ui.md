@@ -1298,6 +1298,11 @@ Every map rendered through the application's `Map` (`src/components/ui/map.tsx`)
   (the road designer's peg tool undoes a point; the Explorer opens its neighbourhood report).
 - **Page actions**: `useMapContextMenuActions([{ id, label, onSelect }])` inside the map adds
   entries after _Centre map here_, e.g. "Viewshed from here". Keep the array stable (`useMemo`).
+- **Timber volume of an area…** (`src/components/forestry-volume/MapVolumeTool.tsx`): a forestry
+  map renders `<MapVolumeTool />` inside its `<Map>` and gains this menu entry (and with `button`, a
+  map button). The person draws a polygon; a card gives its VRI volume live from DataBC under a
+  chosen utilization, and **Every source** opens the shape in `/dev/forestry/timber-volume`. On in
+  road design, block planning, legal review and AVAST; guide `docs/forestry-timber-volume.md`.
 - **What's here?** (`map-whats-here.tsx`, grouping in `src/lib/geo/whatsHere.ts`): every feature
   drawn within 4 px of the point, one section per layer name with fill/outline duplicates and
   hover/selection layers dropped, and the basemap's features folded at the end. A source counts as

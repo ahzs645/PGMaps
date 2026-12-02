@@ -6,6 +6,7 @@
  * Kept for the session only.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAreaVolume } from '@/components/forestry-volume/useAreaVolume'
 import { rasterDeps } from '@/components/raster-data/rasterDeps'
 import { blockNames } from '@/lib/featureNames'
 import { readGeoFiles } from '@/lib/geoFileImport'
@@ -16,8 +17,7 @@ import { bestAvailable, methodStates } from '@/lib/forestry/timberVolume/methods
 import { polygonEstimate, volumeFieldCandidates } from '@/lib/forestry/timberVolume/polygonArea'
 import { BIOMASS_SCENARIO_DEFAULTS, biomassToVolumeScale, rasterEstimate } from '@/lib/forestry/timberVolume/rasterArea'
 import type { VolumeEstimate, VolumeEvidence, VolumeQuantity } from '@/lib/forestry/timberVolume/types'
-import { clipVriToArea, readVriForArea, vriEstimate, type VriPieceResult } from '@/lib/forestry/timberVolume/vriArea'
-import type { RawFeature } from '@/lib/forestry/wfsReads'
+import type { VriPieceResult } from '@/lib/forestry/timberVolume/vriArea'
 import { VRI_BASELINE_RULES, type VriVolumeRules } from '@/lib/forestry/vriVolume'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { readSourceWindows } from '@/lib/rasterSources/read'
@@ -152,30 +152,7 @@ export function useTimberVolume() {
   const areaKey = area ? `${area.id}|${areas.length}` : ''
 
   // --- Reads ---------------------------------------------------------------------------------------
-  const [vri, setVri] = useState<Read<{ features: RawFeature[]; truncated: boolean }>>(idle)
-  const [vriCount, setVriCount] = useState(0)
-  const [vriRevision, setVriRevision] = useState(0)
-  useEffect(() => {
-    if (!area) return setVri(idle())
-    const controller = new AbortController()
-    const key = `${areaKey}|${vriRevision}`
-    setVri({ key, value: null, error: null, loading: true })
-    setVriCount(0)
-    readVriForArea(area.shape, (url, init) => fetch(url, init), { signal: controller.signal, onPage: setVriCount })
-      .then((value) => setVri({ key, value, error: null, loading: false }))
-      .catch((e) => {
-        if (!aborted(e))
-          setVri({
-            key,
-            value: null,
-            error: message(e, 'The inventory could not be read from DataBC.'),
-            loading: false,
-          })
-      })
-    return () => controller.abort()
-    // The area's key names it; the area object follows it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [areaKey, vriRevision])
+  const { vri, result: vriResult } = useAreaVolume(area?.shape ?? null, areaKey, rules)
 
   const cci = useMemo(() => rasterSource('esa-cci-biomass'), [])
   const [biomassRead, setBiomassRead] = useState<Read<RasterWindow[]>>(idle)
@@ -229,14 +206,6 @@ export function useTimberVolume() {
   }, [areaKey, rasterKey])
 
   // --- Estimates -----------------------------------------------------------------------------------
-  const clipped = useMemo(
-    () => (area && vri.value ? clipVriToArea(area.shape, vri.value.features) : null),
-    [area, vri.value],
-  )
-  const vriResult = useMemo(
-    () => (clipped ? vriEstimate(clipped.pieces, clipped.areaHa, rules, { truncated: vri.value?.truncated }) : null),
-    [clipped, rules, vri.value],
-  )
   const results = useMemo(() => {
     if (!area)
       return {
@@ -408,7 +377,7 @@ export function useTimberVolume() {
     setBiomass,
     notice,
     setNotice,
-    vri: { ...vri, count: vriCount, retry: () => setVriRevision((n) => n + 1) },
+    vri,
     vriPieces: (vriResult?.pieces ?? []) as VriPieceResult[],
     biomassRead,
     rasterReads,

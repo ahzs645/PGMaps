@@ -16,6 +16,7 @@ import { CROSSING_STANDING_WORDS } from './crossings/standing'
 import { DRAWN_KINDS, DRAWN_LABELS, MAP_SIMPLIFY_METRES, type DrawnKind } from './oldForest/drawing'
 import { entryOf, shapeOf, type Plan } from './plan'
 import type { OldForestMap } from './useOldForestMap'
+import { MapVolumeTool } from '@/components/forestry-volume/MapVolumeTool'
 
 const offline: StyleSpecification = {
   version: 8,
@@ -365,6 +366,7 @@ export function PlanMap({
         />
         <MapSketch sketch={sketch} color={sketchColour} testId="block-planning-sketch" />
         <FitToPlan plan={plan} fitKey={fitKey} />
+        <MapVolumeTool />
       </Map>
       <MapLegendPanel title={`Map · ${year}`} collapsible defaultCollapsed="mobile" width="md">
         <div className="space-y-1">

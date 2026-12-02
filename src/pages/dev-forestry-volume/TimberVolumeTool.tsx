@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom'
 import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { strToU8, zipSync } from 'fflate'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { takeHandedArea } from '@/components/forestry-volume/handoff'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
 import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
@@ -117,6 +118,13 @@ export default function TimberVolumeTool({
     state.addArea(joinShapes(saved.stands.features.map((f) => f.geometry as Shape)), '093G086 LiDAR volume example')
     setFitKey((k) => k + 1)
   }
+  // An area handed from another map's *Timber volume of an area* tool, taken once.
+  useEffect(() => {
+    const handed = takeHandedArea()
+    if (handed) state.addArea(handed.shape, handed.name)
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // A new area is framed once it arrives.
   const areaCount = state.areas.length
   useEffect(() => {

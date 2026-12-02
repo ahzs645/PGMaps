@@ -101,7 +101,36 @@ values between stands, so it is not used.
 supported, missing and excluded ground), `vri-pieces.geojson` (the clipped pieces with their m³/ha)
 and a `README.txt`.
 
+## Volume of any shape
+
+`<MapVolumeTool />` (`src/components/forestry-volume/`) puts **Timber volume of an area…** in any
+map's right-click menu: draw a polygon and a card gives its VRI volume under a utilization you
+choose, with the hectares that carry volume, the ground left out and any with no value. **Every
+source** hands the shape to this page (`handoff.ts`, kept in the browser for ten minutes and taken
+once), which opens with it as an area. The card and the page read through the same hook
+(`useAreaVolume`), so the two never disagree. Road design, block planning, legal review and AVAST
+render it.
+
+## Rules
+
+Settings → **Rules** sets the VRI rules in one step: the inventory as published (17.5 cm, live, all
+ages), **AVAST** (17.5 cm, live plus reported dead, stands 60 years and older, how AVAST derives
+`CMM_m3ha`; `VRI_AVAST_RULES`) or the Prince George TSR scenario (pine-leading stands at 12.5 cm,
+dead volume on the shelf-life curve, 60 years and older). Each field can then be changed.
+
+## Provincial LiDAR files
+
+FAIB's LiDAR forest products are in EPSG:3153 (NAD83(CSRS) BC Albers), which the shared raster
+sources read. A LiDAR volume surface on that grid imports as a volume raster as it is.
+
+## Validation
+
+[forestry-timber-volume-validation.md](forestry-timber-volume-validation.md): the app's VRI
+implementations against each other, and VRI, the AVAST derivation, the CCI scenario and LiDAR models
+against 147 BC field plots inside published LiDAR tiles.
+
 ## Not built yet
 
-VDYP and TIPSY yield runs, plot and LiDAR calibration of the height models, LEFI discovery by
-area, and a LiDAR product index. They are listed in the Methods pane as running outside this page.
+VDYP and TIPSY yield runs, LEFI discovery by area, and a reader for FAIB's LiDAR product index
+(today a LiDAR volume surface is made outside the page, as `scripts/timber-volume-validation/`
+does, and imported). They are listed in the Methods pane as running outside this page.

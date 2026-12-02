@@ -6,6 +6,7 @@ import { LegendItem, MapLegendPanel, ToggleChip } from '@/components/ui/map-pane
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { slopeClassLabel } from './slope'
+import { MapVolumeTool } from '@/components/forestry-volume/MapVolumeTool'
 
 export type MapView = 'density' | 'slope' | 'coverage'
 
@@ -311,6 +312,7 @@ export function AvastMap(props: AvastMapProps) {
         </MapLegendPanel>
       </div>
       <MapScaleBar position="bottom-left" />
+      <MapVolumeTool />
     </Map>
   )
 }

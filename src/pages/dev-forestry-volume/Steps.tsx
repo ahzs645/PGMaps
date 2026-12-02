@@ -15,7 +15,14 @@ import { area as albersArea, SQ_M_PER_HA, toAlbers } from '@/lib/geo/albersOverl
 import { GEO_FILE_ACCEPT } from '@/lib/geoFileImport'
 import { STATUS_LABELS, type MethodStatus } from '@/lib/forestry/timberVolume/methods'
 import { QUANTITY_LABELS, type VolumeQuantity } from '@/lib/forestry/timberVolume/types'
-import type { VriDeadRule, VriUtilizationRule } from '@/lib/forestry/vriVolume'
+import {
+  VRI_AVAST_RULES,
+  VRI_BASELINE_RULES,
+  VRI_PG_SCENARIO,
+  type VriDeadRule,
+  type VriUtilizationRule,
+  type VriVolumeRules,
+} from '@/lib/forestry/vriVolume'
 import { IMPORT_KINDS, type ImportKind, type TimberVolumeState } from './useTimberVolume'
 
 const ha = (shape: Parameters<typeof toAlbers>[0]) => {
@@ -318,10 +325,35 @@ export function SourcesStep({ state }: { state: TimberVolumeState }) {
   )
 }
 
+/** Named rule sets: the inventory as published, how AVAST derives CMM_m3ha, and the Prince George TSR scenario. */
+const RULE_PRESETS: { value: string; label: string; rules: VriVolumeRules }[] = [
+  { value: 'baseline', label: 'Inventory as published (17.5 cm, live, all ages)', rules: VRI_BASELINE_RULES },
+  { value: 'avast', label: 'AVAST (17.5 cm, live + dead, 60+ years)', rules: VRI_AVAST_RULES },
+  { value: 'pg-tsr', label: 'Prince George TSR (pine 12.5 cm, dead shelf life, 60+)', rules: VRI_PG_SCENARIO },
+]
+const presetOf = (r: VriVolumeRules) =>
+  RULE_PRESETS.find(
+    (p) => p.rules.utilization === r.utilization && p.rules.dead === r.dead && p.rules.minAge === r.minAge,
+  )?.value ?? 'custom'
+
 export function SettingsStep({ state }: { state: TimberVolumeState }) {
   const { rules, setRules } = state
+  const preset = presetOf(rules)
   return (
     <div className="space-y-3 p-2 text-xs" data-testid="timber-volume-settings-step">
+      <FormField label="Rules">
+        <StyledSelect
+          value={preset}
+          onValueChange={(v) => {
+            const next = RULE_PRESETS.find((p) => p.value === v)
+            if (next) setRules((r) => ({ ...next.rules, asOfYear: r.asOfYear }))
+          }}
+          options={[
+            ...RULE_PRESETS.map(({ value, label }) => ({ value, label })),
+            ...(preset === 'custom' ? [{ value: 'custom', label: 'Your own settings' }] : []),
+          ]}
+        />
+      </FormField>
       <FormField label="Utilization (minimum DBH)">
         <StyledSelect
           value={String(rules.utilization)}

@@ -7,7 +7,10 @@
  *
  * DOM- and network-free: `fetch` is passed in. Geometry comes back as WGS84 longitude, latitude.
  */
-import type { Geometry as GeoJsonGeometry, MultiPolygon, Polygon, Position } from 'geojson'
+type GeoJsonGeometry = GeoJSON.Geometry
+type MultiPolygon = GeoJSON.MultiPolygon
+type Polygon = GeoJSON.Polygon
+type Position = GeoJSON.Position
 
 /** DataBC's public WFS, read by POST here and by GET elsewhere. */
 export const DATABC_WFS = 'https://openmaps.gov.bc.ca/geo/pub/wfs'

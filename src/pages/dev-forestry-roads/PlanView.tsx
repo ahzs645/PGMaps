@@ -172,6 +172,7 @@ import type {
   TerrainSource,
 } from './types'
 import { mercatorMetresPerPixel, snapIndex, snapToRoads, type DrawSnap, type SnapLine } from './drawSnap'
+import { MapVolumeTool } from '@/components/forestry-volume/MapVolumeTool'
 
 /** `sketch` takes one freehand stroke; `extend` pegs on from the active road's nearer end. */
 export type DrawMode =
@@ -3664,6 +3665,7 @@ export function PlanView(input: PlanProps) {
               {table.layout.bottomPane}
             </div>
           )}
+          <MapVolumeTool />
         </Map>
         <div
           ref={toolbar}
