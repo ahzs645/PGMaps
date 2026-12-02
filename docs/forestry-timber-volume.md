@@ -185,9 +185,9 @@ variants and what PGMaps checked of it; and the sources.
 
 ## Not built yet
 
-VDYP and TIPSY yield runs; diameter distributions or donor tree lists from LiDAR or inventory;
-separating gross, merchantable and net losses; LEFI discovery by area; a reader for FAIB's LiDAR
-product index (today a LiDAR volume surface is made outside the page, as
-`scripts/timber-volume-validation/` does, and imported); numeric NTEMS clips (a 9.63 GB archive with
-no clip service); sampling designs other than simple random or systematic; broken tops. The
-follow-up package's `research/next-methods.json` lists them with sources.
+Broken tops, other sampling designs (clusters, strata, double and 3P sampling), NTEMS clips, gross
+volume and losses as separate steps, tree lists predicted from LiDAR or inventory, and VDYP and
+TIPSY: each is planned, with its inputs, method, build steps, checks and sources, in
+[forestry-timber-volume-next-methods.md](forestry-timber-volume-next-methods.md). Until the cluster
+design is built, a file of FAIB-style clusters (`CLSTR_ID` and `PLOT`) is compiled per subplot and
+its interval is too narrow, because subplots of one cluster are not independent.

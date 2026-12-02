@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 /**
  * The same 093G086 stands through every VRI volume implementation in PGMaps: the timber volume
  * core, the AVAST tool's VRI fill (its own Albers geometry engine and rules) and the LiDAR volume
@@ -24,10 +25,16 @@ import {
 import { DEFAULT_VRI_RULES } from '@/pages/dev-avast/vriFill'
 import { bboxOf, multiPolygonArea, squareMetresToHa, toMultiPolygon } from '@/pages/dev-avast/geometry'
 import type { Candidate } from '@/pages/dev-avast/types'
-import saved from '../../../pages/dev-lidar/volume/vri.generated.json'
 import { vriRows, vriTotals, type VriVolumeData } from '../../../pages/dev-lidar/volume/vri'
-import response from './fixtures/vri-093g086.json'
 import { clipVriToArea, vriEstimate } from './vriArea'
+
+/** Read, not imported: a JSON module of this size costs `tsc -b` its memory (AGENTS.md, Timber volume). */
+const readJson = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as T
+const saved = readJson<{
+  bounds: [number, number, number, number]
+  stands: { features: { geometry: GeoJSON.Geometry }[] }
+}>('../../../pages/dev-lidar/volume/vri.generated.json')
+const response = readJson<{ features: unknown[] }>('./fixtures/vri-093g086.json')
 
 const footprint = joinShapes(saved.stands.features.map((f) => f.geometry as Shape))
 const features = response.features as unknown as RawFeature[]

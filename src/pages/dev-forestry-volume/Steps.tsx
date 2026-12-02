@@ -517,6 +517,13 @@ function FieldSection({ state }: { state: TimberVolumeState }) {
               {fieldCompiled.heights.curves.map((c) => `${c.group}: ${c.n}`).join(', ')}). Each is marked in the export.
             </p>
           )}
+          {trees.clusterColumn && (
+            <p className="text-2xs text-warning" data-testid="timber-volume-field-clusters">
+              Plots are subplots of clusters ({trees.clusterColumn}). Each subplot counts as its own plot here, so the
+              interval is too narrow: subplots of one cluster are not independent. A cluster design is planned
+              (docs/forestry-timber-volume-next-methods.md).
+            </p>
+          )}
           {trees.perHaColumn && (
             <p className="text-2xs text-muted-foreground">
               Each tree&apos;s expansion is read from {trees.perHaColumn}, so nested subplots and plot weights count as

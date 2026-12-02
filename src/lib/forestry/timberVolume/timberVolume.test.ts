@@ -1,16 +1,23 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { joinShapes, type Shape } from '@/lib/geo/albersOverlay'
 import { VRI_BASELINE_RULES } from '@/lib/forestry/vriVolume'
 import type { RawFeature } from '@/lib/forestry/wfsReads'
 import type { RasterWindow } from '@/lib/rasterSources/window'
-import saved from '../../../pages/dev-lidar/volume/vri.generated.json'
-import response from './fixtures/vri-093g086.json'
 import { commonFootprint } from './compare'
 import { bestAvailable, methodStates, setAsideReason, VOLUME_METHODS } from './methods'
 import { polygonEstimate, volumeFieldCandidates } from './polygonArea'
 import { biomassToVolumeScale, rasterEstimate } from './rasterArea'
 import { estimateCoverage, estimateDensity, type VolumeEstimate } from './types'
 import { clipVriToArea, readVriForArea, vriEstimate } from './vriArea'
+
+/** Read, not imported: a JSON module of this size costs `tsc -b` its memory (AGENTS.md, Timber volume). */
+const readJson = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as T
+const saved = readJson<{
+  bounds: [number, number, number, number]
+  stands: { features: { geometry: GeoJSON.Geometry }[] }
+}>('../../../pages/dev-lidar/volume/vri.generated.json')
+const response = readJson<{ features: unknown[] }>('./fixtures/vri-093g086.json')
 
 /** The 093G086 volume example's supported footprint: the union of its saved VRI pieces. */
 const footprint = joinShapes(saved.stands.features.map((f) => f.geometry as Shape))

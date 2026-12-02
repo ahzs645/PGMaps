@@ -19,7 +19,7 @@ export interface FieldPlotVolume {
 }
 
 export type FieldFile =
-  | { kind: 'trees'; trees: FieldTree[]; skipped: number; perHaColumn: string | null }
+  | { kind: 'trees'; trees: FieldTree[]; skipped: number; perHaColumn: string | null; clusterColumn: string | null }
   | { kind: 'plots'; plots: FieldPlotVolume[]; skipped: number; volumeColumn: string }
 
 const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -82,7 +82,13 @@ export function readFieldFile(text: string): FieldFile {
       })
     }
     if (!trees.length) throw Error('No tree rows have a DBH and a species.')
-    return { kind: 'trees', trees, skipped, perHaColumn: perHa >= 0 ? header[perHa] : null }
+    return {
+      kind: 'trees',
+      trees,
+      skipped,
+      perHaColumn: perHa >= 0 ? header[perHa] : null,
+      clusterColumn: cluster >= 0 && plotCol >= 0 && plotCol !== cluster ? header[cluster] : null,
+    }
   }
   const keys = header.map(key)
   const volume = keys.findIndex((k) =>

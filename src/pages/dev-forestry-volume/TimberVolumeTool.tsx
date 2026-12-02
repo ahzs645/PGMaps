@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom'
 import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { strToU8, zipSync } from 'fflate'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import exampleUrl from '../dev-lidar/volume/vri.generated.json?url'
 import { takeHandedArea } from '@/components/forestry-volume/handoff'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
@@ -114,7 +115,11 @@ export default function TimberVolumeTool({
     )
   }
   const loadExample = async () => {
-    const saved = (await import('../dev-lidar/volume/vri.generated.json')).default
+    // Fetched, never imported: the snapshot is too large to bundle or type as a JSON module.
+    const saved = (await fetch(exampleUrl).then((r) => {
+      if (!r.ok) throw Error('The 093G086 example could not be loaded.')
+      return r.json()
+    })) as { stands: { features: { geometry: GeoJSON.Geometry }[] } }
     state.addArea(joinShapes(saved.stands.features.map((f) => f.geometry as Shape)), '093G086 LiDAR volume example')
     setFitKey((k) => k + 1)
   }
@@ -465,7 +470,14 @@ export default function TimberVolumeTool({
               drawing={drawing}
               onDraw={toggleDrawing}
               onUseView={useView}
-              onExample={() => void loadExample()}
+              onExample={() =>
+                loadExample().catch((e) =>
+                  state.setNotice({
+                    text: e instanceof Error ? e.message : 'The example could not be loaded.',
+                    error: true,
+                  }),
+                )
+              }
             />
           )}
           {s.id === 'sources' && <SourcesStep state={state} />}

@@ -9,9 +9,9 @@ import { describe, expect, it } from 'vitest'
 import type { Shape } from '@/lib/geo/albersOverlay'
 import { readSourceWindows, type ReadDeps } from '@/lib/rasterSources/read'
 import type { RasterSource } from '@/lib/rasterSources/types'
-import tile from './fixtures/lidar-tile-093B030122.json'
 import { rasterEstimate } from './rasterArea'
 
+const tile = JSON.parse(readFileSync(new URL('./fixtures/lidar-tile-093B030122.json', import.meta.url), 'utf8'))
 const bytes = readFileSync(new URL('./fixtures/lidar-volume-093B030122.tif', import.meta.url))
 const file = Object.assign(new Blob([bytes]), { name: 'lidar-volume-093B030122.tif' })
 const source: RasterSource = {

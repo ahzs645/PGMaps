@@ -18,6 +18,7 @@ describe('reading a field file', () => {
     })
     expect(f.trees[1]).toMatchObject({ heightM: null, live: false })
     expect(f.perHaColumn).toBe('PHF_TREE')
+    expect(f.clusterColumn).toBe('CLSTR_ID')
   })
 
   it('reads plot volumes with their coordinates, and says what is missing', () => {
