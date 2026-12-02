@@ -63,3 +63,38 @@ export function readVisualsLayoutSelection(): string {
     return VISUALS_WORKSPACE.defaultPreset
   }
 }
+
+/** What the *Open panel in a separate window or tab* menu says for a pane; `null` offers no menu. */
+export interface VisualsPaneWindow {
+  /** What moving it costs, under the window and tab choices. */
+  note?: string
+  /** Why it cannot move now; a pane that is out when this is set comes back to the page. */
+  unavailable?: string
+}
+
+/**
+ * Whether each pane may open in another window, and what its menu says (`TilePane`'s `window`).
+ * A moved pane is the same pane drawn in another document, never a copy: its map is built again there
+ * and this window stops drawing it, so the WebGL work is moved, not doubled. A phone offers none: its
+ * browser opens a tab, which puts this page, whose frame loop draws the pane, in the background. The
+ * road view cannot move while another engine draws it (its worker and frame belong to this window),
+ * nor while it is closed; the summary waits for a run.
+ */
+export function visualsPaneWindow(
+  pane: VisualsPane,
+  state: { phone: boolean; available: { road: boolean; summary: boolean }; engine: string | null },
+): VisualsPaneWindow | null {
+  if (state.phone) return null
+  if (pane === 'map')
+    return { note: 'The map is drawn again there, where you left it, and this window stops drawing it.' }
+  if (pane === 'summary')
+    return state.available.summary ? {} : { unavailable: 'Run visibility in step 3 first: the summary reads the run.' }
+  if (!state.available.road) return { unavailable: 'Open the road view first (Look from the road).' }
+  if (state.engine)
+    return {
+      unavailable: `${state.engine} draws the road view from this window. Set View options → Renderer to PGMaps to open it separately.`,
+    }
+  return {
+    note: 'Its map, terrain and timber are built again there (about 1.4 s), and this window stops drawing them. Keep it on screen while saving views or figures: a hidden window draws nothing.',
+  }
+}

@@ -135,15 +135,17 @@ describe('the sheets print the with-timber figure beside the others', () => {
 })
 
 describe('a calculation figure on an 11 × 17 page', () => {
-  it('composes an analysed figure as large as the page holds, centred, never stretched', () => {
+  it('composes an analysed figure as large as the page holds, at its own size, never stretched', () => {
     const input = figureInput('analysed-photo-private-land', null)
     const page = tabloidFigure(input)
-    expect(page).toMatchObject(TABLOID_PAGE)
+    // Within the page, never padded to its shape: the report fits it to the page (`ReportFigure.sheet`).
+    expect(page.width).toBeLessThanOrEqual(TABLOID_PAGE.width)
+    expect(page.height).toBeLessThanOrEqual(TABLOID_PAGE.height)
     // The picture is far larger than at a letter page's width, and keeps its aspect.
     expect(page.frame.w).toBeGreaterThan(analysedFigure(input).frame.w * 1.5)
     expect(page.frame.w / page.frame.h).toBeCloseTo(W / H, 2)
     expect(page.frame.x).toBeGreaterThanOrEqual(0)
-    expect(page.frame.x + page.frame.w).toBeLessThanOrEqual(TABLOID_PAGE.width)
+    expect(page.frame.x + page.frame.w).toBeLessThanOrEqual(page.width)
   })
 
   it('keeps an analysis sheet as composed', () => {

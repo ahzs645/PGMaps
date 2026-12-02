@@ -47,6 +47,8 @@ export const lensMmForHfov = (hfovDeg: number) => 18 / Math.tan((hfovDeg * Math.
 export interface FactsView {
   name: string
   figure: SavedFigure
+  /** A view of interest's capture: its own name tells it apart from another view at the same place. */
+  planned?: boolean
   /** Where the eye stood, [lng, lat], when known. */
   lngLat?: [number, number] | null
   /**
@@ -211,6 +213,15 @@ export function documentFacts(input: {
   const otherPlanned = new Set(input.otherPlanned ?? [])
   const placeOf = (view: FactsView) => view.figure.place || viewpointPlace(view.figure.viewpoint) || view.name
   const repeated = (view: FactsView) => input.views.filter((other) => placeOf(other) === placeOf(view)).length > 1
+  const ownName = (view: FactsView) => {
+    const name = view.name.trim()
+    return view.planned &&
+      name &&
+      name !== placeOf(view) &&
+      input.views.filter((other) => other.name.trim() === name).length === 1
+      ? name
+      : null
+  }
   const viewpoints = input.views.map((view, index): DocumentViewpoint => {
     const figure = view.figure
     const counts = countClasses(figure.classes)
@@ -266,9 +277,13 @@ export function documentFacts(input: {
       return otherPlannedName(title)?.id ?? title
     }
     return {
-      // Several views on one road share its name: the sheet's "place, km along" line tells them apart.
+      // Several views at one place share its name. A view of interest's own name tells them apart where it is
+      // unique (two arrows of one inventory viewpoint, "VLI photopoint 37, arrow 1" and "…, arrow 2"); else the sheet's
+      // "place, km along" line does, as on a road. The km line alone named both arrows "VLI photopoint 37, 0.00 km".
       name: repeated(view)
-        ? (figure.facts.find((fact) => fact.label === 'Viewpoint')?.value ?? `${placeOf(view)} (${index + 1})`)
+        ? (ownName(view) ??
+          figure.facts.find((fact) => fact.label === 'Viewpoint')?.value ??
+          `${placeOf(view)} (${index + 1})`)
         : placeOf(view),
       n: String(index + 1),
       landform: figure.area || 'the landform',
@@ -347,6 +362,9 @@ export function documentFacts(input: {
       ...(groupId || elsewhere ? { judged } : {}),
       ...(ocular ? { ocular } : {}),
       ...(atAssessment ? { appendix1: appendix1At(input.assessment, input.breakdown) } : {}),
+      ...(elsewhere
+        ? { captured: { x: sightline.percent, assessment: elsewhere, retention: groupRecord?.retention ?? null } }
+        : {}),
     }
   })
   const keyViewpoints = keyViewpointPicks(input.review, input.views, viewpoints)

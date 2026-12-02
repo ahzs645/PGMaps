@@ -1,3 +1,4 @@
+import type { assessAtCapture, RetentionLevel } from '../via'
 /**
  * Fills a VIA document format from one assessment. The facts are what PGMaps already holds for a set block: per
  * station, the class pass's areas (`FigureCounts`), the run's sightline figure, the block callouts' statuses, the
@@ -207,6 +208,17 @@ export interface DocumentViewpoint {
     classId?: string | null
   }
   appendix1?: ViewpointAppendix1 | null
+  /**
+   * Away from the run's station, its group's step 4 rated on the view's own captured figure (`assessAtCapture`):
+   * X is the capture's sightline figure, and the a, b, c breakdown stays the station's. Absent at the station and
+   * for a view whose group has no step 4 or whose capture has no current figure.
+   */
+  captured?: {
+    x: number | null
+    assessment: ReturnType<typeof assessAtCapture>
+    /** The group's Table 5 level as the reviewer gave it; null when not given. */
+    retention: RetentionLevel | null
+  }
 }
 
 /** A key viewpoint the reviewer chose, by the viewpoint's name in these facts, with the reason they gave. */

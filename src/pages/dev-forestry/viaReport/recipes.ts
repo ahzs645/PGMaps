@@ -72,10 +72,10 @@ export const findReportRecipe = (id: string | null | undefined) =>
 const LISTED_BY_PARTS: Readonly<Record<string, readonly string[]>> = {
   ocular: ['basic-definition', 'criteria-rating-2001'],
   // Appendix 1's forms list their own blank lines (b, the adjustments, the rating and the rationale) per viewpoint.
-  x: ['appendix-1'],
-  y: ['appendix-1'],
-  rating: ['appendix-1'],
-  rationale: ['appendix-1'],
+  x: ['appendix-1', 'viewpoint-sections'],
+  y: ['appendix-1', 'viewpoint-sections'],
+  rating: ['appendix-1', 'viewpoint-sections'],
+  rationale: ['appendix-1', 'viewpoint-sections'],
 }
 
 /** What a report's values can be changed to by hand, and what was (`edits.ts`). */

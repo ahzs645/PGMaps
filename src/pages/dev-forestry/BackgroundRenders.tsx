@@ -146,6 +146,12 @@ const CAPTURE_TIMEOUT_MS = 15 * 60_000
 export const BRIDGE_RESET = 'The connection to the engine page was reset.'
 /** How many times a job is put back after a bridge reset before it fails. */
 const RESET_RETRIES = 2
+/**
+ * An engine that stopped answering: no hello from a cold start, or no reply to a capture. Nanite stopped this way
+ * drawing the first frame of a 1.1 million stem stand (2 December 2026), and the job failed with "no answer" until
+ * the page was reloaded; the runner now starts the engine again and puts the job back, at most `RESET_RETRIES` times.
+ */
+export class EngineSilentError extends Error {}
 
 function loadHistory(): RenderHistory {
   try {
@@ -265,7 +271,7 @@ function useCaptureBridge(
           finished = true
           readyWaiter = null
           if (id) replies.delete(id)
-          reject(new Error(`${info.label} did not finish the render in ${CAPTURE_TIMEOUT_MS / 60_000} min.`))
+          reject(new EngineSilentError(`${info.label} did not finish the render in ${CAPTURE_TIMEOUT_MS / 60_000} min.`))
         }, CAPTURE_TIMEOUT_MS)
         failure = (message) => {
           finished = true
@@ -478,7 +484,7 @@ export function useBackgroundRenders(input: {
             new Promise<'timeout'>((resolve) => window.setTimeout(() => resolve('timeout'), HELLO_TIMEOUT_MS)),
           ])
           if (waited !== 'hello')
-            throw new Error(`no answer from ${roadRendererInfo(job.engine).label}. Is its page running?`)
+            throw new EngineSilentError(`no answer from ${roadRendererInfo(job.engine).label}. Is its page running?`)
           warmEngine.current = job.engine
           enter('scene')
         }
@@ -537,10 +543,13 @@ export function useBackgroundRenders(input: {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         const reset = resets.current.get(job.key) ?? 0
-        renderLog(message === BRIDGE_RESET ? 'reset' : 'error', { key: job.key, message })
-        if (message === BRIDGE_RESET && reset < RESET_RETRIES) {
-          // Drawn again from the start on the new bridge: the engine page itself is still loaded and warm.
+        const silent = error instanceof EngineSilentError
+        renderLog(message === BRIDGE_RESET ? 'reset' : silent ? 'silent' : 'error', { key: job.key, message })
+        if ((message === BRIDGE_RESET || silent) && reset < RESET_RETRIES) {
+          // Drawn again from the start on the new bridge: the engine page itself is still loaded and warm. An engine
+          // that stopped answering is not: it is started again first (`finally`), with every scene it held.
           resets.current.set(job.key, reset + 1)
+          if (silent) restartPending.current = true
           update(job.key, { status: 'waiting', phase: null, startedAt: null, phaseAt: null, steps: null })
         } else {
           update(job.key, { status: 'error', error: message })

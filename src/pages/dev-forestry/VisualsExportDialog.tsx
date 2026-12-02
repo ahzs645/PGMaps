@@ -253,6 +253,10 @@ const SETTLE_MS = 400
 const RUN_START_MS = 4000
 /** How long an export waits for the road view's terrain to reload before an engine render counts it unavailable. */
 const ROAD_VIEW_SETTLE_MS = 90_000
+/** A road view the export opened that stands closed this long with no run going is opened again. */
+const ROAD_VIEW_REOPEN_MS = 3000
+/** How many times one export opens the road view. */
+const ROAD_VIEW_OPENS = 3
 /** The land checks are waited for this long; a layer still reading then prints as Not read. */
 const LAND_CHECK_WAIT_MS = 30_000
 /** The visual inventory read is waited for this long (its own request gives up at 30 s); the file then says not read. */
@@ -1183,15 +1187,24 @@ export function VisualsExportDialog({
     // Another engine's renders run in the background, in order; the file waits for the last of its views. The engine
     // draws from the road view: closed, it is opened here (and closed with the dialog); loading, its terrain is
     // waited for, counted from now and only while no run is going (the open may run the assessment first).
-    if (needs.render) {
+    // Whether to open it is asked again here, after the capture and the run: a capture's step back runs the
+    // assessment, which closes the road view, and the renders it owes can appear only then. Asked once before the
+    // run, the road view stayed closed and the wait below ran out on it ("did not open within 90 s").
+    const atRender = exportPreparation(kind, latestContext.current, { retry })
+    if (needs.render || atRender.render) {
       waited = true
-      if (needs.openRoadView && latestRoadView.current) {
+      let opens = 0
+      const openRoadView = () => {
+        if (!latestRoadView.current || opens >= ROAD_VIEW_OPENS) return
+        opens += 1
         latestRoadView.current.open()
         roadViewLent.current = true
       }
+      if (needs.openRoadView || atRender.openRoadView) openRoadView()
       if (latestContext.current.renderer.settling) {
         let spent = 0
         let last = Date.now()
+        let closedFrom: number | null = null
         await timed('road view for the engine', () =>
           waitFor(() => {
             const ctx = latestContext.current
@@ -1199,6 +1212,15 @@ export function VisualsExportDialog({
             if (ctx.autoRun.status !== 'running') spent += now - last
             last = now
             if (!ctx.renderer.settling) return true
+            // A run started after the open closes the road view again: once it has stood closed with no run going,
+            // it is opened again, a few times at most.
+            if (ctx.renderer.roadView === 'closed' && ctx.autoRun.status !== 'running') {
+              closedFrom ??= now
+              if (now - closedFrom >= ROAD_VIEW_REOPEN_MS) {
+                closedFrom = null
+                openRoadView()
+              }
+            } else closedFrom = null
             if (spent > ROAD_VIEW_SETTLE_MS)
               throw new Error(
                 `${ctx.renderer.label} draws from the road view, which did not ${

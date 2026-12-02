@@ -48,8 +48,10 @@ export type ForestHistoryAreas = {
  * road and every target swept in the empty corners of a diagonal road, and a
  * box near the lookup limit made DataBC sort 25,000 forest-cover polygons (20–41 s)
  * before returning the first 1,000, chosen by ID rather than by nearness.
- * Targets come first, then the road from its start, so a capped lookup keeps the
- * subject of the view.
+ * Cells are kept nearest the road first, so a capped lookup keeps the ground the
+ * view stands in. Targets used to come first: a district plan's blocks, spread over
+ * two degrees, then took all 48 cells and left the road view's own surroundings
+ * unread (trace of 1 December 2026). With no road, targets keep their order.
  */
 export function forestHistoryAreas(road: number[][], polygons: PolygonGeometry[]): ForestHistoryAreas | null {
   const finite = (p: number[]) => Number.isFinite(p[0]) && Number.isFinite(p[1])
@@ -91,6 +93,30 @@ export function forestHistoryAreas(road: number[][], polygons: PolygonGeometry[]
     }
   }
   const round = (n: number) => Number(n.toFixed(6))
+  if (road.length) {
+    // Squared distance in metres from a cell's centre to the nearest point on the road.
+    const metresPerLng = 111320 * Math.cos((road[0][1] * Math.PI) / 180)
+    const toRoad = (key: string) => {
+      const [i, j] = key.split(',').map(Number)
+      const x = (i + 0.5) * cellLng * metresPerLng
+      const y = (j + 0.5) * cellLat * 111320
+      let best = Infinity
+      for (let k = 0; k < road.length; k++) {
+        const ax = road[k][0] * metresPerLng
+        const ay = road[k][1] * 111320
+        const b = road[k + 1] ?? road[k]
+        const dx = b[0] * metresPerLng - ax
+        const dy = b[1] * 111320 - ay
+        const length = dx * dx + dy * dy
+        const t = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length)) : 0
+        best = Math.min(best, (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2)
+      }
+      return best
+    }
+    const distance = new Map(order.map((key) => [key, toRoad(key)]))
+    // Stable: cells at the same distance keep the order they were found in.
+    order.sort((a, b) => distance.get(a)! - distance.get(b)!)
+  }
   return {
     cells: order.slice(0, FOREST_HISTORY_MAX_CELLS).map((key) => {
       const [i, j] = key.split(',').map(Number)

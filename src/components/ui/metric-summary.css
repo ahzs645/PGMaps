@@ -37,11 +37,18 @@
   justify-content: space-between;
   padding: 3px 5px 3px 10px;
 }
+/* The settings button and a pane's own controls (`headingActions`), which keep their own styles. */
+.metric-summary-heading-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
 .metric-summary-heading h2 {
   font-size: 12px;
   font-weight: 650;
 }
-.metric-summary-heading button,
+.metric-summary-heading > button,
+.metric-summary-heading-tools > button:first-child,
 .metric-summary-menu-action {
   display: inline-flex;
   align-items: center;
@@ -50,7 +57,8 @@
   border-radius: calc(var(--radius) - 4px);
   font-size: 12px;
 }
-.metric-summary-heading button:hover,
+.metric-summary-heading > button:hover,
+.metric-summary-heading-tools > button:first-child:hover,
 .metric-summary-menu-action:hover,
 .metric-summary-menu-action:focus {
   background: hsl(var(--muted));

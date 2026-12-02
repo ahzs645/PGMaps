@@ -171,6 +171,39 @@ describe('dynamic existing forest', () => {
     }
     expect(forestHistoryAreas([], [])).toBeNull()
   })
+  it('keeps the cells round the road when a district plan has more blocks than the cap holds', () => {
+    // Made-up blocks scattered two degrees east and north of the road, each needing its own cells.
+    const far = Array.from({ length: 60 }, (_, k): GeoJSON.Polygon => {
+      const lng = -121.4 + (k % 10) * 0.2
+      const lat = 54.5 + Math.floor(k / 10) * 0.15
+      return {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [lng, lat],
+            [lng + 0.01, lat],
+            [lng + 0.01, lat + 0.01],
+            [lng, lat + 0.01],
+            [lng, lat],
+          ],
+        ],
+      }
+    })
+    const road = [
+      [-122.6, 53.9],
+      [-122.58, 53.9],
+    ]
+    const areas = forestHistoryAreas(road, [geometry, ...far])!
+    expect(areas.truncated).toBe(true)
+    expect(areas.cells).toHaveLength(FOREST_HISTORY_MAX_CELLS)
+    // Every cell the road alone needs is still read, and the block it stands by.
+    const key = (c: number[]) => c.join(',')
+    const read = new Set(areas.cells.map(key))
+    for (const cell of forestHistoryAreas(road, [geometry])!.cells) expect(read.has(key(cell))).toBe(true)
+    // The first cell read holds the road.
+    const [w, s, e, n] = areas.cells[0]
+    expect(-122.6 >= w && -122.6 <= e && 53.9 >= s && 53.9 <= n).toBe(true)
+  })
   it('follows a diagonal road instead of reading the empty corners of its box', () => {
     const road = [
       [-123, 53.5],
@@ -193,14 +226,18 @@ describe('dynamic existing forest', () => {
     expect(corner(-122.45, 53.55)).toBe(false)
     expect(corner(-122.95, 54.05)).toBe(false)
   })
-  it('keeps the targets first and says so when a long road is capped', () => {
+  it('keeps the cells nearest the road and says so when a long road is capped', () => {
     const road = Array.from({ length: 200 }, (_, i) => [-125 + i * 0.05, 54])
     const areas = forestHistoryAreas(road, [geometry])!
     expect(areas.cells).toHaveLength(FOREST_HISTORY_MAX_CELLS)
     expect(areas.truncated).toBe(true)
-    const [w, s] = areas.cells[0]
-    expect(w).toBeLessThanOrEqual(-122.65)
-    expect(s).toBeLessThanOrEqual(53.85)
+    // Only the two rows the road runs between are read, and the target's cell beside the
+    // road comes first among cells as near, as it was found first.
+    for (const [, s, , n] of areas.cells) {
+      expect(s).toBeGreaterThanOrEqual(53.94)
+      expect(n).toBeLessThanOrEqual(54.06)
+    }
+    expect(areas.cells[0]).toEqual([-122.7, 53.94, -122.6, 54])
   })
   it('asks DataBC for records unsorted, so it stops at the cap instead of ranking every match', () => {
     const url = new URL(forestHistoryQueryUrl('height', [-122.7, 53.88, -122.6, 53.94]))

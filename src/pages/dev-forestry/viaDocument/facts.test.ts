@@ -82,6 +82,20 @@ describe('document facts from saved views', () => {
     ])
     // Both views stand on the same road: each takes its "place, km along" line, or its number.
     expect(first.name).toBe('Lakeshore (1)')
+    // Two views of interest at one place (two arrows of one inventory viewpoint) take their own names.
+    const arrows = documentFacts({
+      project: 'Block X1',
+      objective: 'PR',
+      views: [
+        { name: 'Photopoint 37, arrow 1', figure: figure(3), planned: true },
+        { name: 'Photopoint 37, arrow 2', figure: figure(7), planned: true },
+      ],
+      assessmentStation: 7,
+      review: null,
+      assessment: null,
+      breakdown: null,
+    })
+    expect(arrows.viewpoints.map((view) => view.name)).toEqual(['Photopoint 37, arrow 1', 'Photopoint 37, arrow 2'])
     expect(first.lngLat).toEqual([-122.5, 53.9])
     expect(first.lensMm).toBeCloseTo(50, 0)
     expect(lensMmForHfov(39.6)).toBeCloseTo(50, 0)

@@ -15,6 +15,7 @@ import { settingLocation, type ReportSetting } from './setting'
 import type { DocumentFacts, DocumentViewpoint, ResolvedDocument, ResolvedViewpoint } from '../viaDocument/resolve'
 import { andList, blockId, blockList, landformParentFromName, otherPlannedName } from '../viaDocument/resolve'
 import { atAssessmentStation, judgedOcular } from '../viaDocument/facts'
+import { isSheet } from './html'
 import { figurePageViewpoints, firstFigureNumber } from './partsFigures'
 import {
   CLASS_NAMES,
@@ -133,6 +134,11 @@ export interface ReportLandformNote {
 export interface InventoryUnitRow {
   /** VSU number, else the VLI polygon number. */
   vsu: string
+  /**
+   * The VLI polygon number. The project information's "VLI polygon" column prints it, never `vsu`, which mixed VSU
+   * and polygon numbers in one column (17 beside 1290). Absent in rows made before it was kept.
+   */
+  polygon?: string
   vsc?: string
   vac?: string
   evc?: string
@@ -429,10 +435,13 @@ export function landformBounding(ctx: ReportContext): string {
   const TRACED =
     'outlined on the map as seen from each viewpoint, following the skyline, shorelines and major breaks in the terrain such as ridges, valleys and draws'
   const INVENTORY = 'taken from the visual sensitivity units of the visual landscape inventory'
-  const bySource = inventory.test(source)
-    ? `${INVENTORY} (${source})`
-    : /terrain|candidate|skyline|ridge|visible face/i.test(source)
-      ? `proposed from the terrain as seen from the viewpoints, along skylines, ridges and draws, and adopted by the reviewer (${source})`
+  // Terrain first: a candidate read from a view named after an inventory viewpoint ("Visible face from VLI
+  // photopoint 37") carries "VLI" and once read as taken from the inventory's sensitivity units.
+  const terrain = /terrain|candidate|skyline|ridge|visible face/i
+  const bySource = terrain.test(source)
+    ? `proposed from the terrain as seen from the viewpoints, along skylines, ridges and draws, and adopted by the reviewer (${source})`
+    : inventory.test(source)
+      ? `${INVENTORY} (${source})`
       : traced.test(source)
         ? TRACED
         : imported.test(source)
@@ -678,7 +687,7 @@ const projectInformation: ReportPart = {
               return [
                 block.name,
                 ha(area),
-                unit.vsu,
+                unit.polygon ?? unit.vsu,
                 unit.vqo ?? '',
                 retentionCell(block, reserves),
                 ha(blockNetHa(block, area, ofReserves)),
@@ -1219,15 +1228,39 @@ const calculations: ReportPart = {
   sources: ['03', '05', '06', '07', '09', '22', '23'],
   build: (ctx) => {
     const blocks: ReportBlock[] = [heading('Calculations')]
-    for (const vp of ctx.facts.viewpoints) {
-      blocks.push(heading(vp.name, 3))
-      const figure = figureFor(ctx, vp.name)
-      if (figure) blocks.push({ kind: 'figure', figure, caption: figure.caption })
-      blocks.push(calculationFields(ctx, vp))
-    }
+    for (const vp of ctx.facts.viewpoints) blocks.push(heading(vp.name, 3), ...calculationFor(ctx, vp))
     return { blocks }
   },
 }
+
+/**
+ * One viewpoint's calculation: its analysed figure, then the calculation fields. With `beside`, a figure composed for
+ * its own page (`isSheet`) prints the calculation in its own box, so only the lines it does not print follow it: the
+ * green-up of existing openings, the existing disturbance's basis and the terrain note.
+ */
+export function calculationFor(
+  ctx: ReportContext,
+  vp: DocumentFacts['viewpoints'][number],
+  { beside = false }: { beside?: boolean } = {},
+): ReportBlock[] {
+  const figure = figureFor(ctx, vp.name)
+  const all = calculationFields(ctx, vp)
+  if (!figure) return [all]
+  const picture: ReportBlock = { kind: 'figure', figure, caption: figure.caption }
+  if (!beside || !isSheet(figure)) return [picture, all]
+  const notCarried = [...existingFields(vp), ...terrainField(vp)]
+  return notCarried.length ? [picture, fields(notCarried)] : [picture]
+}
+
+/** What decided which existing openings count: the green-up age, a supplied estimate or a field check, as the run names it, and the existing disturbance's basis. */
+const existingFields = (vp: DocumentFacts['viewpoints'][number]): FieldRow[] => [
+  ...(vp.greenUp ? [field('Green-up of existing openings', vp.greenUp, 'run')] : []),
+  ...(vp.existingBasis ? [field('Existing disturbance', vp.existingBasis, 'run')] : []),
+]
+
+/** Why the two figures can part, when the picture drew the blocks' ground far coarser than the run walked it. */
+const terrainField = (vp: DocumentFacts['viewpoints'][number]): FieldRow[] =>
+  vp.terrainNote ? [field('Terrain detail', vp.terrainNote, 'run')] : []
 
 /** One viewpoint's calculation: the format's rule on the class pass, beside the sightline figure. */
 export function calculationFields(ctx: ReportContext, vp: DocumentFacts['viewpoints'][number]): ReportBlock {
@@ -1249,9 +1282,7 @@ export function calculationFields(ctx: ReportContext, vp: DocumentFacts['viewpoi
     field('Net landform', result ? `${result.denominator} px` : null, 'run'),
     field('Proposed blocks', a ? `${a.proposed} px` : null, 'run'),
     field('Existing openings not greened up', a ? `${a.nonVeg} px` : null, 'run'),
-    // What decided which openings count: the green-up age, a supplied estimate or a field check, as the run names it.
-    ...(vp.greenUp ? [field('Green-up of existing openings', vp.greenUp, 'run' as const)] : []),
-    ...(vp.existingBasis ? [field('Existing disturbance', vp.existingBasis, 'run' as const)] : []),
+    ...existingFields(vp),
     field(
       `Alteration, ${rule.formula}`,
       out?.printed
@@ -1274,8 +1305,7 @@ export function calculationFields(ctx: ReportContext, vp: DocumentFacts['viewpoi
       vp.sightlinePercent === null ? (vp.sightlineWithheld ?? null) : `${vp.sightlinePercent.toFixed(2)}%`,
       'run',
     ),
-    // Why the two figures can part, when the picture drew the blocks' ground far coarser than the run walked it.
-    ...(vp.terrainNote ? [field('Terrain detail', vp.terrainNote, 'run' as const)] : []),
+    ...terrainField(vp),
   ])
 }
 
@@ -1889,11 +1919,22 @@ function appendixRunForm(ctx: ReportContext, vp: FactsViewpoint, tableSevenFollo
 }
 
 /** The form at the assessment station, with the reviewer's step 4 record: the only form a judgement is printed on. */
-function appendixJudgedForm(ctx: ReportContext, vp: FactsViewpoint, a: ViaAssessment, tableSevenFollows: boolean) {
-  const a1 = vp.appendix1
-  const level = ctx.review?.retention ?? a.retentionMeasured?.level ?? null
+function appendixJudgedForm(
+  ctx: ReportContext,
+  vp: FactsViewpoint,
+  a: Pick<ViaAssessment, 'ocular' | 'design' | 'roads' | 'rating' | 'adjusted'> &
+    Partial<Pick<ViaAssessment, 'retentionMeasured' | 'missing'>>,
+  tableSevenFollows: boolean,
+  /** A grouped view away from the station: its own captured X, and its group's Table 5 level. */
+  captured?: NonNullable<FactsViewpoint['captured']>,
+) {
+  const a1 = captured ? null : vp.appendix1
+  const level = captured ? captured.retention : (ctx.review?.retention ?? a.retentionMeasured?.level ?? null)
   const out = resolved(ctx, vp.name)
-  const x = a1?.x ?? null
+  const x = captured ? captured.x : (a1?.x ?? null)
+  const adjusted = captured ? (a.adjusted?.percent ?? null) : (a1?.adjusted ?? null)
+  // The group's rationale (its step 4 record) where it has one, else the review's.
+  const rationale = vp.review?.rationale ?? ctx.review?.rationale
   const { site, objective } = appendixSite(ctx, vp)
   const { viewpoint, photography } = appendixViewpoint(vp)
   const blocks: ReportBlock[] = [
@@ -1916,7 +1957,14 @@ function appendixJudgedForm(ctx: ReportContext, vp: FactsViewpoint, a: ViaAssess
               ]),
             ]
           : []),
-        ...paragraph(out?.sentences.filter((s) => s.id === 'x') ?? []),
+        ...(captured
+          ? [
+              text(
+                `X is ${vp.name}’s own sightline figure, recorded when it was captured; the a, b and c lines are measured only at the run’s station. Its group’s step 4 is applied to that figure.`,
+                'run',
+              ),
+            ]
+          : paragraph(out?.sentences.filter((s) => s.id === 'x') ?? [])),
         table2Bar('Initial percent alteration (X)', x, 'run'),
       ],
       partialCut: appendixPartialCut(ctx, vp),
@@ -1925,18 +1973,143 @@ function appendixJudgedForm(ctx: ReportContext, vp: FactsViewpoint, a: ViaAssess
         'reviewer',
       ),
       roads: roadsMatrix(a.roads),
-      retention: retentionMatrix(level, ctx.review?.retention ? 'reviewer' : 'scene'),
+      retention: retentionMatrix(level, captured || ctx.review?.retention ? 'reviewer' : 'scene'),
       adjusted: [
-        ...paragraph(out?.sentences.filter((s) => s.id === 'y') ?? []),
-        table2Bar('Adjusted percent alteration, X (1 + 0.14 Y)', a1?.adjusted ?? null, 'reviewer'),
+        ...(captured ? [] : paragraph(out?.sentences.filter((s) => s.id === 'y') ?? [])),
+        table2Bar('Adjusted percent alteration, X (1 + 0.14 Y)', adjusted, 'reviewer'),
       ],
       rating: [
         ...(tableSevenFollows ? [] : [extentMatrix(a.rating?.id ?? null)]),
-        ...(ctx.review?.rationale ? [text(ctx.review.rationale, 'reviewer')] : []),
+        ...(rationale ? [text(rationale, 'reviewer')] : []),
       ],
     }),
   ]
-  return { blocks, toComplete: [...missingFields([...site, ...objective]), ...a.missing] }
+  return {
+    blocks,
+    toComplete: [
+      ...missingFields([...site, ...objective]),
+      ...(a.missing ?? []),
+      ...(captured && adjusted === null
+        ? [`${vp.name}: the adjusted percent alteration (its group’s step 4 is not complete)`]
+        : []),
+    ],
+  }
+}
+
+/** Appendix 1's forms, apart, so a report can print each one with its own viewpoint (`viewpoint-sections`). */
+export interface AppendixForms {
+  /** The note on whose judgements the forms carry, under the appendix's heading; empty when it needs none. */
+  intro: ReportBlock[]
+  /** Each viewpoint that gets a form, by name, in the facts' order: the form starts a page of its own. */
+  forms: Map<string, PartOutput>
+  /** With no viewpoint to fill one for: the one blank form, its heading and note with it. */
+  blank: PartOutput | null
+  /** What the note leaves to complete. */
+  toComplete: string[]
+}
+
+/**
+ * Appendix 1's forms (06): one per viewpoint that sees the proposal, each with the run's own lines; the step 4
+ * judgements only on the form at the assessment station, from the reviewer's record.
+ */
+export function appendixForms(ctx: ReportContext): AppendixForms {
+  const station = assessed(ctx)
+  const a = ctx.assessment
+  const judged = station && a ? station : null
+  // The recipe's own Table 7 part prints the extent scale (marked from the same rating): it is not printed twice.
+  const tableSevenFollows = !!ctx.recipeParts?.includes('extent-scale')
+  const forms = ctx.facts.viewpoints.filter((vp) => vp === judged || seesProposal(vp))
+  const atRunStation = (vp: DocumentViewpoint) => !!vp.atAssessment && !vp.captured
+  if (!forms.length) {
+    // The form still prints, as the handbook lays it out: the office and scene facts filled, every judgement and
+    // the viewpoint's own lines blank for the reviewer.
+    const { site, objective } = appendixSite(ctx, null)
+    const { viewpoint, photography } = appendixViewpoint(null)
+    const blankForm: PartOutput = {
+      blocks: [
+        heading('Appendix 1: Visual impact assessment summary form'),
+        text(
+          'No viewpoint stands at the run’s assessment station with a step 4 record, and none sees the proposal, so the form is not filled: it is printed for the reviewer to complete at the key viewpoint.',
+          'run',
+        ),
+        appendixForm({
+          site,
+          objective,
+          viewpoint,
+          photography,
+          photographyTitle: '3.2.2 Photography',
+          ocular: pmmArrow('Class by eye', null, 'reviewer'),
+          numerical: [
+            fields([
+              field('a) % of landform altered by proposed openings', null, 'run'),
+              field('b) % of landform in access roads (outside openings)', null, 'run'),
+              field('c) % non-VEG contribution of existing openings', null, 'run'),
+            ]),
+            table2Bar('Initial percent alteration (X)', null, 'run'),
+          ],
+          partialCut: [],
+          design: designElementsMatrix(null, 'reviewer'),
+          roads: roadsMatrix(null),
+          retention: retentionMatrix(null, 'reviewer'),
+          adjusted: [table2Bar('Adjusted percent alteration, X (1 + 0.14 Y)', null, 'reviewer')],
+          rating: [
+            ...(tableSevenFollows ? [] : [extentMatrix(null)]),
+            fields([field('3.5.2 Rationale', null, 'reviewer')]),
+          ],
+        }),
+      ],
+      toComplete: ['Step 4 at the assessment station', ...missingFields([...site, ...objective])],
+    }
+    return { intro: [], forms: new Map(), blank: blankForm, toComplete: [] }
+  }
+  const blocks: ReportBlock[] = []
+  const toComplete: string[] = []
+  if (!judged) {
+    // The note runs on after the part before it: each form keeps a page of its own, as the handbook prints it.
+    blocks.push(
+      heading('Appendix 1: Visual impact assessment summary forms'),
+      text(
+        `Step 4 has not been recorded at the assessment station, so the forms’ judgements are not filled: each of the ${forms.length === 1 ? 'one form' : `${NUMBER_WORDS[forms.length] ?? forms.length} forms`}, one per viewpoint that sees the proposal, carries only what the run measured from its viewpoint, for the reviewer to complete.`,
+        'run',
+      ),
+    )
+    toComplete.push('Step 4 at the assessment station')
+  } else if (forms.length > 1) {
+    const alsoAtStation = forms.filter((vp) => vp !== judged && atRunStation(vp))
+    const grouped = forms.filter((vp) => vp !== judged && !atRunStation(vp) && vp.captured)
+    const blank = forms.some((vp) => vp !== judged && !atRunStation(vp) && !vp.captured)
+    const one = grouped.length === 1
+    const rest =
+      'the other forms carry only what the run measured from their viewpoints, their judgements blank for the reviewer'
+    blocks.push(
+      heading('Appendix 1: Visual impact assessment summary forms'),
+      text(
+        `The judgements on the form${alsoAtStation.length ? 's' : ''} for ${andList([judged, ...alsoAtStation].map((vp) => vp.name))} are the reviewer’s step 4 record at the assessment station${alsoAtStation.length ? ', where they all stand' : ''}${
+          grouped.length
+            ? `. ${andList(grouped.map((vp) => vp.name))} ${one ? 'carries its' : 'carry their'} group’s step 4, rated on ${one ? 'its' : 'each one’s'} own captured figure${blank ? `; ${rest}` : ''}.`
+            : blank
+              ? `; ${rest}.`
+              : '.'
+        }`,
+        'run',
+      ),
+    )
+  }
+  const printed = new Map<string, PartOutput>()
+  for (const vp of forms) {
+    // A view grouped with others carries its group's step 4, rated on its own captured figure (`captured`).
+    // A view standing at the run's station with the one judged (two arrows of one viewpoint) is rated by the run's
+    // assessment too: the facts judge it there (`atAssessment`), and it has no captured figure of its own.
+    const form =
+      vp === judged || (judged && atRunStation(vp))
+        ? appendixJudgedForm(ctx, vp, a!, tableSevenFollows)
+        : vp.captured
+          ? appendixJudgedForm(ctx, vp, vp.captured.assessment, tableSevenFollows, vp.captured)
+          : appendixRunForm(ctx, vp, tableSevenFollows)
+    // Each form starts a page of its own, which it fills (`appendixForm`).
+    printed.set(vp.name, form)
+  }
+  return { intro: blocks, forms: printed, blank: null, toComplete }
 }
 
 /**
@@ -1949,81 +2122,13 @@ const appendix1: ReportPart = {
   title: 'Appendix 1: VIA summary form',
   sources: ['06', '07'],
   build: (ctx) => {
-    const station = assessed(ctx)
-    const a = ctx.assessment
-    const judged = station && a ? station : null
-    // The recipe's own Table 7 part prints the extent scale (marked from the same rating): it is not printed twice.
-    const tableSevenFollows = !!ctx.recipeParts?.includes('extent-scale')
-    const forms = ctx.facts.viewpoints.filter((vp) => vp === judged || seesProposal(vp))
-    if (!forms.length) {
-      // The form still prints, as the handbook lays it out: the office and scene facts filled, every judgement and
-      // the viewpoint's own lines blank for the reviewer.
-      const { site, objective } = appendixSite(ctx, null)
-      const { viewpoint, photography } = appendixViewpoint(null)
-      return {
-        blocks: [
-          heading('Appendix 1: Visual impact assessment summary form'),
-          text(
-            'No viewpoint stands at the run’s assessment station with a step 4 record, and none sees the proposal, so the form is not filled: it is printed for the reviewer to complete at the key viewpoint.',
-            'run',
-          ),
-          appendixForm({
-            site,
-            objective,
-            viewpoint,
-            photography,
-            photographyTitle: '3.2.2 Photography',
-            ocular: pmmArrow('Class by eye', null, 'reviewer'),
-            numerical: [
-              fields([
-                field('a) % of landform altered by proposed openings', null, 'run'),
-                field('b) % of landform in access roads (outside openings)', null, 'run'),
-                field('c) % non-VEG contribution of existing openings', null, 'run'),
-              ]),
-              table2Bar('Initial percent alteration (X)', null, 'run'),
-            ],
-            partialCut: [],
-            design: designElementsMatrix(null, 'reviewer'),
-            roads: roadsMatrix(null),
-            retention: retentionMatrix(null, 'reviewer'),
-            adjusted: [table2Bar('Adjusted percent alteration, X (1 + 0.14 Y)', null, 'reviewer')],
-            rating: [
-              ...(tableSevenFollows ? [] : [extentMatrix(null)]),
-              fields([field('3.5.2 Rationale', null, 'reviewer')]),
-            ],
-          }),
-        ],
-        toComplete: ['Step 4 at the assessment station', ...missingFields([...site, ...objective])],
-      }
+    const out = appendixForms(ctx)
+    if (out.blank) return out.blank
+    const forms = [...out.forms.values()]
+    return {
+      blocks: [...out.intro, ...forms.flatMap((form) => form.blocks)],
+      toComplete: [...new Set([...out.toComplete, ...forms.flatMap((form) => form.toComplete ?? [])])],
     }
-    const blocks: ReportBlock[] = []
-    const toComplete: string[] = []
-    if (!judged) {
-      // The note runs on after the part before it: each form keeps a page of its own, as the handbook prints it.
-      blocks.push(
-        heading('Appendix 1: Visual impact assessment summary forms'),
-        text(
-          `Step 4 has not been recorded at the assessment station, so the forms’ judgements are not filled: each of the ${forms.length === 1 ? 'one form' : `${NUMBER_WORDS[forms.length] ?? forms.length} forms`}, one per viewpoint that sees the proposal, carries only what the run measured from its viewpoint, for the reviewer to complete.`,
-          'run',
-        ),
-      )
-      toComplete.push('Step 4 at the assessment station')
-    } else if (forms.length > 1)
-      blocks.push(
-        heading('Appendix 1: Visual impact assessment summary forms'),
-        text(
-          `The judgements on the form for ${judged.name} are the reviewer’s step 4 record at the assessment station; the other forms carry only what the run measured from their viewpoints, their judgements blank for the reviewer.`,
-          'run',
-        ),
-      )
-    for (const vp of forms) {
-      const form =
-        vp === judged ? appendixJudgedForm(ctx, vp, a!, tableSevenFollows) : appendixRunForm(ctx, vp, tableSevenFollows)
-      // Each form starts a page of its own, which it fills (`appendixForm`).
-      blocks.push(...form.blocks)
-      toComplete.push(...form.toComplete)
-    }
-    return { blocks, toComplete: [...new Set(toComplete)] }
   },
 }
 
@@ -2202,17 +2307,25 @@ export function runConclusion(ctx: ReportContext): Sentence[] {
           { viewpoint: vps[0].name, sees: seeing.length ? 'sees part of' : 'sees none of', blocks },
           'run',
         )
-      : fillSentence(
-          'conclusion-seen',
-          '{seen} of the {count} viewpoints simulated {verb} part of {blocks}.',
-          {
-            seen: seeing.length === vps.length ? 'All' : seeing.length ? String(seeing.length) : 'None',
-            count: NUMBER_WORDS[vps.length] ?? vps.length,
-            verb: seeing.length === 1 ? 'sees' : 'see',
-            blocks,
-          },
-          'run',
-        ),
+      : seeing.length === vps.length
+        ? // Every viewpoint sees the proposal: "Both viewpoints", "All three viewpoints", never "All of the two".
+          fillSentence(
+            'conclusion-seen',
+            '{all} viewpoints simulated see part of {blocks}.',
+            { all: vps.length === 2 ? 'Both' : `All ${NUMBER_WORDS[vps.length] ?? vps.length}`, blocks },
+            'run',
+          )
+        : fillSentence(
+            'conclusion-seen',
+            '{seen} of the {count} viewpoints simulated {verb} part of {blocks}.',
+            {
+              seen: seeing.length ? String(seeing.length) : 'None',
+              count: NUMBER_WORDS[vps.length] ?? vps.length,
+              verb: seeing.length === 1 ? 'sees' : 'see',
+              blocks,
+            },
+            'run',
+          ),
   ]
   const figures = ctx.document.viewpoints.flatMap((vp) => {
     if (!vp.printed || !vp.alteration) return []
@@ -2250,8 +2363,11 @@ export function runConclusion(ctx: ReportContext): Sentence[] {
                 over.length === figures.length
                   ? figures.length === 1
                     ? 'The figure'
-                    : 'Every figure'
+                    : figures.length === 2
+                      ? 'Both figures'
+                      : 'All the figures'
                   : `The figure${over.length === 1 ? '' : 's'} from ${andList(over.map((f) => f.name))}`,
+              // "Every figure are" read wrong: the subject's number decides, one figure or several.
               isAre: over.length === 1 ? 'is' : 'are',
               objective: CLASS_NAMES[objective],
               range: range ? ` (${range})` : '',
@@ -2308,7 +2424,7 @@ const figuresAppendix: ReportPart = {
   sources: ['01', '02', '05', '06', '21', '22', '23', '26'],
   build: (ctx) => {
     // A report with a calculations part shows each analysis figure there, once; it is not printed twice.
-    if (ctx.recipeParts?.includes('calculations')) return { blocks: [] }
+    if (ctx.recipeParts?.some((id) => id === 'calculations' || id === 'viewpoint-sections')) return { blocks: [] }
     // With no figure the request to save one is the draft's alone: a file prints no empty appendix and names the gap
     // in its to-complete list only, as the figure parts do (`noViewpoint`).
     if (!ctx.figures.length)
@@ -2394,7 +2510,7 @@ const purpose: ReportPart = {
           'purpose',
           ctx.recipeParts?.includes('ea-visual-memo') || !objectiveOf(ctx)
             ? 'This memo reports how visible {blocks} would be from {viewpoints}, from simulations drawn on the terrain and the recorded timber.'
-            : 'This assessment tests whether {blocks} meet the {objective} objective established for {landform}, as seen from {viewpoints}.',
+            : 'This assessment tests whether {blocks} meet the {objective} objective on {landform}, as seen from {viewpoints}.',
           {
             blocks: proposedBlocks(ctx).length
               ? blockList(proposedBlocks(ctx).map((block) => block.name))
@@ -2410,83 +2526,88 @@ const purpose: ReportPart = {
   }),
 }
 
-/** A page per viewpoint (06): its attributes, what it sees, and the reviewer's rationale. */
+/** One viewpoint's page (06, 07): its attributes beside its location map, then what it sees. */
+export function viewpointPage(ctx: ReportContext, vp: FactsViewpoint): PartOutput {
+  const seen = vp.blocks.filter((block) => block.status === 'visible' || block.status === 'possible glimpses')
+  const resolvedVp = resolved(ctx, vp.name)
+  const attributes = fields([
+    field('Distance to development', vp.distanceKm === null ? null : `${vp.distanceKm.toFixed(1)} km`, 'run'),
+    field('VLI no.', viewpointInventory(ctx, vp)?.vsu, 'run'),
+    field('VSC', viewpointInventory(ctx, vp)?.vsc, 'run'),
+    field('VAC', viewpointInventory(ctx, vp)?.vac, 'run'),
+    field('EVQO', viewpointInventory(ctx, vp)?.vqo ?? vp.objective, 'run'),
+    field('Latitude, longitude', vp.lngLat ? `${vp.lngLat[1].toFixed(4)}, ${vp.lngLat[0].toFixed(4)}` : null, 'run'),
+    field('Elevation', eyeElevation(vp) || null, 'run'),
+    field('Viewing direction', viewDirection(vp) || null, 'run'),
+    field('Viewing angle', vp.hfovDeg ? `${vp.hfovDeg.toFixed(0)}° horizontal` : null, 'run'),
+    field('View duration', vp.review?.duration, 'reviewer'),
+  ])
+  const map = ctx.images?.locationMaps?.[vp.name] ?? null
+  return {
+    blocks: [
+      heading(vp.name, 3),
+      // The map beside the table, as 06's and 07's viewpoint pages print them; a table alone without one.
+      map
+        ? {
+            kind: 'form',
+            rows: [
+              [
+                { title: 'Viewpoint', blocks: [attributes] },
+                { title: 'Location', blocks: [{ kind: 'figure', figure: map, caption: map.caption }] },
+              ],
+            ],
+          }
+        : attributes,
+      ...paragraph([
+        fillSentence(
+          'viewpoint-rationale',
+          '{viewpoint} looks toward {landform}, {distance}; {seen}.',
+          {
+            viewpoint: vp.name,
+            landform: vp.landform,
+            distance:
+              vp.distanceKm === null
+                ? 'at a distance the run could not measure'
+                : `${vp.distanceKm.toFixed(1)} km from the nearest block it sees`,
+            seen:
+              !vp.blocks.length && !pictureShowsProposal(vp)
+                ? 'no proposed block lies in the view'
+                : seen.length
+                  ? glimpsesOnly(seen, resolvedVp?.printed?.percent ?? null)
+                    ? `${blockList(seen.map((block) => block.id))} may be seen only in glimpses (${landformShare(resolvedVp?.printed?.percent ?? null, 'the')})`
+                    : `${blockList(seen.map((block) => block.id))} ${seen.length === 1 ? 'is' : 'are'} in view (${landformShare(resolvedVp?.printed?.percent ?? null, 'the')})`
+                  : // The picture shows proposed ground the callouts' samples miss: a block is seen, at its figure.
+                    pictureShowsProposal(vp)
+                    ? resolvedVp?.printed && Number(resolvedVp.printed.percent) < GLIMPSE_LANDFORM_PERCENT
+                      ? `the proposed blocks may be seen only in glimpses (${landformShare(resolvedVp?.printed?.percent ?? null, 'the')})`
+                      : `part of the proposed blocks is in view (${landformShare(resolvedVp?.printed?.percent ?? null, 'the')})`
+                    : `no proposed block is expected to be visible${hiddenCause(vp.blocks) ? `, ${hiddenCause(vp.blocks)}` : ''}`,
+          },
+          'run',
+        ),
+      ]),
+    ],
+    toComplete: vp.review?.duration ? [] : [`${vp.name}: view duration and use`],
+  }
+}
+
+/** A page per viewpoint (06): its attributes beside its location map, what it sees, and the reviewer's rationale. */
 const viewpointPages: ReportPart = {
   id: 'viewpoint-pages',
   title: 'Viewpoints',
   sources: ['05', '06', '07'],
   build: (ctx) => {
-    const blocks: ReportBlock[] = [heading('Simulations and photography')]
+    // Each viewpoint on a page of its own, its table, what it sees and its location map together (06, 07).
+    const blocks: ReportBlock[] = [{ kind: 'pageBreak' }, heading('Simulations and photography')]
     const toComplete: string[] = []
-    for (const vp of ctx.facts.viewpoints) {
-      const seen = vp.blocks.filter((block) => block.status === 'visible' || block.status === 'possible glimpses')
-      const resolvedVp = resolved(ctx, vp.name)
-      blocks.push(
-        heading(vp.name, 3),
-        fields([
-          field('Distance to development', vp.distanceKm === null ? null : `${vp.distanceKm.toFixed(1)} km`, 'run'),
-          field('VLI no.', viewpointInventory(ctx, vp)?.vsu, 'run'),
-          field('VSC', viewpointInventory(ctx, vp)?.vsc, 'run'),
-          field('VAC', viewpointInventory(ctx, vp)?.vac, 'run'),
-          field('EVQO', viewpointInventory(ctx, vp)?.vqo ?? vp.objective, 'run'),
-          field(
-            'Latitude, longitude',
-            vp.lngLat ? `${vp.lngLat[1].toFixed(4)}, ${vp.lngLat[0].toFixed(4)}` : null,
-            'run',
-          ),
-          field('Elevation', eyeElevation(vp) || null, 'run'),
-          field('Viewing direction', viewDirection(vp) || null, 'run'),
-          field('Viewing angle', vp.hfovDeg ? `${vp.hfovDeg.toFixed(0)}° horizontal` : null, 'run'),
-          field('View duration', vp.review?.duration, 'reviewer'),
-        ]),
-        ...paragraph([
-          fillSentence(
-            'viewpoint-rationale',
-            '{viewpoint} looks toward {landform}, {distance}; {seen}.',
-            {
-              viewpoint: vp.name,
-              landform: vp.landform,
-              distance:
-                vp.distanceKm === null
-                  ? 'at a distance the run could not measure'
-                  : `${vp.distanceKm.toFixed(1)} km from the nearest block it sees`,
-              seen:
-                !vp.blocks.length && !pictureShowsProposal(vp)
-                  ? 'no proposed block lies in the view'
-                  : seen.length
-                    ? glimpsesOnly(seen, resolvedVp?.printed?.percent ?? null)
-                      ? `${blockList(seen.map((block) => block.id))} may be seen only in glimpses (${landformShare(resolvedVp?.printed?.percent ?? null, 'the')})`
-                      : `${blockList(seen.map((block) => block.id))} ${seen.length === 1 ? 'is' : 'are'} in view (${landformShare(resolvedVp?.printed?.percent ?? null, 'the')})`
-                    : // The picture shows proposed ground the callouts' samples miss: a block is seen, at its figure.
-                      pictureShowsProposal(vp)
-                      ? resolvedVp?.printed && Number(resolvedVp.printed.percent) < GLIMPSE_LANDFORM_PERCENT
-                        ? `the proposed blocks may be seen only in glimpses (${landformShare(resolvedVp?.printed?.percent ?? null, 'the')})`
-                        : `part of the proposed blocks is in view (${landformShare(resolvedVp?.printed?.percent ?? null, 'the')})`
-                      : `no proposed block is expected to be visible${hiddenCause(vp.blocks) ? `, ${hiddenCause(vp.blocks)}` : ''}`,
-            },
-            'run',
-          ),
-        ]),
-        ...insetMap(ctx, vp.name),
-      )
-      if (!vp.review?.duration) toComplete.push(`${vp.name}: view duration and use`)
+    for (const [i, vp] of ctx.facts.viewpoints.entries()) {
+      if (i > 0) blocks.push({ kind: 'pageBreak' })
+      const page = viewpointPage(ctx, vp)
+      blocks.push(...page.blocks)
+      toComplete.push(...(page.toComplete ?? []))
     }
     return { blocks, toComplete }
   },
-}
-
-/** A viewpoint's location map as a half-width inset (06's and 21's per-viewpoint maps); nothing when none was captured. */
-export function insetMap(ctx: ReportContext, viewpoint: string): ReportBlock[] {
-  const figure = ctx.images?.locationMaps?.[viewpoint]
-  if (!figure) return []
-  return [
-    {
-      kind: 'figureGrid',
-      columns: 2,
-      slots: [{ label: `${viewpoint}: location`, figure, placeholder: 'Location map' }],
-      caption: figure.caption,
-    },
-  ]
 }
 
 /** 05's distance zones, printed as the report states them. */

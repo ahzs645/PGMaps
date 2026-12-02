@@ -7,6 +7,7 @@ import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 
 import { SearchResultList, useSearchCombobox } from '@/components/ui/search-combobox'
 import { cn } from '@/lib/utils'
+import { usePanelPortalContainer } from '@pgmaps/geo-toolkit/ui/panel-portal'
 
 const Select = SelectPrimitive.Root
 
@@ -66,7 +67,8 @@ const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
 >(({ className, children, position = 'popper', ...props }, ref) => (
-  <SelectPrimitive.Portal>
+  // A panel open in its own window keeps its list in that window (`PanelPortalProvider`).
+  <SelectPrimitive.Portal container={usePanelPortalContainer() ?? undefined}>
     <SelectPrimitive.Content
       ref={ref}
       data-floating-layer=""
@@ -508,6 +510,7 @@ function SearchableSelect({
   const needle = query.trim().toLowerCase()
   const shown = needle ? options.filter((option) => optionText(option).toLowerCase().includes(needle)) : options
   // Only keyboard moves scroll the list; scrolling under a moving pointer would chase it.
+  const portalContainer = usePanelPortalContainer()
   const combobox = useSearchCombobox({
     items: shown,
     isDisabled: (option) => Boolean(option.disabled),
@@ -579,7 +582,7 @@ function SearchableSelect({
           <ChevronDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
         </button>
       </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal>
+      <PopoverPrimitive.Portal container={portalContainer ?? undefined}>
         <PopoverPrimitive.Content
           data-floating-layer=""
           align="start"

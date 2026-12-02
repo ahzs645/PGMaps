@@ -151,6 +151,7 @@ describe('what the control says about a reading', () => {
   it('never calls the land in front of a hidden block a face round it', () => {
     const hidden = viewLandformVerdict({ ...reading, seededBy: 'in-front' }, 29)
     expect(hidden.adoptable).toBe(false)
+    expect(hidden.overridable).toBe(false)
     expect(hidden.title).toBe('The land in front of Test Block C, 44 ha')
     expect(hidden.note).toMatch(/^Test Block C is hidden from here/)
     expect(hidden.note).not.toMatch(/beyond the block/)
@@ -158,13 +159,16 @@ describe('what the control says about a reading', () => {
     const wide = viewLandformVerdict({ ...reading, areaHectares: 598, blockOnly: false, seededBy: 'in-front' }, 131)
     expect(wide).toMatchObject({ adoptable: true, title: 'Face in front of Test Block C, 598 ha', tone: 'info' })
   })
-  it('says why a block seen with little hillside round it gives nothing to adopt', () => {
+  it('says why a block seen with little hillside round it is not adopted outright, and leaves it to the reviewer', () => {
     const seen = viewLandformVerdict({ ...reading, areaHectares: 77, seededBy: 'block' }, 59)
     expect(seen.adoptable).toBe(false)
+    expect(seen.overridable).toBe(true)
+    expect(seen.note).toMatch(/adopt it anyway\.$/)
     expect(seen.note).toMatch(/little hillside round Test Block C beyond the block itself \(77 ha against its 59 ha\)/)
     expect(viewLandformVerdict({ ...reading, areaHectares: 460, blockOnly: false, seededBy: 'block' }, 59)).toEqual({
       title: 'Visible face round Test Block C, 460 ha',
       adoptable: true,
+      overridable: false,
       tone: null,
       note: null,
     })

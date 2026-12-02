@@ -256,7 +256,9 @@ export function TilePaneClose({
 
 /**
  * A pane's frame: the shared `FullscreenPanel` title bar with its actions and full-screen toggle, and
- * the dotted corner grip when `cornerKey` is set. `children` gets whether the pane is full screen.
+ * the dotted corner grip when `cornerKey` is set. `children` gets whether the pane is full screen (or
+ * open in its own window). `window` opts into the shared *Open panel in a separate window or tab*
+ * chooser, with what moving costs (`note`) or why it cannot move now (`unavailable`).
  */
 export function TilePane({
   title,
@@ -264,6 +266,7 @@ export function TilePane({
   cornerKey,
   cornerLabel,
   className,
+  window: separate,
   children,
 }: {
   title: string
@@ -271,12 +274,16 @@ export function TilePane({
   cornerKey?: string
   cornerLabel?: string
   className?: string
+  window?: { note?: string; unavailable?: string } | null
   children: (fullscreen: boolean) => ReactNode
 }) {
   return (
     <FullscreenPanel
       resizeHandle={cornerKey ? <PanelCorner storageKey={cornerKey} label={cornerLabel ?? title} /> : undefined}
       title={title}
+      detachable={!!separate}
+      detachNote={separate?.note}
+      detachUnavailable={separate?.unavailable}
       compact
       className={cn('flex min-h-0 flex-1 flex-col', className)}
       actions={actions}

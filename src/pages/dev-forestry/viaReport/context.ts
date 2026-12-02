@@ -173,6 +173,7 @@ export function inventoryUnitRows(
     .sort((a, b) => total(b[1]) - total(a[1]))
     .map(([unit, ha]) => ({
       ...unitValues(unit),
+      ...(unit.polygonNumber ? { polygon: unit.polygonNumber } : {}),
       blocks: rounded(ha),
       ...(heldNet.has(unit) ? { netBlocks: rounded(heldNet.get(unit)!) } : {}),
       ...(landforms
@@ -182,7 +183,7 @@ export function inventoryUnitRows(
   for (const vsu of chosen) {
     if (!vsu || rows.some((row) => row.vsu === vsu)) continue
     const unit = units.find((entry) => unitValues(entry).vsu === vsu)
-    if (unit) rows.push(unitValues(unit))
+    if (unit) rows.push({ ...unitValues(unit), ...(unit.polygonNumber ? { polygon: unit.polygonNumber } : {}) })
   }
   return rows
 }
@@ -278,12 +279,14 @@ export function buildReportContext(input: {
   const landform = findSceneLandform(scene)
   const objective: ClassCode | null = landform ? EVQO_CODE_FOR_CLASS[landform.objectiveId] : null
   const blocks = scene.targets.filter((target) => target.role === 'block')
+  const plannedNames = new Set((scene.viewsOfInterest ?? []).map((view) => view.name))
   const facts = documentFacts({
     project: blocks.length ? blocks.map((entry) => entry.name).join(', ') : 'the proposed blocks',
     objective,
     views: input.views.map((view) => ({
       name: view.name,
       figure: view.figure,
+      ...(plannedNames.has(view.name) ? { planned: true } : {}),
       ...(view.timber ? { timber: view.timber } : {}),
     })),
     assessmentStation: input.assessmentStation,

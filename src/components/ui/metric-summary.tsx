@@ -208,6 +208,7 @@ export function MetricSummary({
   empty,
   id = 'metric-summary-measurements',
   toolbar,
+  headingActions,
   compactToggle = false,
 }: {
   /** "Road summary": names the region, its heading and its buttons. */
@@ -232,6 +233,8 @@ export function MetricSummary({
    * narrow panel; opt in, nothing shows without them.
    */
   toolbar?: ReactNode
+  /** Controls beside the heading's settings button, such as the pane's separate-window chooser; opt in. */
+  headingActions?: ReactNode
   /**
    * On a small screen the collapsed heading is its icon alone and the settings move to the foot of the
    * open rows, so the toggle fits beside other controls (`MetricSummaryLayout`'s `bar`).
@@ -293,16 +296,29 @@ export function MetricSummary({
           ) : (
             <h2>{title}</h2>
           )}
-          {!iconToggle && (
-            <button
-              type="button"
-              title={`${title} settings`}
-              aria-label={`Configure ${lower}`}
-              onClick={() => onSettings()}
-            >
-              <Settings2 size={15} />
-            </button>
-          )}
+          {!iconToggle &&
+            (headingActions ? (
+              <div className="metric-summary-heading-tools">
+                <button
+                  type="button"
+                  title={`${title} settings`}
+                  aria-label={`Configure ${lower}`}
+                  onClick={() => onSettings()}
+                >
+                  <Settings2 size={15} />
+                </button>
+                {headingActions}
+              </div>
+            ) : (
+              <button
+                type="button"
+                title={`${title} settings`}
+                aria-label={`Configure ${lower}`}
+                onClick={() => onSettings()}
+              >
+                <Settings2 size={15} />
+              </button>
+            ))}
         </div>
       )}
       {toolbar && <div className="metric-summary-toolbar">{toolbar}</div>}

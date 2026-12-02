@@ -2374,9 +2374,12 @@ export function translateOps(ops: readonly DrawOp[], dx: number, dy: number): Dr
 }
 
 /**
- * A view's figure on an 11 × 17 landscape page, for a report's calculation pages: an analysis sheet (family A) as
- * composed, any other style's analysed figure composed as wide as the page holds it (the picture scales with the
- * width, the calculation lines do not) and centred on the page. Never stretched: the picture keeps its aspect.
+ * A view's figure for an 11 × 17 landscape page, for a report's calculation pages: an analysis sheet (family A) as
+ * composed, the page's own size; any other style's analysed figure composed as wide as the page holds it (the picture
+ * scales with the width, the calculation lines do not), at its own size, never padded to the page's shape. Padded, a
+ * panorama floated in a band of white that the calculation page then shrank again under its heading and table (the
+ * CHU_26_1 trial, 2 December 2026); the report marks it a sheet (`ReportFigure.sheet`) and fits it to the page.
+ * Never stretched: the picture keeps its aspect.
  */
 export function tabloidFigure(input: FigureInput): ComposedFigure {
   const { width: W, height: H } = TABLOID_PAGE
@@ -2397,15 +2400,7 @@ export function tabloidFigure(input: FigureInput): ComposedFigure {
   }
   const top = analysedFigure(input, hi)
   if (top.height <= H - margin * 2) best = top
-  const dx = (W - best.width) / 2,
-    dy = (H - best.height) / 2
-  return {
-    ...best,
-    width: W,
-    height: H,
-    ops: translateOps(best.ops, dx, dy),
-    frame: { ...best.frame, x: best.frame.x + dx, y: best.frame.y + dy },
-  }
+  return best
 }
 
 export const composeFigure = (input: FigureInput): ComposedFigure =>

@@ -16,7 +16,7 @@ import difference from '@turf/difference'
 import intersect from '@turf/intersect'
 
 import { MASK_LABELS, masksForLandform } from './assessmentMasks'
-import { unitValues, type BadgeUnit } from './inventoryBadge'
+import type { BadgeUnit } from './inventoryBadge'
 import type { AnalysisResult, AnalysisSettings, AssessmentMask, AssessmentMaskKind, TargetPolygon } from './types'
 import { REVIEWED_EXTENTS, type ReviewedExtent, type ViaReview } from './via'
 import { polygonAreaMeters, polygonBounds, preparePolygons, type PolygonGeometry } from './visibility'
@@ -217,7 +217,9 @@ function unitsUnder(landform: TargetPolygon, units: readonly BadgeUnit[]): Scope
   return [...counts]
     .map(([index, count]) => ({
       id: units[index].id,
-      label: unitValues(units[index]).vsu,
+      // The VLI polygon number, as the units line prints it after "VLI" and as the landform finder names the unit.
+      // The VSU number (the circle's label) once printed here behind "VLI": VLI 1305 read as "VLI 17".
+      label: units[index].polygonNumber,
       sharePercent: (100 * count) / points.length,
       adopted: units[index].id === landform.inventoryUnitId,
     }))

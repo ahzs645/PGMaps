@@ -49,6 +49,11 @@ export interface MapContextMenuAction {
   description?: string
   icon?: ComponentType<{ className?: string }>
   disabled?: boolean
+  /**
+   * What the entry says at the point the menu opened on, read when the menu opens: e.g. "Focus on CHU_26_1" for
+   * the block under the pointer. Returns the fields that change, or `null` to leave the entry out at this point.
+   */
+  at?: (point: MapMenuPoint) => Partial<Pick<MapContextMenuAction, 'label' | 'description' | 'disabled'>> | null
   onSelect: (point: MapMenuPoint) => void
 }
 
@@ -217,7 +222,11 @@ export function MapContextMenu({
 
   const utm = formatUtm(menu.lng, menu.lat)
   const point: MapMenuPoint = { lng: menu.lng, lat: menu.lat, x: menu.x, y: menu.y }
-  const extra = [...(pageActions.get(map)?.values() ?? [])]
+  const extra = [...(pageActions.get(map)?.values() ?? [])].flatMap((action) => {
+    if (!action.at) return [action]
+    const here = action.at(point)
+    return here ? [{ ...action, ...here }] : []
+  })
 
   return createPortal(
     <div

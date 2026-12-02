@@ -1292,6 +1292,86 @@ const starOps = (
   },
 ]
 
+/** A view's direction arrow on a report map, screen units at k = 1: its length from the star's centre and its head. */
+export const VIEW_ARROW = { length: 38, head: 10, headWidth: 8, shaft: 1.8 } as const
+
+/**
+ * A viewing direction drawn as the visual landscape inventory draws its arrows: a shaft from the viewpoint's star
+ * along the bearing and a filled head, black edged on a white halo so it reads on imagery. The map is north-up Web
+ * Mercator, so a bearing is a screen direction. Returns the ops and the tip, where the arrow's label goes.
+ */
+export function viewArrowOps(
+  x: number,
+  y: number,
+  bearingDeg: number,
+  from: number,
+  k: number,
+  length = VIEW_ARROW.length * k,
+): { ops: DrawOp[]; tip: Point } {
+  const a = (bearingDeg * Math.PI) / 180
+  const dx = Math.sin(a),
+    dy = -Math.cos(a)
+  const at = (r: number, side = 0): Point => [x + dx * r - dy * side, y + dy * r + dx * side]
+  const head = VIEW_ARROW.head * k,
+    half = (VIEW_ARROW.headWidth * k) / 2
+  const shaft = [at(from), at(length - head * 0.8)]
+  const tipRing = [at(length), at(length - head, half), at(length - head, -half)]
+  return {
+    tip: at(length),
+    ops: [
+      {
+        op: 'path',
+        parts: [shaft],
+        closed: false,
+        stroke: { color: '#ffffff', width: (VIEW_ARROW.shaft + 2.4) * k, cap: 'round' },
+      },
+      { op: 'path', parts: [tipRing], closed: true, stroke: { color: '#ffffff', width: 2.4 * k, join: 'round' } },
+      {
+        op: 'path',
+        parts: [shaft],
+        closed: false,
+        stroke: { color: '#000000', width: VIEW_ARROW.shaft * k, cap: 'round' },
+      },
+      {
+        op: 'path',
+        parts: [tipRing],
+        closed: true,
+        fill: ASSESSMENT_VIEWPOINT_COLOR,
+        stroke: { color: '#000000', width: 1 * k, join: 'round' },
+      },
+    ],
+  }
+}
+
+/**
+ * Viewpoints that stand at one place (an inventory viewpoint's arrows): one name for the place, and each arrow's own
+ * name ("arrow 1") when their names share a prefix up to a comma. One viewpoint keeps its whole name and no arrow name.
+ */
+export function viewpointPlaces<T extends { vp: ReportViewpoint; x: number; y: number }>(
+  placed: readonly T[],
+  tolerance = 2,
+): Array<{ name: string; x: number; y: number; members: Array<T & { arrowName: string | null }> }> {
+  const places: Array<{ x: number; y: number; members: T[] }> = []
+  for (const p of placed) {
+    const place = places.find((other) => Math.hypot(other.x - p.x, other.y - p.y) <= tolerance)
+    if (place) place.members.push(p)
+    else places.push({ x: p.x, y: p.y, members: [p] })
+  }
+  return places.map((place) => {
+    if (place.members.length === 1)
+      return { ...place, name: place.members[0].vp.name, members: [{ ...place.members[0], arrowName: null }] }
+    const names = place.members.map((m) => m.vp.name)
+    const cut = names[0].lastIndexOf(', ')
+    const prefix = cut > 0 ? names[0].slice(0, cut) : ''
+    const shared = !!prefix && names.every((name) => name.startsWith(`${prefix}, `))
+    return {
+      ...place,
+      name: shared ? prefix : names.join('; '),
+      members: place.members.map((m) => ({ ...m, arrowName: shared ? m.vp.name.slice(prefix.length + 2) : m.vp.name })),
+    }
+  })
+}
+
 const HALO = { color: '#ffffff', width: 3 }
 
 /**
@@ -1582,7 +1662,35 @@ export function composeReportMap(
     const [x, y] = project([vp.lng, vp.lat])
     return x >= 0 && x <= frame.width && y >= 0 && y <= frame.height ? [{ vp, x, y }] : []
   })
+  // Each view's direction as the inventory draws its arrows, under the star it leaves from.
+  const places = viewpointPlaces(placedViewpoints)
+  const arrowTips: Array<{ text: string; x: number; y: number; bearingDeg: number; from: Point }> = []
+  const arrowBoxes: Box[] = []
+  for (const place of places)
+    for (const { vp, x, y, arrowName } of place.members) {
+      // The regional map places the project in its region; an arrow there would point at nothing.
+      if (plan.projectArea || vp.bearingDeg === null || !Number.isFinite(vp.bearingDeg)) continue
+      const arrow = viewArrowOps(x, y, vp.bearingDeg, starSize * 0.45, k)
+      ops.push(...arrow.ops)
+      const [tx, ty] = arrow.tip
+      arrowBoxes.push({
+        x: Math.min(x, tx) - 3 * k,
+        y: Math.min(y, ty) - 3 * k,
+        w: Math.abs(tx - x) + 6 * k,
+        h: Math.abs(ty - y) + 6 * k,
+      })
+      if (arrowName)
+        arrowTips.push({ text: arrowName, x: arrow.tip[0], y: arrow.tip[1], bearingDeg: vp.bearingDeg, from: [x, y] })
+    }
+  const arrows = !plan.projectArea && viewpoints.some((vp) => vp.bearingDeg !== null && Number.isFinite(vp.bearingDeg))
   for (const { x, y } of placedViewpoints) ops.push(...starOps(x, y, starSize, k))
+  if (placedViewpoints.length && arrows)
+    legend.push({
+      label: 'Viewing direction',
+      color: '#000000',
+      kind: 'line',
+      draw: (at) => viewArrowOps(at.x, at.y + at.h / 2, 90, 0, k, Math.min(at.w, VIEW_ARROW.length * k)).ops,
+    })
   if (placedViewpoints.length)
     legend.push({
       label: viewpoints.length === 1 && plan.viewpoint ? 'Viewpoint' : 'Viewpoint (saved view)',
@@ -1634,17 +1742,46 @@ export function composeReportMap(
   }
   for (const { x, y } of placedViewpoints)
     taken.push({ x: x - starSize / 2, y: y - starSize / 2, w: starSize, h: starSize })
+  // Each arrow's name just past its tip, before the place names so the arrows keep theirs.
+  for (const tip of arrowTips) {
+    const size = 9 * k
+    const a = (tip.bearingDeg * Math.PI) / 180
+    const gap = 5 * k
+    const tx = tip.x + Math.sin(a) * gap,
+      ty = tip.y - Math.cos(a) * gap
+    const width = textWidth(tip.text, size, 'bold')
+    // Past the tip along the arrow: right of it when the arrow points right, left when left, centred otherwise.
+    const sin = Math.sin(a)
+    const left = sin > 0.35 ? tx : sin < -0.35 ? tx - width : tx - width / 2
+    const baseline = Math.cos(a) > 0.35 ? ty - 1 * k : Math.cos(a) < -0.35 ? ty + size * 0.9 : ty + size * 0.35
+    // Else beside the shaft's middle, on either side: past the tip runs off a map whose viewpoint is at its edge.
+    const mx = (tip.x + tip.from[0]) / 2,
+      my = (tip.y + tip.from[1]) / 2
+    const side = 6 * k
+    const beside = [1, -1].map((dir) => {
+      const nx = Math.cos(a) * dir,
+        ny = Math.sin(a) * dir
+      const cx = mx + nx * side,
+        cy = my + ny * side
+      return [nx >= 0 ? cx : cx - width, cy + (ny >= 0 ? size * 0.9 : 0)] as const
+    })
+    for (const [at, y] of [[left, baseline] as const, ...beside])
+      if (label(tip.text, at, y, { size, color: '#000000', align: 'left' })) break
+  }
+  // The place names and everything after keep off the arrows (a diagonal one keeps them off its whole box, which is
+  // cautious); an arrow's own name, placed before, sits at its tip or beside its shaft.
+  taken.push(...arrowBoxes)
   // A viewpoint's name goes right of its star, else left, above or below it.
-  for (const { vp, x, y } of placedViewpoints) {
+  for (const { name, x, y } of places) {
     const size = 10.5 * k
-    const width = textWidth(vp.name, size, 'bold')
+    const width = textWidth(name, size, 'bold')
     for (const [at, dy] of [
       [x + starSize * 0.7, 4 * k],
       [x - starSize * 0.7 - width, 4 * k],
       [x - width / 2, -starSize * 0.75],
       [x - width / 2, starSize * 0.75 + size * 0.8],
     ] as const)
-      if (label(vp.name, at, y + dy, { size, color: '#000000', align: 'left' })) break
+      if (label(name, at, y + dy, { size, color: '#000000', align: 'left' })) break
   }
   const inFrame = (geometry: PolygonGeometry): Point | null => {
     const centre = polygonInteriorPoint(geometry)

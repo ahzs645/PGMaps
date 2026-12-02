@@ -380,7 +380,7 @@ describe('visual-quality exports', () => {
     // What each printing part gave, by its place among the printing parts.
     const facts = leftOut.parts.map((id) => ({
       printed: id !== 'extent-scale',
-      toComplete: id === 'appendix-1' ? 4 : 0,
+      toComplete: id === 'viewpoint-sections' ? 4 : 0,
     }))
     const ctx = buildExportContext(
       input(createEmptyScene(), {
@@ -402,7 +402,7 @@ describe('visual-quality exports', () => {
     expect(contents.places?.['methodology#1']).toBe(3)
     expect(contents.parts[1].detail).toBe('p. 2')
     // What is known once the report has been assembled, and nothing before.
-    expect(contents.parts.find((part) => part.key === 'appendix-1#1')?.detail).toBe('4 to complete')
+    expect(contents.parts.find((part) => part.key === 'viewpoint-sections#1')?.detail).toBe('4 to complete')
     expect(contents.parts.find((part) => part.key === 'extent-scale#1')?.detail).toBe(
       'prints nothing for this assessment',
     )
@@ -737,6 +737,11 @@ describe('visual-quality exports', () => {
     expect(exportContents('scene-package', ctx).find((entry) => entry.title === 'As a 3D model')?.note).toMatch(
       /notes shown with the file/,
     )
+  })
+
+  it('runs the assessment before a VIA report or document when the run is missing, as for the other outputs that read it', () => {
+    expect(RUNS_ON_EXPORT.has('via-report')).toBe(true)
+    expect(RUNS_ON_EXPORT.has('via-document')).toBe(true)
   })
 
   it('writes the scene for GIS from the scene alone: its layers counted, no run, nothing staled', () => {

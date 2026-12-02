@@ -9,15 +9,18 @@
  * parts, counting only the figures the report prints. Registered in `registry.ts`. No DOM or network access.
  */
 import { UNSEEN_STATUS } from './blockMarks'
-import { field, text, type FieldRow, type FigureSlot, type ReportBlock, type ReportFigure } from './model'
+import { field, heading, text, type FieldRow, type FigureSlot, type ReportBlock, type ReportFigure } from './model'
 import {
+  appendixForms,
   blank,
+  calculationFor,
   figureFor,
   printedSlots,
   showsMissing,
   type PartOutput,
   type ReportContext,
   type ReportPart,
+  viewpointPage,
 } from './parts'
 
 // ------------------------------------------------------------------ wording
@@ -330,6 +333,9 @@ const LONE_PICTURE = {
   after: 'The simulated view from {viewpoint} after harvest.',
 }
 
+/** Width over height from which a before/after pair is a pair of panoramas, printed on a landscape page. */
+export const PANORAMA_PAIR_ASPECT = 2.5
+
 /**
  * Per viewpoint, the picture before the proposal over the simulation (01 pp. 8–11, 05 pp. 9–12, 06's panels): the
  * before label says whether it is a field photograph or a render. With several viewpoints the captions are numbered.
@@ -342,57 +348,120 @@ export function photoSimulationPairsPart(id = 'photo-simulation-pairs', wording?
     title: 'Photographs and simulations',
     sources: ['01', '02', '05', '06'],
     build: (ctx): PartOutput => {
-      const w = wording ?? figureWording(ctx.document.format.id)
-      const names = viewpointNames(ctx)
-      if (!names.length)
-        return { blocks: noViewpoint(ctx), toComplete: ['Photographs and simulations: save a viewpoint'] }
-      const toComplete: string[] = []
-      // Numbered over the pairs the report prints: in a file, a view with neither picture has none.
-      const paired = figurePageViewpoints(ctx)
-      const many = paired.length > 1
-      const first = firstFigureNumber(ctx, id)
-      const numbered = !!ctx.recipeOptions?.numberedPairs
-      const blocks = names.flatMap((name): ReportBlock[] => {
-        const i = paired.indexOf(name)
-        const caption = (label: string, date: string | null = null) =>
-          w.pair.placement === 'caption'
-            ? `${label}${many ? ` ${i + 1}` : ''}: ${name}${date ? ` (${date})` : ''}`
-            : label
-        const before = beforeSlot(ctx, name, w.pair.before)
-        const after = afterSlot(ctx, name, w.pair.after, 'all')
-        // A field photograph is dated as the references date theirs (01: "Photograph 1: … (May 27, 2020)"), from the
-        // date it carried; one without a date has it to complete, never a date assumed.
-        const photo = ctx.images?.before?.[name]
-        const takenOn = photo?.source === 'photo' ? photoDate(photo.takenOn) : null
-        if (photo?.source === 'photo' && !takenOn) toComplete.push(`${name}: the date the photograph was taken`)
-        if (!before.figure) toComplete.push(`${name}: field photograph or render before harvest`)
-        if (!after.figure) toComplete.push(`${name}: simulation (save the viewpoint)`)
-        if (i < 0) return []
-        const slots = printedSlots(ctx, [
-          { ...before, label: caption(before.label, takenOn) },
-          { ...after, label: caption(after.label) },
-        ])
-        // The numbered caption says what the pair shows: both pictures, or (in a file) the one it has.
-        const source = ctx.images?.before?.[name]?.source ?? 'photo'
-        const sentence =
-          slots.length === 2
-            ? (w.pair.figure ?? DEFAULT_FIGURE_WORDING.pair.figure!)[source]
-            : slots[0].figure === after.figure
-              ? LONE_PICTURE.after
-              : LONE_PICTURE.before[source]
-        return [
-          {
-            kind: 'figurePair',
-            ...(w.pair.placement === 'inset' ? { title: name } : {}),
-            ...(numbered
-              ? { caption: `${fill(w.number, { n: first + i })}. ${fill(sentence, { viewpoint: name })}` }
-              : {}),
-            placement: w.pair.placement,
-            slots,
-          },
-        ]
-      })
-      return { blocks, toComplete }
+      const pairs = simulationPairs(ctx, id, wording)
+      if (!pairs) return { blocks: noViewpoint(ctx), toComplete: ['Photographs and simulations: save a viewpoint'] }
+      return { blocks: [...pairs.byName.values()].flat(), toComplete: pairs.toComplete }
+    },
+  }
+}
+
+/**
+ * Each viewpoint's pair (`photoSimulationPairsPart`), by its name in the report's order, numbered as part `id`'s
+ * figures; null with no viewpoint to pair. A view with neither picture in a file has no entry.
+ */
+export function simulationPairs(
+  ctx: ReportContext,
+  id: string,
+  wording?: FigureWording,
+): { byName: Map<string, ReportBlock[]>; toComplete: string[] } | null {
+  const w = wording ?? figureWording(ctx.document.format.id)
+  const names = viewpointNames(ctx)
+  if (!names.length) return null
+  const toComplete: string[] = []
+  // Numbered over the pairs the report prints: in a file, a view with neither picture has none.
+  const paired = figurePageViewpoints(ctx)
+  const many = paired.length > 1
+  const first = firstFigureNumber(ctx, id)
+  const numbered = !!ctx.recipeOptions?.numberedPairs
+  const byName = new Map<string, ReportBlock[]>()
+  for (const name of names) byName.set(name, pairOf(name))
+  return { byName, toComplete }
+  function pairOf(name: string): ReportBlock[] {
+    const i = paired.indexOf(name)
+    const caption = (label: string, date: string | null = null) =>
+      w.pair.placement === 'caption' ? `${label}${many ? ` ${i + 1}` : ''}: ${name}${date ? ` (${date})` : ''}` : label
+    const before = beforeSlot(ctx, name, w.pair.before)
+    const after = afterSlot(ctx, name, w.pair.after, 'all')
+    // A field photograph is dated as the references date theirs (01: "Photograph 1: … (May 27, 2020)"), from the
+    // date it carried; one without a date has it to complete, never a date assumed.
+    const photo = ctx.images?.before?.[name]
+    const takenOn = photo?.source === 'photo' ? photoDate(photo.takenOn) : null
+    if (photo?.source === 'photo' && !takenOn) toComplete.push(`${name}: the date the photograph was taken`)
+    if (!before.figure) toComplete.push(`${name}: field photograph or render before harvest`)
+    if (!after.figure) toComplete.push(`${name}: simulation (save the viewpoint)`)
+    if (i < 0) return []
+    const slots = printedSlots(ctx, [
+      { ...before, label: caption(before.label, takenOn) },
+      { ...after, label: caption(after.label) },
+    ])
+    // The numbered caption says what the pair shows: both pictures, or (in a file) the one it has.
+    const source = ctx.images?.before?.[name]?.source ?? 'photo'
+    const sentence =
+      slots.length === 2
+        ? (w.pair.figure ?? DEFAULT_FIGURE_WORDING.pair.figure!)[source]
+        : slots[0].figure === after.figure
+          ? LONE_PICTURE.after
+          : LONE_PICTURE.before[source]
+    // A pair of panoramas reads across a landscape page; down a portrait one it fills a third of it (02, 05).
+    const panoramas = slots.every(
+      (slot) => !!slot.figure && slot.figure.width / slot.figure.height >= PANORAMA_PAIR_ASPECT,
+    )
+    return [
+      {
+        kind: 'figurePair',
+        ...(panoramas ? { landscape: true } : {}),
+        ...(w.pair.placement === 'inset' ? { title: name } : {}),
+        ...(numbered ? { caption: `${fill(w.number, { n: first + i })}. ${fill(sentence, { viewpoint: name })}` } : {}),
+        placement: w.pair.placement,
+        slots,
+      },
+    ]
+  }
+}
+
+/**
+ * Each viewpoint's pages together, as 06 and 07 print them: its page (its attributes beside its location map, and
+ * what it sees), its pictures before and after, its calculation, and its Appendix 1 form. The parts that print these
+ * one kind at a time (`viewpoint-pages`, `photo-simulation-pairs`, `calculations`, `appendix-1`) build each piece;
+ * this part only puts each viewpoint's together. Its analysed figure prints its own calculation box, so only the
+ * lines the box does not carry follow it (`calculationFor`).
+ */
+export function viewpointSectionsPart(id = 'viewpoint-sections', wording?: FigureWording): ReportPart {
+  FIGURE_COUNTS.set(id, (ctx) => (ctx.recipeOptions?.numberedPairs ? figurePageViewpoints(ctx).length : 0))
+  return {
+    id,
+    title: 'Viewpoints, with their pictures, calculations and Appendix 1 forms',
+    sources: ['06', '07'],
+    build: (ctx): PartOutput => {
+      const pairs = simulationPairs(ctx, id, wording)
+      const forms = appendixForms(ctx)
+      // The forms' note (whose judgements they carry) opens the viewpoints; the forms follow their own viewpoints.
+      const blocks: ReportBlock[] = [
+        { kind: 'pageBreak' },
+        heading('Simulations and photography'),
+        ...forms.intro.filter((block) => block.kind !== 'heading'),
+      ]
+      const toComplete: string[] = [...forms.toComplete]
+      if (!pairs) toComplete.push('Photographs and simulations: save a viewpoint')
+      for (const [i, vp] of ctx.facts.viewpoints.entries()) {
+        if (i > 0) blocks.push({ kind: 'pageBreak' })
+        const page = viewpointPage(ctx, vp)
+        const form = forms.forms.get(vp.name)
+        blocks.push(
+          ...page.blocks,
+          ...(pairs?.byName.get(vp.name) ?? []),
+          heading(`Calculation, ${vp.name}`, 3),
+          ...calculationFor(ctx, vp, { beside: true }),
+          ...(form?.blocks ?? []),
+        )
+        toComplete.push(...(page.toComplete ?? []), ...(form?.toComplete ?? []))
+      }
+      if (pairs) toComplete.push(...pairs.toComplete)
+      if (forms.blank) {
+        blocks.push({ kind: 'pageBreak' }, ...forms.blank.blocks)
+        toComplete.push(...(forms.blank.toComplete ?? []))
+      }
+      return { blocks, toComplete: [...new Set(toComplete)] }
     },
   }
 }
@@ -587,4 +656,5 @@ export const FIGURE_PARTS: readonly ReportPart[] = [
   overheadRendersPart(),
   figurePagesPart(),
   photoSimulationPairsPart(),
+  viewpointSectionsPart(),
 ]

@@ -91,7 +91,7 @@ const report = (blocks: ReportBlock[]): AssembledReport => ({
 })
 
 describe('figure parts', () => {
-  it('register six parts with their own ids', () => {
+  it('register seven parts with their own ids', () => {
     expect(FIGURE_PARTS.map((p) => p.id)).toEqual([
       'simulation-pages',
       'overview-map',
@@ -99,6 +99,7 @@ describe('figure parts', () => {
       'overhead-renders',
       'ea-figure-pages',
       'photo-simulation-pairs',
+      'viewpoint-sections',
     ])
   })
 

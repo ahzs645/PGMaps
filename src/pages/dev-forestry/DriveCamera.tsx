@@ -193,6 +193,9 @@ export function DriveCamera(props: Props) {
     let frame = 0,
       disposed = false
     const budget = new PreviewFrameBudget()
+    // The road view may be in another window (*Open panel in a separate window or tab*): its frames and whether it is
+    // hidden are that window's, never the page's, or a road view in a tab stopped with the page behind it.
+    const view = map.getContainer().ownerDocument.defaultView ?? window
     const started = performance.now()
     let previousFrame = 0,
       downgraded = false
@@ -205,7 +208,7 @@ export function DriveCamera(props: Props) {
       if (frame || disposed) return
       // A sleep is not a slow frame, and a walker does not leap the time it slept.
       previousFrame = 0
-      frame = requestAnimationFrame(render)
+      frame = view.requestAnimationFrame(render)
     }
     wakeRef.current = wake
     const render = (time: number) => {
@@ -217,7 +220,7 @@ export function DriveCamera(props: Props) {
         current.onSlowFrames &&
         current.playing &&
         current.forestReady &&
-        !document.hidden &&
+        !view.document.hidden &&
         time - started > 5000 &&
         previousFrame &&
         budget.push(time - previousFrame)
@@ -252,7 +255,7 @@ export function DriveCamera(props: Props) {
       const options: DriveOptions = { ...current, ...viewRef.current, walk, onStatus: setStatus }
       controller.tick(time, options)
       if (current.playing || held.size > 0 || controller.currentStatus !== 'ready' || time < awakeUntil)
-        frame = requestAnimationFrame(render)
+        frame = view.requestAnimationFrame(render)
     }
     const canvas = map.getCanvas()
     const oldTouchAction = canvas.style.touchAction
@@ -318,7 +321,7 @@ export function DriveCamera(props: Props) {
       }
     }
     const hidden = () => {
-      if (document.hidden) propsRef.current.onPause?.()
+      if (view.document.hidden) propsRef.current.onPause?.()
     }
     map.on('data', wake)
     map.on('resize', wake)
@@ -329,11 +332,11 @@ export function DriveCamera(props: Props) {
     canvas.addEventListener('keydown', key)
     canvas.addEventListener('keyup', release)
     canvas.addEventListener('blur', clearHeld)
-    document.addEventListener('visibilitychange', hidden)
-    frame = requestAnimationFrame(render)
+    view.document.addEventListener('visibilitychange', hidden)
+    frame = view.requestAnimationFrame(render)
     return () => {
       disposed = true
-      cancelAnimationFrame(frame)
+      view.cancelAnimationFrame(frame)
       wakeRef.current = () => {}
       map.off('data', wake)
       map.off('resize', wake)
@@ -345,7 +348,7 @@ export function DriveCamera(props: Props) {
       canvas.removeEventListener('keyup', release)
       canvas.removeEventListener('blur', clearHeld)
       clearHeld()
-      document.removeEventListener('visibilitychange', hidden)
+      view.document.removeEventListener('visibilitychange', hidden)
       canvas.style.touchAction = oldTouchAction
       controller.stop()
       controllerRef.current = null

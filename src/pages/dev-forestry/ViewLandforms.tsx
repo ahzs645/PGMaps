@@ -293,6 +293,18 @@ export function ViewLandforms({
                     >
                       Adopt for this view
                     </Button>
+                    {verdict.overridable && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        className="text-2xs"
+                        title="The terrain read little hillside beyond the block. Adopt it where the view shows this face as one hillside."
+                        onClick={() => adopt([{ entry, candidate: reading.candidate! }])}
+                      >
+                        Adopt anyway
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="ghost"

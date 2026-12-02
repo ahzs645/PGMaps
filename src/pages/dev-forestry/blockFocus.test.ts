@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { BLOCK_LIST_FOLD_ABOVE, blocksOutsideAssessment, reviewerBlockId, splitBlockList } from './blockFocus'
+import {
+  BLOCK_LIST_FOLD_ABOVE,
+  blockAtPoint,
+  blocksOutsideAssessment,
+  reviewerBlockId,
+  splitBlockList,
+} from './blockFocus'
 import { metersPerDegree } from './visibility'
 
 // Made-up geometry near 54° N: squares placed by their distance east of the origin.
@@ -106,5 +112,41 @@ describe('blocksOutsideAssessment', () => {
       blocksOutsideAssessment({ blocks: [blocks[2]], viewpoints: [[at(20_100, 100)]], maxViewDistanceMeters: 10 }),
     ).toEqual([])
     expect(blocksOutsideAssessment({ blocks, viewpoints: [], maxViewDistanceMeters: 12_000 })).toEqual([])
+  })
+})
+
+describe('blockAtPoint', () => {
+  const blocks = [
+    { id: 'west', geometry: square(0) },
+    { id: 'east', geometry: square(1000) },
+    // A small block drawn inside the east one.
+    { id: 'inner', geometry: square(1050, 50, 50) },
+    {
+      id: 'parts',
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [square(3000).coordinates, square(4000).coordinates],
+      } as GeoJSON.MultiPolygon,
+    },
+  ]
+
+  it('names the block whose shape holds the point', () => {
+    expect(blockAtPoint(blocks, at(100, 100))?.id).toBe('west')
+    expect(blockAtPoint(blocks, at(1150, 150))?.id).toBe('east')
+  })
+
+  it('takes the smallest block where blocks overlap', () => {
+    expect(blockAtPoint(blocks, at(1070, 70))?.id).toBe('inner')
+  })
+
+  it('reads every part of a multipolygon', () => {
+    expect(blockAtPoint(blocks, at(4100, 100))?.id).toBe('parts')
+  })
+
+  it('names nothing between blocks or for a point that is not a coordinate', () => {
+    expect(blockAtPoint(blocks, at(500, 100))).toBeNull()
+    expect(blockAtPoint(blocks, at(3500, 100))).toBeNull()
+    expect(blockAtPoint(blocks, [Number.NaN, LAT])).toBeNull()
+    expect(blockAtPoint([], at(100, 100))).toBeNull()
   })
 })

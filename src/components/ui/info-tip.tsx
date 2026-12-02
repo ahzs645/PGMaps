@@ -12,6 +12,7 @@ import {
 import { createPortal } from 'react-dom'
 import { Info, TriangleAlert } from 'lucide-react'
 import { MOTION_DURATION, useMotionPresence } from '@pgmaps/geo-toolkit/ui/motion'
+import { usePanelPortalContainer } from '@pgmaps/geo-toolkit/ui/panel-portal'
 import { cn } from '@/lib/utils'
 
 const GAP = 6,
@@ -26,8 +27,10 @@ const BUBBLE_CLASS =
 function placeBubble(anchor: DOMRect, panel: HTMLElement) {
   // The animated surface's scale must not change its placement calculation.
   const size = { width: panel.offsetWidth, height: panel.offsetHeight }
-  const width = window.innerWidth,
-    height = window.innerHeight
+  // A panel opened in its own window measures that window, not the page's.
+  const view = panel.ownerDocument.defaultView ?? window
+  const width = view.innerWidth,
+    height = view.innerHeight
   const left = Math.min(Math.max(MARGIN, anchor.left + anchor.width / 2 - size.width / 2), width - size.width - MARGIN)
   const below = anchor.bottom + GAP
   const fitsBelow = below + size.height <= height - MARGIN
@@ -41,6 +44,13 @@ function placeBubble(anchor: DOMRect, panel: HTMLElement) {
   })
   panel.dataset.side = fitsBelow ? 'bottom' : 'top'
 }
+
+/**
+ * Where a bubble goes: the panel's own document when it is open in another window, so the bubble
+ * shows there; else a fullscreen workspace's subtree, which is all it shows; else the page. Read only
+ * while the bubble is present: a render without a document (a test's `renderToString`) never gets here.
+ */
+const bubbleHost = (panel: HTMLElement | null) => panel ?? document.fullscreenElement ?? document.body
 
 /**
  * Help text behind an (i) button: hover or focus shows it, a click or tap pins it, Escape or
@@ -76,6 +86,7 @@ export function InfoTip({
   const [open, setOpen] = useState(false)
   const [pinned, setPinned] = useState(false)
   const { present, visible } = useMotionPresence(open, MOTION_DURATION.feedback)
+  const panelHost = usePanelPortalContainer()
   const close = useCallback(() => {
     setOpen(false)
     setPinned(false)
@@ -86,7 +97,7 @@ export function InfoTip({
   }, [])
   useLayoutEffect(() => {
     if (open) place()
-    else if (bubble.current?.contains(document.activeElement)) {
+    else if (bubble.current?.contains(bubble.current.ownerDocument.activeElement)) {
       restoringFocus.current = true
       button.current?.focus()
       restoringFocus.current = false
@@ -101,15 +112,16 @@ export function InfoTip({
       const target = event.target as Node
       if (!button.current?.contains(target) && !bubble.current?.contains(target)) close()
     }
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('pointerdown', onPointer)
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
+    const view = button.current?.ownerDocument.defaultView ?? window
+    view.addEventListener('keydown', onKey)
+    view.addEventListener('pointerdown', onPointer)
+    view.addEventListener('resize', place)
+    view.addEventListener('scroll', place, true)
     return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('pointerdown', onPointer)
-      window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
+      view.removeEventListener('keydown', onKey)
+      view.removeEventListener('pointerdown', onPointer)
+      view.removeEventListener('resize', place)
+      view.removeEventListener('scroll', place, true)
     }
   }, [open, close, place])
   return (
@@ -175,8 +187,7 @@ export function InfoTip({
           >
             {children}
           </span>,
-          // A fullscreen workspace shows only its own subtree, so the bubble goes there.
-          document.fullscreenElement ?? document.body,
+          bubbleHost(panelHost),
         )}
     </span>
   )
@@ -205,6 +216,7 @@ export function HoverTip({
   const pressed = useRef(false)
   const [open, setOpen] = useState(false)
   const { present, visible } = useMotionPresence(open, MOTION_DURATION.feedback)
+  const panelHost = usePanelPortalContainer()
   const close = useCallback(() => {
     window.clearTimeout(timer.current)
     setOpen(false)
@@ -222,15 +234,16 @@ export function HoverTip({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close()
     }
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('pointerdown', close)
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
+    const view = wrapper.current?.ownerDocument.defaultView ?? window
+    view.addEventListener('keydown', onKey)
+    view.addEventListener('pointerdown', close)
+    view.addEventListener('resize', place)
+    view.addEventListener('scroll', place, true)
     return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('pointerdown', close)
-      window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
+      view.removeEventListener('keydown', onKey)
+      view.removeEventListener('pointerdown', close)
+      view.removeEventListener('resize', place)
+      view.removeEventListener('scroll', place, true)
     }
   }, [open, close, place])
   return (
@@ -272,8 +285,7 @@ export function HoverTip({
           >
             {content}
           </span>,
-          // A fullscreen workspace shows only its own subtree, so the bubble goes there.
-          document.fullscreenElement ?? document.body,
+          bubbleHost(panelHost),
         )}
     </span>
   )

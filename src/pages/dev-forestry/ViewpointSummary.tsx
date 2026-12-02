@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
+import { PanelWindowFrame } from '@/components/ui/panel-window-frame'
 import { StyledSelect } from '@/components/ui/form-field'
 import {
   MetricSummary,
@@ -128,7 +129,7 @@ function SummarySwitchers({ view, block }: { view?: SummaryViewSwitcher | null; 
  * view of interest to stand at (◀ ▶, through the page's `standAt`) and which block the rows read
  * (the sidebar's own selection). Every other control it describes lives in the sidebar.
  * In a tiled pane (`variant="pane"`) the screen preset shows and places it, so its settings offer
- * only the rows.
+ * only the rows; `window` there offers the pane in another window or tab (`PanelWindowFrame`).
  */
 export function ViewpointSummary({
   metrics,
@@ -138,6 +139,7 @@ export function ViewpointSummary({
   empty,
   viewSwitcher,
   blockSwitcher,
+  window: separate,
 }: {
   metrics: MetricSummaryItem[]
   controls: ViewpointSummaryControls
@@ -148,6 +150,8 @@ export function ViewpointSummary({
   viewSwitcher?: SummaryViewSwitcher | null
   /** Picks the block the rows read; shown only with two or more blocks. */
   blockSwitcher?: SummaryBlockSwitcher | null
+  /** In a pane: offer it in another window or tab, saying what that costs or why not now. */
+  window?: { note?: string; unavailable?: string } | null
 }) {
   const [expanded, setExpanded] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
@@ -158,10 +162,11 @@ export function ViewpointSummary({
     const frame = requestAnimationFrame(() => initialControl.current?.focus())
     return () => cancelAnimationFrame(frame)
   }, [selected])
-  return (
+  const summary = (headingActions?: ReactNode) => (
     <>
       <MetricSummary
         title={TITLE}
+        headingActions={headingActions}
         id="viewpoint-summary-measurements"
         metrics={metrics}
         preferences={controls.preferences}
@@ -198,5 +203,12 @@ export function ViewpointSummary({
         />
       </PanelDialog>
     </>
+  )
+  return variant === 'pane' && separate ? (
+    <PanelWindowFrame title={TITLE} note={separate.note} unavailable={separate.unavailable}>
+      {(control) => summary(control)}
+    </PanelWindowFrame>
+  ) : (
+    summary()
   )
 }

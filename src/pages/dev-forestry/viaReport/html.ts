@@ -180,9 +180,12 @@ export const isWide = (block: ReportBlock) =>
   (block.kind === 'table' || block.kind === 'matrix') &&
   block.columns.length > WIDE_COLUMNS &&
   !(block.kind === 'matrix' && block.style === 'class-grid')
-/** A figure this wide for its height is an 11 × 17 analysis sheet (1224 × 792 pt), printed on a page of its own. */
-export const isSheet = (figure: { width: number; height: number }) =>
-  Math.abs(figure.width / figure.height - 1224 / 792) < 0.05
+/**
+ * An 11 × 17 analysis sheet, printed on a page of its own: a figure marked as one (`ReportFigure.sheet`), or one this
+ * wide for its height (1224 × 792 pt).
+ */
+export const isSheet = (figure: { width: number; height: number; sheet?: boolean }) =>
+  !!figure.sheet || Math.abs(figure.width / figure.height - 1224 / 792) < 0.05
 /** A map this tall for its width is the portrait 11 × 17 end map (792 × 1224 pt), printed full-size on its own page. */
 export const isPortraitSheet = (figure: { width: number; height: number; map?: unknown }) =>
   !!figure.map && Math.abs(figure.width / figure.height - 792 / 1224) < 0.02

@@ -128,6 +128,8 @@ describe('the assessment scope', () => {
       {
         id: 'u2',
         polygonNumber: '902',
+        // A unit's VSU number is the inventory circle's label, never the VLI polygon the units line names.
+        vsuNumber: '17',
         objectiveId: null,
         vac: null,
         vsc: null,

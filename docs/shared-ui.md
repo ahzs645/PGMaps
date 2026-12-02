@@ -920,7 +920,17 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   hidden heading. Opt into `detachable` for the shared window/tab chooser, synced React portals,
   return/focus controls and lifecycle cleanup. Keep shared model state above the
   panel; local view state remounts on detach/return. Custom frames can use the
-  toolkit's `usePanelWindow` and `PanelWindowButton`. The main workspace stays
+  toolkit's `usePanelWindow` and `PanelWindowButton`; `PanelWindowFrame`
+  (`src/components/ui/panel-window-frame.tsx`) does that for a pane with a heading of its
+  own, handing it the control to place (`MetricSummary`'s `headingActions`).
+  `detachNote` says under the choices what moving costs (a map built again
+  there); `detachUnavailable` says why the panel cannot move now, keeps the
+  choices inert, and brings back a panel that is out. `TilePane` takes both as
+  `window={{ note, unavailable }}`. Anything a panel opens in a portal follows it
+  into its window through `usePanelPortalContainer`: the toolkit's dialogs and
+  popovers, the styled dropdowns (`select.tsx`) and `InfoTip`/`HoverTip`, which
+  also measure and listen to that window. A new portal in a panel does the
+  same, or its list opens in the other window. The main workspace stays
   open while its detached panels are in use.
   `TiledWorkspace` uses the toolkit's `PanelWindowProvider` / `PanelWindowSlot`
   registry to remove detached panes and empty columns from sizing without
@@ -1298,6 +1308,9 @@ Every map rendered through the application's `Map` (`src/components/ui/map.tsx`)
   (the road designer's peg tool undoes a point; the Explorer opens its neighbourhood report).
 - **Page actions**: `useMapContextMenuActions([{ id, label, onSelect }])` inside the map adds
   entries after _Centre map here_, e.g. "Viewshed from here". Keep the array stable (`useMemo`).
+  An entry that depends on what is under the pointer gives `at(point)`, read when the menu opens:
+  it returns the label, description or disabled state for that point, or `null` to leave the
+  entry out there (the visual quality plan's _Focus on <block>_).
 - **Timber volume of an area…** (`src/components/forestry-volume/MapVolumeTool.tsx`): a forestry
   map renders `<MapVolumeTool />` inside its `<Map>` and gains this menu entry (and with `button`, a
   map button). The person draws a polygon; a card gives its VRI volume live from DataBC under a

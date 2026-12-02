@@ -107,7 +107,7 @@
       "title": "Visual Impact Assessment",
       "sources": ["06", "07"],
       "format": "appendix-1-net-private-rock",
-      "purpose": "Objective and methods, a page per viewpoint with its calculation, and the handbook’s Appendix 1 form.",
+      "purpose": "Objective and methods, then each viewpoint’s pages together: its page, its pictures, its calculation and its Appendix 1 form.",
       "parts": [
         "cover",
         "project-information",
@@ -115,12 +115,9 @@
         "purpose",
         "methodology",
         "assessment-scope",
-        "viewpoint-pages",
-        "photo-simulation-pairs",
-        "calculations",
+        "viewpoint-sections",
         "conclusion",
         "sign-off",
-        "appendix-1",
         "extent-scale"
       ],
       "layout": { "paper": "legal", "cover": true, "contents": false }

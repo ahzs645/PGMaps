@@ -121,10 +121,9 @@ What changed in the shared pieces, for anyone extending them:
 
 ## Known limits
 
-- **Pop-out panels in visual quality.** The road designer's panels open in another window or tab;
-  visual quality's do not yet. Moving the road view to another window would rebuild its map, its
-  terrain and any external engine (the 1.4 s reload the page's `roadViewHeld` exists to avoid), so
-  it waits for a design that keeps them.
+- **Pop-out panels in visual quality.** Every pane opens in another window or tab, but a moved road
+  view rebuilds its map and terrain once (about 1.4 s), cannot move while another engine draws it,
+  and is not offered on a phone (`docs/forestry-visual-quality.md`, the panels paragraph).
 - **Visual quality's Ribbon on a phone.** The ribbon keeps its tab row and opens a step in a side
   sheet, but the plan map's tool column is taller than the map pane at 390 × 844 and its last
   tools need the pane enlarged. Guided mode, the default, keeps the phone sheet as before.

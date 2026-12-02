@@ -40,6 +40,11 @@ export interface ReportFigure {
   renderer?: string
   /** A line printed under the picture in a pair: why it was drawn as it was (a fallback to PGMaps). */
   note?: string
+  /**
+   * An analysis sheet whatever its shape (`tabloidFigure`'s figure, composed at its own size): printed on an 11 × 17
+   * landscape page of its own and fitted to it, as a picture the sheet's shape is (`isSheet`).
+   */
+  sheet?: boolean
 }
 
 /** What a map picture carries beside the picture itself. Nothing is drawn for what is absent. */

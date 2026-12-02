@@ -182,6 +182,66 @@ describe('background renders', () => {
     expect(BRIDGE_RESET).toMatch(/reset/)
     await act(async () => renderer.unmount())
   })
+  it('starts a silent engine again and draws its job on the new one, rather than failing with no answer', async () => {
+    vi.useFakeTimers()
+    const stubbed = window as unknown as Record<string, unknown>
+    stubbed.setTimeout = globalThis.setTimeout
+    stubbed.clearTimeout = globalThis.clearTimeout
+    try {
+      const seen: { current: ReturnType<typeof useBackgroundRenders> | null } = { current: null }
+      const ran: string[] = []
+      const run: RenderRunner = async (entry) => {
+        ran.push(entry.key)
+      }
+      function Host(): ReactNode {
+        const renders = useBackgroundRenders({
+          urlFor: () => 'http://127.0.0.1:8460/',
+          environment: DEFAULT_ENGINE_ENVIRONMENT,
+          run,
+        })
+        useEffect(() => {
+          seen.current = renders
+        })
+        return renders.tray
+      }
+      let frames = 0
+      const options = {
+        createNodeMock: (element: { type: unknown }) => {
+          if (element.type !== 'iframe') return null
+          frames++
+          return { contentWindow: engineWindow }
+        },
+      }
+      let renderer!: ReactTestRenderer
+      await act(async () => {
+        renderer = create(createElement(Host), options)
+      })
+      await act(async () => seen.current!.enqueue([{ ...job, key: 'silent' }]))
+      const framesBefore = frames
+      // The engine never says hello: past the hello's wait it is started again and the job put back, not failed.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(31_000)
+      })
+      expect(ran).toEqual([])
+      expect(frames).toBeGreaterThan(framesBefore)
+      expect(seen.current!.jobs[0]).toMatchObject({ status: 'running', error: null })
+      // The new engine answers and the job is drawn on it.
+      await act(async () => send('http://localhost:8460', { type: 'pgmaps-engine-hello' }))
+      expect(ran).toEqual(['silent'])
+      expect(seen.current!.jobs[0]).toMatchObject({ status: 'done', error: null })
+      // An engine that stays silent fails the job after the same two retries a bridge reset gets.
+      await act(async () => seen.current!.restartEngine())
+      await act(async () => seen.current!.enqueue([{ ...job, key: 'mute' }]))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3 * 31_000)
+      })
+      expect(seen.current!.jobs.find((entry) => entry.job.key === 'mute')).toMatchObject({ status: 'error' })
+      expect(ran).toEqual(['silent'])
+      await act(async () => renderer.unmount())
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   it('restarts the engine between places without losing a queued job, each job after it waiting for a new hello', async () => {
     const seen: { current: ReturnType<typeof useBackgroundRenders> | null } = { current: null }
     const ran: string[] = []

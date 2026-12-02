@@ -544,6 +544,25 @@ describe('figure composition', () => {
     expect(texts(figure.ops)).toContain('Rock= 20 px')
   })
 
+  it('composes a panorama for the 11 × 17 page at its own size, as wide as the page, never padded to its shape', () => {
+    const wide = {
+      ...input('analysed-photo-rock-outline', null),
+      image: { kind: 'rgba' as const, data: new Uint8ClampedArray(1500 * 300 * 4).fill(200), width: 1500, height: 300 },
+    }
+    const sheet = tabloidFigure(wide)
+    // As wide as the page less its margins, only as tall as its picture and lines: no band of white round it.
+    expect(sheet.width).toBeGreaterThan(1190)
+    expect(sheet.width).toBeLessThanOrEqual(1224)
+    expect(sheet.height).toBeLessThan(792)
+    expect(sheet.frame.w).toBeGreaterThan(1100)
+    const ys = sheet.ops.flatMap((op) => (op.op === 'text' ? [op.y] : []))
+    expect(Math.min(...ys)).toBeLessThan(40)
+    expect(Math.max(...ys)).toBeLessThan(sheet.height)
+    // A family A style is already an 11 × 17 sheet.
+    const a = tabloidFigure(input(VIA_STYLE_PRESETS.find((p) => p.family === 'A' && p.sheet?.cells)!.id))
+    expect([a.width, a.height]).toEqual([1224, 792])
+  })
+
   it('fills the viewing distance and field of view, and leaves out a line it cannot fill', () => {
     const filled = texts(composeFigure({ ...input('district-greyscale'), distanceKm: 3.26, hfovDeg: 38.4 }).ops)
     expect(filled).toContain(

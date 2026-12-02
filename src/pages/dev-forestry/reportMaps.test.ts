@@ -1,3 +1,4 @@
+import { ASSESSMENT_VIEWPOINT_COLOR } from './planMapStyle'
 import proj4 from 'proj4'
 import { describe, expect, it } from 'vitest'
 
@@ -228,6 +229,32 @@ describe('report map figure', () => {
     expect(reportMapStyles()[0].value).toBe(SHEET_SYMBOLS_STYLE)
   })
 
+  it('draws each view’s direction as an arrow, and names an inventory viewpoint’s arrows once at their place', () => {
+    const vp = features.viewpoints[0]
+    const two = {
+      ...features,
+      viewpoints: [
+        { ...vp, name: 'VLI photopoint 7, arrow 1', bearingDeg: 280 },
+        { ...vp, name: 'VLI photopoint 7, arrow 2', bearingDeg: 200 },
+      ],
+    }
+    const [overview] = planReportMaps(two, frame)
+    const map = composeReportMap(overview, two, frame, null, null)
+    expect(map.legend).toContain('Viewing direction')
+    expect(map.labels).toEqual(expect.arrayContaining(['VLI photopoint 7', 'arrow 1', 'arrow 2']))
+    expect(map.labels).not.toContain('VLI photopoint 7, arrow 1')
+    // Two arrow heads in the viewpoint colour, and the legend's.
+    const heads = map.ops.filter(
+      (op) => op.op === 'path' && op.closed && op.parts[0].length === 3 && op.fill === ASSESSMENT_VIEWPOINT_COLOR,
+    )
+    expect(heads).toHaveLength(3)
+    // A view whose bearing was not kept has a star and no arrow.
+    const none = { ...features, viewpoints: [{ ...vp, bearingDeg: null }] }
+    expect(composeReportMap(planReportMaps(none, frame)[0], none, frame, null, null).legend).not.toContain(
+      'Viewing direction',
+    )
+  })
+
   it('draws the inventory, openings, road, blocks and viewpoints with a legend of what was drawn', () => {
     const [overview] = planReportMaps(features, frame)
     const map = composeReportMap(overview, features, frame, null, 'Imagery © Esri')
@@ -237,6 +264,7 @@ describe('report map figure', () => {
       'Existing opening',
       'Road',
       'Proposed block',
+      'Viewing direction',
       'Viewpoint (saved view)',
     ])
     expect(map.labels).toEqual(expect.arrayContaining(['VP1', 'EGG1', 'EGG2', '968 PR']))

@@ -211,6 +211,15 @@ describe('the VIA report as a PDF', () => {
     expect(pages.filter(([w, h]) => w === 612 && h === 1008).length).toBeGreaterThan(1)
   })
 
+  it('prints a figure marked a sheet on an 11 x 17 page whatever its shape', () => {
+    const count = (figures: ReportFigure[]) =>
+      pageSizes(raw(assembled('appendix-1-report', { figures }))).filter(([w, h]) => w === 1224 && h === 792).length
+    const panorama = (view: string, over: Partial<ReportFigure> = {}) =>
+      figure(view, { dataUrl: SHEET_PNG, width: 1200, height: 420, ...over })
+    expect(count(['Lakeshore', 'Ridge road'].map((name) => panorama(name)))).toBe(0)
+    expect(count(['Lakeshore', 'Ridge road'].map((name) => panorama(name, { sheet: true })))).toBe(2)
+  })
+
   it('puts a wide table on a landscape page, and draws its matrices and scales', () => {
     const report = assembled('consultant-net-private')
     const blocks = flatBlocks(report.blocks)

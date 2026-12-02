@@ -138,8 +138,9 @@ export function viewLandformName(
  * What the control says about a reading, and whether it can be adopted. The reading itself is the finder's
  * (`visibleFaceLandform`); this only says it plainly:
  * - the block seen, with a face round it: adoptable;
- * - the block seen, but little hillside beyond it (`blockOnly`): not adoptable, it sits on a valley floor or a narrow
- *   bank as seen from here;
+ * - the block seen, but little hillside beyond it (`blockOnly`): not adoptable outright, it may sit on a valley floor or
+ *   a narrow bank as seen from here. The reviewer may still adopt it (`overridable`, *Adopt anyway*) where they judge
+ *   the face real: a large block takes most of a modest hillside, and the rule reads the ratio, not the ground beyond;
  * - the block hidden by the terrain: the reading is the land seen in front of it, adoptable only when that is a face
  *   of its own (more than `blockOnly`'s 2.5 × the block's area), never called a face round the block.
  */
@@ -148,7 +149,7 @@ export function viewLandformVerdict(
     seededBy?: 'block' | 'in-front'
   },
   blockHectares: number,
-): { title: string; adoptable: boolean; tone: 'info' | 'warning' | null; note: string | null } {
+): { title: string; adoptable: boolean; overridable: boolean; tone: 'info' | 'warning' | null; note: string | null } {
   const ha = (value: number) => `${Math.round(value)} ha`
   const name = candidate.blockName
   if (candidate.seededBy === 'in-front')
@@ -156,12 +157,14 @@ export function viewLandformVerdict(
       ? {
           title: `The land in front of ${name}, ${ha(candidate.areaHectares)}`,
           adoptable: false,
+          overridable: false,
           tone: 'warning',
           note: `${name} is hidden from here: nearer ground stands between this place and the block, so no landform round it can be read from here. The ${ha(candidate.areaHectares)} drawn is the land seen in front of it, too little to judge the block against. Read it from a view that sees the block (step 1's Which see the block), or draw the landform by hand.`,
         }
       : {
           title: `Face in front of ${name}, ${ha(candidate.areaHectares)}`,
           adoptable: true,
+          overridable: false,
           tone: 'info',
           note: `${name} is hidden from here, so this is the face of the land seen in front of it, not a face round the block. A VIA uses it only where the block cannot be seen; from a view that sees the block, its own face is read.`,
         }
@@ -169,10 +172,17 @@ export function viewLandformVerdict(
     return {
       title: `Visible face round ${name}, ${ha(candidate.areaHectares)}`,
       adoptable: false,
+      overridable: true,
       tone: 'warning',
-      note: `From here the terrain finds little hillside round ${name} beyond the block itself (${ha(candidate.areaHectares)} against its ${ha(blockHectares)}): seen from this place it sits on a valley floor or a narrow bank, so there is no landform to adopt. Try a view farther off or across the valley, or draw the landform by hand.`,
+      note: `From here the terrain finds little hillside round ${name} beyond the block itself (${ha(candidate.areaHectares)} against its ${ha(blockHectares)}): seen from this place it may sit on a valley floor or a narrow bank. Try a view farther off or across the valley, or draw the landform by hand; if the view shows this face as one hillside, adopt it anyway.`,
     }
-  return { title: `Visible face round ${name}, ${ha(candidate.areaHectares)}`, adoptable: true, tone: null, note: null }
+  return {
+    title: `Visible face round ${name}, ${ha(candidate.areaHectares)}`,
+    adoptable: true,
+    overridable: false,
+    tone: null,
+    note: null,
+  }
 }
 
 const sameGeometry = (a: TargetPolygon['geometry'], b: TargetPolygon['geometry']) =>

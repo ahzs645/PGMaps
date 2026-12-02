@@ -445,6 +445,7 @@ import {
 import type { ReverseInput, StandEyeHeight, SurveyedEye, TargetPolygon, Viewpoint } from './dev-forestry/types'
 import { PlanMapLegend } from './dev-forestry/PlanMapLegend'
 import { PlanClickToMove, PlanViewerHandles } from './dev-forestry/PlanViewerHandles'
+import { PlanBlockFocus } from './dev-forestry/PlanBlockFocus'
 import { ViewsOfInterestLayers } from './dev-forestry/ViewsOfInterestLayers'
 import { ViewsOfInterestList, ViewsOfInterestPanel } from './dev-forestry/ViewsOfInterestPanel'
 import {
@@ -517,6 +518,7 @@ import {
   VISUALS_LAYOUT_KEY,
   VISUALS_WORKSPACE,
   visibleVisualsPanes,
+  visualsPaneWindow,
   type VisualsPane,
 } from './dev-forestry/visualsWorkspace'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
@@ -855,6 +857,10 @@ function DevForestryVisuals({
   /** The 2D plan map; the eye-level road view has its own (`eyeMapRef`), mounted while it is open. */
   const mapRef = useRef<MapRef>(null)
   const eyeMapRef = useRef<MapRef>(null)
+  // Where the plan stood when it last settled: a plan opened in another window (or brought back) is a new
+  // map, and starts here rather than at Prince George. Counted too, for the effects that bind to the map.
+  const planCameraRef = useRef<{ center: [number, number]; zoom: number; bearing: number; pitch: number } | null>(null)
+  const [planMapCount, setPlanMapCount] = useState(0)
   // The engine drawing the road view, while one is chosen and listening (`ExternalRoadRenderer`).
   const engineCaptureRef = useRef<EngineCaptureHandle | null>(null)
   const {
@@ -2534,6 +2540,18 @@ function DevForestryVisuals({
     [fitBounds, scene.targets],
   )
 
+  // The plan's right-click *Focus on <block>* (`PlanBlockFocus`): the block in hand, framed on the plan. Unlike the
+  // sidebar's zoom it leaves the road view open: the plan is its own map, and the road view keeps its place.
+  const handleFocusBlock = useCallback(
+    (blockId: string) => {
+      const target = scene.targets.find((entry) => entry.id === blockId)
+      if (!target) return
+      setSelectedTargetId(blockId)
+      fitBounds(targetBounds(target), 14)
+    },
+    [fitBounds, scene.targets],
+  )
+
   /**
    * Adds the roads the basemap is drawing inside the landform as site
    * disturbance — FS1252 line 2.3.2 (b), which the worksheet otherwise leaves
@@ -3335,7 +3353,7 @@ function DevForestryVisuals({
       map.off('mouseout', out)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [photoDocked, linkedPose, linkedHits, linkedGround])
+  }, [photoDocked, linkedPose, linkedHits, linkedGround, planMapCount])
   const [lookBearing, setLookBearing] = useState(0)
   const [viewerFov, setViewerFov] = useState(60)
   // The road view's canvas in CSS pixels, for a view's own lens's vertical field there (`ViewCameraFields`).
@@ -4540,10 +4558,16 @@ function DevForestryVisuals({
     ],
   )
   // The planned view of interest the reviewer stands at (`summaryViewSwitch.ts`), for the summary's ◀ ▶: matched by
-  // the road view's look, then the block the road view faces or the sidebar's selection.
+  // the road view's look, then the block the road view faces or the sidebar's selection. The place comes from the
+  // scene's own stand when the page's `standing` is gone (a reload): without it step 4 wrote to the review's top level
+  // after a reload, and the group's record looked empty until *Use it here*.
+  const assessedPlace = useMemo(
+    () => standingNow?.point ?? assessedStandPoint(scene.viewpoint),
+    [standingNow, scene.viewpoint],
+  )
   const summaryView = useMemo(
     () =>
-      currentPlannedView(viewsOfInterest, standingNow?.point ?? null, {
+      currentPlannedView(viewsOfInterest, assessedPlace, {
         look: { targetId: drive.lookAtTargetId, bearing: drive.lookBearing },
         blockId: drive.lookAtTargetId ?? selectedTargetId,
         centreOf: (id) => {
@@ -4551,7 +4575,7 @@ function DevForestryVisuals({
           return target ? polygonInteriorPoint(target.geometry) : null
         },
       }),
-    [viewsOfInterest, standingNow, drive.lookAtTargetId, drive.lookBearing, selectedTargetId, checkBlocks],
+    [viewsOfInterest, assessedPlace, drive.lookAtTargetId, drive.lookBearing, selectedTargetId, checkBlocks],
   )
   // Step 4 is made per group of views (`viewGroups.ts`): assessing from a view of interest reads and writes its
   // group's record, led by `assessStationId`; on a road, or a place that is no view of interest, the review's own.
@@ -7666,6 +7690,13 @@ function DevForestryVisuals({
   const [eyeMapLingers, setEyeMapLingers] = useState(false)
   useEffect(() => setEyeMapLingers(eyeMapKept), [eyeMapKept])
   const eyeMapMounted = eyeMapKept || eyeMapLingers
+  // The panes' *Open panel in a separate window or tab* menus: each moves its pane, never copies it.
+  const paneWindow = (pane: VisualsPane) =>
+    visualsPaneWindow(pane, {
+      phone,
+      available: paneAvailable,
+      engine: drive.renderer === 'pgmaps' ? null : roadRendererInfo(drive.renderer).label,
+    })
   const paneClose = (pane: VisualsPane) =>
     phone ? null : pane === 'road' ? (
       // Closing the road view's pane leaves the road view, as Return to map does; it comes back
@@ -8504,6 +8535,7 @@ function DevForestryVisuals({
       onRemoveTargets={handleRemoveTargets}
       reviewerBlockId={reviewerBlock?.id ?? null}
       onZoomToTarget={handleZoomToTarget}
+      onFocusBlock={handleFocusBlock}
       drawMode={drawMode}
       onDrawModeChange={handleDrawModeChange}
       onSnapToRoad={handleSnapToRoad}
@@ -9346,6 +9378,7 @@ function DevForestryVisuals({
                 <TilePane
                   title="Map"
                   actions={paneClose('map')}
+                  window={paneWindow('map')}
                   cornerKey={active.panelFrame?.resizeCorners && !phone ? cornerKey('map') : undefined}
                   cornerLabel="map"
                 >
@@ -9359,8 +9392,14 @@ function DevForestryVisuals({
                       >
                         <Map
                           ref={mapRef}
-                          center={PG_CENTER}
-                          zoom={9}
+                          center={planCameraRef.current?.center ?? PG_CENTER}
+                          zoom={planCameraRef.current?.zoom ?? 9}
+                          bearing={planCameraRef.current?.bearing ?? 0}
+                          pitch={planCameraRef.current?.pitch ?? 0}
+                          onMoveEnd={({ center, zoom, bearing, pitch }) => {
+                            planCameraRef.current = { center, zoom, bearing, pitch }
+                          }}
+                          onMapCreate={() => setPlanMapCount((count) => count + 1)}
                           maxPitch={85}
                           controls={
                             // `items-end`: a stack folded into two columns does not stretch the zoom buttons.
@@ -9383,6 +9422,17 @@ function DevForestryVisuals({
                             hillshadeIntensity={0.45}
                           />
                           <VisualQualityLayers mode="plan" data={layerData} />
+                          <PlanBlockFocus
+                            targets={scene.targets}
+                            onFocus={handleFocusBlock}
+                            unavailable={
+                              drawMode !== 'none' || measuring
+                                ? 'Finish the drawing on the plan first'
+                                : mapPick
+                                  ? 'Finish picking a point on the plan first'
+                                  : null
+                            }
+                          />
                           <MapViewerCone viewer={planViewer} />
                           {/* The own photos: the active one laid on the ground, every camera with its view, the
                             flight's track, the paired points; and the docked photo's cursor on the plan. */}
@@ -9752,6 +9802,7 @@ function DevForestryVisuals({
                 <TilePane
                   title="Road view"
                   actions={paneClose('road')}
+                  window={paneWindow('road')}
                   // No corner grip: its reserve would take height the road view's bar and status card need.
                 >
                   {() => (
@@ -10252,6 +10303,7 @@ function DevForestryVisuals({
               summary: (
                 <ViewpointSummary
                   variant="pane"
+                  window={paneWindow('summary')}
                   metrics={summaryMetrics}
                   controls={summaryControls}
                   viewSwitcher={summaryViewSwitcher}

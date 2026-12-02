@@ -661,18 +661,20 @@ export function ForestOverlay(props: ForestOverlayProps) {
       // eye is looked at a few times a second, so a still road view stops asking the page for frames (it drew about
       // 120 a second while an export waited, competing with the export's own captures).
       if (dirty || wanted.some((patch) => !cache.has(patch.key) || needsDebrisFor(patch)))
-        frame = requestAnimationFrame(tick)
+        frame = view.requestAnimationFrame(tick)
       else
         idleTimer = window.setTimeout(() => {
           idleTimer = 0
-          if (!disposed) frame = requestAnimationFrame(tick)
+          if (!disposed) frame = view.requestAnimationFrame(tick)
         }, FOREST_IDLE_POLL_MS)
     }
+    // The frames of the window the road view is in, which may not be the page's (a pane opened in a tab).
+    const view = map.getContainer().ownerDocument.defaultView ?? window
     let idleTimer = 0
-    frame = requestAnimationFrame(tick)
+    frame = view.requestAnimationFrame(tick)
     return () => {
       disposed = true
-      cancelAnimationFrame(frame)
+      view.cancelAnimationFrame(frame)
       if (idleTimer) clearTimeout(idleTimer)
       if (settleTimer) clearTimeout(settleTimer)
       try {

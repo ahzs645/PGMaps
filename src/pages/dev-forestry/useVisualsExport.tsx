@@ -1347,9 +1347,11 @@ export function useVisualsExport(input: {
     // The with-timber pixel figure of each PGMaps view, from the before renders taken (or kept from earlier).
     const timber = await measureTimber(withFigure, captured.beforeRenders)
     // Each view's analysed figure in the report's own style, named as the report names its viewpoint. A report
-    // with calculation pages composes them on an 11 × 17 page (`tabloidFigure`), which it prints on its own page.
+    // with calculation pages composes them for an 11 × 17 page (`tabloidFigure`), which it prints on its own page.
     const style = reportRecipe.figureStyle ?? recipeFormat(reportRecipe).style ?? DEFAULT_FIGURE_STYLE
-    const tabloid = reportRecipe.parts.includes('calculations') || reportRecipe.parts.includes('appendix-sheets')
+    const tabloid = ['calculations', 'appendix-sheets', 'viewpoint-sections'].some((id) =>
+      reportRecipe.parts.includes(id),
+    )
     const figures: ReportFigure[] = await Promise.all(
       withFigure.map(async (view, index) => {
         const name = names[index] ?? view.name
@@ -1361,14 +1363,18 @@ export function useVisualsExport(input: {
         })
         // Why the picture's pixel figure and the run's can part: the map drew far ground coarser.
         const terrainNote = terrainDetailNote(view.image?.figure?.terrainDetail ?? null)
+        // A saved view captioned with its own name printed it twice ("arrow 1: arrow 1."): the name stands alone.
+        const own = image.caption.trim().replace(/\.$/, '')
         const figure: ReportFigure = {
           view: name,
-          caption: `${name}: ${image.caption}${
+          caption: `${own && own !== name ? `${name}: ${image.caption}` : `${name}.`}${
             view.image?.figure?.illustration ? ` Drawn by ${view.image.figure.illustration.renderer}.` : ''
           }${terrainNote ? ` ${terrainNote}` : ''}`,
           dataUrl: image.dataUrl,
           width: image.width,
           height: image.height,
+          // Composed at its own size for the calculation page, which fits it to its 11 × 17 page.
+          ...(tabloid ? { sheet: true } : {}),
         }
         // The engine's figure is not drawn yet: a stand-in the size of PGMaps' own, which it replaces.
         return engineOwed(view.id)

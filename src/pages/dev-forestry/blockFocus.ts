@@ -3,7 +3,7 @@
  * default to, the blocks a long list shows first, and the blocks *Remove blocks outside the assessment…* takes.
  * Display and editing rules only: nothing here reads or changes the run. Free of DOM and network access.
  */
-import { metersPerDegree, pointInPolygon, type PolygonGeometry } from './visibility'
+import { metersPerDegree, pointInPolygon, polygonAreaMeters, type PolygonGeometry } from './visibility'
 
 /**
  * The block the reviewer is working on: the selected target when it is a block; else the block the view of interest
@@ -31,6 +31,34 @@ export function reviewerBlockId(input: {
     input.blockIds[0] ??
     null
   )
+}
+
+/**
+ * The block under a point on the plan, for the map's right-click *Focus on block*: the block whose shape holds the
+ * point, the smallest one where blocks overlap (a block drawn inside another is the one pointed at). Null where no
+ * block holds it, or for a point that is not a finite longitude and latitude. Tests each shape's box first.
+ */
+export function blockAtPoint<T extends { id: string; geometry: PolygonGeometry }>(
+  blocks: readonly T[],
+  point: readonly [number, number],
+): T | null {
+  const [lng, lat] = point
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null
+  let found: T | null = null
+  let foundArea = Infinity
+  for (const block of blocks) {
+    const ring =
+      block.geometry.type === 'Polygon' ? block.geometry.coordinates.flat() : block.geometry.coordinates.flat(2)
+    const [w, s, e, n] = boundsOf(ring.map(([x, y]) => [x, y] as Xy))
+    if (lng < w || lng > e || lat < s || lat > n) continue
+    if (!pointInPolygon(block.geometry, lng, lat)) continue
+    const area = polygonAreaMeters(block.geometry)
+    if (area < foundArea) {
+      found = block
+      foundArea = area
+    }
+  }
+  return found
 }
 
 /** Above this many blocks, the Cutblocks list folds the blocks nobody is working on. */

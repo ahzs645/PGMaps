@@ -667,13 +667,20 @@ export type ExportContext = {
   }
 }
 
-/** The outputs written from the run: the export runs the assessment first when it is missing or stale. */
+/**
+ * The outputs written from the run: the export runs the assessment first when it is missing or stale. The VIA report
+ * and document read it too, for the station's step 4 rating, its a, b and c lines and the extent met: written after a
+ * reload with no run, they listed *Run the simulation* under *To complete* although the scene was whole (CHU_26_1
+ * trial, 2 December 2026).
+ */
 export const RUNS_ON_EXPORT: ReadonlySet<VisualsExport> = new Set([
   'block-note',
   'fs1252',
   'field-brief',
   'worksheet',
   'castor-constraint',
+  'via-report',
+  'via-document',
 ])
 
 /** The outputs drawn from the saved views' figures: another engine can draw those again at final quality. */

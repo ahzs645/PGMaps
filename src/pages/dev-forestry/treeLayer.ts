@@ -679,13 +679,15 @@ type SharedTreeResources = {
   users: number
   programs: Map<'billboard' | 'solid', WebGLProgram>
   sprays: WebGLTexture | null
+  /** Each atlas's textures on this map, with the number of layers drawing from them (`sharedAtlas`). */
+  atlases: Map<ImpostorAtlas, { texture: WebGLTexture | null; surface: WebGLTexture | null; users: number }>
 }
 const sharedResources = new WeakMap<WebGL2RenderingContext, SharedTreeResources>()
 
 function acquireShared(gl: WebGL2RenderingContext): SharedTreeResources {
   let shared = sharedResources.get(gl)
   if (!shared) {
-    shared = { users: 0, programs: new Map(), sprays: null }
+    shared = { users: 0, programs: new Map(), sprays: null, atlases: new Map() }
     sharedResources.set(gl, shared)
   }
   shared.users += 1
@@ -699,7 +701,27 @@ function releaseShared(gl: WebGL2RenderingContext) {
   if (shared.users > 0) return
   for (const program of shared.programs.values()) gl.deleteProgram(program)
   if (shared.sprays) gl.deleteTexture(shared.sprays)
+  for (const entry of shared.atlases.values()) deleteAtlasTextures(gl, entry)
   sharedResources.delete(gl)
+}
+
+function deleteAtlasTextures(
+  gl: WebGL2RenderingContext,
+  entry: { texture: WebGLTexture | null; surface: WebGLTexture | null },
+) {
+  if (entry.texture) gl.deleteTexture(entry.texture)
+  if (entry.surface) gl.deleteTexture(entry.surface)
+}
+
+/** A layer lets go of its atlas; the textures go with the last layer drawing from them. */
+function releaseAtlas(gl: WebGL2RenderingContext, atlas: ImpostorAtlas) {
+  const shared = sharedResources.get(gl)
+  const entry = shared?.atlases.get(atlas)
+  if (!shared || !entry) return
+  entry.users -= 1
+  if (entry.users > 0) return
+  deleteAtlasTextures(gl, entry)
+  shared.atlases.delete(atlas)
 }
 
 function sharedProgram(gl: WebGL2RenderingContext, shared: SharedTreeResources, kind: 'billboard' | 'solid') {
@@ -712,6 +734,90 @@ function sharedProgram(gl: WebGL2RenderingContext, shared: SharedTreeResources, 
     shared.programs.set(kind, program)
   }
   return program
+}
+
+/**
+ * The atlas's texture and surface texture on this map, uploaded once and shared by every tree
+ * layer drawing from that atlas. Each band used to build its own coverage-preserving mip chain on
+ * the main thread and upload its own copy: about a second and a copy of the atlas per band on
+ * every rebuild of the stand, which a district plan's road view went through three times in three
+ * seconds before its tab died (trace of 1 December 2026). Counted by layer, deleted with the last.
+ */
+function sharedAtlas(
+  gl: WebGL2RenderingContext,
+  shared: SharedTreeResources,
+  atlas: ImpostorAtlas,
+): { texture: WebGLTexture | null; surface: WebGLTexture | null } {
+  const kept = shared.atlases.get(atlas)
+  if (kept) {
+    kept.users += 1
+    return kept
+  }
+  const texture = gl.createTexture()
+  let surface: WebGLTexture | null = null
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+  // Premultiplied, so filtering and mipmapping blend a crown's edge with
+  // the transparent texels around it correctly; the shader divides back
+  // by coverage. Unpremultiplied, the edge went dark, and dividing it
+  // then left a pale halo.
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+  // Mipmaps are what stop the far shell from crawling as the camera
+  // moves. Built here rather than by the GPU so each level keeps the
+  // share of each crown its cut-out covers (`atlasMips.ts`): a GPU box
+  // filter thins a ragged crown with distance, and a thinner far canopy
+  // would screen less of a block than the stand it stands for.
+  const levels = atlasMipLevels(atlas)
+  if (levels) {
+    levels.forEach((level, index) =>
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        index,
+        gl.RGBA,
+        level.width,
+        level.height,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        new Uint8Array(level.data.buffer, level.data.byteOffset, level.data.byteLength),
+      ),
+    )
+  } else if (atlas.canvas) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas)
+    gl.generateMipmap(gl.TEXTURE_2D)
+  }
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  // Clamp, or a crown wraps into the cell on the far side of the atlas.
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  if (atlas.surface) {
+    // Normals and the foliage mask are data, not colour: uploaded as they are, never
+    // premultiplied, and filtered plainly.
+    surface = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, surface)
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      atlas.surface.width,
+      atlas.surface.height,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array(atlas.surface.data.buffer, atlas.surface.data.byteOffset, atlas.surface.data.byteLength),
+    )
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  }
+  gl.bindTexture(gl.TEXTURE_2D, null)
+  const entry = { texture, surface, users: 1 }
+  shared.atlases.set(atlas, entry)
+  return entry
 }
 
 /**
@@ -852,6 +958,8 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
   let tintBuffer: WebGLBuffer | null = null
   let turnBuffer: WebGLBuffer | null = null
   let surfaceTexture: WebGLTexture | null = null
+  /** The atlas this layer's textures are shared from, released in `onRemove`. */
+  let sharedAtlasRef: ImpostorAtlas | null = null
   let sprayTexture: WebGLTexture | null = null
   let sun: readonly [number, number, number] = FIXED_TREE_SUN
   // Looked up once each: a name's place in the program does not change.
@@ -1123,67 +1231,11 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
       gl.bindBuffer(gl.ARRAY_BUFFER, null)
 
       if (billboard && atlas) {
-        texture = gl.createTexture()
-        gl.bindTexture(gl.TEXTURE_2D, texture)
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
-        // Premultiplied, so filtering and mipmapping blend a crown's edge with
-        // the transparent texels around it correctly; the shader divides back
-        // by coverage. Unpremultiplied, the edge went dark, and dividing it
-        // then left a pale halo.
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
-        // Mipmaps are what stop the far shell from crawling as the camera
-        // moves. Built here rather than by the GPU so each level keeps the
-        // share of each crown its cut-out covers (`atlasMips.ts`): a GPU box
-        // filter thins a ragged crown with distance, and a thinner far canopy
-        // would screen less of a block than the stand it stands for.
-        const levels = atlasMipLevels(atlas)
-        if (levels) {
-          levels.forEach((level, index) =>
-            gl!.texImage2D(
-              gl!.TEXTURE_2D,
-              index,
-              gl!.RGBA,
-              level.width,
-              level.height,
-              0,
-              gl!.RGBA,
-              gl!.UNSIGNED_BYTE,
-              new Uint8Array(level.data.buffer, level.data.byteOffset, level.data.byteLength),
-            ),
-          )
-        } else if (atlas.canvas) {
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas)
-          gl.generateMipmap(gl.TEXTURE_2D)
-        }
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-        // Clamp, or a crown wraps into the cell on the far side of the atlas.
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-        if (atlas.surface) {
-          // Normals and the foliage mask are data, not colour: uploaded as they are, never
-          // premultiplied, and filtered plainly.
-          surfaceTexture = gl.createTexture()
-          gl.bindTexture(gl.TEXTURE_2D, surfaceTexture)
-          gl.texImage2D(
-            gl.TEXTURE_2D,
-            0,
-            gl.RGBA,
-            atlas.surface.width,
-            atlas.surface.height,
-            0,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            new Uint8Array(atlas.surface.data.buffer, atlas.surface.data.byteOffset, atlas.surface.data.byteLength),
-          )
-          gl.generateMipmap(gl.TEXTURE_2D)
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-        }
-        gl.bindTexture(gl.TEXTURE_2D, null)
+        // One upload of the atlas a map, however many bands draw from it (`sharedAtlas`).
+        const textures = sharedAtlas(gl, shared, atlas)
+        texture = textures.texture
+        surfaceTexture = textures.surface
+        sharedAtlasRef = atlas
       }
 
       if (!billboard && mesh?.attributes.uvs) sprayTexture = sharedSprays(gl, shared)
@@ -1197,9 +1249,9 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
     onRemove() {
       if (!gl) return
       if (vao) gl.deleteVertexArray(vao)
-      if (texture) gl.deleteTexture(texture)
-      if (surfaceTexture) gl.deleteTexture(surfaceTexture)
-      // The program and the spray sheet belong to every tree layer on this map.
+      // The atlas textures, the program and the spray sheet belong to every tree layer on this map.
+      if (sharedAtlasRef) releaseAtlas(gl, sharedAtlasRef)
+      sharedAtlasRef = null
       releaseShared(gl)
       uniforms.clear()
       for (const buffer of instanceBuffers) gl.deleteBuffer(buffer)

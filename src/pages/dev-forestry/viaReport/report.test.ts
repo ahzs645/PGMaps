@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { assessAtCapture, assessVia } from '../via'
 import { findDocumentFormat } from '../viaDocument/formats'
 import { resolveViaDocument, type DocumentFacts } from '../viaDocument/resolve'
 import { imageLabel, reportHtml, reportMarkdown } from './html'
@@ -93,7 +94,14 @@ describe('VIA report recipes', () => {
     const uses = new Map(REPORT_PARTS.map((part) => [part.id, 0]))
     // The consultant reports' part lists, from `partsConsultant.ts`, which `recipes.ts` reads.
     const lists = [...REPORT_RECIPES.map((recipe) => recipe.parts), ...Object.values(CONSULTANT_RECIPE_PARTS)]
-    for (const parts of lists) for (const id of new Set(parts)) uses.set(id, (uses.get(id) ?? 0) + 1)
+    // A part that prints each viewpoint's pieces together serves the parts that print them one kind at a time; an
+    // own recipe can still choose those.
+    const through: Record<string, readonly string[]> = {
+      'viewpoint-sections': ['viewpoint-pages', 'photo-simulation-pairs', 'calculations', 'appendix-1'],
+    }
+    for (const parts of lists)
+      for (const id of new Set(parts.flatMap((id) => [id, ...(through[id] ?? [])])))
+        uses.set(id, (uses.get(id) ?? 0) + 1)
     expect([...uses].filter(([, n]) => n === 0)).toEqual([])
     expect([...uses.values()].filter((n) => n > 1).length).toBeGreaterThan(REPORT_PARTS.length / 2)
   })
@@ -197,6 +205,91 @@ describe('report parts', () => {
     expect(out.toComplete?.[0]).toBe('Step 4 at the assessment station')
   })
 
+  it('print a grouped view’s step 4 on its own form, rated on its own captured figure', () => {
+    const judgement = {
+      ocular: { visibleness: 'difficult', scale: 'small', shape: 'natural' },
+      design: {
+        'force-lines': 0,
+        'natural-character': 0,
+        'edge-treatment': 0,
+        distance: 0,
+        position: 0,
+        'number-size-spacing': 0,
+      },
+      roads: 0,
+      retention: 'low',
+    } as const
+    const captured = assessAtCapture({
+      objectiveId: 'partial-retention',
+      review: judgement,
+      xPercent: 9,
+      distanceMeters: 2600,
+    })
+    const station = { ...facts.viewpoints[0], atAssessment: true, judged: true }
+    const grouped: DocumentFacts = {
+      ...facts,
+      viewpoints: [
+        station,
+        {
+          ...facts.viewpoints[0],
+          name: 'Lakeshore, arrow 2',
+          atAssessment: false,
+          judged: true,
+          captured: { x: 9, assessment: captured, retention: 'low' },
+        },
+      ],
+    }
+    const format = findDocumentFormat('appendix-1-net-private-rock')!
+    const out = findReportPart('appendix-1')!.build(
+      context(format.id, {
+        facts: grouped,
+        document: resolveViaDocument(format, grouped),
+        assessment: assessVia({ objectiveId: 'partial-retention', result: null, review: judgement }),
+      }),
+    )
+    const text = all(out.blocks)
+    expect(text).toContain('Lakeshore, arrow 2 carries its group’s step 4, rated on its own captured figure')
+    expect(text).toContain('X is Lakeshore, arrow 2’s own sightline figure')
+    // The arrow's form is judged: its adjusted figure is the group's Y on its own X, 9% × (1 + 0.14 × 0).
+    expect(captured.adjusted?.percent).toBeCloseTo(9, 5)
+    expect(out.toComplete?.some((item) => item.startsWith('Lakeshore, arrow 2: class by eye'))).toBe(false)
+  })
+
+  it('judge every view standing at the run’s station, not only the first: two arrows of one viewpoint', () => {
+    const judgement = {
+      ocular: { visibleness: 'difficult', scale: 'small', shape: 'natural' },
+      design: {
+        'force-lines': 0,
+        'natural-character': 0,
+        'edge-treatment': 0,
+        distance: 0,
+        position: 0,
+        'number-size-spacing': -1,
+      },
+      roads: 0,
+      retention: 'low',
+    } as const
+    const arrow = (name: string) => ({ ...facts.viewpoints[0], name, atAssessment: true, judged: true })
+    const twoArrows: DocumentFacts = {
+      ...facts,
+      viewpoints: [arrow('Lakeshore, arrow 1'), arrow('Lakeshore, arrow 2')],
+    }
+    const format = findDocumentFormat('appendix-1-net-private-rock')!
+    const out = findReportPart('appendix-1')!.build(
+      context(format.id, {
+        facts: twoArrows,
+        document: resolveViaDocument(format, twoArrows),
+        assessment: assessVia({ objectiveId: 'partial-retention', result: null, review: judgement }),
+      }),
+    )
+    const text = all(out.blocks)
+    expect(text).toContain(
+      'The judgements on the forms for Lakeshore, arrow 1 and Lakeshore, arrow 2 are the reviewer’s step 4 record at the assessment station, where they all stand.',
+    )
+    // Neither arrow's form is left for the reviewer: before, the second printed the run's lines only.
+    expect(out.toComplete?.some((item) => /arrow \d: class by eye/.test(item))).toBe(false)
+  })
+
   it('write the EA memo’s existing conditions from the inventory read, and visibility from the run', () => {
     const noVqo = context('referral-panoramas', { landform: null, inventory: null })
     const memo = all(findReportPart('ea-visual-memo')!.build(noVqo).blocks)
@@ -231,6 +324,63 @@ describe('the templates the reference comparison found missing', () => {
     expect(blockVisibilitySentences(ctx).map((s) => s.text)).toEqual([
       'From Lakeshore, Block X1 is visible, with 40% of its ground in view; Block X2 is not expected to be visible.',
     ])
+  })
+
+  it('print each viewpoint’s page, pictures, calculation and form together, its map beside its table', () => {
+    const second = { ...facts.viewpoints[0], name: 'Ridge road', greenUp: '20 years, the default' }
+    const two: DocumentFacts = { ...facts, viewpoints: [facts.viewpoints[0], second] }
+    const picture = (view: string, over = {}) => ({
+      view,
+      caption: `${view}: picture`,
+      dataUrl: 'data:image/png;base64,',
+      width: 1500,
+      height: 400,
+      ...over,
+    })
+    const names = ['Lakeshore', 'Ridge road']
+    const ctx = context('appendix-1-net-private-rock', {
+      facts: two,
+      document: resolveViaDocument(findDocumentFormat('appendix-1-net-private-rock')!, two),
+      figures: names.map((name) => picture(name, { sheet: true })),
+      images: {
+        locationMaps: Object.fromEntries(
+          names.map((name) => [name, picture(`location ${name}`, { width: 400, height: 300 })]),
+        ),
+        before: Object.fromEntries(
+          names.map((name) => [name, { ...picture(`before ${name}`), source: 'render' as const }]),
+        ),
+      },
+    })
+    const blocks = findReportPart('viewpoint-sections')!.build(ctx).blocks
+    const outline = blocks.map((block) =>
+      block.kind === 'heading'
+        ? block.text
+        : block.kind === 'form'
+          ? `form: ${block.rows[0].map((cell) => cell.title).join(' + ')}`
+          : block.kind,
+    )
+    const at = (name: string) => outline.indexOf(name)
+    for (const name of names) {
+      const page = at(name)
+      expect(outline[page + 1], name).toBe('form: Viewpoint + Location')
+      expect(at(`Calculation, ${name}`)).toBeGreaterThan(page)
+      expect(outline.slice(page, at(`Calculation, ${name}`))).toContain('figurePair')
+      expect(at(`Appendix 1: Visual impact assessment summary form, ${name}`)).toBeGreaterThan(
+        at(`Calculation, ${name}`),
+      )
+    }
+    expect(at('Ridge road')).toBeGreaterThan(at('Appendix 1: Visual impact assessment summary form, Lakeshore'))
+    // The figure prints its own calculation box: only what it does not carry follows it.
+    const calc = (name: string) => blocks[at(`Calculation, ${name}`) + 2]
+    expect(calc('Lakeshore').kind).not.toBe('fields')
+    expect(calc('Ridge road')).toMatchObject({ kind: 'fields', rows: [{ label: 'Green-up of existing openings' }] })
+    // The calculations part keeps every field under its figure.
+    const full = findReportPart('calculations')!.build(ctx).blocks
+    expect(
+      full
+        .filter((block) => block.kind === 'fields')
+        .every((block) => block.kind === 'fields' && block.rows.length > 3),
+    ).toBe(true)
   })
 
   it('write one visibility sentence per viewpoint, its blocks grouped by what the run says of them', () => {
@@ -282,7 +432,7 @@ describe('the templates the reference comparison found missing', () => {
       .blocks.find((b) => b.kind === 'choices')
     expect(signOff).toMatchObject({ chosen: null, source: 'reviewer' })
     expect(all(findReportPart('purpose')!.build(ctx).blocks)).toContain(
-      'This assessment tests whether Blocks X1 and X2 meet the Partial Retention (PR) objective established for Landform 1, as seen from 1 viewpoint.',
+      'This assessment tests whether Blocks X1 and X2 meet the Partial Retention (PR) objective on Landform 1, as seen from 1 viewpoint.',
     )
   })
 })

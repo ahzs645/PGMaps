@@ -56,8 +56,23 @@ ribbon's tab row and View tab) changes it without reloading anything.
   `pgmaps-visuals-layout`). The Table button sits on the header's strip or in View.
 - On a phone, Guided mode keeps the steps in the bottom sheet under a one-line header; the Ribbon
   keeps its tab row and opens a step in a side sheet.
-- Panels cannot yet be opened in another window here (see `docs/workspace-interfaces.md`, **Known limits**): moving the road view would rebuild its map
-  and engine (see **Road view performance**), so detaching waits for a design that keeps them.
+- Every pane opens in another window or tab from its title bar's *Open panel in a separate window
+  or tab* (the toolkit's `FullscreenPanel detachable` through `TilePane`'s `window`; the summary
+  through `PanelWindowFrame`). The menu's wording is `visualsPaneWindow` (`visualsWorkspace.ts`,
+  DOM-free). A pane is **moved**, never copied: its map is built again in the new document and
+  this window stops drawing it, so the WebGL work is not doubled, and the menu says so. The plan
+  starts there where it stood (`planCameraRef`, kept on each `onMoveEnd`); the road view is placed
+  again by `DriveCamera` from the pose, after about the 1.4 s rebuild `roadViewHeld` exists to avoid
+  on a swap, and `eyeMapRef` follows it, so *Save viewpoint*, captures and figures still read it.
+  A moved map draws on its own window's frames (MapLibre 6's owner window; `DriveCamera` and
+  `ForestOverlay` take theirs from the map's container too), so it keeps going behind the page and
+  stops when its own window is hidden, as a background tab does: *Save viewpoint*, a figure or a
+  report render taken then waits for a frame and fails, which the road view's menu says.
+  The road view cannot move while another engine draws it (its worker and frame belong to this
+  window) or while it is closed, and the summary waits for a run: the menu lists its choices inert
+  with the reason, and a pane that is out when that happens comes back. A phone offers none: its
+  browser opens a tab, which puts this page, whose frame loop draws the pane, in the background.
+  Keyboard listeners on this page's `window` (the plan tools' Escape) do not reach a moved pane.
 
 ## The sidebar follows the VIA handbook's five steps
 
@@ -84,7 +99,17 @@ view's block, else the first block. Adopting a landform selects the landform,
 so this is what keeps *Find a landform in the BC inventory*'s *Search near
 cutblock*, the *Facing …* beside step 1's *Add a view on the map*, the map's
 *Add a view of interest*, the viewpoint inventory and the header's site name
-on that block (an opened project's own title still names the site). Over
+on that block (an opened project's own title still names the site). On the
+plan, right-clicking a block offers *Focus on <block>* in the map's menu
+(`PlanBlockFocus.tsx`, the block found by `blockAtPoint`, the smallest where
+blocks overlap): it selects the block and frames it on the plan, and leaves
+the road view open, unlike the Cutblocks row's zoom. A row of the EVQO overlap
+list does the same (`onFocusBlock`). It is a menu entry
+through `useMapContextMenuActions` (its `at` names the block, or leaves the
+entry out off a block), never a click handler, so a plain click keeps its own
+job (`PlanClickToMove` while the road view is open); it is greyed while a
+drawing, a measurement or a point pick holds the plan. The road view's map has
+no menu (`essentials={false}`): its camera is the drive's. Over
 twelve blocks (`BLOCK_LIST_FOLD_ABOVE`) **Cutblocks** lists the selected block,
 the reviewer's block and the blocks the last run assessed first, and folds the
 rest into one *N other blocks* row whose cards, the same as above, are drawn
@@ -411,8 +436,15 @@ of interest (`viewGroups.ts`, DOM-free):
   (`assessAtCapture`: X is its `sightlinePercent`, the distance its own), which
   leaves out what only a run gives: the number-size-spacing suggestion, retention
   measured from the blocks, and a partial cut's Table 6 figure (a view that sees
-  one gets no adjusted figure). Appendix 1's breakdown, and the one class met
-  from all viewpoints, stay the run station's.
+  one gets no adjusted figure). The VIA report's Appendix 1 prints such a view's
+  form judged too (`DocumentViewpoint.captured`): its group's terms, design,
+  roads, retention and rationale on its own captured X, with the a, b, c
+  breakdown left to the station's form and said so. The breakdown, and the one
+  class met from all viewpoints, stay the run station's. Every view standing at
+  the run's station (`atAssessment`: two arrows of one inventory viewpoint share
+  its one eye station) prints the station's judged form, not only the first:
+  before, the second arrow's form was printed blank and listed under *To
+  complete* although the facts judged it (CHU_26_1 trial, 2 December 2026).
 
 **A view saved by hand is a view of interest.** *Save viewpoint* on the road
 view's bar lists what it saved with the views (`handSaveLink`): standing at a
@@ -687,8 +719,11 @@ crest* and *split at draws* off), and draws it on the plan with the finder's
 candidates. *Read for every view* reads them one after another and draws them
 together. Like every terrain reading it is a candidate: only *Adopt for this
 view*, or *Adopt each for its view* for the readings that can be adopted, takes
-one, and a reading that finds little beyond the block (`blockOnly`) cannot be
-adopted. The row says which case it is (`viewLandformVerdict`): a face round the
+one. A reading that finds little beyond the block (`blockOnly`) is not offered
+by *Adopt for this view*; when the block is seen it offers *Adopt anyway*
+(`overridable`), for a view that shows the face as one hillside although the
+terrain read little round the block (a 58 ha block on a 115 ha face seen across
+a valley, 1 December 2026). The row says which case it is (`viewLandformVerdict`): a face round the
 block seen from here; a block seen with little hillside round it; or a block the
 terrain hides from here, when the reading is the land seen in front of it
 (`seededBy: 'in-front'`), titled and, if adopted, named "Face in front of …",
@@ -1167,7 +1202,10 @@ waits for it, and the pane says what it waits for; the outputs that draw views
 wait for a run in progress (`waitsForRun`).
 
 **The export makes what it reads.** The block note, FS1252, field brief,
-worksheet and Castor constraint read the run (`RUNS_ON_EXPORT`). When it is missing or stale, Preview
+worksheet, Castor constraint, VIA report and VIA document read the run
+(`RUNS_ON_EXPORT`; the two VIA outputs for the station's step 4 rating, its a, b
+and c lines and the extent met, which a report written after a reload with no
+run left under *To complete*). When it is missing or stale, Preview
 and Download start it themselves in the analysis worker (the sidebar's own run,
 `useVisibilityAnalysis`), show its progress in the pane, and write the file from
 the render after it finishes and the page settles (`exportPreparation`, the
@@ -1636,7 +1674,7 @@ the reviewer's.
 | Piece | Read from |
 | --- | --- |
 | Landform, its gross area and provenance | The scene's landform target (`inventoryUnitId`, `source`) |
-| Inventory units under it | The live inventory read, sampled over the landform; never stored |
+| Inventory units under it | The live inventory read, sampled over the landform; never stored. Each is named by its VLI polygon number, as "VLI" prints it, never its VSU number |
 | Blocks gross and net | The scene's block and mask geometry; a partial cut is never cleared ground (its Table 6 equivalent counts only where seen), dispersed retention keeps its geometry |
 | Masks and their effect | `MASK_LABELS` and the run's ledger: natural non-green ground leaves both denominators, private land leaves them only with `privateLandOutOfDenominator`, permanent disturbance and *Wildlife tree patch / retention* stay in them; none counts alteration. A mask traced on another landform is out of this scope |
 | Planimetric denominator | The run's `landformForestedAreaMeters` (VRI treed area), read, never recomputed |
@@ -3340,6 +3378,13 @@ CPU (`atlasMips.ts`) with each cell's alpha rescaled so the share of texels
 past the cut-out threshold matches the full-size cell's. A GPU box filter
 thins a ragged crown with distance, and a thinner far canopy would screen less
 of a block than the stand it stands for.
+
+**One atlas upload a map.** Every band of the stand draws from the same
+atlas, so its texture and surface sheet are uploaded once per WebGL context
+(`sharedAtlas` in `treeLayer.ts`) and deleted with the last band using them.
+Uploaded per band, each rebuild of the stand built and uploaded its mip chain
+once a band, on the main thread, three times in three seconds before the
+road view crashed (same trace); `treeLayerAtlas.test.ts` pins the count.
 
 ### Baked tree cards
 
@@ -5303,6 +5348,14 @@ below). The reports share most of their parts:
 | Consultant VIA (22, 23)                            | Regulatory frame, the three elements, Table 7, the term tables, methods, Tables 1-5, block discussion, references |
 | Environmental assessment visual memo, no VQO (26)  | Existing conditions from the inventory read, observer viewpoints, visibility per viewpoint, effect criteria       |
 
+A viewpoint prints by its place. Where several views share one, a view of
+interest prints its own name when no other view has it (two arrows of one
+inventory viewpoint, `FactsView.planned`), and a saved road view its "place, km
+along" line, as before. The project information's *VLI polygon* column prints
+the polygon number (`InventoryUnitRow.polygon`), never the VSU number, and a
+landform proposed from the terrain is said to be so in Methods even when the
+view it was read from is named after an inventory viewpoint.
+
 **Scales and matrices** (`viaReport/matrices.ts`) are drawn from the tables the
 page already holds, never a copy: FPPR s. 1.1's criteria, the Appendix 1 bar
 (0 1.5 4 7 12 18 24 30+) with X and the adjusted figure marked, the P-MM arrow,
@@ -5451,8 +5504,27 @@ matrices wider than seven columns print on a landscape page, and each analysis
 sheet fills its own 11 × 17 landscape page with the calculation fields as one
 strip under it. A report with a `calculations` part composes its figures on that
 page (`tabloidFigure`): a family A style is already an 11 × 17 sheet, and any
-other style's analysed figure is composed as wide as the page holds it and
-centred. Before, every report figure was the block note's 612 pt analysed figure,
+other style's analysed figure is composed as large as the page holds it, at
+its own size, never padded to the page's shape. Padded to 1224 × 792, a
+panorama floated in a band of white that the calculation page then shrank again
+under its headings (the CHU_26_1 trial, 2 December 2026). The report marks
+such a figure a sheet (`ReportFigure.sheet`, read by `isSheet`) so it prints on
+the 11 × 17 page and is fitted to it, whatever its shape. A
+before/after pair whose pictures are both panoramas (`PANORAMA_PAIR_ASPECT`,
+2.5 wide to 1 high) prints on a landscape page of its own; down a portrait page
+it filled a third of it. The viewpoint pages (`viewpoint-pages`) open each
+viewpoint on a page of its own, its table beside its location map (a two-cell
+`form` row) and what it sees under them, as 06's and 07's do. The 2022 handbook
+report keeps each viewpoint's pages together (`viewpoint-sections`, 06 and
+07): its page, its pictures before and after, its calculation sheet and its
+Appendix 1 form, then the next viewpoint. It builds each piece with the parts
+that print them one kind at a time (`viewpointPage`, `simulationPairs`,
+`calculationFor`, `appendixForms`), so the pieces read the same in either
+order, and an own recipe can still choose those parts. There the analysed
+figure prints its own calculation box, so only what the box does not carry
+follows it (the green-up of existing openings, the existing disturbance's basis
+and the terrain note); the `calculations` part keeps every field under its
+figure. Before, every report figure was the block note's 612 pt analysed figure,
 so 06's (`analysed-photo-private-land`, 612 pt wide whatever the view) missed
 the 11 × 17 test (`isSheet`) and printed at the legal page's text width, a
 two-frame panorama a thin band; a
@@ -5629,7 +5701,13 @@ viewpoints and the established VQO polygons (hatched and labelled when the
 inventory has been read; never read for the report) on imagery, with a legend,
 scale bar and north arrow drawn by the block-sheet engine (01's VLI map, 22's
 Appendix A1, 26's Figure 1); a location map per viewpoint with its view wedge
-and a regional map (26); a before picture per viewpoint (a lined-up field photo,
+and a regional map (26). The overview and location maps draw each view's
+direction as the inventory draws its arrows (`viewArrowOps`): a shaft from the
+star along the view's bearing with a filled head, keyed "Viewing direction". Views
+standing at one place (an inventory viewpoint's arrows) share one star and one
+name, and each arrow carries its own ("arrow 1") at its tip (`viewpointPlaces`);
+a view whose bearing was not kept has a star and no arrow, and the regional map
+draws none; a before picture per viewpoint (a lined-up field photo,
 else a before-harvest render of the view's own framing); and an overhead render
 with obliques of the nearest blocks (01 p7). The obliques' map pitch is the
 recipe's (`ReportRecipe.obliquePitch`, `DEFAULT_OBLIQUE_PITCH` 60°, looking down
@@ -6111,7 +6189,13 @@ it, as does the engine's address changing) a capture in flight is rejected with
 sitting at *building the scene* until the 15 min capture timeout: the engine's
 *ready* reached the new bridge, which had nothing waiting. That is what kept a
 render queued on a page that had already built a VIA report at "0 of 1 done":
-the long-open page in the shared checkout saw a reload mid-capture. A job also
+the long-open page in the shared checkout saw a reload mid-capture. An engine
+that stops answering (no hello within 30 s of a cold start, or no reply to a
+capture within its 15 min) is treated the same way, as an `EngineSilentError`:
+the engine is started again, with every scene it held, and the job goes back in
+the queue, under the same limit of two. Nanite stopped this way drawing the
+first frame of a 1.1 million stem stand (2 December 2026); before, the job
+failed with *no answer from Nanite Forest* and drew only after a reload. A job also
 waits (up to 90 s) for the road view's terrain, which reloads whenever the
 scene's polygons change, rather than drawing the unframed road view, and the
 export waits through that reload (`renderer.settling`) instead of failing with
@@ -6119,6 +6203,10 @@ export waits through that reload (`renderer.settling`) instead of failing with
 again. A closed road view is settling too, not unavailable (`renderer.roadView`):
 the export's `prepare` opens it where the reviewer stands, waits for its terrain
 (`ROAD_VIEW_SETTLE_MS`, counted from the open and only while no run is going),
+asking whether it must open only after the capture and the run (a capture's step
+back runs the assessment, which closes the road view, and can owe the renders
+only then: asked before, the export waited 90 s on a road view nobody opened)
+and opening it again, up to three times, when a run closes it,
 draws, and closes it again when the dialog closes, as a capture hands the road
 view back. Only a blocked engine (no WebGPU, no address) makes the output
 unavailable. In development `window.__visualsSavedViews` lists the saved and shelved
@@ -6364,6 +6452,33 @@ Why there is no stored copy (checked 10–11 November 2026):
 
 Existing harvest, RESULTS forest cover and VRI are live queries too.
 
+### Established VQO overlap across a plan
+
+Step 1's Cutblocks section has a fold, **Established VQO overlap**
+(`BlockEvqoOverlap.tsx` over `evqoOverlap.ts`, DOM- and network-free with the
+query passed in), that lists every block on the page against the inventory's
+mapped established objectives. It reads only on the reviewer's click: a district
+plan spans more than one read holds (the 5-year plan tried on 1 December 2026
+spans about 2.1° × 1.7°, past the 1.5° clamp), so blocks are grouped by the
+centre of their box into 0.25° cells (`OVERLAP_READ_CELL_DEGREES`) and each
+cell's blocks are read in one `queryVisualInventory` call, four at a time. That
+plan's 110 blocks took 5 s.
+
+Each block's share under each objective is its BC Albers area inside that
+objective's units (dissolved, through `albersOverlay.ts`) over its own area. An
+overlap under `EVQO_SLIVER_HA` (0.01 ha) is two boundaries meeting and is left
+out, so a block touching a Retention unit along its edge is not ordered as a
+Retention block. A read that fails leaves its blocks *Not read*, never "none",
+and a read DataBC cut short marks its blocks.
+
+The list orders by **Objective** (the most important objective the block lies
+on, Preservation first), **Overlap %** (the share under any established
+objective, largest first) or **Both** (by objective, then by the share under
+it); ties go by name and blocks not read go last. It is a screen beside the
+blocks: it changes no scene, run or printed figure, and the objective a landform
+is assessed against stays step 1's *Landform and objective*. Adding, removing or
+reshaping a block marks the list out of date; it is never re-read unasked.
+
 ### Keep inventory copies
 
 *Offline and storage → Inventory copies* (off by default) lets the page work
@@ -6399,7 +6514,11 @@ an argument, and stamps its result with `readAtOf(response)`.
 The road view's *Existing forest and regrowth* records (harvest, planting and
 forest cover, `bcForestHistory.ts`) are read per fixed grid cell (0.1° × 0.06°,
 `forestHistoryAreas` in `regrowth.ts`) within 3 km of the road or a target, never
-one box around them all, at most 48 cells and four requests at a time. The
+one box around them all, at most 48 cells and four requests at a time. Cells
+are kept nearest the road first, so a cap keeps the ground the view stands in:
+taking the targets' cells first, a district plan's 110 blocks over two degrees
+used all 48 and left the road view's own surroundings unread (a crashed road
+view's trace, 1 December 2026). With no road, the targets keep their order. The
 queries are unsorted: with `orderByFields`, DataBC ranked every match before
 returning the first 1,000, which took 20–41 s for forest cover over a 1.5° box
 (25,166 polygons) and kept records by ID rather than by nearness. A request has

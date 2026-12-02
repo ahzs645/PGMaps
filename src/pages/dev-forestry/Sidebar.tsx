@@ -53,6 +53,7 @@ import { summariseUnits, type BcSensitivityUnit } from './bcVisualInventory'
 import { ResultsPanel } from './ResultsPanel'
 import { FoldedBlockList } from './FoldedBlockList'
 import { blocksOutsideAssessment, splitBlockList } from './blockFocus'
+import { BlockEvqoOverlap } from './BlockEvqoOverlap'
 import { formatKm } from './measureFormat'
 import { SubLandformFields } from './ReviewRecordFields'
 import { ROLE_COLORS, targetAreaHectares, type ForestryScene } from './scene'
@@ -539,6 +540,9 @@ export type SidebarProps = {
   /** The block the reviewer works on (`reviewerBlockId`): a long Cutblocks list keeps it unfolded. */
   reviewerBlockId?: string | null
   onZoomToTarget: (targetId: string) => void
+  /** Selects a block and frames it on the plan, leaving the road view open (the plan's *Focus on*); lists that pick a
+   * block from afar, such as *Established VQO overlap*, use it. Absent, they only select. */
+  onFocusBlock?: (targetId: string) => void
   /** Opens a retention or partial-cut block's stand prescription. */
   onOpenPrescription?: (targetId: string) => void
   /** Each prescribed block's one-line reading, by target id. */
@@ -745,6 +749,7 @@ export function Sidebar({
   onRemoveTargets,
   reviewerBlockId = null,
   onZoomToTarget,
+  onFocusBlock,
   onOpenPrescription,
   prescriptionLines,
   drawMode,
@@ -838,6 +843,7 @@ export function Sidebar({
   // first and the rest fold, and *Remove blocks outside the assessment…* names the blocks no viewpoint reaches.
   // Display and editing only: nothing here changes the run until a removal changes the scene.
   const [otherBlocksOpen, setOtherBlocksOpen] = useState(false)
+  const [evqoOverlapOpen, setEvqoOverlapOpen] = useState(false)
   const maxViewMeters = result?.settings.maxViewDistanceMeters ?? scene.settings.maxViewDistanceMeters
   const assessedBlockIds = useMemo(
     () =>
@@ -1484,6 +1490,23 @@ export function Sidebar({
                       )}
                     </ToolDisclosure>
                   )}
+                  <ToolDisclosure
+                    label="Established VQO overlap"
+                    summary="Which blocks lie on an established objective, and how much of each"
+                    help="Every block against the visual landscape inventory's mapped established objectives (EVQO), read live from DataBC round the blocks when you check. Order the blocks by the most important objective they lie on (Preservation first), by the share of the block under any objective, or both. Shares are mapped areas in BC Albers; a screen beside the blocks, not the objective a landform is assessed against, and it changes no run."
+                    open={evqoOverlapOpen}
+                    onOpenChange={setEvqoOverlapOpen}
+                    toggleProps={{ 'data-forestry-disclosure': 'evqo-overlap' }}
+                  >
+                    {/* Mounted only while open, so a check is never started or kept for a closed fold's sake. */}
+                    {evqoOverlapOpen && (
+                      <BlockEvqoOverlap
+                        blocks={blocks}
+                        selectedId={selectedTargetId}
+                        onSelect={onFocusBlock ?? onSelectTarget}
+                      />
+                    )}
+                  </ToolDisclosure>
                   {onRemoveTargets && outsideBlockIds.length > 0 && (
                     <ConfirmRemoveButton
                       label="Remove blocks outside the assessment"
