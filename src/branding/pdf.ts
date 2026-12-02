@@ -1,3 +1,4 @@
+import { drawSvgOnPdf } from '@/lib/svgToPdf'
 import type { jsPDF } from 'jspdf'
 import { pdfFontProblem, type ExportBrand, type UploadedLogo } from './model'
 import { fitLogoBox } from './presentation'
@@ -47,21 +48,12 @@ export async function drawPdfBrandLogo(
     throw Error('This logo needs more room for its minimum size. Use a larger sheet or turn export branding off.')
   const doc = new DOMParser().parseFromString(logo.svg, 'image/svg+xml')
   const svg = document.importNode(doc.documentElement, true) as unknown as SVGSVGElement
-  const host = document.createElement('div')
-  host.style.cssText = 'position:fixed;left:-100000px;top:0;visibility:hidden'
-  host.append(svg)
-  document.body.append(host)
-  try {
-    const { svg2pdf } = await import('svg2pdf.js')
-    await svg2pdf(svg, pdf, {
-      x: x + artWidth * space,
-      y: y + artWidth * space,
-      width: artWidth,
-      height: artWidth / ratio,
-    })
-  } finally {
-    host.remove()
-  }
+  await drawSvgOnPdf(pdf, svg, {
+    x: x + artWidth * space,
+    y: y + artWidth * space,
+    width: artWidth,
+    height: artWidth / ratio,
+  })
 }
 
 /**

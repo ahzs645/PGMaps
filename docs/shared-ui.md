@@ -1469,6 +1469,12 @@ step and state in `aria-describedby`. `InfoTip`'s (i) keeps a 20 px icon with a
   `MONTH_SHORT_NAMES`. Pass `DEFAULT_LOCALE` to any direct `toLocaleString`.
 - `color.ts`: `hexToRgba`, `readableTextColor`, `colorForKey`.
 - `download.ts`: `downloadBlob`, `downloadText`.
+- `svgToPdf.ts`: an SVG a page already draws, into a PDF as vectors (svg2pdf.js): `svgToPdfBlob` for a
+  one-page PDF at the SVG's size, `drawSvgOnPdf` to place one on a page of a larger PDF, and the
+  preparation both need (`prepareSvgTextForPdf`: text folded to WinAnsi Helvetica and weights made
+  normal or bold, attributes and inline styles alike; `prepareNestedSvgsForPdf`: a nested `<svg>`
+  sized by its attributes, not a copied `width: 100%`). The plot book, the brand logo and the
+  water-temperature chart use it; never rasterize a chart that is already SVG to put it in a PDF.
 - `jsonGuards.ts`: `object`, `strictObject`, `text`, `bool`, `int`, `oneOf`, `list`,
   `optional`, `distinct` for parsing served configuration or browser storage by hand. Each throws
   an Error naming the field; there is no schema library in the browser bundle.

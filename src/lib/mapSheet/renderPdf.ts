@@ -60,25 +60,29 @@ function foldCharacter(c: string): string {
  * languages; letters beyond it lose only their accents, so a name stays readable.
  */
 export function pdfText(value: string, { unicodeLetters = false }: { unicodeLetters?: boolean } = {}): string {
-  return value
-    .normalize('NFC')
-    .replace(/[−‒]/g, '-')
-    .replace(/[–—]/g, ' - ')
-    .replace(/→/g, ' to ')
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/…/g, '...')
-    .replace(/ · /g, ' - ')
-    .replace(/·/g, '-')
-    .replace(/[≥]/g, '>=')
-    .replace(/[≤]/g, '<=')
-    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => String('⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)))
-    .replace(/÷/g, '/')
-    .replace(/≈/g, '~')
-    .replace(/√/g, 'sqrt')
-    .replace(/[^\x20-\x7e]/gu, (c) =>
-      printable(c) || (unicodeLetters && /^[\p{L}\p{M}]$/u.test(c)) ? c : foldCharacter(c),
-    )
+  return (
+    value
+      .normalize('NFC')
+      .replace(/[−‒]/g, '-')
+      .replace(/[–—]/g, ' - ')
+      .replace(/→/g, ' to ')
+      .replace(/[‘’]/g, "'")
+      .replace(/[“”]/g, '"')
+      .replace(/…/g, '...')
+      .replace(/ · /g, ' - ')
+      .replace(/·/g, '-')
+      .replace(/[≥]/g, '>=')
+      .replace(/[≤]/g, '<=')
+      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => String('⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)))
+      .replace(/÷/g, '/')
+      .replace(/≈/g, '~')
+      .replace(/√/g, 'sqrt')
+      // A chart legend's dot: WinAnsi has the bullet.
+      .replace(/[●⬤]/g, '•')
+      .replace(/[^\x20-\x7e]/gu, (c) =>
+        printable(c) || (unicodeLetters && /^[\p{L}\p{M}]$/u.test(c)) ? c : foldCharacter(c),
+      )
+  )
 }
 
 /** The characters `pdfText` cannot fold and would print as "?", for tests over a sheet's text. */

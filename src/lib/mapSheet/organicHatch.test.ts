@@ -120,6 +120,8 @@ describe('place names in PDF text', () => {
   it('prints Latin-1 and WinAnsi letters, and folds only what the font lacks', () => {
     expect(pdfText('Québec, Nuñez, Ålesund, Œuvre, Šibenik')).toBe('Québec, Nuñez, Ålesund, Œuvre, Šibenik')
     expect(pdfText('Sḵwx̱wú7mesh Úxwumixw')).toBe('Skwxwú7mesh Úxwumixw')
+    // A chart legend's dot prints as WinAnsi's bullet, not "?".
+    expect(pdfText('● A: River A')).toBe('• A: River A')
     expect(pdfText('Łódź')).toBe('Lódz')
     expect(pdfTextUnfolded('Québec Sḵwx̱wú7mesh')).toEqual([])
     expect(pdfTextUnfolded('ʔaq̓am')).toEqual(['ʔ'])

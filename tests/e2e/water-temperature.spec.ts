@@ -541,7 +541,10 @@ test('aggregate markers, period tooltips and all chart download formats retain t
         if (title === 'Air vs. water') expect(svg).toContain('data:image/png;base64,')
       } else if (format === 'PDF') {
         expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
-        expect(bytes.toString()).toContain('/Subtype /Image')
+        // Drawn as vectors with real text; only the scatter's canvas stays a picture.
+        expect(bytes.toString()).toContain('/BaseFont /Helvetica')
+        if (title === 'Air vs. water') expect(bytes.toString()).toContain('/Subtype /Image')
+        else expect(bytes.toString()).not.toContain('/Subtype /Image')
       } else if (format === 'PNG') {
         expect(bytes.subarray(1, 4).toString()).toBe('PNG')
         const redPixels = await page.evaluate(async (data) => {

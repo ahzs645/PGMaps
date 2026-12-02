@@ -1,5 +1,6 @@
 import { captureChartSvg, rasterizeChart, type ChartSeries } from '@pgmaps/geo-toolkit/visualizations/react'
 import { downloadBlob } from '@/lib/download'
+import { svgToPdfBlob } from '@/lib/svgToPdf'
 
 /** The toolkit captures the chart; PG Maps owns filenames, PDF dependency and browser downloads. */
 export function chartDownloads(title: string, subtitle: string, series: readonly ChartSeries[]) {
@@ -13,17 +14,14 @@ export function chartDownloads(title: string, subtitle: string, series: readonly
       const snapshot = captureChartSvg(plot, { title, subtitle, series })
       const filename = `water-temperature-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
       if (format === 'svg') return downloadBlob(snapshot.blob, `${filename}.svg`)
+      // The PDF draws the chart's own SVG as vectors: sharp at any zoom, its text selectable.
+      if (format === 'pdf')
+        return downloadBlob(
+          await svgToPdfBlob(await snapshot.blob.text(), { width: snapshot.width, height: snapshot.height }),
+          `${filename}.pdf`,
+        )
       const image = await rasterizeChart(snapshot, format === 'jpeg' ? 'image/jpeg' : 'image/png')
-      if (format !== 'pdf') return downloadBlob(image, `${filename}.${format}`)
-      const { jsPDF } = await import('jspdf')
-      const pdf = new jsPDF({
-        orientation: snapshot.width > snapshot.height ? 'landscape' : 'portrait',
-        unit: 'px',
-        format: [snapshot.width, snapshot.height],
-        hotfixes: ['px_scaling'],
-      })
-      pdf.addImage(new Uint8Array(await image.arrayBuffer()), 'PNG', 0, 0, snapshot.width, snapshot.height)
-      downloadBlob(pdf.output('blob'), `${filename}.pdf`)
+      downloadBlob(image, `${filename}.${format}`)
     },
   }))
 }
