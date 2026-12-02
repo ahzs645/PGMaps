@@ -9073,6 +9073,84 @@
         "layerCount": 1,
         "sceneCount": 0
       }
+    },
+    {
+      "file": "bc-rule-of-road.json",
+      "revision": "367e790884bd",
+      "catalog": {
+        "slug": "bc-rule-of-road",
+        "title": "Two rules. One province.",
+        "kind": "map-story",
+        "theme": "slate",
+        "owner": "PGMaps · PofBC artwork",
+        "created": "2026-12-01",
+        "updated": "Story authored 2026-12-01",
+        "region": "British Columbia · Prince George",
+        "status": "Historical interpretation · provisional boundary",
+        "summary": "British Columbia’s switch from left to right, 1920–1922. Two posters, a dividing line, and Prince George’s place in the change.",
+        "sourceNote": "1911, 1920 and 1921 Highway Acts; contemporary Public Works notice and newspaper reporting; supplied provisional traffic-district GIS, version 0.1; PofBC vector reconstructions. Modern basemap is for orientation.",
+        "details": [
+          "Follow the July 1920 split and January 1, 1922, 6 a.m. changeover through a scrolling map story.",
+          "Explore the two posters, Prince George’s District 2 setting, and six portions of the statutory dividing line.",
+          "The final changeover time follows the 1921 amendment. The drawn boundary remains a provisional reconstruction."
+        ],
+        "image": {
+          "src": "/data/story-documents/bc-rule-of-road/media/cover.svg",
+          "alt": "A map of British Columbia introduces the two traffic districts and the province’s 1920–1922 change of driving rule."
+        },
+        "links": [
+          {
+            "label": "1920 notice · PofBC",
+            "href": "https://projects.ahmadjalil.com/PofBC/?view=posters&poster=rule-of-road-1920"
+          },
+          {
+            "label": "1921 notice · PofBC",
+            "href": "https://projects.ahmadjalil.com/PofBC/?view=posters&poster=rule-of-road-1921"
+          },
+          {
+            "label": "1920 district definition",
+            "href": "https://www.bclaws.gov.bc.ca/civix/document/id/hstats/hstats/2090836532#page=2"
+          },
+          {
+            "label": "1921 changeover amendment",
+            "href": "https://www.bclaws.gov.bc.ca/civix/document/id/hstats/hstats/981092018#page=2"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Traffic districts",
+            "value": "2"
+          },
+          {
+            "label": "Historical notices",
+            "value": "2"
+          },
+          {
+            "label": "Boundary segments",
+            "value": "6"
+          }
+        ],
+        "files": [
+          {
+            "label": "Story document",
+            "detail": "Native editorial JSON with maps, chapters and citations; linked in Sources & map"
+          },
+          {
+            "label": "District polygons",
+            "detail": "Provisional WGS84 GeoJSON; linked in Sources & map"
+          },
+          {
+            "label": "Boundary segments",
+            "detail": "Six provisional segments with provenance; linked in Sources & map"
+          },
+          {
+            "label": "Reconstruction notes",
+            "detail": "Methods, date amendment and limitations; linked in Sources & map"
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 7
+      }
     }
   ]
 }
