@@ -14,16 +14,10 @@ import {
 } from '@/lib/sentinel2/limits'
 import type { SeriesPoint } from './areaSeries'
 import type { SentinelArea, SentinelAreaSeries } from './useSentinelAreaSeries'
+import type { AreaDrawing } from '../usePlanAreaDrawing'
 
 /** The plan's area sketch, as the panel needs it. */
-export type AreaDrawing = {
-  active: boolean
-  /** False while another plan tool holds the plan's clicks. */
-  canStart: boolean
-  points: number
-  start: () => void
-  cancel: () => void
-}
+export type { AreaDrawing }
 
 const SERIES_COLOUR = '#2563eb'
 const DROP_COLOUR = '#dc2626'

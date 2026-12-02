@@ -52,7 +52,8 @@ export interface CanopyHeightState {
 }
 
 let datesTable: Promise<ChmTileDates> | null = null
-const loadDates = () =>
+/** The imagery dates of every BC tile, loaded once a page. */
+export const loadDates = () =>
   (datesTable ??= import('@/lib/forestry/canopy/metaChmDates.bc.generated.json').then(
     (m) => m.default as unknown as ChmTileDates,
   ))

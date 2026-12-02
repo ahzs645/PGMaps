@@ -7,7 +7,11 @@ export const SENTINEL_ANCHOR_LAYER_ID = 'road-contours'
  * Part-transparent overlays (the canopy height map) that sit right under the anchor, above the
  * imagery. The imagery's rule passes over them, so the two never move each other back and forth.
  */
-export const PLAN_OVERLAY_LAYER_IDS: ReadonlySet<string> = new Set(['road-canopy-height'])
+export const PLAN_OVERLAY_LAYER_IDS: ReadonlySet<string> = new Set([
+  'road-canopy-height',
+  // The canopy's second layer while a change of colours hands over (`MapRasterHandoff`).
+  'road-canopy-height-handoff',
+])
 
 /**
  * The layer to move the imagery before, or null when it already sits right: above every other

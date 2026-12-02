@@ -1,13 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { canFinishSketch, sketchPolygon, type LngLat } from '@/lib/geo/mapSketch'
-import { polygonAreaM2 } from '../mapNotes'
-import { isPlanToolKey } from '../PlanTools'
-import type { ContextFeature } from '../types'
-import type { AreaDrawing } from './Sentinel2AreaSeries'
-import type { SentinelArea } from './useSentinelAreaSeries'
+import { polygonAreaM2 } from './mapNotes'
+import { isPlanToolKey } from './PlanTools'
+import type { ContextFeature } from './types'
 
-/** A cutblock (or any polygon feature on the plan) as the series' area. */
-export function areaFromFeature(feature: Pick<ContextFeature, 'id' | 'name' | 'geometry'>): SentinelArea | null {
+/** An area drawn on the plan or taken from a polygon on it: a Sentinel-2 series', a canopy export's. */
+export type PlanArea = {
+  id: string
+  name: string
+  geometry: GeoJSON.Polygon
+  /** Planar area as drawn, for the card. */
+  areaHa: number
+}
+
+/** A card's view of the drawing: whether it is under way, and its buttons. */
+export type AreaDrawing = {
+  active: boolean
+  /** False while another plan tool holds the plan's clicks. */
+  canStart: boolean
+  points: number
+  start: () => void
+  cancel: () => void
+}
+
+/** A cutblock (or any polygon feature on the plan) as an area. */
+export function areaFromFeature(feature: Pick<ContextFeature, 'id' | 'name' | 'geometry'>): PlanArea | null {
   if (feature.geometry.type !== 'Polygon') return null
   return {
     id: `feature:${feature.id}`,
@@ -20,17 +37,12 @@ export function areaFromFeature(feature: Pick<ContextFeature, 'id' | 'name' | 'g
 let drawn = 0
 
 /**
- * The plan's sketch for a Sentinel-2 area: the page keeps the draft and renders `MapSketchDraft`
- * with `add` and `finish`, and its own clicks stand aside while `draft` is set. Escape cancels,
- * Backspace takes the last point back and Enter closes, as the measure tool's keys do.
+ * The plan's sketch for an area (a Sentinel-2 series, a canopy export): the page keeps the draft and
+ * renders `MapSketchDraft` with `add` and `finish`, and its own clicks stand aside while `draft` is
+ * set. Escape cancels, Backspace takes the last point back and Enter closes, as the measure tool's
+ * keys do.
  */
-export function useSentinelAreaDrawing({
-  canStart,
-  onArea,
-}: {
-  canStart: boolean
-  onArea: (area: SentinelArea) => void
-}) {
+export function usePlanAreaDrawing({ canStart, onArea }: { canStart: boolean; onArea: (area: PlanArea) => void }) {
   const [draft, setDraft] = useState<LngLat[] | null>(null)
   const finishRef = useRef(() => {})
   const finish = () => {

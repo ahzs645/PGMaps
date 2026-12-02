@@ -1,39 +1,143 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronUp, Loader2, TreePine, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Loader2, Pentagon, TreePine, X } from 'lucide-react'
+import { COLOR_RAMPS, COLOR_RAMP_KIND_LABELS } from '@pgmaps/geo-toolkit/scales/colorRamps'
+import { isCustomRampId } from '@pgmaps/geo-toolkit/scales/customRamps'
+import { useCustomRamps } from '@pgmaps/geo-toolkit/ui/custom-ramps'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { CANOPY_HEIGHT_CLASSES } from '@/lib/forestry/blockSheet/styles'
+import { RampField } from '@/components/ui/ramp-field'
+import { StyledSelect } from '@/components/ui/styled-select'
+import { TextButton } from '@/components/ui/text-button'
+import { customRampStore } from '@/lib/customRamps'
+import { CANOPY_SHEET_COLORS, CANOPY_SHEET_RAMP } from '@/lib/forestry/canopy/canopyColouring'
+import { chmFileStem, CHM_EXPORT_ROAD_BUFFER_M, type ChmExportArea } from '@/lib/forestry/canopy/chmExport'
 import { CHM_MIN_ZOOM } from '@/lib/forestry/canopy/chmView'
+import type { LonLatBounds } from '@/lib/forestry/canopy/metaChm'
 import { labelStation } from '../roadStationing'
-import { CANOPY_LAYER_OPACITY } from './CanopyHeightLayer'
-import type { CanopyDates, CanopyHeightState } from './useCanopyHeight'
+import type { AreaDrawing, PlanArea } from '../usePlanAreaDrawing'
+import { boxArea, type CanopyExportGroup } from './canopyExportAreas'
+import { canopyYears, saveCanopyForGis } from './saveCanopyForGis'
+import type { CanopyColours } from './useCanopyColouring'
+import type { CanopyHeightState } from './useCanopyHeight'
 
 const percent = (share: number) => `${Math.round(share * 100)}%`
-const years = (d: CanopyDates) => {
-  const [a, b] = [d.from.slice(0, 4), d.to.slice(0, 4)]
-  return a === b ? a : `${a}–${b}`
-}
+
+/** The ramps offered for the canopy: the block sheet's colours first, then the toolkit's. */
+const CANOPY_RAMP_OPTIONS = [
+  { id: CANOPY_SHEET_RAMP, label: 'Block sheet classes', colors: CANOPY_SHEET_COLORS, group: 'Block sheet' },
+  ...COLOR_RAMPS.map((ramp) => ({
+    id: ramp.id,
+    label: ramp.label,
+    colors: ramp.colors,
+    group: COLOR_RAMP_KIND_LABELS[ramp.kind],
+  })),
+]
+
+const VIEW_ID = 'view'
+const DRAWN_ID = 'drawn'
+const ALL_BLOCKS_ID = 'all-blocks'
+
+type SaveState =
+  | { status: 'idle' }
+  | { status: 'saving'; done: number; total: number }
+  | { status: 'done'; text: string }
+  | { status: 'failed'; message: string }
 
 /**
- * The canopy height layer's card on the plan: its classes, the imagery years under the view and, on
- * request, what the active road's corridor reads. Values here; explanations behind the InfoTips.
- * Tiles load as the map moves, so their progress is the header's icon, never a line that comes and
- * goes, and the view's figures follow the view at rest.
+ * The canopy height layer's card on the plan: the imagery under the view, its colours, saving it for
+ * GIS and, on request, what the active road's corridor reads. Its classes are keyed in the plan's
+ * legend with everything else. Values here; explanations behind the InfoTips. Tiles load as the map
+ * moves, so their progress is the header's icon, never a line that comes and goes, and the view's
+ * figures follow the view at rest. Closing the card keeps the layer: the legend opens it again.
  */
 export function CanopyHeightPanel({
   state,
   paused,
   roadName,
   onClose,
+  colours,
+  exportAreas,
+  viewBounds,
+  drawing,
+  drawnArea,
 }: {
   state: CanopyHeightState
   paused: boolean
   roadName: string
   onClose: () => void
+  colours: CanopyColours
+  /** The project's blocks, polygons and road corridors. */
+  exportAreas: readonly CanopyExportGroup[]
+  /** The plan's view now, for saving what it shows. */
+  viewBounds: () => LonLatBounds | null
+  drawing: AreaDrawing
+  /** The area last drawn for the canopy, offered first once drawn. */
+  drawnArea: PlanArea | null
 }) {
   const [folded, setFolded] = useState(false)
   const corridor = state.corridor?.summary
+  const customRamps = useCustomRamps(customRampStore)
+  const blocks = exportAreas.find((group) => group.label === 'Blocks')?.areas ?? []
+  const [picked, setPicked] = useState<string>('')
+  const [save, setSave] = useState<SaveState>({ status: 'idle' })
+  const choice = picked || (drawnArea ? DRAWN_ID : (exportAreas[0]?.areas[0]?.id ?? VIEW_ID))
+  // A drawn area is chosen as soon as it is drawn.
+  const [lastDrawn, setLastDrawn] = useState(drawnArea)
+  if (drawnArea !== lastDrawn) {
+    setLastDrawn(drawnArea)
+    if (drawnArea) setPicked(DRAWN_ID)
+  }
+  /** The areas a choice saves, read when Save is clicked (the view as it is then). */
+  const areasFor = (id: string): { areas: ChmExportArea[]; zip: string } | null => {
+    if (id === VIEW_ID) {
+      const bounds = viewBounds()
+      return bounds ? { areas: [boxArea(VIEW_ID, 'Plan view', bounds)], zip: 'chm-v2_plan-view' } : null
+    }
+    if (id === DRAWN_ID)
+      return drawnArea
+        ? { areas: [{ id: drawnArea.id, name: drawnArea.name, shape: drawnArea.geometry }], zip: 'chm-v2_drawn-area' }
+        : null
+    if (id === ALL_BLOCKS_ID) return blocks.length ? { areas: blocks, zip: 'chm-v2_blocks' } : null
+    const area = exportAreas.flatMap((group) => group.areas).find((a) => a.id === id)
+    return area ? { areas: [area], zip: chmFileStem(area.name) } : null
+  }
+  const saveForGis = () => {
+    const chosen = areasFor(choice)
+    if (!chosen) return setSave({ status: 'failed', message: 'Choose an area to save.' })
+    const sheet = colours.colouring.ramp === CANOPY_SHEET_RAMP && !colours.colouring.reverse
+    const label = CANOPY_RAMP_OPTIONS.find((r) => r.id === colours.colouring.ramp)?.label ?? 'your own ramp'
+    setSave({ status: 'saving', done: 0, total: chosen.areas.length })
+    // No await before this: the save dialog opens inside the click.
+    saveCanopyForGis({
+      areas: chosen.areas,
+      classes: colours.classes,
+      classesNote: sheet
+        ? 'The block sheet canopy height classes, as the plan draws them.'
+        : `The block sheet canopy height classes in the colours chosen on the plan (${label}${colours.colouring.reverse ? ', reversed' : ''}).`,
+      zipName: chosen.zip,
+      onProgress: (done, total) => setSave({ status: 'saving', done, total }),
+    }).then(
+      ({ save: result, files }) => {
+        if (result.outcome === 'cancelled') return setSave({ status: 'idle' })
+        const cell = files[0] ? `${files[0].cellM.toFixed(1)} m cells` : ''
+        setSave({
+          status: 'done',
+          text: `${result.outcome === 'saved' ? 'Saved' : 'Downloaded'} ${result.fileName}: ${files.length} GeoTIFF${files.length === 1 ? '' : 's'}${cell ? `, ${cell}` : ''}.`,
+        })
+      },
+      (error) =>
+        setSave(
+          (error as { name?: string })?.name === 'AbortError'
+            ? { status: 'idle' }
+            : { status: 'failed', message: error instanceof Error ? error.message : 'The canopy could not be saved.' },
+        ),
+    )
+  }
+  const viewInfo = [
+    !paused && state.cellM !== null ? `${state.cellM.toFixed(1)} m cells` : null,
+    state.dates ? `imagery ${canopyYears(state.dates)}` : null,
+  ].filter(Boolean)
   return (
     <section
       className="w-64 max-w-full overflow-y-auto overscroll-none rounded-md border bg-background/95 p-2 text-xs shadow-sm"
@@ -58,7 +162,8 @@ export function CanopyHeightPanel({
           LiDAR at r 0.93 near Prince George), but its heights read low by an amount that changes from site to site (7.9
           m low at Prince George, 0.5 m on a licensee&apos;s LiDAR sheet), so no height here is corrected. The imagery
           is several years old: cuts since then still show as forest. Evidence for review only: it is never a
-          constraint, never feeds a route search and never changes a quantity.
+          constraint, never feeds a route search and never changes a quantity. Its classes are in the plan&apos;s
+          legend.
         </InfoTip>
         <Button
           size="icon-2xs"
@@ -69,7 +174,7 @@ export function CanopyHeightPanel({
         >
           {folded ? <ChevronDown className="size-3" /> : <ChevronUp className="size-3" />}
         </Button>
-        <Button size="icon-2xs" variant="ghost" aria-label="Hide canopy height" onClick={onClose}>
+        <Button size="icon-2xs" variant="ghost" aria-label="Close canopy height card" onClick={onClose}>
           <X className="size-3" />
         </Button>
       </div>
@@ -77,22 +182,107 @@ export function CanopyHeightPanel({
         <div className="mt-2 space-y-2">
           {paused && <InlineAlert>Zoom in to level {CHM_MIN_ZOOM} to load canopy height for this view.</InlineAlert>}
           {!paused && state.error && <InlineAlert tone="error">{state.error}</InlineAlert>}
-          <div className="grid grid-cols-4 gap-x-1 gap-y-0.5" data-testid="road-canopy-classes">
-            {CANOPY_HEIGHT_CLASSES.filter((c) => c.color).map((c) => (
-              <span key={c.label} className="flex items-center gap-1 whitespace-nowrap">
-                <span
-                  className="inline-block size-2.5 shrink-0 rounded-sm border border-black/20"
-                  style={{ background: c.color!, opacity: CANOPY_LAYER_OPACITY }}
-                  aria-hidden="true"
-                />
-                {c.label.replace(/\s/g, '')}
-              </span>
-            ))}
+          {viewInfo.length > 0 && <div className="text-muted-foreground">{viewInfo.join(' · ')}</div>}
+          <div className="flex items-center gap-1" data-testid="road-canopy-colours">
+            <span className="shrink-0 text-muted-foreground">Colours</span>
+            <RampField
+              className="min-w-0 flex-1"
+              label="Canopy height colours"
+              value={colours.colouring.ramp}
+              ramps={CANOPY_RAMP_OPTIONS}
+              reverse={!!colours.colouring.reverse}
+              onReverseChange={(reverse) => colours.setColouring({ ...colours.colouring, reverse })}
+              custom={{ ramps: customRamps, onSave: customRampStore.save, onDelete: customRampStore.remove }}
+              onChange={(ramp, rampColors) =>
+                colours.setColouring({
+                  ramp,
+                  ...(colours.colouring.reverse ? { reverse: true } : {}),
+                  // A ramp of the person's own travels with the choice as its colours.
+                  ...(isCustomRampId(ramp) ? { rampColors: [...rampColors] } : {}),
+                })
+              }
+            />
+            {(colours.colouring.ramp !== CANOPY_SHEET_RAMP || colours.colouring.reverse) && (
+              <TextButton onClick={() => colours.setColouring({ ramp: CANOPY_SHEET_RAMP })}>Reset</TextButton>
+            )}
           </div>
-          <div className="text-muted-foreground">
-            Metres · under 5 m clear
-            {!paused && state.cellM !== null && ` · ${state.cellM.toFixed(1)} m cells`}
-            {state.dates && ` · imagery ${years(state.dates)}`}
+          <div className="border-t pt-2" data-testid="road-canopy-save">
+            <div className="flex items-center gap-1">
+              <span className="min-w-0 flex-1 truncate font-medium">Save for GIS</span>
+              <InfoTip label="About saving the canopy" bubbleClassName="max-w-72">
+                The source&apos;s own cells inside the area, as a GeoTIFF for ArcGIS Pro or QGIS: heights in whole
+                metres, never corrected, on the source&apos;s Web Mercator grid (EPSG:3857), with 255 outside the area.
+                Each GeoTIFF has a colour map (.clr) for ArcGIS and a style (.qml) for QGIS in the colours above, and a
+                README with the source&apos;s credit. A block is read at full resolution (about 0.7 m); an area too
+                large for that is read at half or less, and the README says so. A road corridor keeps{' '}
+                {CHM_EXPORT_ROAD_BUFFER_M} m each side of the centreline.
+              </InfoTip>
+            </div>
+            <StyledSelect
+              className="mt-1 w-full"
+              value={choice}
+              onValueChange={(value) => {
+                setPicked(value)
+                setSave({ status: 'idle' })
+              }}
+              aria-label="Area to save"
+            >
+              {drawnArea && (
+                <option value={DRAWN_ID}>
+                  {drawnArea.name} · {drawnArea.areaHa.toFixed(2)} ha
+                </option>
+              )}
+              <option value={VIEW_ID}>The plan&apos;s view</option>
+              {blocks.length > 1 && <option value={ALL_BLOCKS_ID}>Every block ({blocks.length} files)</option>}
+              {exportAreas.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.areas.map((area) => (
+                    <option key={area.id} value={area.id}>
+                      {area.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </StyledSelect>
+            {drawing.active ? (
+              <InlineAlert className="mt-1">
+                <span>
+                  {drawing.points < 3 ? 'Click points on the plan.' : 'Click the first point or double-click to close.'}
+                </span>
+                <Button size="2xs" variant="outline" className="mt-1 w-full" onClick={drawing.cancel}>
+                  Cancel
+                </Button>
+              </InlineAlert>
+            ) : (
+              <div className="mt-1 flex gap-1">
+                <Button
+                  size="2xs"
+                  variant="outline"
+                  className="flex-1"
+                  disabled={!drawing.canStart}
+                  onClick={drawing.start}
+                >
+                  <Pentagon className="size-3" aria-hidden="true" />
+                  Draw area
+                </Button>
+                <Button
+                  size="2xs"
+                  variant="outline"
+                  className="flex-1"
+                  disabled={save.status === 'saving'}
+                  onClick={saveForGis}
+                >
+                  {save.status === 'saving' ? 'Saving…' : 'Save GeoTIFF…'}
+                </Button>
+              </div>
+            )}
+            <div role="status" className="mt-1 text-2xs text-muted-foreground empty:hidden">
+              {save.status === 'saving' &&
+                save.total > 1 &&
+                `Reading ${Math.min(save.done + 1, save.total)} of ${save.total}…`}
+              {save.status === 'done' && save.text}
+            </div>
+            {save.status === 'failed' && <InlineAlert tone="error">{save.message}</InlineAlert>}
           </div>
           <div className="border-t pt-2">
             <div className="flex items-center gap-1">
@@ -128,7 +318,7 @@ export function CanopyHeightPanel({
                 {state.corridor?.dates && (
                   <>
                     <dt className="text-muted-foreground">Imagery</dt>
-                    <dd>{years(state.corridor.dates)}</dd>
+                    <dd>{canopyYears(state.corridor.dates)}</dd>
                   </>
                 )}
               </dl>

@@ -63,6 +63,7 @@ import {
   PLAN_LINE_DASHES,
   STREAM_ZOOM_STOPS,
   GROUND_DRAINAGE_STYLES,
+  type PlanLegendSection,
 } from './planLegendModel'
 import { distinctRoadColors } from './roadColors'
 import { planHover, type ScreenStation } from './planHover'
@@ -115,12 +116,16 @@ import { Sentinel2Layer } from './sentinel/Sentinel2Layer'
 import { Sentinel2Panel } from './sentinel/Sentinel2Panel'
 import { useSentinel2 } from './sentinel/useSentinel2'
 import { useSentinelViewWindow } from './sentinel/useSentinelViewWindow'
-import { CanopyHeightLayer } from './canopy/CanopyHeightLayer'
+import { CANOPY_LAYER_OPACITY, CanopyHeightLayer } from './canopy/CanopyHeightLayer'
 import { CanopyHeightPanel } from './canopy/CanopyHeightPanel'
+import { canopyExportAreas } from './canopy/canopyExportAreas'
+import { CANOPY_AREA_COLOR, canopyLegendSection } from './canopy/canopyLegend'
+import { canopyYears } from './canopy/saveCanopyForGis'
+import { useCanopyColouring } from './canopy/useCanopyColouring'
 import { useCanopyHeight } from './canopy/useCanopyHeight'
 import { useCanopyView } from './canopy/useCanopyView'
-import { META_CHM_CREDIT } from '@/lib/forestry/canopy/metaChm'
-import { areaFromFeature, useSentinelAreaDrawing } from './sentinel/useSentinelAreaDrawing'
+import { META_CHM_CREDIT, type LonLatBounds } from '@/lib/forestry/canopy/metaChm'
+import { areaFromFeature, usePlanAreaDrawing, type AreaDrawing, type PlanArea } from './usePlanAreaDrawing'
 import { RegionalDemLayer } from './RegionalDemLayer'
 import { RegionalContourLayer } from './RegionalContourLayer'
 import { HrdemReliefLayer } from './HrdemReliefLayer'
@@ -428,6 +433,8 @@ function Layers(
     sheetLayerSet: PlanSheetLayerSet
     hiddenContextKinds: ContextFeature['kind'][]
     visibleContext: ContextFeature[]
+    /** Legend rows for layers the plan draws outside this component (the canopy height map). */
+    extraLegend?: readonly PlanLegendSection[]
     visibleBufferData: GeoJSON.FeatureCollection
     bufferSymbols: readonly AreaSymbol[]
     visibleReference: readonly ReferenceFeature[]
@@ -2687,6 +2694,7 @@ function Layers(
           }).map((section) => (section.id === 'roads' && costAction ? { ...section, action: costAction } : section)),
           ...historicalMap.legend,
           ...referenceLegend(props.visibleReference, props.referenceStyles),
+          ...(props.extraLegend ?? []),
           ...(props.visibleBufferData.features.length
             ? [
                 {
@@ -3032,11 +3040,39 @@ export function PlanView(input: PlanProps) {
     onStation: props.onStation,
     onTypeStation: props.onTypeStation,
   })
-  // A Sentinel-2 area is drawn with the shared sketch; the plan's own clicks stand aside meanwhile.
-  const sentinelArea = useSentinelAreaDrawing({
+  // A Sentinel-2 series' or a canopy export's area is drawn with one shared sketch, for whichever card
+  // started it; the plan's own clicks stand aside meanwhile.
+  const [sketchFor, setSketchFor] = useState<'sentinel' | 'canopy'>('sentinel')
+  const [canopyDrawn, setCanopyDrawn] = useState<PlanArea | null>(null)
+  const areaSketch = usePlanAreaDrawing({
     canStart: !tools.tool && !noteTool && !props.pourPointPicking && ['inspect', 'edit'].includes(props.mode),
-    onArea: sentinel.setArea,
+    onArea: (area) => (sketchFor === 'canopy' ? setCanopyDrawn(area) : sentinel.setArea(area)),
   })
+  const drawingFor = (owner: 'sentinel' | 'canopy'): AreaDrawing => ({
+    ...areaSketch.drawing,
+    active: areaSketch.drawing.active && sketchFor === owner,
+    canStart: areaSketch.drawing.canStart && !areaSketch.drawing.active,
+    start: () => {
+      setSketchFor(owner)
+      areaSketch.drawing.start()
+    },
+  })
+  const sentinelDrawing = drawingFor('sentinel')
+  const canopyDrawing = drawingFor('canopy')
+  // Closing the canopy card keeps the layer; the legend's row opens it again, and so does turning the layer on.
+  const [canopyCardClosed, setCanopyCardClosed] = useState(false)
+  if (!showCanopy && canopyCardClosed) setCanopyCardClosed(false)
+  const canopyColours = useCanopyColouring()
+  const canopyExport = useMemo(
+    () => canopyExportAreas(props.project, (id) => props.analyses.get(id)?.centerline),
+    [props.project, props.analyses],
+  )
+  const navigationMap = props.display.navigationMap
+  const canopyViewBounds = useCallback((): LonLatBounds | null => {
+    if (!navigationMap) return null
+    const b = navigationMap.getBounds()
+    return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]
+  }, [navigationMap])
   const pickNoteTool = (tool: NoteTool) => {
     if (tool && roadDrawing) props.onMode?.('inspect')
     if (tool && !notesVisible) setNotesVisible(true)
@@ -3296,7 +3332,7 @@ export function PlanView(input: PlanProps) {
             </>
           )}
           {showSentinel && !plane && <Sentinel2Layer image={sentinel.image} credit={sentinel.credit} />}
-          {showCanopy && !plane && <CanopyHeightLayer credit={META_CHM_CREDIT} />}
+          {showCanopy && !plane && <CanopyHeightLayer credit={META_CHM_CREDIT} colors={canopyColours.colors} />}
           {showSentinel && !plane && sentinel.area && (
             <MapLineLayer
               data={{
@@ -3309,14 +3345,26 @@ export function PlanView(input: PlanProps) {
               interactive={false}
             />
           )}
-          {showSentinel && !plane && sentinelArea.draft && (
+          {!plane && areaSketch.draft && (sketchFor === 'canopy' ? showCanopy : showSentinel) && (
             <MapSketchDraft
               shape="polygon"
-              points={sentinelArea.draft}
-              onAdd={sentinelArea.add}
-              onFinish={sentinelArea.finish}
-              color="#2563eb"
-              testId="road-sentinel2-sketch"
+              points={areaSketch.draft}
+              onAdd={areaSketch.add}
+              onFinish={areaSketch.finish}
+              color={sketchFor === 'canopy' ? CANOPY_AREA_COLOR : '#2563eb'}
+              testId={sketchFor === 'canopy' ? 'road-canopy-sketch' : 'road-sentinel2-sketch'}
+            />
+          )}
+          {showCanopy && !plane && canopyDrawn && (
+            <MapLineLayer
+              data={{
+                type: 'FeatureCollection',
+                features: [{ type: 'Feature', properties: {}, geometry: canopyDrawn.geometry }],
+              }}
+              color={CANOPY_AREA_COLOR}
+              width={2}
+              dashArray={[2, 1.5]}
+              interactive={false}
             />
           )}
           <Layers
@@ -3354,13 +3402,27 @@ export function PlanView(input: PlanProps) {
             sheetLayerSet={sheetLayerSet}
             hiddenContextKinds={hiddenContextKinds}
             visibleContext={visibleContext}
+            extraLegend={
+              showCanopy && !plane
+                ? [
+                    canopyLegendSection({
+                      classes: canopyColours.classes,
+                      opacity: CANOPY_LAYER_OPACITY,
+                      imagery: canopy.dates && !canopyView.paused ? canopyYears(canopy.dates) : null,
+                      action: canopyCardClosed
+                        ? { label: 'Details', onClick: () => setCanopyCardClosed(false) }
+                        : undefined,
+                    }),
+                  ]
+                : undefined
+            }
             visibleBufferData={bufferData.data}
             bufferSymbols={bufferData.symbols}
             visibleReference={visibleReference}
             referenceStyles={props.project.referenceStyles}
             referenceSymbols={referenceSymbols}
             noteTool={noteTool}
-            planToolActive={!!tools.tool || !!sentinelArea.draft}
+            planToolActive={!!tools.tool || !!areaSketch.draft}
             roadColouring={tools.roadColouring}
             refusedEdit={!!previewRefusal}
           />
@@ -3467,7 +3529,7 @@ export function PlanView(input: PlanProps) {
                   ? undefined
                   : () => {
                       setCutblockCard(null)
-                      sentinelArea.drawing.cancel()
+                      sentinelDrawing.cancel()
                       sentinel.setArea(areaFromFeature(cutblock))
                       setShowSentinel(true)
                     }
@@ -3716,18 +3778,26 @@ export function PlanView(input: PlanProps) {
                 state={sentinel}
                 paused={sentinelView.paused}
                 onClose={() => {
-                  sentinelArea.drawing.cancel()
+                  if (sentinelDrawing.active) sentinelDrawing.cancel()
                   setShowSentinel(false)
                 }}
-                drawing={sentinelArea.drawing}
+                drawing={sentinelDrawing}
               />
             )}
-            {showCanopy && (
+            {showCanopy && !canopyCardClosed && (
               <CanopyHeightPanel
                 state={canopy}
                 paused={canopyView.paused}
                 roadName={props.alignment.name || 'the road'}
-                onClose={() => setShowCanopy(false)}
+                onClose={() => {
+                  if (canopyDrawing.active) canopyDrawing.cancel()
+                  setCanopyCardClosed(true)
+                }}
+                colours={canopyColours}
+                exportAreas={canopyExport}
+                viewBounds={canopyViewBounds}
+                drawing={canopyDrawing}
+                drawnArea={canopyDrawn}
               />
             )}
           </div>

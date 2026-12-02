@@ -1,7 +1,9 @@
 /**
  * The canopy height map as MapLibre raster tiles: a `pgmaps-chm://{z}/{x}/{y}` protocol that reads
  * one block of one Source Cooperative COG per tile (`readChmTile`), colours it in the block sheet's
- * classes and hands MapLibre an ImageBitmap, which it uses without decoding. MapLibre requests tiles
+ * classes (or the colours a `?c=` query names, `canopyPaletteParam`) and hands MapLibre an
+ * ImageBitmap, which it uses without decoding. The last tiles' heights stay in memory
+ * (`CHM_TILE_VALUES_KEPT`), so a change of colours draws them again without reading them again. MapLibre requests tiles
  * as the map moves, keeps parents and children drawn while they load, aborts a tile that leaves the
  * view (the abort reaches the block read) and caches the rest. Browser only.
  *
@@ -9,10 +11,24 @@
  */
 import * as maplibregl from 'maplibre-gl'
 import { CHM_TILE_SIZE, chmTileRgba, readChmTile } from '@/lib/forestry/canopy/chmTiles'
+import {
+  canopyClassesWith,
+  canopyPaletteParam,
+  CANOPY_SHEET_COLORS,
+  parseCanopyPalette,
+} from '@/lib/forestry/canopy/canopyColouring'
 import { chmTileDeps } from './chmFiles'
 
 export const CHM_TILE_PROTOCOL = 'pgmaps-chm'
 export const CHM_TILE_URL = `${CHM_TILE_PROTOCOL}://{z}/{x}/{y}`
+/** Tiles whose heights are kept for a change of colours: 256 KB each. */
+export const CHM_TILE_VALUES_KEPT = 64
+
+/** The tile URL for drawn classes in these colours (low to high); the sheet's colours are the plain URL. */
+export function chmTileUrl(colors: readonly string[]) {
+  const param = canopyPaletteParam(colors)
+  return param === canopyPaletteParam(CANOPY_SHEET_COLORS) ? CHM_TILE_URL : `${CHM_TILE_URL}?c=${param}`
+}
 
 export interface ChmTileStatus {
   /** Tiles being read now. */
@@ -45,18 +61,31 @@ export const chmTileStatus = {
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'The canopy height map could not be read from Source Cooperative.'
 
-const TILE_PATH = /^pgmaps-chm:\/\/(\d+)\/(\d+)\/(\d+)$/
+const TILE_PATH = /^pgmaps-chm:\/\/(\d+)\/(\d+)\/(\d+)(?:\?c=([0-9a-f-]+))?$/
+
+/** Heights of the last tiles read, most recent last; `null` is a tile with no file. */
+const kept = new Map<string, Uint8Array | null>()
+function keep(key: string, values: Uint8Array | null) {
+  kept.delete(key)
+  kept.set(key, values)
+  while (kept.size > CHM_TILE_VALUES_KEPT) kept.delete(kept.keys().next().value!)
+}
 
 async function loadTile(params: { url: string }, abort: AbortController): Promise<{ data: ImageBitmap | null }> {
   const match = TILE_PATH.exec(params.url)
   if (!match) throw Error(`Not a canopy tile: ${params.url}`)
-  const [z, x, y] = match.slice(1).map(Number)
+  const [z, x, y] = match.slice(1, 4).map(Number)
+  const colors = parseCanopyPalette(match[4])
+  if (match[4] && !colors) throw Error(`Not a canopy palette: ${match[4]}`)
+  const classes = colors ? canopyClassesWith(colors) : undefined
   const key = `${z}/${x}/${y}`
   update({ reading: status.reading + 1 })
   try {
-    const values = await readChmTile(z, x, y, chmTileDeps(abort.signal))
+    let values = kept.get(key)
+    if (values === undefined) values = await readChmTile(z, x, y, chmTileDeps(abort.signal))
+    keep(key, values)
     const start = performance.now()
-    const rgba = values && chmTileRgba(values)
+    const rgba = values && chmTileRgba(values, classes)
     // Measured, so a trace or a test can see each tile's main-thread cost.
     performance.measure('pgmaps-chm-colour', { start, end: performance.now() })
     const bitmap = rgba
