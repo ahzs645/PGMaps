@@ -465,18 +465,18 @@
           "items": [
             {
               "type": "image",
-              "src": "/data/story-documents/bc-rule-of-road/media/rule-of-road-1920.svg",
+              "src": "/data/story-documents/bc-rule-of-road/media/rule-of-road-1920-7775ede0a9ee.svg",
               "alt": "Reconstructed June 1920 Public Works notice: District 1 keeps left and District 2 keeps right from July 15.",
               "caption": "Printed June 10, 1920. Effective July 15, 1920. The notice gives the districts opposite instructions.",
-              "credit": "PofBC vector reconstruction from a supplied scan; related later arms engraving and substitute lettering. Expand to inspect.",
+              "credit": "PofBC vector reconstruction from a supplied scan; modern hatched line arms and substitute lettering. Expand to inspect.",
               "expandable": true
             },
             {
               "type": "image",
-              "src": "/data/story-documents/bc-rule-of-road/media/rule-of-road-1921.svg",
+              "src": "/data/story-documents/bc-rule-of-road/media/rule-of-road-1921-7600ab677a0c.svg",
               "alt": "Reconstructed December 1921 Public Works notice: keep right from 6 a.m. on January 1, 1922.",
               "caption": "Printed December 1, 1921. Effective January 1, 1922 at 6 a.m. One instruction applies throughout the province.",
-              "credit": "PofBC vector reconstruction from a supplied scan; related later arms engraving and substitute lettering. Expand to inspect.",
+              "credit": "PofBC vector reconstruction from a supplied scan; modern hatched line arms and substitute lettering. Expand to inspect.",
               "expandable": true
             }
           ]
@@ -501,10 +501,10 @@
           "id": "notice-reconstruction-copy",
           "type": "paragraph",
           "text": [
-            "These are PofBC’s vector reconstructions of supplied scans. Their wording and arrangement follow those references; the lettering includes substitutes, and the arms reuse a related later engraving. They are not scans of the original printed sheets. ",
+            "These are PofBC’s current vector reconstructions of supplied scans. Their wording and arrangement follow those references; the lettering includes substitutes, and the hatched line arms are a modern redraw made in 2026. PofBC identifies an AI-generated picture as the arms’ main visual reference, not the original notices’ engraving. ",
             {
               "text": "Artwork provenance and reconstruction notes.",
-              "href": "https://github.com/ahzs645/PofBC/blob/58da0181cad5ff1df9ff03906368a5e0fcc24afb/artwork/notices/rule-of-road/README.md"
+              "href": "https://github.com/ahzs645/PofBC/blob/04220a6d48957e96cee33f06f6227a8a09ae824f/src/posters/rule-of-road/posters.js"
             }
           ]
         }
@@ -1273,7 +1273,7 @@
                 "text": "Artwork: ",
                 "strong": true
               },
-              "the two PofBC notices are reconstructed vectors. Their typography and reused related arms include interpretation."
+              "the two PofBC notices are reconstructed vectors. Their substitute typography and modern hatched line arms include interpretation; the arms do not reproduce the original printing blocks."
             ],
             [
               {
@@ -1336,6 +1336,56 @@
                 "href": "https://studylib.net/doc/8760732/the-british-columbia-road-runner--march-1966--volume-3--n..."
               },
               " Later departmental reproduction of the historical district map."
+            ]
+          ]
+        },
+        {
+          "id": "article-heading",
+          "type": "heading",
+          "text": [
+            "The day Prince George changed sides"
+          ]
+        },
+        {
+          "id": "article-intro",
+          "type": "paragraph",
+          "text": [
+            "Read Ahmad Jalil’s student-newspaper article about Prince George’s July 15, 1920 change and the two traffic districts. Download an editable copy or a PDF for the newspaper package."
+          ]
+        },
+        {
+          "id": "article-downloads",
+          "type": "list",
+          "items": [
+            [
+              {
+                "text": "Complete newspaper package · ZIP",
+                "href": "/data/story-documents/bc-rule-of-road/article/bc-rule-of-road-newspaper-package.zip"
+              }
+            ],
+            [
+              {
+                "text": "Article and source links · Markdown",
+                "href": "/data/story-documents/bc-rule-of-road/article/prince-george-changed-sides.md"
+              }
+            ],
+            [
+              {
+                "text": "Editable article · Word",
+                "href": "/data/story-documents/bc-rule-of-road/article/prince-george-changed-sides.docx"
+              }
+            ],
+            [
+              {
+                "text": "Article · PDF",
+                "href": "/data/story-documents/bc-rule-of-road/article/prince-george-changed-sides.pdf"
+              }
+            ],
+            [
+              {
+                "text": "Image captions and editor notes",
+                "href": "/data/story-documents/bc-rule-of-road/article/editor-notes.md"
+              }
             ]
           ]
         },

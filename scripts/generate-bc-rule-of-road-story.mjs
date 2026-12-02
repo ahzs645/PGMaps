@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url'
 // are maintained beside the document; generating the story never rebuilds them.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const base = '/data/story-documents/bc-rule-of-road'
+const artwork = JSON.parse(await readFile(path.join(root, `public${base}/provenance.json`), 'utf8'))
+const posterFiles = new Map(artwork.posters.map(({ year, file }) => [year, file.replace(/^media\//, '')]))
 const checkOnly = process.argv.includes('--check')
 const colors = { left: '#aa4a3a', right: '#236b76', ink: '#243b43', paper: '#fff8eb' }
 const source = {
@@ -19,8 +21,7 @@ const source = {
   roadRunner: 'https://studylib.net/doc/8760732/the-british-columbia-road-runner--march-1966--volume-3--n...',
   poster1920: 'https://projects.ahmadjalil.com/PofBC/?view=posters&poster=rule-of-road-1920',
   poster1921: 'https://projects.ahmadjalil.com/PofBC/?view=posters&poster=rule-of-road-1921',
-  posterProvenance:
-    'https://github.com/ahzs645/PofBC/blob/58da0181cad5ff1df9ff03906368a5e0fcc24afb/artwork/notices/rule-of-road/README.md',
+  posterProvenance: `https://github.com/ahzs645/PofBC/blob/${artwork.pofbc_commit}/src/posters/rule-of-road/posters.js`,
 }
 const link = (text, href) => ({ text, href })
 const strong = (text) => ({ text, strong: true })
@@ -38,14 +39,14 @@ const image = (file, alt, caption, credit) => ({
 })
 const poster = (year) =>
   image(
-    `rule-of-road-${year}.svg`,
+    posterFiles.get(year),
     year === 1920
       ? 'Reconstructed June 1920 Public Works notice: District 1 keeps left and District 2 keeps right from July 15.'
       : 'Reconstructed December 1921 Public Works notice: keep right from 6 a.m. on January 1, 1922.',
     year === 1920
       ? 'Printed June 10, 1920. Effective July 15, 1920. The notice gives the districts opposite instructions.'
       : 'Printed December 1, 1921. Effective January 1, 1922 at 6 a.m. One instruction applies throughout the province.',
-    'PofBC vector reconstruction from a supplied scan; related later arms engraving and substitute lettering. Expand to inspect.',
+    'PofBC vector reconstruction from a supplied scan; modern hatched line arms and substitute lettering. Expand to inspect.',
   )
 const boundaryImage = image(
   'boundary-map.svg',
@@ -274,7 +275,7 @@ const doc = {
         ),
         para(
           'notice-reconstruction-copy',
-          'These are PofBC’s vector reconstructions of supplied scans. Their wording and arrangement follow those references; the lettering includes substitutes, and the arms reuse a related later engraving. They are not scans of the original printed sheets. ',
+          'These are PofBC’s current vector reconstructions of supplied scans. Their wording and arrangement follow those references; the lettering includes substitutes, and the hatched line arms are a modern redraw made in 2026. PofBC identifies an AI-generated picture as the arms’ main visual reference, not the original notices’ engraving. ',
           link('Artwork provenance and reconstruction notes.', source.posterProvenance),
         ),
       ],
@@ -509,7 +510,7 @@ const doc = {
             ],
             [
               strong('Artwork: '),
-              'the two PofBC notices are reconstructed vectors. Their typography and reused related arms include interpretation.',
+              'the two PofBC notices are reconstructed vectors. Their substitute typography and modern hatched line arms include interpretation; the arms do not reproduce the original printing blocks.',
             ],
             [
               strong('Time and place: '),
@@ -552,6 +553,22 @@ const doc = {
               ),
               ' Later departmental reproduction of the historical district map.',
             ],
+          ],
+        },
+        heading('article-heading', 'The day Prince George changed sides'),
+        para(
+          'article-intro',
+          'Read Ahmad Jalil’s student-newspaper article about Prince George’s July 15, 1920 change and the two traffic districts. Download an editable copy or a PDF for the newspaper package.',
+        ),
+        {
+          id: 'article-downloads',
+          type: 'list',
+          items: [
+            [link('Complete newspaper package · ZIP', `${base}/article/bc-rule-of-road-newspaper-package.zip`)],
+            [link('Article and source links · Markdown', `${base}/article/prince-george-changed-sides.md`)],
+            [link('Editable article · Word', `${base}/article/prince-george-changed-sides.docx`)],
+            [link('Article · PDF', `${base}/article/prince-george-changed-sides.pdf`)],
+            [link('Image captions and editor notes', `${base}/article/editor-notes.md`)],
           ],
         },
         heading('download-heading', 'Explore the underlying material'),
@@ -604,7 +621,7 @@ const project = {
   theme: 'slate',
   owner: 'PGMaps · PofBC artwork',
   created: '2026-12-01',
-  updated: 'Story authored 2026-12-01',
+  updated: 'Posters and newspaper article updated 2026-12-02',
   region: 'British Columbia · Prince George',
   status: 'Historical interpretation · provisional boundary',
   summary: doc.cover.summary,
@@ -624,6 +641,7 @@ const project = {
     { label: '1921 notice · PofBC', href: source.poster1921 },
     { label: '1920 district definition', href: source.act1920 },
     { label: '1921 changeover amendment', href: source.act1921 },
+    { label: 'Student-newspaper article · PDF', href: `${base}/article/prince-george-changed-sides.pdf` },
   ],
   catalogMetrics: [
     { label: 'Traffic districts', value: '2' },
@@ -650,6 +668,7 @@ const project = {
     { label: 'District polygons', detail: 'Provisional WGS84 GeoJSON; linked in Sources & map' },
     { label: 'Boundary segments', detail: 'Six provisional segments with provenance; linked in Sources & map' },
     { label: 'Reconstruction notes', detail: 'Methods, date amendment and limitations; linked in Sources & map' },
+    { label: 'Student-newspaper package', detail: 'Article, poster images, captions, source pages and GIS files; linked in Sources & map' },
   ],
   workspace: {
     type: 'story-map',

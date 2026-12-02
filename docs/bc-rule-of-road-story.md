@@ -154,20 +154,56 @@ it does not stand in for checks on later modifications.
 ## PofBC artwork provenance
 
 PofBC's production poster drawings are under `src/posters/rule-of-road/`.
-The accompanying `posters.js` records the notice transcriptions and source
-dates; `artwork/notices/rule-of-road/README.md` explains their construction.
-Those records were inspected at
-[PofBC commit 58da0181cad5ff1df9ff03906368a5e0fcc24afb](https://github.com/ahzs645/PofBC/tree/58da0181cad5ff1df9ff03906368a5e0fcc24afb/artwork/notices/rule-of-road).
-The story's asset manifest should identify the exact revision and hashes of
-the files actually copied.
+The current [`posters.js`](https://github.com/ahzs645/PofBC/blob/04220a6d48957e96cee33f06f6227a8a09ae824f/src/posters/rule-of-road/posters.js)
+records the notice transcriptions, dates and updated artwork provenance.
+Both production SVGs were refreshed without modification from PofBC commit
+`04220a6d48957e96cee33f06f6227a8a09ae824f` on December 2, 2026.
+The story's asset manifest records that revision and each complete SHA-256;
+the poster filenames include the first twelve hash characters so that an
+existing browser cache does not substitute the previous artwork. The story
+generator reads those filenames from the manifest.
 
 The visible posters should be labelled **PofBC vector reconstruction**. Their
 large titles were rebuilt as vector lettering; body typography uses documented
-substitutes whose original historical typefaces are unconfirmed. The arms reuse
-a related reconstruction based on a later Provincial Museum printing. They do
-not reproduce the precise engraving used in either historical notice. These
+substitutes whose original historical typefaces are unconfirmed. The current
+arms use PofBC's hatched line reconstruction of the pre-1987 arms, a modern
+redraw made in 2026 whose main reference PofBC identifies as an AI-generated
+picture. They do not reproduce the precise engraving used in either historical notice. These
 distinctions concern the reconstructed artwork, not the independently sourced
 changeover dates.
+
+The earlier artwork README and build source describe the previous Museum-based
+arms. For this update, the current production SVG metadata and `posters.js`
+are the authority for what actually appears in the poster files.
+
+## Student-newspaper article
+
+The Prince George article is included under
+`public/data/story-documents/bc-rule-of-road/article/` as
+`prince-george-changed-sides.md`, `.docx`, `.pdf` and `.txt`. The story's Sources & map
+chapter links the editable/article formats, captions and editor notes, and
+`bc-rule-of-road-newspaper-package.zip`; the project package also links the PDF.
+The ZIP bundles the article, original supplied scans, current PofBC vector
+reconstructions, primary statutory source pages and corrected GIS exports.
+The article presents Prince George's July 15, 1920 change separately from
+District 1's January 1, 1922, 6 a.m. change. Its illustrations must retain
+the reconstruction credit described above.
+
+### December 2 update checks
+
+The article's Word and two-page PDF editions were rendered and visually
+reviewed; all seven source hyperlinks are retained. The newspaper ZIP's
+35 files include its own checksummed manifest. Its current GIS GeoPackage
+preserves all coordinates and the date-only District 2 value; the earlier
+ZIP is retained separately with its superseded date interpretation labelled.
+
+The package structural audit, story generation check, catalog check, 22 local
+content URLs and all 17 asset hashes passed. Both current poster SVGs were
+rendered and inspected, and their bytes match the pinned PofBC originals.
+The live PofBC poster page was also visually checked. A cloud-browser check
+of the existing PGMaps map was blocked by that browser's lack of WebGL2,
+so it does not establish a fresh map interaction/visual pass. No renderer
+code changed. The repository's normal CI supplies the full build and test gate.
 
 ## Refinement priorities
 

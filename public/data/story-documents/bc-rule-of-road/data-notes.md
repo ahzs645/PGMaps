@@ -52,11 +52,16 @@ classification is settled by these polygons.
 ## Artwork and derived drawings
 
 The 1920 and 1921 poster SVGs are the **PofBC vector reconstructions**, copied
-without modification from commit `58da0181cad5ff1df9ff03906368a5e0fcc24afb`.
+without modification from commit `04220a6d48957e96cee33f06f6227a8a09ae824f`.
 They are not original scans. Their smaller lettering uses documented substitute
-typefaces, and their arms reuse a related later Provincial Museum reconstruction.
-That does not establish that the same engraving appeared on the original notices.
-The SVG files retain their original descriptive metadata.
+typefaces. The current arms are PofBC's hatched line reconstruction of the
+pre-1987 arms, a modern redraw made in 2026. PofBC identifies an AI-generated
+picture as its main visual reference; it is not the original notices' engraving.
+The SVG files retain their original descriptive metadata. Content-derived
+filenames ensure that browsers request the refreshed artwork after an update.
+
+- [Current PofBC notice and artwork notes](https://github.com/ahzs645/PofBC/blob/04220a6d48957e96cee33f06f6227a8a09ae824f/src/posters/rule-of-road/posters.js)
+- [Hatched line arms source](https://github.com/ahzs645/PofBC/blob/1dfae957ee7e8534b9651c85d864b28d94ead59c/research/identity/arms-variants-2026-11-14/reference/reconstruction-hatched-line.svg)
 
 The cover, boundary diagram and six selected-segment maps are new vector drawings from the supplied
 coordinates. Their display projection is spherical Web Mercator, matching the
