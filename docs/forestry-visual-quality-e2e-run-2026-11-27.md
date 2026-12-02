@@ -52,24 +52,36 @@ Also added on the way: an engine worker restart between places (`restartEngine`)
 from the GPU while the engine draws a place (`RELEASE_ROAD_VIEW_STAND_FOR_ENGINE`), the final stand's clipped radius
 named on the sheet ("real-density stand to 3.2 km (stem budget)"), and the trace below.
 
-## Open: the tab crashes during Nanite's first frame of one view
+## Fixed: the tab crashed during Nanite's first frame of a view (2 December 2026)
 
-The tab dies ("Target crashed") when Nanite draws view 2 (2.0 km south of block A, looking north) right after PGMaps
-captured it in the same batch: every time it was tried that way (seven runs). The same view rendered once when
-Nanite drew it alone after the other captures.
+The tab died ("Target crashed") when Nanite drew a view's first live frame: the trace ended at `show/build`, with
+no `build/firstFrame`. It happened on the district plan (seven runs) and on the page's own Tabor sample with the four
+VLI viewpoints as views of interest (Save & export → Package → *Figures drawn by* Nanite → VIA report → Download).
 
-**Where it dies.** The engine and the page now leave a trace that survives the crash (below). At view 1 the engine
-builds its scene, draws its first live frame 2.3–2.7 s later (`build/firstFrame`), says ready, takes the capture
-request and renders. At view 2 the scene builds normally (5.9 s, 58 tree types, a 7424 × 4096 four-sample atlas) and
-`build/firstFrame` never comes: the tab dies while Nanite draws the first live frame of that scene, before PGMaps asks
-for any capture and before the final stand reaches the engine. The page side was normal up to then (its final stand
-grown to 1.34 M stems, page heap 0.84 GB).
+**Cause.** The water. The engine draws each distinct water level as its own planar reflector (three's
+`ReflectorNode`), and three's default `bounces: true` lets a reflector's render draw every other reflector, which
+draws every other one in turn: up to n! scene renders in a frame for n levels. The packages send every lake, pond and
+wetland within reach, and the Tabor views had 184–241 distinct levels (the water lap's trace now names
+`{ bodies, levels }`). The first frame never finished. Each nested render cloned a camera, and the worker's own
+V8 heap grew about 27 MB/s, from 0.17 GB after the build to 3.4 GB in two minutes. A page and its workers share one
+V8 pointer-compression cage of about 4 GB, so when the cage filled, the whole tab went. Paused in the debugger, the
+worker's stack was `render` → `updateBefore` → `getVirtualCamera` → `render`, nested many levels deep.
 
-**Ruled out**
+**Fix.** `vendor/threejs-nanites` 544cc6c (`examples/pgmaps/water.ts`) sets `bounces` off on each level's reflector
+node. A reflection no longer draws other reflections, and each render draws each level's reflection once. It is set
+on the node rather than passed as a parameter, so the reflection still updates once a render, not once a frame,
+because a capture's frames, its class pass and the live view render from different cameras in one frame.
+
+**Checked.** On the Tabor sample, 4 views and 1.44–1.48 M stems a final stand, the VIA report with Nanite figures
+downloaded with all eight renders drawn. The worker's heap peaked near 1.4 GB, and the tab's total stayed under 2.1 GB.
+
+**Why it hid.** The table below measured the page's heap only, and the worker's growth never showed in it. Measure
+every target in the tab (CDP `Runtime.getHeapUsage` on the page and each worker, auto-attached) when a render kills
+the tab. What was ruled out before the cause was found:
 
 | Suspect | Evidence |
 |---|---|
-| The page's memory | Heap 0.5–1.7 GB at every crash (limit 4.4 GB) |
+| The page's memory | Heap 0.5–1.7 GB at every crash (limit 4.4 GB); the worker's heap was not measured |
 | The machine | 48 GB, 55% free at the crash |
 | The final stand's size | A 1.0 M stem cap crashed the same way (the cap is back at 1.5 M) |
 | The final stand's transfer or merge | The engine never received the request |
@@ -77,23 +89,15 @@ grown to 1.34 M stems, page heap 0.84 GB).
 | Engine memory carried between places | A fresh worker per place, and the atlas leak fixed, changed nothing |
 | Hot reloads from other sessions | Reproduced on a built site (`vite-preview`), which has none |
 
-**Next steps**
-
-1. Save & export → *3D scene* (the JSON scene package) while standing at view 2, and load it in Nanite's own harness
-   (`vendor/threejs-nanites`, `tools/AGENTS.md`). If the first frame dies there too, the cause is in the engine and
-   PGMaps is out of the loop.
-2. In the harness, trace the first frame pass by pass (`drawScene`, god rays, TAA, output) and the camera it is
-   drawn with, then switch each off in turn (`?rays=0`, `?taa=0`, the far forest, the software rasterizer) until it
-   survives. A view looking a long way north is the likeliest to differ in the far forest, the shadow map's extent
-   and the cluster lists.
-3. Ask the device for its errors on that frame: `pushErrorScope('out-of-memory' | 'validation')` around the first
-   frame's submits, and whether `device.lost` fires before the process dies (the trace records it when it does).
-4. When the cause is found, fix it in the engine repository, move the pointer, and run this recipe again to the end.
+**Left.** Each render still draws one reflection per water level, each a render of the scene at half resolution:
+184–241 a frame on these views. A final render took 5–15 s of frames. A view's far ponds could share a reflector, or go
+without one, to make Nanite's live road view and captures cheaper near many lakes.
 
 **Decide**
 
 - Option A (`RELEASE_ROAD_VIEW_STAND_FOR_ENGINE`) is on but has not been shown to help; it makes each place regrow
-  its stand. Keep, switch off or remove once the crash is understood.
+  its stand. The crash it was added for was the water's reflectors (above), not the road view's stand on the GPU:
+  keep it, switch it off or remove it.
 - Imported blocks keep their own objective (Partial retention by default) after the site landform's established
   objective (M) is adopted; the run uses the landform's, but the block cards and results print PR.
 
