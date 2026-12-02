@@ -44,8 +44,10 @@ const appOwnedDataPaths = [
   'forestry-castor',
   // Public Nechako metadata captured for the app-owned dev showcase.
   'nechako-showcase',
-  // The Prague story is served from its own repository (vendor/pgmaps-story-prague).
+  // Story documents committed here. The Prague story is not one: it is served
+  // from its own repository (vendor/pgmaps-story-prague).
   'story-documents/native-example',
+  'story-documents/bc-rule-of-road',
   // User-supplied Flatten SF graph and hillshade, owned by this dev page.
   'flatten-sf',
   'flatten-pg',
