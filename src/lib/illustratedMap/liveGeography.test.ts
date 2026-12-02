@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import data from './geography.generated.json'
+import { geographyWithPaths as data } from './geographyTesting'
 import { landPath, PLACE_LABELS, VANCOUVER_ISLAND_HIGHWAY_1 } from './geographic'
 import {
   artboardToLngLat,

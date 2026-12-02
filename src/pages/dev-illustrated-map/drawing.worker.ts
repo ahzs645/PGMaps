@@ -6,6 +6,7 @@
  */
 import { buildDrawing, restoreLettering, type DrawingRequest } from '@/lib/illustratedMap/drawing'
 import type { LetteringFont, LetteringFontSource } from '@/lib/illustratedMap/lettering'
+import { loadGeographyPaths } from '@/lib/illustratedMap/geographyPathsLoad'
 import { buildPreviewSvg } from '@/lib/illustratedMap/preview'
 
 export interface DrawingAsk {
@@ -40,6 +41,8 @@ self.onmessage = async ({ data }: MessageEvent<DrawingAsk>) => {
         return font
       })
     }
+    // The geography's large paths, fetched once from the asset the page loads too.
+    if (request.kind === 'geographic') await loadGeographyPaths()
     const svg = buildDrawing(request, lettering)
     const previewSvg = buildPreviewSvg(svg)
     const file = new Blob([svg], { type: SVG_TYPE })

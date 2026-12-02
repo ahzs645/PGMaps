@@ -1,6 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom'
 import { describe, expect, it } from 'vitest'
-import data from './geography.generated.json'
+import { geographyWithPaths as data } from './geographyTesting'
 import {
   boxTouchesLand,
   buildGeographicLandMaskSvg,

@@ -40,6 +40,8 @@ import {
   type HiddenRoadStretch,
 } from '@/lib/illustratedMap/geographic'
 import { geographicRequest, type DrawingRequest } from '@/lib/illustratedMap/drawing'
+import { geographyPathsLoaded } from '@/lib/illustratedMap/geographyPaths'
+import { loadGeographyPaths } from '@/lib/illustratedMap/geographyPathsLoad'
 import { hatchRecipeFromSettings, type MapThemeMap } from '@/lib/illustratedMap/mapTheme'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
 import MapThemePanel from './dev-illustrated-map/MapThemePanel'
@@ -152,6 +154,33 @@ function DrawingPreview({
       }
     />
   )
+}
+
+/**
+ * Whether the geography's large paths are here (`geographyPaths.ts`), loading them when `wanted`.
+ * The drawing worker loads its own from the same cached asset; the page needs them only for the
+ * live map and the land mask.
+ */
+function useGeographyPaths(wanted: boolean): { ready: boolean; error: string | null; retry: () => void } {
+  const [answer, setAnswer] = useState<{ attempt: number; error: string | null } | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const ready = geographyPathsLoaded()
+  useEffect(() => {
+    if (!wanted || geographyPathsLoaded()) return
+    let live = true
+    loadGeographyPaths().then(
+      () => live && setAnswer({ attempt, error: null }),
+      (error) => live && setAnswer({ attempt, error: error instanceof Error ? error.message : String(error) }),
+    )
+    return () => {
+      live = false
+    }
+  }, [wanted, attempt])
+  return {
+    ready: ready || (answer?.attempt === attempt && answer.error === null),
+    error: answer?.attempt === attempt ? answer.error : null,
+    retry: () => setAttempt((n) => n + 1),
+  }
 }
 
 export default function DevIllustratedMap() {
@@ -296,7 +325,11 @@ export default function DevIllustratedMap() {
     [showsSwatch, patchStyle, deferredHatch, deferredPatchHatch],
   )
   const showLandMask = isGeographic && view === 'hatching' && hatchingPreview === 'land-mask'
-  const landMaskSvg = useMemo(() => (showLandMask ? buildGeographicLandMaskSvg() : ''), [showLandMask])
+  const paths = useGeographyPaths(view === 'live' || showLandMask)
+  const landMaskSvg = useMemo(
+    () => (showLandMask && paths.ready ? buildGeographicLandMaskSvg() : ''),
+    [showLandMask, paths.ready],
+  )
   // The element sheet is built only while Elements is open (it is its preview and its download).
   const showsElements = view === 'elements'
   const element = ELEMENT_CATALOG.find((entry) => entry.id === elementId)
@@ -803,27 +836,42 @@ export default function DevIllustratedMap() {
   // The open view fills the map's pane, as a map page's map does.
   const pane =
     view === 'live' ? (
-      <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading the map…</p>}>
-        <LiveHatchMap
-          className="h-full"
-          onShowDrawing={() => chooseView('map')}
-          onHatchStatus={(status) => {
-            setHatchDrawing(status.drawing > 0)
-            setHatchError(status.error)
-          }}
-          coverage={coverage}
-          hatchStyle={hatchStyle}
-          hatch={deferredHatch}
-          patchHatch={deferredPatchHatch}
-          channelGap={deferredChannelGap}
-          land={landFilter}
-          layers={layers}
-          hiddenRoads={hiddenRoads}
-          labelSet={labelSet}
-          composition={composition}
-          lettering={lettering}
-        />
-      </Suspense>
+      !paths.ready ? (
+        <div className="p-4 text-sm text-muted-foreground" role="status">
+          {paths.error ? (
+            <>
+              {paths.error}{' '}
+              <button type="button" className="underline" onClick={paths.retry}>
+                Retry
+              </button>
+            </>
+          ) : (
+            'Loading the map’s geography…'
+          )}
+        </div>
+      ) : (
+        <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading the map…</p>}>
+          <LiveHatchMap
+            className="h-full"
+            onShowDrawing={() => chooseView('map')}
+            onHatchStatus={(status) => {
+              setHatchDrawing(status.drawing > 0)
+              setHatchError(status.error)
+            }}
+            coverage={coverage}
+            hatchStyle={hatchStyle}
+            hatch={deferredHatch}
+            patchHatch={deferredPatchHatch}
+            channelGap={deferredChannelGap}
+            land={landFilter}
+            layers={layers}
+            hiddenRoads={hiddenRoads}
+            labelSet={labelSet}
+            composition={composition}
+            lettering={lettering}
+          />
+        </Suspense>
+      )
     ) : view === 'map' ? (
       <DrawingPreview state={mapDrawing} title={mapTitle} resetKey={`map-${geometry}`} className={FILL_CLASS} />
     ) : view === 'elements' ? (

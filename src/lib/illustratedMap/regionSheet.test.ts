@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ORGANIC_HATCH_PRESETS, organicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
 import { organicHatchOps } from '@/lib/mapSheet/symbols'
 import { standaloneSheetSvg } from '@/lib/mapSheet/renderSvg'
-import geography from './geography.generated.json'
+import { geographyWithPaths as geography } from './geographyTesting'
 import { pathPointLists, polygonPathRings, regionSheetOps, type RegionGeography } from './regionSheet'
 
 /** A square island with a lake, beside an islet, in a 300 × 200 frame. */

@@ -1,3 +1,4 @@
+import './geographyTesting'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { strToU8, unzipSync, zipSync } from 'fflate'

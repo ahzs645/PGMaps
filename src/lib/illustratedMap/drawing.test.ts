@@ -1,3 +1,4 @@
+import './geographyTesting'
 import { describe, expect, it } from 'vitest'
 import { buildDrawing, geographicRequest, portableLettering, restoreLettering } from './drawing'
 import { buildGeographicMapSvg } from './geographic'

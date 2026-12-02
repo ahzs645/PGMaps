@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { buildDrawing, type DrawingRequest } from '@/lib/illustratedMap/drawing'
+import { loadGeographyPaths } from '@/lib/illustratedMap/geographyPathsLoad'
 import { buildPreviewSvg } from '@/lib/illustratedMap/preview'
 import type { DrawingAsk, DrawingReply } from './drawing.worker'
 
@@ -49,7 +50,9 @@ function connect(): Worker | null {
 }
 
 /** Built in the page, where there is no worker or the lettering cannot be posted to one. */
-function drawHere(request: DrawingRequest | (() => string)): Promise<Drawn> {
+async function drawHere(request: DrawingRequest | (() => string)): Promise<Drawn> {
+  // A geographic drawing reads the large paths; a schematic one does not, and loading costs nothing twice.
+  await loadGeographyPaths()
   return new Promise((resolve, reject) => {
     try {
       const svg = typeof request === 'function' ? request() : buildDrawing(request)

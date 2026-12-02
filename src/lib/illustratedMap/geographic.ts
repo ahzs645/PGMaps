@@ -1,5 +1,6 @@
 /** Geographic land/roads with the reconstructed page 8 illustration style. */
 import data from './geography.generated.json'
+import { geographyPaths } from './geographyPaths'
 import { RecentCache } from '@/lib/recentCache'
 import {
   buildHatchPaths,
@@ -198,22 +199,24 @@ const filteredPaths = new RecentCache<string, string>(LAND_CACHE_ENTRIES)
  */
 export function landPath(kind: 'land' | 'bcLand', filter: boolean | LandFilter = {}): string {
   const { lakes = true, minIslandKm2 = 0, minLakeKm2 = 0 } = typeof filter === 'boolean' ? { lakes: filter } : filter
-  if (lakes && minIslandKm2 <= 0 && minLakeKm2 <= 0) return data[kind].d
+  if (lakes && minIslandKm2 <= 0 && minLakeKm2 <= 0) return geographyPaths()[kind]
   const key = `${kind}:${lakes}:${minIslandKm2}:${minLakeKm2}`
   let d = filteredPaths.get(key)
   if (d === undefined) {
     const [minIsland, minLake] = [km2ToUnits(minIslandKm2), km2ToUnits(minLakeKm2)]
-    const subpaths = data[kind].d.split(/(?=M)/).map((text) => {
-      const values = text.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi)?.map(Number) ?? []
-      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
-      for (let i = 0; i + 1 < values.length; i += 2) {
-        x0 = Math.min(x0, values[i])
-        x1 = Math.max(x1, values[i])
-        y0 = Math.min(y0, values[i + 1])
-        y1 = Math.max(y1, values[i + 1])
-      }
-      return { text, values, area: subpathArea(text), box: [x0, y0, x1, y1] }
-    })
+    const subpaths = geographyPaths()
+      [kind].split(/(?=M)/)
+      .map((text) => {
+        const values = text.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi)?.map(Number) ?? []
+        let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+        for (let i = 0; i + 1 < values.length; i += 2) {
+          x0 = Math.min(x0, values[i])
+          x1 = Math.max(x1, values[i])
+          y0 = Math.min(y0, values[i + 1])
+          y1 = Math.max(y1, values[i + 1])
+        }
+        return { text, values, area: subpathArea(text), box: [x0, y0, x1, y1] }
+      })
     type Subpath = (typeof subpaths)[number]
     const within = ([x, y]: number[], rings: Subpath[]) =>
       rings.some(({ values, box }) => {
@@ -427,7 +430,7 @@ function resources(coverage: NonNullable<GeographicMapOptions['coverage']>, land
       : coverage === 'page8'
         ? // The frame less the journey region: a rectangle and the region, even-odd.
           `<clipPath id="geo-style-clip" clipPathUnits="userSpaceOnUse"><path id="geo-page8-journey-region" d="M-32 -32 H${width + 32} V${height + 32} H-32 Z ${PAGE8_JOURNEY_REGION.d}" fill-rule="evenodd" clip-rule="evenodd"/></clipPath>`
-        : `<clipPath id="geo-style-clip" clipPathUnits="userSpaceOnUse"><path d="${data.coastalCoverage.d}" fill-rule="evenodd" clip-rule="evenodd"/>${coverage === 'northern' ? `<path id="geo-northern-style-extent" d="${NORTHERN_REFERENCE_COVERAGE.d}"/>` : ''}</clipPath>`
+        : `<clipPath id="geo-style-clip" clipPathUnits="userSpaceOnUse"><path d="${geographyPaths().coastalCoverage}" fill-rule="evenodd" clip-rule="evenodd"/>${coverage === 'northern' ? `<path id="geo-northern-style-extent" d="${NORTHERN_REFERENCE_COVERAGE.d}"/>` : ''}</clipPath>`
   return `<defs><path id="geo-land-geometry" d="${landPath('land', land)}" fill-rule="evenodd" clip-rule="evenodd"/><path id="geo-bc-land-geometry" d="${landPath('bcLand', land)}" fill-rule="evenodd" clip-rule="evenodd"/><clipPath id="geo-land-clip" clipPathUnits="userSpaceOnUse"><use href="#geo-bc-land-geometry" xlink:href="#geo-bc-land-geometry" fill-rule="evenodd" clip-rule="evenodd"/></clipPath>${styleClip}<clipPath id="geo-frame-clip"><rect width="${width}" height="${height - data.projection.footer}"/></clipPath></defs>`
 }
 
@@ -872,7 +875,7 @@ export function buildGeographicLandMaskSvg(): string {
       'Geographic dry-land mask',
       'Black is dry land; white is ocean or inland water. This is the same geographic path used by the styled map, with no inward offset.',
     ) +
-    `<rect width="${width}" height="${height}" fill="white"/><path d="${data.land.d}" fill="black" fill-rule="evenodd" clip-rule="evenodd"/></svg>`
+    `<rect width="${width}" height="${height}" fill="white"/><path d="${geographyPaths().land}" fill="black" fill-rule="evenodd" clip-rule="evenodd"/></svg>`
   )
 }
 

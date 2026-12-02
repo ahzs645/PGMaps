@@ -323,6 +323,11 @@ def main():
                             "coverageKind": region["coverageKind"]}
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
+    # The three large paths go in a file of their own, which the page and the drawing worker fetch
+    # once by its hashed URL (`geographyPaths.ts`); the rest is small enough to bundle with each.
+    paths = {key: result[key].pop("d") for key in ("land", "bcLand", "coastalCoverage")}
+    paths_output = output.with_name("geography-paths.generated.json")
+    paths_output.write_text(json.dumps(paths, separators=(",", ":"), ensure_ascii=False) + "\n")
     output.write_text(json.dumps(result, separators=(",", ":"), ensure_ascii=False) + "\n")
     print(json.dumps({"output": str(output), "bytes": output.stat().st_size,
                       "landPolygons": result["land"]["polygons"], "landHoles": result["land"]["holes"],

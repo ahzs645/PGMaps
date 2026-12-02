@@ -11,6 +11,8 @@ import {
   buildPatchHatchSwatchSvg,
   ELEMENT_CATALOG,
 } from '../../src/lib/illustratedMap/index'
+// The geography's large paths, from disk: the page fetches them, a script sets them.
+import '../../src/lib/illustratedMap/geographyTesting'
 import {
   buildGeographicLandMaskSvg,
   buildGeographicMapSvg,
@@ -96,7 +98,7 @@ const bundled = await build({
   absWorkingDir: root,
   stdin: {
     contents:
-      "export * from './src/lib/illustratedMap/index'; export * from './src/lib/illustratedMap/geographic'; export * from './src/lib/illustratedMap/preview';",
+      "import './src/lib/illustratedMap/geographyTesting'; export * from './src/lib/illustratedMap/index'; export * from './src/lib/illustratedMap/geographic'; export * from './src/lib/illustratedMap/preview';",
     resolveDir: root,
     loader: 'ts',
   },
