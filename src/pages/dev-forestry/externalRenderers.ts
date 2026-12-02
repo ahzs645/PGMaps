@@ -262,11 +262,36 @@ export const DEFAULT_ENGINE_ENVIRONMENT: EngineEnvironmentChoice = {
   sun: 'true',
   ground: 'bare',
   weather: 'clear',
-  cloudCover: 0.2,
+  // A clear sky: clouds pull the eye from the blocks, and the VIAs' renders draw none (owner's choice, 2 December 2026).
+  cloudCover: 0,
   // No haze for now: a far slope's colour is then the engine's own, as the VIAs' renders draw it.
   visibilityKm: NO_HAZE_KM,
   windMs: 0,
   look: 'via',
+}
+
+/**
+ * What of the light and weather changes an engine's picture, as a cache key for its figures (`renderJobKey`): the
+ * choice as made, so a date left as today stays "today". Cloud is read as `engineEnvironment` sends it (full in
+ * overcast, rain and snow). Defaults fill what an older choice lacks.
+ */
+export function engineEnvironmentKey(choice: EngineEnvironmentChoice): string {
+  const value = { ...DEFAULT_ENGINE_ENVIRONMENT, ...choice }
+  const cloud = value.weather === 'clear' ? value.cloudCover : 1
+  return [
+    'sky',
+    value.date ?? 'today',
+    value.time,
+    value.timeZone ?? 'site',
+    value.sun,
+    value.ground,
+    value.weather,
+    cloud,
+    value.visibilityKm,
+    value.windMs ?? 0,
+    value.exposureStops ?? 0,
+    value.look ?? 'via',
+  ].join(':')
 }
 
 /** Wind over water, m/s: a calm mirror to a wind-rippled lake. */
@@ -283,9 +308,13 @@ export const ENGINE_LOOKS: ReadonlyArray<{ id: EngineLook; label: string }> = [
   { id: 'photo', label: 'Photo match' },
 ]
 
-/** Cloud cover in clear weather, as oktas read it: none, few (1–2/8), scattered (3–4/8), broken (5–7/8). */
+/**
+ * Cloud cover in clear weather, as oktas read it: none (the default), minimal (under 1/8), few (1–2/8), scattered
+ * (3–4/8), broken (5–7/8).
+ */
 export const ENGINE_CLOUDS: ReadonlyArray<{ value: number; label: string }> = [
-  { value: 0, label: 'None' },
+  { value: 0, label: 'None (clear sky)' },
+  { value: 0.08, label: 'Minimal' },
   { value: 0.2, label: 'Few' },
   { value: 0.45, label: 'Scattered' },
   { value: 0.75, label: 'Broken' },

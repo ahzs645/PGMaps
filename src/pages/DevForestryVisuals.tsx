@@ -253,6 +253,7 @@ import { demResolutionMeters, type ElevationSource } from '@/lib/forestry/terrai
 import {
   DEFAULT_ENGINE_ENVIRONMENT,
   engineEnvironment,
+  engineEnvironmentKey,
   roadRendererInfo,
   roadRendererUrl,
 } from './dev-forestry/externalRenderers'
@@ -6846,6 +6847,8 @@ function DevForestryVisuals({
         sceneKey,
         phase,
         optionsKey: engineCaptureOptionsKey(engineBrowserOptions.render[engine]),
+        // Drawn again under another sky: a figure keeps the light and weather it was drawn under.
+        environmentKey: engineEnvironmentKey(drive.engineEnvironment),
       }),
       viewId,
       viewName: phase ? `${name}, before harvest` : name,

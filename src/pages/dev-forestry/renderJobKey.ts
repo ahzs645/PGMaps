@@ -15,9 +15,16 @@ export function renderJobKey(parts: {
   phase?: 'before'
   /** The engine's capture options (`engineCaptureOptionsKey`). */
   optionsKey: string
+  /**
+   * The light and weather it is drawn under (`engineEnvironmentKey`): a figure drawn under another sky is drawn again.
+   * Keys made before it was added have none, and so never match a key that has one.
+   */
+  environmentKey?: string
 }): string {
-  const { viewId, engine, sceneKey, phase, optionsKey } = parts
-  return `${renderJobKeyPrefix(viewId)}${engine}|${sceneKey ?? ''}${phase ? `|${phase}` : ''}|${optionsKey}`
+  const { viewId, engine, sceneKey, phase, optionsKey, environmentKey } = parts
+  return `${renderJobKeyPrefix(viewId)}${engine}|${sceneKey ?? ''}${phase ? `|${phase}` : ''}|${optionsKey}${
+    environmentKey ? `|${environmentKey}` : ''
+  }`
 }
 
 /** Whether a job key is the figure of one of these saved views. */

@@ -533,8 +533,9 @@ export function RoadViewOptions({
               label="Clouds"
               info={
                 <InfoTip label="About clouds">
-                  How much of the sky is under cloud in clear weather. Every engine draws this much cloud, so two
-                  renderers can be compared under one sky. Overcast, rain and snow are fully clouded.
+                  How much of the sky is under cloud in clear weather; a clear sky by default, so nothing above the
+                  ridge pulls the eye from the blocks. Every engine draws this much cloud, so two renderers can be
+                  compared under one sky. Overcast, rain and snow are fully clouded.
                 </InfoTip>
               }
             >

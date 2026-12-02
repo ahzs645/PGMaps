@@ -4170,8 +4170,9 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   reports the sun it computed and the one its light came from (`sun` in its
   stats), and the status line says so when they differ, so a matched sun angle
   is never taken for matched shadows.
-- **Clouds and visibility.** *Clouds* (none, few, scattered, broken; full in
-  overcast, rain and snow) and *Visibility* (no haze, or 100 to 4 km) go in the
+- **Clouds and visibility.** *Clouds* (none, minimal, few, scattered, broken;
+  full in overcast, rain and snow; *None*, a clear sky, by default since
+  2 December 2026, because clouds drew the eye from the blocks) and *Visibility* (no haze, or 100 to 4 km) go in the
   environment as `cloudCover` and `visibilityKm`, and every engine draws exactly
   that sky, so renderers are compared under one sky. Visibility follows
   Koschmieder (extinction 3.912 / visibility); *No haze* (`NO_HAZE_KM`) turns
@@ -6214,8 +6215,12 @@ meanwhile. A tray at the bottom right shows
 the engine's live picture, the view being drawn, its phase, a progress bar and
 the time left for the whole queue, with *Cancel the rest*. The renders go on if
 the dialog closes; finished figures are kept for the session under the view,
-the engine and the scene's fingerprint, so a second export, or another output
-drawn from the same views, waits for nothing. A view is drawn again from where it
+the engine, the scene's fingerprint, the capture options and the light and
+weather (`renderJobKey`, `engineEnvironmentKey`), so a second export, or another
+output drawn from the same views, waits for nothing, and a figure drawn under
+another sky (a cloud, time or weather changed in View options) is drawn again.
+A figure kept from before the light and weather joined the key (2 December
+2026) is drawn once more on its next export. A view is drawn again from where it
 was saved (`figureAt`: station, eye, the drive's pose, the lens), through the
 same `captureViewFigure` as *Save viewpoint*, so its framing, class pass,
 callouts and pixel figures are made exactly as an engine-drawn save makes them.

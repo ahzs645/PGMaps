@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_ENGINE_ENVIRONMENT,
+  ENGINE_CLOUDS,
   engineEnvironment,
+  engineEnvironmentKey,
   engineCamera,
   engineStatsLine,
   needsNewPackage,
@@ -15,6 +17,7 @@ import {
   siteTimeZone,
   separateSiteUrl,
 } from './externalRenderers'
+import { renderJobKey } from './renderJobKey'
 import { metersPerDegree } from './visibility'
 
 const origin = { lng: -121.9567, lat: 53.8956, elevationMeters: 780.94 }
@@ -245,6 +248,34 @@ describe('engine environment', () => {
     delete older.windMs
     delete older.look
     expect(engineEnvironment(older, princeGeorge, new Date())).toMatchObject({ windMs: 0, look: 'via' })
+  })
+
+  it('sends a clear sky by default, and the cloud chosen in clear weather only', () => {
+    expect(DEFAULT_ENGINE_ENVIRONMENT).toMatchObject({ weather: 'clear', cloudCover: 0 })
+    expect(engineEnvironment(DEFAULT_ENGINE_ENVIRONMENT, princeGeorge, new Date()).cloudCover).toBe(0)
+    expect(ENGINE_CLOUDS.map((entry) => entry.value)).toEqual([0, 0.08, 0.2, 0.45, 0.75])
+    const minimal = { ...DEFAULT_ENGINE_ENVIRONMENT, cloudCover: 0.08 }
+    expect(engineEnvironment(minimal, princeGeorge, new Date()).cloudCover).toBe(0.08)
+    expect(engineEnvironment({ ...minimal, weather: 'overcast' }, princeGeorge, new Date()).cloudCover).toBe(1)
+  })
+
+  it('keys a figure to the sky it was drawn under, the clouds as sent', () => {
+    const clear = engineEnvironmentKey(DEFAULT_ENGINE_ENVIRONMENT)
+    expect(engineEnvironmentKey({ ...DEFAULT_ENGINE_ENVIRONMENT, cloudCover: 0.2 })).not.toBe(clear)
+    expect(engineEnvironmentKey({ ...DEFAULT_ENGINE_ENVIRONMENT, time: '09:00' })).not.toBe(clear)
+    // Overcast is full cloud whatever the clear-weather choice left behind.
+    expect(engineEnvironmentKey({ ...DEFAULT_ENGINE_ENVIRONMENT, weather: 'overcast', cloudCover: 0.2 })).toBe(
+      engineEnvironmentKey({ ...DEFAULT_ENGINE_ENVIRONMENT, weather: 'overcast', cloudCover: 0 }),
+    )
+    // A choice saved before wind and look existed keys as calm and VIA.
+    const older = { ...DEFAULT_ENGINE_ENVIRONMENT }
+    delete older.windMs
+    delete older.look
+    expect(engineEnvironmentKey(older)).toBe(clear)
+    // The figure's key carries it; one made before it never matches.
+    const job = { viewId: 'v1', engine: 'worldgen', sceneKey: 's', optionsKey: 'quality' }
+    expect(renderJobKey({ ...job, environmentKey: clear })).toBe(`v1|worldgen|s|quality|${clear}`)
+    expect(renderJobKey(job)).toBe('v1|worldgen|s|quality')
   })
 
   it('says when an engine lit the scene from another sun than the one asked for', () => {
