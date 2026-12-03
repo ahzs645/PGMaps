@@ -23,6 +23,7 @@ import { VolumeWorkspace } from './volume/VolumeWorkspace'
 const CoverageWorkspace = lazy(() =>
   import('./lidarbc/CoverageWorkspace').then((m) => ({ default: m.CoverageWorkspace })),
 )
+const ChmMapsWorkspace = lazy(() => import('./chmMaps/ChmMapsWorkspace').then((m) => ({ default: m.ChmMapsWorkspace })))
 const ImportWorkspace = lazy(() => import('./imports/ImportWorkspace').then((m) => ({ default: m.ImportWorkspace })))
 
 export function LidarWorkspace(props: { analysisBase: string; cloudBase: string }) {
@@ -208,6 +209,18 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
         }
       >
         <CoverageWorkspace basemap={basemap} />
+      </Suspense>
+    )
+  else if (tool.id === 'maps')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening canopy against the maps…
+          </InlineAlert>
+        }
+      >
+        <ChmMapsWorkspace summary={summary} error={error} analysisBase={props.analysisBase} onRetry={retrySummary} />
       </Suspense>
     )
   else if (tool.id === 'inventory')

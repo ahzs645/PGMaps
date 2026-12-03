@@ -31,6 +31,10 @@ published so far. Every figure here was measured on a Google Colab VM with
 - **Meta CHM v2 flattens the canopy**: about right on average (−1.3 to −1.6 m), but 8–10 m low on trees
   over 25 m and 3–10 m high on ground cover. Use it as a stand-mean height at 10 m, not a top height.
   ETH 2020 behaves as a top height at 10 m.
+- **In the app**, `/dev/lidar/maps/` sets the viewer's own Prince George tile beside Meta CHM v2 and
+  ETH 2020, read live, with the same figures measured in the browser (**In the app**, below).
+- **Omineca** holds 26,880 LidarBC point-cloud files on 22,935 map sheets, roughly a third of the
+  region (**How many tiles in Omineca**, below).
 
 ## What BC's own CHM is
 
@@ -442,3 +446,68 @@ product):
 
 The first round's GPU time was almost all CPU triangulation (SciPy) of the TIN and the eight pit-free
 layers, which the second round's GPU Delaunay replaces.
+
+## In the app: the bundled tile against the maps
+
+`/dev/lidar/maps/` (_Canopy vs maps_, `src/pages/dev-lidar/chmMaps/`) sets the LiDAR viewer's own
+tile (LidarBC 093G086 4.4.4 near Prince George, flown 13 July 2024, 84.6 million returns) beside the
+published maps over the same ground, on four linked maps with one crosshair. It runs in the browser
+and reads nothing new from LidarBC:
+
+- **The LiDAR** is the tile's `height-1m.tif`, which `scripts/lidar/process.py` makes as the highest
+  return in each 1 m cell less the ground, the product FAIB publishes (above), masked as the canopy
+  tool masks it.
+- **Meta CHM v2 and ETH 2020** are read live over the tile through the shared raster readers
+  (`src/lib/rasterSources/`) and drawn on their own cells in the block sheet's canopy classes.
+  **Meta CHM v1** is listed but not read: its bucket sends no CORS headers, so the panel says so and
+  points to its Colab figures, which the sidebar repeats.
+- **The figures** come from `src/lib/lidar/chmMapComparison.ts`, which measures as `compare_chm.py`
+  does: each map sampled at every LiDAR cell centre (nearest cell), cell for cell where the map is
+  finer than 2 m, and in 10 m blocks as the map's mean against the LiDAR's mean and highest, a block
+  counting when 90 % of its cells hold a value. A _Difference at 10 m_ view draws map less LiDAR by
+  block.
+
+On that tile (read 3 December 2026; bias / MAE / r in m, map less LiDAR):
+
+| Map                  | Compared at         | Bias / MAE / r        |
+| -------------------- | ------------------- | --------------------- |
+| Meta CHM v2 (0.7 m)  | 1 m                 | −4.19 / 5.18 / 0.87   |
+| Meta CHM v2          | 10 m, LiDAR mean    | −4.19 / 4.41 / 0.95   |
+| Meta CHM v2          | 10 m, LiDAR highest | −11.31 / 11.36 / 0.85 |
+| ETH 2020 (as served) | 10 m, LiDAR mean    | +6.77 / 7.57 / 0.70   |
+| ETH 2020             | 10 m, LiDAR highest | −0.34 / 5.11 / 0.76   |
+
+- **The same two behaviours as on Colab.** Meta CHM v2 runs low on tall trees (−0.1 m on 0–2 m
+  ground to −8.4 m over 25 m, by the LiDAR's 10 m mean) and is closest as a stand mean; ETH 2020 is a
+  top height (−0.3 m against the 10 m highest, +4.8 to +12.5 m above the mean below 25 m).
+- **Part of Meta's low bias here is growth.** Its imagery under the tile is dated 30 September 2016 to
+  9 May 2020 (its per-tile table), four to eight years before the LiDAR (Kimberley's reached its 2020 flight; Quesnel's
+  ended four years before its 2023 one). The view states each map's dates beside its panel.
+- ETH 2020 arrives from Esri's tiled image service at about 5.5 m cells over this tile, finer than its
+  own 10 m; it is compared in blocks only.
+
+## How many tiles in Omineca
+
+LidarBC's tile index, counted 3 December 2026 against the Omineca Natural Resource Region's polygon
+(`WHSE_ADMIN_BOUNDARIES.ADM_NR_REGIONS_SPG`), a tile counting when it touches the region
+(`scripts/lidar/lidarbc_region_tiles.py`; the index grows as LidarBC publishes):
+
+| Product                     | Files  | Map sheets | Boundary 1 km in / out |
+| --------------------------- | ------ | ---------- | ---------------------- |
+| Point clouds (LAZ, 1:2,500) | 26,880 | 22,935     | 26,487 / 27,243        |
+| DEM, 1:2,500                | 19,740 | 19,739     | 19,449 / 20,058        |
+| DSM, 1:2,500                | 19,740 | 19,739     | 19,449 / 20,058        |
+| DEM, 1:20,000               | 240    | 222        | 239 / 242              |
+| DSM, 1:20,000               | 57     | 57         | 57 / 58                |
+| DSM, 1:10,000               | 0      | 0          | 0 / 0                  |
+
+Point-cloud files by year flown: 2017 290, 2018 21, 2019 3,154, 2020 2,016, 2021 1,659, 2023 1,
+2024 12,566, 2025 7,173; 3,945 sheets were flown more than once.
+
+- **Area.** 22,935 sheets of 2.56 km² are about 58,700 km², an upper bound since edge sheets reach past
+  the boundary, against the region's 157,500 km²: roughly a third of Omineca has LiDAR.
+- **Size.** The index lists no sizes. At the 574 MB median of 093G's 2024 tiles
+  (`LIDAR_BC_PRODUCTS`), the point clouds are about 15 TB, or 13 TB keeping one file per sheet;
+  2019 tiles ran smaller (261 MB) and 2025 tiles larger (693 MB).
+- **A canopy height model of all of it.** At the GPU lane's 28 s for a 1 m p2r of one tile (above),
+  one pass over the 22,935 sheets is about 180 GPU-hours on a T4, before downloading.

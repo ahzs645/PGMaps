@@ -42,6 +42,7 @@ export function LidarToolLibrary({ valid = true }: { valid?: boolean }) {
                 [toolPath('coverage'), 'Where BC has LiDAR'],
                 [toolPath('inventory'), 'Tree inventory & polygon summaries'],
                 [toolPath('canopy'), 'BC canopy map'],
+                [toolPath('maps'), 'LiDAR canopy vs Meta and ETH'],
                 [toolPath('compare'), 'Tree model results & 3D'],
                 [toolPath('volume'), 'BC inventory volume & harvest scenarios'],
                 ['/dev/lidar/restoration', 'Local LiDAR road restoration'],
