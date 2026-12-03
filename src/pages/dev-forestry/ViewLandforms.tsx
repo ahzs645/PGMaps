@@ -326,7 +326,7 @@ export function ViewLandforms({
 }
 
 /**
- * A view's landform in one line, in the view's own row: what it is assessed against, and where that is set. The
+ * A view's landform in its own row, laid out as a field: what it is assessed against, and where that is set. The
  * landform itself is set once, for every view, in step 1's *Landform and objective*.
  */
 export function ViewLandformSummary({
@@ -344,23 +344,27 @@ export function ViewLandformSummary({
   const own = view.landformId
     ? (scene.targets.find((target) => target.id === view.landformId && target.role === 'landscape') ?? null)
     : null
+  // Laid out as the fields above it: the label on its own line, the value under it, and the link to where it is set at
+  // the line's end.
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2 text-xs" data-view-landform-summary={view.id}>
-      <span className="min-w-0">
-        <span className="text-muted-foreground">Landform: </span>
-        {own && own.id !== site?.id
-          ? `its own, ${own.name}`
-          : view.landformId && !own
-            ? 'its own is no longer in the scene'
-            : site
-              ? `the site landform, ${site.name}`
-              : 'none yet'}
-      </span>
-      {onOpenLandforms && (
-        <TextButton className="text-2xs" onClick={onOpenLandforms}>
-          Set in step 1
-        </TextButton>
-      )}
-    </p>
+    <div className="space-y-1 text-xs" data-view-landform-summary={view.id}>
+      <p className="text-muted-foreground">Landform</p>
+      <p className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="min-w-0 text-foreground">
+          {own && own.id !== site?.id
+            ? `Its own, ${own.name}`
+            : view.landformId && !own
+              ? 'Its own is no longer in the scene'
+              : site
+                ? `The site landform, ${site.name}`
+                : 'None yet'}
+        </span>
+        {onOpenLandforms && (
+          <TextButton className="text-2xs" onClick={onOpenLandforms}>
+            Set in step 1
+          </TextButton>
+        )}
+      </p>
+    </div>
   )
 }

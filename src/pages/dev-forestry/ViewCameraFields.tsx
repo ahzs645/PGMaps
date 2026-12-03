@@ -7,6 +7,7 @@ import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, NumberField, SelectField, unitInside } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
 import { formatMeasure } from '@/lib/format'
 
 import {
@@ -51,6 +52,15 @@ import { haversineMeters } from './visibility'
 const metres = (value: number, digits = 1) => formatMeasure(value, 'm', { maximumFractionDigits: digits })
 
 type EyeChoice = 'model' | ViewEye['reference']
+
+/** How a view's place is shown: one system at a time, decimal degrees first. */
+type PlaceFormat = 'decimal' | 'dms' | 'utm'
+
+const PLACE_FORMAT_OPTIONS: SegmentedOption<PlaceFormat>[] = [
+  { value: 'decimal', label: 'Decimal', title: 'Decimal degrees' },
+  { value: 'dms', label: 'DMS', title: 'Degrees, minutes and seconds' },
+  { value: 'utm', label: 'UTM', title: 'UTM zone, easting and northing' },
+]
 
 export type ViewCameraFieldsProps = {
   view: ViewOfInterest
@@ -122,6 +132,7 @@ function PlaceFields({
 }: Pick<ViewCameraFieldsProps, 'view' | 'onUpdate' | 'onPreview' | 'onShowPoint' | 'runStations'>) {
   const typed = placeEntryOf(view)
   const [open, setOpen] = useState(false)
+  const [format, setFormat] = useState<PlaceFormat>('decimal')
   const [input, setInput] = useState<PlaceInput>(() =>
     typed ? placeInputOf(typed) : { system: 'utm', datum: 'NAD83', zone: 10, easting: '', northing: '' },
   )
@@ -154,30 +165,41 @@ function PlaceFields({
     )
   return (
     <section className="space-y-1" aria-label={`Where ${view.name} stands`}>
-      <p className="flex items-center gap-1 text-2xs font-medium text-foreground">
-        Place
-        <InfoTip label="About a view's place">
-          Where the view stands, in both systems. A plan click lands a few metres from a recorded station; typing the
-          coordinates puts the view where they say. The text as typed, its system and datum, and the precision its
-          digits state are kept on the view and printed with its exports while it stands there. {DATUM_ASSUMPTION}
-        </InfoTip>
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground">
+          Place
+          <span className="-my-0.5 inline-flex shrink-0">
+            <InfoTip label="About a view's place">
+              Where the view stands, shown as decimal degrees, degrees, minutes and seconds, or UTM. A plan click lands
+              a few metres from a recorded station; typing the coordinates puts the view where they say. The text as
+              typed, its system and datum, and the precision its digits state are kept on the view and printed with its
+              exports while it stands there. {DATUM_ASSUMPTION}
+            </InfoTip>
+          </span>
+        </span>
+        <SegmentedControl
+          label={`Coordinates of ${view.name} as`}
+          size="sm"
+          fullWidth={false}
+          className="shrink-0"
+          value={format}
+          options={PLACE_FORMAT_OPTIONS}
+          onChange={setFormat}
+        />
+      </div>
+      <p className="break-words text-xs tabular-nums text-foreground" data-view-place={view.id} data-format={format}>
+        {format === 'dms'
+          ? formatDms(view.lng, view.lat)
+          : format === 'utm'
+            ? formatUtm(view.lng, view.lat, zone)
+            : formatDecimalDegrees(view.lng, view.lat)}
       </p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-2 text-2xs text-muted-foreground" data-view-place={view.id}>
-        <dt>Decimal</dt>
-        <dd className="text-foreground">{formatDecimalDegrees(view.lng, view.lat)}</dd>
-        <dt>DMS</dt>
-        <dd className="text-foreground">{formatDms(view.lng, view.lat)}</dd>
-        <dt>UTM</dt>
-        <dd className="text-foreground">{formatUtm(view.lng, view.lat, zone)}</dd>
-        {typed && (
-          <>
-            <dt>Entered</dt>
-            <dd className="text-foreground" data-view-place-entered={view.id}>
-              {typed.text} · {placeCrsLabel(typed)} · {precisionLabel(typed.precisionMeters)} from the digits given
-            </dd>
-          </>
-        )}
-      </dl>
+      {typed && (
+        <p className="text-2xs text-muted-foreground" data-view-place-entered={view.id}>
+          Entered as <span className="text-foreground">{typed.text}</span> · {placeCrsLabel(typed)} ·{' '}
+          {precisionLabel(typed.precisionMeters)} from the digits given
+        </p>
+      )}
       {movedFrom !== null && (
         <p className="text-2xs text-muted-foreground">
           Moved {metres(movedFrom)} on the plan since it was typed as {view.place!.text}: that entry no longer describes

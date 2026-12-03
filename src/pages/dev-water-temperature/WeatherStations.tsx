@@ -440,7 +440,7 @@ function QualityCodeSummary({ counts, disabled }: { counts: [string, number][]; 
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen(!open)}
-        className="absolute -top-0.5 right-0 inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
+        className="relative inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
       >
         <Info className="size-4" aria-hidden="true" />
       </button>

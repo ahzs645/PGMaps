@@ -247,7 +247,7 @@ export function CaseReleases({
           label="Legal assessment date"
           className="w-44 shrink-0"
           hintAction={
-            <InfoTip label="About the releases a case reads" className="absolute -top-0.5 right-0">
+            <InfoTip label="About the releases a case reads">
               Each instrument is read on the release whose stored text was in force on this date; changing the date
               moves each to the release that holds it. An instrument with no release for the date is not assessed, which
               is not the same as not applying. A release chosen here takes the answers the one it replaces was asked the
