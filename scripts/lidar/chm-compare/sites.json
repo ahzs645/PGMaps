@@ -1,0 +1,15 @@
+[
+  {
+    "id": "083d047_2_3_4",
+    "label": "083D047 2.3.4, Albreda (BCTS TPG-TKA, 2020)",
+    "laz_url": "https://nrs.objectstore.gov.bc.ca/gdwuts/083/083d/2020/pointcloud/bc_083d047_2_3_4_xyes_8_utm11_2020.laz",
+    "year": 2020
+  },
+  {
+    "id": "093b097_4_3_3",
+    "label": "093B097 4.3.3, south of Quesnel (2023, FAIB complete)",
+    "laz_url": "https://nrs.objectstore.gov.bc.ca/gdwuts/093/093b/2023/pointcloud/bc_093b097_4_3_3_xyes_8_utm10_20231022_20231022.laz",
+    "year": 2023,
+    "faib_zip": "https://nrs.objectstore.gov.bc.ca/sihgte/FAIB_ProvLidarForestProduct_Distribution/bc_093B097433_xli_bcalb_20231022_20231022_FAIB.zip"
+  }
+]
