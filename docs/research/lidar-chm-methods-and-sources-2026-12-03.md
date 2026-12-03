@@ -296,11 +296,17 @@ ground TIN, noise and withheld dropped). Mean absolute difference from lidR, ove
 | lasR     | 0.000         | 0.000         | 0.001–0.011 m | 0.000–0.001 m             | spike-free 0.003–0.012 m, adaptive 0.007–0.018 m |
 | PDAL     | 0.016–0.045 m | 0.023–0.080 m | 0.002–0.012 m | 0.001–0.002 m             | radius max 0.13–0.38 m low (vs. subcircle)       |
 | Whitebox | 1.8–4.3 m     | 1.2–3.9 m     | 1.0–4.6 m     | 1.0–3.7 m (0.6–3.0 m low) | its DSM 0.7–2.0 m from lidR's pit-free           |
-| GPU      | _pending_     | _pending_     | _pending_     | _pending_                 |                                                  |
+| GPU      | 0.000         | 0.000         | 0.001–0.012 m | 0.000–0.002 m             | subcircle 0.005–0.016 m; GPU Delaunay ≤ 0.018 m  |
 
 - **lidR, lasR and PDAL are interchangeable for p2r, TIN and pit-free.** lasR's p2r is lidR's cell for
   cell. PDAL's TIN and pit-free are within a centimetre; its p2r differs only at the cell-boundary
   returns the fixture found (3–8 cm on average, none of it bias).
+- **PGMaps' GPU lane is lidR's method.** Its p2r is lidR's cell for cell, its TIN and pit-free
+  within 2 cm, whether CuPy or SciPy triangulates (the GPU's Delaunay differs from the CPU's by at
+  most 1.8 cm on average, and leaves the same within-crown dips). Its ground, a TIN gridded at
+  0.25 m and read bilinearly, moves p2r by under a centimetre from lidR's TIN read at each return
+  (comparison B). On the whole Kimberley tile its timed p2r at 1 m differs from lidR's by 0.01 m on
+  average (99.6 % within 10 cm), as does lasR's (0.003 m); PDAL's by 0.49 m, its ground.
 - **Whitebox is not.** Its values are placed about a cell off (fixture, above), which on a tall
   canopy is metres, and its pit-free is a different method (3D edge lengths, above): it reads 0.6–3.0 m
   lower than lidR's and keeps twice the within-crown dips (4,355 a hectare against 2,134).
@@ -312,11 +318,12 @@ ground TIN, noise and withheld dropped). Mean absolute difference from lidR, ove
 **Comparison B, each library from the raw points.** With its own ground, a library's p2r differs from
 the same library's p2r on lidR's ground by:
 
-| Library  | Kimberley (steep, sparse ground) | Quesnel     |
-| -------- | -------------------------------- | ----------- |
-| lasR     | 0.00 m                           | 0.00 m      |
-| PDAL     | 0.31–0.82 m                      | 0.03–0.09 m |
-| Whitebox | 0.16–0.28 m                      | 0.03–0.08 m |
+| Library  | Kimberley (steep, sparse ground) | Quesnel       |
+| -------- | -------------------------------- | ------------- |
+| lasR     | 0.00 m                           | 0.00 m        |
+| PDAL     | 0.31–0.82 m                      | 0.03–0.09 m   |
+| Whitebox | 0.16–0.28 m                      | 0.03–0.08 m   |
+| GPU      | 0.005–0.007 m                    | 0.003–0.004 m |
 
 The ground model matters only where ground returns are few and slopes steep: on Kimberley's windows
 PDAL's local triangulation of the ten nearest ground returns moves the canopy by up to 0.8 m on

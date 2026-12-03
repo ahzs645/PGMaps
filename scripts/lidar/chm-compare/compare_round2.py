@@ -354,7 +354,11 @@ def main(root: Path):
             for f in sorted((tim / "timing").glob("p2r_*_0.tif")):
                 engine = f.stem[4:-2]
                 if engine != "lidr":
-                    got, moved = on_grid(f, ref)
+                    try:
+                        got, moved = on_grid(f, ref)
+                    except ValueError as e:  # Whitebox: no CRS, grid anchored on the westernmost return
+                        summary[engine]["vs_lidr"] = {"not_compared": str(e)}
+                        continue
                     want, _, _ = read(ref)
                     summary[engine]["vs_lidr"] = {"resampled": moved, **agreement(want, got)}
     report = strip(report)
