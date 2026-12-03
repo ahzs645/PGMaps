@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { VIA_RATINGS } from '../via'
+import { VIA_RATINGS, type ViaRatingId } from '../via'
 import { findDocumentFormat } from '../viaDocument/formats'
 import { resolveViaDocument, type DocumentFacts, type DocumentViewpoint } from '../viaDocument/resolve'
 import { reportMarkdown } from './html'
@@ -189,9 +189,10 @@ describe('the four-panel parts under the harvested option', () => {
   })
 
   it('answers No and rates 4 where a viewpoint does not meet the objective', () => {
-    const met = { id: 'well-met' as const, ...VIA_RATINGS['well-met'] }
-    const notMet = { id: 'not-met' as const, ...VIA_RATINGS['not-met'] }
-    const judged = (classId: string, rating: typeof met) =>
+    const rated = (id: ViaRatingId) => ({ id, ...VIA_RATINGS[id] })
+    const met = rated('well-met')
+    const notMet = rated('not-met')
+    const judged = (classId: string, rating: ReturnType<typeof rated>) =>
       ({
         x: 1,
         assessment: {
