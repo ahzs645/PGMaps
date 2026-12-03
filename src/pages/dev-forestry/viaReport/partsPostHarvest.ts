@@ -124,7 +124,7 @@ const harvestConfirmation: ReportPart = {
     const blocks: ReportBlock[] = [
       heading('Harvest completion', 3),
       text(
-        'The ground is assessed as harvested: harvesting in the blocks was complete before the field photographs were taken, and the blocks are drawn in the shapes harvested.',
+        'A post-harvest check reads the ground once harvesting is complete, from photographs taken after it ended and blocks drawn in the shapes harvested. The fields below say when harvesting was completed, who confirmed it and where the shapes came from.',
         'fixed',
       ),
       fields(rows),
