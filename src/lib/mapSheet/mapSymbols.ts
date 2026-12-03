@@ -6,7 +6,7 @@
  * MapLibre's `styleimagemissing`, so they come back after a style reload. Takes the map structurally;
  * no DOM or network access.
  */
-import { areaPatternTile, iconImage, PX_PER_PT, type RgbaImage } from './symbolRaster'
+import { areaPatternTile, areaSdfHatchColor, areaSdfTile, iconImage, PX_PER_PT, type RgbaImage } from './symbolRaster'
 import type { AreaSymbol, LineMarker, LineSymbol, PointSymbol, SheetSymbol } from './symbols'
 
 export { PX_PER_PT }
@@ -27,6 +27,27 @@ export function areaPatternId(symbol: AreaSymbol): string | null {
   if (!symbol.hatches?.length && !symbol.markerFill && !symbol.organicHatch) return null
   return `sheet-pattern-${hash([symbol.fill, symbol.fillOpacity, symbol.hatches, symbol.markerFill, symbol.organicHatch])}`
 }
+/**
+ * Id of an area's SDF hatch tile, or null when its hatches cannot be one (`areaSdfHatchColor`). It
+ * names only the lines' geometry: the colour comes from the layer, so areas hatched alike in
+ * different colours share one image.
+ */
+export function areaSdfPatternId(symbol: AreaSymbol): string | null {
+  if (!areaSdfHatchColor(symbol)) return null
+  return `sheet-sdf-${hash(symbol.hatches!.map((h) => [h.angleDeg, h.spacing, h.stroke.width, h.phase ?? 0]))}`
+}
+
+/** Options for the map's area patterns. */
+export interface MapPatternOptions {
+  /**
+   * Draw an area whose hatches are one colour as an SDF pattern (`areaSdfPatternId`) over its fill
+   * as a plain colour, sharp at any size; other patterns stay coloured tiles. A MapLibre layer reads
+   * every pattern it draws as SDF or every one as colour, so a layer that picks its pattern per
+   * feature keeps the two kinds apart.
+   */
+  sdf?: boolean
+}
+
 export const lineMarkerId = (marker: LineMarker) =>
   `sheet-marker-${hash([marker.icon, marker.size, marker.color, marker.secondary])}`
 export const pointSymbolId = (symbol: PointSymbol) =>
@@ -80,18 +101,35 @@ export function lineMarkerLayers(symbol: LineSymbol) {
  * baked in when the symbol is hatched or marker-filled; then the outline strokes. An `inside` casing
  * draws centred on the edge, since MapLibre cannot clip a line to its polygon.
  */
-export function areaSymbolPaint(symbol: AreaSymbol) {
+export function areaSymbolPaint(symbol: AreaSymbol, { sdf = false }: MapPatternOptions = {}) {
+  const sdfLines = sdf ? areaSdfHatchColor(symbol) : null
+  if (sdfLines)
+    return {
+      fill: symbol.fill ? { 'fill-color': symbol.fill, 'fill-opacity': symbol.fillOpacity ?? 1 } : null,
+      pattern: {
+        'fill-pattern': areaSdfPatternId(symbol)!,
+        'fill-color': sdfLines.color,
+        'fill-opacity': sdfLines.opacity,
+      } as { 'fill-pattern': string; 'fill-color'?: string; 'fill-opacity'?: number },
+      outline: outlinePaint(symbol),
+    }
   const pattern = areaPatternId(symbol)
   return {
     fill: !pattern && symbol.fill ? { 'fill-color': symbol.fill, 'fill-opacity': symbol.fillOpacity ?? 1 } : null,
-    pattern: pattern ? { 'fill-pattern': pattern } : null,
-    outline: symbol.outline.map((stroke) => ({
-      'line-color': stroke.color,
-      'line-width': stroke.width * PX_PER_PT,
-      ...(stroke.opacity !== undefined ? { 'line-opacity': stroke.opacity } : {}),
-      ...(stroke.dash ? { 'line-dasharray': stroke.dash.map((value) => value / stroke.width) } : {}),
-    })),
+    pattern: pattern
+      ? ({ 'fill-pattern': pattern } as { 'fill-pattern': string; 'fill-color'?: string; 'fill-opacity'?: number })
+      : null,
+    outline: outlinePaint(symbol),
   }
+}
+
+function outlinePaint(symbol: AreaSymbol) {
+  return symbol.outline.map((stroke) => ({
+    'line-color': stroke.color,
+    'line-width': stroke.width * PX_PER_PT,
+    ...(stroke.opacity !== undefined ? { 'line-opacity': stroke.opacity } : {}),
+    ...(stroke.dash ? { 'line-dasharray': stroke.dash.map((value) => value / stroke.width) } : {}),
+  }))
 }
 
 /** Layout of a point symbol's icon. */
@@ -103,6 +141,8 @@ export interface SymbolImage {
   id: string
   image: RgbaImage
   pixelRatio: number
+  /** A signed distance field in alpha, added with MapLibre's `sdf` option. */
+  sdf?: true
 }
 
 /** Every image a symbol needs on the map, drawn at `pixelRatio`. */
@@ -137,7 +177,7 @@ export function symbolImages(symbol: SheetSymbol, pixelRatio: number): SymbolIma
 /** The parts of a MapLibre map this module uses. */
 export interface SymbolImageMap {
   hasImage(id: string): boolean
-  addImage(id: string, image: RgbaImage, options?: { pixelRatio?: number }): void
+  addImage(id: string, image: RgbaImage, options?: { pixelRatio?: number; sdf?: boolean }): void
   on(type: 'styleimagemissing', listener: (event: { id: string }) => void): unknown
   off(type: 'styleimagemissing', listener: (event: { id: string }) => void): unknown
 }
@@ -158,19 +198,44 @@ export function mapPatternPixelRatio(devicePixelRatio: number): number {
 }
 
 /**
- * Adds the symbols' images now and again whenever MapLibre asks for one it lost, as after
- * `setStyle`. Images are drawn once and kept. Icons are drawn at `pixelRatio`, area patterns at
- * `mapPatternPixelRatio` of it. Returns the function that stops listening.
+ * The images a symbol needs on a map shown at `devicePixelRatio`: icons at that ratio, area
+ * patterns at `mapPatternPixelRatio` of it, and with `sdf` a one-colour hatch as its SDF tile.
  */
-export function keepSymbolImages(map: SymbolImageMap, symbols: readonly SheetSymbol[], pixelRatio: number): () => void {
+export function mapSymbolImages(
+  symbol: SheetSymbol,
+  devicePixelRatio: number,
+  { sdf = false }: MapPatternOptions = {},
+): SymbolImage[] {
+  if (symbol.kind !== 'area') return symbolImages(symbol, devicePixelRatio)
+  const pixelRatio = mapPatternPixelRatio(devicePixelRatio)
+  const id = sdf ? areaSdfPatternId(symbol) : null
+  const tile = id ? areaSdfTile(symbol, pixelRatio) : null
+  return id && tile ? [{ id, image: tile, pixelRatio, sdf: true }] : symbolImages(symbol, pixelRatio)
+}
+
+/** Adds an image as `mapSymbolImages` made it, SDF or not. */
+export function addSymbolImage(map: Pick<SymbolImageMap, 'addImage'>, image: SymbolImage) {
+  map.addImage(image.id, image.image, { pixelRatio: image.pixelRatio, ...(image.sdf ? { sdf: true } : {}) })
+}
+
+/**
+ * Adds the symbols' images (`mapSymbolImages`) now and again whenever MapLibre asks for one it
+ * lost, as after `setStyle`. Images are drawn once and kept. Returns the function that stops
+ * listening.
+ */
+export function keepSymbolImages(
+  map: SymbolImageMap,
+  symbols: readonly SheetSymbol[],
+  pixelRatio: number,
+  options: MapPatternOptions = {},
+): () => void {
   const images = new Map<string, SymbolImage>()
   for (const symbol of symbols)
-    for (const image of symbolImages(symbol, symbol.kind === 'area' ? mapPatternPixelRatio(pixelRatio) : pixelRatio))
-      images.set(image.id, image)
+    for (const image of mapSymbolImages(symbol, pixelRatio, options)) images.set(image.id, image)
   const add = (id: string) => {
     const entry = images.get(id)
     if (!entry || map.hasImage(id)) return
-    map.addImage(id, entry.image, { pixelRatio: entry.pixelRatio })
+    addSymbolImage(map, entry)
   }
   for (const id of images.keys()) add(id)
   const missing = (event: { id: string }) => add(event.id)

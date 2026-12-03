@@ -225,7 +225,7 @@ The live map carries the whole illustration, not only its hatch, and the worksho
 
 ### The ground under the hatch
 
-**Map layers → Ground under the hatch** (live map only; the drawing and its exports have no ground) lays something on the province under the hatch: **None** (the default), **Paper grain**, **Relief**, or **Relief and grain**. It is the page's state and goes in no theme, recipe or export.
+**Map layers → Under the hatch** (live map only; the drawing and its exports have no ground) has two switches, each off by default: **Relief** and **Paper grain**, on the province under the hatch. Switching **Relief** off removes the hill shading and its two masks from the map. They are the page's state and go in no theme, recipe or export.
 
 - **Paper grain** is an SDF pattern (`sdfGrainPattern`; docs/shared-ui.md, **SDF patterns**): about six specks per 1,000 square pixels on a seamless 128 px tile, filled over the province in the canopy green at 35% (`layerOrder` 1.6, under the hatch at 2). It stays sharp at any zoom and takes its colour from the fill.
 - **Relief** is faint hill shading (`hillshadeIntensity` 0.22, shadows in the canopy green, highlights in the paper white) from the open Terrarium tiles, no finer than zoom 12 (`REGIONAL_RELIEF_MAX_ZOOM`). `MapTerrain` places its layer by `beforeId` only, which the map's layer order would bury under the basemap, so `GroundRelief` registers it in that order at 1.2, between the province's paper (1) and the hatch.

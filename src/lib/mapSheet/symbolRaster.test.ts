@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { areaPatternTile, iconImage, MAX_PATTERN_TILE_PX, PX_PER_PT, tileSide, type RgbaImage } from './symbolRaster'
+import {
+  areaPatternTile,
+  areaSdfHatchColor,
+  areaSdfTile,
+  iconImage,
+  MAX_PATTERN_TILE_PX,
+  PX_PER_PT,
+  tileSide,
+  type RgbaImage,
+} from './symbolRaster'
 import type { AreaSymbol, Hatch } from './symbols'
 
 const hatched = (hatches: Hatch[], more: Partial<AreaSymbol> = {}): AreaSymbol => ({
@@ -126,6 +135,58 @@ describe('pattern tiles', () => {
     expect(Math.round(tile.height / pitchY) % 2).toBe(0)
     expect(coloured(tile, [0, 0x5c, 0xe6])).toBeGreaterThan(20)
     expect(areaPatternTile({ kind: 'area', label: 'plain', fill: '#ffffbe', outline: [] }, 2)).toBeNull()
+  })
+})
+
+describe('SDF hatch tiles', () => {
+  const stroke = { color: '#1A7667', width: 0.75, opacity: 0.6 }
+  const cross: AreaSymbol = {
+    kind: 'area',
+    label: 'cross',
+    fill: '#ffffff',
+    fillOpacity: 0.2,
+    hatches: [
+      { angleDeg: 45, spacing: 6, stroke },
+      { angleDeg: 135, spacing: 6, stroke: { ...stroke, color: '#1a7667' } },
+    ],
+    outline: [],
+  }
+
+  it('takes only hatches of one colour, opacity and solid line', () => {
+    expect(areaSdfHatchColor(cross)).toEqual({ color: '#1A7667', opacity: 0.6 })
+    const twoColours = {
+      ...cross,
+      hatches: [cross.hatches![0], { ...cross.hatches![1], stroke: { ...stroke, color: '#000' } }],
+    }
+    expect(areaSdfHatchColor(twoColours)).toBeNull()
+    const dashed = { ...cross, hatches: [{ ...cross.hatches![0], stroke: { ...stroke, dash: [2, 1] } }] }
+    expect(areaSdfHatchColor(dashed)).toBeNull()
+    const dotted: AreaSymbol = {
+      ...cross,
+      markerFill: { icon: 'dot', size: 1, color: '#000', spacingX: 5, spacingY: 5 },
+    }
+    expect(areaSdfHatchColor(dotted)).toBeNull()
+    expect(areaSdfHatchColor({ ...cross, hatches: [] })).toBeNull()
+  })
+
+  it("draws the coloured tile's lines in the same tile, the distance in alpha and no colour", () => {
+    const sdf = areaSdfTile(cross, 2)!
+    const coloured = areaPatternTile({ ...cross, fill: undefined }, 2)!
+    expect([sdf.width, sdf.height]).toEqual([coloured.width, coloured.height])
+    let inked = 0
+    let covered = 0
+    for (let i = 0; i < sdf.width * sdf.height; i++) {
+      expect(sdf.data[i * 4] + sdf.data[i * 4 + 1] + sdf.data[i * 4 + 2]).toBe(0)
+      const alpha = sdf.data[i * 4 + 3]
+      if (alpha > 191) inked++
+      else if (alpha === 191) inked += 0.5
+      if (coloured.data[i * 4 + 3] > 0) covered++
+    }
+    // Pixels inside a line (alpha above the edge) are the coloured tile's covered pixels, give or
+    // take the antialiased rim the coloured tile counts as covered.
+    const share = inked / (sdf.width * sdf.height)
+    expect(share).toBeGreaterThan(0.2)
+    expect(share).toBeLessThanOrEqual(covered / (sdf.width * sdf.height))
   })
 })
 

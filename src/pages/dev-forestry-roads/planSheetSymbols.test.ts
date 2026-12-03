@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { areaPatternId, lineMarkerId, symbolImages } from '@/lib/mapSheet/mapSymbols'
+import { areaPatternId, areaSdfPatternId, lineMarkerId, mapSymbolImages, symbolImages } from '@/lib/mapSheet/mapSymbols'
+import { areaSdfHatchColor } from '@/lib/mapSheet/symbolRaster'
 import { CONSTRAINT_AREA, RIPARIAN_SCREEN, ROAD_DEACTIVATION } from '@/lib/forestry/blockSheet/styles'
 import { buildPlanLegend, type PlanLegendSources } from './planLegendModel'
 import {
@@ -68,7 +69,22 @@ describe('road tool context with block sheet symbols', () => {
   it('draws hatched areas with a pattern and repeated markers with line-placed symbols', () => {
     const layers = planSheetLayers('road-context')
     const constraint = layers.find((layer) => layer.id === 'road-sheet-constraint-pattern')!
-    expect(constraint).toMatchObject({ type: 'fill', paint: { 'fill-pattern': areaPatternId(CONSTRAINT_AREA) } })
+    // A one-colour hatch is an SDF pattern coloured by the layer, with the fill on a layer of its own.
+    const sdf = areaSdfHatchColor(CONSTRAINT_AREA)!
+    expect(constraint).toMatchObject({
+      type: 'fill',
+      paint: {
+        'fill-pattern': areaSdfPatternId(CONSTRAINT_AREA),
+        'fill-color': sdf.color,
+        'fill-opacity': sdf.opacity,
+      },
+    })
+    expect(mapSymbolImages(CONSTRAINT_AREA, 2, { sdf: true })[0]).toMatchObject({
+      id: areaSdfPatternId(CONSTRAINT_AREA),
+      sdf: true,
+      pixelRatio: 4,
+    })
+    // Without the option the map still gets the coloured tile.
     expect(symbolImages(CONSTRAINT_AREA, 2)[0].id).toBe(areaPatternId(CONSTRAINT_AREA))
     expect(layers.find((layer) => layer.id === 'road-sheet-riparianManagement-pattern')).toBeDefined()
     const crosses = layers.find((layer) => layer.id === 'road-sheet-deactivated-marker-0')!

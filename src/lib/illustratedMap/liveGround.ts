@@ -7,8 +7,13 @@
 
 type Ring = GeoJSON.Position[]
 
-/** Where the live map's hatch can lie on its ground; the drawing itself has none of these. */
-export type LiveGround = 'none' | 'grain' | 'relief' | 'both'
+/** What lies under the live map's hatch, each off when absent; the drawing itself has none. */
+export interface LiveGround {
+  /** Faint hill shading on the province. */
+  relief?: boolean
+  /** Fine specks on the province, an SDF pattern. */
+  grain?: boolean
+}
 
 /** Twice the signed area of a ring in its own coordinates (positive anticlockwise, y up). */
 function signedArea(ring: Ring): number {

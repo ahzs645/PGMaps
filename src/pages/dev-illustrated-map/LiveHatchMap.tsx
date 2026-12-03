@@ -62,7 +62,7 @@ export interface LiveHatchMapProps {
   lettering?: GeographicMapOptions['lettering']
   /**
    * What lies under the hatch on the province, the live map only (the drawing has no ground):
-   * none (the default), a paper grain, the hill shading, or both.
+   * the hill shading, a paper grain, each off unless switched on.
    */
   ground?: LiveGround
   /** The map's box; a fixed height by default, `h-full` to fill a map page's pane. */
@@ -180,9 +180,8 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the recipe follows these values, not the props object
     [props.hatchStyle, props.hatch, props.patchHatch],
   )
-  const ground = props.ground ?? 'none'
-  const relief = ground === 'relief' || ground === 'both'
-  const grain = ground === 'grain' || ground === 'both'
+  const relief = props.ground?.relief ?? false
+  const grain = props.ground?.grain ?? false
   // The relief covers the whole view, sea floor included: everything off the province is painted
   // again over it, the land beyond in its own colour and the water in the sea's.
   const offProvince = useMemo(() => (relief ? outsideOf(province) : null), [relief, province])

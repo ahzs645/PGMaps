@@ -154,7 +154,8 @@ export function planSheetLayers(
           ? ['all', ofKey, ['!', DEACTIVATED]]
           : ofKey
     if (symbol.kind === 'area') {
-      const paint = areaSymbolPaint(symbol)
+      // One-colour hatches as SDF patterns, sharp at any zoom; `PlanView` adds their images the same way.
+      const paint = areaSymbolPaint(symbol, { sdf: true })
       const filter: FilterSpecification = ['all', POLYGON, match]
       if (paint.fill) layers.push({ id: `${id}-fill`, type: 'fill', source, filter, paint: paint.fill })
       if (paint.pattern) layers.push({ id: `${id}-pattern`, type: 'fill', source, filter, paint: paint.pattern })

@@ -282,6 +282,18 @@ MapLibre keeps a pattern's size fixed for each whole zoom (its `tileZoom`), so b
 zooms a pattern grows on screen up to twice its size and then snaps back, and a tile drawn at the
 screen's own ratio went soft just before each whole zoom.
 
+The road plan draws an area whose hatches are all one colour, opacity and solid line as an SDF
+pattern (`mapSymbolImages`, `areaSymbolPaint` with `sdf`; `areaSdfHatchColor`, `areaSdfTile` in
+`symbolRaster.ts`): the same tile and the same lines as the coloured tile, with each pixel's distance
+from the nearest line in alpha, drawn sharp at any size in the layer's `fill-color`, over the fill as
+a plain colour layer. Its id names only the lines' geometry (`areaSdfPatternId`), so the constraint
+and riparian reserve hatches share one image in red and green. Two-colour hatches, dots and other
+marker fills, dashed hatch lines and the organic hatch stay coloured tiles. MapLibre reads every
+pattern in one layer as SDF or every one as colour, whichever it meets first, so the cutblock buffers
+and reference layers, which pick their pattern per feature, carry an SDF hatch as `sdfPattern`,
+`sdfColor` and `sdfOpacity` on a layer of their own (`road-cutblock-buffer-sdf-pattern`,
+`road-reference-sdf-pattern`). Styles exported for other software keep the coloured tiles.
+
 A point is 96/72 CSS pixels, as for line widths, so on screen a pattern matches the print at the
 sheet's scale on a 96 dpi display. The road plan offers **Map settings → Legend and map symbols**,
 with **Standard road plan** and **Block sheet forestry** choices saved in this browser. Choosing

@@ -67,8 +67,15 @@ describe('reference layer looks', () => {
     const [styled] = propertiesOf([area], styles)
     const symbols = referenceStyleSymbols([area, line], styles)
     expect(symbols).toHaveLength(1)
-    expect(styled.pattern).toMatch(/^sheet-pattern-/)
+    // A one-colour crosshatch is an SDF tile drawn in its colour over the plain fill.
+    expect(styled.pattern).toBeUndefined()
+    expect(styled.sdfPattern).toMatch(/^sheet-sdf-/)
+    expect(styled.sdfColor).toBe(styled.layerColor)
     expect(styled.fillOpacity).toBe(0.3)
+    // Dots are markers, not lines: a coloured tile with the fill in it.
+    const [dotted] = propertiesOf([area], [{ layer: 'lease.geojson', pattern: 'dots' }])
+    expect(dotted.pattern).toMatch(/^sheet-pattern-/)
+    expect(dotted.sdfPattern).toBeUndefined()
     const entry = referenceLegend([area], styles)[0].entries[0]
     expect(entry.sheetSymbol).toMatchObject({ kind: 'area', fillOpacity: 0.3 })
     // A pattern on a layer with no area needs no tile; a plain tint needs none either.
