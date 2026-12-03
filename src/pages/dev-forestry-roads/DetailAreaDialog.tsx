@@ -440,7 +440,7 @@ function useLidarBcTiles(ring: Coordinate[] | null): LidarState {
  * The tiles to download, each a plain link (the object store sends no CORS headers, so the page can
  * link to a file but never read it), then the step that reads them back.
  */
-function LidarBcTileList({ state, problem }: { state: LidarState; problem: string | null }) {
+export function LidarBcTileList({ state, problem }: { state: LidarState; problem: string | null }) {
   // A cell-limit problem stops the load, not the lookup: the status and tiles still show under it.
   if (problem && state.status === 'idle') return <InlineAlert tone="warning">{problem}</InlineAlert>
   if (problem)
@@ -463,6 +463,7 @@ function LidarBcTileList({ state, problem }: { state: LidarState; problem: strin
         </InlineAlert>
       </div>
     )
+  const likelyEmpty = state.tiles.filter((tile) => state.evidence?.get(tile.url)?.verdict === 'likely-empty').length
   return (
     <div className="space-y-2" data-testid="lidarbc-tiles">
       <LidarBcStatusLine acquisition={state.acquisition} />
@@ -470,6 +471,16 @@ function LidarBcTileList({ state, problem }: { state: LidarState; problem: strin
         <li>Download the tiles below. They open from the LidarBC object store in a new tab.</li>
         <li>Choose Load downloaded files… and pick them. Only this area&apos;s cells are read from them.</li>
       </ol>
+      {likelyEmpty > 0 && (
+        <div data-testid="lidarbc-download-warning">
+          <InlineAlert tone="warning">
+            <strong>Likely no usable elevation in your selected area.</strong>{' '}
+            {likelyEmpty === 1 ? 'One marked tile overlaps' : `${likelyEmpty} marked tiles overlap`} the area, but the
+            survey may not. You can still download the files. PGMaps checks the elevations on load and keeps your
+            current terrain if none are usable.
+          </InlineAlert>
+        </div>
+      )}
       <ul className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-2 text-xs" aria-label="LidarBC DEM tiles">
         {orderedByEvidence(state.tiles, state.evidence).map((tile) => (
           <li key={tile.url} className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -523,7 +534,7 @@ function EvidenceNote({ evidence }: { evidence: LidarBcDemEvidence | undefined }
   const share = (evidence.withPointClouds ?? 0) * 100
   const text =
     evidence.verdict === 'likely-empty'
-      ? 'Likely empty here: its survey has no point clouds under this area'
+      ? 'Likely empty here'
       : evidence.verdict === 'partial'
         ? `Elevations over at most ${share < 1 ? share.toFixed(2) : Math.round(share)}% of its part of the area`
         : evidence.verdict === 'unknown'
