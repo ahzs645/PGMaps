@@ -413,9 +413,22 @@ product from a LidarBC tile:
 **Many products from one set of heights.** Each library's canopy products (p2r at 1 and 0.5 m, TIN,
 pit-free and its layers, and its own extras) from the same normalised whole tile, after lidR's
 normalisation (101 s): PDAL 379 s (5.1 GB), Whitebox 399 s (3.6 GB). lidR's and lasR's in-memory
-canopy runs were killed by the VM at 11.3 GB (the whole tile and eight 0.5 m products at once); lidR's
-catalogue, which processes 200 m chunks, does the same work in the first round's 1,722 s.
-_GPU and lasR: pending, rerun with the GPU fallback and lasR's corrected filters._
+canopy runs were killed by the VM at 11.3 GB (the whole tile and eight 0.5 m products at once), lasR's
+again with its corrected filters; lidR's catalogue, which processes 200 m chunks, does the same work
+in the first round's 1,722 s, and lasR would need the same.
+
+The GPU lane made every product twice, triangulating once with SciPy and once with CuPy (4.2 GB, 1.2
+GB on the GPU, 1,592 s in all):
+
+| Step                          | SciPy (CPU) | CuPy (T4) | Chunks CuPy refused |
+| ----------------------------- | ----------- | --------- | ------------------- |
+| TIN of first returns          | 300 s       | 40 s      | 4 of 35             |
+| Pit-free, eight layers        | 1,097 s     | 77 s      | 1–4 of 33–35 each   |
+| Reading, p2r, every rasterise | 9 s         | 9 s       |                     |
+
+With the GPU's triangulation the whole set of canopy products took about 125 s, a third of PDAL's or
+Whitebox's; with SciPy's, 1,400 s. Chunks CuPy refuses go to SciPy, so the
+GPU's time depends on how many it refuses.
 
 **Whole runs, first round** (each library's full set of products, so not comparable product for
 product):
