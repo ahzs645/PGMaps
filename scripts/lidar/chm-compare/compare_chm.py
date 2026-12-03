@@ -15,6 +15,11 @@ Sources (each read by byte range, the way PGMaps' own readers do):
   - Meta CHM v1, zoom-9 quadkey COGs on AWS, float, about 1 m
   - ETH Global Canopy Height 2020 (Lang et al.), Esri Living Atlas LERC tiles, level 13
   - SCANFI v2 forest height (NRCan), 30 m, the years either side of the flight
+  - ECHOSAT (Pauls et al. 2026), 10 m, the band of the flight year (2018–2024), one BigTIFF per
+    Sentinel-2 grid zone on echosat.uni-muenster.de, centimetres
+  - UMD/GLAD forest height 2020 (Potapov et al. 2022), 30 m, 10° tiles, metres, 0 where not forest
+  - NTEMS Forest Canopy Height 2022 (NRCan; Matasci et al. 2018), 30 m, the 95th percentile of first
+    returns, read from NFIS's 10 GB ZIP: downloaded to the VM once and kept in `NTEMS_CACHE`
 
 Measures (`summary.json`):
   - methods: each lidR CHM against `p2r_1m` (the FAIB method), with its empty share and pit share
@@ -48,6 +53,12 @@ META_V2 = "https://data.source.coop/tge-labs/meta-chm-v2/chm/{quadkey}.tif"
 META_V1 = "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/{quadkey}.tif"
 ETH = "https://tiledimageservices.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/10m_Tree_Canopy_Height/ImageServer"
 SCANFI = "https://ftp.maps.canada.ca/pub/nrcan_rncan/Forests_Foret/SCANFI/v2/SCANFI_att_height_{year}_v2_20260119.tif"
+ECHOSAT = "https://echosat.uni-muenster.de/ECHOSAT_T{zone:02d}{band}.tif"
+ECHOSAT_YEARS = (2018, 2024)  # band 1 is 2018
+GLAD_2020 = "https://gladxfer.umd.edu/users/Potapov/GLCLUC2020/Forest_height_2020/2020_{lat}_{lon}.tif"
+NTEMS_ZIP = "https://opendata.nfis.org/downloads/forest_change/CA_canopy_height_2022.zip"
+NTEMS_TIF = "CA_canopy_height_2022.tif"
+NTEMS_CACHE = Path("/content/chm/cache")
 SCANFI_YEARS = [1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025]
 GDAL_ENV = dict(
     GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
@@ -146,6 +157,81 @@ def read_eth(grid: Grid) -> np.ndarray:
             mosaic[(r - r0) * 256:(r - r0 + 1) * 256, (c - c0) * 256:(c - c0 + 1) * 256] = tile
     transform = from_origin(-180 + c0 * 256 * cell, 84 - r0 * 256 * cell, cell, cell)
     return grid.warp_array(mosaic, transform, "EPSG:4326", nodata=np.nan)
+
+
+def corners(lonlat):
+    w, s, e, n = lonlat
+    return [(w, s), (w, n), (e, s), (e, n)]
+
+
+def read_echosat(grid: Grid, year: int, notes: list) -> np.ndarray:
+    """The flight year's band from every Sentinel-2 grid zone the tile touches, in metres."""
+    band = min(max(year, ECHOSAT_YEARS[0]), ECHOSAT_YEARS[1]) - ECHOSAT_YEARS[0] + 1
+    letters = "CDEFGHJKLMNPQRSTUVWX"
+    cells = sorted({(int((lon + 180) // 6) + 1, letters[int((lat + 80) // 8)]) for lon, lat in corners(grid.lonlat)})
+    parts = []
+    for zone, letter in cells:
+        url = ECHOSAT.format(zone=zone, band=letter)
+        with rasterio.Env(**GDAL_ENV), rasterio.open("/vsicurl/" + url) as src:
+            scale = src.scales[band - 1]
+            notes.append(f"echosat: {url.rsplit('/', 1)[1]} band {band} ({ECHOSAT_YEARS[0] + band - 1}), "
+                         f"{src.dtypes[band - 1]}, nodata {src.nodata}, scale {scale}, {src.crs}, "
+                         f"cell {src.res[0]:.6g} x {src.res[1]:.6g}")
+            data = grid.warp_dataset(src, band=band)
+        # The files store centimetres with no scale in the header; a stated scale is used as given.
+        parts.append(data * (scale if scale not in (None, 1) else 0.01))
+    return merge(parts)
+
+
+def read_glad_2020(grid: Grid, notes: list) -> np.ndarray:
+    """GLAD's 2020 forest height, 10° tiles named by their north-west corner."""
+    tiles = set()
+    for lon, lat in corners(grid.lonlat):
+        top, left = math.ceil(lat / 10) * 10, math.floor(lon / 10) * 10
+        tiles.add((f"{abs(top):02d}{'N' if top >= 0 else 'S'}", f"{abs(left):03d}{'E' if left >= 0 else 'W'}"))
+    parts = []
+    for lat, lon in sorted(tiles):
+        url = GLAD_2020.format(lat=lat, lon=lon)
+        with rasterio.Env(**GDAL_ENV), rasterio.open("/vsicurl/" + url) as src:
+            notes.append(f"glad_2020: {url.rsplit('/', 1)[1]}, {src.dtypes[0]}, nodata {src.nodata}")
+            data = grid.warp_dataset(src)
+        codes = np.isfinite(data) & (data > 100)
+        if codes.any():  # GLAD's height maps keep codes above 100 for water and no data
+            notes.append(f"glad_2020: {int(codes.sum())} cells held codes above 100, left missing: "
+                         f"{sorted(set(np.unique(data[codes]).astype(int).tolist()))[:10]}")
+            data[codes] = np.nan
+        parts.append(data)
+    return merge(parts)
+
+
+def ntems_tif() -> Path:
+    """NTEMS 2022's GeoTIFF, unpacked once on the VM from NFIS's ZIP (deflated, so no range reads)."""
+    tif = NTEMS_CACHE / NTEMS_TIF
+    if tif.exists():
+        return tif
+    NTEMS_CACHE.mkdir(parents=True, exist_ok=True)
+    zpath = NTEMS_CACHE / "ntems.zip"
+    import shutil
+    import subprocess
+
+    subprocess.run(["curl", "-fsS", "--retry", "5", "-C", "-", "-o", str(zpath), NTEMS_ZIP], check=True)
+    with zipfile.ZipFile(zpath) as z:
+        for name in (NTEMS_TIF, NTEMS_TIF + ".aux.xml", NTEMS_TIF.replace(".tif", ".tfw")):
+            if name in z.namelist():
+                with z.open(name) as src, open(NTEMS_CACHE / (name + ".part"), "wb") as dst:
+                    shutil.copyfileobj(src, dst, 1 << 24)
+                (NTEMS_CACHE / (name + ".part")).rename(NTEMS_CACHE / name)
+    zpath.unlink()
+    return tif
+
+
+def read_ntems_2022(grid: Grid, notes: list) -> np.ndarray:
+    with rasterio.open(ntems_tif()) as src:
+        notes.append(f"ntems_2022: {src.dtypes[0]}, nodata {src.nodata}, {src.crs.to_string()[:60]}, "
+                     f"cell {src.res[0]:.6g}")
+        data = grid.warp_dataset(src)
+    data[data < 0] = np.nan
+    return data
 
 
 def read_faib(grid: Grid, url: str, work: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -283,6 +369,10 @@ def main(lidr_dir: Path, site_path: Path, out: Path):
         "meta_chm_v2": lambda: read_quadkey_cogs(grid, META_V2, 10),
         "meta_chm_v1": lambda: read_quadkey_cogs(grid, META_V1, 9),
         "eth_2020": lambda: read_eth(grid),
+        f"echosat_{min(max(int(site['year']), ECHOSAT_YEARS[0]), ECHOSAT_YEARS[1])}":
+            lambda: read_echosat(grid, int(site["year"]), summary["notes"]),
+        "glad_2020": lambda: read_glad_2020(grid, summary["notes"]),
+        "ntems_2022": lambda: read_ntems_2022(grid, summary["notes"]),
     }
     def scanfi(year):
         with rasterio.Env(**GDAL_ENV), rasterio.open("/vsicurl/" + SCANFI.format(year=year)) as src:
@@ -302,6 +392,7 @@ def main(lidr_dir: Path, site_path: Path, out: Path):
         readers["faib_chm"] = faib
 
     cell = {"faib_chm": 1, "meta_chm_v2": 0.7, "meta_chm_v1": 1, "eth_2020": 10}
+    cell.update({name: 10 for name in readers if name.startswith("echosat_")})
     for name, read in readers.items():
         t0 = time.time()
         try:

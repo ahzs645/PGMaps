@@ -45,12 +45,22 @@ Each is read by byte range at the tile, the way PGMaps' own readers do (`src/lib
 | Meta CHM v1 (AWS)                                                        | about 1 m     | 1 m, blocks         |
 | ETH Global Canopy Height 2020 (Esri Living Atlas LERC tiles)             | about 10 m    | 10, 20, 30 m blocks |
 | SCANFI v2 height, the years either side of the flight                    | 30 m          | 30 m blocks         |
+| ECHOSAT (Pauls et al. 2026), the flight year's band, Sentinel-2 zone file | 10 m          | 10, 20, 30 m blocks |
+| UMD/GLAD forest height 2020 (Potapov et al. 2022), 10° tiles             | 30 m          | 30 m blocks         |
+| NTEMS Forest Canopy Height 2022 (NRCan), from NFIS's ZIP                 | 30 m          | 30 m blocks         |
 
 A block is 10, 20 or 30 m of the LiDAR grid, counted when 90 % of its cells hold data; the source's
 mean in the block is compared with the LiDAR block's maximum, 95th percentile and mean, because each
 source means something different by "canopy height". Cells a source masks (ETH's Esri copy masks
-open ground) are counted as not covered, never as zero. NEON's CHM (Earth Engine) covers NEON's US
-sites only and has nothing in BC. UMD/GLAD 2019's file answered 404 on 3 December 2026.
+open ground) are counted as not covered, never as zero. ECHOSAT's zone files are BigTIFFs of up to
+200 GB read by byte range; NTEMS 2022 is a deflated 10 GB ZIP, so the VM downloads it once, keeps the
+8.6 GB GeoTIFF in `/content/chm/cache` and deletes the ZIP. Nothing of either reaches the machine that
+starts the run. NEON's CHM (Earth Engine) covers NEON's US
+sites only and has nothing in BC. UMD/GLAD 2019's file answered 404 on 3 December 2026; its 2020
+map (above) is GLAD's current one.
+
+`CHM_REFERENCE_ONLY=1 run_on_colab.sh results/maps` makes only `dtm_1m` and `p2r_1m` from the LiDAR
+and measures every map against them: the run to use when only the maps change.
 
 ## How fast
 

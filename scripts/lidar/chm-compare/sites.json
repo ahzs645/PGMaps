@@ -11,5 +11,11 @@
     "laz_url": "https://nrs.objectstore.gov.bc.ca/gdwuts/093/093b/2023/pointcloud/bc_093b097_4_3_3_xyes_8_utm10_20231022_20231022.laz",
     "year": 2023,
     "faib_zip": "https://nrs.objectstore.gov.bc.ca/sihgte/FAIB_ProvLidarForestProduct_Distribution/bc_093B097433_xli_bcalb_20231022_20231022_FAIB.zip"
+  },
+  {
+    "id": "093g086_4_4_4",
+    "label": "093G086 4.4.4, Prince George (2024, the tile /dev/lidar/maps shows)",
+    "laz_url": "https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/pointcloud/bc_093g086_4_4_4_xyes_8_utm10_20240713_20240713.laz",
+    "year": 2024
   }
 ]

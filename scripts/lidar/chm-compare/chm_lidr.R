@@ -19,6 +19,9 @@
 #   p95_20m       95th percentile of first returns per 20 m cell, the area-based approach's height
 #                 (FAIB's canopy structure metrics are 20 m)
 # Spike-free (Khosravipour et al. 2016) is LAStools-only (licensed) and is not run.
+#
+# With CHM_REFERENCE_ONLY=1 only dtm_1m and p2r_1m are made: the reference the published maps are
+# measured against (`run_maps_on_colab.sh`).
 
 suppressPackageStartupMessages({
   library(lidR)
@@ -78,6 +81,8 @@ write <- function(r, name) {
 
 write(dtm, "dtm_1m")
 write(timed("p2r_1m", rasterize_canopy(nctg, 1, p2r())), "p2r_1m")
+reference_only <- identical(Sys.getenv("CHM_REFERENCE_ONLY"), "1")
+if (!reference_only) {
 write(timed("p2r_050", rasterize_canopy(nctg, 0.5, p2r())), "p2r_050")
 write(timed("p2r_050_sub", rasterize_canopy(nctg, 0.5, p2r(subcircle = 0.15))), "p2r_050_sub")
 write(timed("p2r_050_fill", rasterize_canopy(nctg, 0.5, p2r(na.fill = tin()))), "p2r_050_fill")
@@ -89,6 +94,7 @@ write(timed("pitfree_050_sub",
       "pitfree_050_sub")
 opt_filter(nctg) <- "-drop_z_above 80 -keep_first"
 write(timed("p95_20m", pixel_metrics(nctg, ~quantile(Z, 0.95), 20)), "p95_20m")
+}
 unlink(tmp, recursive = TRUE)
 
 info <- list(
@@ -96,6 +102,7 @@ info <- list(
   points = points,
   density = points / as.numeric(area),
   chunk_m = 200,
+  reference_only = reference_only,
   crs = sf::st_crs(ctg)$wkt,
   epsg = sf::st_crs(ctg)$epsg,
   timings_s = timings,

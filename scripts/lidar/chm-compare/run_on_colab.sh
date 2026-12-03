@@ -5,6 +5,8 @@
 #
 #   pip install google-colab-cli && colab sessions   # once: sign in (copy-paste code)
 #   scripts/lidar/chm-compare/run_on_colab.sh [results_dir] [sites.json]
+#   CHM_REFERENCE_ONLY=1 scripts/lidar/chm-compare/run_on_colab.sh results-maps
+#     (only the 1 m reference CHM from the LiDAR, then every published map against it)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 results="${1:-$here/results}"
@@ -29,10 +31,11 @@ import os, subprocess
 for f in ("job.done", "job.failed", "job.seen", "job.log"):
     if os.path.exists(f"/content/chm/{f}"):
         os.remove(f"/content/chm/{f}")
-subprocess.Popen("cd /content/chm && nohup python -u remote_job.py > job.log 2>&1 && touch job.done || touch job.failed",
+subprocess.Popen("cd /content/chm && CHM_REFERENCE_ONLY=__REFERENCE_ONLY__ nohup python -u remote_job.py > job.log 2>&1 && touch job.done || touch job.failed",
                  shell=True, start_new_session=True)
 print("started")
 PY
+sed -i "s/__REFERENCE_ONLY__/${CHM_REFERENCE_ONLY:-0}/" "$tmp/start.py"
 cat >"$tmp/poll.py" <<'PY'
 import os
 log = open("/content/chm/job.log").read() if os.path.exists("/content/chm/job.log") else ""
