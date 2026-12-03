@@ -137,6 +137,7 @@ def chunked_tin(xs, ys, zs, res, w, h, mode, max_edge, timings, key, triangulate
     outi = cp.full(h * w, EMPTY, dtype=cp.int32) if mode == 1 else cp.zeros(1, dtype=cp.int32)
     width_m, height_m = w * res, h * res
     cpu = gpu = 0.0
+    fallbacks = chunks = 0
     for cx0 in np.arange(0, width_m, CHUNK):
         for cy0 in np.arange(0, height_m, CHUNK):
             # local frame: x east from the grid's left edge, y north and negative below its top edge
@@ -149,14 +150,22 @@ def chunked_tin(xs, ys, zs, res, w, h, mode, max_edge, timings, key, triangulate
             if inside.sum() < 3:
                 continue
             t0 = time.time()
+            chunks += 1
             px, py, pz = xs[inside], ys[inside], zs[inside]
-            if triangulate == "gpu":
+            on_gpu = triangulate == "gpu"
+            if on_gpu:
                 from cupyx.scipy.spatial import Delaunay as GpuDelaunay
 
-                dt = GpuDelaunay(cp.asarray(np.column_stack([px, py]).astype(np.float64))).simplices.astype(cp.int32)
-                cp.cuda.Device().synchronize()
-                ntri = int(dt.shape[0])
-            else:
+                try:
+                    dt = GpuDelaunay(cp.asarray(np.column_stack([px, py]).astype(np.float64))).simplices.astype(cp.int32)
+                    cp.cuda.Device().synchronize()
+                    ntri = int(dt.shape[0])
+                except ValueError:
+                    # CuPy refuses a chunk whose extreme points are close to collinear (a strip at
+                    # the survey's edge); SciPy triangulates it, and the fallback is counted
+                    on_gpu = False
+                    fallbacks += 1
+            if not on_gpu:
                 tri = Delaunay(np.column_stack([px, py])).simplices.astype(np.int32)
                 ntri = tri.shape[0]
             cpu += time.time() - t0
@@ -164,7 +173,7 @@ def chunked_tin(xs, ys, zs, res, w, h, mode, max_edge, timings, key, triangulate
             c_lo, r_lo = int(cx0 / res), int(cy0 / res)
             c_hi, r_hi = min(w, int((cx0 + CHUNK) / res)), min(h, int((cy0 + CHUNK) / res))
             dx, dy, dz = cp.asarray(px), cp.asarray(py), cp.asarray(pz)
-            if triangulate != "gpu":
+            if not on_gpu:
                 dt = cp.asarray(tri)
             launch(
                 TRIANGLES,
@@ -176,6 +185,8 @@ def chunked_tin(xs, ys, zs, res, w, h, mode, max_edge, timings, key, triangulate
             gpu += time.time() - t0
     timings[f"{key}_{'gpu' if triangulate == 'gpu' else 'cpu'}_delaunay"] = round(cpu, 2)
     timings[f"{key}_gpu_raster"] = round(gpu, 2)
+    if triangulate == "gpu":
+        timings[f"{key}_chunks_on_cpu_of"] = [fallbacks, chunks]
     if mode == 0:
         return cp.asnumpy(outf).reshape(h, w)
     return as_heights(outi).reshape(h, w)

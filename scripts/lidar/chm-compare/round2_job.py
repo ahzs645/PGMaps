@@ -19,6 +19,8 @@ timing, one library at a time, nothing else running:
   p2r       raw LAZ to p2r at 1 m (`p2r_matched.py`, `round2_lidr.R p2r`), three repeats in rotating
             order, each run's wall time, process-tree memory and GPU memory;
   then the GPU library's fixture and window products (the CPU VM has no GPU).
+canopy-redo, on the T4 VM after timing: the whole-tile canopy step again for the libraries named,
+  into timing_redo.json (`python round2_job.py canopy-redo lasr,gpu`).
 lasr-redo, on the accuracy VM after it: lasR's fixture and window steps again (`python round2_job.py
   lasr-redo lasr`), after lasR 0.22 was found to accept LAStools-style filters silently and keep every
   point; the windows' shared inputs are reused.
@@ -274,7 +276,7 @@ def measured(cmd) -> dict:
     return out
 
 
-def timing(engines):
+def timing(engines, canopy_only=False, record="timing.json"):
     site = SITES[0]
     laz = laz_of(site)
     import laspy
@@ -315,7 +317,9 @@ def timing(engines):
         for f in out.glob("*.tif"):  # the timing run's rasters are not compared; the windows' are
             f.unlink()
         note(step=f"timing canopy {engine}", **{k: v for k, v in r.items() if k != "products_s"})
-        (OUT / "timing.json").write_text(json.dumps(results, indent=1))
+        (OUT / record).write_text(json.dumps(results, indent=1))
+    if canopy_only:
+        return
     order = [e for e in ["lidr", "lasr", "pdal", "whitebox", "gpu", "gpu-cputri"] if e.split("-")[0] in engines]
     for rep in range(3):
         rotated = order[rep % len(order):] + order[: rep % len(order)]
@@ -348,6 +352,10 @@ def main():
             step("chunks", chunks)
             step("density", density)
             step("faib", faib)
+    elif lane == "canopy-redo":
+        # the whole-tile canopy step again for the libraries named, into timing_redo.json: lasR's first
+        # run ignored its filters, and the GPU's stopped on a chunk CuPy would not triangulate
+        step("canopy redo", timing, engines, True, "timing_redo.json")
     elif lane == "lasr-redo":
         # lasR again on the fixture and every window, after its LAStools-style filters were found
         # to be ignored; the windows' shared inputs are reused, and the archive holds everything
