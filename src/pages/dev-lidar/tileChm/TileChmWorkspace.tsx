@@ -198,7 +198,10 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
             disabled={run.running}
             inputProps={{ ...({ webkitdirectory: '' } as object) }}
             onFiles={(files) => void run.open(memoryFolder(files))}
-          />
+          >
+            {!writable && <FolderOpen className="size-4" aria-hidden="true" />}
+            {writable ? 'Read a folder only' : 'Choose folder'}
+          </FileButton>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           {writable
