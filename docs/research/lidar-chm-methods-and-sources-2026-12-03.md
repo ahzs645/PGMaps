@@ -13,10 +13,11 @@ published so far. Every figure here was measured on a Google Colab VM with
 - **For a smoother canopy surface, take lidR's or lasR's pit-free or locally adaptive spike-free
   (`lspikefree()`).** Adaptive spike-free leaves the fewest within-crown dips and holds its mean height
   within 0.16 m down to a tenth of the pulses; p2r at 0.5 m needs the full density.
-- **lidR, lasR and PDAL make the same canopy from the same heights** (within a centimetre for TIN and
-  pit-free, cell for cell for lasR's p2r). Their differences come from the ground step (up to 0.8 m on
-  steep ground with few ground returns) and from defaults: lidR's `dsmtin()` and `pitfree()` take only
-  the highest return per cell unless told otherwise, which alone moves a TIN by up to 4.7 m.
+- **lidR, lasR and PDAL make the same canopy from the same heights** (within a centimetre for TIN
+  and pit-free, and for lasR's spike-free; cell for cell for lasR's p2r). Their differences come from the ground
+  step (up to 0.8 m on steep ground with few ground returns) and from defaults: lidR's `dsmtin()`
+  and `pitfree()` take only the highest return per cell unless told otherwise, which alone moves a
+  TIN by up to 4.7 m.
 - **WhiteboxTools 2.4 is not interchangeable.** Its rasters carry no CRS, are anchored on the
   westernmost return and sit about a cell off; its pit-free measures edges in 3D. It also failed on a
   126-million-return tile without an error.
@@ -236,8 +237,8 @@ them deep in the crown, and a 1 m pair that rises 2 m). Every library ran its ca
   returns, and made every pit-free layer the same as the TIN with an edge limit. The fixture showed it:
   lasR's pit-free equalled its plain TIN on 31 cells where the layers above 2 m should have lifted it.
   The scripts now use lasR's conditions, checked on the fixture (each layer keeps only its returns;
-  the 25 and 30 m layers are empty), and lasR's fixture and window steps run again (`lasr-redo`).
-  Its whole-tile canopy timing ran with the ignored filters; its matched p2r timing did not.
+  the 25 and 30 m layers are empty), and lasR's fixture and window steps ran again (`lasr-redo`): its pit-free now equals lidR's on all
+  377 fixture cells. Its matched p2r timing never used the filters that were ignored.
 - **Whitebox anchors its grid on the returns, not on whole metres.** On the fixture its rasters start at
   x = 500,000.104 m, the westernmost return, and its values sit about a cell from where their stated
   corner puts them: shifted one row and one column, 22 of 34 of its 1 m cells match the expected p2r,
@@ -290,12 +291,12 @@ with 13–20 first returns but only 0.8–1.9 ground returns per m²; Quesnel's 
 **Comparison A, the canopy step alone.** Every library read the same normalised returns (lidR's
 ground TIN, noise and withheld dropped). Mean absolute difference from lidR, over the eight windows:
 
-| Library  | p2r 1 m       | p2r 0.5 m     | TIN 0.5 m     | Pit-free 0.5 m            | Other                                      |
-| -------- | ------------- | ------------- | ------------- | ------------------------- | ------------------------------------------ |
-| lasR     | 0.000         | 0.000         | see below     | see below                 | spike-free within 0.02 m where rerun       |
-| PDAL     | 0.016–0.045 m | 0.023–0.080 m | 0.002–0.012 m | 0.001–0.002 m             | radius max 0.13–0.38 m low (vs. subcircle) |
-| Whitebox | 1.8–4.3 m     | 1.2–3.9 m     | 1.0–4.6 m     | 1.0–3.7 m (0.6–3.0 m low) | its DSM 0.7–2.0 m from lidR's pit-free     |
-| GPU      | _pending_     | _pending_     | _pending_     | _pending_                 |                                            |
+| Library  | p2r 1 m       | p2r 0.5 m     | TIN 0.5 m     | Pit-free 0.5 m            | Other                                            |
+| -------- | ------------- | ------------- | ------------- | ------------------------- | ------------------------------------------------ |
+| lasR     | 0.000         | 0.000         | 0.001–0.011 m | 0.000–0.001 m             | spike-free 0.003–0.012 m, adaptive 0.007–0.018 m |
+| PDAL     | 0.016–0.045 m | 0.023–0.080 m | 0.002–0.012 m | 0.001–0.002 m             | radius max 0.13–0.38 m low (vs. subcircle)       |
+| Whitebox | 1.8–4.3 m     | 1.2–3.9 m     | 1.0–4.6 m     | 1.0–3.7 m (0.6–3.0 m low) | its DSM 0.7–2.0 m from lidR's pit-free           |
+| GPU      | _pending_     | _pending_     | _pending_     | _pending_                 |                                                  |
 
 - **lidR, lasR and PDAL are interchangeable for p2r, TIN and pit-free.** lasR's p2r is lidR's cell for
   cell. PDAL's TIN and pit-free are within a centimetre; its p2r differs only at the cell-boundary
@@ -303,9 +304,10 @@ ground TIN, noise and withheld dropped). Mean absolute difference from lidR, ove
 - **Whitebox is not.** Its values are placed about a cell off (fixture, above), which on a tall
   canopy is metres, and its pit-free is a different method (3D edge lengths, above): it reads 0.6–3.0 m
   lower than lidR's and keeps twice the within-crown dips (4,355 a hectare against 2,134).
-- **lasR's TIN and pit-free** agree with lidR's within 0.01 m on the three Quesnel windows that ran
-  with the corrected filters. The other five ran with the filters lasR ignored (above) and read 1.4–9
-  m low; `lasr-redo` reruns them.
+- **lasR is lidR, faster.** With its filters written as conditions, every lasR product agrees with
+  lidR's to about a centimetre on all eight windows, from the raw points too (comparison B), since it
+  builds the same ground TIN. With the filters it silently ignored, its pit-free had read 2.9–9.2 m
+  low.
 
 **Comparison B, each library from the raw points.** With its own ground, a library's p2r differs from
 the same library's p2r on lidR's ground by:
