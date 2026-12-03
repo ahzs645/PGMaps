@@ -48,10 +48,10 @@ RATES = {
     "lidR, 2 CPUs, CHM only": 105.7 / 28.06,
     "PDAL, 2 CPUs": 265.1 / 28.06,
     # Chrome, one worker, 4 vCPUs of a 2.1 GHz Xeon: three 083D047 tiles, 107.37 million returns,
-    # 248 s of tiles (318 s with the edge pass).
-    "PGMaps in Chrome, one 4-core machine": 248 / 107.37,
+    # 237.15 s by the tiles' own records (65 + 58 + 114 s), after a 70 s edge pass.
+    "PGMaps in Chrome, one 4-core machine": 237.15 / 107.37,
 }
-EDGE_FACTOR = 318 / 248  # the browser run's edge pass: each tile's borders read once more
+EDGE_FACTOR = (237.15 + 70) / 237.15  # the edge pass: each tile's borders read once more
 GPU_COUNTS = (1, 2, 4, 8, 16, 32)
 
 

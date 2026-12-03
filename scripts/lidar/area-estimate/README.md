@@ -36,7 +36,7 @@ Keep `OUT_DIR` and the area file outside the repository when the area is someone
 operating area, a licensee's blocks): only the method lives here.
 
 For the BCTS Prince George operating areas (3 December 2026): 64 polygons, 747,521 ha, 2,903 sheets,
-1.40 TB, 228.8 billion returns; 64 h on one T4 GPU, 82 h with edges joined.
+1.40 TB, 228.8 billion returns; 64 h on one T4 GPU, 83 h with edges joined.
 
 ## The charts
 
