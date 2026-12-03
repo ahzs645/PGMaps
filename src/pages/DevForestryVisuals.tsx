@@ -7014,6 +7014,8 @@ function DevForestryVisuals({
     figurePageMaps?: boolean
     /** A figure style whose block and opening symbols the maps draw (`figureMapStyle`); the maps' own when absent. */
     mapStyle?: string
+    /** How the maps draw the existing openings (`openingsMapStyle.ts`); one colour on every map when absent. */
+    openings?: import('./dev-forestry/openingsMapStyle').OpeningsMapOptions
     /** The overview and location maps' shapes, times as wide as tall (the recipe's); `REPORT_MAP_ASPECT`'s when absent. */
     mapAspects?: { overview?: number; location?: number }
     /**
@@ -7067,6 +7069,18 @@ function DevForestryVisuals({
       viewpoints,
       masks: assessmentMasks,
       ...(request.mapStyle ? { symbols: figureMapStyle(request.mapStyle) } : {}),
+      // Ages are counted from the scene's assessment year, against its green-up age, as the run counts them.
+      ...(request.openings
+        ? {
+            openingsStyle: {
+              options: request.openings,
+              context: {
+                referenceYear: scene.assessmentYear ?? new Date().getFullYear(),
+                greenUpAgeYears: scene.settings.greenUpAgeYears,
+              },
+            },
+          }
+        : {}),
     })
     const sheetStyle = request.overviewSheet?.style ?? DEFAULT_OVERVIEW_SHEET_STYLE
     const wants = (group: 'maps' | 'before' | 'renders') => !request.only || !!request.only[group]

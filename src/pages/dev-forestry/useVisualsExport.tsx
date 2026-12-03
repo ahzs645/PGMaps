@@ -121,6 +121,14 @@ import { captureAsNeeded, type ViewCaptureApi, type ViewCaptureReport } from './
 import { isIncluded, viewCaptureKey, type ViewOfInterest } from './viewsOfInterest'
 import { useVisualsSheetSettings, VisualsBlockSheetForm } from './VisualsBlockSheetSetup'
 import {
+  DEFAULT_OPENINGS_MAP_OPTIONS,
+  isDefaultOpeningsOptions,
+  openingsOptionsKey,
+  openingsOptionsSummary,
+  type OpeningsMapOptions,
+} from './openingsMapStyle'
+import { ReportOpeningsOptions } from './ReportOpeningsOptions'
+import {
   officeSheetFields,
   reportMapStyles,
   SHEET_SYMBOLS_STYLE,
@@ -422,6 +430,8 @@ export function useVisualsExport(input: {
     figurePageMaps?: boolean
     /** A figure style whose block and opening symbols the maps draw (`figureMapStyle`); absent, the maps' own. */
     mapStyle?: string
+    /** How the maps draw the existing openings (`openingsMapStyle.ts`); absent, one colour on every map. */
+    openings?: OpeningsMapOptions
     /** The overview and location maps' shapes, times as wide as tall (the recipe's); absent, `REPORT_MAP_ASPECT`'s. */
     mapAspects?: { overview?: number; location?: number }
     /** Only these groups (the draft draws one at a time; a file captures only those it has not kept). */
@@ -506,6 +516,13 @@ export function useVisualsExport(input: {
   const [overviewSheetChoice, setOverviewSheetChoice] = useState<OverviewSheetStyle | null>(null)
   // The VIA report's map style: the maps' own symbols, or a figure style's blocks and openings on them.
   const [reportMapStyle, setReportMapStyle] = useState<string>(SHEET_SYMBOLS_STYLE)
+  // How the VIA report's maps draw the existing openings: one colour as before, or by age, all or past a cut-off.
+  const [reportOpenings, setReportOpenings] = useState<OpeningsMapOptions>(DEFAULT_OPENINGS_MAP_OPTIONS)
+  const openingsContext = {
+    referenceYear: scene.assessmentYear ?? new Date().getFullYear(),
+    greenUpAgeYears: scene.settings.greenUpAgeYears,
+  }
+  const openingsChosen = !isDefaultOpeningsOptions(reportOpenings)
   // The logo printed sheets and reports carry (the user's own, else the brand's), kept in IndexedDB.
   const branding = useBranding()
   // The block map sheet's sheet type, paper, scale, typed fields and map style, kept in this browser.
@@ -977,6 +994,7 @@ export function useVisualsExport(input: {
             ...(reportMapStyle !== SHEET_SYMBOLS_STYLE
               ? { mapStyle: reportMapStyles().find((style) => style.value === reportMapStyle)?.label ?? reportMapStyle }
               : {}),
+            ...(openingsChosen ? { openings: openingsOptionsSummary(reportOpenings, openingsContext) } : {}),
           }
         : null,
     // The report's parts in print order, those switched off at their place, with what each printed once assembled.
@@ -1188,8 +1206,9 @@ export function useVisualsExport(input: {
         ? `${chosenLogo ? `${chosenLogo.source}:${chosenLogo.name}` : 'no-logo'}|${draftSubtitle ?? ''}`
         : '',
       reportRecipe.parts.includes('ea-figure-pages') ? 'figure-page-maps' : '',
-      // The maps draw their blocks and openings in the chosen style.
+      // The maps draw their blocks and openings in the chosen style, and the openings by the chosen age rule.
       reportMapStyle,
+      openingsOptionsKey(openingsChosen ? { options: reportOpenings, context: openingsContext } : undefined),
       // And at the recipe's shapes.
       JSON.stringify(reportMapAspects),
     ].join('|'),
@@ -1220,6 +1239,7 @@ export function useVisualsExport(input: {
           overviewSheet: { style: overviewSheetStyle, logo: endMapLogo, project: draftSubtitle },
           ...(reportRecipe.parts.includes('ea-figure-pages') ? { figurePageMaps: true } : {}),
           ...(reportMapStyle !== SHEET_SYMBOLS_STYLE ? { mapStyle: reportMapStyle } : {}),
+          ...(openingsChosen ? { openings: reportOpenings } : {}),
           ...(Object.keys(reportMapAspects).length ? { mapAspects: reportMapAspects } : {}),
           only: { maps: true },
         }),
@@ -2063,6 +2083,7 @@ export function useVisualsExport(input: {
               : 'The maps the report prints draw the proposed blocks and existing openings with this figure style’s symbols, and list them so in their legends.'
           }
         />
+        <ReportOpeningsOptions value={reportOpenings} context={openingsContext} onChange={setReportOpenings} />
         <PrintedPreparer
           portalContainer={input.portalContainer}
           preparer={{

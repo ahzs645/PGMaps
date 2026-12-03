@@ -1107,6 +1107,40 @@ legends (`figureMapStyle`, carried on `ReportMapFeatures.symbols`; a role the
 style does not draw keeps the map's own). The choice is part of the maps'
 picture key, so changing it draws the maps again and nothing else.
 
+**Existing openings on the report's maps.** Under the map style, *Existing
+openings on the maps* (`ReportOpeningsOptions.tsx`, rules in
+`openingsMapStyle.ts`, DOM-free) sets how the maps draw the scene's existing
+openings. Its default is the maps as they always were: every opening in one
+colour, on the overview, location and sheet maps, and none on the figure page's
+location map. The choices combine:
+
+- **Colour**: one colour; the road designer's age classes (0–10, 11–30 and over
+  30 years, read through the shared `harvestHistoryStyle` and
+  `HARVEST_AGE_COLORS`, never a copy); within or past the scene's green-up age;
+  counted in line c or greened up; or classes at ages the reviewer types (at
+  most `MAX_AGE_BREAKS`, on a fixed young-to-old ramp joining the designer's
+  colours).
+- **Show**: all openings, or only those within the green-up age, counted in
+  line c, harvested within a number of years, or harvested in or after a year.
+- **Openings with no recorded harvest year**: when the colouring or the cut-off
+  reads an age, they are drawn in the designer's grey under their own legend row,
+  or left out; a harvest year after the assessment year is named in that row.
+- **On these maps**: the overview map, the location maps, the 11 × 17 sheet
+  (either style) and the figure page's location map, each on its own. A map left
+  unticked draws its openings as before.
+
+Ages are calendar years before the scene's assessment year. An opening is past
+the green-up age when its age reaches it (age ≥ green-up age), as
+`alterationWeight` reads it, and *counted in line c* is that function's answer
+(field checks and supplied recovery estimates included), computed in
+`reportMapFeatures` and never stored. Every legend row says what its openings
+are ("Existing opening, harvested 2006 or later", "Opening harvested 11–30 years
+before 2026"), so a map that leaves openings out says so in its own legend. The
+choice is display only: it never changes line c, the run or a figure, and it
+lives as long as the page, like the map style. It is in the maps' picture key
+(`openingsOptionsKey`, empty for the default so earlier keys hold) and in *What
+goes in* when it differs from the default.
+
 **Package, chosen once.** First in the dialog's list, under *Chosen once*,
 **Package** (`ExportPackagePane` in `VisualsExportDialog.tsx`, resolved by
 `resolvePackage` in `visualsExports.ts`) holds the choices the outputs share,

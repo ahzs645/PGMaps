@@ -46,6 +46,8 @@ import { ASSESSMENT_VIEWPOINT_COLOR, ROAD_COLOR } from './planMapStyle'
 import { ROLE_COLORS } from './scene'
 import { DEM_TILE_SIZE, demTileRange, EARTH_RADIUS_METERS } from '@/lib/forestry/terrain/terrain'
 import type { TargetPolygon } from './types'
+import { alterationWeight } from './integrity'
+import { openingGroups, type MapOpening, type OpeningsMapStyle } from './openingsMapStyle'
 import { blockId } from './viaDocument/resolve'
 import {
   bearingDegrees,
@@ -74,7 +76,8 @@ export interface ReportViewpoint {
 
 export interface ReportMapFeatures {
   blocks: ReadonlyArray<{ name: string; geometry: PolygonGeometry }>
-  openings: ReadonlyArray<{ name: string; geometry: PolygonGeometry }>
+  /** The existing openings, each with its harvest year and whether the run's rule counts it in line c. */
+  openings: ReadonlyArray<MapOpening>
   /** Wildlife tree patches and retention (the scene's `retained` masks); the end map draws them as WTRA. */
   retention?: ReadonlyArray<{ name: string; geometry: PolygonGeometry }>
   /** The visual inventory's polygons with their established VQO (null: none established); empty when not read. */
@@ -87,6 +90,8 @@ export interface ReportMapFeatures {
    * (`ReportMapStyle`). Absent: every map keeps its own.
    */
   symbols?: ReportMapStyle
+  /** How the maps draw the existing openings (`openingsMapStyle.ts`); absent, one colour on every map, as before. */
+  openingsStyle?: OpeningsMapStyle
 }
 
 /**
@@ -249,7 +254,12 @@ export function vqoSymbol(code: EvqoCode): AreaSymbol {
  * views' viewpoints. Nothing is read that the page has not read already.
  */
 export function reportMapFeatures(input: {
-  targets: readonly Pick<TargetPolygon, 'role' | 'name' | 'geometry'>[]
+  targets: ReadonlyArray<
+    Pick<TargetPolygon, 'role' | 'name' | 'geometry'> &
+      Partial<
+        Pick<TargetPolygon, 'harvestYear' | 'clearcutPercent' | 'siteDisturbance' | 'recoveryPercent' | 'fieldGreenUp'>
+      >
+  >
   units: ReadonlyArray<{
     id: string
     polygonNumber?: string | null
@@ -263,6 +273,8 @@ export function reportMapFeatures(input: {
   masks?: ReadonlyArray<{ name: string; kind: string; geometry: PolygonGeometry }>
   /** A chosen map style's symbols for the blocks and openings; absent, each map's own. */
   symbols?: ReportMapStyle
+  /** How the maps draw the existing openings; absent, one colour on every map. */
+  openingsStyle?: OpeningsMapStyle
 }): ReportMapFeatures {
   const inventory: Array<ReportMapFeatures['inventory'][number]> = input.units.map((unit) => ({
     id: unit.id,
@@ -283,7 +295,22 @@ export function reportMapFeatures(input: {
     blocks: input.targets.filter((target) => target.role === 'block').map(({ name, geometry }) => ({ name, geometry })),
     openings: input.targets
       .filter((target) => target.role === 'harvested')
-      .map(({ name, geometry }) => ({ name, geometry })),
+      .map((target) => ({
+        name: target.name,
+        geometry: target.geometry,
+        harvestYear: target.harvestYear ?? null,
+        // The run's own rule, so "counted" on a map is what line c counts in the assessment year.
+        ...(input.openingsStyle
+          ? {
+              counted:
+                alterationWeight(
+                  { clearcutPercent: null, harvestYear: null, ...target },
+                  input.openingsStyle.context.referenceYear,
+                  input.openingsStyle.context.greenUpAgeYears,
+                ) > 0,
+            }
+          : {}),
+      })),
     retention: (input.masks ?? [])
       .filter((mask) => mask.kind === 'retained')
       .map(({ name, geometry }) => ({ name, geometry })),
@@ -291,6 +318,7 @@ export function reportMapFeatures(input: {
     road: input.road && input.road.length > 1 ? input.road : null,
     viewpoints: input.viewpoints.filter((vp) => Number.isFinite(vp.lng) && Number.isFinite(vp.lat)),
     ...(input.symbols?.block || input.symbols?.opening ? { symbols: input.symbols } : {}),
+    ...(input.openingsStyle ? { openingsStyle: input.openingsStyle } : {}),
   }
 }
 
@@ -1629,8 +1657,12 @@ export function composeReportMap(
 
   const openings = plan.projectArea ? [] : features.openings.filter((opening) => visible(opening.geometry))
   const openingSymbol: AreaSymbol = features.symbols?.opening ?? REPORT_MAP_SYMBOLS.opening
-  for (const opening of openings) ops.push(...areaSymbolOps(partsOf(opening.geometry), openingSymbol, k))
-  if (openings.length) legend.push(areaRow(openingSymbol))
+  // One row per symbol the openings take: one colour as always, or the chosen age classes (`openingsMapStyle.ts`).
+  const openingsMap = plan.sheet ? 'sheet' : plan.kind === 'location' ? 'location' : 'overview'
+  for (const group of openingGroups(openings, openingSymbol, openingsMap, features.openingsStyle)) {
+    for (const opening of group.openings) ops.push(...areaSymbolOps(partsOf(opening.geometry), group.symbol, k))
+    legend.push(areaRow(group.symbol))
+  }
 
   // A road shorter on the map than a star (a stood-at viewpoint's pullout) is the viewpoint, not a road to key.
   const road = plan.projectArea ? [] : (features.road?.map(project) ?? [])
@@ -1923,6 +1955,14 @@ function composeFigurePageMap(
     if (plan.wedge) {
       ops.push(...areaSymbolOps([plan.wedge.ring.map(project)], VIA_FIGURE_MAP.viewWedge, k))
       row(VIA_FIGURE_MAP.viewWedge)
+    }
+    // Existing openings only when the openings style is set on this map; it drew none before there was one.
+    const openingSymbol: AreaSymbol = features.symbols?.opening ?? REPORT_MAP_SYMBOLS.opening
+    const shownOpenings = features.openings.filter((opening) => visible(opening.geometry))
+    for (const group of openingGroups(shownOpenings, openingSymbol, 'figure-location', features.openingsStyle)) {
+      for (const opening of group.openings)
+        ops.push(...areaSymbolOps(partsOf(opening.geometry), group.symbol, k * FIGURE_PAGE_BLOCK_WEIGHT))
+      row(group.symbol)
     }
     const blocks = features.blocks.filter((block) => visible(block.geometry))
     const blockSymbol = features.symbols?.block ?? { ...BLOCK_OF_INTEREST.default, label: 'Proposed block' }

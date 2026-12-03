@@ -65,6 +65,7 @@ import { demTileRange } from '@/lib/forestry/terrain/terrain'
 import { DEFAULT_FIGURE_STYLE } from '@/lib/forestry/viaFigure/presets'
 import { figureMapStyle, reportMapStyles, SHEET_SYMBOLS_STYLE } from './visualsBlockSheet'
 import { bearingDegrees, haversineMeters } from './visibility'
+import { DEFAULT_OPENINGS_MAP_OPTIONS, type OpeningsMapOptions } from './openingsMapStyle'
 
 const square = (lng: number, lat: number, d: number): GeoJSON.Polygon => ({
   type: 'Polygon',
@@ -1045,5 +1046,119 @@ describe('portrait end map', () => {
       roads: [],
       waterNames: [],
     })
+  })
+})
+
+describe('existing openings by age', () => {
+  const frame = { width: 800, height: 600 }
+  // Made-up openings beside the blocks, against a 2026 assessment with a 20-year green-up age.
+  const aged: ReportMapFeatures = {
+    ...features,
+    openings: [
+      { name: 'New', geometry: square(-122.79, 54.0, 0.003), harvestYear: 2020, counted: true },
+      { name: 'Mid', geometry: square(-122.8, 54.025, 0.002), harvestYear: 2005, counted: false },
+      { name: 'Old', geometry: square(-122.785, 54.03, 0.002), harvestYear: 1980, counted: false },
+      { name: 'Undated', geometry: square(-122.795, 54.015, 0.002), harvestYear: null, counted: true },
+    ],
+  }
+  const withStyle = (patch: Partial<OpeningsMapOptions>): ReportMapFeatures => ({
+    ...aged,
+    openingsStyle: {
+      options: { ...DEFAULT_OPENINGS_MAP_OPTIONS, ...patch },
+      context: { referenceYear: 2026, greenUpAgeYears: 20 },
+    },
+  })
+
+  it('keys one legend row per age class on the overview map, where one row was before', () => {
+    const [overview] = planReportMaps(aged, frame)
+    expect(composeReportMap(overview, aged, frame, null, null).legend.filter((row) => /opening/i.test(row))).toEqual([
+      'Existing opening',
+    ])
+    const styled = withStyle({ colouring: 'age-classes' })
+    expect(composeReportMap(overview, styled, frame, null, null).legend.filter((row) => /opening/i.test(row))).toEqual([
+      'Opening harvested 0–10 years before 2026',
+      'Opening harvested 11–30 years before 2026',
+      'Opening harvested over 30 years before 2026',
+      'Existing opening, harvest year not recorded',
+    ])
+  })
+
+  it('draws a map the style is not set on exactly as before', () => {
+    const [overview, location] = planReportMaps(aged, frame)
+    const styled = withStyle({ colouring: 'green-up', maps: ['location'] })
+    expect(composeReportMap(overview, styled, frame, null, null)).toEqual(
+      composeReportMap(overview, aged, frame, null, null),
+    )
+    expect(composeReportMap(location, styled, frame, null, null).legend).toContain(
+      'Opening harvested 2007–2026 (within the 20-year green-up age)',
+    )
+  })
+
+  it('reads whether line c counts each opening with the run’s own rule', () => {
+    const style = withStyle({}).openingsStyle!
+    const opening = (harvestYear: number | null, more: Record<string, unknown> = {}) => ({
+      id: String(harvestYear),
+      role: 'harvested' as const,
+      name: `Cut ${harvestYear}`,
+      geometry: square(-122.8, 54, 0.001),
+      harvestYear,
+      clearcutPercent: null,
+      ...more,
+    })
+    const out = reportMapFeatures({
+      targets: [opening(2020), opening(2006), opening(2000, { recoveryPercent: 0 }), opening(null)],
+      units: [],
+      evqo: null,
+      road: null,
+      viewpoints: [],
+      openingsStyle: style,
+    })
+    expect(out.openings.map((o) => [o.harvestYear, o.counted])).toEqual([
+      [2020, true],
+      [2006, false],
+      // A supplied recovery estimate overrides the age, as in the run.
+      [2000, true],
+      [null, true],
+    ])
+    expect(out.openingsStyle).toBe(style)
+  })
+
+  it('keys each class on the portrait end map in the openings’ place in its legend', () => {
+    const sheetFrame = captureFrame({ width: 1100, height: 900 }, REPORT_MAP_ASPECT.sheet)
+    const plan = planOverviewSheet(aged, sheetFrame, 'end-map-portrait')!
+    const end = (given: ReportMapFeatures) =>
+      composeEndMap({
+        plan,
+        features: { ...given, retention: [] },
+        basemap: null,
+        contours: null,
+        mapImage: null,
+        keyMapImage: null,
+        logo: null,
+        project: null,
+        attribution: null,
+      })
+    const plain = end(aged).legend
+    const none = end({ ...aged, openings: [] }).legend
+    // The default end map keys its openings in one row, where it always has.
+    expect(plain).toHaveLength(none.length + 1)
+    const at = plain.findIndex((row) => !none.includes(row))
+    const legend = end(withStyle({ colouring: 'counted' })).legend
+    expect(legend.slice(at, at + 2)).toEqual(['Opening still counted in line c', 'Opening greened up (not counted)'])
+    expect(legend).toHaveLength(plain.length + 1)
+  })
+
+  it('draws openings on the figure page’s location map only when chosen there', () => {
+    const [location] = planFigurePageMaps(aged, { width: 1000, height: 900 })
+    const before = composeReportMap(location, aged, location.frame!, null, null)
+    expect(before.legendRows.some((row) => /opening/i.test(row.label))).toBe(false)
+    const chosen = composeReportMap(
+      location,
+      withStyle({ cutoff: { kind: 'year', year: 2000 }, maps: ['figure-location'] }),
+      location.frame!,
+      null,
+      null,
+    )
+    expect(chosen.legendRows.map((row) => row.label)).toContain('Existing opening, harvested 2000 or later')
   })
 })
