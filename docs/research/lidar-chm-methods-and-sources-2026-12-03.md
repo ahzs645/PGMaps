@@ -7,7 +7,29 @@ published so far. Every figure here was measured on a Google Colab VM with
 
 ## Short version
 
-_Pending: the Colab run of both sites is in progress._
+- **FAIB's CHM is a highest-return (p2r) raster at 1 m**, and lidR's p2r of the same LidarBC returns
+  on FAIB's own Albers grid matches it on 90 % of cells exactly and within 10 cm on 97–99 %. Where FAIB
+  has published nothing, PGMaps can make the same product from LidarBC's point cloud.
+- **For a smoother canopy surface, take lidR's or lasR's pit-free or locally adaptive spike-free
+  (`lspikefree()`).** Adaptive spike-free leaves the fewest within-crown dips and holds its mean height
+  within 0.16 m down to a tenth of the pulses; p2r at 0.5 m needs the full density.
+- **lidR, lasR and PDAL make the same canopy from the same heights** (within a centimetre for TIN and
+  pit-free, cell for cell for lasR's p2r). Their differences come from the ground step (up to 0.8 m on
+  steep ground with few ground returns) and from defaults: lidR's `dsmtin()` and `pitfree()` take only
+  the highest return per cell unless told otherwise, which alone moves a TIN by up to 4.7 m.
+- **WhiteboxTools 2.4 is not interchangeable.** Its rasters carry no CRS, are anchored on the
+  westernmost return and sit about a cell off; its pit-free measures edges in 3D. It also failed on a
+  126-million-return tile without an error.
+- **lasR 0.22 silently ignores filters written LAStools-style** (`"-keep_first"`); only its conditions
+  (`keep_first()`, `"Z >= 2"`) work.
+- **Speed:** p2r at 1 m from a 28-million-return tile on a 2-CPU VM took 28 s on a T4 GPU (PGMaps' own
+  CuPy code), 76 s in lasR, 89 s in Whitebox, 106 s in lidR and 265 s in PDAL. The ground
+  triangulation is the cost; the GPU's Delaunay does it in 8–10 s against 52–54 s in SciPy.
+- **Process in 200 m chunks with a 20 m buffer**: boundary cells then agree with a whole-tile run to
+  3 cm; a 10 m buffer does not.
+- **Meta CHM v2 flattens the canopy**: about right on average (−1.3 to −1.6 m), but 8–10 m low on trees
+  over 25 m and 3–10 m high on ground cover. Use it as a stand-mean height at 10 m, not a top height.
+  ETH 2020 behaves as a top height at 10 m.
 
 ## What BC's own CHM is
 
@@ -146,11 +168,10 @@ code.
 
 ### First round: what it showed before the second
 
-Kimberley (083D047, 28.06 million returns, 19.4 per m²) finished in every lane but lidR's whole-tile
-catalogue run, which was still running when this was written. Quesnel (093B097, about seven times the
-returns) finished in PDAL; Whitebox failed on it (below), and the GPU lane was stopped after 17
-minutes to free the VM for the second round's timing lane, since the GPU lane's time on Kimberley was
-already known to be almost all CPU triangulation.
+Kimberley (083D047, 28.06 million returns, 19.4 per m²) finished in every lane. Quesnel (093B097,
+126.6 million returns, 53.8 per m²) finished in lidR and PDAL; Whitebox failed on it (below), and the
+GPU lane was stopped after 17 minutes to free the VM for the second round's timing lane, since the GPU
+lane's time on Kimberley was already known to be almost all CPU triangulation.
 
 Pairwise on Kimberley, over cells both rasters fill:
 
@@ -223,6 +244,179 @@ them deep in the crown, and a 1 m pair that rises 2 m). Every library ran its ca
   against none unshifted. Only 2 of 400 of its 0.5 m cells match under either boundary rule. Placing
   Whitebox's rasters by their header is therefore not enough to compare them cell for cell.
 
+### First round: lidR against the others, and the open maps
+
+lidR's whole-tile runs finished after the first round's other lanes (1,722 s on Kimberley, 3,769 s on
+Quesnel, all eight methods). Against lidR, the GPU lane's p2r at 1 m differs by 0.011 m on average
+(99.5 % of cells within 10 cm); PDAL's by 0.49 m on Kimberley and 0.036 m on Quesnel, the difference
+being its ground, not its canopy step (second round, below). The GPU's TIN read 1.36 m lower than
+lidR's and its pit-free 0.19 m lower, because lidR's `dsmtin()` and `pitfree()` default to
+`highest = TRUE` (above) and the GPU lane triangulated every first return.
+
+The published maps, against lidR's p2r on the same tile (heights in m; bias is map less LiDAR):
+
+| Map                  | Compared at   | Kimberley bias / MAE / r | Quesnel bias / MAE / r |
+| -------------------- | ------------- | ------------------------ | ---------------------- |
+| Meta CHM v2 (0.7 m)  | 1 m           | −1.26 / 7.71 / 0.56      | −1.61 / 4.41 / 0.74    |
+| Meta CHM v2          | 10 m, maximum | −12.99 / 13.48 / 0.75    | −10.18 / 10.25 / 0.75  |
+| Meta CHM v2          | 10 m, mean    | −1.26 / 5.32 / 0.72      | −1.60 / 2.49 / 0.90    |
+| Meta CHM v1 (1 m)    | 1 m           | −5.45 / 9.20 / 0.57      | −2.29 / 5.24 / 0.64    |
+| ETH 2020 (10 m)      | 10 m, maximum | −2.78 / 9.15 / 0.54      | +1.15 / 4.74 / 0.55    |
+| FAIB CHM (1 m, 2023) | 1 m           | (no FAIB product)        | −0.01 / 1.05 / 0.95    |
+
+- **Meta v2 flattens the canopy.** Its average height is about right (−1.3 to −1.6 m), but it reads
+  short ground cover 3–10 m too high and tall trees too low: by LiDAR height class its bias runs from
+  +10.2 m (0–2 m) to −10.3 m (25–80 m) on Kimberley and from +3.0 m to −8.4 m on Quesnel. It is a
+  usable stand-mean height at 10 m (r 0.90 on Quesnel's flatter, more even stands) and a poor
+  top height (10–13 m low as a 10 m maximum). Meta v1 is the same pattern, 2–5 m lower again.
+- **ETH 2020 is a canopy top height, not a mean.** It sits between the 10 m maximum and the 95th
+  percentile of the LiDAR (+1.2 to −2.8 m against the maximum) and 9–10 m above the mean, with r near
+  0.55 at both sites.
+- **FAIB's CHM matches lidR's p2r** on Quesnel's tile (bias −0.01 m; the 1 m MAE is mostly the
+  different grid, Albers against UTM, which the second round removes), and FAIB's bare earth matches
+  lidR's DTM to 0.045 m MAE (RMSE 0.067 m).
+- **SCANFI** (2020 and 2025, 30 m) was read on both tiles but has no figure here: the comparison
+  reports at 1 m and 10 m only.
+
+### Second round: the windows
+
+Eight windows, four on each tile, chosen from the tile's own points by `select_windows.py` (150 m cores,
+each read with a 30 m buffer): the tallest closed canopy (`dense`), the widest spread of heights
+(`edge`), the steepest treed ground (`steep`) and the fewest ground returns under trees
+(`sparse_ground`). Kimberley's are old, very tall stands (mean top heights 27–44 m) on 27–41° slopes
+with 13–20 first returns but only 0.8–1.9 ground returns per m²; Quesnel's are 12–27 m stands on
+6–16° slopes with 22–32 first and 3.2–6.2 ground returns per m².
+
+**Comparison A, the canopy step alone.** Every library read the same normalised returns (lidR's
+ground TIN, noise and withheld dropped). Mean absolute difference from lidR, over the eight windows:
+
+| Library  | p2r 1 m       | p2r 0.5 m     | TIN 0.5 m     | Pit-free 0.5 m            | Other                                      |
+| -------- | ------------- | ------------- | ------------- | ------------------------- | ------------------------------------------ |
+| lasR     | 0.000         | 0.000         | see below     | see below                 | spike-free within 0.02 m where rerun       |
+| PDAL     | 0.016–0.045 m | 0.023–0.080 m | 0.002–0.012 m | 0.001–0.002 m             | radius max 0.13–0.38 m low (vs. subcircle) |
+| Whitebox | 1.8–4.3 m     | 1.2–3.9 m     | 1.0–4.6 m     | 1.0–3.7 m (0.6–3.0 m low) | its DSM 0.7–2.0 m from lidR's pit-free     |
+| GPU      | _pending_     | _pending_     | _pending_     | _pending_                 |                                            |
+
+- **lidR, lasR and PDAL are interchangeable for p2r, TIN and pit-free.** lasR's p2r is lidR's cell for
+  cell. PDAL's TIN and pit-free are within a centimetre; its p2r differs only at the cell-boundary
+  returns the fixture found (3–8 cm on average, none of it bias).
+- **Whitebox is not.** Its values are placed about a cell off (fixture, above), which on a tall
+  canopy is metres, and its pit-free is a different method (3D edge lengths, above): it reads 0.6–3.0 m
+  lower than lidR's and keeps twice the within-crown dips (4,355 a hectare against 2,134).
+- **lasR's TIN and pit-free** agree with lidR's within 0.01 m on the three Quesnel windows that ran
+  with the corrected filters. The other five ran with the filters lasR ignored (above) and read 1.4–9
+  m low; `lasr-redo` reruns them.
+
+**Comparison B, each library from the raw points.** With its own ground, a library's p2r differs from
+the same library's p2r on lidR's ground by:
+
+| Library  | Kimberley (steep, sparse ground) | Quesnel     |
+| -------- | -------------------------------- | ----------- |
+| lasR     | 0.00 m                           | 0.00 m      |
+| PDAL     | 0.31–0.82 m                      | 0.03–0.09 m |
+| Whitebox | 0.16–0.28 m                      | 0.03–0.08 m |
+
+The ground model matters only where ground returns are few and slopes steep: on Kimberley's windows
+PDAL's local triangulation of the ten nearest ground returns moves the canopy by up to 0.8 m on
+average, on Quesnel's by under 0.1 m. lasR builds lidR's ground TIN, so its heights are lidR's.
+
+**lidR's own options.** Against lidR's base product on the same window:
+
+| Option                                           | Bias against the base product | Within-crown dips a hectare (mean) |
+| ------------------------------------------------ | ----------------------------- | ---------------------------------- |
+| TIN, every first return (`highest = FALSE`)      | base                          | 5,224                              |
+| TIN, highest per cell (`dsmtin()` default)       | +1.1 to +4.7 m                | 3,037                              |
+| Pit-free, every first return                     | base                          | 2,134                              |
+| Pit-free, highest per cell (`pitfree()` default) | +0.26 to +0.57 m              | 1,948                              |
+| p2r 0.5 m                                        | base                          | 3,219                              |
+| p2r with a 0.15 m subcircle                      | +0.56 to +1.76 m              | 2,365                              |
+| Spike-free (freeze 3 × pulse spacing)            | −0.6 to −3.0 m from pit-free  | 3,468                              |
+| Locally adaptive spike-free (`lspikefree()`)     | +0.2 to +1.0 m from pit-free  | 1,445                              |
+
+The defaults matter more than the library: lidR's `dsmtin()` with its default is up to 4.7 m higher
+than the same call with `highest = FALSE`, more than any difference between libraries but Whitebox's.
+Locally adaptive spike-free leaves the fewest within-crown dips of any method; fixed spike-free, with
+the freeze distance the method's paper suggests, leaves more than pit-free and reads lower.
+
+**Chunks and buffers.** lidR's catalogue cuts a tile into chunks, each read with a buffer. On a 400 m
+box at Kimberley's centre, chunked runs against the whole box at once, on cells within 5 m of a chunk
+boundary:
+
+| Buffer | Mean abs. difference (p2r / pit-free) | Cells identical | Interior cells identical |
+| ------ | ------------------------------------- | --------------- | ------------------------ |
+| 10 m   | 0.09–0.11 m                           | 92–94 %         | 98.5–99.5 %              |
+| 20 m   | 0.03 m                                | 97–99 %         | 99.6–100 %               |
+| 40 m   | 0.01 m                                | 99.3 %          | 99.8–100 %               |
+
+The differences come from the ground TIN, which a chunk builds from its own buffer: 100 m and 200 m
+chunks behave alike. A 20 m buffer is enough; 10 m is not on Kimberley's sparse ground. The same 200 m
+chunks moved 50 m off the box's corner (c200_b20_s50) did worse than aligned ones: 93–94 % of
+boundary cells identical, and 1,082 left empty in pit-free.
+
+**Pulse density.** On Kimberley's dense and edge windows, every pulse kept or dropped whole (seeded),
+each run from the ground up, against the full run:
+
+| Pulses kept (first returns per m²) | p2r 0.5 m: bias, empty cells | Pit-free bias  | Spike-free bias  | Adaptive spike-free bias |
+| ---------------------------------- | ---------------------------- | -------------- | ---------------- | ------------------------ |
+| 50 % (about 8–10)                  | −1.1 to −1.2 m, 11–13 %      | −0.2 to −0.3 m | +0.03 to +0.07 m | −0.05 to +0.01 m         |
+| 25 % (about 4–5)                   | −2.4 to −2.5 m, 30–34 %      | −0.6 to −0.7 m | +0.15 to +0.21 m | −0.08 to +0.02 m         |
+| 10 % (about 1.6–2)                 | −3.5 m, 59–63 %              | −1.2 to −1.5 m | +0.44 m          | −0.16 to −0.08 m         |
+
+p2r at 0.5 m needs the full density: at half the pulses an eighth of its cells are empty and it finds
+two to three times as many treetops, most of them false (dips read as crowns). Pit-free sinks slowly
+as density falls. Adaptive spike-free holds its mean height within 0.16 m down to a tenth of the
+pulses, and still finds 73 % of the full run's treetops there. For older or sparser LidarBC surveys,
+`lspikefree()` is the method to prefer.
+
+**FAIB's method, on FAIB's grid.** lidR's p2r at 1 m of the same returns, moved to BC Albers and
+gridded on FAIB's own cells, against band 2 of FAIB's CHM on two Quesnel windows: identical on 90 % of
+cells, within 10 cm on 97–99 %, mean absolute difference 0.02–0.05 m and no bias. FAIB's CHM is a
+highest-return raster at 1 m, as its specification says, and PGMaps can reproduce it from LidarBC's
+point cloud wherever FAIB has not published one.
+
 ## How fast
 
-_Pending: the Colab run of both sites is in progress._
+**One matched product.** Raw LAZ to heights to p2r at 1 m, the whole Kimberley tile (28.06 million
+returns), three runs each in turn on one Colab VM (2 vCPUs of an Intel Xeon at 2.0 GHz, 12.7 GB, a
+Tesla T4). Each library uses its own ground step, so this is the time a person would wait for FAIB's
+product from a LidarBC tile:
+
+| Library                          | Runs (s)              | Median  | Peak memory                |
+| -------------------------------- | --------------------- | ------- | -------------------------- |
+| GPU (PGMaps, CuPy)               | 29.5 / 28.4 / 27.3    | 28.4 s  | 1.8 GB, 1.55 GB on the GPU |
+| GPU with the CPU's triangulation | 73.1 / 73.5 / 71.5    | 73.1 s  | 1.7 GB, 1.09 GB on the GPU |
+| lasR                             | 75.6 / 74.1 / 83.7    | 75.6 s  | 3.1 GB                     |
+| WhiteboxTools                    | 88.0 / 88.8 / 91.5    | 88.8 s  | 1.9 GB                     |
+| lidR                             | 104.2 / 105.7 / 112.3 | 105.7 s | 6.1 GB                     |
+| PDAL                             | 269.8 / 264.7 / 265.1 | 265.1 s | 2.2 GB                     |
+
+- **The ground triangulation is the cost.** On the GPU lane the ground Delaunay took 7.8–9.8 s on the
+  T4 against 51.7–53.7 s in SciPy on the CPU; everything else (reading, gridding, normalising, the
+  p2r) is a few seconds. CuPy's Delaunay refuses some near-collinear chunks ("extreme points close to
+  coplanar"); the lane falls back to SciPy for those (3 of 35 chunks here) and records how many.
+- **lasR is lidR's code made streaming.** The same ground TIN and the same p2r (cell for cell, above)
+  in 72 % of the time and half the memory.
+- **PDAL's `filters.hag_delaunay` is slow**: a triangulation per return, of its ten nearest ground
+  returns. It is the one ground step here that does not build a TIN once.
+- Memory is the peak resident size of the whole process tree, sampled every 0.5 s; the GPU's is the
+  peak `nvidia-smi` reported above what was in use before the run.
+
+**Many products from one set of heights.** Each library's canopy products (p2r at 1 and 0.5 m, TIN,
+pit-free and its layers, and its own extras) from the same normalised whole tile, after lidR's
+normalisation (101 s): PDAL 379 s (5.1 GB), Whitebox 399 s (3.6 GB). lidR's and lasR's in-memory
+canopy runs were killed by the VM at 11.3 GB (the whole tile and eight 0.5 m products at once); lidR's
+catalogue, which processes 200 m chunks, does the same work in the first round's 1,722 s.
+_GPU and lasR: pending, rerun with the GPU fallback and lasR's corrected filters._
+
+**Whole runs, first round** (each library's full set of products, so not comparable product for
+product):
+
+| Library  | Kimberley (28.1 M returns) | Quesnel (126.6 M returns)         |
+| -------- | -------------------------- | --------------------------------- |
+| lidR     | 1,722 s                    | 3,769 s                           |
+| PDAL     | 322 s, 2.3 GB              | 1,412 s, 9.4 GB                   |
+| Whitebox | 585 s, 3.7 GB              | failed (DSM not written), 11.4 GB |
+| GPU      | 1,429 s, 3.5 GB            | stopped (CPU triangulation)       |
+
+The first round's GPU time was almost all CPU triangulation (SciPy) of the TIN and the eight pit-free
+layers, which the second round's GPU Delaunay replaces.

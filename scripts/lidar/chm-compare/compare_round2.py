@@ -95,7 +95,9 @@ def structure(chm: np.ndarray, res: float) -> dict:
         for dc in (-1, 0, 1):
             if dr or dc:
                 stack.append(np.roll(np.roll(np.where(missing, np.nan, chm), dr, 0), dc, 1))
-    med = np.nanmedian(np.stack(stack), axis=0)
+    with np.errstate(all="ignore"), __import__("warnings").catch_warnings():
+        __import__("warnings").simplefilter("ignore", RuntimeWarning)
+        med = np.nanmedian(np.stack(stack), axis=0)
     in_canopy = med >= 5
     dip = in_canopy & (missing | (filled <= med - 2))
     dip_kept = dip & ~missing & (filled > 0)
@@ -154,6 +156,13 @@ def window_report(wdir: Path, w: dict, timing_wdir: Path | None) -> dict:
     for engine, prods in A.items():
         for name, path in prods.items():
             target = name
+            # lidR's own variants, against the base product they vary
+            own = {"tin_050_hi": "tin_050", "pitfree_050_hi": "pitfree_050", "p2r_050_sub": "p2r_050",
+                   "spikefree_050": "pitfree_050", "lspikefree_050": "pitfree_050"}
+            if engine == REF:
+                if name not in own:
+                    continue
+                target = own[name]
             if engine != REF and name in ("radius_050",):
                 target = "p2r_050_sub"
             if engine != REF and name.startswith("dsm_050"):
@@ -289,11 +298,15 @@ def faib_report(d: Path) -> dict:
 
 def strip(o):
     if isinstance(o, dict):
-        return {k: strip(v) for k, v in o.items() if not k.startswith("_")}
+        return {str(k): strip(v) for k, v in o.items() if not str(k).startswith("_")}
     if isinstance(o, list):
         return [strip(v) for v in o]
-    if isinstance(o, float) and not np.isfinite(o):
+    if isinstance(o, np.ndarray):
         return None
+    if isinstance(o, (np.floating, float)) and not np.isfinite(o):
+        return None
+    if isinstance(o, np.generic):
+        return o.item()
     return o
 
 
