@@ -44,6 +44,7 @@ import { geographyPathsLoaded } from '@/lib/illustratedMap/geographyPaths'
 import { loadGeographyPaths } from '@/lib/illustratedMap/geographyPathsLoad'
 import { hatchRecipeFromSettings, type MapThemeMap } from '@/lib/illustratedMap/mapTheme'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
+import type { LiveGround } from '@/lib/illustratedMap/liveGround'
 import MapThemePanel from './dev-illustrated-map/MapThemePanel'
 import { draw, useDrawing, type DrawingJob, type DrawingState } from './dev-illustrated-map/useDrawing'
 
@@ -249,6 +250,7 @@ export default function DevIllustratedMap() {
   const deferredPatchHatch = useDeferredValue(patchHatch)
   const [composition, setComposition] = useState<CompositionOptions>({ ...DEFAULT_COMPOSITION_OPTIONS })
   const [layers, setLayers] = useState({ hatching: true, roads: true, symbols: true, labels: true })
+  const [ground, setGround] = useState<LiveGround>('none')
   const [elementId, setElementId] = useState('all')
   const [overlay, setOverlay] = useState(50)
   const [comparisonMode, setComparisonMode] = useState('overlay')
@@ -829,6 +831,19 @@ export default function DevIllustratedMap() {
         <p className="text-xs leading-5 text-muted-foreground">
           These choices apply to the map preview and its SVG export.
         </p>
+        {view === 'live' && (
+          <SelectField
+            label="Ground under the hatch"
+            value={ground}
+            onChange={(event) => setGround(event.target.value as LiveGround)}
+            description="The live map only; the drawing and its exports have no ground. Paper grain scatters fine specks in the hatch's green over the province, drawn sharp at any zoom. Relief lays faint hill shading from the open Terrarium elevation tiles on the province, with the sea floor and the land beyond covered again."
+          >
+            <option value="none">None</option>
+            <option value="grain">Paper grain</option>
+            <option value="relief">Relief</option>
+            <option value="both">Relief and grain</option>
+          </SelectField>
+        )}
       </SidebarSection>
       <SidebarSection title="How the drawing is made" className="space-y-2">
         <p className="text-xs leading-5 text-muted-foreground">
@@ -898,6 +913,7 @@ export default function DevIllustratedMap() {
             channelGap={deferredChannelGap}
             land={landFilter}
             layers={layers}
+            ground={ground}
             hiddenRoads={hiddenRoads}
             labelSet={labelSet}
             composition={composition}

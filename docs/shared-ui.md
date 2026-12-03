@@ -1255,6 +1255,17 @@ are never pickable.
   `mapSymbols.ts` on the map (`keepSymbolImages` for pattern tiles) and `SheetSymbolSwatch` in a
   legend, as for any other sheet symbol. Read a saved style with `parseSymbolStyle`. The pattern
   and line-style ids are stored in project files: rename a label, never an id.
+- **SDF patterns.** A one-colour pattern (a hatch, a grain) can be a signed distance field
+  instead of a coloured tile: the toolkit's `sdfHatchPattern` and `sdfGrainPattern`
+  (`@pgmaps/geo-toolkit/patterns`, `sdf-pattern.ts`, DOM-free) store each pixel's distance from the
+  pattern's edge in alpha (192 on the edge, falling by 255 over `SDF_PATTERN_RADIUS_PX`), and a
+  `MapStyleImage` with `sdf: true` handed to a fill's `fillPattern` is added with MapLibre's
+  `sdf` option (stock since 6.8). The layer's `fill-color` then colours it, so a new colour needs
+  no new image, and its edge stays sharp at any size the map shows the tile. `sdf` is part of the
+  drawing: an image that changes it changes its `id`. A pattern of two or more colours, or one
+  with a fill baked in (the sheet catalogue's), stays a coloured tile through `keepSymbolImages`,
+  drawn at twice the screen's pixel ratio (`mapPatternPixelRatio`). MapLibre still scales either
+  kind by whole zooms; neither follows the ground smoothly.
 - GeoJSON properties cannot carry an array to a MapLibre style, so a data-driven dash travels by
   name and the layer `match`es it to a `line-dasharray`; a custom dash travels by a key the
   project's looks map back to its lengths (`referenceLineDash`, `ReferenceLayer.tsx`).

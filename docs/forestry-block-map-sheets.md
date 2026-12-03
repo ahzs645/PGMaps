@@ -275,8 +275,12 @@ legend draws from that same symbol (`symbolMismatches.ts`, checked by `symbolCat
 `lineMarkerLayers` (`symbol-placement: line` icons at the sheet spacing, rotated with the line),
 `areaSymbolPaint` (a colour fill, or a `fill-pattern` tile for hatched and marker-filled areas, with
 the fill baked into the tile) and `pointSymbolLayout`. `symbolRaster.ts` draws the tiles and icons as
-RGBA pixels at the device pixel ratio, without a canvas, and `keepSymbolImages` adds them and answers
-`styleimagemissing`, so they come back after a style reload or theme change.
+RGBA pixels without a canvas, and `keepSymbolImages` adds them and answers `styleimagemissing`, so
+they come back after a style reload or theme change. Icons are drawn at the device pixel ratio and
+pattern tiles at twice it (`mapPatternPixelRatio`, at most `MAP_PATTERN_MAX_PIXEL_RATIO`, 4):
+MapLibre keeps a pattern's size fixed for each whole zoom (its `tileZoom`), so between two whole
+zooms a pattern grows on screen up to twice its size and then snaps back, and a tile drawn at the
+screen's own ratio went soft just before each whole zoom.
 
 A point is 96/72 CSS pixels, as for line widths, so on screen a pattern matches the print at the
 sheet's scale on a 96 dpi display. The road plan offers **Map settings → Legend and map symbols**,

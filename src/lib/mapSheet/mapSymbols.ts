@@ -142,13 +142,31 @@ export interface SymbolImageMap {
   off(type: 'styleimagemissing', listener: (event: { id: string }) => void): unknown
 }
 
+/** The finest a map's pattern tiles are drawn, device pixels per CSS pixel. */
+export const MAP_PATTERN_MAX_PIXEL_RATIO = 4
+
+/**
+ * The pixel ratio to draw a `fill-pattern` tile at on a screen of `devicePixelRatio`. MapLibre
+ * keeps a pattern's size fixed in the tile of the whole zoom below the view (its `tileZoom`), so
+ * between whole zooms the pattern grows on screen up to twice its size and then snaps back: drawn
+ * at the screen's own ratio it softens before each whole zoom. Twice the ratio keeps it sharp
+ * (`MAP_PATTERN_MAX_PIXEL_RATIO` at most).
+ */
+export function mapPatternPixelRatio(devicePixelRatio: number): number {
+  const ratio = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1
+  return Math.min(MAP_PATTERN_MAX_PIXEL_RATIO, 2 * ratio)
+}
+
 /**
  * Adds the symbols' images now and again whenever MapLibre asks for one it lost, as after
- * `setStyle`. Images are drawn once and kept. Returns the function that stops listening.
+ * `setStyle`. Images are drawn once and kept. Icons are drawn at `pixelRatio`, area patterns at
+ * `mapPatternPixelRatio` of it. Returns the function that stops listening.
  */
 export function keepSymbolImages(map: SymbolImageMap, symbols: readonly SheetSymbol[], pixelRatio: number): () => void {
   const images = new Map<string, SymbolImage>()
-  for (const symbol of symbols) for (const image of symbolImages(symbol, pixelRatio)) images.set(image.id, image)
+  for (const symbol of symbols)
+    for (const image of symbolImages(symbol, symbol.kind === 'area' ? mapPatternPixelRatio(pixelRatio) : pixelRatio))
+      images.set(image.id, image)
   const add = (id: string) => {
     const entry = images.get(id)
     if (!entry || map.hasImage(id)) return
