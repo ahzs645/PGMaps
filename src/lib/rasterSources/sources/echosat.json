@@ -1,0 +1,15 @@
+{
+  "id": "echosat",
+  "label": "ECHOSAT canopy height 2018–2024",
+  "theme": "canopy-height",
+  "detail": "10 m, yearly 2018–2024, modelled from Sentinel-1/2 and ALOS-2 and trained on GEDI",
+  "page": "https://github.com/AI4Forest/ECHOSAT",
+  "credit": "ECHOSAT canopy height © Pauls et al., University of Münster (CC BY 4.0)",
+  "licence": "CC BY 4.0",
+  "checked": "2026-12-03",
+  "unavailable": "The University of Münster's server answers byte ranges but sends no CORS headers, and each Sentinel-2 grid zone is one file of up to 200 GB.",
+  "instead": "Export your area and year from the Earth Engine asset projects/ai4forest/assets/echosat (the README's script), or read the zone file from echosat.uni-muenster.de by byte range in GIS, then load the clip.",
+  "access": {
+    "kind": "none"
+  }
+}

@@ -1,7 +1,7 @@
 # Canopy height models: LidarBC methods, FAIB's provincial CHM and the open maps (3 December 2026)
 
 Which canopy height model to take from a LidarBC point cloud, how the published maps (Meta CHM v1
-and v2, ETH 2020, SCANFI) compare with it, and what BC's LiDAR-enhanced inventory (eVRI / LEFI) has
+and v2, ETH 2020, SCANFI, ECHOSAT, UMD/GLAD 2020, NTEMS 2022) compare with it, and what BC's LiDAR-enhanced inventory (eVRI / LEFI) has
 published so far. Every figure here was measured on a Google Colab VM with
 `scripts/lidar/chm-compare/` (README there); the point clouds never left the VM.
 
@@ -31,6 +31,10 @@ published so far. Every figure here was measured on a Google Colab VM with
 - **Meta CHM v2 flattens the canopy**: about right on average (−1.3 to −1.6 m), but 8–10 m low on trees
   over 25 m and 3–10 m high on ground cover. Use it as a stand-mean height at 10 m, not a top height.
   ETH 2020 behaves as a top height at 10 m.
+- **ECHOSAT is the closest open top height**: against the LiDAR's 95th percentile in 30 m blocks it
+  is 2.5–3.2 m low with r 0.86–0.92 on all three tiles, where ETH 2020 manages r 0.60–0.64 and
+  NTEMS 2022 and UMD/GLAD 2020 run 6–11 m low (**Third round: more maps**, below). None of the three
+  sends CORS headers, so they are compared on Colab only.
 - **In the app**, `/dev/lidar/maps/` sets the viewer's own Prince George tile beside Meta CHM v2 and
   ETH 2020, read live, with the same figures measured in the browser (**In the app**, below).
 - **Omineca** holds 26,880 LidarBC point-cloud files on 22,935 map sheets, roughly a third of the
@@ -164,21 +168,28 @@ code.
 
 - **NEON's CHM** (Earth Engine `projects/neon-prod-earthengine/assets/CHM/001`): NEON's airborne
   surveys of its US field sites only; nothing in BC.
-- **UMD/GLAD 2019:** `Forest_height_2019_NAM.tif` answered 404 on 3 December 2026.
-- **NTEMS 2022:** NFIS serves it as WMS only.
-- **Earth Engine copies:** the Earth Engine copies of Meta v1 and ETH are the same rasters the run
-  reads directly, and Earth Engine needs a registered Cloud project.
+- **UMD/GLAD 2019** (`Forest_height_2019_NAM.tif`) answered 404 on 3 December 2026; GLAD's 2020
+  forest height (GLCLUC 2000–2020) is in the third round instead.
+- **Pauls et al. 2024** (ICML, 10 m, 2020): no download found; the same group's ECHOSAT (third round)
+  replaces it.
+- **Canada's 250 m GEDI and ICESat-2 map** (2020, 4TU.ResearchData): a 250 m cell is wider than the
+  comparison's blocks and about a tenth of a tile.
+- **The Global Canopy Atlas** (University of Bristol, November 2026): 3,458 airborne LiDAR surveys
+  gathered as 1 m canopy and ground models. A collection of references, like NEON, not a map; whether
+  it holds any BC survey was not checked.
+- **Earth Engine copies:** the Earth Engine copies of Meta v1, ETH and ECHOSAT are the same rasters the
+  run reads directly, and Earth Engine needs a registered Cloud project.
 
 ## Results
 
 ### First round: what it showed before the second
 
-Kimberley (083D047, 28.06 million returns, 19.4 per m²) finished in every lane. Quesnel (093B097,
+Albreda (083D047, 28.06 million returns, 19.4 per m²) finished in every lane. Quesnel (093B097,
 126.6 million returns, 53.8 per m²) finished in lidR and PDAL; Whitebox failed on it (below), and the
 GPU lane was stopped after 17 minutes to free the VM for the second round's timing lane, since the GPU
-lane's time on Kimberley was already known to be almost all CPU triangulation.
+lane's time on Albreda was already known to be almost all CPU triangulation.
 
-Pairwise on Kimberley, over cells both rasters fill:
+Pairwise on Albreda, over cells both rasters fill:
 
 | Product        | Pair             | Mean abs. difference | 99th percentile | Within 10 cm |
 | -------------- | ---------------- | -------------------- | --------------- | ------------ |
@@ -198,7 +209,7 @@ Pairwise on Kimberley, over cells both rasters fill:
   placement, not height. Its rasters also carry no CRS: they read as an unnamed engineering CRS, which
   the comparison now accepts only on an identical grid and records as `no crs`. The second round's
   fixture, a dozen returns with known cells, says where Whitebox puts each one.
-- **Whitebox's TIN reaches far past the survey.** A third of Kimberley's tile box lies outside the
+- **Whitebox's TIN reaches far past the survey.** A third of Albreda's tile box lies outside the
   survey's footprint. Inside it every TIN product fills all but 0.03 % of cells; outside it, Whitebox's
   TIN draws heights over 37 % of the empty area and the GPU's over 14 %: long triangles bridged from
   the footprint's edge, which a TIN without an edge limit makes and a pit-free's 1.5 m limit should
@@ -251,27 +262,27 @@ them deep in the crown, and a 1 m pair that rises 2 m). Every library ran its ca
 
 ### First round: lidR against the others, and the open maps
 
-lidR's whole-tile runs finished after the first round's other lanes (1,722 s on Kimberley, 3,769 s on
+lidR's whole-tile runs finished after the first round's other lanes (1,722 s on Albreda, 3,769 s on
 Quesnel, all eight methods). Against lidR, the GPU lane's p2r at 1 m differs by 0.011 m on average
-(99.5 % of cells within 10 cm); PDAL's by 0.49 m on Kimberley and 0.036 m on Quesnel, the difference
+(99.5 % of cells within 10 cm); PDAL's by 0.49 m on Albreda and 0.036 m on Quesnel, the difference
 being its ground, not its canopy step (second round, below). The GPU's TIN read 1.36 m lower than
 lidR's and its pit-free 0.19 m lower, because lidR's `dsmtin()` and `pitfree()` default to
 `highest = TRUE` (above) and the GPU lane triangulated every first return.
 
 The published maps, against lidR's p2r on the same tile (heights in m; bias is map less LiDAR):
 
-| Map                  | Compared at   | Kimberley bias / MAE / r | Quesnel bias / MAE / r |
-| -------------------- | ------------- | ------------------------ | ---------------------- |
-| Meta CHM v2 (0.7 m)  | 1 m           | −1.26 / 7.71 / 0.56      | −1.61 / 4.41 / 0.74    |
-| Meta CHM v2          | 10 m, maximum | −12.99 / 13.48 / 0.75    | −10.18 / 10.25 / 0.75  |
-| Meta CHM v2          | 10 m, mean    | −1.26 / 5.32 / 0.72      | −1.60 / 2.49 / 0.90    |
-| Meta CHM v1 (1 m)    | 1 m           | −5.45 / 9.20 / 0.57      | −2.29 / 5.24 / 0.64    |
-| ETH 2020 (10 m)      | 10 m, maximum | −2.78 / 9.15 / 0.54      | +1.15 / 4.74 / 0.55    |
-| FAIB CHM (1 m, 2023) | 1 m           | (no FAIB product)        | −0.01 / 1.05 / 0.95    |
+| Map                  | Compared at   | Albreda bias / MAE / r | Quesnel bias / MAE / r |
+| -------------------- | ------------- | ---------------------- | ---------------------- |
+| Meta CHM v2 (0.7 m)  | 1 m           | −1.26 / 7.71 / 0.56    | −1.61 / 4.41 / 0.74    |
+| Meta CHM v2          | 10 m, maximum | −12.99 / 13.48 / 0.75  | −10.18 / 10.25 / 0.75  |
+| Meta CHM v2          | 10 m, mean    | −1.26 / 5.32 / 0.72    | −1.60 / 2.49 / 0.90    |
+| Meta CHM v1 (1 m)    | 1 m           | −5.45 / 9.20 / 0.57    | −2.29 / 5.24 / 0.64    |
+| ETH 2020 (10 m)      | 10 m, maximum | −2.78 / 9.15 / 0.54    | +1.15 / 4.74 / 0.55    |
+| FAIB CHM (1 m, 2023) | 1 m           | (no FAIB product)      | −0.01 / 1.05 / 0.95    |
 
 - **Meta v2 flattens the canopy.** Its average height is about right (−1.3 to −1.6 m), but it reads
   short ground cover 3–10 m too high and tall trees too low: by LiDAR height class its bias runs from
-  +10.2 m (0–2 m) to −10.3 m (25–80 m) on Kimberley and from +3.0 m to −8.4 m on Quesnel. It is a
+  +10.2 m (0–2 m) to −10.3 m (25–80 m) on Albreda and from +3.0 m to −8.4 m on Quesnel. It is a
   usable stand-mean height at 10 m (r 0.90 on Quesnel's flatter, more even stands) and a poor
   top height (10–13 m low as a 10 m maximum). Meta v1 is the same pattern, 2–5 m lower again.
 - **ETH 2020 is a canopy top height, not a mean.** It sits between the 10 m maximum and the 95th
@@ -288,7 +299,7 @@ The published maps, against lidR's p2r on the same tile (heights in m; bias is m
 Eight windows, four on each tile, chosen from the tile's own points by `select_windows.py` (150 m cores,
 each read with a 30 m buffer): the tallest closed canopy (`dense`), the widest spread of heights
 (`edge`), the steepest treed ground (`steep`) and the fewest ground returns under trees
-(`sparse_ground`). Kimberley's are old, very tall stands (mean top heights 27–44 m) on 27–41° slopes
+(`sparse_ground`). Albreda's are old, very tall stands (mean top heights 27–44 m) on 27–41° slopes
 with 13–20 first returns but only 0.8–1.9 ground returns per m²; Quesnel's are 12–27 m stands on
 6–16° slopes with 22–32 first and 3.2–6.2 ground returns per m².
 
@@ -309,7 +320,7 @@ ground TIN, noise and withheld dropped). Mean absolute difference from lidR, ove
   within 2 cm, whether CuPy or SciPy triangulates (the GPU's Delaunay differs from the CPU's by at
   most 1.8 cm on average, and leaves the same within-crown dips). Its ground, a TIN gridded at
   0.25 m and read bilinearly, moves p2r by under a centimetre from lidR's TIN read at each return
-  (comparison B). On the whole Kimberley tile its timed p2r at 1 m differs from lidR's by 0.01 m on
+  (comparison B). On the whole Albreda tile its timed p2r at 1 m differs from lidR's by 0.01 m on
   average (99.6 % within 10 cm), as does lasR's (0.003 m); PDAL's by 0.49 m, its ground.
 - **Whitebox is not.** Its values are placed about a cell off (fixture, above), which on a tall
   canopy is metres, and its pit-free is a different method (3D edge lengths, above): it reads 0.6–3.0 m
@@ -322,14 +333,14 @@ ground TIN, noise and withheld dropped). Mean absolute difference from lidR, ove
 **Comparison B, each library from the raw points.** With its own ground, a library's p2r differs from
 the same library's p2r on lidR's ground by:
 
-| Library  | Kimberley (steep, sparse ground) | Quesnel       |
-| -------- | -------------------------------- | ------------- |
-| lasR     | 0.00 m                           | 0.00 m        |
-| PDAL     | 0.31–0.82 m                      | 0.03–0.09 m   |
-| Whitebox | 0.16–0.28 m                      | 0.03–0.08 m   |
-| GPU      | 0.005–0.007 m                    | 0.003–0.004 m |
+| Library  | Albreda (steep, sparse ground) | Quesnel       |
+| -------- | ------------------------------ | ------------- |
+| lasR     | 0.00 m                         | 0.00 m        |
+| PDAL     | 0.31–0.82 m                    | 0.03–0.09 m   |
+| Whitebox | 0.16–0.28 m                    | 0.03–0.08 m   |
+| GPU      | 0.005–0.007 m                  | 0.003–0.004 m |
 
-The ground model matters only where ground returns are few and slopes steep: on Kimberley's windows
+The ground model matters only where ground returns are few and slopes steep: on Albreda's windows
 PDAL's local triangulation of the ten nearest ground returns moves the canopy by up to 0.8 m on
 average, on Quesnel's by under 0.1 m. lasR builds lidR's ground TIN, so its heights are lidR's.
 
@@ -352,7 +363,7 @@ Locally adaptive spike-free leaves the fewest within-crown dips of any method; f
 the freeze distance the method's paper suggests, leaves more than pit-free and reads lower.
 
 **Chunks and buffers.** lidR's catalogue cuts a tile into chunks, each read with a buffer. On a 400 m
-box at Kimberley's centre, chunked runs against the whole box at once, on cells within 5 m of a chunk
+box at Albreda's centre, chunked runs against the whole box at once, on cells within 5 m of a chunk
 boundary:
 
 | Buffer | Mean abs. difference (p2r / pit-free) | Cells identical | Interior cells identical |
@@ -362,11 +373,11 @@ boundary:
 | 40 m   | 0.01 m                                | 99.3 %          | 99.8–100 %               |
 
 The differences come from the ground TIN, which a chunk builds from its own buffer: 100 m and 200 m
-chunks behave alike. A 20 m buffer is enough; 10 m is not on Kimberley's sparse ground. The same 200 m
+chunks behave alike. A 20 m buffer is enough; 10 m is not on Albreda's sparse ground. The same 200 m
 chunks moved 50 m off the box's corner (c200_b20_s50) did worse than aligned ones: 93–94 % of
 boundary cells identical, and 1,082 left empty in pit-free.
 
-**Pulse density.** On Kimberley's dense and edge windows, every pulse kept or dropped whole (seeded),
+**Pulse density.** On Albreda's dense and edge windows, every pulse kept or dropped whole (seeded),
 each run from the ground up, against the full run:
 
 | Pulses kept (first returns per m²) | p2r 0.5 m: bias, empty cells | Pit-free bias  | Spike-free bias  | Adaptive spike-free bias |
@@ -387,9 +398,68 @@ cells, within 10 cm on 97–99 %, mean absolute difference 0.02–0.05 m and no 
 highest-return raster at 1 m, as its specification says, and PGMaps can reproduce it from LidarBC's
 point cloud wherever FAIB has not published one.
 
+### Third round: more maps
+
+ECHOSAT, UMD/GLAD's 2020 forest height and NTEMS 2022 were added to `compare_chm.py` and run on the
+two first-round tiles and on the app's Prince George tile (093G086 4.4.4, flown 13 July 2024), with
+`CHM_REFERENCE_ONLY=1`: lidR's p2r at 1 m (FAIB's method) is the only CHM made from the LiDAR, and
+every map is measured against it (3 December 2026).
+
+| Map                          | Cell | What it is                                                                         | Read on the VM                                                                                    |
+| ---------------------------- | ---- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| ECHOSAT (Pauls et al. 2026)  | 10 m | A vision transformer on Sentinel-1/2 and ALOS-2, trained on GEDI; 2018–2024        | The flight year's band, by byte range, from a 195 GB BigTIFF per Sentinel-2 zone (`T10U`, `T11U`) |
+| UMD/GLAD 2020 (Potapov 2022) | 30 m | Landsat, calibrated to GEDI; metres, 0 where it maps no forest                     | One 10° tile by byte range (479 MB, uint8, no no-data value)                                      |
+| NTEMS 2022 (Matasci 2018)    | 30 m | Landsat imputation from airborne LiDAR plots: the 95th percentile of first returns | NFIS's 10.3 GB ZIP, deflated, so downloaded once (38 min at about 5 MB/s) and unpacked on the VM  |
+
+ECHOSAT stores centimetres in int16 with −9999 as no data and states no scale: the run divides by
+100 and records the band, type and grid (`notes` in `summary.json`). All three cover every cell of all
+three tiles. ECHOSAT's licence is CC BY 4.0, NTEMS's the Open Government Licence – Canada; none sends
+CORS headers, so `/dev/lidar/maps/` cannot read them.
+
+Each map's mean in a 30 m block against the LiDAR's 95th percentile in the same block, the height
+NTEMS states it maps and the nearest to what ETH and ECHOSAT call canopy top height (bias / MAE / r in
+m, map less LiDAR):
+
+| Map                  | Albreda (2020)        | Quesnel (2023)      | Prince George (2024)  |
+| -------------------- | --------------------- | ------------------- | --------------------- |
+| ECHOSAT, flight year | −3.17 / 5.13 / 0.87   | −2.47 / 3.14 / 0.86 | −2.83 / 3.69 / 0.92   |
+| ETH 2020             | −3.76 / 8.07 / 0.64   | +0.58 / 3.86 / 0.60 | −1.06 / 4.12 / 0.62   |
+| SCANFI 2020          | −5.05 / 9.72 / 0.46   | −0.50 / 4.43 / 0.67 | −3.89 / 5.86 / 0.76   |
+| UMD/GLAD 2020        | −10.89 / 12.49 / 0.51 | −6.90 / 7.30 / 0.61 | −11.26 / 11.43 / 0.70 |
+| NTEMS 2022           | −6.89 / 12.02 / 0.23  | −5.78 / 7.50 / 0.48 | −10.07 / 10.58 / 0.69 |
+
+And against the LiDAR's mean in the block, where Meta CHM v2 belongs:
+
+| Map                  | Albreda             | Quesnel             | Prince George       |
+| -------------------- | ------------------- | ------------------- | ------------------- |
+| Meta CHM v2          | −1.24 / 4.12 / 0.81 | −1.60 / 1.97 / 0.95 | −4.30 / 4.41 / 0.96 |
+| ECHOSAT, flight year | +9.63 / 9.93 / 0.70 | +6.74 / 6.77 / 0.86 | +5.28 / 5.34 / 0.92 |
+| UMD/GLAD 2020        | +1.91 / 7.05 / 0.45 | +2.31 / 4.02 / 0.69 | −3.15 / 4.63 / 0.79 |
+| NTEMS 2022           | +5.91 / 9.60 / 0.30 | +3.43 / 5.90 / 0.53 | −1.96 / 5.04 / 0.73 |
+
+- **ECHOSAT is a top height, and the closest one.** It follows the LiDAR's 95th percentile with r
+  0.86–0.92 and MAE 3.1–5.1 m, and against the 10 m highest it is −1.7 to −2.2 m (r 0.79–0.89) where
+  ETH 2020 is −2.8 to +1.2 m (r 0.54–0.63). Like Meta it still compresses the range: by LiDAR height
+  class it runs 2–6 m high on 0–5 m ground and 3–5 m low over 25 m. Its band is the flight year's,
+  which ETH's 2020 and Meta's 2016–2020 imagery cannot match on the 2023 and 2024 tiles.
+- **UMD/GLAD 2020 is low.** 7–11 m under the LiDAR's 95th percentile; GLAD's own page says the model
+  saturates above 30 m, and Albreda's and Prince George's tallest stands are well above that.
+- **NTEMS 2022 is the weakest at 30 m.** 6–10 m low against the 95th percentile it maps, r 0.23 on
+  Albreda's steep old stands. Its cells are speckled (the quicklook shows single 30 m cells at 5 m
+  beside cells at 35 m), as nearest-neighbour imputation from plots is; the README itself says it is for
+  strategic monitoring, not operational management. The speckle runs across the whole Albreda tile,
+  not only its cutblocks, so the two years between the flight and the map do not explain it.
+- **Meta CHM v2's place is unchanged.** As a block mean it stays the closest (r 0.81–0.96); as a top
+  height it is 11–14 m low (a 1 m map's block mean against the LiDAR's 95th percentile, which is not
+  its own measure). On the Prince George tile the Colab figures repeat the app's (**In the app**,
+  below): Meta v2 at 1 m −4.29 / 5.26 / 0.87 here against −4.19 / 5.18 / 0.87 there, the difference
+  being lidR's ground against `process.py`'s.
+- **Cost.** lidR's ground and p2r took 12 to 28 minutes a tile on the 2-CPU VM; every map read in
+  under 6 s except NTEMS's first download.
+
 ## How fast
 
-**One matched product.** Raw LAZ to heights to p2r at 1 m, the whole Kimberley tile (28.06 million
+**One matched product.** Raw LAZ to heights to p2r at 1 m, the whole Albreda tile (28.06 million
 returns), three runs each in turn on one Colab VM (2 vCPUs of an Intel Xeon at 2.0 GHz, 12.7 GB, a
 Tesla T4). Each library uses its own ground step, so this is the time a person would wait for FAIB's
 product from a LidarBC tile:
@@ -437,12 +507,12 @@ GPU's time depends on how many it refuses.
 **Whole runs, first round** (each library's full set of products, so not comparable product for
 product):
 
-| Library  | Kimberley (28.1 M returns) | Quesnel (126.6 M returns)         |
-| -------- | -------------------------- | --------------------------------- |
-| lidR     | 1,722 s                    | 3,769 s                           |
-| PDAL     | 322 s, 2.3 GB              | 1,412 s, 9.4 GB                   |
-| Whitebox | 585 s, 3.7 GB              | failed (DSM not written), 11.4 GB |
-| GPU      | 1,429 s, 3.5 GB            | stopped (CPU triangulation)       |
+| Library  | Albreda (28.1 M returns) | Quesnel (126.6 M returns)         |
+| -------- | ------------------------ | --------------------------------- |
+| lidR     | 1,722 s                  | 3,769 s                           |
+| PDAL     | 322 s, 2.3 GB            | 1,412 s, 9.4 GB                   |
+| Whitebox | 585 s, 3.7 GB            | failed (DSM not written), 11.4 GB |
+| GPU      | 1,429 s, 3.5 GB          | stopped (CPU triangulation)       |
 
 The first round's GPU time was almost all CPU triangulation (SciPy) of the TIN and the eight pit-free
 layers, which the second round's GPU Delaunay replaces.
@@ -481,7 +551,7 @@ On that tile (read 3 December 2026; bias / MAE / r in m, map less LiDAR):
   ground to −8.4 m over 25 m, by the LiDAR's 10 m mean) and is closest as a stand mean; ETH 2020 is a
   top height (−0.3 m against the 10 m highest, +4.8 to +12.5 m above the mean below 25 m).
 - **Part of Meta's low bias here is growth.** Its imagery under the tile is dated 30 September 2016 to
-  9 May 2020 (its per-tile table), four to eight years before the LiDAR (Kimberley's reached its 2020 flight; Quesnel's
+  9 May 2020 (its per-tile table), four to eight years before the LiDAR (Albreda's reached its 2020 flight; Quesnel's
   ended four years before its 2023 one). The view states each map's dates beside its panel.
 - ETH 2020 arrives from Esri's tiled image service at about 5.5 m cells over this tile, finer than its
   own 10 m; it is compared in blocks only.

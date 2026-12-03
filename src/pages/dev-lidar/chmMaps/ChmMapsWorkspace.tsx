@@ -62,12 +62,14 @@ function yearsBefore(year: number) {
 }
 
 /** The published maps' figures from the Colab runs on two other LidarBC tiles (research note, first round). */
-const COLAB_FIGURES: { map: string; at: string; kimberley: string; quesnel: string }[] = [
-  { map: 'Meta CHM v2', at: '1 m', kimberley: '−1.26 / 7.71 / 0.56', quesnel: '−1.61 / 4.41 / 0.74' },
-  { map: 'Meta CHM v2', at: '10 m, mean', kimberley: '−1.26 / 5.32 / 0.72', quesnel: '−1.60 / 2.49 / 0.90' },
-  { map: 'Meta CHM v2', at: '10 m, highest', kimberley: '−12.99 / 13.48 / 0.75', quesnel: '−10.18 / 10.25 / 0.75' },
-  { map: 'Meta CHM v1', at: '1 m', kimberley: '−5.45 / 9.20 / 0.57', quesnel: '−2.29 / 5.24 / 0.64' },
-  { map: 'ETH 2020', at: '10 m, highest', kimberley: '−2.78 / 9.15 / 0.54', quesnel: '+1.15 / 4.74 / 0.55' },
+const COLAB_FIGURES: { map: string; at: string; albreda: string; quesnel: string }[] = [
+  { map: 'Meta CHM v2', at: '1 m', albreda: '−1.26 / 7.71 / 0.56', quesnel: '−1.61 / 4.41 / 0.74' },
+  { map: 'Meta CHM v2', at: '10 m, mean', albreda: '−1.26 / 5.32 / 0.72', quesnel: '−1.60 / 2.49 / 0.90' },
+  { map: 'Meta CHM v2', at: '10 m, highest', albreda: '−12.99 / 13.48 / 0.75', quesnel: '−10.18 / 10.25 / 0.75' },
+  { map: 'Meta CHM v1', at: '1 m', albreda: '−5.45 / 9.20 / 0.57', quesnel: '−2.29 / 5.24 / 0.64' },
+  { map: 'ETH 2020', at: '10 m, highest', albreda: '−2.78 / 9.15 / 0.54', quesnel: '+1.15 / 4.74 / 0.55' },
+  // ECHOSAT sends no CORS headers, so it is compared on Colab only (the note's third round).
+  { map: 'ECHOSAT, flight year', at: '10 m, highest', albreda: '−2.20 / 6.32 / 0.79', quesnel: '−1.85 / 3.73 / 0.79' },
 ]
 
 /** The LiDAR's value under a lon/lat, `null` where it holds none. */
@@ -372,7 +374,7 @@ export function ChmMapsWorkspace({
                 Map, compared at
               </th>
               <th scope="col" className="pb-1 text-right font-medium">
-                Kimberley 2020
+                Albreda 2020
               </th>
               <th scope="col" className="pb-1 text-right font-medium">
                 Quesnel 2023
@@ -385,7 +387,7 @@ export function ChmMapsWorkspace({
                 <th scope="row" className="py-1 pr-2 text-left font-normal text-muted-foreground">
                   {row.map}, {row.at}
                 </th>
-                <td className="py-1 text-right tabular-nums">{row.kimberley}</td>
+                <td className="py-1 text-right tabular-nums">{row.albreda}</td>
                 <td className="py-1 text-right tabular-nums">{row.quesnel}</td>
               </tr>
             ))}
