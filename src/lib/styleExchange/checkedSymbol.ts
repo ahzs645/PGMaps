@@ -4,7 +4,7 @@
  * icon ids PGMaps draws. Unknown fields are dropped. Throws an Error naming the first problem.
  * No DOM or network access.
  */
-import { ORGANIC_HATCH_LIMITS, PATCH_HATCH_LIMITS } from '@pgmaps/geo-toolkit/patterns'
+import { ORGANIC_HATCH_LIMITS, PATCH_HATCH_JOIN_LIMITS, PATCH_HATCH_LIMITS } from '@pgmaps/geo-toolkit/patterns'
 import { ICON_IDS, type IconId } from '@/lib/mapSheet/icons'
 import type { StrokeStyle } from '@/lib/mapSheet/drawOps'
 import type {
@@ -161,7 +161,15 @@ function patchSettings(value: unknown) {
     lean: read('lean', 'lean'),
     leanBias: read('leanBias', 'lean bias'),
     seam: read('seam', 'seam'),
+    ...(raw.join === undefined || raw.join === 0 ? {} : { join: joinReach(raw.join) }),
   }
+}
+
+function joinReach(entry: unknown) {
+  const { min, max } = PATCH_HATCH_JOIN_LIMITS
+  if (typeof entry !== 'number' || !Number.isFinite(entry) || entry < min || entry > max)
+    throw Error(`Patch hatch join must be a number from ${min} to ${max}.`)
+  return entry
 }
 
 export function checkedSheetSymbol(value: unknown): SheetSymbol {

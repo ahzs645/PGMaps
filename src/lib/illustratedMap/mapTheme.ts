@@ -51,6 +51,7 @@ const mapSchema = z.strictObject({
     .optional(),
   compassLettering: z.enum(['badge', 'smallcaps']).optional(),
   vectorMasks: z.boolean().optional(),
+  hatchEdge: z.enum(['cut', 'whole']).optional(),
 })
 
 const themeSchema = z.strictObject({
@@ -225,8 +226,14 @@ export function hatchRecipeFromSettings(
   color: string,
 ): OrganicHatchRecipe {
   if (style === 'patch') {
-    const { patchSize, lean, leanBias, seam, ...rest } = patchHatch
-    return organicHatchRecipe({ style: 'patch', ...rest, patch: { patchSize, lean, leanBias, seam }, color })
+    const { patchSize, lean, leanBias, seam, join, ...rest } = patchHatch
+    return organicHatchRecipe({
+      style: 'patch',
+      ...rest,
+      // `join` only when set, so recipes without it are written as before.
+      patch: { patchSize, lean, leanBias, seam, ...(join ? { join } : {}) },
+      color,
+    })
   }
   return organicHatchRecipe({ ...hatch, color })
 }

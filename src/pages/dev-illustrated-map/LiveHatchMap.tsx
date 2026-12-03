@@ -41,6 +41,8 @@ export interface LiveHatchMapProps {
   hatchStyle: NonNullable<GeographicMapOptions['hatchStyle']>
   hatch: HatchOptions
   patchHatch: PatchHatchStyleOptions
+  /** How the hatch meets its coverage's edge, as the drawing's `hatchEdge`. */
+  hatchEdge?: GeographicMapOptions['hatchEdge']
   /** Water kept along every shore, CSS pixels, as the drawing's channel gap in its units. */
   channelGap?: number
   /** Lakes and the smallest islands and lakes, as the drawing's `lakes`, `minIslandKm2` and `minLakeKm2`. */
@@ -99,8 +101,14 @@ export function liveRecipe({
 }: Pick<LiveHatchMapProps, 'hatchStyle' | 'hatch' | 'patchHatch'>): OrganicHatchRecipe {
   const color = MAP_PALETTE.hatch.toLowerCase()
   if (hatchStyle === 'patch') {
-    const { patchSize, lean, leanBias, seam, ...rest } = patchHatch
-    return organicHatchRecipe({ style: 'patch', ...rest, patch: { patchSize, lean, leanBias, seam }, color })
+    const { patchSize, lean, leanBias, seam, join, ...rest } = patchHatch
+    return organicHatchRecipe({
+      style: 'patch',
+      ...rest,
+      // `join` only when set, so recipes without it are written as before.
+      patch: { patchSize, lean, leanBias, seam, ...(join ? { join } : {}) },
+      color,
+    })
   }
   return organicHatchRecipe({ ...hatch, color })
 }
@@ -198,6 +206,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           id={LIVE_HATCH_LAYER_ID}
           recipe={recipe}
           areas={areas}
+          edge={props.hatchEdge ?? 'cut'}
           layerOrder={2}
           visible={shown.hatching}
           onStatus={props.onHatchStatus}

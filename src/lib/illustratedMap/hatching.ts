@@ -11,8 +11,18 @@ import {
   organicHatchSwatchSvg,
   patchHatchSvgGroup,
   type OrganicHatchOptions,
+  type OrganicHatchStroke,
   type PatchHatchOptions,
 } from '@pgmaps/geo-toolkit/patterns'
+
+/**
+ * Which strokes a field keeps, for a coverage edge of whole strokes: `keep` decides by each
+ * stroke's middle, and `key` names what it tests (the coverage and land), for the field cache.
+ */
+export interface HatchStrokeFilter {
+  key: string
+  keep: (stroke: OrganicHatchStroke) => boolean
+}
 
 export type HatchOptions = OrganicHatchOptions
 
@@ -48,8 +58,15 @@ export const DEFAULT_HATCH_OPTIONS: Readonly<HatchOptions> = DEFAULT_ORGANIC_HAT
  * 4096. Excessive requests increase spacing throughout the field, reported in
  * data-effective-spacing/data-budget-limited, without truncating bottom rows.
  */
-export const buildHatchPaths = (width: number, height: number, input: Partial<HatchOptions> = {}): string =>
-  cachedField('contour', width, height, input, () => organicHatchSvgGroup(width, height, input))
+export const buildHatchPaths = (
+  width: number,
+  height: number,
+  input: Partial<HatchOptions> = {},
+  filter?: HatchStrokeFilter,
+): string =>
+  cachedField(filter ? `contour|${filter.key}` : 'contour', width, height, input, () =>
+    organicHatchSvgGroup(width, height, input, filter ? { keep: filter.keep } : undefined),
+  )
 
 /** A standalone 600 x 360 vector sample in the map's source-reproduction color. */
 export const buildHatchSwatchSvg = (options: Partial<HatchOptions> = {}): string => organicHatchSwatchSvg(options)
@@ -62,8 +79,15 @@ export type PatchHatchStyleOptions = PatchHatchOptions
 export const DEFAULT_PAGE8_HATCH_OPTIONS: Readonly<PatchHatchOptions> = DEFAULT_PATCH_HATCH
 
 /** The page 8 patch field over a `width` × `height` artboard, as a colour-inheriting SVG group. */
-export const buildPatchHatchPaths = (width: number, height: number, input: Partial<PatchHatchOptions> = {}): string =>
-  cachedField('patch', width, height, input, () => patchHatchSvgGroup(width, height, input))
+export const buildPatchHatchPaths = (
+  width: number,
+  height: number,
+  input: Partial<PatchHatchOptions> = {},
+  filter?: HatchStrokeFilter,
+): string =>
+  cachedField(filter ? `patch|${filter.key}` : 'patch', width, height, input, () =>
+    patchHatchSvgGroup(width, height, input, filter ? { keep: filter.keep } : undefined),
+  )
 
 /** A standalone 600 × 360 sample of the page 8 patch field. */
 export function buildPatchHatchSwatchSvg(options: Partial<PatchHatchOptions> = {}): string {
