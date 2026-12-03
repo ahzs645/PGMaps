@@ -46,6 +46,9 @@ timed <- function(name, expr) {
 # so chunks join on the grids without seams.
 tmp <- file.path(out, "tmp")
 dir.create(tmp, showWarnings = FALSE)
+# A spatial index (.lax) lets each chunk read only its own points; without it every 200 m chunk
+# decompresses the whole file again (21 minutes without finishing the ground model on one tile).
+timed("lax_index", rlas::writelax(laz))
 ctg <- readLAScatalog(laz, progress = FALSE)
 opt_filter(ctg) <- "-drop_class 7 18 -drop_withheld"
 opt_chunk_size(ctg) <- 200
