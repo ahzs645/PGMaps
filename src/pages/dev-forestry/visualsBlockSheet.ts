@@ -209,8 +209,10 @@ export function visualsSheetSymbols(styleId: string): {
 }
 
 /**
- * A figure style's block and opening symbols for the VIA report's maps (`ReportMapStyle`, `reportMaps.ts`): only
- * the roles the style itself draws, so a map keeps its own symbol for the other. Undefined for the maps' own symbols.
+ * A figure style's symbols for the VIA report's maps (`ReportMapStyle`, `reportMaps.ts`): its block, opening and VQO
+ * symbols, and its map-only symbols (`ViaStylePreset.mapSymbols`: wildlife tree patches, the viewpoint's mark, the
+ * field-of-view wedge). Only what the style itself draws, so a map keeps its own symbol for the rest. Undefined for
+ * the maps' own symbols.
  */
 export function figureMapStyle(styleId: string): ReportMapStyle | undefined {
   const preset = styleId === SHEET_SYMBOLS_STYLE ? null : findPreset(styleId)
@@ -225,8 +227,18 @@ export function figureMapStyle(styleId: string): ReportMapStyle | undefined {
     }),
   ) as ReportMapStyle['vqo']
   const hasVqo = !!vqo && Object.keys(vqo).length > 0
-  return block || opening || hasVqo
-    ? { ...(block ? { block } : {}), ...(opening ? { opening } : {}), ...(hasVqo ? { vqo } : {}) }
+  const retention = preset.mapSymbols?.retention?.symbol
+  const viewpoint = preset.mapSymbols?.viewpoint?.symbol
+  const viewWedge = preset.mapSymbols?.viewWedge?.symbol
+  return block || opening || hasVqo || retention || viewpoint || viewWedge
+    ? {
+        ...(block ? { block } : {}),
+        ...(opening ? { opening } : {}),
+        ...(hasVqo ? { vqo } : {}),
+        ...(retention ? { retention } : {}),
+        ...(viewpoint ? { viewpoint } : {}),
+        ...(viewWedge ? { viewWedge } : {}),
+      }
     : undefined
 }
 

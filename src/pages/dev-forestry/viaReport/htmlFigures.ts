@@ -8,7 +8,14 @@ import { escapeHtml as e } from '@/branding/presentation'
 
 import { panoramaBand } from '../figureFraming'
 import { layoutBlockMarks, MARK_LINE_HEIGHT, markRows } from './blockMarks'
-import type { FieldRow, FigureSlot, MapFurniture, ReportBlock, ReportFigure } from './model'
+import {
+  FACTS_BAND_COLUMNS,
+  type FieldRow,
+  type FigureSlot,
+  type MapFurniture,
+  type ReportBlock,
+  type ReportFigure,
+} from './model'
 
 type FigurePageBlock = Extract<ReportBlock, { kind: 'figurePage' }>
 type FigurePairBlock = Extract<ReportBlock, { kind: 'figurePair' }>
@@ -39,6 +46,9 @@ export const FIGURES_CSS = `@page via-figure{size:letter landscape;margin:0.45in
 .vf-main .vf-sized{flex:none;align-self:center;width:min(100%,calc(3.05in * var(--ar)))}.vf-main .vf-sized .vf-pic{flex:none;aspect-ratio:var(--ar)}
 .vf-main.vf-main-2{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:0.15in}.vf-main-2 .vf-sized{width:auto;max-width:100%;align-self:start}
 .vf-page.vf-tabloid{page:via-figure-tabloid;grid-template-columns:2.83in 1fr;height:10in}.vf-tabloid .vf-main .vf-sized{width:min(100%,calc(3.75in * var(--ar)))}
+.vf-page.vf-band{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr);gap:0.08in}.vf-band .vf-title{font-size:12px}
+.vf-facts-band{display:grid;grid-template-columns:repeat(var(--cols),1fr);border-top:1px solid #000;border-left:1px solid #000;font-size:10px;line-height:1.3}
+.vf-facts-band>div{border-right:1px solid #000;border-bottom:1px solid #000;padding:2px 3px}.vf-facts-band b{display:block;color:#475569;font-size:9.5px}.vf-facts-band .blank{display:inline-block;min-width:70px;border-bottom:1px solid #000;height:1em}
 .vf-north{position:absolute;top:4px;right:4px;width:16px;height:26px}
 .vf-pair{break-before:page;break-inside:avoid;margin:0}.vf-pair h4{margin:0 0 8px}
 .vf-fit{aspect-ratio:var(--ar);margin:0 auto}.vf-fit img{width:100%;height:100%}
@@ -196,15 +206,24 @@ function figurePageHtml(block: FigurePageBlock): string {
       s.label,
     )}</div>${picture(s)}${note(s)}</div>`
   }
+  const main = `<div class="vf-main${block.mainColumns === 2 ? ' vf-main-2' : ''}">${block.main
+    .map((s) => slot(s, true))
+    .join('')}</div>`
+  // The title and facts in a band across the top, the facts in ruled cells, the places under them at full width.
+  if (block.factsBand && !block.side.length)
+    return `<section class="vf-page vf-band${block.paper === 'tabloid' ? ' vf-tabloid' : ''}"><div class="vf-box vf-title">${e(
+      `${block.number}: ${block.title}`,
+    )}</div><div class="vf-facts-band" style="--cols:${FACTS_BAND_COLUMNS}">${block.facts
+      .map(
+        (row) =>
+          `<div><b>${e(row.label)}</b>${row.value === null ? '<span class="blank"></span>' : e(row.value)}</div>`,
+      )
+      .join('')}</div>${main}</section>`
   return `<section class="vf-page${block.paper === 'tabloid' ? ' vf-tabloid' : ''}"><div class="vf-side"><div class="vf-box vf-title"><span class="vf-number">${e(
     block.number,
   )}</span>${e(block.title)}</div><div class="vf-box vf-facts">${block.facts
     .map(factLine)
-    .join(
-      '<br>',
-    )}</div>${block.side.map((s) => slot(s)).join('')}</div><div class="vf-main${block.mainColumns === 2 ? ' vf-main-2' : ''}">${block.main
-    .map((s) => slot(s, true))
-    .join('')}</div></section>`
+    .join('<br>')}</div>${block.side.map((s) => slot(s)).join('')}</div>${main}</section>`
 }
 
 function figurePairHtml(block: FigurePairBlock): string {

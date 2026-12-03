@@ -111,6 +111,11 @@ export interface ViewpointReview {
   selectionReason?: string
   /** What viewing from it is like ("sustained focal and side views", 22, 23 Table 3). */
   viewingExperience?: string
+  /** "Established" or "Supplemental" (28, 29 Table 3). */
+  standing?: string
+  /** A post-harvest check's earlier viewpoint nearest this one, and whether it shows the same view (30). */
+  earlierViewpoint?: string
+  sameAsEarlier?: string
 }
 
 /** The 2022 handbook's Appendix 1 figures, from `assessVia` when the reviewer has worked step 4. */

@@ -9,7 +9,7 @@
 import { scopeRows, type ScopeRow } from '../assessmentScope'
 import { harvestYearLine, systemsLine } from './formLines'
 import type { Provenance } from './model'
-import { blank, generalLocationRow, preparerText, proposedBlocks, type ReportContext } from './parts'
+import { blank, generalLocationRow, objectiveName, preparerText, proposedBlocks, type ReportContext } from './parts'
 import wording from './recipeJson/wording.json'
 
 /** A value with where it came from, when that depends on the assessment. */
@@ -60,7 +60,11 @@ export interface ReportFacts {
   recipe: {
     /** The 2001 summary form's notes are printed: its header asks the year and type of operation. */
     summaryForm: boolean
+    /** The four-panel summary form is printed: its cover names the objective to meet (28 to 30). */
+    coverObjective: boolean
   }
+  /** The landform's objective, "Partial Retention (PR)", or null when none is recorded. */
+  objective: string | null
   /**
    * The reviewed scope the figures are measured on (`assessmentScope.ts`): its one-line statement and its rows, each
    * with its source; a row nobody gave (the reviewer's statement of what the landform is) is null. Null when the
@@ -102,7 +106,11 @@ export function reportFacts(ctx: ReportContext): ReportFacts {
     date: ctx.date.toISOString().slice(0, 10),
     method: { terrain: ctx.method.terrain, vegetation: ctx.method.vegetation },
     inventoryRead: ctx.inventoryRead,
-    recipe: { summaryForm: !!ctx.recipeParts?.includes('notes-2001') },
+    recipe: {
+      summaryForm: !!ctx.recipeParts?.includes('notes-2001'),
+      coverObjective: !!ctx.recipeParts?.includes('four-panel-summary-form'),
+    },
+    objective: objectiveName(ctx),
     scope: ctx.scope ? { statement: ctx.scope.statement, rows: scopeRows(ctx.scope) } : null,
     wording,
   }

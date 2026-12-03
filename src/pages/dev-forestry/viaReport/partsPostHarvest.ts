@@ -5,10 +5,11 @@
  * (`partsFourPanel.ts`) in their harvested wording.
  *
  * Nothing here is invented: the earlier assessment is the office's historical reference (`referenceDocument`), the
- * harvest year and area the scene's blocks, a photograph's date the one it carried; what PGMaps does not hold (the
- * earlier assessment's viewpoints, when harvesting ended and who confirmed it, where the harvested shapes came from)
- * prints blank and is listed to complete. Structure only, never branding. Registered in `registry.ts`. No DOM or
- * network access.
+ * harvest year and area the scene's blocks, a photograph's date the one it carried. What only the reviewer knows is
+ * the reviewer's record: what changed since the earlier assessment, when harvesting ended, who confirmed it and where
+ * the harvested shapes came from (office fields, Save & export's *Report details*, `reportDetails.ts`), and each
+ * view's earlier viewpoint (its record's *Against an earlier assessment*). A blank one prints blank and is listed to
+ * complete. Structure only, never branding. Registered in `registry.ts`. No DOM or network access.
  */
 import { andList } from '../viaDocument/resolve'
 import { field, fields, heading, text, type FieldRow, type ReportBlock } from './model'
@@ -33,9 +34,10 @@ const baselineAssessment: ReportPart = {
   build: (ctx) => {
     const earlier = blank(ctx.office.referenceDocument)
     const vps = ctx.facts.viewpoints
+    const changes = blank(ctx.office.baselineChanges)
     const rows = [
       field('Earlier assessment, before harvest', earlier, 'scene'),
-      field('Changes to the blocks since the earlier assessment', null, 'reviewer'),
+      field('Changes to the blocks since the earlier assessment', changes, 'reviewer'),
     ]
     const blocks: ReportBlock[] = [
       heading('Baseline assessment'),
@@ -48,8 +50,8 @@ const baselineAssessment: ReportPart = {
     const toComplete = [
       ...(earlier
         ? []
-        : ['Baseline: the earlier assessment, before harvest (the office fields’ historical reference)']),
-      'Baseline: changes to the blocks since the earlier assessment, or none',
+        : ['Baseline: the earlier assessment, before harvest (Save & export, VIA report, Report details)']),
+      ...(changes ? [] : ['Baseline: changes to the blocks since the earlier assessment, or none (Report details)']),
     ]
     if (vps.length) {
       blocks.push({
@@ -62,13 +64,23 @@ const baselineAssessment: ReportPart = {
           'Earlier viewpoint',
           'Same general place and view?',
         ],
-        rows: vps.map((vp, i) => [`${columnName(vp, i)}: ${vp.name}`, viewDirection(vp), latLng(vp), '', '']),
+        rows: vps.map((vp, i) => [
+          `${columnName(vp, i)}: ${vp.name}`,
+          viewDirection(vp),
+          latLng(vp),
+          blank(vp.review?.earlierViewpoint) ?? '',
+          blank(vp.review?.sameAsEarlier) ?? '',
+        ]),
         note: 'Places and directions are the run’s; the earlier viewpoints and the comparison are the reviewer’s, read from the earlier assessment.',
         source: 'reviewer',
       })
-      toComplete.push(
-        `Baseline: the earlier assessment’s viewpoint nearest each of ${andList(vps.map((vp) => vp.name))}, and whether it shows the same view`,
-      )
+      const unmatched = vps
+        .filter((vp) => !blank(vp.review?.earlierViewpoint) || !blank(vp.review?.sameAsEarlier))
+        .map((vp) => vp.name)
+      if (unmatched.length)
+        toComplete.push(
+          `Baseline: the earlier assessment’s viewpoint nearest ${unmatched.length > 1 ? 'each of ' : ''}${andList(unmatched)}, and whether it shows the same view (the view’s row, Record, Against an earlier assessment)`,
+        )
     } else {
       if (showsMissing(ctx)) blocks.push(text('No viewpoint saved yet.', 'run'))
       toComplete.push('Baseline: save a viewpoint to set beside the earlier assessment’s')
@@ -98,9 +110,9 @@ const harvestConfirmation: ReportPart = {
       field('Blocks harvested', harvestedBlocks.length ? harvestedBlocks.map((b) => b.name).join(', ') : null, 'scene'),
       field('Harvest year', years.length ? years.join(', ') : null, 'scene'),
       field('Harvested area, as mapped', harvestedBlocks.length ? `${area.toFixed(1)} ha` : null, 'scene'),
-      field('Date harvesting was completed', null, 'reviewer'),
-      field('Completion confirmed by', null, 'reviewer'),
-      field('Source of the harvested block shapes', null, 'reviewer'),
+      field('Date harvesting was completed', blank(ctx.office.harvestCompletedOn), 'reviewer'),
+      field('Completion confirmed by', blank(ctx.office.harvestConfirmedBy), 'reviewer'),
+      field('Source of the harvested block shapes', blank(ctx.office.harvestShapeSource), 'reviewer'),
     ]
     const toComplete = rowsMissing(rows, 'Harvest')
 

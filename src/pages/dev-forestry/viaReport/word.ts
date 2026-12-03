@@ -43,7 +43,16 @@ import { textWidth } from '@/lib/mapSheet/textMetrics'
 import { UNSEEN_STATUS } from './blockMarks'
 import { imageLabel, isPortraitSheet, isSheet, isWide, untitled, type ReportLogo } from './html'
 import { scaleGeometry } from './htmlScales'
-import type { AssembledReport, FieldRow, FigureSlot, FormCell, Provenance, ReportBlock, ReportFigure } from './model'
+import {
+  FACTS_BAND_COLUMNS,
+  type AssembledReport,
+  type FieldRow,
+  type FigureSlot,
+  type FormCell,
+  type Provenance,
+  type ReportBlock,
+  type ReportFigure,
+} from './model'
 import {
   bodyParts,
   completeAt,
@@ -1203,9 +1212,122 @@ function barSlot(slot: FigureSlot, w: number, h: number, cellWidth: number, pics
  * The figure page on its own letter landscape page (`figurePage`): a title box and the project facts over the maps in a
  * 2.3 in column, the before and after pictures stacked on the right, each place under its header bar.
  */
+/** A figure page's places two to a row, each picture its own shape inside an equal cell (`gridMain` in the PDF). */
+function gridMain(slots: readonly FigureSlot[], width: number, height: number, pics: Pictures): TableBlock {
+  const barH = 8.25 * 1.3 + 3
+  const gap = 0.15 * IN
+  const cellW = (width - gap) / 2
+  const rows = Math.max(1, Math.ceil(slots.length / 2))
+  const rowH = (height - gap * (rows - 1)) / rows
+  const cell = (slot: FigureSlot | undefined): Block[] => {
+    if (!slot) return []
+    if (!slot.figure) return [barSlot(slot, cellW, rowH, cellW, pics)]
+    const ar = aspectOf(slot.figure)
+    const w = Math.min(cellW, Math.max(10, rowH - barH - 12) * ar)
+    return [barSlot(slot, w, w / ar + barH + 2, cellW, pics)]
+  }
+  return {
+    type: 'table',
+    columnWidths: [cellW, gap, cellW],
+    borders: ALL_NONE,
+    cellPadding: { top: 0, bottom: gap / 2, left: 0, right: 0 },
+    rows: Array.from({ length: rows }, (_, r) => ({
+      cantSplit: true,
+      cells: [
+        { blocks: cell(slots[r * 2]), verticalAlign: 'top' as const },
+        '',
+        { blocks: cell(slots[r * 2 + 1]), verticalAlign: 'top' as const },
+      ],
+    })),
+  }
+}
+
+/**
+ * A figure page with its title and facts in a band across the top (`factsBand`, `bandedFigurePage` in the PDF): the
+ * title in one box, the facts `FACTS_BAND_COLUMNS` to a row in ruled cells, the places under them at full width.
+ */
+function bandedFigurePageBlocks(block: Kind<'figurePage'>, flow: Flow, H: number, pics: Pictures): Block[] {
+  const size = 8.25
+  const lh = size * 1.3
+  const title: TableBlock = {
+    type: 'table',
+    borders: ruled(BLACK),
+    cantSplit: true,
+    cellPadding: { top: 2.25, bottom: 2.25, left: 4.5, right: 4.5 },
+    rows: [
+      {
+        cells: [
+          {
+            blocks: [
+              paragraph(`${block.number}: ${block.title}`, {
+                align: 'center',
+                text: { bold: true, size: size + 1.5 },
+                spacing: { before: 0, after: 0 },
+              }),
+            ],
+            align: 'center',
+          },
+        ],
+      },
+    ],
+  }
+  const cellW = flow.width / FACTS_BAND_COLUMNS
+  const factRows: FieldRow[][] = []
+  for (let i = 0; i < block.facts.length; i += FACTS_BAND_COLUMNS)
+    factRows.push(block.facts.slice(i, i + FACTS_BAND_COLUMNS))
+  const facts: TableBlock = {
+    type: 'table',
+    columnWidths: Array.from({ length: FACTS_BAND_COLUMNS }, () => cellW),
+    borders: ruled(BLACK),
+    cantSplit: true,
+    cellPadding: { top: 1.5, bottom: 1.5, left: 3, right: 3 },
+    rows: factRows.map((row) => ({
+      cells: Array.from({ length: FACTS_BAND_COLUMNS }, (_, i) => {
+        const fact = row[i]
+        if (!fact) return ''
+        return {
+          blocks: [
+            paragraph(run(`${fact.label}:`, { bold: true }), {
+              text: { size: size - 0.75 },
+              spacing: { before: 0, after: 0 },
+            }),
+            paragraph(
+              fact.value === null
+                ? [{ type: 'blank', what: fact.label, width: 52.5 }]
+                : run(fact.value, { source: fact.source }),
+              { text: { size }, spacing: { before: 0, after: 0 } },
+            ),
+          ],
+        }
+      }),
+    })),
+  }
+  const used = (2 + factRows.length * 2) * lh + 0.3 * IN
+  const room = Math.max(60, H - used)
+  const spacer: Block = { type: 'spacer', height: 0.08 * IN }
+  const main: Block =
+    block.mainColumns === 2
+      ? gridMain(block.main, flow.width, room, pics)
+      : {
+          type: 'table',
+          borders: ALL_NONE,
+          cellPadding: { top: 0, bottom: 0, left: 0, right: 0 },
+          rows: block.main.map((slot) => ({
+            cantSplit: true,
+            cells: [
+              {
+                blocks: [barSlot(slot, flow.width, room / Math.max(1, block.main.length), flow.width, pics)],
+              },
+            ],
+          })),
+        }
+  return [title, spacer, facts, spacer, main]
+}
+
 function figurePageBlocks(block: Kind<'figurePage'>, flow: Flow, pics: Pictures): Block[] {
   const geometry = FIGURE_PAGE_GEOMETRY[block.paper ?? 'letter']
   const H = Math.min(geometry.height, flow.height) - 8
+  if (block.factsBand && !block.side.length) return bandedFigurePageBlocks(block, flow, H, pics)
   const sideW = geometry.sideW
   const gapW = 0.1 * IN
   const mainW = flow.width - sideW - gapW
@@ -1253,35 +1375,7 @@ function figurePageBlocks(block: Kind<'figurePage'>, flow: Flow, pics: Pictures)
       rows: [{ cells: [{ blocks: side, verticalAlign: 'top' }, '', { blocks: main, verticalAlign: 'top' }] }],
     },
   ]
-  if (block.mainColumns === 2) {
-    // Two places to a row, each picture its own shape inside an equal cell (`gridMain` in the PDF).
-    const gap = 0.15 * IN
-    const cellW = (mainW - gap) / 2
-    const rows = Math.max(1, Math.ceil(block.main.length / 2))
-    const rowH = (H - gap * (rows - 1)) / rows
-    const cell = (slot: FigureSlot | undefined): Block[] => {
-      if (!slot) return []
-      if (!slot.figure) return [barSlot(slot, cellW, rowH, cellW, pics)]
-      const ar = aspectOf(slot.figure)
-      const w = Math.min(cellW, Math.max(10, rowH - barH - 12) * ar)
-      return [barSlot(slot, w, w / ar + barH + 2, cellW, pics)]
-    }
-    const grid: TableBlock = {
-      type: 'table',
-      columnWidths: [cellW, gap, cellW],
-      borders: ALL_NONE,
-      cellPadding: { top: 0, bottom: gap / 2, left: 0, right: 0 },
-      rows: Array.from({ length: rows }, (_, r) => ({
-        cantSplit: true,
-        cells: [
-          { blocks: cell(block.main[r * 2]), verticalAlign: 'top' as const },
-          '',
-          { blocks: cell(block.main[r * 2 + 1]), verticalAlign: 'top' as const },
-        ],
-      })),
-    }
-    return table([grid])
-  }
+  if (block.mainColumns === 2) return table([gridMain(block.main, mainW, H, pics)])
   // The main column: each picture's box its picture's shape, as wide as the column allows; a missing picture's box
   // takes what height is left.
   const sized = block.main.map((slot) => {

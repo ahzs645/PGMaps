@@ -11,6 +11,7 @@ import { buildReportContext } from './context'
 import type { ReportBlock } from './model'
 import { findReportPart } from './registry'
 import { assembleReportParts, REPORT_RECIPES, withViewsLeftOut } from './recipes'
+import { reportDetailFields } from './reportDetails'
 
 const square = (lng: number, lat: number, size = 0.01): TargetPolygon['geometry'] => ({
   type: 'Polygon',
@@ -176,5 +177,28 @@ describe('a report whose views have no analysis sheet', () => {
         entry.id,
       ).toBe(true)
     }
+  })
+})
+
+describe('report details', () => {
+  it('lists each office field the recipe prints once, in the recipe’s order', () => {
+    expect(reportDetailFields(['cover', 'closing'])).toEqual([])
+    const keys = reportDetailFields([
+      'four-panel-declaration',
+      'baseline-assessment',
+      'sign-off-mapping',
+      'harvest-confirmation',
+      'baseline-assessment',
+    ]).map((field) => field.key)
+    expect(keys).toEqual([
+      'renderMethod',
+      'referenceDocument',
+      'baselineChanges',
+      'mapper',
+      'mapperDesignation',
+      'harvestCompletedOn',
+      'harvestConfirmedBy',
+      'harvestShapeSource',
+    ])
   })
 })

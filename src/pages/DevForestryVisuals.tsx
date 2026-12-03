@@ -408,6 +408,15 @@ import {
 } from '@/lib/forestry/viaFigure/composeFigure'
 import { findPreset as findFigurePreset, VQO_ZONE_ROLES } from '@/lib/forestry/viaFigure/presets'
 import { TIMBER_ABSENT } from '@/lib/forestry/viaFigure/timberScreen'
+import {
+  BARE_EARTH_ABSENT,
+  BARE_EARTH_DRIVE,
+  bareEarthAbsentNote,
+  bareEarthCaption,
+  bareEarthLookOf,
+  bareEarthRestore,
+  drawsBareEarthLook,
+} from './dev-forestry/bareEarthRender'
 import { splitLandform, subLandformDividers } from './dev-forestry/subLandforms'
 import { terrainLines } from './dev-forestry/terrainLines'
 import {
@@ -1108,6 +1117,14 @@ function DevForestryVisuals({
   useEffect(() => {
     reportBasemapShown.current = reportBasemap
   }, [reportBasemap])
+  // A VIA report's bare-earth render (`captureBareEarthRenders`): the figure style the road view draws in place of the
+  // reviewer's while it is taken, and the ground drawn bare. Never a drive setting, so the export's context, which
+  // reads `drive.figureStyle`, does not change under the build. `bareEarthShown` follows once the layers are committed.
+  const [bareEarthLook, setBareEarthLook] = useState<{ styleId: string } | null>(null)
+  const bareEarthShown = useRef<string | null>(null)
+  useEffect(() => {
+    bareEarthShown.current = bareEarthLook?.styleId ?? null
+  }, [bareEarthLook])
   const planLook: PlanShow = planShow
   const [seenRoadClass, setSeenRoadClass] = useState<string | null>(null)
   const [autoClearing, setAutoClearing] = useState(DEFAULT_DRIVE.roadClearWidthMeters)
@@ -6989,6 +7006,112 @@ function DevForestryVisuals({
     return { renders, absent, notes }
   }
   /**
+   * Bare-earth renders of saved views from their own framed poses (`captureFramed`, the figure's framing, no class
+   * pass), keyed by view id: the four-panel sheets' second panel (`ReportImages.bareEarth`). The road view is drawn
+   * after harvest with no trees, no imagery, analysis colours, draped EVQO or landform, or haze (`BARE_EARTH_DRIVE`), its
+   * forest floor and ground cover in the bare ground's brown, and `styleId` draped over it in place of the reviewer's
+   * figure style (`bareEarthLook`). Every drive setting it changes, and the harvest phase, are put back in `finally`;
+   * nothing is written to the scene, the run or a saved view. As with the before renders, the road view draws only
+   * where the reviewer stands, so a view saved at another place is left out with why.
+   */
+  const captureBareEarthRenders = async (
+    views: ReadonlyArray<{ id: string; name: string }>,
+    styleId: string,
+    /** Hears how the road view is coming on, or null. */
+    onNote?: (note: string | null) => void,
+  ): Promise<{
+    renders: Record<string, { dataUrl: string; width: number; height: number; caption: string }>
+    notes: string[]
+  }> => {
+    const renders: Record<string, { dataUrl: string; width: number; height: number; caption: string }> = {}
+    const notes: string[] = []
+    const toRender: Array<{ id: string; name: string; at: FigureAt }> = []
+    const shelved = awayViews.flatMap((entry) => entry.views)
+    for (const view of views) {
+      const image = viewImages[view.id]
+      if (!image?.figureAt?.pose) notes.push(bareEarthAbsentNote(view.name, BARE_EARTH_ABSENT.noPose))
+      else if (shelved.some((entry) => entry.id === view.id))
+        notes.push(bareEarthAbsentNote(view.name, BARE_EARTH_ABSENT.elsewhere))
+      else toRender.push({ id: view.id, name: view.name, at: image.figureAt })
+    }
+    if (!toRender.length) return { renders, notes }
+    const leaveOut = (reason: string) => {
+      for (const entry of toRender) if (!renders[entry.id]) notes.push(bareEarthAbsentNote(entry.name, reason))
+    }
+    // As the before renders wait: an open road view reloads its terrain after a capture steps back to the reviewer.
+    if (eyeMapRef.current && driveRef.current.active && !roadTerrainRef.current)
+      await waitUntil(() => !driveRef.current.active || !!roadTerrainRef.current, ROAD_VIEW_SETTLE_MS)
+    const eyeMap = eyeMapRef.current as unknown as import('maplibre-gl').Map | null
+    if (!eyeMap || !driveRef.current.active || !roadTerrainRef.current) {
+      leaveOut(eyeMap && driveRef.current.active ? BARE_EARTH_ABSENT.terrainLoading : BARE_EARTH_ABSENT.roadViewClosed)
+      return { renders, notes }
+    }
+    const style = findFigurePreset(styleId)
+    const styleName = style?.name ?? styleId
+    const phaseBefore = driveRef.current.harvestPhase
+    const lookBefore = bareEarthLookOf(driveRef.current)
+    // Taken for the site it was asked on: after a switch nothing more is framed, and the next site's road view keeps
+    // its own look and harvest phase.
+    const onSite = siteGeneration.guard()
+    try {
+      // The bare-earth look, then after harvest. Both are committed before the first frame is read: the figure
+      // style's layers are added by the render that shows them (`bareEarthShown` follows after the commit), and the
+      // framed capture waits for the map to settle on its own frame, so the changed layers are drawn in it.
+      setBareEarthLook({ styleId })
+      if (!drawsBareEarthLook(driveRef.current)) updateDrive({ ...BARE_EARTH_DRIVE })
+      const shownLook = await waitUntil(
+        () => bareEarthShown.current === styleId && drawsBareEarthLook(driveRef.current),
+        5000,
+      )
+      if (!shownLook) {
+        leaveOut(BARE_EARTH_ABSENT.lookNotShown)
+        return { renders, notes }
+      }
+      // With no drawn timber the regrown stand is nothing to wait for: the phase waits only on the camera and records.
+      const shown = await showHarvestPhase('after', onNote)
+      if (!shown.ok) {
+        leaveOut(
+          `the road view did not finish drawing after harvest${
+            shown.reason ? ` (${shown.reason[0].toLowerCase()}${shown.reason.slice(1, -1)})` : ''
+          }`,
+        )
+        return { renders, notes }
+      }
+      for (const entry of toRender) {
+        if (!onSite()) {
+          leaveOut(BARE_EARTH_ABSENT.leftSite)
+          break
+        }
+        const framing = figureFramingFor(entry.at)
+        if (!framing.plan || !framing.eye) {
+          notes.push(bareEarthAbsentNote(entry.name, BARE_EARTH_ABSENT.notFramed))
+          continue
+        }
+        try {
+          const shot = await captureFramed(eyeMap, framing.plan, framing.eye, null)
+          renders[entry.id] = { ...shot.image, caption: bareEarthCaption(entry.name, framing.plan.label, styleName) }
+        } catch (error) {
+          notes.push(
+            bareEarthAbsentNote(
+              entry.name,
+              `it could not be taken: ${error instanceof Error ? error.message : String(error)}`,
+            ),
+          )
+        }
+      }
+    } finally {
+      setBareEarthLook(null)
+      if (onSite()) {
+        const restore = {
+          ...bareEarthRestore(lookBefore, driveRef.current),
+          ...(driveRef.current.harvestPhase !== phaseBefore ? { harvestPhase: phaseBefore } : {}),
+        }
+        if (Object.keys(restore).length) updateDrive(restore)
+      }
+    }
+    return { renders, notes }
+  }
+  /**
    * The VIA report's maps and extra pictures, captured while the report file is built (Save & export, `via-report`):
    * the overview, the overview again as an 11 × 17 topographic sheet, a location map per viewpoint and the regional map
    * from the plan map (`reportMaps.ts`), each view's
@@ -7018,9 +7141,12 @@ function DevForestryVisuals({
     mapAspects?: { overview?: number; location?: number }
     /**
      * Which groups to capture, when not all (the draft draws one at a time, and a build captures only the groups it
-     * has not kept): the plan map's maps, each view's before picture, the overhead and oblique renders.
+     * has not kept): the plan map's maps, each view's before picture, the overhead and oblique renders, and each view's
+     * bare-earth render. The bare-earth renders are taken only when asked for here, never by a request for all.
      */
-    only?: { maps?: boolean; before?: boolean; renders?: boolean }
+    only?: { maps?: boolean; before?: boolean; renders?: boolean; bareEarth?: boolean }
+    /** The figure style the bare-earth renders drape on the ground (`presets.ts` id); required for that group. */
+    bareEarthStyle?: string
   }): Promise<{
     images: ReportImages
     notes: string[]
@@ -7070,6 +7196,8 @@ function DevForestryVisuals({
     })
     const sheetStyle = request.overviewSheet?.style ?? DEFAULT_OVERVIEW_SHEET_STYLE
     const wants = (group: 'maps' | 'before' | 'renders') => !request.only || !!request.only[group]
+    // The four-panel sheets' bare-earth panel: only when asked by name, with the style to drape.
+    const wantsBareEarth = !!request.only?.bareEarth && !!request.bareEarthStyle
 
     // The plan map: on imagery for the overview and location maps, on the vector map for the regional one, and on
     // the vector map with its hillshade for the 11 × 17 overview sheet (17:11, its own window of the canvas).
@@ -7286,6 +7414,16 @@ function DevForestryVisuals({
         if (driveRef.current.harvestPhase !== phaseBefore) updateDrive({ harvestPhase: phaseBefore })
       }
     }
+    // Each view's bare-earth render, after the renders above have put the road view back.
+    const bareEarth: Record<string, ReportFigure> = {}
+    if (wantsBareEarth && request.bareEarthStyle) {
+      const taken = await captureBareEarthRenders(request.views, request.bareEarthStyle)
+      notes.push(...taken.notes)
+      for (const view of request.views) {
+        const render = taken.renders[view.id]
+        if (render) bareEarth[view.name] = { view: view.name, ...render, renderer: 'PGMaps' }
+      }
+    }
     return {
       images: {
         overviewMap: images.overviewMap ?? null,
@@ -7295,6 +7433,7 @@ function DevForestryVisuals({
         figurePageMaps: images.figurePageMaps ?? null,
         before: images.before,
         overhead: images.overhead,
+        ...(wantsBareEarth ? { bareEarth } : {}),
       },
       notes,
       beforeRenders,
@@ -7892,6 +8031,7 @@ function DevForestryVisuals({
     maskCollection,
     hazeCollection,
     figureStyleData,
+    bareEarth: bareEarthLook,
     sampleCollection,
     eyeSampleCollection,
     reverseRoadCollection,

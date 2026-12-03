@@ -258,6 +258,78 @@ describe('report map figure', () => {
     expect(reportMapStyles()[0].value).toBe(SHEET_SYMBOLS_STYLE)
   })
 
+  it('draws a style’s wildlife tree patches, viewpoint discs and fields of view, and nothing new without them', () => {
+    const patch = { name: 'WTP 1', geometry: square(-122.8, 54.02, 0.001) }
+    const withPatch: ReportMapFeatures = { ...features, retention: [patch] }
+    const plans = [...planReportMaps(withPatch, frame), planOverviewSheet(withPatch, { width: 1100, height: 712 })!]
+    const frameOf = (plan: (typeof plans)[number]) => (plan.kind === 'sheet' ? { width: 1100, height: 712 } : frame)
+    // Without the map-only symbols every map draws exactly as before, patches or not, styled or not.
+    const blockStyle = figureMapStyle(DEFAULT_FIGURE_STYLE)!
+    expect(blockStyle.retention ?? blockStyle.viewpoint ?? blockStyle.viewWedge).toBeUndefined()
+    for (const plan of plans)
+      for (const symbols of [undefined, blockStyle]) {
+        const before = composeReportMap(plan, { ...features, symbols }, frameOf(plan), null, null)
+        const after = composeReportMap(plan, { ...withPatch, symbols }, frameOf(plan), null, null)
+        expect(after, plan.kind).toEqual(before)
+      }
+
+    const style = figureMapStyle('bare-earth-landform-fill')!
+    expect(style.retention?.fill).toBe('#62a943')
+    expect(style.viewpoint?.color).toBe('#fffe00')
+    expect(style.viewWedge?.outline[0].dash).toBeDefined()
+    expect(
+      reportMapFeatures({
+        targets: [],
+        units: [],
+        evqo: null,
+        road: null,
+        viewpoints: [],
+        symbols: { viewpoint: style.viewpoint },
+      }).symbols,
+    ).toBeDefined()
+    const fills = (map: ReturnType<typeof composeReportMap>) =>
+      map.ops.flatMap((op) => ((op.op === 'path' || op.op === 'circle') && op.fill ? [op.fill] : []))
+    const dashed = (map: ReturnType<typeof composeReportMap>) =>
+      map.ops.filter(
+        (op) => op.op === 'path' && op.stroke?.color === style.viewWedge!.outline[0].color && op.stroke.dash,
+      )
+    for (const plan of plans.filter((plan) => plan.kind !== 'regional')) {
+      const map = composeReportMap(plan, { ...withPatch, symbols: style }, frameOf(plan), null, null)
+      expect(fills(map), plan.kind).toContain('#62a943')
+      expect(fills(map), plan.kind).toContain('#fffe00')
+      // The disc stands in the star's place, and the wedge in the arrow's.
+      expect(fills(map), plan.kind).not.toContain(ASSESSMENT_VIEWPOINT_COLOR)
+      // The wedge, and its legend swatch.
+      expect(dashed(map), plan.kind).toHaveLength(2)
+      expect(map.legend, plan.kind).toEqual(
+        expect.arrayContaining(['Field of view', style.block!.label, 'Wildlife tree patch (WTP)', 'Viewpoint (VP)']),
+      )
+      expect(map.legend, plan.kind).not.toContain('Viewing direction')
+      expect(map.legend, plan.kind).not.toContain('View from the viewpoint')
+      expect(map.legendRows.find((row) => row.label === 'Viewpoint (VP)')).toEqual({
+        label: 'Viewpoint (VP)',
+        color: '#fffe00',
+        kind: 'point',
+      })
+      // The patch keys after the blocks it lies in.
+      expect(map.legend.indexOf('Wildlife tree patch (WTP)')).toBe(map.legend.indexOf(style.block!.label) + 1)
+    }
+    // The regional map keeps to the project area: the disc, but no patch and no wedge.
+    const regional = plans.find((plan) => plan.kind === 'regional')!
+    const region = composeReportMap(regional, { ...withPatch, symbols: style }, frame, null, null)
+    expect(fills(region)).toContain('#fffe00')
+    expect(fills(region)).not.toContain('#62a943')
+    expect(dashed(region)).toHaveLength(0)
+    // A viewpoint that kept no bearing has no wedge and no arrow, only its disc.
+    const unturned = { ...withPatch, viewpoints: [{ ...features.viewpoints[0], bearingDeg: null }], symbols: style }
+    const [overview] = planReportMaps(unturned, frame)
+    const plain = composeReportMap(overview, unturned, frame, null, null)
+    expect(dashed(plain)).toHaveLength(0)
+    expect(plain.legend).not.toContain('Field of view')
+    expect(fills(plain)).toContain('#fffe00')
+    expect(() => sheetSvg(plain.ops, plain.width, plain.height)).not.toThrow()
+  })
+
   it('draws each view’s direction as an arrow, and names an inventory viewpoint’s arrows once at their place', () => {
     const vp = features.viewpoints[0]
     const two = {

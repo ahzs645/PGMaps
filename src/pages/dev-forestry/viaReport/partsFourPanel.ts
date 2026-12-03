@@ -158,6 +158,9 @@ const declaration: ReportPart = {
         heading('Declaration'),
         text(`This visual impact assessment of ${w.proposal} was carried out as follows:`, 'fixed'),
         { kind: 'list', items: method, ordered: true, source: 'run' },
+        ...(blank(ctx.office.renderMethod)
+          ? [text(`Rendering method, as recorded: ${blank(ctx.office.renderMethod)}.`, 'reviewer')]
+          : []),
         text(
           `The signatories confirm that the assessment was done by these steps under their supervision; that, in their professional opinion, ${w.proposal} is consistent with the visual quality objective as the Forest Planning and Practices Regulation defines it, to the extent the summary form rates it; and that the assessment holds for ${w.proposal} as mapped and the viewpoints as listed. ${harvested(ctx) ? 'Ground harvested beyond the mapped shapes, or another viewpoint, needs it done again.' : 'A change to either needs it done again.'}`,
           'fixed',
@@ -213,6 +216,8 @@ const viewpointSelection: ReportPart = {
         toComplete: ['Viewpoint selection: save a viewpoint'],
       }
     const without = vps.filter((vp) => !blank(vp.review?.selectionReason)).map((vp) => vp.name)
+    // Established or supplemental, as the references' Table 3 says, only once the reviewer has recorded one.
+    const standing = vps.some((vp) => blank(vp.review?.standing))
     return {
       blocks: [
         heading('Viewpoint selection'),
@@ -222,9 +227,17 @@ const viewpointSelection: ReportPart = {
         ),
         {
           kind: 'table',
-          columns: ['Viewpoint', 'View direction', 'Location (lat, long)', 'Elevation', 'Comments'],
+          columns: [
+            'Viewpoint',
+            ...(standing ? ['Established or supplemental'] : []),
+            'View direction',
+            'Location (lat, long)',
+            'Elevation',
+            'Comments',
+          ],
           rows: vps.map((vp, i) => [
             `${columnName(vp, i)}: ${vp.name}`,
+            ...(standing ? [blank(vp.review?.standing) ?? ''] : []),
             viewDirection(vp),
             latLng(vp),
             eyeElevation(vp),
@@ -430,11 +443,13 @@ const summaryForm: ReportPart = {
 /** Two signatories: who made the maps and renders, and the professional who signs the assessment. */
 const signOffMapping: ReportPart = {
   id: 'sign-off-mapping',
-  title: 'Sign-off',
+  title: 'Sign-off, assessment and mapping',
   sources: ['28', '29'],
   build: (ctx) => {
     const preparer = blank(ctx.office.evaluator)
     const designation = blank(ctx.office.evaluatorDesignation)
+    const mapper = blank(ctx.office.mapper)
+    const mapperDesignation = blank(ctx.office.mapperDesignation)
     return {
       blocks: [
         heading('Sign-off'),
@@ -442,8 +457,8 @@ const signOffMapping: ReportPart = {
           kind: 'table',
           columns: ['', 'Mapping and renders completed by', 'Assessment prepared by'],
           rows: [
-            ['Name', '', preparer ?? ''],
-            ['Professional designation and seal', '', designation ?? ''],
+            ['Name', mapper ?? '', preparer ?? ''],
+            ['Professional designation and seal', mapperDesignation ?? '', designation ?? ''],
             ['Signature', '', ''],
             ['Date', '', ''],
           ],
@@ -451,7 +466,9 @@ const signOffMapping: ReportPart = {
         },
       ],
       toComplete: [
-        'Mapping and renders completed by: name, signature and date',
+        mapper
+          ? 'Mapping and renders completed by: signature and date'
+          : 'Mapping and renders completed by: name, signature and date (Save & export, VIA report, Report details)',
         ...(preparer ? [] : ['Assessment prepared by: name']),
         designation
           ? 'Assessment prepared by: seal, signature and date'
@@ -515,6 +532,8 @@ const fourPanelSheets: ReportPart = {
         toComplete: ['Viewpoint sheets: save a viewpoint'],
       }
     const toComplete: string[] = []
+    const rendersBareEarth = ctx.recipeOptions?.bareEarth === 'render'
+    const band = ctx.recipeOptions?.sheetFacts === 'band'
     const blocks = vps.flatMap((vp): ReportBlock[] => {
       const name = vp.name
       const before = ctx.images?.before?.[name] ?? null
@@ -522,18 +541,31 @@ const fourPanelSheets: ReportPart = {
         before?.source === 'photo'
           ? beforeSlot(ctx, name, { photo: 'Photography', render: 'Photography' })
           : { label: 'Photography', figure: null, placeholder: `${name}: a field photograph lined up with the view` }
-      const bareEarth: FigureSlot = {
-        label: 'Rendering, bare earth',
-        figure: ctx.figures.find((figure) => figure.view === name) ?? null,
-        placeholder: `${name}: the analysis figure, the landform and blocks on bare ground; save the viewpoint`,
-      }
+      // The bare-earth render with the trees off when the recipe asks for it (and Save & export drew it), else the
+      // view's analysis figure; never one standing in for the other.
+      const bareEarth: FigureSlot = rendersBareEarth
+        ? {
+            label: 'Rendering, bare earth',
+            figure: ctx.images?.bareEarth?.[name] ?? null,
+            placeholder: `${name}: the bare-earth render, drawn from the road view with its trees off`,
+          }
+        : {
+            label: 'Rendering, bare earth',
+            figure: ctx.figures.find((figure) => figure.view === name) ?? null,
+            placeholder: `${name}: the analysis figure, the landform and blocks on bare ground; save the viewpoint`,
+          }
       const rendered = before?.source === 'render' ? before : (ctx.images?.beforeRender?.[name] ?? null)
       const pre: FigureSlot = rendered
         ? { ...beforeSlot(ctx, name, { photo: w.before, render: w.before }), figure: rendered, note: undefined }
         : { label: w.before, figure: null, placeholder: `${name}: a render before harvest` }
       const post = afterSlot(ctx, name, w.after, 'all')
       if (!photo.figure) toComplete.push(`${name}: field photograph`)
-      if (!bareEarth.figure) toComplete.push(`${name}: bare-earth analysis figure`)
+      if (!bareEarth.figure)
+        toComplete.push(
+          rendersBareEarth
+            ? `${name}: bare-earth render (open the road view, then build the report)`
+            : `${name}: bare-earth analysis figure`,
+        )
       if (!pre.figure) toComplete.push(`${name}: render before harvest`)
       if (!post.figure) toComplete.push(`${name}: render after harvest`)
       const slots = printedSlots(ctx, [photo, bareEarth, pre, post])
@@ -548,10 +580,49 @@ const fourPanelSheets: ReportPart = {
           side: [],
           main: slots,
           mainColumns: 2,
+          ...(band ? { factsBand: true } : {}),
         },
       ]
     })
     return { blocks, toComplete }
+  },
+}
+
+// ------------------------------------------------------------------ viewing details
+
+/**
+ * The viewing details printed beside the location map (28 to 30): each viewpoint's direction, field of view, lens,
+ * eye elevation and distance to the blocks, all the run's.
+ */
+const viewingDetails: ReportPart = {
+  id: 'viewing-details',
+  title: 'Viewing details',
+  sources: ['28', '29'],
+  build: (ctx) => {
+    const vps = ctx.facts.viewpoints
+    if (!vps.length) return { blocks: [] }
+    return {
+      blocks: [
+        {
+          kind: 'table',
+          title: 'Viewing details',
+          columns: ['Viewpoint', 'View direction', 'Field of view', 'Focal length', 'Elevation', 'Distance'],
+          rows: vps.map((vp, i) => {
+            const distance = resolved(ctx, vp.name)?.distance ?? null
+            return [
+              `${columnName(vp, i)}: ${vp.name}`,
+              viewDirection(vp),
+              vp.hfovDeg ? `${vp.hfovDeg.toFixed(0)}°` : '',
+              vp.lensMm ? `${vp.lensMm.toFixed(0)} mm` : '',
+              eyeElevation(vp),
+              distance ? `${distance.km} km (${distance.term})` : '',
+            ]
+          }),
+          note: 'The view’s own camera and the run’s distance to the blocks; a focal length is the 35 mm equivalent.',
+          source: 'run',
+        },
+      ],
+    }
   },
 }
 
@@ -592,5 +663,6 @@ export const FOUR_PANEL_PARTS: readonly ReportPart[] = [
   summaryForm,
   signOffMapping,
   fourPanelSheets,
+  viewingDetails,
   classRanges,
 ]

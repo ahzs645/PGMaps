@@ -14,7 +14,9 @@
     "paper": "letter",
     "cover": true,
     "contents": false,
-    "harvestPhase": "planned"
+    "harvestPhase": "planned",
+    "bareEarth": "render",
+    "sheetFacts": "band"
   },
   "changes": [
     { "add": { "use": "cover" }, "before": "closing" },
@@ -30,6 +32,7 @@
     { "add": { "use": "block-discussion" }, "before": "closing" },
     { "add": { "use": "sign-off-mapping" }, "before": "closing" },
     { "add": { "use": "overview-sheet" }, "before": "closing" },
+    { "add": { "use": "viewing-details" }, "before": "closing" },
     { "add": { "use": "four-panel-sheets" }, "before": "closing" }
   ]
 }

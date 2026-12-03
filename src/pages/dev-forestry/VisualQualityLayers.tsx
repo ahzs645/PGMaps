@@ -7,6 +7,7 @@ import { ViewshedOverlay, VIEWSHED_COLORS } from '@/features/terrain-viewshed'
 import { ROAD_VIEW_GUIDE_SOURCE } from './mapCapture'
 import { BasemapContextProbe, type BasemapContext } from './BasemapContextProbe'
 import { FigureStyleLayers, type FigureStyleData } from './FigureStyleLayers'
+import { BARE_EARTH_GROUND } from '@/lib/forestry/viaFigure/presets'
 import { ForestOverlay, type ForestStatus } from './ForestOverlay'
 import { MovingResolution } from './MovingResolution'
 import { GroundRelief } from './GroundRelief'
@@ -151,6 +152,12 @@ export type SceneLayerData = {
   hazeCollection: Collection
   /** The scene's data by VIA figure role, for the road view's figure style (`drive.figureStyle`). */
   figureStyleData: FigureStyleData
+  /**
+   * A VIA report's bare-earth render is being taken (`bareEarthRender.ts`): the road view draws this figure style in
+   * place of `drive.figureStyle`, and its forest floor and ground cover in the bare ground's brown
+   * (`BARE_EARTH_GROUND`) without the canopy's shade, so the ground reads as ground. Null or absent otherwise.
+   */
+  bareEarth?: { styleId: string } | null
   /** Every station's union, for the plan; the road view's own station, for the eye. */
   sampleCollection: Collection
   eyeSampleCollection: Collection
@@ -291,6 +298,7 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
     standStripCollection,
     privateParcelCollection = EMPTY_COLLECTION,
     onTogglePrivateParcel,
+    bareEarth = null,
   } = data
   // While a shape is being drawn or measured, a click on the plan is a vertex: nothing under it is
   // selected, adopted or inspected.
@@ -444,8 +452,8 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
           <MapFillLayer
             data={forestGround.floor}
             interactive={false}
-            fillColor="#3a4f35"
-            fillOpacity={0.82}
+            fillColor={bareEarth ? BARE_EARTH_GROUND : '#3a4f35'}
+            fillOpacity={bareEarth ? 1 : 0.82}
             lineWidth={0}
             visible={!drive.imagery}
           />
@@ -457,11 +465,15 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
             fillColor="#16241a"
             fillOpacity={['interpolate', ['linear'], ['get', 'closure'], 25, 0, 80, 0.2]}
             lineWidth={0}
-            visible={!drive.imagery}
+            visible={!drive.imagery && !bareEarth}
           />
           <MapFillLayer
             data={forestGround.cover}
-            fillColor={['match', ['get', 'cover'], ...GROUND_COVER_FILL, '#4a5a3c']}
+            fillColor={
+              bareEarth
+                ? ['match', ['get', 'cover'], 'water', ROAD_VIEW_WATER_COLOR, BARE_EARTH_GROUND]
+                : ['match', ['get', 'cover'], ...GROUND_COVER_FILL, '#4a5a3c']
+            }
             fillOpacity={0.9}
             lineWidth={0}
             visible={!drive.imagery}
@@ -900,7 +912,9 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
         />
       )}
       {/* A VIA figure style, draped over everything but the sample points. Display only. */}
-      {eye && drive.figureStyle && <FigureStyleLayers styleId={drive.figureStyle} data={data.figureStyleData} />}
+      {eye && (bareEarth?.styleId ?? drive.figureStyle) && (
+        <FigureStyleLayers styleId={bareEarth?.styleId ?? drive.figureStyle} data={data.figureStyleData} />
+      )}
       {/* Sample points carry the answer: red is ground the road can see. */}
       <MapCircleLayer
         data={planSamples}

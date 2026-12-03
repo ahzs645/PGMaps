@@ -208,6 +208,12 @@ export type ReportBlock =
        * instead of stacked. Stacked when absent.
        */
       mainColumns?: 2
+      /**
+       * Print the title and the facts in a band across the top, the facts `FACTS_BAND_COLUMNS` to a row, and the main
+       * places under it at the page's full width (28 to 30's sheets). Only for a page with no side places; down the
+       * side when absent.
+       */
+      factsBand?: boolean
     }
   /**
    * Pictures of one view stacked one over the other (photograph over simulation, existing over proposed), on a page
@@ -309,3 +315,6 @@ export const field = (label: string, value: string | null | undefined, source: P
   value: value === undefined || value === '' ? null : value,
   source,
 })
+
+/** A figure page's facts band (`factsBand`): this many facts to a row, read by the PDF, the HTML and the Word file. */
+export const FACTS_BAND_COLUMNS = 6

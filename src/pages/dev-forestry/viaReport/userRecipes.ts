@@ -137,10 +137,30 @@ export const RECIPE_OPTION_FIELDS: readonly RecipeOptionField[] = [
     label: 'Four-panel wording',
     kind: 'choice',
     choices: [
-      { value: 'planned', label: 'A proposal, before harvest (27, 28)' },
-      { value: 'harvested', label: 'A harvest already made (29)' },
+      { value: 'planned', label: 'A proposal, before harvest (28, 29)' },
+      { value: 'harvested', label: 'A harvest already made (30)' },
     ],
     whenAbsent: 'planned',
+  },
+  {
+    key: 'bareEarth',
+    label: 'Four-panel bare earth',
+    kind: 'choice',
+    choices: [
+      { value: 'analysis', label: 'The view’s analysis figure' },
+      { value: 'render', label: 'A render with the trees off, from the road view (28 to 30)' },
+    ],
+    whenAbsent: 'analysis',
+  },
+  {
+    key: 'sheetFacts',
+    label: 'Four-panel facts',
+    kind: 'choice',
+    choices: [
+      { value: 'side', label: 'Down the side' },
+      { value: 'band', label: 'In a band across the top (28 to 30)' },
+    ],
+    whenAbsent: 'side',
   },
   {
     key: 'figurePagePaper',
@@ -181,6 +201,8 @@ export const LAYOUT_OPTION_PARTS: Partial<Record<keyof RecipeOptions, readonly s
   sheetsFullPage: ['calculations', 'appendix-sheets'],
   figurePagePaper: ['ea-figure-pages'],
   harvestPhase: ['four-panel-declaration', 'four-panel-summary-form', 'four-panel-sheets'],
+  bareEarth: ['four-panel-sheets'],
+  sheetFacts: ['four-panel-sheets'],
   figurePanorama: ['ea-figure-pages'],
   overviewMapAspect: ['overview-map'],
   locationMapAspect: ['viewpoint-pages', 'viewpoint-sections', 'ea-figure-pages'],

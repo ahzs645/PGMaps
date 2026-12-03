@@ -252,10 +252,11 @@
         "block-discussion",
         "sign-off-mapping",
         "overview-sheet",
+        "viewing-details",
         "four-panel-sheets"
       ],
       "layout": { "paper": "letter", "cover": true, "contents": false },
-      "options": { "harvestPhase": "planned" }
+      "options": { "bareEarth": "render", "harvestPhase": "planned", "sheetFacts": "band" }
     },
     {
       "id": "four-panel-post-harvest",
@@ -281,10 +282,11 @@
         "harvest-confirmation",
         "sign-off-mapping",
         "overview-sheet",
+        "viewing-details",
         "four-panel-sheets"
       ],
       "layout": { "paper": "letter", "cover": true, "contents": false },
-      "options": { "harvestPhase": "harvested" }
+      "options": { "bareEarth": "render", "harvestPhase": "harvested", "sheetFacts": "band" }
     }
   ],
   "parts": [

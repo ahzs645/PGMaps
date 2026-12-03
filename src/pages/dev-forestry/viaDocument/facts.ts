@@ -16,6 +16,8 @@ import {
   assessAtCapture,
   hasStep4,
   reviewAtStation,
+  SAME_VIEW,
+  VIEWPOINT_STANDINGS,
   type DesignElementId,
   type ViaAssessment,
   type ViaReview,
@@ -114,6 +116,9 @@ function tableThree(record: ViewpointRecord | undefined): ViewpointReview {
   if (record?.experience?.trim()) out.viewingExperience = record.experience.trim()
   if (record?.duration?.trim()) out.duration = record.duration.trim()
   if (record?.type) out.viewpointType = record.type
+  if (record?.standing) out.standing = VIEWPOINT_STANDINGS[record.standing]
+  if (record?.earlierViewpoint?.trim()) out.earlierViewpoint = record.earlierViewpoint.trim()
+  if (record?.sameAsEarlier) out.sameAsEarlier = SAME_VIEW[record.sameAsEarlier]
   return out
 }
 

@@ -16,7 +16,15 @@ import { layoutBlockMarks, MARK_LINE_HEIGHT } from './blockMarks'
 import { closingText, imageLabel, isPortraitSheet, isSheet, isWide, type ReportLogo } from './html'
 import { bandOf } from './htmlFigures'
 import { scaleGeometry } from './htmlScales'
-import type { AssembledReport, FieldRow, FigureSlot, FormCell, ReportBlock, ReportFigure } from './model'
+import {
+  FACTS_BAND_COLUMNS,
+  type AssembledReport,
+  type FieldRow,
+  type FigureSlot,
+  type FormCell,
+  type ReportBlock,
+  type ReportFigure,
+} from './model'
 
 type PdfModule = typeof import('jspdf')
 type Pdf = InstanceType<PdfModule['jsPDF']>
@@ -1902,6 +1910,7 @@ function figurePage(f: Flow, block: Block<'figurePage'>) {
   const geometry = FIGURE_PAGE_GEOMETRY[block.paper ?? 'letter']
   const H = Math.min(geometry.height, f.bottom() - f.y)
   const top = f.y
+  if (block.factsBand && !block.side.length) return bandedFigurePage(f, block, top, H)
   const sideW = geometry.sideW
   const mainX = f.x + sideW + 0.1 * IN
   const mainW = f.w - sideW - 0.1 * IN
@@ -1988,6 +1997,64 @@ function figurePage(f: Flow, block: Block<'figurePage'>) {
     const h = c.sized ? c.h + BAR_H + c.noteH : looseH
     barSlot(f, c.slot, { x: mainX + (mainW - c.w) / 2, y, w: c.w, h })
     y += h + gapMain
+  }
+  f.y = top + H
+}
+
+/**
+ * A figure page with its title and facts in a band across the top (`factsBand`): the number and title in one box at
+ * the page's width, the facts `FACTS_BAND_COLUMNS` to a row in ruled cells, a blank to fill where nobody has given
+ * one, then the main places under it at the full width.
+ */
+function bandedFigurePage(f: Flow, block: Block<'figurePage'>, top: number, H: number) {
+  const pdf = f.ctx.pdf
+  const size = 8.25
+  const lh = size * 1.3
+  const gap = 0.08 * IN
+  const title = `${block.number}: ${block.title}`
+  const titleLines = wrap(pdf, title, f.w - 9, size + 1.5, 'bold')
+  const titleH = titleLines.length * (size + 1.5) * 1.3 + 4.5
+  rect(f, { x: f.x, y: top, w: f.w, h: titleH }, { stroke: BLACK, width: 0.75 })
+  titleLines.forEach((l, i) =>
+    put(f, l, f.x + f.w / 2, baseline(top + 2.25 + i * (size + 1.5) * 1.3, (size + 1.5) * 1.3, size + 1.5), {
+      size: size + 1.5,
+      style: 'bold',
+      color: BLACK,
+      align: 'center',
+    }),
+  )
+  let y = top + titleH + gap
+  const cellW = f.w / FACTS_BAND_COLUMNS
+  for (let start = 0; start < block.facts.length; start += FACTS_BAND_COLUMNS) {
+    const row = block.facts.slice(start, start + FACTS_BAND_COLUMNS)
+    const cells = row.map((fact: FieldRow) => ({
+      label: wrap(pdf, `${fact.label}:`, cellW - 6, size - 0.75, 'bold'),
+      value: fact.value === null ? [] : wrap(pdf, fact.value, cellW - 6, size, 'normal'),
+      blank: fact.value === null,
+    }))
+    const rowH = Math.max(...cells.map((c) => (c.label.length + Math.max(1, c.value.length)) * lh)) + 4
+    cells.forEach((cell, i) => {
+      const x = f.x + i * cellW
+      rect(f, { x, y, w: cellW, h: rowH }, { stroke: BLACK, width: 0.5 })
+      let ly = y + 2
+      for (const l of cell.label) {
+        put(f, l, x + 3, baseline(ly, lh, size - 0.75), { size: size - 0.75, style: 'bold', color: MUTED })
+        ly += lh
+      }
+      if (cell.blank) line(f, x + 3, ly + lh - 2, x + Math.min(cellW - 3, 3 + 52.5), ly + lh - 2, BLACK, 0.6)
+      for (const l of cell.value) {
+        put(f, l, x + 3, baseline(ly, lh, size), { size, color: BLACK })
+        ly += lh
+      }
+    })
+    y += rowH
+  }
+  const mainTop = y + gap
+  const area = { x: f.x, y: mainTop, w: f.w, h: Math.max(60, top + H - mainTop) }
+  if (block.mainColumns === 2) gridMain(f, block.main, area)
+  else {
+    const each = (area.h - gap * Math.max(0, block.main.length - 1)) / Math.max(1, block.main.length)
+    block.main.forEach((slot, i) => barSlot(f, slot, { ...area, y: area.y + i * (each + gap), h: each }))
   }
   f.y = top + H
 }

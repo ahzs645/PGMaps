@@ -92,7 +92,14 @@ export type OfficeFields = Partial<
     | 'evaluatorOrganisation'
     | 'lakeManagementZone'
     | 'inventoryDate'
-    | 'documentTitle',
+    | 'documentTitle'
+    | 'mapper'
+    | 'mapperDesignation'
+    | 'renderMethod'
+    | 'baselineChanges'
+    | 'harvestCompletedOn'
+    | 'harvestConfirmedBy'
+    | 'harvestShapeSource',
     string
   >
 >
@@ -229,6 +236,14 @@ export interface ReportContext {
      * assesses a proposal (`planned`, the default). Changes the four-panel parts' wording only, never a figure.
      */
     harvestPhase?: 'planned' | 'harvested'
+    /**
+     * The four-panel sheets' second place: the view's analysis figure (`analysis`, the default) or a bare-earth render
+     * from the view's pose with the trees off and the recipe's figure style drawn (`render`, 28 to 30), which Save &
+     * export captures from the road view.
+     */
+    bareEarth?: 'analysis' | 'render'
+    /** Where a four-panel sheet prints the viewpoint's facts: down the side (the default) or in a band across the top. */
+    sheetFacts?: 'side' | 'band'
     /** The paper of the figure pages (26): `letter` landscape (the default) or `tabloid`, 11 × 17 landscape. */
     figurePagePaper?: 'letter' | 'tabloid'
     /** The overview map's shape, times as wide as tall (4:3 when absent): 1 square (01, 06), about 0.7 portrait (07, 21). */
@@ -304,10 +319,16 @@ export interface ReportImages {
   >
   /**
    * Per viewpoint whose before picture is a field photograph: PGMaps' render before harvest from the same pose, for a
-   * layout that prints both (the four-panel sheets, 27). Absent where the before picture is itself a render, or the
+   * layout that prints both (the four-panel sheets, 28). Absent where the before picture is itself a render, or the
    * after picture is another engine's (a pair is always one renderer's).
    */
   beforeRender?: Readonly<Record<string, ReportFigure>>
+  /**
+   * Per viewpoint: PGMaps' bare-earth render from the view's framed pose (the four-panel sheets' second place, 28 to
+   * 30): the road view with its trees off and the recipe's figure style drawn, after harvest. Captured only when the
+   * recipe asks (`recipeOptions.bareEarth === 'render'`); the view's analysis figure stands in its place otherwise.
+   */
+  bareEarth?: Readonly<Record<string, ReportFigure>>
   /** Overhead and oblique renders of the blocks (01 p7 model confirmation). */
   overhead?: readonly ReportFigure[]
   /**

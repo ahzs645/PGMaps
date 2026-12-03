@@ -1,3 +1,6 @@
+import * as kit from 'document-kit'
+import { writeDocx } from 'document-kit/docx'
+import * as jspdf from 'jspdf'
 import { describe, expect, it } from 'vitest'
 
 import { assessAtCapture } from '../via'
@@ -5,9 +8,12 @@ import { findDocumentFormat } from '../viaDocument/formats'
 import { resolveViaDocument, type DocumentFacts, type DocumentViewpoint } from '../viaDocument/resolve'
 import type { ReportBlock, ReportFigure } from './model'
 import type { ReportContext } from './parts'
+import { reportHtml } from './html'
 import { albersOf, viewAssessment } from './partsFourPanel'
+import { reportPdf } from './pdf'
 import { assembleReport, REPORT_RECIPES } from './recipes'
 import { findReportPart } from './registry'
+import { reportDocx } from './word'
 
 // Made-up places and blocks; the shapes follow the four-panel reports (28, 29).
 const vp = (over: Partial<DocumentViewpoint>): DocumentViewpoint => ({
@@ -181,5 +187,128 @@ describe('four-panel VIA parts', () => {
     const report = assembleReport(recipe, context({ draft: true }))
     const kinds = report.blocks.map((block) => block.kind)
     expect(kinds).toContain('figurePage')
+  })
+})
+
+/** A real 4 × 4 RGB PNG, so jsPDF and the Word writer embed it. */
+const PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEUlEQVR4nGNomLAAjhiI4wAAvFIbAYNA45MAAAAASUVORK5CYII='
+const pic = (caption: string, over: Partial<ReportFigure> = {}): ReportFigure => ({
+  view: 'Lakeshore',
+  caption,
+  dataUrl: PNG,
+  width: 4,
+  height: 4,
+  ...over,
+})
+
+/** A field photograph, as the before place takes it. */
+const photo = (caption: string) => ({ ...pic(caption), source: 'photo' as const })
+
+describe('four-panel VIA options and report details', () => {
+  it('print the mapping sign-off and the render method from Report details, and list only what is blank', () => {
+    const blankSignOff = build('sign-off-mapping', context())
+    expect(blankSignOff.toComplete?.join(' ')).toMatch(/name, signature and date/)
+    const given = context({
+      office: {
+        evaluator: 'R. Planner',
+        mapper: 'A. Mapper',
+        mapperDesignation: 'RFT',
+        renderMethod: 'a made-up renderer on 1 m terrain',
+      },
+    })
+    const signOff = build('sign-off-mapping', given)
+    expect(JSON.stringify(signOff.blocks)).toContain('A. Mapper')
+    expect(JSON.stringify(signOff.blocks)).toContain('RFT')
+    expect(signOff.toComplete?.join(' ')).not.toMatch(/name, signature/)
+    const declaration = build('four-panel-declaration', given)
+    expect(JSON.stringify(declaration.blocks)).toContain(
+      'Rendering method, as recorded: a made-up renderer on 1 m terrain.',
+    )
+    expect(JSON.stringify(build('four-panel-declaration', context()).blocks)).not.toContain('as recorded')
+  })
+
+  it('add the established or supplemental column only when a view says which', () => {
+    const plain = build('viewpoint-selection', context())
+    expect(tables(plain.blocks).flatMap((t) => t.columns)).not.toContain('Established or supplemental')
+    const facts: DocumentFacts = {
+      ...FACTS,
+      viewpoints: [{ ...FACTS.viewpoints[0], review: { standing: 'Established' } }, FACTS.viewpoints[1]],
+    }
+    const marked = build('viewpoint-selection', context({ facts }))
+    const table = tables(marked.blocks).find((t) => t.columns.includes('Established or supplemental'))!
+    const at = table.columns.indexOf('Established or supplemental')
+    expect(table.rows.map((row) => row[at])).toEqual(['Established', ''])
+  })
+
+  it('list each viewpoint’s viewing details from its own camera and the run', () => {
+    const out = build('viewing-details', context())
+    const table = tables(out.blocks)[0]
+    expect(table.columns).toEqual([
+      'Viewpoint',
+      'View direction',
+      'Field of view',
+      'Focal length',
+      'Elevation',
+      'Distance',
+    ])
+    expect(table.rows.map((row) => row[0])).toEqual(['VP 1: Lakeshore', 'VP 2: Highway pullout'])
+    expect(table.rows[0][2]).toBe('70°')
+    expect(build('viewing-details', context({ facts: { ...FACTS, viewpoints: [] } })).blocks).toEqual([])
+  })
+
+  it('take the bare-earth place from a render only when asked, never the analysis figure in its stead', () => {
+    const images = {
+      before: { Lakeshore: photo('photo') },
+      bareEarth: { Lakeshore: pic('bare earth') },
+    }
+    const slot = (ctx: ReportContext) => {
+      const page = build('four-panel-sheets', ctx).blocks[0]
+      return page?.kind === 'figurePage' ? page.main.find((s) => s.label === 'Rendering, bare earth') : undefined
+    }
+    expect(slot(context({ images, recipeOptions: { bareEarth: 'render' } }))?.figure?.caption).toBe('bare earth')
+    // Without the option the place takes the analysis figure, never the render.
+    expect(slot(context({ images }))?.figure?.caption).not.toBe('bare earth')
+    // Asked for and missing, the render is listed, and nothing stands in for it.
+    const missing = build(
+      'four-panel-sheets',
+      context({ images: { before: images.before }, recipeOptions: { bareEarth: 'render' } }),
+    )
+    expect(missing.toComplete).toContain('Lakeshore: bare-earth render (open the road view, then build the report)')
+  })
+
+  it('put the facts in a band above the sheet when asked, and draw it in every format', async () => {
+    const images = {
+      before: { Lakeshore: photo('photo') },
+      bareEarth: { Lakeshore: pic('bare earth') },
+      beforeRender: { Lakeshore: pic('before') },
+    }
+    const side = build('four-panel-sheets', context({ images })).blocks[0]
+    expect(side.kind === 'figurePage' && side.factsBand).toBeFalsy()
+    const recipe = REPORT_RECIPES.find((entry) => entry.id === 'four-panel-via')!
+    expect(recipe.options).toMatchObject({ bareEarth: 'render', sheetFacts: 'band' })
+    const ctx = context({ images, recipeOptions: { sheetFacts: 'band', bareEarth: 'render' } })
+    const band = build('four-panel-sheets', ctx).blocks[0]
+    expect(band.kind === 'figurePage' && band.factsBand).toBe(true)
+    const report = assembleReport(recipe, { ...ctx, recipeOptions: recipe.options })
+    const html = reportHtml(report, null)
+    expect(html).toContain('vf-facts-band')
+    expect(reportPdf(report, null, jspdf, { compress: false }).byteLength).toBeGreaterThan(1000)
+    const word = await reportDocx(
+      report,
+      null,
+      { imageInfo: kit.imageInfo, writeDocx },
+      { created: '2026-11-16T00:00:00Z' },
+    )
+    expect(word.byteLength).toBeGreaterThan(1000)
+  })
+
+  it('print the objective to meet on the cover of a four-panel report only', () => {
+    const fourPanel = REPORT_RECIPES.find((entry) => entry.id === 'four-panel-via')!
+    const cover = (recipe: typeof fourPanel) =>
+      JSON.stringify(assembleReport(recipe, context({ draft: true })).blocks.slice(0, 6))
+    expect(cover(fourPanel)).toContain('VQO to meet')
+    const plain = REPORT_RECIPES.find((entry) => entry.id === 'appendix-1-report')!
+    expect(cover(plain)).not.toContain('VQO to meet')
   })
 })

@@ -36,10 +36,12 @@ import {
 import {
   areaSymbolOps,
   lineSymbolOps,
+  pointSymbolOps,
   swatchOps,
   symbolKeyColor,
   type AreaSymbol,
   type LineSymbol,
+  type PointSymbol,
 } from '@/lib/mapSheet/symbols'
 import { fitText, textWidth } from '@/lib/mapSheet/textMetrics'
 import { ASSESSMENT_VIEWPOINT_COLOR, ROAD_COLOR } from './planMapStyle'
@@ -99,7 +101,21 @@ export type ReportMapStyle = {
   opening?: AreaSymbol
   /** The style's own symbol for each established VQO; a code it does not give keeps the maps' hatch (`vqoSymbol`). */
   vqo?: Partial<Record<EvqoCode, AreaSymbol>>
+  /**
+   * The style's map-only symbols (`ViaMapSymbols`), drawn by `composeReportMap` (the overview, location and regional
+   * maps and the landscape 11 × 17 sheet; never the figure page's maps or the portrait end map, which keep their
+   * own): wildlife tree patches (`ReportMapFeatures.retention`), each viewpoint's mark in place of the star, and a
+   * field-of-view wedge per viewpoint (`viewWedge`) in place of the viewing arrows. Absent, none of them is drawn
+   * and the maps draw exactly as before.
+   */
+  retention?: AreaSymbol
+  viewpoint?: PointSymbol
+  viewWedge?: AreaSymbol
 }
+
+/** Whether a map style changes anything the report's maps draw. */
+const restyles = (style: ReportMapStyle | undefined) =>
+  !!(style?.block || style?.opening || style?.vqo || style?.retention || style?.viewpoint || style?.viewWedge)
 
 export type ReportMapKind = 'overview' | 'location' | 'regional' | 'sheet'
 
@@ -295,7 +311,7 @@ export function reportMapFeatures(input: {
     inventory,
     road: input.road && input.road.length > 1 ? input.road : null,
     viewpoints: input.viewpoints.filter((vp) => Number.isFinite(vp.lng) && Number.isFinite(vp.lat)),
-    ...(input.symbols?.block || input.symbols?.opening || input.symbols?.vqo ? { symbols: input.symbols } : {}),
+    ...(restyles(input.symbols) ? { symbols: input.symbols } : {}),
   }
 }
 
@@ -1575,7 +1591,9 @@ function legendOps(rows: readonly LegendRow[], frame: Box, k: number, avoid: Box
 /**
  * The map figure over its capture: the capture itself, the inventory, openings, the road, the wedge or project area,
  * the blocks, the viewpoints and their labels (placed so no two meet), then the north arrow, scale bar and a legend
- * of what was drawn. `image` null draws a grey frame (the tests, and a capture that failed).
+ * of what was drawn. A map style's own symbols (`ReportMapStyle`) add its wildlife tree patches over the blocks, a
+ * field-of-view wedge per viewpoint in place of the viewing arrows, and its viewpoint mark in place of the star.
+ * `image` null draws a grey frame (the tests, and a capture that failed).
  */
 export function composeReportMap(
   plan: ReportMapPlan,
@@ -1607,7 +1625,7 @@ export function composeReportMap(
     { op: 'clip', parts: [rectRing(0, 0, frame.width, frame.height)] },
   ]
   const legend: LegendRow[] = []
-  const areaRow = (symbol: AreaSymbol | LineSymbol): LegendRow => ({
+  const areaRow = (symbol: AreaSymbol | LineSymbol | PointSymbol): LegendRow => ({
     label: symbol.label,
     color: symbolKeyColor(symbol),
     kind: symbol.kind,
@@ -1648,15 +1666,38 @@ export function composeReportMap(
     ops.push(...lineSymbolOps([road], REPORT_MAP_SYMBOLS.road, k))
     legend.push(areaRow(REPORT_MAP_SYMBOLS.road))
   }
+  // Viewpoints: on a location map only its own, elsewhere every one.
+  const viewpoints = plan.viewpoint ? [plan.viewpoint] : features.viewpoints
+  // A style's field of view: the location map's own wedge in its symbol, elsewhere a wedge per viewpoint
+  // (`viewWedge`, reaching about the blocks), which stands for the viewing arrow. Never on the regional map.
+  const wedgeSymbol = features.symbols?.viewWedge
+  const wedged = new Set<ReportViewpoint>()
   if (plan.wedge) {
-    ops.push(...areaSymbolOps([plan.wedge.ring.map(project)], REPORT_MAP_SYMBOLS.wedge, k))
-    legend.push(areaRow(REPORT_MAP_SYMBOLS.wedge))
+    ops.push(...areaSymbolOps([plan.wedge.ring.map(project)], wedgeSymbol ?? REPORT_MAP_SYMBOLS.wedge, k))
+    legend.push(areaRow(wedgeSymbol ?? REPORT_MAP_SYMBOLS.wedge))
+    if (wedgeSymbol && plan.viewpoint) wedged.add(plan.viewpoint)
+  } else if (wedgeSymbol && !plan.projectArea) {
+    const [west, south, east, north] = projection.bounds
+    for (const vp of viewpoints) {
+      const wedge = viewWedge(vp, features.blocks)
+      const box = wedge && boundsOf(wedge.ring)
+      if (!wedge || !box || box[2] < west || box[0] > east || box[3] < south || box[1] > north) continue
+      ops.push(...areaSymbolOps([wedge.ring.map(project)], wedgeSymbol, k))
+      wedged.add(vp)
+    }
+    if (wedged.size) legend.push(areaRow(wedgeSymbol))
   }
   // On the regional map the project area stands for the blocks too: at that scale they are specks under labels.
   const blocks = plan.projectArea ? [] : features.blocks.filter((block) => visible(block.geometry))
   const blockSymbol: AreaSymbol = features.symbols?.block ?? REPORT_MAP_SYMBOLS.block
   for (const block of blocks) ops.push(...areaSymbolOps(partsOf(block.geometry), blockSymbol, k))
   if (blocks.length) legend.push(areaRow(blockSymbol))
+  // A style's wildlife tree patches, over the blocks they are left in; the maps' own symbols draw none.
+  const retentionSymbol = features.symbols?.retention
+  const retention =
+    retentionSymbol && !plan.projectArea ? (features.retention ?? []).filter((patch) => visible(patch.geometry)) : []
+  for (const patch of retention) ops.push(...areaSymbolOps(partsOf(patch.geometry), retentionSymbol!, k))
+  if (retention.length) legend.push(areaRow(retentionSymbol!))
   if (plan.projectArea) {
     const [w, s, e, n] = plan.projectArea
     const ring: LngLat[] = [
@@ -1669,9 +1710,9 @@ export function composeReportMap(
     legend.push(areaRow(REPORT_MAP_SYMBOLS.projectArea))
   }
 
-  // Viewpoints: on a location map only its own, elsewhere every one.
-  const viewpoints = plan.viewpoint ? [plan.viewpoint] : features.viewpoints
-  const starSize = 15 * k
+  // A style's viewpoint mark stands in the star's place, and its size in the star's for the labels round it.
+  const mark = features.symbols?.viewpoint
+  const starSize = mark ? mark.size * k : 15 * k
   const placedViewpoints = viewpoints.flatMap((vp) => {
     const [x, y] = project([vp.lng, vp.lat])
     return x >= 0 && x <= frame.width && y >= 0 && y <= frame.height ? [{ vp, x, y }] : []
@@ -1685,19 +1726,25 @@ export function composeReportMap(
       // The regional map places the project in its region; an arrow there would point at nothing.
       if (plan.projectArea || vp.bearingDeg === null || !Number.isFinite(vp.bearingDeg)) continue
       const arrow = viewArrowOps(x, y, vp.bearingDeg, starSize * 0.45, k)
-      ops.push(...arrow.ops)
-      const [tx, ty] = arrow.tip
-      arrowBoxes.push({
-        x: Math.min(x, tx) - 3 * k,
-        y: Math.min(y, ty) - 3 * k,
-        w: Math.abs(tx - x) + 6 * k,
-        h: Math.abs(ty - y) + 6 * k,
-      })
+      // A viewpoint whose field of view is drawn has no arrow; an arrow's name still goes where its tip would be.
+      if (!wedged.has(vp)) {
+        ops.push(...arrow.ops)
+        const [tx, ty] = arrow.tip
+        arrowBoxes.push({
+          x: Math.min(x, tx) - 3 * k,
+          y: Math.min(y, ty) - 3 * k,
+          w: Math.abs(tx - x) + 6 * k,
+          h: Math.abs(ty - y) + 6 * k,
+        })
+      }
       if (arrowName)
         arrowTips.push({ text: arrowName, x: arrow.tip[0], y: arrow.tip[1], bearingDeg: vp.bearingDeg, from: [x, y] })
     }
-  const arrows = !plan.projectArea && viewpoints.some((vp) => vp.bearingDeg !== null && Number.isFinite(vp.bearingDeg))
-  for (const { x, y } of placedViewpoints) ops.push(...starOps(x, y, starSize, k))
+  const arrows =
+    !plan.projectArea &&
+    viewpoints.some((vp) => !wedged.has(vp) && vp.bearingDeg !== null && Number.isFinite(vp.bearingDeg))
+  for (const { x, y } of placedViewpoints)
+    ops.push(...(mark ? pointSymbolOps(mark, x, y, k) : starOps(x, y, starSize, k)))
   if (placedViewpoints.length && arrows)
     legend.push({
       label: 'Viewing direction',
@@ -1705,7 +1752,8 @@ export function composeReportMap(
       kind: 'line',
       draw: (at) => viewArrowOps(at.x, at.y + at.h / 2, 90, 0, k, Math.min(at.w, VIEW_ARROW.length * k)).ops,
     })
-  if (placedViewpoints.length)
+  if (placedViewpoints.length && mark) legend.push(areaRow(mark))
+  else if (placedViewpoints.length)
     legend.push({
       label: viewpoints.length === 1 && plan.viewpoint ? 'Viewpoint' : 'Viewpoint (saved view)',
       color: ASSESSMENT_VIEWPOINT_COLOR,

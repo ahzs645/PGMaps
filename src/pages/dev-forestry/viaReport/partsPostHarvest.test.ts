@@ -105,8 +105,33 @@ describe('baseline-assessment', () => {
       ['VP 2: Bay Point', '090°–150°', '52.25000, -121.50000', '', ''],
     ])
     expect(out.toComplete).toEqual([
-      'Baseline: changes to the blocks since the earlier assessment, or none',
-      'Baseline: the earlier assessment’s viewpoint nearest each of North Shore and Bay Point, and whether it shows the same view',
+      'Baseline: changes to the blocks since the earlier assessment, or none (Report details)',
+      'Baseline: the earlier assessment’s viewpoint nearest each of North Shore and Bay Point, and whether it shows the same view (the view’s row, Record, Against an earlier assessment)',
+    ])
+  })
+
+  it('prints the reviewer’s changes and each view’s earlier viewpoint once given, and lists only what is left', () => {
+    const [north, bay] = FACTS.viewpoints
+    const facts = {
+      ...FACTS,
+      viewpoints: [
+        {
+          ...north,
+          review: { ...north.review, earlierViewpoint: 'VP 2', sameAsEarlier: 'Yes, the same place and view' },
+        },
+        bay,
+      ],
+    }
+    const out = build(
+      'baseline-assessment',
+      context({ office: { referenceDocument: 'Made-up earlier assessment, 2019', baselineChanges: 'None' } }, facts),
+    )
+    const rows = out.blocks.flatMap((b) => (b.kind === 'fields' ? b.rows : []))
+    expect(rows[1]).toMatchObject({ value: 'None' })
+    const table = out.blocks.find((b) => b.kind === 'table') as Extract<ReportBlock, { kind: 'table' }>
+    expect(table.rows[0].slice(3)).toEqual(['VP 2', 'Yes, the same place and view'])
+    expect(out.toComplete).toEqual([
+      'Baseline: the earlier assessment’s viewpoint nearest Bay Point, and whether it shows the same view (the view’s row, Record, Against an earlier assessment)',
     ])
   })
 
@@ -126,6 +151,18 @@ describe('baseline-assessment', () => {
 })
 
 describe('harvest-confirmation', () => {
+  it('prints the reviewer’s completion record from Report details', () => {
+    const office = {
+      harvestCompletedOn: '19 August 2026',
+      harvestConfirmedBy: 'Field staff',
+      harvestShapeSource: 'Final permit shape',
+    }
+    const out = build('harvest-confirmation', context({ office }))
+    const rows = out.blocks.flatMap((b) => (b.kind === 'fields' ? b.rows : []))
+    expect(rows.slice(3).map((row) => row.value)).toEqual(['19 August 2026', 'Field staff', 'Final permit shape'])
+    expect(out.toComplete?.some((item) => item.startsWith('Harvest:'))).toBe(false)
+  })
+
   it('prints the harvest year and area, and each photograph’s own date', () => {
     const images = {
       before: {

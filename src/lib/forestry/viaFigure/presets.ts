@@ -16,7 +16,7 @@
  */
 import type { LabelStyleId, LeaderStyle, SheetTextStyle } from '@/lib/mapSheet/callouts'
 import type { StrokeStyle } from '@/lib/mapSheet/drawOps'
-import type { AreaSymbol, LineSymbol, SheetSymbol } from '@/lib/mapSheet/symbols'
+import type { AreaSymbol, LineSymbol, PointSymbol, SheetSymbol } from '@/lib/mapSheet/symbols'
 
 import { ALTERATION_RULES, type AlterationRule } from './alteration'
 
@@ -147,6 +147,20 @@ export interface Entry<S extends SheetSymbol = SheetSymbol> {
   data: { source: string } | { missing: string }
 }
 
+/**
+ * What a style draws on the VIA report's maps only (the viewpoint location map, the overview and its 11 × 17 sheet),
+ * beside its figure roles: none of these is drawn on the figure, so none is a `ViaRole`. Read by `figureMapStyle`
+ * (`visualsBlockSheet.ts`); a symbol a style does not give keeps the maps' own.
+ */
+export interface ViaMapSymbols {
+  /** Wildlife tree patches and retention (the scene's `retained` masks). */
+  retention?: Entry<AreaSymbol>
+  /** Each viewpoint's mark, in place of the maps' star. */
+  viewpoint?: Entry<PointSymbol>
+  /** Each viewpoint's field of view, a wedge along its bearing over its field, reaching about the blocks. */
+  viewWedge?: Entry<AreaSymbol>
+}
+
 export interface ViaStylePreset {
   id: string
   name: string
@@ -156,6 +170,8 @@ export interface ViaStylePreset {
   /** How the base image is toned before symbols go on. */
   tone: 'colour' | 'greyscale'
   symbols: Partial<Record<ViaRole, Entry>>
+  /** Symbols for the report's maps only (`ViaMapSymbols`). */
+  mapSymbols?: ViaMapSymbols
   callout?: CalloutStyle
   /** Text labels drawn on the image ("Landform 1", rating code, VSU label). */
   labels?: {
@@ -1294,6 +1310,13 @@ export const ARROWS_NO_OUTLINES: ViaStylePreset = {
 // ---------------------------------------------------------------- family J: bare-earth landform fill
 
 /**
+ * The bare ground under the four-panel sheets' bare-earth panel: the references' render brown (#7f4716, sampled on
+ * 28 p13). The road view draws its forest floor and ground cover in it while a report's bare-earth render is taken,
+ * so the ground under this family's fills reads as bare earth rather than forest floor. Display only.
+ */
+export const BARE_EARTH_GROUND = '#7f4716'
+
+/**
  * The four-panel sheets' bare-earth panel (27 p12–15, 28 p11–13, 29 p10–12): the landform filled translucent magenta
  * on the ground, each block filled pale yellow, the blocks named in bold black text over a black arrow, and a small
  * white "Landforms" key. The other three panels (photograph, before, after) carry no symbols.
@@ -1351,6 +1374,32 @@ export const BARE_EARTH_LANDFORM_FILL: ViaStylePreset = {
       data: { source: 'Established VQO polygons (the plan’s EVQO layer), live from DataBC' },
     },
   },
+  mapSymbols: {
+    retention: {
+      symbol: fillArea('Wildlife tree patch (WTP)', '#62a943'),
+      spec: 'Solid green #62a943, no outline: the viewpoint location map keys its wildlife tree patches "WTP" (28 p12 legend, sampled at 200 dpi)',
+      data: { source: 'Wildlife tree patches / retention (masks of kind "retained")' },
+    },
+    viewpoint: {
+      symbol: {
+        kind: 'point',
+        label: 'Viewpoint (VP)',
+        icon: 'plot-circle',
+        size: 11,
+        color: '#fffe00',
+        secondary: '#1a1a1a',
+      },
+      spec: 'Yellow disc #fffe00 with a dark edge, keyed "VP" (28 p12 legend, sampled at 200 dpi); the reference letters the disc, PGMaps names it beside the disc',
+      data: { source: 'The report’s viewpoints' },
+    },
+    viewWedge: {
+      symbol: fillArea('Field of view', '#e40000', 0.12, [{ color: '#e40000', width: 1.2, dash: [5, 3], ...round }]),
+      spec: 'Each viewpoint’s field of view outlined dashed red over a light fill, from the disc out about to the blocks (28 p12); the red is the map’s road red, the field’s own line not sampled',
+      data: {
+        source: 'Each view’s bearing and horizontal field (`bearingDeg`, `fovDeg`), the field drawn 40° when not kept',
+      },
+    },
+  },
   labels: {
     block: {
       size: 11,
@@ -1375,10 +1424,11 @@ export const BARE_EARTH_LANDFORM_FILL: ViaStylePreset = {
     labels: ['Rendering - Bare Earth'],
   },
   gaps: [
-    'The references render the bare-earth panel with no trees, the ground a flat brown (#7f4716); PGMaps draws its fills over its own render, trees and all.',
+    'The references render the bare-earth panel with no trees, the ground a flat brown (#7f4716). The four-panel recipes’ bare-earth render (bareEarth: render) does the same, with the basemap’s own colours outside the drawn ground cover; the analysis figure in this style draws its fills over the render, trees and all.',
     'The references put the Landforms key at the panel’s bottom left; the preset’s inset legends sit at the top.',
     'The references print the calculation in the sheet’s header, not on the picture; the four-panel recipe prints it in the sheet’s facts.',
-    'The location map (28 p12) also keys wildlife tree patches (#62a943), proposed and existing roads, trails, lines of force (down #e04a17, up #73b0ff), each viewpoint as a yellow VP disc with its field of view dashed red, an inventory table and a viewing details table; the report’s maps draw the blocks, openings and VQO tints from this style, the rest in their own symbols.',
+    'The location map (28 p12) also keys proposed and existing roads (#e40000), trails, lines of force (down #e04a17, up #73b0ff), an inventory table and a viewing details table; the report’s maps draw the blocks, openings, VQO tints, wildlife tree patches, viewpoint discs and fields of view from this style, and leave the lines of force out (PGMaps holds none on its maps), the roads to the basemap and the tables to the report.',
+    'The reference letters each viewpoint’s disc ("VP"); the report’s maps name the viewpoint beside its disc.',
   ],
 }
 
