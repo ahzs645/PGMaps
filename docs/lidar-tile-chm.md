@@ -33,15 +33,15 @@ first pass keeps ground returns, the second makes heights and keeps one value a 
 The Albreda tile (LidarBC 083D047 2.3.4, 2020, 28.1 million returns) against lidR 4.3.3's `p2r_1m`
 from the research note's third round (`docs/research/lidar-chm-methods-and-sources-2026-12-03.md`):
 
-| Cells                          | Count     |
-| ------------------------------ | --------- |
-| Holding a height in both       | 1,431,484 |
-| Empty in both                  | 760,278   |
-| Holding a height in one only   | 0         |
-| Equal                          | 1,427,888 |
-| Within 1 cm                    | 1,428,059 |
-| Within 10 cm                   | 1,428,718 |
-| Mean absolute difference       | 2.6 mm    |
+| Cells                        | Count     |
+| ---------------------------- | --------- |
+| Holding a height in both     | 1,431,484 |
+| Empty in both                | 760,278   |
+| Holding a height in one only | 0         |
+| Equal                        | 1,427,888 |
+| Within 1 cm                  | 1,428,059 |
+| Within 10 cm                 | 1,428,718 |
+| Mean absolute difference     | 2.6 mm    |
 
 Of the 3,425 cells more than 1 cm apart, 3,055 lie within 50 m of the edge of the survey's returns,
 where lidR's 200 m chunks with 20 m buffers triangulate different ground from one triangulation of
@@ -78,14 +78,14 @@ the whole tile; most of the rest lie on lidR's chunk lines.
 
 ### Limits
 
-| Limit                   | Value                   | Constant                 |
-| ----------------------- | ----------------------- | ------------------------ |
-| Cell                    | 1 m                     | `CHM_CELL_M`             |
-| Highest height kept     | 80 m                    | `CHM_MAX_HEIGHT_M`       |
-| Neighbours' ground      | 20 m past the extent    | `CHM_NEIGHBOUR_BUFFER_M` |
-| Extrapolation           | 3 returns within 50 m   | `CHM_EXTRAPOLATE`        |
-| Tiles at once           | 1 to 4 workers          | `MAX_WORKERS`            |
-| Map picture             | 512 cells a side        | `PREVIEW_MAX`            |
+| Limit               | Value                 | Constant                 |
+| ------------------- | --------------------- | ------------------------ |
+| Cell                | 1 m                   | `CHM_CELL_M`             |
+| Highest height kept | 80 m                  | `CHM_MAX_HEIGHT_M`       |
+| Neighbours' ground  | 20 m past the extent  | `CHM_NEIGHBOUR_BUFFER_M` |
+| Extrapolation       | 3 returns within 50 m | `CHM_EXTRAPOLATE`        |
+| Tiles at once       | 1 to 4 workers        | `MAX_WORKERS`            |
+| Map picture         | 512 cells a side      | `PREVIEW_MAX`            |
 
 Each worker holds one tile's ground model: about half a gigabyte for the Albreda tile (4.2 million
 ground returns, 8.3 million triangles).
