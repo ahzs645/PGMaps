@@ -24,6 +24,7 @@ const CoverageWorkspace = lazy(() =>
   import('./lidarbc/CoverageWorkspace').then((m) => ({ default: m.CoverageWorkspace })),
 )
 const ChmMapsWorkspace = lazy(() => import('./chmMaps/ChmMapsWorkspace').then((m) => ({ default: m.ChmMapsWorkspace })))
+const TileChmWorkspace = lazy(() => import('./tileChm/TileChmWorkspace').then((m) => ({ default: m.TileChmWorkspace })))
 const ImportWorkspace = lazy(() => import('./imports/ImportWorkspace').then((m) => ({ default: m.ImportWorkspace })))
 
 export function LidarWorkspace(props: { analysisBase: string; cloudBase: string }) {
@@ -221,6 +222,18 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
         }
       >
         <ChmMapsWorkspace summary={summary} error={error} analysisBase={props.analysisBase} onRetry={retrySummary} />
+      </Suspense>
+    )
+  else if (tool.id === 'tiles')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening canopy from your tiles…
+          </InlineAlert>
+        }
+      >
+        <TileChmWorkspace basemap={basemap} />
       </Suspense>
     )
   else if (tool.id === 'inventory')

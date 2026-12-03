@@ -30,6 +30,7 @@ const spaRoutes = [
     'coverage',
     'canopy',
     'maps',
+    'tiles',
     'trees',
     'forestry',
     'species',
