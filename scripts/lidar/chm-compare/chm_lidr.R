@@ -30,7 +30,9 @@ stopifnot(length(args) == 2)
 laz <- args[[1]]
 out <- args[[2]]
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-set_lidr_threads(0)
+# lidR's way to use both CPUs on a catalogue: one chunk per worker, one thread each.
+future::plan(future::multisession, workers = max(1, parallel::detectCores()))
+set_lidr_threads(1)
 
 timings <- list()
 timed <- function(name, expr) {
@@ -61,6 +63,9 @@ dtm <- timed("dtm_1m", rasterize_terrain(ctg, res = 1, algorithm = tin()))
 opt_output_files(ctg) <- file.path(tmp, "norm_{XLEFT}_{YBOTTOM}")
 nctg <- timed("normalise", normalize_height(ctg, tin()))
 opt_progress(nctg) <- FALSE
+# the normalised catalogue keeps the template it was written with; canopy rasters are returned, not
+# written chunk by chunk over the normalised files' names
+opt_output_files(nctg) <- ""
 opt_chunk_buffer(nctg) <- 20
 # FAIB: drop above 80 m; below 0 is clamped on the rasters.
 opt_filter(nctg) <- "-drop_z_above 80"

@@ -42,7 +42,7 @@ def setup() -> dict:
     # r2u: CRAN as Ubuntu binaries, so lidR, terra and sf install in a minute, not half an hour.
     took["r_s"] = sh(
         f"curl -fsSL https://raw.githubusercontent.com/eddelbuettel/r2u/master/inst/scripts/add_cranapt_{codename}.sh"
-        " | bash >/dev/null && apt-get install -y -qq r-cran-lidr r-cran-terra r-cran-sf r-cran-jsonlite >/dev/null"
+        " | bash >/dev/null && apt-get install -y -qq r-cran-lidr r-cran-terra r-cran-sf r-cran-jsonlite r-cran-future >/dev/null"
         " && Rscript -e 'cat(as.character(packageVersion(\"lidR\")))'"
     )
     info = {
