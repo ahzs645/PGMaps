@@ -1,0 +1,77 @@
+{
+  "name": "pgmaps-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PGMaps desktop GIS and local rendering workspace",
+  "author": "PGMaps contributors",
+  "license": "MIT",
+  "main": "src/main.cjs",
+  "scripts": {
+    "build:worker": "node scripts/build-worker.mjs",
+    "dev": "npm run build:worker && electron . --dev",
+    "start": "electron .",
+    "smoke": "electron . --smoke-test",
+    "test": "node --test test/protocol.test.cjs",
+    "test:atlas": "node --test test/atlas.test.cjs",
+    "dist": "electron-builder --publish never",
+    "package:dir": "electron-builder --dir --publish never"
+  },
+  "devDependencies": {
+    "electron": "44.10.1",
+    "electron-builder": "26.16.1"
+  },
+  "build": {
+    "appId": "com.pgmaps.desktop",
+    "productName": "PGMaps Desktop",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../../dist",
+        "to": "web",
+        "filter": [
+          "**/*",
+          "!illustrated-map/fonts/great-forest/**"
+        ]
+      },
+      {
+        "from": "generated",
+        "to": "native",
+        "filter": [
+          "tree-atlas.cjs",
+          "build-info.json"
+        ]
+      },
+      {
+        "from": "../../LICENSE",
+        "to": "licenses/PGMaps-LICENSE"
+      },
+      {
+        "from": "../../src/pages/dev-forestry/NOTICE-OCTAHEDRAL-IMPOSTOR.md",
+        "to": "licenses/NOTICE-OCTAHEDRAL-IMPOSTOR.md"
+      }
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Science"
+    }
+  }
+}
