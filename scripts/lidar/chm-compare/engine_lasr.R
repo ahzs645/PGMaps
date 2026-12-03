@@ -12,17 +12,19 @@ dir.create(out, showWarnings = FALSE, recursive = TRUE)
 work <- file.path(out, "lasr_work")
 dir.create(work, showWarnings = FALSE)
 
-keep <- "-drop_z_above 80"
-read <- reader(filter = "-drop_class 7 18 -drop_withheld")
+# lasR 0.22 filters are conditions, all of which must hold; LAStools-style flags such as "-keep_first"
+# are accepted silently and keep every point (see canopy_lasr.R)
+keep <- drop_z_above(80)
+read <- reader(filter = c(drop_class(c(7, 18)), "Withheld == 0"))
 ground <- triangulate(filter = keep_ground())
 norm <- transform_with(ground)
 p1 <- rasterize(1, "max", filter = keep, ofile = file.path(work, "p2r_1m.tif"))
 p05 <- rasterize(0.5, "max", filter = keep, ofile = file.path(work, "p2r_050.tif"))
-first <- triangulate(filter = paste("-keep_first", keep))
+first <- triangulate(filter = c(keep_first(), keep))
 tin <- rasterize(0.5, first, ofile = file.path(work, "tin_050.tif"))
 pipeline <- read + ground + norm + p1 + p05 + first + tin
 for (th in c(0, 2, 5, 10, 15, 20, 25, 30)) {
-  layer <- triangulate(max_edge = if (th == 0) 0 else 1.5, filter = paste("-keep_first", keep, if (th == 0) "" else sprintf("-keep_z_above %s", th)))
+  layer <- triangulate(max_edge = if (th == 0) 0 else 1.5, filter = if (th == 0) c(keep_first(), keep) else c(keep_first(), keep, keep_z_above(th)))
   pipeline <- pipeline + layer + rasterize(0.5, layer, ofile = file.path(work, sprintf("pf_%02d.tif", th)))
 }
 took <- system.time(exec(pipeline, on = laz, ncores = 2, progress = FALSE))[["elapsed"]]

@@ -188,6 +188,41 @@ Pairwise on Kimberley, over cells both rasters fill:
   m² (PDAL, GPU and Whitebox alike), where the TIN products leave none. That is the case for a TIN,
   pit-free or a fill at 0.5 m at this density, or for p2r at 1 m.
 
+### Second round: the fixture
+
+`fixture.py` writes two small LAS files on a 10 m square whose correct rasters are known: 137 returns
+placed in chosen cells, some exactly on cell boundaries, and 902 random first returns (9 per m², 25 of
+them deep in the crown, and a 1 m pair that rises 2 m). Every library ran its canopy step on both.
+
+- **lidR, lasR and PDAL make the same TIN.** All three agree with each other on every one of 377 cells
+  and with the expected TIN on 370; the other 7 are within 8 cm.
+- **The fixture's own answer was wrong at first.** SciPy's Delaunay, run at UTM coordinates (5,000,000
+  m), lost enough precision to pick the wrong triangle and put the expected TIN metres off while the
+  three libraries agreed to the millimetre. In local coordinates it matches lidR within 0.5 mm. The
+  GPU lane already triangulated in local coordinates, so the first round's GPU products are not
+  affected; any SciPy triangulation of LiDAR must subtract an origin first.
+- **A return on a cell boundary goes to a different cell in PDAL.** lidR and lasR put it in the cell
+  above (rows counted from the top), PDAL's `writers.gdal` in the cell below. With coordinates stored to the
+  millimetre, about one return in 500 lies on a 0.5 m boundary in each direction, one in 250 on either.
+- **lidR's and PDAL's pit-free are lidR's method exactly**: all 377 cells equal the pit-free built
+  with edges measured in plan, and 9 differ by up to 10 m from one built with edges measured in 3D.
+- **lasR 0.22 ignored every filter written LAStools-style.** Its filters are conditions (`"Z >= 20"`,
+  or `keep_z_above(20)`), one per vector element, all of which must hold. A string such as
+  `"-keep_z_above 20"` or `"-keep_first"` is accepted without a warning and keeps every point (902 of
+  902 instead of 214), while a malformed condition fails; and `"Z >= 20 && ReturnNumber == 1"` as one
+  string keeps none. So the first round's lasR script and the first pass of the second round's kept
+  noise and withheld returns, never applied the 80 m cut, triangulated every return rather than first
+  returns, and made every pit-free layer the same as the TIN with an edge limit. The fixture showed it:
+  lasR's pit-free equalled its plain TIN on 31 cells where the layers above 2 m should have lifted it.
+  The scripts now use lasR's conditions, checked on the fixture (each layer keeps only its returns;
+  the 25 and 30 m layers are empty), and lasR's fixture and window steps run again (`lasr-redo`).
+  Its whole-tile canopy timing ran with the ignored filters; its matched p2r timing did not.
+- **Whitebox anchors its grid on the returns, not on whole metres.** On the fixture its rasters start at
+  x = 500,000.104 m, the westernmost return, and its values sit about a cell from where their stated
+  corner puts them: shifted one row and one column, 22 of 34 of its 1 m cells match the expected p2r,
+  against none unshifted. Only 2 of 400 of its 0.5 m cells match under either boundary rule. Placing
+  Whitebox's rasters by their header is therefore not enough to compare them cell for cell.
+
 ## How fast
 
 _Pending: the Colab run of both sites is in progress._

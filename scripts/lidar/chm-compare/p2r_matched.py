@@ -21,8 +21,9 @@ LASR = r"""
 suppressPackageStartupMessages(library(lasR))
 a <- commandArgs(trailingOnly = TRUE)
 g <- triangulate(filter = keep_ground())
-p <- reader(filter = "-drop_class 7 18 -drop_withheld") + g + transform_with(g) +
-  rasterize(1, "max", filter = "-drop_z_above 80", ofile = a[[2]])
+# lasR 0.22 filters are conditions; LAStools-style flags are accepted silently and keep every point
+p <- reader(filter = c(drop_class(c(7, 18)), "Withheld == 0")) + g + transform_with(g) +
+  rasterize(1, "max", filter = drop_z_above(80), ofile = a[[2]])
 invisible(exec(p, on = a[[1]], ncores = as.integer(Sys.getenv("CHM_THREADS", "2")), progress = FALSE))
 """
 

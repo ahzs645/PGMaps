@@ -123,10 +123,13 @@ def tin_raster(x, y, z, res=0.5, max_edge=0.0, edge3d=False) -> np.ndarray:
     out = np.full((n, n), np.nan)
     if len(x) < 3:
         return out
-    pts = np.column_stack([x, y])
+    # local coordinates: at UTM magnitudes (5,000,000 m) Qhull's triangulation and barycentric
+    # transform lose enough precision to pick the wrong triangle, which put this file's answer
+    # metres off while lidR, lasR and PDAL agreed with each other to the millimetre
+    pts = np.column_stack([x - X0, y - Y0])
     tri = Delaunay(pts)
-    cx = X0 + (np.arange(n) + 0.5) * res
-    cy = Y1 - (np.arange(n) + 0.5) * res
+    cx = (np.arange(n) + 0.5) * res
+    cy = (Y1 - Y0) - (np.arange(n) + 0.5) * res
     gx, gy = np.meshgrid(cx, cy)
     q = np.column_stack([gx.ravel(), gy.ravel()])
     s = tri.find_simplex(q)

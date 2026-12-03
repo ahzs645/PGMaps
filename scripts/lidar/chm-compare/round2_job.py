@@ -19,6 +19,9 @@ timing, one library at a time, nothing else running:
   p2r       raw LAZ to p2r at 1 m (`p2r_matched.py`, `round2_lidr.R p2r`), three repeats in rotating
             order, each run's wall time, process-tree memory and GPU memory;
   then the GPU library's fixture and window products (the CPU VM has no GPU).
+lasr-redo, on the accuracy VM after it: lasR's fixture and window steps again (`python round2_job.py
+  lasr-redo lasr`), after lasR 0.22 was found to accept LAStools-style filters silently and keep every
+  point; the windows' shared inputs are reused.
 
 Every step's failure is recorded and the job carries on. Results: /content/r2/out/<lane>.tar.gz.
 """
@@ -345,6 +348,11 @@ def main():
             step("chunks", chunks)
             step("density", density)
             step("faib", faib)
+    elif lane == "lasr-redo":
+        # lasR again on the fixture and every window, after its LAStools-style filters were found
+        # to be ignored; the windows' shared inputs are reused, and the archive holds everything
+        step("fixture", fixture, ["lasr"])
+        step("windows", windows, ["lasr"])
     else:
         step("timing", timing, engines)
         if "gpu" in engines:
