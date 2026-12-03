@@ -225,7 +225,7 @@ export interface ReportContext {
      */
     sheetsFullPage?: boolean
     /**
-     * Whether the report checks a harvest already made (`harvested`: the post-harvest four-panel report, 29) or
+     * Whether the report checks a harvest already made (`harvested`: the post-harvest four-panel report, 30) or
      * assesses a proposal (`planned`, the default). Changes the four-panel parts' wording only, never a figure.
      */
     harvestPhase?: 'planned' | 'harvested'
