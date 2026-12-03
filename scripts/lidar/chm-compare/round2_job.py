@@ -74,7 +74,8 @@ def setup(engines):
     if marker.exists():
         return
     codename = subprocess.run(["lsb_release", "-cs"], capture_output=True, text=True).stdout.strip()
-    sh("pip install -q 'laspy[lazrs]' rasterio scipy psutil pyproj whitebox matplotlib")
+    # the job's own interpreter: on Colab `pip` and `python` are not the same Python
+    sh(f"{sys.executable} -m pip install -q 'laspy[lazrs]' rasterio scipy psutil pyproj whitebox matplotlib")
     if "lidr" in engines or "lasr" in engines:
         sh(f"curl -fsSL https://raw.githubusercontent.com/eddelbuettel/r2u/master/inst/scripts/add_cranapt_{codename}.sh | bash >/dev/null"
            " && apt-get install -y -qq r-cran-lidr r-cran-terra r-cran-sf r-cran-jsonlite r-cran-future libgdal-dev libgeos-dev libproj-dev >/dev/null")
@@ -84,13 +85,13 @@ def setup(engines):
         sh(f"cd {ROOT} && curl -fsSL https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj bin/micromamba"
            f" && {ROOT}/bin/micromamba create -y -q -p {ROOT}/pdalenv -c conda-forge pdal >/dev/null")
     if "whitebox" in engines:
-        sh("python -c 'import whitebox; whitebox.WhiteboxTools().version()'")
+        sh(f"{sys.executable} -c 'import whitebox; whitebox.WhiteboxTools().version()'")
     cpu = subprocess.run("grep -m1 'model name' /proc/cpuinfo", shell=True, capture_output=True, text=True).stdout.split(":")[-1].strip()
     gpu = subprocess.run("nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null", shell=True, capture_output=True, text=True).stdout.strip()
     versions = subprocess.run(
         "Rscript -e 'for (p in c(\"lidR\",\"lasR\")) if (requireNamespace(p, quietly=TRUE)) cat(p, as.character(packageVersion(p)), \"\\n\")' 2>/dev/null;"
         f" {ROOT}/pdalenv/bin/pdal --version 2>/dev/null | grep -o 'pdal [0-9.]*';"
-        " python -c 'import cupy; print(\"cupy\", cupy.__version__)' 2>/dev/null; python -c 'import whitebox; print(whitebox.WhiteboxTools().version().splitlines()[0])' 2>/dev/null",
+        f" {sys.executable} -c 'import cupy; print(\"cupy\", cupy.__version__)' 2>/dev/null; {sys.executable} -c 'import whitebox; print(whitebox.WhiteboxTools().version().splitlines()[0])' 2>/dev/null",
         shell=True, capture_output=True, text=True).stdout
     info = {"cpu": cpu, "cpus": os.cpu_count(), "memory_gb": round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30, 1),
             "gpu": gpu or None, "versions": versions.strip().splitlines()}

@@ -128,8 +128,10 @@ against the installed versions and the libraries' own source before being writte
 - **GPU triangulation exists.** CuPy 14.0.1 has `cupyx.scipy.spatial.Delaunay`. The second round
   compares it with the first round's CPU triangulation.
 
-The review also suggested PDAL's TIN (`filters.delaunay`, `filters.faceraster`, `writers.raster`) and
-lasR's Python interface (`pylasr` 0.17.4 is on PyPI); both are in the second round.
+The review also suggested PDAL's TIN (`filters.delaunay`, `filters.faceraster`, `writers.raster`),
+which is in the second round, and lasR's Python interface (`pylasr` 0.17.4 is on PyPI), which is not:
+it drives the same C++ engine as the R package the second round runs, so it would measure the same
+code.
 
 ## Sources that are not in the comparison
 
@@ -142,7 +144,49 @@ lasR's Python interface (`pylasr` 0.17.4 is on PyPI); both are in the second rou
 
 ## Results
 
-_Pending: the Colab run of both sites is in progress._
+### First round: what it showed before the second
+
+Kimberley (083D047, 28.06 million returns, 19.4 per m²) finished in every lane but lidR's whole-tile
+catalogue run, which was still running when this was written. Quesnel (093B097, about seven times the
+returns) finished in PDAL; Whitebox failed on it (below), and the GPU lane was stopped after 17
+minutes to free the VM for the second round's timing lane, since the GPU lane's time on Kimberley was
+already known to be almost all CPU triangulation.
+
+Pairwise on Kimberley, over cells both rasters fill:
+
+| Product        | Pair             | Mean abs. difference | 99th percentile | Within 10 cm |
+| -------------- | ---------------- | -------------------- | --------------- | ------------ |
+| p2r 1 m        | PDAL vs GPU      | 0.50 m               | 4.5 m           | 51 %         |
+| p2r 1 m        | PDAL vs Whitebox | 4.18 m               | 31.4 m          | 6 %          |
+| p2r 0.5 m      | PDAL vs GPU      | 0.52 m               | 4.8 m           | 52 %         |
+| p2r 0.5 m      | PDAL vs Whitebox | 3.50 m               | 30.5 m          | 8 %          |
+| TIN 0.5 m      | GPU vs Whitebox  | 1.49 m               | 15.5 m          | 20 %         |
+| pit-free 0.5 m | GPU vs Whitebox  | 1.74 m (−1.19 bias)  | 22.0 m          | 21 %         |
+
+- **PDAL and the GPU agree to half a metre on a highest-return raster.** Both take the highest return
+  in a cell; the half metre is their two grounds (PDAL's local triangulation of the 10 nearest ground
+  returns against a 0.25 m gridded TIN read bilinearly). The second round's window A, with every
+  library on the same normalised points, is what isolates the canopy step.
+- **Whitebox's rasters are placed about a cell off.** Its p2r agrees best with PDAL's when shifted one
+  cell down and one right (mean difference 1.7 m against 4.2 m unshifted), so the 4 m is mostly
+  placement, not height. Its rasters also carry no CRS: they read as an unnamed engineering CRS, which
+  the comparison now accepts only on an identical grid and records as `no crs`. The second round's
+  fixture, a dozen returns with known cells, says where Whitebox puts each one.
+- **Whitebox's TIN reaches far past the survey.** A third of Kimberley's tile box lies outside the
+  survey's footprint. Inside it every TIN product fills all but 0.03 % of cells; outside it, Whitebox's
+  TIN draws heights over 37 % of the empty area and the GPU's over 14 %: long triangles bridged from
+  the footprint's edge, which a TIN without an edge limit makes and a pit-free's 1.5 m limit should
+  stop. Whitebox's pit-free also reads 1.2 m lower on average.
+- **Whitebox failed on Quesnel without an error.** `LidarDigitalSurfaceModel` returned 0 (success) after
+  1,427 s but wrote no file; every other product had been written. The run peaked at 11.4 GB of the
+  VM's 12.7 GB. The first round's script then archived the run as done; the second round's records it
+  as failed with the missing products named.
+- **The pit-free method does what it claims.** On the GPU lane, pit-free cut within-crown dips that kept
+  a height from 2,490 per hectare (TIN) to 1,250, and the number of separate canopy gaps under 2 m from
+  63,900 to 12,700; the TIN's mean height was 1.8 m under the pit-free's.
+- **A highest-return raster at 0.5 m leaves 6.3 % of the footprint's cells empty** at 19 returns per
+  m² (PDAL, GPU and Whitebox alike), where the TIN products leave none. That is the case for a TIN,
+  pit-free or a fill at 0.5 m at this density, or for p2r at 1 m.
 
 ## How fast
 

@@ -39,12 +39,24 @@ def read(path: Path):
         return a, src.transform, src.crs
 
 
-def on_grid(path: Path, ref_path: Path) -> tuple[np.ndarray, bool]:
-    """The raster on the reference grid; True when it had to be resampled to get there."""
+def placed(crs) -> bool:
+    """A CRS that locates the grid on the earth; WhiteboxTools' rasters read as an unnamed engineering CRS."""
+    return crs is not None and (crs.is_projected or crs.is_geographic)
+
+
+def on_grid(path: Path, ref_path: Path) -> tuple[np.ndarray, bool | str]:
+    """The raster on the reference grid, and how it got there: False when it was already on it,
+    True when it was resampled, "no crs" when it is the same grid but carries no CRS (WhiteboxTools
+    writes none), which is taken as the reference's and recorded."""
     a, t, crs = read(path)
     r, rt, rcrs = read(ref_path)
-    if crs == rcrs and all(abs(getattr(t, k) - getattr(rt, k)) < 1e-9 for k in "abcdef") and a.shape == r.shape:
+    same_grid = all(abs(getattr(t, k) - getattr(rt, k)) < 1e-9 for k in "abcdef") and a.shape == r.shape
+    if same_grid and crs == rcrs:
         return a, False
+    if same_grid and not (placed(crs) and placed(rcrs)):
+        return a, "no crs"
+    if not (placed(crs) and placed(rcrs)):
+        raise ValueError(f"{path.name}: no CRS and not on the reference grid; cannot place it")
     out = np.full(r.shape, np.nan)
     reproject(a, out, src_transform=t, src_crs=crs, dst_transform=rt, dst_crs=rcrs, resampling=Resampling.nearest,
               src_nodata=np.nan, dst_nodata=np.nan)

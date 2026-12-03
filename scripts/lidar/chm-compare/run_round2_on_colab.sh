@@ -29,7 +29,7 @@ import os, subprocess
 for f in ("$lane.done", "$lane.failed", "$lane.seen", "$lane.log"):
     if os.path.exists(f"/content/r2/{f}"):
         os.remove(f"/content/r2/{f}")
-subprocess.Popen("cd /content/r2 && nohup python -u round2_job.py $lane $engines > $lane.log 2>&1 && touch $lane.done || touch $lane.failed",
+subprocess.Popen("cd /content/r2 && nohup /usr/bin/python3 -u round2_job.py $lane $engines > $lane.log 2>&1 && touch $lane.done || touch $lane.failed",
                  shell=True, start_new_session=True)
 print("started round 2 $lane on $session")
 PY
