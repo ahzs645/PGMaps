@@ -32,6 +32,11 @@ PAIRS = {
 PREFIX = {"pdal": "pdal", "whitebox": "wbt", "gpu": "gpu", "lasr": "lasr"}
 
 
+def placed(crs) -> bool:
+    """A CRS that locates the grid on the earth."""
+    return crs is not None and (crs.is_projected or crs.is_geographic)
+
+
 def read_on(ref_path: Path, path: Path) -> tuple[np.ndarray, np.ndarray, bool]:
     """Both rasters on the reference grid; `moved` says whether the engine's grid had to be resampled."""
     with rasterio.open(ref_path) as ref, rasterio.open(path) as src:
@@ -44,7 +49,11 @@ def read_on(ref_path: Path, path: Path) -> tuple[np.ndarray, np.ndarray, bool]:
         dr = (rt.f - st.f) / res
         # a direct copy needs the same CRS and the same affine terms apart from the origin, which
         # must sit a whole number of cells away
-        same_res = src.crs == ref.crs and all(abs(getattr(st, k) - getattr(rt, k)) < 1e-9 for k in "abde")
+        # WhiteboxTools writes no CRS (it reads as an unnamed engineering CRS): taken as the
+        # reference's and recorded as "no crs"
+        no_crs = not (placed(src.crs) and placed(ref.crs))
+        src_crs = ref.crs if no_crs else src.crs
+        same_res = (no_crs or src.crs == ref.crs) and all(abs(getattr(st, k) - getattr(rt, k)) < 1e-9 for k in "abde")
         if same_res and abs(dc - round(dc)) < 1e-6 and abs(dr - round(dr)) < 1e-6:
             b = np.full(a.shape, np.nan, np.float32)
             s = src.read(1).astype(np.float32)
@@ -53,13 +62,13 @@ def read_on(ref_path: Path, path: Path) -> tuple[np.ndarray, np.ndarray, bool]:
             re, ce = min(a.shape[0], r0 + s.shape[0]), min(a.shape[1], c0 + s.shape[1])
             if re > rs and ce > cs:
                 b[rs:re, cs:ce] = s[rs - r0 : re - r0, cs - c0 : ce - c0]
-            moved = False
+            moved = "no crs" if no_crs else False
         else:
             b = np.full(a.shape, np.nan, np.float32)
-            reproject(src.read(1).astype(np.float32), b, src_transform=src.transform, src_crs=src.crs,
+            reproject(src.read(1).astype(np.float32), b, src_transform=src.transform, src_crs=src_crs,
                       dst_transform=ref.transform, dst_crs=ref.crs, resampling=Resampling.nearest,
                       src_nodata=np.nan, dst_nodata=np.nan)
-            moved = True
+            moved = "no crs, resampled" if no_crs else True
         if src.nodata is not None and not np.isnan(src.nodata):
             b[b == src.nodata] = np.nan
     return a, b, moved
