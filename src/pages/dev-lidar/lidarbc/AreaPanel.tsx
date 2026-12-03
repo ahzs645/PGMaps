@@ -29,7 +29,7 @@ import {
 } from '@/lib/lidar/bcLidarIndex'
 import type { AreaShape } from '@/lib/lidar/lidarBcArea'
 import type { AreaCoverage, TileCoverage, TileVerdict } from '@/lib/lidar/lidarBcAreaCoverage'
-import { MEASURE_MAX_FILES, SAMPLE, SAMPLE_COLOURS } from '@/lib/lidar/demFileCoverage'
+import { isPointCloudFile, MEASURE_MAX_FILES, SAMPLE, SAMPLE_COLOURS } from '@/lib/lidar/demFileCoverage'
 import { DATA_KINDS, type DataKind, type DownloadOption } from '@/lib/lidar/lidarBcDownloadPlan'
 import { pickedBytes, pickedCsv, pickedGeoJson, pickedLinks, type PickedTile } from '@/lib/lidar/lidarBcSelection'
 import { cn } from '@/lib/utils'
@@ -593,8 +593,8 @@ export function DownloadStep({
               <TileFiles tiles={files} name={`lidarbc-${kind}`} />
               <p className="text-2xs text-muted-foreground">
                 The province&rsquo;s store lets a browser download each file but not this page fetch them: download them
-                one by one, or hand the links file to <code>wget -i</code> or a download manager. Then measure the
-                rasters in step 4.
+                one by one, or hand the links file to <code>wget -i</code> or a download manager. Then check the
+                downloaded files in step 4.
               </p>
             </div>
           )}
@@ -604,7 +604,7 @@ export function DownloadStep({
   )
 }
 
-/** Step 4: measure downloaded GeoTIFFs over the blocks, the exact share with elevations. */
+/** Step 4: check raster elevations and estimate point-cloud return coverage over the blocks. */
 export function MeasureStep({
   ready,
   measure,
@@ -618,19 +618,28 @@ export function MeasureStep({
 }) {
   const { result } = measure
   const lazFiles = measure.files.filter((file) => /\.laz$/i.test(file.name))
+  const pointClouds = result?.files.some((file) => !file.error && isPointCloudFile(file.name))
+  const rasters = result?.files.some((file) => !file.error && !isPointCloudFile(file.name))
+  const coverageLabel = pointClouds
+    ? rasters
+      ? 'Elevation or return coverage'
+      : 'Estimated return coverage'
+    : 'Elevations'
+  const gapLabel = pointClouds ? 'No data detected here' : 'No elevations here'
   return (
     <StepSection
       step={4}
       title="Check the downloaded files"
       status={!ready ? 'todo' : result ? 'done' : 'current'}
-      summary={result ? `Elevations over ${percent(result.elevationShare)}` : 'The exact share with elevations'}
+      summary={result ? `${coverageLabel}: ${percent(result.elevationShare)}` : 'Check coverage within the blocks'}
       reference={
         <InfoTip label="How files are measured">
           LidarBC&rsquo;s files cannot be read by this page from the province (its store sends no CORS headers), so pick
-          the DEM or DSM GeoTIFFs you downloaded. Each file is read in place, only the rows the blocks cross: a 600 MB
-          sheet costs a few megabytes. The blocks are sampled on a grid at most 1 m apart, up to 250,000 points, and
-          each point reads the file&rsquo;s cell under it (or one within a point&rsquo;s spacing of it, for a large
-          area). Nothing is uploaded.
+          the GeoTIFFs or point clouds you downloaded. For GeoTIFFs, each file is read in place, only the rows the
+          blocks cross: a 600 MB sheet costs a few megabytes. The blocks are sampled on a grid at most 1 m apart, up to
+          250,000 points, and each point reads the file&rsquo;s cell under it (or one within a point&rsquo;s spacing of
+          it, for a large area). For LAS and LAZ, the check estimates coverage using sampled return locations, not
+          ground classification. Nothing is uploaded.
         </InfoTip>
       }
       defaultOpen={false}
@@ -677,26 +686,32 @@ export function MeasureStep({
               <StatGroup
                 variant="tiles"
                 size="sm"
-                aria-label="Measured coverage of the blocks"
+                aria-label="Coverage of the blocks"
                 items={[
-                  { label: 'Elevations', value: percent(result.elevationShare), tone: 'success' },
+                  { label: coverageLabel, value: percent(result.elevationShare), tone: 'success' },
                   {
-                    label: 'Empty in file',
+                    label: gapLabel,
                     value: percent(result.emptyShare),
                     tone: result.emptyShare > 0 ? 'danger' : 'muted',
                   },
-                  { label: 'No file', value: percent(result.noFileShare), tone: 'muted' },
+                  { label: 'No readable file here', value: percent(result.noFileShare), tone: 'muted' },
                 ]}
               />
               <p className="text-xs text-foreground">
-                Elevations cover {percent(result.elevationShare)} of the blocks (
+                {coverageLabel}: {percent(result.elevationShare)} of the blocks (
                 {hectares(result.elevationShare * result.areaM2)}
                 {` of ${hectares(result.areaM2)})`}
                 {result.emptyShare > 0.001
-                  ? `; ${percent(result.emptyShare)} lies inside a file with no elevations there`
+                  ? `; ${percent(result.emptyShare)} lies within file bounds with no ${pointClouds ? 'data detected' : 'elevations'}`
                   : ''}
                 .
               </p>
+              {pointClouds && (
+                <p className="text-2xs text-muted-foreground">
+                  Return coverage is estimated from sampled points. It includes vegetation and other non-ground returns.
+                  No sampled returns does not mean the file is empty.
+                </p>
+              )}
               <KeyValueRows
                 variant="divided"
                 size="sm"
@@ -708,21 +723,23 @@ export function MeasureStep({
                         (file.extentShare === 0
                           ? 'Does not reach the blocks'
                           : file.elevationShare === 0
-                            ? 'Empty here'
-                            : `${percent(file.elevationShare)} (reaches ${percent(file.extentShare)})`)}
+                            ? isPointCloudFile(file.name)
+                              ? 'No sampled returns in the selected area'
+                              : 'No elevations here'
+                            : `${percent(file.elevationShare)} ${isPointCloudFile(file.name) ? 'estimated return coverage' : 'elevation coverage'} (bounds reach ${percent(file.extentShare)})`)}
                     </span>
                   ),
                 }))}
               />
               <p className="text-2xs text-muted-foreground">
-                {result.samples.toLocaleString(DEFAULT_LOCALE)} points{' '}
+                {result.samples.toLocaleString(DEFAULT_LOCALE)} area samples{' '}
                 {result.spacingM.toFixed(result.spacingM < 10 ? 1 : 0)} m apart.
               </p>
               <label className="flex items-center gap-2 text-xs">
                 <input type="checkbox" checked={shown} onChange={(e) => onShown(e.target.checked)} />
                 Show on the map
               </label>
-              {shown && <MeasuredLegend />}
+              {shown && <MeasuredLegend coverageLabel={coverageLabel} gapLabel={gapLabel} />}
               <TextButton onClick={measure.clear}>Clear</TextButton>
             </div>
           )}
@@ -732,14 +749,14 @@ export function MeasureStep({
   )
 }
 
-function MeasuredLegend() {
+function MeasuredLegend({ coverageLabel, gapLabel }: { coverageLabel: string; gapLabel: string }) {
   return (
     <div className="flex flex-wrap gap-3 text-2xs text-muted-foreground">
       {(
         [
-          [SAMPLE.elevation, 'Elevations'],
-          [SAMPLE.empty, 'Empty in file'],
-          [SAMPLE.noFile, 'No file'],
+          [SAMPLE.elevation, coverageLabel],
+          [SAMPLE.empty, gapLabel],
+          [SAMPLE.noFile, 'No readable file here'],
         ] as const
       ).map(([state, label]) => (
         <span key={state} className="flex items-center gap-1">
