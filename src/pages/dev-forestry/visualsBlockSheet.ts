@@ -74,6 +74,7 @@ import type { RasterImage } from '@/lib/mapSheet/drawOps'
 import { PAPER_SIZES, type PaperId } from '@/lib/mapSheet/layout'
 import { formatScale, MAX_SHEET_SCALE } from '@/lib/mapSheet/scale'
 import type { AreaSymbol, LineSymbol } from '@/lib/mapSheet/symbols'
+import type { ReportMapStyle } from './reportMaps'
 import type { AssessmentMask, TargetPolygon, Viewpoint } from './types'
 
 /** The map style that draws PGMaps' own sheet symbols. Any other value is a figure style's id. */
@@ -162,7 +163,7 @@ const AREA_ROLES: readonly SheetAreaRole[] = [
 ]
 
 /** A style's own area symbol for a role, under the name its legend gives it; null when it draws none. */
-function presetArea(preset: ViaStylePreset | null, role: SheetAreaRole): AreaSymbol | null {
+function presetArea(preset: ViaStylePreset | null, role: ViaRole): AreaSymbol | null {
   const symbol = preset?.symbols[role]?.symbol
   if (!symbol || symbol.kind !== 'area') return null
   return { ...symbol, label: preset!.legend.order.find((entry) => entry.role === role)?.label ?? ROLE_NAMES[role] }
@@ -211,13 +212,32 @@ export function visualsSheetSymbols(styleId: string): {
  * A figure style's block and opening symbols for the VIA report's maps (`ReportMapStyle`, `reportMaps.ts`): only
  * the roles the style itself draws, so a map keeps its own symbol for the other. Undefined for the maps' own symbols.
  */
-export function figureMapStyle(styleId: string): { block?: AreaSymbol; opening?: AreaSymbol } | undefined {
+export function figureMapStyle(styleId: string): ReportMapStyle | undefined {
   const preset = styleId === SHEET_SYMBOLS_STYLE ? null : findPreset(styleId)
   if (!preset) return undefined
   const block = presetArea(preset, 'proposedBlock')
   const opening = presetArea(preset, 'existingNonVeg')
-  return block || opening ? { ...(block ? { block } : {}), ...(opening ? { opening } : {}) } : undefined
+  // The style's own VQO zones, where it gives them: the inventory polygons are filled in its colours.
+  const vqo = Object.fromEntries(
+    VQO_ROLES.flatMap(([code, role]) => {
+      const symbol = presetArea(preset, role)
+      return symbol ? [[code, symbol]] : []
+    }),
+  ) as ReportMapStyle['vqo']
+  const hasVqo = !!vqo && Object.keys(vqo).length > 0
+  return block || opening || hasVqo
+    ? { ...(block ? { block } : {}), ...(opening ? { opening } : {}), ...(hasVqo ? { vqo } : {}) }
+    : undefined
 }
+
+/** Each established VQO code and the figure style role that draws its zone. */
+const VQO_ROLES = [
+  ['P', 'vqoPreservation'],
+  ['R', 'vqoRetention'],
+  ['PR', 'vqoPartialRetention'],
+  ['M', 'vqoModification'],
+  ['MM', 'vqoMaximumModification'],
+] as const
 
 /** The figure styles that restyle the report's maps: those with a block or an opening symbol of their own. */
 export function reportMapStyles(): { value: string; label: string }[] {

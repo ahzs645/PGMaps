@@ -171,7 +171,7 @@ const BEFORE_NOTE: Record<'photo' | 'render', string> = {
 }
 
 /** The view's picture before the proposal, labelled by where it came from. */
-function beforeSlot(ctx: ReportContext, name: string, labels: { photo: string; render: string }): FigureSlot {
+export function beforeSlot(ctx: ReportContext, name: string, labels: { photo: string; render: string }): FigureSlot {
   const before = ctx.images?.before?.[name] ?? null
   return {
     label: before ? labels[before.source] : labels.photo,
@@ -188,7 +188,12 @@ function beforeNote(before: ReportFigure & { source: 'photo' | 'render' }): stri
   return BEFORE_NOTE[before.source]
 }
 
-function afterSlot(ctx: ReportContext, name: string, label: string, markBlocks?: FigureSlot['markBlocks']): FigureSlot {
+export function afterSlot(
+  ctx: ReportContext,
+  name: string,
+  label: string,
+  markBlocks?: FigureSlot['markBlocks'],
+): FigureSlot {
   const plain = ctx.images?.after?.[name]
   return {
     label,

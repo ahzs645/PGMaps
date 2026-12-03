@@ -203,6 +203,11 @@ export type ReportBlock =
       side: FigureSlot[]
       /** Right column: before, then after. */
       main: FigureSlot[]
+      /**
+       * Lay the right column's places out two to a row (a four-panel sheet: photograph, bare earth, before and after)
+       * instead of stacked. Stacked when absent.
+       */
+      mainColumns?: 2
     }
   /**
    * Pictures of one view stacked one over the other (photograph over simulation, existing over proposed), on a page

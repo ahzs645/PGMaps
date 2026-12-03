@@ -1291,6 +1291,97 @@ export const ARROWS_NO_OUTLINES: ViaStylePreset = {
   ],
 }
 
+// ---------------------------------------------------------------- family J: bare-earth landform fill
+
+/**
+ * The four-panel sheets' bare-earth panel (27 p12–15, 28 p11–13, 29 p10–12): the landform filled translucent magenta
+ * on the ground, each block filled pale yellow, the blocks named in bold black text over a black arrow, and a small
+ * white "Landforms" key. The other three panels (photograph, before, after) carry no symbols.
+ */
+export const BARE_EARTH_LANDFORM_FILL: ViaStylePreset = {
+  id: 'bare-earth-landform-fill',
+  name: 'Bare earth · magenta landform fill, yellow blocks, arrow labels',
+  family: 'J',
+  sources: [
+    '28 p13 (Rendering, bare earth panel; page sampled at 110 dpi: landform over ground median #a51287, key swatch #eeb9fe, block #fef18f)',
+    '29 p11–13 and 30 p10–12 (the same panel and key)',
+  ],
+  tone: 'colour',
+  labelStyle: 'halo',
+  cropToLandform: false,
+  symbols: {
+    landform: {
+      symbol: fillArea('Landform 1', '#cc00ff', 0.6),
+      spec: 'Translucent magenta over the bare ground: #cc00ff at 0.6 over the render brown #7f4716 gives about #a51287, the median sampled on 28 p13; over white in the key it reads #eeb9fe. No outline',
+      data: { source: 'Landform (role "landscape"), visible part' },
+    },
+    proposedBlock: {
+      symbol: fillArea('Proposed Blocks', '#ffff00', undefined, [{ color: '#e84f00', width: 1.2, ...round }]),
+      spec: 'Yellow fill #ffff00 with an orange-red outline #e84f00, as the viewpoint location map keys it (28 p12 legend, sampled at 200 dpi); on the bare-earth panel the lit fill reads #fef18f (28 p13)',
+      data: { source: 'Proposed blocks, visible part' },
+    },
+    existingNonVeg: {
+      symbol: outlineArea('Adjacent Block', '#e79a00', 1.2),
+      spec: 'Orange outline #e79a00, no fill: the location map’s adjacent block (28 p12 legend, median #e79a00)',
+      data: { source: 'Existing openings still counting (role "harvested", alterationWeight > 0)' },
+    },
+    vqoPreservation: {
+      symbol: fillArea('P', '#abd9a8'),
+      spec: 'Solid tint #abd9a8, no outline: the location map’s VLI key (28 p12, median)',
+      data: { source: 'Established VQO polygons (the plan’s EVQO layer), live from DataBC' },
+    },
+    vqoRetention: {
+      symbol: fillArea('R', '#fec387'),
+      spec: 'Solid tint #fec387, no outline (28 p12 VLI key, median)',
+      data: { source: 'Established VQO polygons (the plan’s EVQO layer), live from DataBC' },
+    },
+    vqoPartialRetention: {
+      symbol: fillArea('PR', '#cfaad5'),
+      spec: 'Solid tint #cfaad5, no outline (28 p12 VLI key, median)',
+      data: { source: 'Established VQO polygons (the plan’s EVQO layer), live from DataBC' },
+    },
+    vqoModification: {
+      symbol: fillArea('M', '#f39190'),
+      spec: 'Solid tint #f39190, no outline (28 p12 VLI key, median)',
+      data: { source: 'Established VQO polygons (the plan’s EVQO layer), live from DataBC' },
+    },
+    vqoMaximumModification: {
+      symbol: fillArea('MM', '#9fc1dc'),
+      spec: 'Solid tint #9fc1dc, no outline (28 p12 VLI key, median)',
+      data: { source: 'Established VQO polygons (the plan’s EVQO layer), live from DataBC' },
+    },
+  },
+  labels: {
+    block: {
+      size: 11,
+      style: 'bold',
+      color: BLACK,
+      leader: { stroke: s(BLACK, 1) },
+      spec: '"Block name": bold black text about 1 % of the panel width, a black arrow from it to the block (28 p13); a block not seen is named "not visible" on the after panel',
+    },
+  },
+  legend: {
+    where: 'inset-top-left',
+    title: { text: 'Landforms', size: 8, color: BLACK },
+    entry: { size: 8, color: BLACK },
+    swatch: { w: 20, h: 9, gap: 4 },
+    rowPitch: 12,
+    box: { kind: 'area', label: 'Legend box', fill: WHITE, outline: [] },
+    order: [{ role: 'landform', label: 'Landform 1' }],
+  },
+  panelLabels: {
+    box: { kind: 'area', label: 'Panel label box', fill: '#e6e6e6', outline: [{ color: '#7f7f7f', width: 1.5 }] },
+    text: { size: 9, color: '#333333' },
+    labels: ['Rendering - Bare Earth'],
+  },
+  gaps: [
+    'The references render the bare-earth panel with no trees, the ground a flat brown (#7f4716); PGMaps draws its fills over its own render, trees and all.',
+    'The references put the Landforms key at the panel’s bottom left; the preset’s inset legends sit at the top.',
+    'The references print the calculation in the sheet’s header, not on the picture; the four-panel recipe prints it in the sheet’s facts.',
+    'The location map (28 p12) also keys wildlife tree patches (#62a943), proposed and existing roads, trails, lines of force (down #e04a17, up #73b0ff), each viewpoint as a yellow VP disc with its field of view dashed red, an inventory table and a viewing details table; the report’s maps draw the blocks, openings and VQO tints from this style, the rest in their own symbols.',
+  ],
+}
+
 /**
  * The figure style used when none is chosen: the road view's, an analysis sheet's and anything drawn over an own photo
  * with the sheet's look. One id, here, so the photo and the sheet cannot drift apart.
@@ -1312,6 +1403,7 @@ export const VIA_STYLE_PRESETS: readonly ViaStylePreset[] = [
   EXTRAS,
   PERSPECTIVE_OVERLAY,
   ARROWS_NO_OUTLINES,
+  BARE_EARTH_LANDFORM_FILL,
 ]
 
 export const presetById = (id: string) => {

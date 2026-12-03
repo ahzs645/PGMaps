@@ -5171,6 +5171,20 @@ proposed blocks filled yellow-tan, existing openings paler tan, underlined label
 arrowed leaders that turn white over the forest (*Underlined label · arrow*; plain *Underlined
 label* stays available), and the camera block. The EVQO polygons load whenever this style is chosen.
 
+**Bare earth · magenta landform fill** (`bare-earth-landform-fill`, family J) is
+the bare-earth panel of the four-panel sheets (28 to 30): the landform in
+translucent magenta, proposed blocks yellow with an orange-red edge, adjacent
+blocks outlined orange, block labels in bold black with a halo and a black
+leader, and a "Landforms" key at top left. Its VQO roles carry the location
+map's tints (P, R, PR, M, MM), which the report's overview map draws in place of
+the VQO hatching: a figure style reaches the report's maps through
+`figureMapStyle` (`ReportMapStyle.vqo` beside `block` and `opening`), and a style
+without VQO roles keeps the hatching. The references draw the panel with no
+trees; PGMaps draws the view as rendered, and the preset's gaps say so with the
+location map symbols it does not draw (wildlife tree patches, roads and trails,
+lines of force, the viewpoint disc and its field of view, and the tables beside
+the map). The portrait end map (`reportEndMap.ts`) keeps its own linework.
+
 **Exports.** *Save & export* → **Analysis sheet** composes a saved view in any style as PDF
 (`renderPdf.ts`) or PNG (`sheetPng.ts`), with a preview. Family A styles print
 the tabloid analysis sheet (title block, figure, facts, visual inventory key,
@@ -5396,6 +5410,8 @@ below). The reports share most of their parts:
 | Simulation against the result (21)                 | The regulation's criteria, the viewpoint comparison (established, simulated, post-harvest), findings              |
 | Consultant VIA (22, 23)                            | Regulatory frame, the three elements, Table 7, the term tables, methods, Tables 1-5, block discussion, references |
 | Environmental assessment visual memo, no VQO (26)  | Existing conditions from the inventory read, observer viewpoints, visibility per viewpoint, effect criteria       |
+| Four-panel VIA (28, 29) | Declaration, VQO classes and ranges, viewing duration, viewpoint selection, the summary form, mapping sign-off, one four-panel sheet per viewpoint |
+| Four-panel VIA, after harvest (30) | As 28 and 29, worded for the harvest, with the baseline assessment beside each viewpoint and the harvest's completion and photograph dates |
 
 A viewpoint prints by its place. Where several views share one, a view of
 interest prints its own name when no other view has it (two arrows of one
@@ -5906,6 +5922,30 @@ rows than the aspect allows make it taller. It is drawn by the report itself (th
 picture covers a box of the band's shape), so the view's framing, the pictures
 and every figure stay unchanged; a field photograph keeps its own framing.
 
+**Four-panel sheets** (`partsFourPanel.ts`, recipes `four-panel-via` and
+`four-panel-post-harvest`, format `four-panel-gross`; references 28 to 30) print
+each viewpoint on its own 11 × 17 page: the viewpoint's facts down the side
+(the references band them across the top) and four places two to a row
+(`figurePage`'s `mainColumns: 2`, drawn by `pdf.ts`'s `gridMain`, the HTML's
+`vf-main-2` grid and a two-column table in Word): the field photograph, the
+view's analysis figure in *Bare earth · magenta landform fill*, a render before
+harvest and the render after. When the before picture is a photograph, the
+before render is PGMaps' own (`ReportImages.beforeRender`, from the view's before
+render, only beside PGMaps' after); a place nobody gave a picture prints nothing
+in a file and is listed to complete. The summary form puts one column per
+viewpoint: its place in BC Albers to the metre (`albersOf`), the basic
+definition by eye, each design factor as "Good (−1)", roads and retention, Y,
+X on the format's rule, the multiplier 1 + 0.14 Y, the adjusted figure and its
+Table 2 category, three Yes/No questions and the final rating on a 1-5 scale.
+Each column is rated by its own step 4 (`viewAssessment`: the view's capture
+away from the station, the run's assessment at it), and a column with none
+stays blank and is listed, never filled from another. The class ranges are
+`table2Range`'s, never copied. The references list seven factors and leave
+retention (Table 5) out; PGMaps prints it so Y adds up, and prints the
+multiplier where the references printed the adjustment inconsistently.
+`harvestPhase` changes only the wording ("Planned harvest year" or "Harvest
+year"); every figure is the same.
+
 **Pictures and pages.** How big each picture prints and on what paper is the
 recipe's choice, set in Save & export's *VIA report* options under *Pictures and
 pages* (`ReportLayoutOptions.tsx`, the fields `layoutOptionFields` lists for the
@@ -5923,6 +5963,7 @@ recipes set what their references print:
 | `sheetsFullPage` | on, off | off | A figure-style family A analysis sheet prints as the whole 11 × 17 page (03, 22, 23): its headings become bookmarks and its calculation cell carries the sightline figure beside the pixel figure; lines the sheet has no cell for follow in the report | form-2001-sheets, consultant-net-private, consultant-gross |
 | `figurePagePaper` | `letter`, `tabloid` | `letter` | The figure pages (`ea-figure-pages`) on letter landscape or 11 × 17 landscape (26), `FIGURE_PAGE_GEOMETRY` | ea-visual-memo |
 | `figurePanorama` | 1.5-4 | none | The figure pages' before and after as a band this wide (26 prints about 3.5) | ea-visual-memo (3.5) |
+| `harvestPhase` | `planned`, `harvested` | `planned` | The four-panel parts' wording for a harvest proposed or already made (30); no figure changes | four-panel-via (planned), four-panel-post-harvest (harvested) |
 | `overviewMapAspect` | 0.5-2 | 4:3 | The overview map's width over height: square 1 (01, 06), portrait about 0.7-0.76 (07, 21) | appendix-1-report (1), partial-cut-form (1), board-comparison (0.76) |
 | `locationMapAspect` | 0.5-2 | 4:3 | Each viewpoint's location map (06 and 07 about 0.94) | appendix-1-report (0.94) |
 

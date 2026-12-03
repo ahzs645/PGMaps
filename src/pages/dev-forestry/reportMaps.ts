@@ -94,7 +94,12 @@ export interface ReportMapFeatures {
  * overview map, the 11 × 17 sheet in either style and the figure page's location map, and listed in their legends.
  * A role the style does not draw keeps the map's own symbol.
  */
-export type ReportMapStyle = { block?: AreaSymbol; opening?: AreaSymbol }
+export type ReportMapStyle = {
+  block?: AreaSymbol
+  opening?: AreaSymbol
+  /** The style's own symbol for each established VQO; a code it does not give keeps the maps' hatch (`vqoSymbol`). */
+  vqo?: Partial<Record<EvqoCode, AreaSymbol>>
+}
 
 export type ReportMapKind = 'overview' | 'location' | 'regional' | 'sheet'
 
@@ -290,7 +295,7 @@ export function reportMapFeatures(input: {
     inventory,
     road: input.road && input.road.length > 1 ? input.road : null,
     viewpoints: input.viewpoints.filter((vp) => Number.isFinite(vp.lng) && Number.isFinite(vp.lat)),
-    ...(input.symbols?.block || input.symbols?.opening ? { symbols: input.symbols } : {}),
+    ...(input.symbols?.block || input.symbols?.opening || input.symbols?.vqo ? { symbols: input.symbols } : {}),
   }
 }
 
@@ -1613,18 +1618,19 @@ export function composeReportMap(
   // The regional map places the project in its region: the project area stands for the scene's polygons there,
   // which its inventory, openings and blocks would otherwise bury.
   const units = plan.projectArea ? [] : features.inventory.filter((unit) => visible(unit.geometry))
+  const vqoOf = (code: EvqoCode) => features.symbols?.vqo?.[code] ?? vqoSymbol(code)
   const codes = new Set<EvqoCode>()
   let unrated = false
   for (const unit of units) {
     if (unit.code) {
       codes.add(unit.code)
-      ops.push(...areaSymbolOps(partsOf(unit.geometry), vqoSymbol(unit.code), k))
+      ops.push(...areaSymbolOps(partsOf(unit.geometry), vqoOf(unit.code), k))
     } else {
       unrated = true
       ops.push(...areaSymbolOps(partsOf(unit.geometry), REPORT_MAP_SYMBOLS.unrated, k))
     }
   }
-  for (const code of ['P', 'R', 'PR', 'M', 'MM'] as const) if (codes.has(code)) legend.push(areaRow(vqoSymbol(code)))
+  for (const code of ['P', 'R', 'PR', 'M', 'MM'] as const) if (codes.has(code)) legend.push(areaRow(vqoOf(code)))
   if (unrated) legend.push(areaRow(REPORT_MAP_SYMBOLS.unrated))
 
   const openings = plan.projectArea ? [] : features.openings.filter((opening) => visible(opening.geometry))

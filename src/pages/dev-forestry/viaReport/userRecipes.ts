@@ -133,6 +133,16 @@ export const RECIPE_OPTION_FIELDS: readonly RecipeOptionField[] = [
     whenAbsent: false,
   },
   {
+    key: 'harvestPhase',
+    label: 'Four-panel wording',
+    kind: 'choice',
+    choices: [
+      { value: 'planned', label: 'A proposal, before harvest (27, 28)' },
+      { value: 'harvested', label: 'A harvest already made (29)' },
+    ],
+    whenAbsent: 'planned',
+  },
+  {
     key: 'figurePagePaper',
     label: 'Figure pages',
     kind: 'choice',
@@ -170,6 +180,7 @@ export const LAYOUT_OPTION_PARTS: Partial<Record<keyof RecipeOptions, readonly s
   widePairAspect: ['photo-simulation-pairs', 'viewpoint-sections'],
   sheetsFullPage: ['calculations', 'appendix-sheets'],
   figurePagePaper: ['ea-figure-pages'],
+  harvestPhase: ['four-panel-declaration', 'four-panel-summary-form', 'four-panel-sheets'],
   figurePanorama: ['ea-figure-pages'],
   overviewMapAspect: ['overview-map'],
   locationMapAspect: ['viewpoint-pages', 'viewpoint-sections', 'ea-figure-pages'],

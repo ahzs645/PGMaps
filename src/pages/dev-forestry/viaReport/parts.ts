@@ -224,6 +224,11 @@ export interface ReportContext {
      * lines it does not carry follow it. Absent, it is fitted under its heading with the calculation strip.
      */
     sheetsFullPage?: boolean
+    /**
+     * Whether the report checks a harvest already made (`harvested`: the post-harvest four-panel report, 29) or
+     * assesses a proposal (`planned`, the default). Changes the four-panel parts' wording only, never a figure.
+     */
+    harvestPhase?: 'planned' | 'harvested'
     /** The paper of the figure pages (26): `letter` landscape (the default) or `tabloid`, 11 × 17 landscape. */
     figurePagePaper?: 'letter' | 'tabloid'
     /** The overview map's shape, times as wide as tall (4:3 when absent): 1 square (01, 06), about 0.7 portrait (07, 21). */
@@ -297,6 +302,12 @@ export interface ReportImages {
       }
     >
   >
+  /**
+   * Per viewpoint whose before picture is a field photograph: PGMaps' render before harvest from the same pose, for a
+   * layout that prints both (the four-panel sheets, 27). Absent where the before picture is itself a render, or the
+   * after picture is another engine's (a pair is always one renderer's).
+   */
+  beforeRender?: Readonly<Record<string, ReportFigure>>
   /** Overhead and oblique renders of the blocks (01 p7 model confirmation). */
   overhead?: readonly ReportFigure[]
   /**

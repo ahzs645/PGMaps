@@ -1499,7 +1499,27 @@ export function useVisualsExport(input: {
             ? withRows(pair.before, pair.before.renderer === 'PGMaps' ? ownFigure : (beforeFigure ?? drawn))
             : pair.before
     })
-    const drawnImages: ReportImages = { ...captured.images, after, before: pairedBefore }
+    // A field photograph's render before harvest from the same pose, for a layout that prints both (the four-panel
+    // sheets): PGMaps' own, and only beside PGMaps' after picture, as every pair is one renderer's.
+    const beforeRender: Record<string, ReportFigure> = {}
+    withFigure.forEach((view, index) => {
+      const name = names[index] ?? view.name
+      const render = captured.beforeRenders?.renders[view.id]
+      if (pairedBefore[name]?.source !== 'photo' || !render) return
+      if ((after[name]?.renderer ?? 'PGMaps') !== 'PGMaps') return
+      beforeRender[name] = withRows(
+        {
+          view: name,
+          caption: `${name}: before harvest, rendered`,
+          dataUrl: render.dataUrl,
+          width: render.width,
+          height: render.height,
+          renderer: 'PGMaps',
+        },
+        input.images[view.id]?.figure,
+      )
+    })
+    const drawnImages: ReportImages = { ...captured.images, after, before: pairedBefore, beforeRender }
     // The draft stands in for every picture not drawn yet, each at its own size and tagged with its group.
     const standIns = (images: ReportImages) =>
       withStandIns({

@@ -37,6 +37,7 @@ export const FIGURES_CSS = `@page via-figure{size:letter landscape;margin:0.45in
 .vf-empty{border:1px dashed #94a3b8;color:#64748b;font-size:11px;text-align:center;padding:10px;font-weight:400}
 .vf-note{font-size:9px;color:#475569;margin:2px 0 0}
 .vf-main .vf-sized{flex:none;align-self:center;width:min(100%,calc(3.05in * var(--ar)))}.vf-main .vf-sized .vf-pic{flex:none;aspect-ratio:var(--ar)}
+.vf-main.vf-main-2{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:0.15in}.vf-main-2 .vf-sized{width:auto;max-width:100%;align-self:start}
 .vf-page.vf-tabloid{page:via-figure-tabloid;grid-template-columns:2.83in 1fr;height:10in}.vf-tabloid .vf-main .vf-sized{width:min(100%,calc(3.75in * var(--ar)))}
 .vf-north{position:absolute;top:4px;right:4px;width:16px;height:26px}
 .vf-pair{break-before:page;break-inside:avoid;margin:0}.vf-pair h4{margin:0 0 8px}
@@ -199,7 +200,9 @@ function figurePageHtml(block: FigurePageBlock): string {
     block.number,
   )}</span>${e(block.title)}</div><div class="vf-box vf-facts">${block.facts
     .map(factLine)
-    .join('<br>')}</div>${block.side.map((s) => slot(s)).join('')}</div><div class="vf-main">${block.main
+    .join(
+      '<br>',
+    )}</div>${block.side.map((s) => slot(s)).join('')}</div><div class="vf-main${block.mainColumns === 2 ? ' vf-main-2' : ''}">${block.main
     .map((s) => slot(s, true))
     .join('')}</div></section>`
 }

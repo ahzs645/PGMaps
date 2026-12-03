@@ -1,0 +1,35 @@
+{
+  "kind": "recipe",
+  "id": "four-panel-via",
+  "name": "Four-panel VIA, before harvest",
+  "extends": "via-report",
+  "meta": {
+    "title": "Visual Impact Assessment",
+    "sources": ["28", "29"],
+    "format": "four-panel-gross",
+    "figureStyle": "bare-earth-landform-fill",
+    "purpose": "Declaration, background tables, viewpoint selection, a summary form with a column per viewpoint, the discussion, a two-person sign-off, the viewpoint map and an 11 × 17 four-panel sheet per viewpoint."
+  },
+  "options": {
+    "paper": "letter",
+    "cover": true,
+    "contents": false,
+    "harvestPhase": "planned"
+  },
+  "changes": [
+    { "add": { "use": "cover" }, "before": "closing" },
+    { "add": { "use": "four-panel-declaration" }, "before": "closing" },
+    { "add": { "use": "regulatory-frame" }, "before": "closing" },
+    { "add": { "use": "vqo-class-ranges" }, "before": "closing" },
+    { "add": { "use": "vocabulary" }, "before": "closing" },
+    { "add": { "use": "distance-zones" }, "before": "closing" },
+    { "add": { "use": "viewing-duration" }, "before": "closing" },
+    { "add": { "use": "viewpoint-selection" }, "before": "closing" },
+    { "add": { "use": "assessment-scope" }, "before": "closing" },
+    { "add": { "use": "four-panel-summary-form" }, "before": "closing" },
+    { "add": { "use": "block-discussion" }, "before": "closing" },
+    { "add": { "use": "sign-off-mapping" }, "before": "closing" },
+    { "add": { "use": "overview-sheet" }, "before": "closing" },
+    { "add": { "use": "four-panel-sheets" }, "before": "closing" }
+  ]
+}

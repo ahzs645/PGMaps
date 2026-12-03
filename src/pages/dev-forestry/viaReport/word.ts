@@ -1242,9 +1242,48 @@ function figurePageBlocks(block: Kind<'figurePage'>, flow: Flow, pics: Pictures)
     side.push({ type: 'spacer', height: 0.08 * IN })
     side.push(barSlot(slot, sideW - 2, sideEach, sideW, pics))
   }
+  const barH = size * 1.3 + 3
+  const table = (main: Block[]): Block[] => [
+    {
+      type: 'table',
+      columnWidths: [sideW, gapW, mainW],
+      borders: ALL_NONE,
+      cellPadding: { top: 0, bottom: 0, left: 0, right: 0 },
+      cantSplit: true,
+      rows: [{ cells: [{ blocks: side, verticalAlign: 'top' }, '', { blocks: main, verticalAlign: 'top' }] }],
+    },
+  ]
+  if (block.mainColumns === 2) {
+    // Two places to a row, each picture its own shape inside an equal cell (`gridMain` in the PDF).
+    const gap = 0.15 * IN
+    const cellW = (mainW - gap) / 2
+    const rows = Math.max(1, Math.ceil(block.main.length / 2))
+    const rowH = (H - gap * (rows - 1)) / rows
+    const cell = (slot: FigureSlot | undefined): Block[] => {
+      if (!slot) return []
+      if (!slot.figure) return [barSlot(slot, cellW, rowH, cellW, pics)]
+      const ar = aspectOf(slot.figure)
+      const w = Math.min(cellW, Math.max(10, rowH - barH - 12) * ar)
+      return [barSlot(slot, w, w / ar + barH + 2, cellW, pics)]
+    }
+    const grid: TableBlock = {
+      type: 'table',
+      columnWidths: [cellW, gap, cellW],
+      borders: ALL_NONE,
+      cellPadding: { top: 0, bottom: gap / 2, left: 0, right: 0 },
+      rows: Array.from({ length: rows }, (_, r) => ({
+        cantSplit: true,
+        cells: [
+          { blocks: cell(block.main[r * 2]), verticalAlign: 'top' as const },
+          '',
+          { blocks: cell(block.main[r * 2 + 1]), verticalAlign: 'top' as const },
+        ],
+      })),
+    }
+    return table([grid])
+  }
   // The main column: each picture's box its picture's shape, as wide as the column allows; a missing picture's box
   // takes what height is left.
-  const barH = size * 1.3 + 3
   const sized = block.main.map((slot) => {
     if (!slot.figure) return { slot, w: mainW, h: 0, sized: false }
     const ar = aspectOf(slot.figure)
@@ -1274,16 +1313,7 @@ function figurePageBlocks(block: Kind<'figurePage'>, flow: Flow, pics: Pictures)
     if (i) main.push({ type: 'spacer', height: gapMain })
     main.push(barSlot(c.slot, c.w, c.sized ? c.h + barH + 2 : looseH, mainW, pics))
   })
-  return [
-    {
-      type: 'table',
-      columnWidths: [sideW, gapW, mainW],
-      borders: ALL_NONE,
-      cellPadding: { top: 0, bottom: 0, left: 0, right: 0 },
-      cantSplit: true,
-      rows: [{ cells: [{ blocks: side, verticalAlign: 'top' }, '', { blocks: main, verticalAlign: 'top' }] }],
-    },
-  ]
+  return table(main)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

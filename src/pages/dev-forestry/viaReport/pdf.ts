@@ -1948,6 +1948,11 @@ function figurePage(f: Flow, block: Block<'figurePage'>) {
   block.side.forEach((slot, i) =>
     barSlot(f, slot, { x: f.x, y: sideTop + i * (sideEach + gapSide), w: sideW, h: sideEach }),
   )
+  if (block.mainColumns === 2) {
+    gridMain(f, block.main, { x: mainX, y: top, w: mainW, h: H })
+    f.y = top + H
+    return
+  }
   // The main column: each picture's box its picture's shape, as wide as the column allows; a missing picture's box
   // takes what height is left.
   const gapMain = 0.3 * IN
@@ -1985,6 +1990,27 @@ function figurePage(f: Flow, block: Block<'figurePage'>) {
     y += h + gapMain
   }
   f.y = top + H
+}
+
+/**
+ * A figure page's main column two places to a row (`mainColumns: 2`): each row an equal share of the height, each
+ * picture its own shape inside its cell, centred, under its header bar; a missing picture's box fills its cell.
+ */
+function gridMain(f: Flow, slots: readonly FigureSlot[], area: { x: number; y: number; w: number; h: number }) {
+  const gap = 0.15 * IN
+  const rows = Math.max(1, Math.ceil(slots.length / 2))
+  const cellW = (area.w - gap) / 2
+  const rowH = (area.h - gap * (rows - 1)) / rows
+  slots.forEach((slot, i) => {
+    const x = area.x + (i % 2) * (cellW + gap)
+    const y = area.y + Math.floor(i / 2) * (rowH + gap)
+    if (!slot.figure) return barSlot(f, slot, { x, y, w: cellW, h: rowH })
+    const noteH = smallHeight(f, slot.note, cellW, 6.75)
+    const ar = aspectOf(slot.figure, bandOf(slot))
+    const room = Math.max(10, rowH - BAR_H - noteH)
+    const w = Math.min(cellW, room * ar)
+    barSlot(f, slot, { x: x + (cellW - w) / 2, y, w, h: w / ar + BAR_H + noteH })
+  })
 }
 
 /** What a block holds as plain text, for a kind drawn where its layout cannot go: never nothing. */

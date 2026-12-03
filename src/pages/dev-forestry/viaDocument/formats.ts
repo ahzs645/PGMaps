@@ -385,6 +385,26 @@ export const VIA_DOCUMENT_FORMATS: readonly ViaDocumentFormat[] = [
     gaps: ['Sub-landform boxes repeat per sub-landform; PGMaps prints one landform per sheet.'],
   },
   {
+    id: 'four-panel-gross',
+    name: 'Four-panel sheets, gross landform',
+    sources: ['28', '29', '30'],
+    purpose:
+      'A declaration, background tables, a summary form with a column per viewpoint, and an 11 × 17 sheet per viewpoint: photograph, bare earth, before and after.',
+    recipes: [plainRender('standing'), analysisRender('bare-earth-landform-fill', 'standing')],
+    style: 'bare-earth-landform-fill',
+    tables: [],
+    rule: ALTERATION_RULES.grossPixels,
+    percentScale: PERCENT_SCALES.handbookTable2,
+    distanceScale: DISTANCE_SCALES.vli,
+    wording: 'appendix-1',
+    form: 'appendix-1',
+    gaps: [
+      'The references band the viewpoint’s facts across the top of each sheet; PGMaps prints them down its side.',
+      'The references’ adjustment line is printed inconsistently (a multiplier in one, a difference in another); PGMaps prints the multiplier 1 + 0.14 Y and the adjusted figure.',
+      'Retention (Table 5) is a factor of Y the references do not list; PGMaps prints it so Y adds up.',
+    ],
+  },
+  {
     id: 'form-2001-analysis-sheets',
     name: '2001 guidebook form with analysis sheets',
     sources: ['03'],
