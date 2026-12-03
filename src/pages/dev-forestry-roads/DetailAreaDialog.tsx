@@ -222,10 +222,31 @@ export function DetailAreaDialog({
             onChange={(e) => setSource(e.target.value as DetailSource)}
           >
             <option value="hrdem">NRCan HRDEM · loads directly</option>
-            <option value="lidarbc">LidarBC · download, then load</option>
+            <option value="lidarbc">LidarBC · bare-earth LiDAR · download, then load</option>
             <option value="cded">BC CDED (about 14 × 23 m) · download, then load</option>
           </StyledSelect>
         </label>
+        {source === 'lidarbc' && (
+          <div className="space-y-1 rounded-md border p-2 text-xs" data-testid="lidarbc-source-guide">
+            <p className="font-medium">B.C. ground elevation from LiDAR</p>
+            <p>
+              Use a bare-earth DEM for road grades, not a canopy-height or surface model. Pick an area below, then
+              download and load the listed ground elevation files. Check the loaded coverage before comparing routes.
+            </p>
+            <a
+              href="https://lidar.gov.bc.ca"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-primary underline"
+            >
+              Open the official LidarBC coverage and download map
+            </a>
+            <p className="text-muted-foreground">
+              No usable cells? Keep the current terrain and label the result preliminary. An index footprint is not
+              proof of coverage.
+            </p>
+          </div>
+        )}
         <label className="grid gap-1">
           Area
           <StyledSelect
