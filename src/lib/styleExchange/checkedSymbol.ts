@@ -161,7 +161,7 @@ function patchSettings(value: unknown) {
     lean: read('lean', 'lean'),
     leanBias: read('leanBias', 'lean bias'),
     seam: read('seam', 'seam'),
-    ...(raw.join === undefined || raw.join === 0 ? {} : { join: joinReach(raw.join) }),
+    ...(raw.join === undefined ? {} : { join: joinReach(raw.join) }),
   }
 }
 

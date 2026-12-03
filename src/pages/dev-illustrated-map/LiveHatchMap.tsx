@@ -105,8 +105,8 @@ export function liveRecipe({
     return organicHatchRecipe({
       style: 'patch',
       ...rest,
-      // `join` only when set, so recipes without it are written as before.
-      patch: { patchSize, lean, leanBias, seam, ...(join ? { join } : {}) },
+      // `join` only when named: absent draws the default reach, 0 cuts at the seams.
+      patch: { patchSize, lean, leanBias, seam, ...(join !== undefined ? { join } : {}) },
       color,
     })
   }

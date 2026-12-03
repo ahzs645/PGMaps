@@ -53,8 +53,6 @@ type HatchCoverage = NonNullable<GeographicMapOptions['coverage']>
 type HatchingPreview = 'pattern' | 'land-mask'
 type HatchStyle = NonNullable<GeographicMapOptions['hatchStyle']>
 type HatchEdge = NonNullable<GeographicMapOptions['hatchEdge']>
-/** How far apart, in stroke spacings, two cut ends may be joined when the workshop joins them. */
-const PATCH_JOIN_REACH = 1.5
 // The live map first, as a map page opens on its map; the drawing and its parts follow.
 const VIEW_OPTIONS = [
   { value: 'live', label: 'Live map', icon: Globe },
@@ -733,14 +731,14 @@ export default function DevIllustratedMap() {
             />
             <SelectField
               label="Where patches meet"
-              value={patchHatch.join ? 'join' : 'cut'}
+              value={patchHatch.join === 0 ? 'cut' : 'join'}
               onChange={(event) =>
                 setPatchHatch((previous) => ({
                   ...previous,
-                  join: event.target.value === 'join' ? PATCH_JOIN_REACH : undefined,
+                  join: event.target.value === 'join' ? undefined : 0,
                 }))
               }
-              description="Joined: a stroke the edge of a patch cuts joins the nearest cut stroke across the edge into one line, when the two run on nearly in line, so the patches meet with no stubs or gaps. Some joined lines are longer than one stroke. Cut: each patch keeps its own side of the stroke."
+              description="Joined (the default): a stroke the edge of a patch cuts joins the nearest cut stroke across the edge into one line, when the two run on nearly in line, so the patches meet with no stubs or gaps. Some joined lines are longer than one stroke. Cut: each patch keeps its own side of the stroke. Either way, two strokes whose ends touch are drawn as one curve."
             >
               <option value="cut">Strokes cut at the edge</option>
               <option value="join">Strokes joined across</option>

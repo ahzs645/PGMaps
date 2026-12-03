@@ -135,7 +135,7 @@ describe('geographic illustration', () => {
 describe('page 8 hatch style', () => {
   it('draws the patch field under the same land and coverage clips, and records its settings', () => {
     const svg = buildGeographicMapSvg({ coverage: 'northern', hatchStyle: 'patch' })
-    expect(svg).toContain('data-generator="patch-hatch-v1"')
+    expect(svg).toContain('data-generator="patch-hatch-v2"')
     expect(svg).not.toContain('data-generator="contour-hatch-v3"')
     expect(svg).toContain('<g clip-path="url(#geo-land-clip)"><g clip-path="url(#geo-style-clip)"')
     expect(svg).toContain('&quot;hatchStyle&quot;:&quot;patch&quot;')
@@ -212,7 +212,7 @@ describe('page 8 edition', () => {
 
   it('hatches BC outside the journey region and leaves the region white', () => {
     expect(document.getElementsByTagName('parsererror').length).toBe(0)
-    expect(svg).toContain('data-generator="patch-hatch-v1"')
+    expect(svg).toContain('data-generator="patch-hatch-v2"')
     // The style clip is the frame less the journey region, even-odd.
     const clip = byId(document, 'geo-style-clip')!
     const clipPath = clip.getElementsByTagName('path')[0]

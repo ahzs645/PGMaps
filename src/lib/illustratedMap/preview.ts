@@ -6,7 +6,7 @@
 export function buildPreviewSvg(svg: string): string {
   return svg.replace(
     // The continuous field and page 8's patch field write their strokes the same way.
-    /(<g data-generator="(?:contour-hatch-v3|patch-hatch-v1)"[^>]*>)([\s\S]*?)(<\/g>)/g,
+    /(<g data-generator="(?:contour-hatch-v3|patch-hatch-v\d+)"[^>]*>)([\s\S]*?)(<\/g>)/g,
     (whole, opening: string, body: string, closing: string) => {
       // A stroke opacity inherited from the group would change where strokes cross once they are
       // one path (they no longer darken each other); a style attribute could carry one. Leave those.
