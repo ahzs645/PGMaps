@@ -39,9 +39,12 @@ def read_on(ref_path: Path, path: Path) -> tuple[np.ndarray, np.ndarray, bool]:
         if ref.nodata is not None and not np.isnan(ref.nodata):
             a[a == ref.nodata] = np.nan
         res = ref.transform.a
-        dc = (src.transform.c - ref.transform.c) / res
-        dr = (ref.transform.f - src.transform.f) / res
-        same_res = abs(src.transform.a - res) < 1e-9
+        rt, st = ref.transform, src.transform
+        dc = (st.c - rt.c) / res
+        dr = (rt.f - st.f) / res
+        # a direct copy needs the same CRS and the same affine terms apart from the origin, which
+        # must sit a whole number of cells away
+        same_res = src.crs == ref.crs and all(abs(getattr(st, k) - getattr(rt, k)) < 1e-9 for k in "abde")
         if same_res and abs(dc - round(dc)) < 1e-6 and abs(dr - round(dr)) < 1e-6:
             b = np.full(a.shape, np.nan, np.float32)
             s = src.read(1).astype(np.float32)
@@ -66,23 +69,29 @@ def agreement(ref: np.ndarray, eng: np.ndarray) -> dict:
     has_r, has_e = ~np.isnan(ref), ~np.isnan(eng)
     both = has_r & has_e
     union = int((has_r | has_e).sum())
+    out = {
+        "both": int(both.sum()),
+        "only_lidr_share": round(float((has_r & ~has_e).sum()) / union, 4) if union else None,
+        "only_engine_share": round(float((has_e & ~has_r).sum()) / union, 4) if union else None,
+    }
     d = (eng - ref)[both]
     if d.size == 0:
-        return {"both": 0}
+        return out
     a = np.abs(d)
-    return {
-        "both": int(both.sum()),
-        "only_lidr_share": round(float((has_r & ~has_e).sum()) / union, 4),
-        "only_engine_share": round(float((has_e & ~has_r).sum()) / union, 4),
+    x, y = ref[both], eng[both]
+    r = float(np.corrcoef(x, y)[0, 1]) if x.std() > 0 and y.std() > 0 else None
+    out.update({
         "bias_m": round(float(d.mean()), 3),
         "mae_m": round(float(a.mean()), 3),
         "rmse_m": round(float(np.sqrt((d**2).mean())), 3),
         "p99_abs_m": round(float(np.percentile(a, 99)), 3),
+        "exact": round(float((a == 0).mean()), 4),
         "within_1cm": round(float((a <= 0.01).mean()), 4),
         "within_10cm": round(float((a <= 0.1).mean()), 4),
         "within_50cm": round(float((a <= 0.5).mean()), 4),
-        "r": round(float(np.corrcoef(ref[both], eng[both])[0, 1]), 4),
-    }
+        "r": None if r is None else round(r, 4),
+    })
+    return out
 
 
 def figure(site: str, lidr_layers: Path, engine_dirs: dict, out: Path):
@@ -154,7 +163,9 @@ def main(results: Path):
                 products[product] = {"against_lidr": against, "resampled": moved, **agreement(ref, eng)}
             entry["engines"][engine] = {
                 "wall_s": record.get("run", {}).get("wall_s"),
-                "peak_rss_mb": record.get("run", {}).get("peak_rss_mb"),
+                "peak_tree_rss_mb": record.get("run", {}).get("peak_tree_rss_mb", record.get("run", {}).get("peak_rss_mb")),
+                "peak_gpu_mb": record.get("run", {}).get("peak_gpu_mb"),
+                "status": record.get("status", "ok" if record.get("run", {}).get("returncode") == 0 else "failed"),
                 "returncode": record.get("run", {}).get("returncode"),
                 "timings_s": record.get("engine_info", {}).get("timings_s"),
                 "version": record.get("engine_info", {}).get("version"),
@@ -166,14 +177,18 @@ def main(results: Path):
             figure(site, layers, engine_dirs, engines_dir / f"{site}_engines.png")
     (engines_dir / "compare.json").write_text(json.dumps(report, indent=1))
     for site, entry in report.items():
-        print(f"\n## {site}  (lidR {entry['lidr']['wall_s']} s, {entry['lidr']['points']} points)")
-        print("| engine | product | vs lidR | wall s | peak MB | bias m | MAE m | ≤10 cm | only lidR | only engine |")
+        print(f"\n## {site}: whole runs (each library's own product set, so not one method's time)")
+        print("| library | wall s | peak tree MB | peak GPU MB | status |")
+        print(f"| lidR | {entry['lidr']['wall_s']} | | | |")
         for engine, e in entry["engines"].items():
-            for product, p in e["products"].items():
-                print(f"| {engine} | {product} | {p['against_lidr']}{' (resampled)' if p['resampled'] else ''} | {e['wall_s']} | "
-                      f"{e['peak_rss_mb']} | {p.get('bias_m')} | {p.get('mae_m')} | {p.get('within_10cm')} | "
-                      f"{p.get('only_lidr_share')} | {p.get('only_engine_share')} |")
-
+            print(f"| {engine} | {e['wall_s']} | {e.get('peak_tree_rss_mb')} | {e.get('peak_gpu_mb')} | {e.get('status')} |")
+        print(f"\n## {site}: agreement with lidR, cell for cell")
+        print("| library | product | vs lidR | bias m | MAE m | exact | ≤10 cm | only lidR | only library |")
+        for engine, e in entry["engines"].items():
+            for product, q in e["products"].items():
+                print(f"| {engine} | {product} | {q['against_lidr']}{' (resampled)' if q['resampled'] else ''} | "
+                      f"{q.get('bias_m')} | {q.get('mae_m')} | {q.get('exact')} | {q.get('within_10cm')} | "
+                      f"{q.get('only_lidr_share')} | {q.get('only_engine_share')} |")
 
 if __name__ == "__main__":
     main(Path(sys.argv[1]))

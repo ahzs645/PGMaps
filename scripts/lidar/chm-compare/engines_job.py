@@ -5,8 +5,9 @@ person's computer.
     python engines_job.py pdal          # on a CPU VM of the same shape
 
 Each engine is set up once (`/content/eng/.ready-<engine>`, with its setup seconds), then run on
-every site in /content/eng/sites.json as its own process, so its wall time and peak memory (resident
-set, from the kernel's accounting of that process tree) are its own. Engines given together run one
+every site in /content/eng/sites.json as its own process, so its wall time and peak memory (the
+process tree's resident set and the GPU's memory, sampled every 0.5 s) are its own. A run counts as
+done only when it returned 0 and wrote every product in `EXPECTED`. Engines given together run one
 after the other, never at once: a parallel run on one VM would share its two CPUs and the speeds
 would mean nothing. Results: /content/eng/out/<engine>_<site>.tar.gz.
 """
@@ -19,6 +20,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from engine_common import MEASURE  # noqa: E402
 
 ROOT = Path("/content/eng")
 OUT = ROOT / "out"
@@ -33,7 +37,7 @@ SETUP = {
         "pip install -q 'laspy[lazrs]'",
     ],
     "whitebox": [
-        "pip install -q 'laspy[lazrs]' whitebox rasterio",
+        "pip install -q 'laspy[lazrs]' whitebox rasterio psutil",
         "python -c 'import whitebox; whitebox.WhiteboxTools().version()'",
     ],
     "gpu": ["pip install -q 'laspy[lazrs]' rasterio"],
@@ -54,16 +58,14 @@ def sh(cmd: str) -> float:
     return round(time.time() - t0, 1)
 
 
+
+
 def measured(cmd: list[str], log: Path) -> dict:
-    """Wall seconds and peak resident memory of one process tree."""
-    wrapper = (
-        "import json,resource,subprocess,sys,time\n"
-        "t=time.time(); r=subprocess.run(sys.argv[1:])\n"
-        "print('MEASURED '+json.dumps({'wall_s': round(time.time()-t, 2), 'returncode': r.returncode,"
-        " 'peak_rss_mb': round(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss/1024)}))\n"
-    )
+    """Wall seconds, the peak resident memory of the whole process tree (sampled every 0.5 s, so a
+    spike shorter than that can be missed) and, on a GPU VM, the peak GPU memory in use above what was
+    in use before the run."""
     print(f"$ {' '.join(cmd)}", flush=True)
-    res = subprocess.run([sys.executable, "-c", wrapper, *cmd], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "-c", MEASURE, *cmd], capture_output=True, text=True)
     log.write_text(res.stdout + "\n" + res.stderr)
     lines = (res.stdout + res.stderr).strip().splitlines()
     print("\n".join(lines[-15:]), flush=True)
@@ -100,6 +102,16 @@ def bounds(laz: Path) -> list[float]:
     with laspy.open(laz) as f:
         h = f.header
         return [math.floor(h.x_min), math.floor(h.y_min), math.ceil(h.x_max), math.ceil(h.y_max)]
+
+
+# What a run must write to count as done.
+EXPECTED = {
+    "pdal": ["p2r_1m", "p2r_050", "radius_050"],
+    "whitebox": ["p2r_1m", "p2r_050", "tin_050", "pitfree_050", "dsm_050"],
+    "gpu": ["p2r_1m", "p2r_050", "p2r_050_sub", "tin_050", "pitfree_050"],
+    "lasr": ["p2r_1m", "p2r_050", "tin_050", "pitfree_050"],
+}
+PREFIX = {"pdal": "pdal", "whitebox": "wbt", "gpu": "gpu", "lasr": "lasr"}
 
 
 def command(engine: str, laz: Path, out: Path, box: list[float]) -> list[str]:
@@ -148,10 +160,15 @@ def run(engine: str, site: dict, vm: dict):
     own = out / f"{engine}.json"
     if own.exists():
         record["engine_info"] = json.loads(own.read_text())
+    missing = [p for p in EXPECTED[engine] if not (out / f"{PREFIX[engine]}_{p}.tif").exists()]
+    ok = record["run"].get("returncode") == 0 and not missing
+    record["status"] = "ok" if ok else "failed"
+    record["missing_products"] = missing
     (out / "record.json").write_text(json.dumps(record, indent=1))
-    shutil.make_archive(str(out), "gztar", out)
+    # Only a run that finished and wrote every product counts as done; a failed run is kept for
+    # diagnosis under its own name and is tried again next time.
+    shutil.make_archive(str(out) + ("" if ok else ".failed"), "gztar", out)
     print(json.dumps(record), flush=True)
-
 
 engines = sys.argv[1:]
 vm = vm_info()

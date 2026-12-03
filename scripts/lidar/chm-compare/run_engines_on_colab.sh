@@ -66,9 +66,12 @@ done
 ids="$(python3 -c 'import json,sys; print(" ".join(s["id"] for s in json.load(open(sys.argv[1]))))' "$here/sites.json")"
 for engine in $engines; do
   for id in $ids; do
-    if colab download -s "$session" "/content/eng/out/${engine}_$id.tar.gz" "$results/${engine}_$id.tar.gz" >/dev/null; then
-      mkdir -p "$results/${engine}_$id" && tar -xzf "$results/${engine}_$id.tar.gz" -C "$results/${engine}_$id"
-    fi
+    # a failed run's archive is brought back too, under its own name, for diagnosis
+    for tag in "" ".failed"; do
+      if colab download -s "$session" "/content/eng/out/${engine}_$id$tag.tar.gz" "$results/${engine}_$id$tag.tar.gz" >/dev/null 2>&1; then
+        mkdir -p "$results/${engine}_$id$tag" && tar -xzf "$results/${engine}_$id$tag.tar.gz" -C "$results/${engine}_$id$tag"
+      fi
+    done
   done
 done
 [ "${KEEP_SESSION:-0}" = 1 ] || colab stop -s "$session"

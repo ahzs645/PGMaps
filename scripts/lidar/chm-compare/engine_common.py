@@ -13,6 +13,42 @@ from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject
 
 
+# Run a command and report its wall time, the peak resident memory of its whole process tree (sampled
+# every 0.5 s) and the peak GPU memory in use above what was in use before it started.
+MEASURE = r"""
+import json, subprocess, sys, threading, time
+import psutil
+peak = {"tree_mb": 0, "vram_mb": 0}
+def gpu_used():
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=5).stdout.strip()
+        return int(out.splitlines()[0]) if out else 0
+    except Exception:
+        return 0
+base_vram = gpu_used()
+t = time.time()
+proc = subprocess.Popen(sys.argv[1:])
+root = psutil.Process(proc.pid)
+done = threading.Event()
+def sample():
+    while not done.is_set():
+        try:
+            tree = [root] + root.children(recursive=True)
+            rss = sum(p.memory_info().rss for p in tree if p.is_running())
+            peak["tree_mb"] = max(peak["tree_mb"], round(rss / 2**20))
+        except psutil.Error:
+            pass
+        peak["vram_mb"] = max(peak["vram_mb"], gpu_used() - base_vram)
+        time.sleep(0.5)
+threading.Thread(target=sample, daemon=True).start()
+code = proc.wait()
+done.set()
+print("MEASURED " + json.dumps({"wall_s": round(time.time() - t, 2), "returncode": code,
+      "peak_tree_rss_mb": peak["tree_mb"], "peak_gpu_mb": peak["vram_mb"]}))
+"""
+
+
 def aligned(path: Path, res: float, x0, y0, x1, y1, origins: dict):
     w, h = int(round((x1 - x0) / res)), int(round((y1 - y0) / res))
     data = np.full((h, w), np.nan, np.float32)

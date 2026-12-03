@@ -73,7 +73,63 @@ on `nrs.objectstore.gov.bc.ca/sihgte/`), read on 2 December 2026:
 | `pitfree_050_sub` | Pit-free with a 0.15 m subcircle                                          | as above                                        |
 | `p95_20m`         | 95th percentile of first returns per 20 m cell                            | area-based approach (White et al. 2013)         |
 
-Spike-free (Khosravipour et al. 2016) is LAStools' licensed `las2dem -spike_free` and is not run.
+Spike-free (Khosravipour et al. 2016) is not only LAStools' licensed `las2dem -spike_free`: lidR
+4.3.3 has `spikefree()` and a locally adaptive `lspikefree()`, and lasR 0.22.0 has `spikefree`. Both
+are in the second round.
+
+## The libraries compared
+
+Each library made the CHMs above from the same LidarBC tile on its own Colab VM of one shape (2 CPUs,
+12.7 GB), in parallel lanes:
+
+| Library                   | Version     | Ground (heights above it)                                                      | Canopy products                                  |
+| ------------------------- | ----------- | ------------------------------------------------------------------------------ | ------------------------------------------------ |
+| lidR                      | 4.3.3       | ground TIN interpolated at each return, 200 m chunks with a 20 m buffer        | every method above                               |
+| lasR                      | 0.22.0      | ground TIN, heights transformed at each return                                 | p2r, TIN, pit-free                               |
+| PDAL                      | conda-forge | `filters.hag_delaunay`: a local triangulation of the 10 nearest ground returns | p2r (`binmode`), a radius maximum                |
+| WhiteboxTools             | 2.4.0       | ground TIN gridded at 0.5 m, each return read from its cell (`NormalizeLidar`) | block maximum, TIN, pit-free layers, its own DSM |
+| GPU (PGMaps, CuPy 14.0.1) |             | ground TIN gridded at 0.25 m on the GPU, read bilinearly                       | p2r, subcircle, TIN, pit-free                    |
+
+None of the libraries uses a GPU. The GPU lane is PGMaps' own implementation, written for this
+comparison: the first round triangulated on the CPU (SciPy) and rasterised on the GPU.
+
+## What the first round could not answer, and why
+
+A review of the first round's scripts (2 December 2026) raised the points below. Each was checked
+against the installed versions and the libraries' own source before being written here.
+
+- **Different ground, different canopy.** The five lanes normalise heights five ways (table above),
+  so a difference between two CHMs mixes the ground model with the canopy method. The second round
+  separates them: every library's canopy step on the same normalised points, and the ground step
+  measured on its own.
+- **Same name, different input.** lidR's `dsmtin()` and `pitfree()` default to `highest = TRUE`:
+  only the highest first return in each output cell is triangulated (`R/algorithm-dsm.R`). The other
+  lanes triangulated every first return. The second round runs lidR both ways and compares the other
+  libraries with `highest = FALSE`.
+- **Whitebox's edge limit is 3D.** `LidarTINGridding` drops a triangle when its longest edge,
+  measured with the heights (`max_distance_squared` over x, y and z), passes the limit; lidR
+  measures edges in x and y only (`src/C_delaunay.cpp`). A 1 m edge rising 2 m is 2.24 m long to
+  Whitebox and 1 m to lidR, so Whitebox's 1.5 m pit-free is a different method, not a copy.
+- **Whitebox gives unknown returns a height of zero.** `NormalizeLidar` writes 0 for withheld and noise
+  returns, and for a return whose ground cell and its eight neighbours are all empty
+  (`whitebox-plugins/src/normalize_lidar/main.rs`). A cell with no canopy information can then read
+  as 0 m. Its block maximum also skipped the 80 m cut the other lanes apply.
+- **A failed run was recorded as done.** `engines_job.py` archived a run whatever its return code, and
+  a later start skipped any site with an archive.
+- **Timings were whole runs.** Each lane makes a different set of products, so its total time is not the
+  time of any one method. The second round times one matched product (p2r at 1 m from the raw LAZ)
+  with three repeats on one VM, beside each library's whole run.
+- **Peak memory.** `ru_maxrss` of the children is the largest single process, not the tree's total,
+  and the first round recorded no GPU memory.
+- **The pit share** counted a dip only where the centre cell kept a height, so a hole that went to 0 m
+  or to no data read as no pit. The second round reports within-crown dips, canopy gaps and missing
+  cells separately.
+- **Grid checks** compared the grids' origin and resolution, not their CRS or full transform.
+- **GPU triangulation exists.** CuPy 14.0.1 has `cupyx.scipy.spatial.Delaunay`. The second round
+  compares it with the first round's CPU triangulation.
+
+The review also suggested PDAL's TIN (`filters.delaunay`, `filters.faceraster`, `writers.raster`) and
+lasR's Python interface (`pylasr` 0.17.4 is on PyPI); both are in the second round.
 
 ## Sources that are not in the comparison
 

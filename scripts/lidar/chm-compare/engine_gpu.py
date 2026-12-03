@@ -130,8 +130,9 @@ def point_max(x, y, z, res, w, h) -> np.ndarray:
     return as_heights(out).reshape(h, w)
 
 
-def chunked_tin(xs, ys, zs, res, w, h, mode, max_edge, timings, key):
-    """Delaunay on the CPU per chunk, rasterised on the GPU into the chunk's own cells."""
+def chunked_tin(xs, ys, zs, res, w, h, mode, max_edge, timings, key, triangulate="cpu"):
+    """Delaunay per chunk, on the CPU (SciPy's Qhull) or the GPU (`cupyx.scipy.spatial.Delaunay`),
+    rasterised on the GPU into the chunk's own cells."""
     outf = cp.full(h * w, cp.nan, dtype=cp.float32) if mode == 0 else cp.zeros(1, dtype=cp.float32)
     outi = cp.full(h * w, EMPTY, dtype=cp.int32) if mode == 1 else cp.zeros(1, dtype=cp.int32)
     width_m, height_m = w * res, h * res
@@ -149,21 +150,31 @@ def chunked_tin(xs, ys, zs, res, w, h, mode, max_edge, timings, key):
                 continue
             t0 = time.time()
             px, py, pz = xs[inside], ys[inside], zs[inside]
-            tri = Delaunay(np.column_stack([px, py])).simplices.astype(np.int32)
+            if triangulate == "gpu":
+                from cupyx.scipy.spatial import Delaunay as GpuDelaunay
+
+                dt = GpuDelaunay(cp.asarray(np.column_stack([px, py]).astype(np.float64))).simplices.astype(cp.int32)
+                cp.cuda.Device().synchronize()
+                ntri = int(dt.shape[0])
+            else:
+                tri = Delaunay(np.column_stack([px, py])).simplices.astype(np.int32)
+                ntri = tri.shape[0]
             cpu += time.time() - t0
             t0 = time.time()
             c_lo, r_lo = int(cx0 / res), int(cy0 / res)
             c_hi, r_hi = min(w, int((cx0 + CHUNK) / res)), min(h, int((cy0 + CHUNK) / res))
-            dx, dy, dz, dt = cp.asarray(px), cp.asarray(py), cp.asarray(pz), cp.asarray(tri)
+            dx, dy, dz = cp.asarray(px), cp.asarray(py), cp.asarray(pz)
+            if triangulate != "gpu":
+                dt = cp.asarray(tri)
             launch(
                 TRIANGLES,
-                tri.shape[0],
-                (dx, dy, dz, dt, np.int64(tri.shape[0]), np.float32(res), np.int32(w), np.float32(max_edge),
+                ntri,
+                (dx, dy, dz, dt, np.int64(ntri), np.float32(res), np.int32(w), np.float32(max_edge),
                  np.int32(c_lo), np.int32(c_hi), np.int32(r_lo), np.int32(r_hi), np.int32(mode), outf, outi),
             )
             cp.cuda.Device().synchronize()
             gpu += time.time() - t0
-    timings[f"{key}_cpu_delaunay"] = round(cpu, 2)
+    timings[f"{key}_{'gpu' if triangulate == 'gpu' else 'cpu'}_delaunay"] = round(cpu, 2)
     timings[f"{key}_gpu_raster"] = round(gpu, 2)
     if mode == 0:
         return cp.asnumpy(outf).reshape(h, w)
