@@ -556,6 +556,16 @@ On that tile (read 3 December 2026; bias / MAE / r in m, map less LiDAR):
 - ETH 2020 arrives from Esri's tiled image service at about 5.5 m cells over this tile, finer than its
   own 10 m; it is compared in blocks only.
 
+## In the browser: a folder of tiles
+
+`/dev/lidar/tiles/` (_Canopy from your tiles_, guide `docs/lidar-tile-chm.md`) makes lidR's `p2r_1m`
+from a folder of LidarBC tiles the person has downloaded, one tile at a time in a worker, decoding each
+file chunk by chunk. On the Albreda tile it equals lidR 4.3.3's product in 99.75 % of cells (2.6 mm
+mean difference; the rest at the survey's edge and on lidR's chunk lines). In headless Chrome on 4
+vCPUs of a 2.1 GHz Xeon it made three 2020 tiles of 083D047 (107 million returns) in 318 s with their
+edges joined; the Albreda tile took 58 s, against lasR's 76 s and WhiteboxTools' 89 s on the 2-vCPU
+Colab VM above (a different machine, so a guide, not a race). Each worker holds about 0.9 GB.
+
 ## How many tiles in Omineca
 
 LidarBC's tile index, counted 3 December 2026 against the Omineca Natural Resource Region's polygon

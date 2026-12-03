@@ -92,4 +92,33 @@ ground returns, 8.3 million triangles).
 
 ## Speed
 
-<!-- filled from the browser runs -->
+Headless Chrome (Playwright's Chromium) on a cloud container with 4 vCPUs of an Intel Xeon at 2.1 GHz
+and 15 GB, one tile at a time (the page's default below 8 cores), three neighbouring 2020 tiles of
+LidarBC 083D047 (107.4 million returns, 439 MB of LAZ), with _Join the ground over shared edges_ on:
+
+| Tile      | Returns | Ground pass | Triangulation | Heights | Made in |
+| --------- | ------- | ----------- | ------------- | ------- | ------- |
+| 2.3.2     | 30.0 M  | 20 s        | 7 s           | 37 s    | 65 s    |
+| 2.3.4     | 28.1 M  | 20 s        | 5 s           | 33 s    | 58 s    |
+| 2.4.3     | 49.2 M  | 35 s        | 13 s          | 65 s    | 114 s   |
+| Edges     |         |             |               |         | 70 s    |
+| **Total** | 107.4 M |             |               |         | 318 s   |
+
+About 2.3 s a million returns for a tile, and 3 s a million with the edge pass. Node runs the same
+code in the same time (64 s and 106 s for 2.3.2 and 2.4.3 alone), at 0.85 to 0.93 GB resident; a
+LidarBC tile of 30 to 50 million returns takes one to two minutes on a machine of this class.
+
+What the run checked:
+
+- **The page's file is the method's.** Without neighbours, the GeoTIFF the page wrote equals a Node
+  run of the same tile in every cell (2.3.2 through _Read a folder only_ and its download).
+- **Joining the edges.** On 2.3.4, joining its neighbours' ground changed 4,209 cells, 3,776 of them
+  within 20 m of the tile's edge and all but one within 50 m; every other cell is unchanged. (lidR's
+  reference ran on the tile alone, so these cells move away from it.)
+- **The mosaic.** GDAL (rasterio) reads each GeoTIFF and the VRT in EPSG:2955 on the tiles' own
+  cells; the VRT equals each tile where that tile holds a value, and holds 1,913 fewer filled cells
+  than the three tiles together, the cells on the lines between them.
+- **Cells on the line.** Those 1,913 cells take each tile's part of the cell's returns, so the two
+  tiles' heights there differ by 2 to 4 m on average, with or without the joined ground.
+- **Resume.** After a reload and the same folder, the three tiles read _Made earlier_ and the run
+  button _All made_, with nothing decoded.
