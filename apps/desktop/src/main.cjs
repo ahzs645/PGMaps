@@ -2,13 +2,14 @@
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, session, shell, utilityProcess } = require('electron')
 const { existsSync, mkdirSync, mkdtempSync, readFileSync } = require('node:fs')
-const { mkdtemp } = require('node:fs/promises')
+const { mkdtemp, readFile, rm } = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
 const { SCHEME, URL_ROOT, isAppUrl, createAssetHandler } = require('./protocol.cjs')
 
 const dev = !app.isPackaged && process.argv.includes('--dev')
 const smoke = process.argv.includes('--smoke-test')
+const smokeAtlas = smoke && process.argv.includes('--smoke-atlas')
 const DEV_ORIGIN = 'http://127.0.0.1:5173'
 const root = path.resolve(__dirname, '../../..')
 const assets = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(root, 'dist')
@@ -151,12 +152,34 @@ async function startAtlas() {
       if (result.response === 1) await shell.openPath(output)
     }
     child.once('exit', code => void done(code).catch(console.error))
-    child.once('error', error => { append(Buffer.from(String(error))); void done(1).catch(console.error) })
+    child.once('error', error => { append(Buffer.from(String(error))) })
   } catch (error) {
     if (!quitting && win && !win.isDestroyed()) dialog.showErrorBox('Local compute error', String(error))
   } finally {
     choosingFolder = false
     if (!quitting) refreshMenu()
+  }
+}
+
+// Exercise the actual utility process in the desktop smoke (no user files or dialogs).
+async function verifyUtilityAtlas() {
+  const output = await mkdtemp(path.join(os.tmpdir(), 'pgmaps-native-smoke-'))
+  const child = utilityProcess.fork(path.join(native, 'tree-atlas.cjs'), [output], { serviceName: 'PGMaps atlas smoke', stdio: 'pipe' })
+  let log = ''
+  const append = bytes => { log = (log + bytes.toString()).slice(-8000) }
+  child.stdout?.on('data', append)
+  child.stderr?.on('data', append)
+  child.on('error', error => append(Buffer.from(String(error))))
+  try {
+    const code = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { child.kill(); reject(Error('Utility atlas timed out')) }, 600000)
+      child.once('exit', code => { clearTimeout(timer); resolve(code) })
+    })
+    if (code !== 0) throw Error('Utility atlas exited ' + code + '\n' + log)
+    const manifest = JSON.parse(await readFile(path.join(output, 'manifest.json'), 'utf8'))
+    if (manifest.schema !== 'pgmaps-procedural-tree-atlas-v1' || manifest.files.length !== 5) throw Error('Utility atlas manifest invalid')
+  } finally {
+    await rm(output, { recursive: true, force: true }).catch(console.error)
   }
 }
 
@@ -173,13 +196,14 @@ async function createWindow() {
   })
   const current = win
   current.webContents.on('will-attach-webview', event => event.preventDefault())
-  current.webContents.on('will-navigate', (event, url) => {
+  current.webContents.on('will-navigate', (event, legacyUrl) => {
+    const url = event.url || legacyUrl
     if (trusted(url)) return
     event.preventDefault()
     openLink(url)
   })
-  current.webContents.on('will-redirect', (event, url) => {
-    if (!trusted(url)) event.preventDefault()
+  current.webContents.on('will-redirect', (event, legacyUrl) => {
+    if (!trusted(event.url || legacyUrl)) event.preventDefault()
   })
   current.webContents.setWindowOpenHandler(({ url }) => {
     if (trusted(url)) setImmediate(() => { if (!current.isDestroyed()) void current.loadURL(url).catch(console.error) })
@@ -208,7 +232,16 @@ async function createWindow() {
     if (!result.mounted || !result.secure || result.bridge !== 1) throw Error('Desktop smoke failed: ' + JSON.stringify(result))
     const info = await current.webContents.executeJavaScript('window.pgmapsDesktop.getDiagnostics()')
     if (!info.electron) throw Error('Desktop diagnostics IPC did not return an Electron version')
-    console.log('PGMaps desktop smoke:', JSON.stringify({ ...result, gpuFeatureStatus: info.gpuFeatureStatus }))
+    // Check the local protocol in Chromium itself, not only through the Node handler.
+    const asset = await current.webContents.executeJavaScript(
+      "fetch('/manifest.json').then(async r=>({ok:r.ok,json:!!(await r.json()),type:r.headers.get('content-type')}))"
+    )
+    if (!asset.ok || !asset.json || !asset.type?.includes('json')) throw Error('Desktop manifest fetch failed')
+    await current.loadURL(URL_ROOT + '/dev/forestry/visual-quality')
+    const deepRoute = await current.webContents.executeJavaScript("location.pathname === '/dev/forestry/visual-quality'")
+    if (!deepRoute) throw Error('Desktop direct route failed')
+    if (smokeAtlas) await verifyUtilityAtlas()
+    console.log('PGMaps desktop smoke:', JSON.stringify({ ...result, deepRoute, atlas: smokeAtlas, gpuFeatureStatus: info.gpuFeatureStatus }))
     app.quit()
   }
 }
