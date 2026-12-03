@@ -4,7 +4,13 @@
  * all classify through `contextSheetKey`, so the three agree. Module scope has no DOM or network access.
  */
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from 'maplibre-gl'
-import { areaSymbolPaint, lineMarkerLayers, lineSymbolLayout, lineSymbolPaint } from '@/lib/mapSheet/mapSymbols'
+import {
+  areaSymbolPaint,
+  lineMarkerLayers,
+  lineSymbolLayout,
+  lineSymbolPaint,
+  type MapPatternOptions,
+} from '@/lib/mapSheet/mapSymbols'
 import type { SheetSymbol } from '@/lib/mapSheet/symbols'
 import {
   CONSTRAINT_AREA,
@@ -139,6 +145,7 @@ export function planSheetLayers(
   source: string,
   symbols: Record<PlanSheetKey, SheetSymbol> = PLAN_SHEET_SYMBOLS,
   wholeDeactivated = false,
+  patterns: MapPatternOptions = {},
 ): LayerSpecification[] {
   const layers: LayerSpecification[] = []
   const DEACTIVATED: ExpressionSpecification = ['==', ['get', 'sheetDeactivated'], true]
@@ -154,8 +161,8 @@ export function planSheetLayers(
           ? ['all', ofKey, ['!', DEACTIVATED]]
           : ofKey
     if (symbol.kind === 'area') {
-      // One-colour hatches as SDF patterns, sharp at any zoom; `PlanView` adds their images the same way.
-      const paint = areaSymbolPaint(symbol, { sdf: true })
+      // With `sdf`, one-colour hatches as SDF patterns; `PlanView` adds their images the same way.
+      const paint = areaSymbolPaint(symbol, patterns)
       const filter: FilterSpecification = ['all', POLYGON, match]
       if (paint.fill) layers.push({ id: `${id}-fill`, type: 'fill', source, filter, paint: paint.fill })
       if (paint.pattern) layers.push({ id: `${id}-pattern`, type: 'fill', source, filter, paint: paint.pattern })
@@ -195,7 +202,7 @@ export interface PlanSheetLayerSet {
 export function planSheetLayerSet(
   source: string,
   own: PlanSheetOverrides = {},
-  { dark = false }: { dark?: boolean } = {},
+  { dark = false, sdf = false }: { dark?: boolean } & MapPatternOptions = {},
 ): PlanSheetLayerSet {
   const chosen = planSheetSymbolSet(own)
   const { wholeDeactivated } = chosen
@@ -205,7 +212,7 @@ export function planSheetLayerSet(
         SheetSymbol
       >)
     : chosen.symbols
-  const layers = planSheetLayers(source, symbols, wholeDeactivated)
+  const layers = planSheetLayers(source, symbols, wholeDeactivated, { sdf })
   const ids = layers.map((layer) => layer.id)
   const hit = [...PLAN_SHEET_ROAD_HIT_LAYER_IDS, ...(wholeDeactivated ? ['road-sheet-deactivated-0'] : [])]
   return { symbols, wholeDeactivated, layers, ids, roadHitIds: hit.filter((id) => ids.includes(id)) }

@@ -67,15 +67,18 @@ describe('reference layer looks', () => {
     const [styled] = propertiesOf([area], styles)
     const symbols = referenceStyleSymbols([area, line], styles)
     expect(symbols).toHaveLength(1)
-    // A one-colour crosshatch is an SDF tile drawn in its colour over the plain fill.
-    expect(styled.pattern).toBeUndefined()
-    expect(styled.sdfPattern).toMatch(/^sheet-sdf-/)
-    expect(styled.sdfColor).toBe(styled.layerColor)
+    expect(styled.pattern).toMatch(/^sheet-pattern-/)
     expect(styled.fillOpacity).toBe(0.3)
-    // Dots are markers, not lines: a coloured tile with the fill in it.
-    const [dotted] = propertiesOf([area], [{ layer: 'lease.geojson', pattern: 'dots' }])
-    expect(dotted.pattern).toMatch(/^sheet-pattern-/)
-    expect(dotted.sdfPattern).toBeUndefined()
+    // With `sdf`, a one-colour crosshatch is an SDF tile drawn in its colour over the plain fill.
+    const [sharp] = referencePlanData([area], styles, { sdf: true }).features.map(({ properties }) => properties!)
+    expect(sharp.pattern).toBeUndefined()
+    expect(sharp.sdfPattern).toMatch(/^sheet-sdf-/)
+    expect(sharp.sdfColor).toBe(sharp.layerColor)
+    expect(sharp.fillOpacity).toBe(0.3)
+    // Dots are markers, not lines: a coloured tile with the fill in it either way.
+    const [dotted] = referencePlanData([area], [{ layer: 'lease.geojson', pattern: 'dots' }], { sdf: true }).features
+    expect(dotted.properties!.pattern).toMatch(/^sheet-pattern-/)
+    expect(dotted.properties!.sdfPattern).toBeUndefined()
     const entry = referenceLegend([area], styles)[0].entries[0]
     expect(entry.sheetSymbol).toMatchObject({ kind: 'area', fillOpacity: 0.3 })
     // A pattern on a layer with no area needs no tile; a plain tint needs none either.

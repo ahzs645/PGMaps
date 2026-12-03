@@ -282,11 +282,28 @@ MapLibre keeps a pattern's size fixed for each whole zoom (its `tileZoom`), so b
 zooms a pattern grows on screen up to twice its size and then snaps back, and a tile drawn at the
 screen's own ratio went soft just before each whole zoom.
 
-The road plan draws an area whose hatches are all one colour, opacity and solid line as an SDF
-pattern (`mapSymbolImages`, `areaSymbolPaint` with `sdf`; `areaSdfHatchColor`, `areaSdfTile` in
-`symbolRaster.ts`): the same tile and the same lines as the coloured tile, with each pixel's distance
-from the nearest line in alpha, drawn sharp at any size in the layer's `fill-color`, over the fill as
-a plain colour layer. Its id names only the lines' geometry (`areaSdfPatternId`), so the constraint
+On a screen of pixel ratio 2 or more (`mapPatternsUseSdf`), the road plan draws an area whose
+hatches are all one colour, opacity and solid line as an SDF pattern (`mapSymbolImages`,
+`areaSymbolPaint` with `sdf`; `areaSdfHatchColor`, `areaSdfTile` in `symbolRaster.ts`): the same
+tile and the same lines as the coloured tile, with each pixel's distance from the nearest line in
+alpha, drawn at the screen's own ratio and sharp at any size in the layer's `fill-color`, over the
+fill as a plain colour layer. A throwaway bench of 45° lines 8 px apart (3 December, headless
+Chromium, software rendering) measured, through one whole zoom:
+
+| Screen | Tile | Edge, 10–90 % (device px) | Line evenness (residual / contrast) |
+|---|---|---|---|
+| Ratio 2 | Coloured, at twice the ratio | 0.8 → 1.3 | 0.6–1.4 % |
+| Ratio 2 | SDF, at the ratio | 0.9–1.1 | 0–0.9 % |
+| Ratio 1 | Coloured, at twice the ratio | 0.8 → 1.4 | 1.0–1.5 % |
+| Ratio 1 | SDF, at twice the ratio | 0.7–0.8 | 4 % at whole zooms (specks: 2:1 minification without mipmaps) |
+| Ratio 1 | SDF, at the ratio | 0.7–1.1 | 5 % between whole zooms |
+
+So a ratio-1 screen keeps the coloured tile. Every `fill-pattern` approach, MapLibre's or a plugin's
+(stipple, maplibre-gl-polygon-patterns), still grows up to twice its size between whole zooms and
+snaps back; only a pattern computed in a shader from map coordinates (deck.gl's
+`FillStyleExtension`, a MapLibre custom layer) follows the ground smoothly, and then it grows with
+the ground (2 px apart at zoom 10, 32 px at 14 for the same hatch) unless it is made to change
+octave. Its id names only the lines' geometry (`areaSdfPatternId`), so the constraint
 and riparian reserve hatches share one image in red and green. Two-colour hatches, dots and other
 marker fills, dashed hatch lines and the organic hatch stay coloured tiles. MapLibre reads every
 pattern in one layer as SDF or every one as colour, whichever it meets first, so the cutblock buffers

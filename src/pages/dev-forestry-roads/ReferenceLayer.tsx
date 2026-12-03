@@ -1,3 +1,4 @@
+import type { MapPatternOptions } from '@/lib/mapSheet/mapSymbols'
 import { useEffect, useMemo } from 'react'
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl'
 import { MapMarker, MarkerContent } from '@/components/ui/map'
@@ -36,7 +37,11 @@ export { referenceLayerColor }
  * has restyled adds only what they set (`referenceStyleProperties`), so the layers below draw an
  * unstyled layer from their own defaults.
  */
-export function referencePlanData(features: readonly ReferenceFeature[], styles?: readonly ReferenceLayerStyle[]) {
+export function referencePlanData(
+  features: readonly ReferenceFeature[],
+  styles?: readonly ReferenceLayerStyle[],
+  patterns: MapPatternOptions = {},
+) {
   const data = referenceGeoJson(features, false)
   for (const feature of data.features) {
     const key = String(feature.properties?.source ?? '')
@@ -50,6 +55,7 @@ export function referencePlanData(features: readonly ReferenceFeature[], styles?
         feature.properties?.shape as ReferenceShape,
         style,
         firstLatitude(feature.geometry),
+        patterns,
       ),
     }
   }

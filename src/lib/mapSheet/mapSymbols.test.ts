@@ -5,6 +5,7 @@ import {
   keepSymbolImages,
   lineMarkerLayers,
   MAP_PATTERN_MAX_PIXEL_RATIO,
+  mapPatternsUseSdf,
   mapPatternPixelRatio,
   pointSymbolId,
   lineSymbolPaint,
@@ -73,6 +74,16 @@ describe('mapPatternPixelRatio', () => {
     expect(mapPatternPixelRatio(3)).toBe(MAP_PATTERN_MAX_PIXEL_RATIO)
     expect(mapPatternPixelRatio(Number.NaN)).toBe(2)
     expect(mapPatternPixelRatio(0)).toBe(2)
+  })
+})
+
+describe('mapPatternsUseSdf', () => {
+  it('draws one-colour hatches as SDF only from pixel ratio 2', () => {
+    expect(mapPatternsUseSdf(1)).toBe(false)
+    expect(mapPatternsUseSdf(1.5)).toBe(false)
+    expect(mapPatternsUseSdf(2)).toBe(true)
+    expect(mapPatternsUseSdf(3)).toBe(true)
+    expect(mapPatternsUseSdf(Number.NaN)).toBe(false)
   })
 })
 

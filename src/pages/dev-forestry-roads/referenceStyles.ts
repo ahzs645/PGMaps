@@ -4,7 +4,13 @@
  * look changes nothing but the plan and its legend. Planned blocks keep the block sheet's symbol.
  * A layer with no saved look is drawn exactly as before. No DOM or network access.
  */
-import { areaPatternId, areaSdfPatternId, lineMarkerId, pointSymbolId } from '@/lib/mapSheet/mapSymbols'
+import {
+  areaPatternId,
+  areaSdfPatternId,
+  lineMarkerId,
+  pointSymbolId,
+  type MapPatternOptions,
+} from '@/lib/mapSheet/mapSymbols'
 import { areaSdfHatchColor } from '@/lib/mapSheet/symbolRaster'
 import { PX_PER_PT } from '@/lib/mapSheet/symbolRaster'
 import {
@@ -97,6 +103,7 @@ export function referenceStyleProperties(
   style: SymbolStyle | undefined,
   /** The feature's latitude: Web Mercator stretches the ground by 1 / cos(latitude). */
   latitude = 0,
+  { sdf = false }: MapPatternOptions = {},
 ): {
   lineWidth?: number
   lineWidthM?: number
@@ -112,8 +119,8 @@ export function referenceStyleProperties(
   if (!style || symbolStyleIsEmpty(style)) return {}
   const defaults = referenceStyleDefaults(key, '', shape)
   const area = shape === 'area' ? styledAreaSymbol(defaults, style) : null
-  const sdf = area ? areaSdfHatchColor(area) : null
-  const sdfPattern = area && sdf ? areaSdfPatternId(area) : null
+  const sdfLines = sdf && area ? areaSdfHatchColor(area) : null
+  const sdfPattern = area && sdfLines ? areaSdfPatternId(area) : null
   const pattern = area && !sdfPattern ? areaPatternId(area) : null
   const [marker] = shape === 'line' ? styleLineMarkers(defaults, style) : []
   const fillOpacity = style.noFill ? 0 : style.opacity
@@ -126,7 +133,7 @@ export function referenceStyleProperties(
     ...(style.dash !== undefined ? { lineDash: referenceDashKey(style) } : {}),
     ...(fillOpacity !== undefined ? { fillOpacity } : {}),
     ...(pattern ? { pattern } : {}),
-    ...(sdf && sdfPattern ? { sdfPattern, sdfColor: sdf.color, sdfOpacity: sdf.opacity } : {}),
+    ...(sdfLines && sdfPattern ? { sdfPattern, sdfColor: sdfLines.color, sdfOpacity: sdfLines.opacity } : {}),
     ...(marker ? { lineMarker: lineMarkerId(marker) } : {}),
     ...(shape === 'point' && (style.icon !== undefined || style.size !== undefined)
       ? { pointIcon: pointSymbolId(styledPointSymbol(defaults, style)) }

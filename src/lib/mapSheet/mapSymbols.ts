@@ -43,9 +43,25 @@ export interface MapPatternOptions {
    * Draw an area whose hatches are one colour as an SDF pattern (`areaSdfPatternId`) over its fill
    * as a plain colour, sharp at any size; other patterns stay coloured tiles. A MapLibre layer reads
    * every pattern it draws as SDF or every one as colour, so a layer that picks its pattern per
-   * feature keeps the two kinds apart.
+   * feature keeps the two kinds apart. Pass `mapPatternsUseSdf(devicePixelRatio)`.
    */
   sdf?: boolean
+}
+
+/** Screens from this pixel ratio draw one-colour hatches as SDF patterns (`mapPatternsUseSdf`). */
+export const SDF_PATTERN_MIN_PIXEL_RATIO = 2
+
+/**
+ * Whether a map on a screen of `devicePixelRatio` draws one-colour hatches as SDF patterns.
+ * Measured on 45° lines 8 px apart (3 December): at ratio 2 the SDF tile, drawn at the screen's
+ * ratio, kept every line even (within 0.9% of its contrast) and its edge about 0.9 device pixels
+ * through each whole zoom, where the coloured tile's edge grew from 0.8 to 1.3. At ratio 1 it was
+ * the less even of the two: 4% at whole zooms drawn at twice the ratio (2:1 minification without
+ * mipmaps leaves specks) and 5% between them drawn at the ratio, against 1–1.5% for the coloured
+ * tile at twice the ratio; so a ratio-1 screen keeps the coloured tile.
+ */
+export function mapPatternsUseSdf(devicePixelRatio: number): boolean {
+  return Number.isFinite(devicePixelRatio) && devicePixelRatio >= SDF_PATTERN_MIN_PIXEL_RATIO
 }
 
 export const lineMarkerId = (marker: LineMarker) =>
@@ -198,8 +214,9 @@ export function mapPatternPixelRatio(devicePixelRatio: number): number {
 }
 
 /**
- * The images a symbol needs on a map shown at `devicePixelRatio`: icons at that ratio, area
- * patterns at `mapPatternPixelRatio` of it, and with `sdf` a one-colour hatch as its SDF tile.
+ * The images a symbol needs on a map shown at `devicePixelRatio`: icons at that ratio, coloured
+ * pattern tiles at `mapPatternPixelRatio` of it, and with `sdf` a one-colour hatch as its SDF tile
+ * at the screen's own ratio (an SDF stays sharp enlarged, and shrunk 2:1 it specks).
  */
 export function mapSymbolImages(
   symbol: SheetSymbol,
@@ -207,10 +224,12 @@ export function mapSymbolImages(
   { sdf = false }: MapPatternOptions = {},
 ): SymbolImage[] {
   if (symbol.kind !== 'area') return symbolImages(symbol, devicePixelRatio)
-  const pixelRatio = mapPatternPixelRatio(devicePixelRatio)
   const id = sdf ? areaSdfPatternId(symbol) : null
-  const tile = id ? areaSdfTile(symbol, pixelRatio) : null
-  return id && tile ? [{ id, image: tile, pixelRatio, sdf: true }] : symbolImages(symbol, pixelRatio)
+  const ratio = Math.min(MAP_PATTERN_MAX_PIXEL_RATIO, devicePixelRatio > 0 ? devicePixelRatio : 1)
+  const tile = id ? areaSdfTile(symbol, ratio) : null
+  return id && tile
+    ? [{ id, image: tile, pixelRatio: ratio, sdf: true }]
+    : symbolImages(symbol, mapPatternPixelRatio(devicePixelRatio))
 }
 
 /** Adds an image as `mapSymbolImages` made it, SDF or not. */
