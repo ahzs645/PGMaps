@@ -10,8 +10,11 @@ import { buildSpraySheet } from '../../../src/pages/dev-forestry/treeSprays'
 declare const __PGMAPS_SOURCE_REVISION__: string
 
 async function run() {
-  if (process.argv.length !== 3) throw Error('Expected exactly one output directory')
-  const folder = resolve(process.argv[2])
+  const outputFlag = process.argv.indexOf('--pgmaps-output')
+  if (outputFlag < 0 || outputFlag !== process.argv.length - 2 || !process.argv[outputFlag + 1]) {
+    throw Error('Expected --pgmaps-output <directory>')
+  }
+  const folder = resolve(process.argv[outputFlag + 1])
   await mkdir(folder, { recursive: true })
   const trees = bakeImpostorAtlas()
   const clumps = bakeClumpAtlas()

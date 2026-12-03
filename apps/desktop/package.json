@@ -14,7 +14,8 @@
     "test": "node --test test/protocol.test.cjs",
     "test:atlas": "node --test test/atlas.test.cjs",
     "dist": "electron-builder --publish never",
-    "package:dir": "electron-builder --dir --publish never"
+    "package:dir": "electron-builder --dir --publish never",
+    "smoke:packaged": "node scripts/smoke-packaged.mjs"
   },
   "devDependencies": {
     "electron": "44.10.1",
@@ -65,13 +66,15 @@
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "executableName": "PGMaps Desktop"
     },
     "linux": {
       "target": [
         "AppImage"
       ],
-      "category": "Science"
+      "category": "Science",
+      "executableName": "pgmaps-desktop"
     }
   }
 }

@@ -69,18 +69,19 @@ npm --prefix apps/desktop test
 npm --prefix apps/desktop run test:atlas
 npm --prefix apps/desktop run smoke -- --smoke-atlas
 npm --prefix apps/desktop run dist
+npm --prefix apps/desktop run smoke:packaged
 ```
 
 Run the atlas test only after building the worker. Run the Electron smoke after the
 web build, on a display-capable machine. The optional --smoke-atlas flag also exercises
 Electron's utility process with the real bundled generator. Linux CI needs Xvfb and Chromium libraries.
 The manual Desktop build workflow stages the Linux-built web app and worker once, then
-smoke-tests and packages on the three operating systems. It uploads temporary unsigned
+smoke-tests and packages on Linux x64, Windows x64, and both macOS architectures. It checks the packaged app itself, including the utility worker. It uploads temporary unsigned
 artifacts, not releases. The dist command uses Electron Builder to make the host platform's unsigned
 DMG, NSIS or AppImage in apps/desktop/release; it never publishes automatically.
 The web build and generated worker are extra resources outside ASAR. The flagged
 Great Forest test fonts are excluded from installers. A wider third-party asset,
-data and dependency licence review, signing/notarization, icons, installer launches,
+data and dependency licence review, signing/notarization, icons, installed/OS-trust checks,
 GPU hardware benchmarks and a committed desktop lockfile are release gates.
 
 ## Architecture / upstream references

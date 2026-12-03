@@ -23,6 +23,8 @@ jobs:
         env:
           VITE_BASE_PATH: /
           NODE_OPTIONS: --max-old-space-size=8192
+      # The repository marks these test fonts as not ready for distribution.
+      - run: rm -rf dist/illustrated-map/fonts/great-forest
       - run: npm --prefix apps/desktop run build:worker
       - run: npm --prefix apps/desktop run test:atlas
       - uses: actions/upload-artifact@v4
@@ -39,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-14, windows-2025]
+        os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env:
@@ -64,10 +66,17 @@ jobs:
           sudo chown root:root apps/desktop/node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 apps/desktop/node_modules/electron/dist/chrome-sandbox
       - if: runner.os == 'Linux'
-        run: xvfb-run -a npm --prefix apps/desktop run smoke -- --smoke-atlas
+        run: xvfb-run -a npm --prefix apps/desktop run smoke
       - if: runner.os != 'Linux'
-        run: npm --prefix apps/desktop run smoke -- --smoke-atlas
+        run: npm --prefix apps/desktop run smoke
       - run: npm --prefix apps/desktop run dist
+      - if: runner.os == 'Linux'
+        run: |
+          sudo chown root:root apps/desktop/release/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 apps/desktop/release/linux-unpacked/chrome-sandbox
+          xvfb-run -a npm --prefix apps/desktop run smoke:packaged
+      - if: runner.os != 'Linux'
+        run: npm --prefix apps/desktop run smoke:packaged
       - uses: actions/upload-artifact@v4
         with:
           name: pgmaps-desktop-${{ runner.os }}-${{ runner.arch }}

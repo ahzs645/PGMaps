@@ -125,7 +125,7 @@ async function startAtlas() {
     // No overwriting previous runs. A final manifest distinguishes a complete run.
     const output = await mkdtemp(path.join(selection.filePaths[0], 'PGMaps-tree-atlas-'))
     if (quitting) return
-    const child = utilityProcess.fork(entry, [output], { serviceName: 'PGMaps tree atlas', stdio: 'pipe' })
+    const child = utilityProcess.fork(entry, ['--pgmaps-output', output], { serviceName: 'PGMaps tree atlas', stdio: 'pipe' })
     const job = { child, output, cancelled: false, log: '' }
     active = job
     const append = (buffer) => { job.log = (job.log + buffer.toString()).slice(-8000) }
@@ -164,7 +164,7 @@ async function startAtlas() {
 // Exercise the actual utility process in the desktop smoke (no user files or dialogs).
 async function verifyUtilityAtlas() {
   const output = await mkdtemp(path.join(os.tmpdir(), 'pgmaps-native-smoke-'))
-  const child = utilityProcess.fork(path.join(native, 'tree-atlas.cjs'), [output], { serviceName: 'PGMaps atlas smoke', stdio: 'pipe' })
+  const child = utilityProcess.fork(path.join(native, 'tree-atlas.cjs'), ['--pgmaps-output', output], { serviceName: 'PGMaps atlas smoke', stdio: 'pipe' })
   let log = ''
   const append = bytes => { log = (log + bytes.toString()).slice(-8000) }
   child.stdout?.on('data', append)

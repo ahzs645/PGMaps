@@ -11,7 +11,7 @@ const run = promisify(execFile)
 test('the bundled canonical atlas writes five checksummed PNGs and a depth-preserving manifest', { timeout: 600000 }, async t => {
   const folder = await mkdtemp(path.join(tmpdir(), 'pgmaps-atlas-'))
   t.after(() => rm(folder, { recursive: true, force: true }))
-  await run(process.execPath, [path.resolve(__dirname, '../generated/tree-atlas.cjs'), folder], { timeout: 590000 })
+  await run(process.execPath, [path.resolve(__dirname, '../generated/tree-atlas.cjs'), '--pgmaps-output', folder], { timeout: 590000 })
   const manifest = JSON.parse(await readFile(path.join(folder, 'manifest.json'), 'utf8'))
   assert.equal(manifest.schema, 'pgmaps-procedural-tree-atlas-v1')
   assert.equal(manifest.files.length, 5)
