@@ -19,6 +19,7 @@ figure. Set `KEEP_SESSION=1` to keep the machine for another run.
 | `compare_basics.py` | Our bare earth and CHM against FAIB's `bem_chm` band for band; slope classes from both bare earths by the same code; `--figure` draws CHM, shaded bare earth and slope classes |
 | `basics_job.py` | The tiles (`TILES`), runs each `runs` times as its own process (wall time and peak memory), compares the last run with FAIB's file |
 | `run_basics.sh` | Starts the machine, runs the job, polls its log, brings the results back |
+| `faib_treetops.py` | FAIB's treetops made again from FAIB's own CHM and matched cell for cell with its shapefile, for each candidate smoothing (no point cloud needed) |
 
 The tiles: LidarBC 083D047 2.3.4 (2020, no FAIB product; timing only, on its own UTM grid, the tile
 every earlier timing used), 092K004 2.1.1 (2024) and 093B097 4.3.3 (2023), both finished by FAIB,
@@ -51,3 +52,16 @@ Every slope class that differs is one class off. CHM cells identical to the mill
 99th percentile difference 0.54 m and 0.64 m, cause not traced. Median wall time 108.6 s and 138.3 s,
 of which 34–48 s is moving returns to BC Albers on the CPU (only for FAIB's grid); Albreda 083D047
 2.3.4 (28.1 M returns, own UTM grid) 34.0 s, bare earth and slope about 1 s of it.
+
+**FAIB's treetop smoothing**, which the specification does not name (`faib_treetops.py`, 092K004 2.1.1,
+33,031 treetops):
+
+| Smoothing before the 3 × 3 maximum | FAIB's treetops found | Extra |
+| --- | --- | --- |
+| 3 × 3 mean, empty cells skipped | 99.3 % | 45 |
+| Gaussian, σ = 1 cell | 62.9 % | 8,032 |
+| None | 40.6 % | 59,499 |
+| 3 × 3 median (the lidR tutorial's, which the specification cites) | 20.7 % | 3,772 |
+
+All four rows also apply the 70° slope rule. No transmission line comes within 1 km of this sheet,
+so the 20 m line rule is untested here.

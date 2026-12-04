@@ -112,6 +112,45 @@ treetop shapefile and a CSV describing the 60 metric bands.
   each with `_mu` and `_sd`) are the mean and SD of that band over the tile's 20 m cells. On this
   tile they agree with the file to within 0.04.
 
+**How the metrics are made.** The specification (§5.3.1) prints the four `lascanopy` commands.
+All four share the same settings:
+
+- `-keep_class 1 3 4 5`: unclassified and vegetation returns only, so ground (class 2) is left out.
+- `-drop_withheld`, `-clamp_z_below 0` and `-drop_z_above 90`, on 20 m cells with `-grid_ll 0 0`.
+
+Each command then makes one group of bands:
+
+| Command | Bands                                                                           |
+| ------- | ------------------------------------------------------------------------------- |
+| 1       | `-all -min -max -avg -std -ske -kur -qav`                                       |
+| 2       | `-cov -dns -gap -p 2 5 10 15 20 25 30 40 50 60 70 75 80 85 90 95 98 -fractions` |
+| 3       | `-height_cutoff 0 -b 2 5 … 98 -fractions`                                       |
+| 4       | `-vci 1 5 10 15`                                                                |
+
+Commands 1 and 2 state no `-height_cutoff`, so they take LAStools' default. The 12 treetop bands
+(45–56) come from no printed command, and we have not yet made the bands from a point cloud and
+compared them with FAIB's file band by band.
+
+**How the treetops are made.** The specification (§5.2.1) gives the method:
+
+- smooth the CHM;
+- keep each cell that is the tallest of its 3 × 3 window and 4 m or more on the unsmoothed CHM;
+- drop treetops on terrain over 70°, or within 20 m of a mapped BC transmission line.
+
+It names the smoothing only as "a smoothed version of the CHM", and points to the lidR tutorial,
+which uses a 3 × 3 median. Made again from FAIB's own CHM (`scripts/lidar/basics/faib_treetops.py`),
+the smoothings give quite different results:
+
+- **A 3 × 3 mean that skips empty cells** finds 99.3 % of FAIB's 33,031 treetops on 092K004 2.1.1,
+  with 45 extra.
+- **A 3 × 3 median** finds 20.7 %.
+- **A Gaussian of one cell** finds 62.9 %.
+- **No smoothing** finds 40.6 %.
+
+The transmission lines are the public layer _BC Transmission Lines_
+(`WHSE_BASEMAPPING.GBA_TRANSMISSION_LINES_SP`, Open Government Licence – BC). None comes within 1 km
+of this sheet, so the 20 m rule is untested here.
+
 FAIB's _Lidar Enhanced Forest Inventory_ delivery specification (May 2025, v2.1.4) names three tiers:
 
 - Tier 1: the CHM at 5 m or finer updates leading-species height (`PROJ_HT1`).
