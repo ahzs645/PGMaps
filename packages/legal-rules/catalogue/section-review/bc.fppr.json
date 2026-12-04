@@ -2868,9 +2868,11 @@
     },
     {
       "n": "86",
-      "relevance": "admin",
-      "bearsOn": "Requires agreement holders and timber sales managers to report each year (by June 1) harvested areas, forest cover updates, wildlife tree retention areas, newly found resource and wildlife habitat features, seed use and silviculture treatments.",
-      "review": "n/a",
+      "relevance": "block",
+      "bearsOn": "Requires annual reports before June 1. For the areas specified in subsections (3)(a) and (5)(a), the agreement holder or the timber sales manager reports the location and approximate size of associated wildlife tree retention areas.",
+      "review": "partial",
+      "encodable": "reviewer-question",
+      "gapNote": "The retention reporting pack tests the filed reserve information and deadline. Other parts of the annual reporting duty include harvest area, forest cover, features, seed use and silviculture treatments.",
       "topics": [
         "administration",
         "reforestation",
@@ -2879,9 +2881,11 @@
     },
     {
       "n": "86.1",
-      "relevance": "admin",
-      "bearsOn": "Exempts some forest cover updates and cutblocks under 1 ha from the annual report.",
-      "review": "n/a",
+      "relevance": "block",
+      "bearsOn": "Exempts some forest cover updates and cutblocks under 1 ha from the annual report, with an exception for adjacent cutblocks with a combined area over 1 ha.",
+      "review": "partial",
+      "encodable": "reviewer-question",
+      "gapNote": "The reserve reporting pack lists the small-cutblock exception. The other forest cover update provision remains separate.",
       "topics": [
         "administration",
         "exemptions-and-variances"
@@ -2889,9 +2893,11 @@
     },
     {
       "n": "86.2",
-      "relevance": "admin",
-      "bearsOn": "Exempts BCTS forestry licences to cut and restricted-category timber sale licences from the annual report.",
-      "review": "n/a",
+      "relevance": "block",
+      "bearsOn": "Exempts holders of specified BCTS forestry licences to cut, restricted-category timber sale licences and related road permits from the annual reporting provisions.",
+      "review": "rule",
+      "encodable": "reviewer-question",
+      "gapNote": "The holder’s reporting rule lists this exception. The timber sales manager has its own rule under section 86(5).",
       "topics": [
         "administration",
         "exemptions-and-variances"

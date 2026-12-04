@@ -1,0 +1,49 @@
+{
+  "base": "bc-fppr-retention-reporting.json",
+  "historical": true,
+  "releases": [
+    {
+      "version": "1.0.20240715",
+      "file": "bc-fppr-retention-reporting-v1.0.20240715.json",
+      "coverage": {
+        "from": "2024-07-15",
+        "through": "2025-12-31"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2024-07-15_2025-10-26"
+      },
+      "description": "Dated release. The 2024 and 2025 annual consolidations print each cited section identically."
+    },
+    {
+      "version": "1.0.20240401",
+      "file": "bc-fppr-retention-reporting-v1.0.20240401.json",
+      "coverage": {
+        "from": "2024-04-01",
+        "through": "2024-07-14"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2024-04-01_2024-07-14"
+      },
+      "description": "Dated release. The point-in-time consolidation gives the minister reporting recipient."
+    },
+    {
+      "version": "1.0.20140422",
+      "file": "bc-fppr-retention-reporting-v1.0.20140422.json",
+      "coverage": {
+        "from": "2014-04-22",
+        "through": "2024-03-31"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2021-03-11_2023-02-09"
+      },
+      "description": "Dated release. The archived sections use the district manager as the reporting recipient. The history confirms these sections through March 31, 2024.",
+      "facts": {
+        "reserves-reported": {
+          "id": "reserves-reported",
+          "label": "Did the report give the district manager the approximate location and size of every associated wildlife tree retention area before June 1, in the accepted form and manner?",
+          "type": "boolean"
+        }
+      }
+    }
+  ]
+}

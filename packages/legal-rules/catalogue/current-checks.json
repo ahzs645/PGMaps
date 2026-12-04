@@ -1379,7 +1379,7 @@
           }
         },
         "bc.fppr": {
-          "printedCurrentTo": "2026-11-17",
+          "printedCurrentTo": "2026-12-01",
           "xmlSha256": "7cfc994c0eeceae81021d38ebe1f6a744b67f2f36f2ab02b5ac5601eb2722cfa",
           "pointInTimeSha256": "f028f97b10b0d01b247d024257f8e67631766d5e618d3217dfe50582357fc419",
           "sections": {
@@ -1408,6 +1408,7 @@
             "72": "5f3fd16ae7c2f3fe",
             "73": "bd8d4f57617dd9aa",
             "84": "719922eb3cbb7feb",
+            "86": "91d437a4437dd9b0",
             "91": "88b4036e7068ab1e",
             "1.1": "bc13c86fde6d7aa9",
             "4.11": "84e014710f188292",
@@ -1442,6 +1443,8 @@
             "43.1": "81dd6086e2ae09c0",
             "46.2": "6060754a67bebeb6",
             "46.11": "1ac0593849b1e589",
+            "86.1": "61938a754bfe68b7",
+            "86.2": "613c50f6aabddf9e",
             "92.1": "86a9202d7d634db8",
             "106.1": "85f0fd08c9e1d3fd"
           }
@@ -1487,7 +1490,7 @@
           "quotesFound": 0
         },
         "bc.gar": {
-          "printedCurrentTo": "2026-11-17",
+          "printedCurrentTo": "2026-12-01",
           "xmlSha256": "46249345a1d541fb869a61889557c3575d48eac8148b17e2b481491fd31573ae",
           "pointInTimeSha256": "b2ec72892cc42acc3fdbe860c41b3fa79e33423ad478491169f09c5b01f680d2",
           "sections": {
@@ -1603,7 +1606,7 @@
           "quotesFound": 0
         },
         "bc.pmfl-council-matters-regulation": {
-          "printedCurrentTo": "2026-11-17",
+          "printedCurrentTo": "2026-12-01",
           "xmlSha256": "7c95cc8e9d9345d15ce0d98f66677faf7ce457d8a52053ff54873d3e347f898c",
           "pointInTimeSha256": "88081a2444db5521ace9b69e9acae382b5da7bd21e8713f019523387a7b0d37a",
           "sections": {
@@ -1611,7 +1614,7 @@
           }
         },
         "bc.pmfl-council-regulation": {
-          "printedCurrentTo": "2026-11-17",
+          "printedCurrentTo": "2026-12-01",
           "xmlSha256": "3cf41a537f7336978128e27e1aadb73def446f8587ac90197a97feb8fba8af18",
           "pointInTimeSha256": "a6203352cf67797957407831a4bf9a17f744aba4e50ffaf5b2391673f78eb983",
           "sections": {
@@ -1632,7 +1635,7 @@
           }
         },
         "bc.pmfl-regulation": {
-          "printedCurrentTo": "2026-11-17",
+          "printedCurrentTo": "2026-12-01",
           "xmlSha256": "3a68fec8d89c36b696854bb5c3d764d14d097e6f092afd59c43d4560b7465bb2",
           "pointInTimeSha256": "1ec1510ba8d9287e61d6f2ad046045e6cc71339ece4a9182b74d5636e4682f29",
           "sections": {
@@ -1734,7 +1737,7 @@
           "quotesFound": 21
         },
         "bc.rppr": {
-          "printedCurrentTo": "2026-11-17",
+          "printedCurrentTo": "2026-12-01",
           "xmlSha256": "e9cfc456b1bf240522b92b2468efc2dd0c3108c8de34610c62a16b5af96836e1",
           "pointInTimeSha256": "88f988afaea7bf694d1dce05bfb2b0f11c1b17338d65870ea1ac52e7331441f3",
           "sections": {
@@ -1750,7 +1753,7 @@
           }
         },
         "bc.water-sustainability-regulation": {
-          "printedCurrentTo": "2026-11-17",
+          "printedCurrentTo": "2026-12-01",
           "xmlSha256": "3e5f75b31a90a2f9610d057552fd0a1b3484d10f8182a533154d83b73e712216",
           "pointInTimeSha256": "811e6220fd1b8fd6f3bc6c3209fb9df723fff0b4e3addcadeb16fbab2aed3403",
           "sections": {
@@ -1761,7 +1764,7 @@
           }
         },
         "bc.wlppr": {
-          "printedCurrentTo": "2026-11-17",
+          "printedCurrentTo": "2026-12-01",
           "xmlSha256": "607f1c1de220cf601ec9bcf956edb62361e4ccd29df2c8dd1399a4a1ae55b6ef",
           "pointInTimeSha256": "1d77dd3f44e366addbd523364cf2df9c8801d5f7f97416c79756ee14000a6979",
           "sections": {
@@ -1808,6 +1811,9 @@
           "confirmed": true
         },
         "bc.fppr@1.4.0": {
+          "confirmed": true
+        },
+        "bc.fppr-reporting@1.0.0": {
           "confirmed": true
         },
         "bc.forest-permits@1.5.0": {

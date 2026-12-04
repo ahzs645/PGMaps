@@ -25,6 +25,7 @@ export const GAP_KINDS = [
   'fom-reliance',
   'block-retention',
   'annual-retention',
+  'annual-reserve-report',
   'stand-retention-plan',
   'stand-retention-exemption',
   'woodlot-retention',

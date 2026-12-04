@@ -255,6 +255,25 @@ describe('gaps, derived and never stored', () => {
     ).not.toContain('block-retention')
   })
 
+  it('requests the reported reserves and filing date independently of the annual retention ledger', () => {
+    const plan = setRecordIds(samplePlan(), 'block-1', { opening: '1807321' })
+    let review = blockReviewOf(plan, 'block-1')
+    const reporting = release('bc.fppr-reporting@1.0.0')
+    for (const [id, value] of Object.entries({
+      reporter: 'An agreement holder',
+      'holder-period': true,
+      'report-due': true,
+    }))
+      review = setFact(review, reporting, id, value)
+    const reviewed = { ...plan, reviews: { 'block-1': review } }
+    const gaps = blockGaps(reviewed, library, 'block-1', 'proposed')
+    const reportGap = gaps.find((g) => g.kind === 'annual-reserve-report')
+    expect(reportGap?.facts.map((f) => f.fact)).toEqual(['reserves-reported'])
+    expect(reportGap?.asked).toBe(true)
+    const letters = draftLetters(reviewed, gaps, TODAY)
+    expect(letters.find((l) => l.channel.id === 'district-stewardship')?.text).toContain('dated submission receipt')
+  })
+
   it('requests woodlot tree assessments after the licence-wide percentage is answered', () => {
     const woodlot = release('bc.woodlot-practices@1.0.0')
     const plan = setRecordIds(samplePlan(), 'block-1', { licence: 'W2031' })

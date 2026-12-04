@@ -4021,6 +4021,73 @@
           "quote": "If an authorized person constructs a road, a temporary access structure or a permanent access structure on an area, the person must maintain natural surface drainage patterns on the area both during and after construction."
         }
       ]
+    },
+    "bc.fppr-reporting": {
+      "holder-reserve-report": [
+        {
+          "source": "bc.fppr",
+          "provision": "86",
+          "quote": "Before June 1 of each year, an agreement holder must report to the minister"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "86",
+          "quote": "the location and approximate size of all associated wildlife tree retention areas"
+        }
+      ],
+      "holder-reserve-report#small-cutblock": [
+        {
+          "source": "bc.fppr",
+          "provision": "86.1",
+          "quote": "Section 86 (3) (a) and (5) (a) does not apply to a cutblock of less than 1 ha unless"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "86.1",
+          "quote": "the cutblock is immediately adjacent to another cutblock of less than 1 ha, and the combined area of both cutblocks exceeds 1 ha."
+        }
+      ],
+      "manager-reserve-report": [
+        {
+          "source": "bc.fppr",
+          "provision": "86",
+          "quote": "Before June 1 of each year, a timber sales manager must report to the minister"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "86",
+          "quote": "the location and approximate size of all associated wildlife tree retention areas"
+        }
+      ],
+      "manager-reserve-report#small-cutblock": [
+        {
+          "source": "bc.fppr",
+          "provision": "86.1",
+          "quote": "Section 86 (3) (a) and (5) (a) does not apply to a cutblock of less than 1 ha unless"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "86.1",
+          "quote": "the cutblock is immediately adjacent to another cutblock of less than 1 ha, and the combined area of both cutblocks exceeds 1 ha."
+        }
+      ],
+      "holder-reserve-report#excluded-holder": [
+        {
+          "source": "bc.fppr",
+          "provision": "86.2",
+          "quote": "Sections 86 and 86.1 do not apply to the holder of a forestry licence to cut entered into under the Forest Act between the timber sales manager and the holder of the licence to cut"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "86.2",
+          "quote": "a timber sale licence if eligibility was restricted to one or more categories of BC timber sales enterprises"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "86.2",
+          "quote": "a road permit associated with a timber sale licence referred to in subparagraph (i)"
+        }
+      ]
     }
   },
   "releases": {
@@ -5622,6 +5689,32 @@
           "source": "bc.fppr",
           "provision": "91",
           "quote": "a holder of a forestry licence to cut, other than a major licence or a minor tenure, from one or more of sections 35, 36, 47 to 52 and 64 to 67."
+        }
+      ]
+    },
+    "bc.fppr-reporting@1.0.20140422": {
+      "holder-reserve-report": [
+        {
+          "source": "bc.fppr",
+          "provision": "86",
+          "quote": "Before June 1 of each year, an agreement holder must report to the district manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "86",
+          "quote": "the location and approximate size of all associated wildlife tree retention areas"
+        }
+      ],
+      "manager-reserve-report": [
+        {
+          "source": "bc.fppr",
+          "provision": "86",
+          "quote": "Before June 1 of each year, a timber sales manager must report to the district manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "86",
+          "quote": "the location and approximate size of all associated wildlife tree retention areas"
         }
       ]
     }
