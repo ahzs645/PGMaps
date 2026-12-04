@@ -556,7 +556,10 @@ export function parseKml(text: string): GeoJSON.FeatureCollection {
   return { type: 'FeatureCollection', features }
 }
 /** The text of a KMZ's `doc.kml`, or of its only KML file. */
-export async function kmzDocument(bytes: ArrayBuffer | Uint8Array): Promise<string> {
+export async function kmzDocument(
+  bytes: ArrayBuffer | Uint8Array,
+  onSeparateFiles?: (count: number) => void,
+): Promise<string> {
   const { default: JSZip } = await import('jszip'),
     zip = await JSZip.loadAsync(bytes)
   const entries = Object.values(zip.files).filter((f) => !f.dir && /\.kml$/i.test(f.name))
@@ -564,11 +567,15 @@ export async function kmzDocument(bytes: ArrayBuffer | Uint8Array): Promise<stri
   if (!entry) throw Error('KMZ must contain doc.kml or one unambiguous KML file.')
   const size = (entry as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize
   if (size !== undefined && size > 30_000_000) throw Error('Expanded KMZ KML exceeds 30 MB.')
+  onSeparateFiles?.(Object.values(zip.files).filter((file) => !file.dir && file !== entry).length)
   return entry.async('string')
 }
-export async function readSpatialFile(file: Blob & { name?: string }): Promise<unknown> {
+export async function readSpatialFile(
+  file: Blob & { name?: string },
+  onKmzSeparateFiles?: (count: number) => void,
+): Promise<unknown> {
   if (file.size > 120_000_000) throw Error('Spatial import exceeds 120 MB.')
-  if (/\.kmz$/i.test(file.name ?? '')) return parseKml(await kmzDocument(await file.arrayBuffer()))
+  if (/\.kmz$/i.test(file.name ?? '')) return parseKml(await kmzDocument(await file.arrayBuffer(), onKmzSeparateFiles))
   if (/\.kml$/i.test(file.name ?? '')) return parseKml(await file.text())
   return JSON.parse(await file.text())
 }

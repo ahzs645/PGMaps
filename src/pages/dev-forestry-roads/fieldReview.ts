@@ -412,17 +412,26 @@ const ISSUE_KEYS = /^(issue|issue_?id|issue_?label)$/i
 const NOTE_KEYS = /^(note|notes|comment|comments|remarks|result|observation)$/i
 const OWN_KEYS = new Set(['name', 'description', 'source', 'kmlId', 'timestamp'])
 
+function explicitIssues(attributes: Record<string, string>) {
+  return Object.entries(attributes)
+    .filter(([key, value]) => ISSUE_KEYS.test(key) && value.trim())
+    .map(([key, value]) => [key, value.trim()] as const)
+}
+
 /** The issue and check a returned feature names in its attributes, then its name, then its note. */
 export function namedCheck(
   state: Pick<FieldReviewState, 'issues'>,
   texts: { attributes: Record<string, string>; name: string; note: string },
 ): { issue: FieldIssue; check: FieldCheck } | { issue: FieldIssue; check: null } | null {
-  const issueText = Object.entries(texts.attributes)
-    .filter(([k]) => ISSUE_KEYS.test(k))
-    .map(([, v]) => v.trim())
+  const explicit = explicitIssues(texts.attributes)
   const named = state.issues.filter((i) =>
-    [...issueText, texts.name, texts.note].some((t) => t === i.id || new RegExp(`\\b${i.label}\\b`, 'i').test(t)),
+    explicit.length
+      ? explicit.every(([key, value]) =>
+          /^issue_?id$/i.test(key) ? value === i.id : value === i.id || value.toUpperCase() === i.label.toUpperCase(),
+        )
+      : [texts.name, texts.note].some((t) => t === i.id || new RegExp(`\\b${i.label}\\b`, 'i').test(t)),
   )
+  if (explicit.length && named.length !== 1) return null
   const pool = named.length ? named : state.issues
   const checkTexts = [
     ...Object.entries(texts.attributes)
@@ -448,12 +457,20 @@ export function namedCheck(
   return named.length === 1 ? { issue: named[0], check: null } : null
 }
 
-/** The stable key of a returned feature, so a file read twice adds nothing the second time. */
-export function observationKey(feature: GeoJSON.Feature<GeoJSON.Point>, name: string): string {
-  const p = (feature.properties ?? {}) as Record<string, unknown>
-  if (typeof p.kmlId === 'string' && p.kmlId) return `kml:${p.kmlId}`
-  const [x, y] = feature.geometry.coordinates
-  return `obs:${hash(`${name}|${round7(x)}|${round7(y)}|${typeof p.timestamp === 'string' ? p.timestamp : ''}`)}`
+type ObservationContent = Pick<FieldObservation, 'name' | 'note' | 'recordedAt' | 'coordinate' | 'attributes'>
+
+function observationContent(o: ObservationContent): string {
+  return JSON.stringify([o.name, o.note, o.coordinate, o.recordedAt ?? '', Object.entries(o.attributes).sort()])
+}
+
+/** Identity uses point content as well as the document-local KML ID, never the file name. */
+function observationKey(kmlId: string, content: string): string {
+  let h = 0xcbf29ce484222325n
+  const key = JSON.stringify([kmlId, content])
+  for (let i = 0; i < key.length; i++) {
+    h = BigInt.asUintN(64, (h ^ BigInt(key.charCodeAt(i))) * 0x100000001b3n)
+  }
+  return `obs2:${h.toString(16).padStart(16, '0')}`
 }
 
 export interface ReadObservations {
@@ -472,7 +489,7 @@ export function readObservations(
   file: string,
 ): ReadObservations {
   const current = state ?? { issues: [], observations: [] }
-  const held = new Set(current.observations.map((o) => o.id))
+  const held = new Map(current.observations.map((o) => [o.id, o]))
   const added: FieldObservation[] = []
   let duplicates = 0,
     skipped = 0
@@ -495,27 +512,40 @@ export function readObservations(
         .map(([, v]) => v),
     ].filter(Boolean)
     const note = [...new Set(noteParts)].join(' · ').slice(0, FIELD_REVIEW_LIMITS.text)
-    const key = observationKey(feature as GeoJSON.Feature<GeoJSON.Point>, name)
-    if (held.has(key)) {
-      duplicates++
-      continue
-    }
-    held.add(key)
-    const named = namedCheck(current, { attributes, name, note })
     const [x, y] = (feature.geometry as GeoJSON.Point).coordinates
-    added.push({
-      id: key,
-      issueId: named?.issue.id ?? (current.issues.length === 1 ? current.issues[0].id : null),
-      checkId: named?.check?.id ?? null,
-      match: named?.check ? 'file' : null,
+    const recordedAt = typeof p.timestamp === 'string' ? p.timestamp : undefined
+    const point: ObservationContent = {
       name,
       note,
       coordinate: [round7(x), round7(y)],
-      ...(typeof p.timestamp === 'string' ? { recordedAt: p.timestamp } : {}),
+      ...(recordedAt !== undefined ? { recordedAt } : {}),
       attributes,
+    }
+    const content = observationContent(point)
+    const kmlId = typeof p.kmlId === 'string' ? p.kmlId : ''
+    const key = observationKey(kmlId, content)
+    // Allow an exact retry of a saved pre-upgrade return without trusting its unscoped key alone.
+    const legacy = held.get(
+      kmlId ? `kml:${kmlId}` : `obs:${hash(`${name}|${round7(x)}|${round7(y)}|${recordedAt ?? ''}`)}`,
+    )
+    if (held.has(key) || (legacy && observationContent(legacy) === content)) {
+      duplicates++
+      continue
+    }
+    const named = namedCheck(current, { attributes, name, note })
+    const observation: FieldObservation = {
+      ...point,
+      id: key,
+      issueId:
+        named?.issue.id ??
+        (!explicitIssues(attributes).length && current.issues.length === 1 ? current.issues[0].id : null),
+      checkId: named?.check?.id ?? null,
+      match: named?.check ? 'file' : null,
       file: file.slice(0, FIELD_REVIEW_LIMITS.name),
       status: 'pending',
-    })
+    }
+    held.set(key, observation)
+    added.push(observation)
   }
   if (current.observations.length + added.length > FIELD_REVIEW_LIMITS.observations)
     throw Error(`A project keeps at most ${FIELD_REVIEW_LIMITS.observations} field observations.`)

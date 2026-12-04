@@ -137,3 +137,27 @@ do.
 `project.fieldReview` is optional: a project without it reads and writes exactly as before
 (`parseFieldReview`). It holds coordinates, so **Place on map** refuses while it holds anything
 and names "field review issues" (`localPlane.ts`'s `UNMOVED`).
+
+## Two-branch offline pilot
+
+Use two planning branches from [FOM 3571](https://fom.nrs.gov.bc.ca/public/projects?id=3571#details).
+The published FOM is a reference, not construction approval or as-built geometry.
+
+1. Issue each branch separately, with one landing and one crossing or tie-in check. If reviewing
+   terrain before issuing, open [GeoBC's official LidarBC hub](https://lidar.gov.bc.ca) from
+   Detailed DEM → LidarBC. Use bare-earth DEM tiles and check how many cells actually loaded.
+   The [ArcGIS catalogue item](https://www.arcgis.com/home/item.html?id=8f3811fa747444e59e36882ec7fc91fc)
+   describes the hub, not a DEM layer. Keep the source/resolution and any fallback in the field record.
+2. On the phone, [select PDF page 1 as the map](https://support.avenzamaps.com/hc/en-us/articles/16496270667924-Importing-Multi-Page-PDFs)
+   in Avenza; keep the full PDF for the questions. Verify offline registration using a known point.
+3. In airplane mode record the checks on separate layers. Identify the issue and check
+   (for example, `FR-02 C-01`), and include one placeholder crossing photo in a
+   [KMZ return](https://support.avenzamaps.com/hc/en-us/articles/5524730936084-Export-Features).
+4. Move one road in PGMaps, then import the two returns and retry an unchanged file. Both distinct
+   points must survive, even when their files reuse a placemark ID, and the retry must add no
+   observations. A return explicitly naming another project's issue must stay pending and unmatched.
+5. Check issued and current station readings, save/reopen, and confirm the design did not change
+   from importing notes. PGMaps reports embedded KMZ files it did not save; keep the original KMZ
+   alongside the project. Open it separately to retrieve the placeholder photo.
+
+This is an acceptance checklist, not a completed offline device test.
