@@ -38,6 +38,7 @@ import {
   MASK_COLORS,
   OTHER_RIDGE_LAYER_COLOR,
   ROAD_COLOR,
+  SCENE_ROAD_COLORS,
   TREE_FREE_COLOR,
   SCREENED_COLOR,
   SENSITIVITY_UNIT_COLOR,
@@ -133,6 +134,18 @@ export type SceneLayerData = {
   previewRoad: Collection
   /** The road's cut bank and fill slope, by `kind`. */
   previewRoadScar: Collection
+  /**
+   * Roads the drawn stand is kept off (`sceneRoads.ts`): running surfaces (`paved` 1 or 0) for the road view's ground;
+   * on the plan the mapped roads, the reviewer's and the tenure sections found (by `id`, added on a click while the road
+   * view is closed).
+   */
+  sceneRoads?: {
+    surfaces: Collection
+    mapped: Collection
+    added: Collection
+    candidates: Collection
+    onAddCandidate: (id: string) => void
+  }
   basemapBounds: [number, number, number, number] | null
   mapPick: { onPoint: (point: [number, number]) => void } | null
   inventoryCollection: Collection
@@ -150,11 +163,16 @@ export type SceneLayerData = {
   harvestedGroundColor: unknown
   maskCollection: Collection
   hazeCollection: Collection
-  /** The scene's data by VIA figure role, for the road view's figure style (`drive.figureStyle`). */
+  /** The scene's data by VIA figure role, for the figure style the road view drapes. */
   figureStyleData: FigureStyleData
   /**
+   * The export's figure style while the road view previews it (`drive.previewFigureStyle`, `FigureLook`); null draws
+   * none.
+   */
+  previewFigureStyle?: string | null
+  /**
    * A VIA report's bare-earth render is being taken (`bareEarthRender.ts`): the road view draws this figure style in
-   * place of `drive.figureStyle`, and its forest floor and ground cover in the bare ground's brown
+   * place of the previewed one, and its forest floor and ground cover in the bare ground's brown
    * (`BARE_EARTH_GROUND`) without the canopy's shade, so the ground reads as ground. Null or absent otherwise.
    */
   bareEarth?: { styleId: string } | null
@@ -253,6 +271,7 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
     forestGround,
     previewRoad,
     previewRoadScar,
+    sceneRoads,
     basemapBounds,
     mapPick,
     inventoryCollection,
@@ -299,6 +318,7 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
     privateParcelCollection = EMPTY_COLLECTION,
     onTogglePrivateParcel,
     bareEarth = null,
+    previewFigureStyle = null,
   } = data
   // While a shape is being drawn or measured, a click on the plan is a vertex: nothing under it is
   // selected, adopted or inspected.
@@ -502,6 +522,15 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
             lineColor="#c0b397"
             lineWidth={1}
           />
+          {/* The mapped and added roads the stand is kept off (`sceneRoads.ts`): gravel or asphalt, their verges
+            left as forest floor. Display only. */}
+          <MapFillLayer
+            data={sceneRoads?.surfaces ?? EMPTY_COLLECTION}
+            interactive={false}
+            fillColor={['case', ['==', ['get', 'paved'], 1], '#5f5e59', '#a7977d']}
+            fillOpacity={drive.imagery ? 0.5 : 1}
+            lineWidth={0}
+          />
           {/* Mapped lakes and rivers read as water from the road; over imagery only a tint. Above the road and
             its scar: a viewpoint on the shore or on the water (a boat launch, a sea view) starts its road there,
             and the road surface draped on the lake read as a tan slab across the foreground. */}
@@ -550,7 +579,7 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
           <MapDrawCapture active={drawMode === 'spot' || drawMode === 'view'} onPoint={handleMapPoint} />
           {drawMode !== 'none' && drawMode !== 'spot' && drawMode !== 'view' && (
             <MapSketchDraft
-              shape={drawMode === 'corridor' ? 'line' : 'polygon'}
+              shape={drawMode === 'corridor' || drawMode === 'scene-road' ? 'line' : 'polygon'}
               points={draftCoordinates}
               onAdd={handleMapPoint}
               onFinish={finishDraft}
@@ -864,6 +893,48 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
           />
         </>
       )}
+      {/* Roads the road view keeps its timber off (`sceneRoads.ts`). A tenure section found is added on a click; while
+        the road view is open a plain click moves it instead, and the Roads tab's list adds it. */}
+      {!eye && sceneRoads && (
+        <>
+          <MapLineLayer
+            data={sceneRoads.mapped}
+            interactive={false}
+            visible={shown('scene-road:mapped')}
+            color={SCENE_ROAD_COLORS.mapped}
+            width={1.4}
+            opacity={0.8}
+          />
+          <MapLineLayer
+            data={sceneRoads.added}
+            interactive={false}
+            visible={shown('scene-road:added')}
+            color={SCENE_ROAD_COLORS.added}
+            width={2.6}
+            opacity={0.95}
+          />
+          <MapLineLayer
+            data={sceneRoads.candidates}
+            visible={shown('scene-road:tenure')}
+            color={SCENE_ROAD_COLORS.tenure}
+            width={2.2}
+            dashArray={[2, 1.5]}
+            opacity={0.9}
+            hoverHtml={(properties) =>
+              mapTooltipHtml({
+                title: String(properties.name ?? 'Tenure road section'),
+                subtitle: 'Tenure road section: authorised, not necessarily built',
+                footer: drive.active
+                  ? 'Add it from View options → Roads'
+                  : 'Click to keep the road view’s timber off it',
+              })
+            }
+            onFeatureClick={whenFree((id: string) => {
+              if (!drive.active) sceneRoads.onAddCandidate(String(id))
+            })}
+          />
+        </>
+      )}
       {/* The stand profile's strip: the trees the dialog's side view is cut from. */}
       {!eye && (
         <MapLineLayer
@@ -912,8 +983,8 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
         />
       )}
       {/* A VIA figure style, draped over everything but the sample points. Display only. */}
-      {eye && (bareEarth?.styleId ?? drive.figureStyle) && (
-        <FigureStyleLayers styleId={bareEarth?.styleId ?? drive.figureStyle} data={data.figureStyleData} />
+      {eye && (bareEarth?.styleId ?? previewFigureStyle) && (
+        <FigureStyleLayers styleId={bareEarth?.styleId ?? previewFigureStyle} data={data.figureStyleData} />
       )}
       {/* Sample points carry the answer: red is ground the road can see. */}
       <MapCircleLayer

@@ -11,7 +11,8 @@
  * does not apply. Registered in `registry.ts`. No DOM or network access.
  */
 import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
-import type { VisualQualityClassId } from '../vqo'
+import { alteration } from '@/lib/forestry/viaFigure/alteration'
+import { VISUAL_QUALITY_CLASSES, type VisualQualityClassId } from '../vqo'
 import {
   DESIGN_ELEMENTS,
   ROADS_VISIBILITY,
@@ -27,8 +28,19 @@ import {
 } from '../via'
 import { atAssessmentStation, judgedOcular } from '../viaDocument/facts'
 import { andList, type DocumentViewpoint } from '../viaDocument/resolve'
-import { CLASS_NAMES, type ClassCode } from '../viaDocument/scales'
-import { field, fields, heading, text, type FieldRow, type FigureSlot, type ReportBlock } from './model'
+import { CLASS_NAMES, DISTANCE_SCALES, type ClassCode } from '../viaDocument/scales'
+import { CLASS_GUIDE_COLORS } from './matrices'
+import {
+  field,
+  fields,
+  heading,
+  text,
+  type FieldRow,
+  type FigureSlot,
+  type ReportBlock,
+  type SheetHead,
+  type VqoDefinitions,
+} from './model'
 import {
   blank,
   CLASS_CODES_BY_ID,
@@ -96,6 +108,23 @@ export const columnName = (vp: Pick<DocumentViewpoint, 'n'>, i: number) => `VP $
 
 /** The final rating's place on the 1-to-5 scale the summary form prints (1 well met … 5 clearly not met). */
 export const RATING_SCALE: readonly ViaRatingId[] = ['well-met', 'met', 'inconclusive', 'not-met', 'clearly-not-met']
+
+/**
+ * A table without the columns named in `droppable` that no row fills: a figure the run, the scene and the views all
+ * lack (an elevation no view kept) is left out rather than printed as an empty line in every row. Nothing a reviewer
+ * writes by hand is ever droppable.
+ */
+export function withoutBlankColumns(
+  columns: readonly string[],
+  rows: ReadonlyArray<readonly string[]>,
+  droppable: readonly string[],
+): { columns: string[]; rows: string[][] } {
+  const keep = columns.map((column, i) => !droppable.includes(column) || rows.some((row) => (row[i] ?? '') !== ''))
+  return {
+    columns: columns.filter((_, i) => keep[i]),
+    rows: rows.map((row) => row.filter((_, i) => keep[i])),
+  }
+}
 
 /** "Yes", "No" or blank, never a guess. */
 const yesNo = (value: boolean | null) => (value === null ? '' : value ? 'Yes' : 'No')
@@ -227,22 +256,26 @@ const viewpointSelection: ReportPart = {
         ),
         {
           kind: 'table',
-          columns: [
-            'Viewpoint',
-            ...(standing ? ['Established or supplemental'] : []),
-            'View direction',
-            'Location (lat, long)',
-            'Elevation',
-            'Comments',
-          ],
-          rows: vps.map((vp, i) => [
-            `${columnName(vp, i)}: ${vp.name}`,
-            ...(standing ? [blank(vp.review?.standing) ?? ''] : []),
-            viewDirection(vp),
-            latLng(vp),
-            eyeElevation(vp),
-            blank(vp.review?.selectionReason) ?? '',
-          ]),
+          // The elevation only where a view kept one (its framed camera, its pose or a surveyed eye).
+          ...withoutBlankColumns(
+            [
+              'Viewpoint',
+              ...(standing ? ['Established or supplemental'] : []),
+              'View direction',
+              'Location (lat, long)',
+              'Elevation',
+              'Comments',
+            ],
+            vps.map((vp, i) => [
+              `${columnName(vp, i)}: ${vp.name}`,
+              ...(standing ? [blank(vp.review?.standing) ?? ''] : []),
+              viewDirection(vp),
+              latLng(vp),
+              eyeElevation(vp),
+              blank(vp.review?.selectionReason) ?? '',
+            ]),
+            ['Elevation'],
+          ),
           note: 'Places and directions are the run’s; comments are the reviewer’s (the view’s record).',
           source: 'run',
         },
@@ -302,7 +335,8 @@ const summaryForm: ReportPart = {
       row('View direction', (vp) => viewDirection(vp)),
       row('Viewpoint type (1–5)', typeLabel),
       row('Viewing duration', (vp) => vp.review?.duration ?? ''),
-    ]
+      // An elevation no view kept is left out rather than printed empty in every column.
+    ].filter((cells) => cells[0] !== 'Elevation' || cells.slice(1).some((cell) => cell !== ''))
 
     const termOf = (terms: ReadonlyArray<{ id: string; label: string }>, id: string | null | undefined) =>
       terms.find((term) => term.id === id)?.label ?? ''
@@ -513,6 +547,165 @@ function sheetFacts(ctx: ReportContext, vp: DocumentViewpoint): FieldRow[] {
   ]
 }
 
+/** A degree figure as the sheet prints it: whole degrees, a sign below level, or blank. */
+const pitchText = (deg: number | null | undefined) =>
+  deg === null || deg === undefined || !Number.isFinite(deg)
+    ? ''
+    : `${deg < 0 ? '−' : ''}${Math.abs(deg).toFixed(1)}° ${deg < 0 ? 'below' : 'above'} level`
+
+/**
+ * The view's distance as 28 to 30 print it, its zone and the zone's range on 05's foreground, midground and background
+ * zones (`DISTANCE_SCALES.report05`: 1, 5 and 12 km), then the run's own distance: "Midground, 1.0–5.0 km (2.3 km)".
+ */
+export function viewDistanceText(km: number | null | undefined): string {
+  if (km === null || km === undefined || !Number.isFinite(km)) return ''
+  const bands = DISTANCE_SCALES.report05.bands
+  const at = Number(km.toFixed(1))
+  const i = Math.max(
+    0,
+    bands.findIndex((band) => at < band.maxKm),
+  )
+  const band = bands[i] ?? bands[bands.length - 1]
+  const low = i > 0 ? bands[i - 1].maxKm : 0
+  const range = Number.isFinite(band.maxKm)
+    ? `${low.toFixed(1)}–${band.maxKm.toFixed(1)} km`
+    : `over ${low.toFixed(1)} km`
+  return `${band.term}, ${range} (${at.toFixed(1)} km)`
+}
+
+/**
+ * 28 to 30's sheet head for one viewpoint (`sheetFacts: 'reference'`): the title bar ("licensee - district : blocks",
+ * "Viewpoint: name") and five boxed groups. Every value is the run's, the view's camera, the scene's or the reviewer's
+ * step 4; a value nobody has given prints blank and is named in `missing`. Pixel counts are the render's class pass;
+ * the non-adjusted and final alteration are the run's sightline figure (the handbook's X) and its step 4 adjustment,
+ * and the pixel figure is its own row, so the two measures are never printed as one. Without a class pass the pixel
+ * cells print blank. The disturbance table lists only the landform units the view's class pass counted (its own, then
+ * each other landform it sees), never rows padded with zeros.
+ */
+export function sheetHead(ctx: ReportContext, vp: DocumentViewpoint): { head: SheetHead; missing: string[] } {
+  const judgement = viewAssessment(ctx, vp)
+  const printed = resolved(ctx, vp.name)?.printed ?? null
+  const areas = vp.areas
+  const rating = judgement?.rating?.id ?? null
+  const objective = vp.objective ?? objectiveOf(ctx)
+  const met = rating ? rating === 'well-met' || rating === 'met' : null
+  const px = (value: number | undefined) => (areas && value !== undefined ? `${value} px` : null)
+  const sightline = vp.sightlinePercent === null ? (vp.sightlineWithheld ?? null) : pct(vp.sightlinePercent) || null
+  const rule = ctx.document.format.rule
+  // The landform units the class pass counted: the view's own landform, then each other landform it sees.
+  const units = [
+    { landform: vp.landform, areas, percent: printed ? `${printed.percent}%` : '' },
+    ...(vp.otherLandforms ?? []).map((entry) => {
+      const result = alteration(rule, entry.areas)
+      return { landform: entry.landform, areas: entry.areas, percent: result ? `${result.printed}%` : '' }
+    }),
+  ]
+  const licensee = blank(ctx.office.licensee)
+  const district = blank(ctx.office.district)
+  const blockNames = ctx.blocks.map((b) => b.name).join(', ')
+  const missing: string[] = []
+  if (!licensee) missing.push('licensee (Save & export, VIA report, Report details)')
+  if (!district) missing.push('natural resource district (Save & export, VIA report, Report details)')
+  const titleParts = [[licensee, district].filter(Boolean).join(' - '), blockNames].filter(Boolean)
+  const head: SheetHead = {
+    title: titleParts.join(' : '),
+    viewpoint: `Viewpoint: ${vp.n ?? vp.name}`,
+    groups: [
+      {
+        title: 'Viewpoint',
+        sideLabel: 'Viewpoint',
+        rows: [
+          field('Latitude', vp.lngLat ? vp.lngLat[1].toFixed(6) : null, 'run'),
+          field('Longitude', vp.lngLat ? vp.lngLat[0].toFixed(6) : null, 'run'),
+          // The ground's elevation; the eye's is the camera's, under Analysis Parameters.
+          field('Elevation', eyeElevation({ elevationM: vp.groundElevationM }) || null, 'run'),
+          field('Viewpoint Importance', blank(vp.review?.importance), 'reviewer'),
+          field('View Duration', blank(vp.review?.duration), 'reviewer'),
+          field('View Distance', viewDistanceText(vp.distanceKm) || null, 'run'),
+          field('Viewpoint Type', vp.review?.viewpointType ? String(vp.review.viewpointType) : null, 'reviewer'),
+        ],
+      },
+      {
+        title: 'Analysis Parameters',
+        rows: [
+          field('View Direction', viewDirection(vp) || null, 'run'),
+          field('Camera Elevation', eyeElevation(vp) || null, 'run'),
+          field('Camera Pitch', pitchText(vp.pitchDeg) || null, 'run'),
+          field('FOV', vp.hfovDeg ? `${vp.hfovDeg.toFixed(0)}°` : null, 'run'),
+          field('Focal Length', vp.lensMm ? `${vp.lensMm.toFixed(0)} mm` : null, 'run'),
+        ],
+      },
+      {
+        title: 'Objective\\Outcome',
+        rows: [
+          field('EVQO', objective ? `${CLASS_NAMES[objective]} (${objective})` : null, 'scene'),
+          field('VQO Met', yesNo(met) || null, 'reviewer'),
+        ],
+      },
+      {
+        title: 'Disturbance Details',
+        table: {
+          columns: ['Landform Units', 'Existing', harvested(ctx) ? 'Harvested' : 'Proposed', '%'],
+          rows: units.map((unit) => [
+            unit.landform,
+            unit.areas ? String(unit.areas.nonVeg) : '',
+            unit.areas ? String(unit.areas.proposed) : '',
+            unit.areas ? unit.percent : '',
+          ]),
+          source: 'run',
+        },
+        note: areas
+          ? `Render pixels of the class pass; % is the pixel figure, ${rule.formula}.`
+          : 'No class pass for this view: no render pixels to count.',
+      },
+      {
+        title: 'Analysis Summary',
+        rows: [
+          field('Existing Disturbance', px(areas?.nonVeg), 'run'),
+          field(`${harvested(ctx) ? 'Harvested' : 'Proposed'} Disturbance`, px(areas?.proposed), 'run'),
+          field('Total Disturbance', areas ? `${areas.nonVeg + areas.proposed} px` : null, 'run'),
+          field('Landscape Total Units', px(areas?.landform), 'run'),
+          field('Pixel Alteration', printed ? `${printed.percent}%` : null, 'run'),
+          { ...field('Non-adjusted Alteration', sightline, 'run'), strong: true },
+          { ...field('Final Alteration', pct(judgement?.adjusted?.percent) || null, 'reviewer'), strong: true },
+        ],
+        note: 'Non-adjusted is the run’s sightline figure (the assessment’s X); final is it adjusted in step 4.',
+      },
+    ],
+  }
+  // What a person still has to give: the reviewer's and the scene's blanks (a blank the run leaves is the run's to fill,
+  // named too, so the sheet never prints an empty line nobody hears of).
+  const blanks = head.groups.flatMap((group) =>
+    (group.rows ?? []).filter((row) => row.value === null).map((row) => row.label),
+  )
+  if (blanks.length) missing.push(blanks.join(', '))
+  return { head, missing }
+}
+
+/**
+ * 28 to 30's VQO definitions table: each class, its code cell in the guide's colour (`CLASS_GUIDE_COLORS`), its
+ * perspective-view range from the handbook's Table 2 (`table2Range`, never a copied number) and its definition, the
+ * FPPR s. 1.1 wording `vqo.ts` holds. The reference's fourth column, the disturbance definition of its plan, has no
+ * wording PGMaps holds, so it is left out rather than written.
+ */
+export function vqoDefinitions(): VqoDefinitions {
+  const byCode = new Map(VISUAL_QUALITY_CLASSES.map((entry) => [entry.code, entry]))
+  return {
+    columns: ['Visual Quality Objective', 'Perspective View Percentage', 'Definition'],
+    rows: CLASS_ORDER.map((code) => {
+      const entry = byCode.get(code)!
+      return {
+        code: `${CLASS_NAMES[code]} (${code})`,
+        color: CLASS_GUIDE_COLORS[code],
+        cells: [table2Range(entry.id).label, entry.description],
+      }
+    }),
+    footnote:
+      'Numerical Assessment values are solely an indication of the blocks alteration percentage for the assessed landform and its VQO rating. Adherence to the VQO Polygon definitions is the ultimate deciding factor in determining if Developments meet Visual Quality Objectives.',
+    source: 'fixed',
+  }
+}
+
 /**
  * One 11 × 17 landscape sheet per viewpoint: the facts down the side, then the field photograph, the bare-earth
  * analysis (the view's analysis figure, the landform and blocks outlined on the ground), the render before harvest and
@@ -534,6 +727,8 @@ const fourPanelSheets: ReportPart = {
     const toComplete: string[] = []
     const rendersBareEarth = ctx.recipeOptions?.bareEarth === 'render'
     const band = ctx.recipeOptions?.sheetFacts === 'band'
+    const reference = ctx.recipeOptions?.sheetFacts === 'reference'
+    const definitions = ctx.recipeOptions?.sheetDefinitions ? vqoDefinitions() : null
     const blocks = vps.flatMap((vp): ReportBlock[] => {
       const name = vp.name
       const before = ctx.images?.before?.[name] ?? null
@@ -570,6 +765,8 @@ const fourPanelSheets: ReportPart = {
       if (!post.figure) toComplete.push(`${name}: render after harvest`)
       const slots = printedSlots(ctx, [photo, bareEarth, pre, post])
       if (!slots.length) return []
+      const top = reference ? sheetHead(ctx, vp) : null
+      if (top?.missing.length) toComplete.push(`${name}, sheet head: ${top.missing.join('; ')}`)
       return [
         {
           kind: 'figurePage',
@@ -581,6 +778,8 @@ const fourPanelSheets: ReportPart = {
           main: slots,
           mainColumns: 2,
           ...(band ? { factsBand: true } : {}),
+          ...(top ? { head: top.head } : {}),
+          ...(definitions ? { definitions } : {}),
         },
       ]
     })
@@ -606,18 +805,22 @@ const viewingDetails: ReportPart = {
         {
           kind: 'table',
           title: 'Viewing details',
-          columns: ['Viewpoint', 'View direction', 'Field of view', 'Focal length', 'Elevation', 'Distance'],
-          rows: vps.map((vp, i) => {
-            const distance = resolved(ctx, vp.name)?.distance ?? null
-            return [
-              `${columnName(vp, i)}: ${vp.name}`,
-              viewDirection(vp),
-              vp.hfovDeg ? `${vp.hfovDeg.toFixed(0)}°` : '',
-              vp.lensMm ? `${vp.lensMm.toFixed(0)} mm` : '',
-              eyeElevation(vp),
-              distance ? `${distance.km} km (${distance.term})` : '',
-            ]
-          }),
+          // Every column is the run's or the view's camera: one no view fills is left out, never printed empty.
+          ...withoutBlankColumns(
+            ['Viewpoint', 'View direction', 'Field of view', 'Focal length', 'Elevation', 'Distance'],
+            vps.map((vp, i) => {
+              const distance = resolved(ctx, vp.name)?.distance ?? null
+              return [
+                `${columnName(vp, i)}: ${vp.name}`,
+                viewDirection(vp),
+                vp.hfovDeg ? `${vp.hfovDeg.toFixed(0)}°` : '',
+                vp.lensMm ? `${vp.lensMm.toFixed(0)} mm` : '',
+                eyeElevation(vp),
+                distance ? `${distance.km} km (${distance.term})` : '',
+              ]
+            }),
+            ['View direction', 'Field of view', 'Focal length', 'Elevation', 'Distance'],
+          ),
           note: 'The view’s own camera and the run’s distance to the blocks; a focal length is the 35 mm equivalent.',
           source: 'run',
         },

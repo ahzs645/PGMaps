@@ -16,7 +16,10 @@
     "contents": false,
     "harvestPhase": "planned",
     "bareEarth": "render",
-    "sheetFacts": "band"
+    "sheetFacts": "reference",
+    "sheetDefinitions": true,
+    "mapViewpoints": "reference",
+    "mapTables": true
   },
   "changes": [
     { "add": { "use": "cover" }, "before": "closing" },

@@ -17,6 +17,11 @@ export const ROAD_COLOR = '#1d4ed8'
 /** Tree-free areas: ground the road view draws without timber. */
 export const TREE_FREE_COLOR = '#65a30d'
 /**
+ * Roads the road view keeps its timber off (`sceneRoads.ts`): the mapped roads, the reviewer's own, and the tenure
+ * sections found that the reviewer may add (dashed).
+ */
+export const SCENE_ROAD_COLORS = { mapped: '#78716c', added: '#b45309', tenure: '#c2410c' } as const
+/**
  * A stand prescription's trees on the plan: kept, cut and protected. The same hues the road view's
  * *Tree colours: by treatment* draws them in (`TREATMENT_TINTS`, `stand/prescribedCells.ts`).
  */

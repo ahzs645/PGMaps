@@ -256,7 +256,14 @@
         "four-panel-sheets"
       ],
       "layout": { "paper": "letter", "cover": true, "contents": false },
-      "options": { "bareEarth": "render", "harvestPhase": "planned", "sheetFacts": "band" }
+      "options": {
+        "bareEarth": "render",
+        "harvestPhase": "planned",
+        "mapTables": true,
+        "mapViewpoints": "reference",
+        "sheetDefinitions": true,
+        "sheetFacts": "reference"
+      }
     },
     {
       "id": "four-panel-post-harvest",
@@ -286,7 +293,14 @@
         "four-panel-sheets"
       ],
       "layout": { "paper": "letter", "cover": true, "contents": false },
-      "options": { "bareEarth": "render", "harvestPhase": "harvested", "sheetFacts": "band" }
+      "options": {
+        "bareEarth": "render",
+        "harvestPhase": "harvested",
+        "mapTables": true,
+        "mapViewpoints": "reference",
+        "sheetDefinitions": true,
+        "sheetFacts": "reference"
+      }
     }
   ],
   "parts": [

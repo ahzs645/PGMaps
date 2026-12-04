@@ -9,7 +9,10 @@ import { resolveViaDocument, type DocumentFacts, type DocumentViewpoint } from '
 import type { ReportBlock, ReportFigure } from './model'
 import type { ReportContext } from './parts'
 import { reportHtml } from './html'
-import { albersOf, viewAssessment } from './partsFourPanel'
+import { table2Range } from '../via'
+import { VISUAL_QUALITY_CLASSES } from '../vqo'
+import { CLASS_GUIDE_COLORS } from './matrices'
+import { albersOf, sheetHead, viewAssessment, viewDistanceText, vqoDefinitions } from './partsFourPanel'
 import { reportPdf } from './pdf'
 import { assembleReport, REPORT_RECIPES } from './recipes'
 import { findReportPart } from './registry'
@@ -244,16 +247,20 @@ describe('four-panel VIA options and report details', () => {
   it('list each viewpoint’s viewing details from its own camera and the run', () => {
     const out = build('viewing-details', context())
     const table = tables(out.blocks)[0]
-    expect(table.columns).toEqual([
-      'Viewpoint',
-      'View direction',
-      'Field of view',
-      'Focal length',
-      'Elevation',
-      'Distance',
-    ])
+    // No view kept a lens: its column is left out, never printed empty.
+    expect(table.columns).toEqual(['Viewpoint', 'View direction', 'Field of view', 'Elevation', 'Distance'])
     expect(table.rows.map((row) => row[0])).toEqual(['VP 1: Lakeshore', 'VP 2: Highway pullout'])
     expect(table.rows[0][2]).toBe('70°')
+    expect(table.rows[0][3]).toBe('900 m')
+    // One view with a lens keeps the column; no view with an elevation drops it.
+    const lensed = {
+      ...FACTS,
+      viewpoints: [{ ...FACTS.viewpoints[0], lensMm: 35, elevationM: null }, FACTS.viewpoints[1]],
+    }
+    const unraised = { ...FACTS, viewpoints: lensed.viewpoints.map((v) => ({ ...v, elevationM: null })) }
+    const other = tables(build('viewing-details', context({ facts: unraised })).blocks)[0]
+    expect(other.columns).toEqual(['Viewpoint', 'View direction', 'Field of view', 'Focal length', 'Distance'])
+    expect(other.rows.map((row) => row[3])).toEqual(['35 mm', ''])
     expect(build('viewing-details', context({ facts: { ...FACTS, viewpoints: [] } })).blocks).toEqual([])
   })
 
@@ -286,14 +293,156 @@ describe('four-panel VIA options and report details', () => {
     const side = build('four-panel-sheets', context({ images })).blocks[0]
     expect(side.kind === 'figurePage' && side.factsBand).toBeFalsy()
     const recipe = REPORT_RECIPES.find((entry) => entry.id === 'four-panel-via')!
-    expect(recipe.options).toMatchObject({ bareEarth: 'render', sheetFacts: 'band' })
     const ctx = context({ images, recipeOptions: { sheetFacts: 'band', bareEarth: 'render' } })
     const band = build('four-panel-sheets', ctx).blocks[0]
     expect(band.kind === 'figurePage' && band.factsBand).toBe(true)
-    const report = assembleReport(recipe, { ...ctx, recipeOptions: recipe.options })
+    const report = assembleReport(recipe, {
+      ...ctx,
+      recipeOptions: { ...recipe.options, sheetFacts: 'band', sheetDefinitions: false },
+    })
     const html = reportHtml(report, null)
     expect(html).toContain('vf-facts-band')
     expect(reportPdf(report, null, jspdf, { compress: false }).byteLength).toBeGreaterThan(1000)
+    const word = await reportDocx(
+      report,
+      null,
+      { imageInfo: kit.imageInfo, writeDocx },
+      { created: '2026-11-16T00:00:00Z' },
+    )
+    expect(word.byteLength).toBeGreaterThan(1000)
+  })
+
+  it('put 28 to 30’s head and VQO definitions on the four-panel recipes’ sheets, and on no other recipe by default', () => {
+    for (const id of ['four-panel-via', 'four-panel-post-harvest'])
+      expect(REPORT_RECIPES.find((entry) => entry.id === id)!.options).toMatchObject({
+        bareEarth: 'render',
+        sheetFacts: 'reference',
+        sheetDefinitions: true,
+        mapViewpoints: 'reference',
+        mapTables: true,
+      })
+    for (const recipe of REPORT_RECIPES.filter((entry) => !entry.id.startsWith('four-panel'))) {
+      expect(recipe.options?.sheetFacts, recipe.id).not.toBe('reference')
+      expect(recipe.options?.sheetDefinitions, recipe.id).toBeFalsy()
+      expect(recipe.options?.mapViewpoints, recipe.id).not.toBe('reference')
+      expect(recipe.options?.mapTables, recipe.id).toBeFalsy()
+    }
+    const images = { before: { Lakeshore: photo('photo') } }
+    const plain = build('four-panel-sheets', context({ images })).blocks[0]
+    expect(plain.kind === 'figurePage' && (plain.head ?? plain.definitions)).toBeFalsy()
+  })
+
+  it('fill the sheet head from the run, the view’s camera, the scene and step 4, a value nobody gave blank and listed', () => {
+    const lakeshore = vp({
+      ...FACTS.viewpoints[0],
+      groundElevationM: 898.6,
+      pitchDeg: -2.4,
+      otherLandforms: [
+        {
+          landform: 'Landform 1a',
+          objective: 'PR',
+          areas: { landform: 10000, proposed: 300, nonVeg: 100 },
+          blocks: ['B1'],
+        },
+      ],
+    })
+    const facts = { ...FACTS, viewpoints: [lakeshore, FACTS.viewpoints[1]] }
+    const ctx = context({ facts, document: resolveViaDocument(findDocumentFormat('four-panel-gross')!, facts) })
+    const { head, missing } = sheetHead(ctx, lakeshore)
+    expect(head.title).toBe('A licensee - A district : B1')
+    expect(head.viewpoint).toBe('Viewpoint: 1')
+    expect(head.groups.map((g) => g.title)).toEqual([
+      'Viewpoint',
+      'Analysis Parameters',
+      'Objective\\Outcome',
+      'Disturbance Details',
+      'Analysis Summary',
+    ])
+    expect(head.groups[0].sideLabel).toBe('Viewpoint')
+    const value = (label: string) => head.groups.flatMap((g) => g.rows ?? []).find((row) => row.label === label)?.value
+    expect(value('Latitude')).toBe('53.100000')
+    expect(value('Longitude')).toBe('-122.500000')
+    expect(value('Elevation')).toBe('899 m')
+    expect(value('Camera Elevation')).toBe('900 m')
+    expect(value('Camera Pitch')).toBe('−2.4° below level')
+    expect(value('View Distance')).toBe('Midground, 1.0–5.0 km (3.2 km)')
+    expect(value('View Duration')).toBe('Sustained')
+    expect(value('Viewpoint Type')).toBe('3')
+    expect(value('FOV')).toBe('70°')
+    expect(value('EVQO')).toBe('Partial Retention (PR)')
+    // Pixels from the class pass, the two alteration figures the run's X and step 4's adjustment, apart.
+    expect(value('Existing Disturbance')).toBe('200 px')
+    expect(value('Total Disturbance')).toBe('800 px')
+    expect(value('Landscape Total Units')).toBe('40000 px')
+    expect(value('Non-adjusted Alteration')).toBe('2.0%')
+    expect(value('Final Alteration')).toBe(`${lakeshore.captured!.assessment.adjusted!.percent.toFixed(1)}%`)
+    const strong = head.groups[4].rows!.filter((row) => row.strong).map((row) => row.label)
+    expect(strong).toEqual(['Non-adjusted Alteration', 'Final Alteration'])
+    // Only the landform units the class pass counted, never rows of zeros.
+    const table = head.groups[3].table!
+    expect(table.columns).toEqual(['Landform Units', 'Existing', 'Proposed', '%'])
+    expect(table.rows.map((row) => row.slice(0, 3))).toEqual([
+      ['Landform 1', '200', '600'],
+      ['Landform 1a', '100', '300'],
+    ])
+    expect(table.rows[0][3]).toBe(`${ctx.document.viewpoints.find((v) => v.name === 'Lakeshore')!.printed!.percent}%`)
+    // Nobody gave the importance: blank on the sheet, named in the list.
+    expect(value('Viewpoint Importance')).toBeNull()
+    expect(missing.join(' ')).toContain('Viewpoint Importance')
+
+    // No class pass: the pixel cells blank, the sightline figure still the non-adjusted alteration.
+    const bare = vp({ name: 'Bare', areas: null, sightlinePercent: 3.25 })
+    const noPass = sheetHead(context(), bare).head
+    const of = (label: string) => noPass.groups.flatMap((g) => g.rows ?? []).find((r) => r.label === label)?.value
+    expect(of('Existing Disturbance')).toBeNull()
+    expect(of('Pixel Alteration')).toBeNull()
+    expect(of('Non-adjusted Alteration')).toBe('3.3%')
+    expect(noPass.groups[3].table!.rows[0]).toEqual(['Landform 1', '', '', ''])
+    expect(noPass.groups[3].note).toContain('No class pass')
+
+    // No licensee or district: the title keeps the blocks, and both are listed.
+    const office = sheetHead(context({ office: {} }), lakeshore)
+    expect(office.head.title).toBe('B1')
+    expect(office.missing.join(' ')).toMatch(/licensee.*district/)
+  })
+
+  it('read the definitions table’s ranges, wording and colours from the page’s own tables', () => {
+    const defs = vqoDefinitions()
+    expect(defs.columns).toEqual(['Visual Quality Objective', 'Perspective View Percentage', 'Definition'])
+    expect(defs.rows.map((row) => row.cells[0])).toEqual(
+      VISUAL_QUALITY_CLASSES.map((entry) => table2Range(entry.id).label),
+    )
+    expect(defs.rows.map((row) => row.cells[1])).toEqual(VISUAL_QUALITY_CLASSES.map((entry) => entry.description))
+    expect(defs.rows.map((row) => row.color)).toEqual(
+      ['P', 'R', 'PR', 'M', 'MM'].map((c) => CLASS_GUIDE_COLORS[c as 'P']),
+    )
+    expect(defs.footnote).toMatch(/^Numerical Assessment values are solely an indication/)
+    expect(viewDistanceText(0.4)).toBe('Foreground, 0.0–1.0 km (0.4 km)')
+    expect(viewDistanceText(14)).toBe('Beyond 12 km, over 12.0 km (14.0 km)')
+    expect(viewDistanceText(null)).toBe('')
+  })
+
+  it('draw the head and the definitions in the HTML, the PDF and the Word file', async () => {
+    const images = {
+      before: { Lakeshore: photo('photo') },
+      bareEarth: { Lakeshore: pic('bare earth') },
+      beforeRender: { Lakeshore: pic('before') },
+    }
+    const recipe = REPORT_RECIPES.find((entry) => entry.id === 'four-panel-via')!
+    const report = assembleReport(recipe, { ...context({ images }), recipeOptions: recipe.options })
+    const page = report.blocks.find((b) => b.kind === 'figurePage')
+    expect(page?.kind === 'figurePage' && page.head?.viewpoint).toBe('Viewpoint: 1')
+    expect(page?.kind === 'figurePage' && page.definitions?.rows).toHaveLength(5)
+    const html = reportHtml(report, null)
+    expect(html).toContain('vf-head-bar')
+    expect(html).toContain('vf-defs')
+    expect(html).toContain('Disturbance Details')
+    expect(html).not.toContain('class="vf-facts-band"')
+    const pdf = reportPdf(report, null, jspdf, { compress: false })
+    const text = new TextDecoder('latin1').decode(pdf)
+    expect(text).toContain('Analysis Summary')
+    expect(text).toContain('Numerical Assessment values')
+    expect(text).toContain('Preservation \\(P\\)')
     const word = await reportDocx(
       report,
       null,

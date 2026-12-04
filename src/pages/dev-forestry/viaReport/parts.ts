@@ -242,14 +242,27 @@ export interface ReportContext {
      * export captures from the road view.
      */
     bareEarth?: 'analysis' | 'render'
-    /** Where a four-panel sheet prints the viewpoint's facts: down the side (the default) or in a band across the top. */
-    sheetFacts?: 'side' | 'band'
+    /**
+     * Where a four-panel sheet prints the viewpoint's facts: down the side (the default), in a band of ruled cells across
+     * the top (`band`), or under 28 to 30's head (`reference`): a title bar, then the facts in boxed groups (Viewpoint,
+     * Analysis Parameters, Objective\Outcome, Disturbance Details, Analysis Summary) across the top.
+     */
+    sheetFacts?: 'side' | 'band' | 'reference'
+    /** A four-panel sheet prints 28 to 30's VQO definitions table along its right edge; off when absent. */
+    sheetDefinitions?: boolean
     /** The paper of the figure pages (26): `letter` landscape (the default) or `tabloid`, 11 × 17 landscape. */
     figurePagePaper?: 'letter' | 'tabloid'
     /** The overview map's shape, times as wide as tall (4:3 when absent): 1 square (01, 06), about 0.7 portrait (07, 21). */
     overviewMapAspect?: number
     /** Each viewpoint's location map, times as wide as tall (4:3 when absent): about 0.94 in 06 and 07. */
     locationMapAspect?: number
+    /**
+     * How the overview, location and landscape 11 × 17 maps draw a viewpoint (`ReportMapLook.viewpoints`): `plain`
+     * (the default) or `reference`, 28 to 30's labelled disc, red direction arrow and dashed field-of-view edges.
+     */
+    mapViewpoints?: 'plain' | 'reference'
+    /** The inventory and viewing details tables boxed on those maps (`ReportMapLook.tables`, 28 to 30); off when absent. */
+    mapTables?: boolean
   }
   /**
    * Maps and extra pictures the page captured for the report (`useVisualsExport`); all optional, a part without the

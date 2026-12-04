@@ -214,6 +214,16 @@ export type ReportBlock =
        * side when absent.
        */
       factsBand?: boolean
+      /**
+       * 28 to 30's sheet head in place of the title and facts (`sheetFacts: 'reference'`): a title bar, then the facts in
+       * boxed groups side by side, the places under them at the page's full width. Only for a page with no side places.
+       */
+      head?: SheetHead
+      /**
+       * 28 to 30's VQO definitions table printed rotated along the sheet's right edge (`sheetDefinitions`); Word prints
+       * it unrotated under the places. Absent: none.
+       */
+      definitions?: VqoDefinitions
     }
   /**
    * Pictures of one view stacked one over the other (photograph over simulation, existing over proposed), on a page
@@ -315,6 +325,45 @@ export const field = (label: string, value: string | null | undefined, source: P
   value: value === undefined || value === '' ? null : value,
   source,
 })
+
+/** One boxed group of a sheet head (`SheetHead`): a heading, then label and value rows or a small ruled table. */
+export interface SheetHeadGroup {
+  /** Printed underlined at the group's top ("Analysis Parameters"). */
+  title: string
+  /** Printed rotated up the group's left edge ("Viewpoint"); absent: none. */
+  sideLabel?: string
+  /** A row each; `strong` prints the row bold (the two alteration figures). A null value prints a blank to fill. */
+  rows?: Array<FieldRow & { strong?: boolean }>
+  /** A small ruled table in place of rows (Disturbance Details); a blank cell prints empty. */
+  table?: { columns: string[]; rows: string[][]; source: Provenance }
+  /** One small line under the rows: what the figures are measured on. */
+  note?: string
+}
+
+/** 28 to 30's sheet head: the title bar and the facts in boxed groups across the top of a viewpoint sheet. */
+export interface SheetHead {
+  /** The bar's left, bold italic ("Licensee - District : Blocks"). */
+  title: string
+  /** The bar's right ("Viewpoint: VP1"). */
+  viewpoint: string
+  groups: SheetHeadGroup[]
+}
+
+/** 28 to 30's VQO definitions table: a row per class, its code cell in the class's colour, and a footnote. */
+export interface VqoDefinitions {
+  columns: string[]
+  /** `cells` follow the code cell, one per column after the first. */
+  rows: Array<{ code: string; color: string; cells: string[] }>
+  footnote: string
+  source: Provenance
+}
+
+/**
+ * A sheet head group's share of the head's width, read by the PDF, the HTML and the Word file: a table widest, a group
+ * of one or two rows narrowest.
+ */
+export const sheetHeadWeight = (group: SheetHeadGroup) =>
+  group.table ? 1.45 : (group.rows?.length ?? 0) <= 2 ? 0.8 : group.sideLabel ? 1.3 : 1.2
 
 /** A figure page's facts band (`factsBand`): this many facts to a row, read by the PDF, the HTML and the Word file. */
 export const FACTS_BAND_COLUMNS = 6

@@ -43,6 +43,7 @@ import { parseFieldGreenUp } from './greenUp'
 import { parseFigureFrame, type FigureFrame } from './figureFraming'
 import { parsePrescription } from './stand/prescription'
 import { parseViewsOfInterest, type ViewOfInterest } from './viewsOfInterest'
+import { parseAddedRoads, type SceneRoad } from './sceneRoads'
 
 export const SCENE_STORAGE_KEY = 'pgmaps.forestry-visual-quality.v1'
 /**
@@ -66,6 +67,17 @@ export type ForestryScene = {
    * and in an engine's package. Display only, like the tree-free areas; off when absent.
    */
   clearPrivateLand?: boolean
+  /**
+   * Keep the drawn stand off the province's mapped roads round the scene (the Digital Road Atlas, `sceneRoads.ts`):
+   * each road's running surface drawn on the road view's ground and a cleared right-of-way no stem stands in. Display
+   * only, like the tree-free areas; off when absent.
+   */
+  clearMappedRoads?: boolean
+  /**
+   * Roads the reviewer added for the drawn stand to be kept off (a Forest Service Road drawn on the plan or taken from
+   * the tenure read), each with its class and right-of-way. Not the road to assess (`viewpoint`). Display only.
+   */
+  addedRoads?: SceneRoad[]
   /**
    * The analysis sheet's frame when set: this bearing span rather than one framed on the landform, as a reference
    * VIA's panorama was taken (`planFixedFraming`). Display only, like the tree-free areas: it changes the picture and
@@ -409,6 +421,17 @@ type SerializedScene = {
    */
   clearPrivateLand?: boolean
   /**
+   * Keep the drawn stand off the province's mapped roads round the scene (the Digital Road Atlas, `sceneRoads.ts`):
+   * each road's running surface drawn on the road view's ground and a cleared right-of-way no stem stands in. Display
+   * only, like the tree-free areas; off when absent.
+   */
+  clearMappedRoads?: boolean
+  /**
+   * Roads the reviewer added for the drawn stand to be kept off (a Forest Service Road drawn on the plan or taken from
+   * the tenure read), each with its class and right-of-way. Not the road to assess (`viewpoint`). Display only.
+   */
+  addedRoads?: SceneRoad[]
+  /**
    * The analysis sheet's frame when set: this bearing span rather than one framed on the landform, as a reference
    * VIA's panorama was taken (`planFixedFraming`). Display only, like the tree-free areas: it changes the picture and
    * its pixel figure, never the run.
@@ -570,6 +593,8 @@ export function parseScene(input: unknown): ForestryScene | null {
       ? { viewpointClearing: parseViewpointClearing(raw.viewpointClearing) }
       : {}),
     ...(raw.clearPrivateLand === true ? { clearPrivateLand: true } : {}),
+    ...(raw.clearMappedRoads === true ? { clearMappedRoads: true } : {}),
+    ...(parseAddedRoads(raw.addedRoads).length ? { addedRoads: parseAddedRoads(raw.addedRoads) } : {}),
     ...(parseFigureFrame(raw.figureFrame) ? { figureFrame: parseFigureFrame(raw.figureFrame)! } : {}),
     ...(parseViewsOfInterest(raw.viewsOfInterest).length
       ? { viewsOfInterest: parseViewsOfInterest(raw.viewsOfInterest) }

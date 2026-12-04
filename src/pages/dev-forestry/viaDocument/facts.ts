@@ -10,7 +10,7 @@ import { TIMBER_ABSENT, type TimberMeasure } from '@/lib/forestry/viaFigure/timb
 
 import type { SavedFigure } from '../FigureSheetPanel'
 import { terrainDetailNote } from '../figureFraming'
-import { capturedSightline } from '../runFigures'
+import { capturedSightline, type CapturedSightlineRecord } from '../runFigures'
 import type { AlterationBreakdown } from '../types'
 import {
   assessAtCapture,
@@ -58,6 +58,15 @@ export interface FactsView {
    * viewpoint says no before-harvest render was taken; an engine's figure takes its screened pass instead.
    */
   timber?: TimberMeasure | null
+  /**
+   * The eye's elevation above sea level, metres, where the saved view knows it (`savedViewEyeElevation`: its framed
+   * camera, the pose it was saved at, a planned view's surveyed eye); absent, only a framed camera's is read.
+   */
+  eyeElevationM?: number | null
+  /** The picture's pitch, degrees above level (`savedViewPitch`); absent when the view did not keep it. */
+  cameraPitchDeg?: number | null
+  /** The ground under the stand at the pose the view was saved at, metres; absent when not kept. */
+  groundElevationM?: number | null
 }
 
 /** A class pass's areas; a partial cut's are stated apart from the proposed (cleared-ground) ones, never in them. */
@@ -186,6 +195,26 @@ function offAxisOf(x: number, figure: SavedFigure): { offAxisDeg?: number } {
 export const viewpointPlace = (line: string | null | undefined) =>
   (line ?? '').replace(/^\s*view(?:\s+of\s+.+?)?\s+from\s+/i, '').trim()
 
+/**
+ * Whether a saved figure stands at the open run's assessment and takes its assessment: it was captured at the run's
+ * assessment station, under the scene the run was made from. The station alone does not say so: under calculation 2
+ * (`settings.stationsAt: 'eye'`) every view stood at is station 0 of its own run, so every view of interest would take
+ * whichever run is open. A figure names its scene by `sightlineCaptureKey` (the scene it was captured under), else
+ * `sightlineRunKey` (the run its sightline figure was stamped from); with either, it matches only `runKey`, and with no
+ * open run's key it matches nothing. A figure saved before either key was kept (both came with calculation 2) is
+ * matched by its station alone, as it always was. Every other view is rated on its own captured figure.
+ */
+export function figureAtAssessment(
+  figure: Pick<SavedFigure, 'stationIndex'> & Pick<CapturedSightlineRecord, 'sightlineRunKey' | 'sightlineCaptureKey'>,
+  assessmentStation: number | null,
+  runKey: string | null | undefined,
+): boolean {
+  if (assessmentStation === null || figure.stationIndex !== assessmentStation) return false
+  const own = figure.sightlineCaptureKey || figure.sightlineRunKey
+  if (!own) return true
+  return !!runKey && own === runKey
+}
+
 export function documentFacts(input: {
   project: string
   /** The landform's established objective, when the scene has one. */
@@ -193,6 +222,11 @@ export function documentFacts(input: {
   views: readonly FactsView[]
   /** The run's assessment station, whose view alone takes the reviewer's record. */
   assessmentStation: number | null
+  /**
+   * The scene fingerprint of the open run (`sceneFingerprint` of the scene it was made from): a view takes the run's
+   * assessment only when it was captured under it (`figureAtAssessment`). Null or absent with no run.
+   */
+  assessmentRunKey?: string | null
   review: ViaReview | null
   assessment: ViaAssessment | null
   breakdown: AlterationBreakdown | null
@@ -232,7 +266,7 @@ export function documentFacts(input: {
     const counts = countClasses(figure.classes)
     // Partial cuts take no share of the proposed (cleared-ground) figure: their pixels are counted apart.
     const partialCuts = new Set((figure.partialCuts ?? []).map((cut) => cut.id))
-    const atAssessment = input.assessmentStation !== null && figure.stationIndex === input.assessmentStation
+    const atAssessment = figureAtAssessment(figure, input.assessmentStation, input.assessmentRunKey)
     const objective = input.objective ?? ((figure.rating?.vqo as ClassCode | undefined) || null)
     // Why the picture's pixel figure and the run's sightline figure can part (the map drew the blocks coarser).
     const terrainNote = terrainDetailNote(figure.terrainDetail ?? null)
@@ -294,7 +328,8 @@ export function documentFacts(input: {
       landform: figure.area || 'the landform',
       objective,
       inventory: figure.rating ?? null,
-      areas: areasOf(counts),
+      // A view saved with no class pass (an empty raster) has no pixel figure: null, never 0 px.
+      areas: figure.classes.width * figure.classes.height > 0 ? areasOf(counts) : null,
       // The scene's other landforms the view sees, each from its own class pass; blocks by the names the sheet prints.
       ...(figure.landforms?.length
         ? {
@@ -325,8 +360,12 @@ export function documentFacts(input: {
       lngLat: view.lngLat ?? (figure.camera ? [figure.camera.lng, figure.camera.lat] : null),
       // The eye's elevation is known only when the view was framed at the drive's pose (an unframed view's camera
       // prints 0); the view's centre line is the camera's azimuth either way.
-      elevationM: figure.camera && figure.frameImage ? figure.camera.elevationM : null,
+      elevationM: figure.camera && figure.frameImage ? figure.camera.elevationM : (view.eyeElevationM ?? null),
       bearingDeg: figure.camera ? wrapBearing(figure.camera.azimuthDeg) : null,
+      ...(view.cameraPitchDeg !== null && view.cameraPitchDeg !== undefined ? { pitchDeg: view.cameraPitchDeg } : {}),
+      ...(view.groundElevationM !== null && view.groundElevationM !== undefined
+        ? { groundElevationM: view.groundElevationM }
+        : {}),
       blocks: [...figure.callouts.filter((callout) => !callout.secondary), ...(figure.hidden ?? [])].map(
         (callout, _, list) => {
           // Each proposed block's part of the view's visible apparent size, when every block carries the run's figure.

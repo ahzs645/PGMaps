@@ -431,23 +431,31 @@ const safeName = (text: string) =>
     .replace(/^-|-$/g, '')
     .slice(0, 60) || 'view'
 
-/** The analysis sheet's choices in Save & export; null keeps the road view's (or the style's) own. */
+/**
+ * The analysis sheet's own choices in Save & export; null keeps the style's own. The figure style and label style are
+ * not here: they are the export's one choice (`FigureLook`), which every figure the export draws reads.
+ */
 export type FigureChoice = {
   viewId: string | null
-  styleId: string | null
-  labelStyle: LabelStyleId | null
   cameraInfo: boolean | null
   paintBlocks: boolean | null
 }
 export const NO_FIGURE_CHOICE: FigureChoice = {
   viewId: null,
-  styleId: null,
-  labelStyle: null,
   cameraInfo: null,
   paintBlocks: null,
 }
 
-/** A choice with its defaults filled in: the last saved view, the road view's style, the style's labels. */
+/**
+ * How the export draws its figures: the VIA figure style and the label style, chosen once in Save & export's analysis
+ * sheet options; null is PGMaps' default style (`DEFAULT_FIGURE_STYLE`) and that style's own labels. The analysis
+ * sheet, the block note's figures and the package's document format read it, and the road view draws it only while
+ * *Preview the export's figure style* is on. Display only: out of `sceneFingerprint` and `AnalysisInput`.
+ */
+export type FigureLook = { styleId: string | null; labelStyle: LabelStyleId | null }
+export const NO_FIGURE_LOOK: FigureLook = { styleId: null, labelStyle: null }
+
+/** A choice with its defaults filled in: the last saved view, the export's style, the style's labels. */
 export type ResolvedFigure = {
   view: FigureView | null
   preset: ViaStylePreset
@@ -461,15 +469,14 @@ export type ResolvedFigure = {
 export function resolveFigureChoice(
   choice: FigureChoice,
   views: readonly FigureView[],
-  roadView: { styleId: string | null; labelStyle: LabelStyleId | null },
+  look: FigureLook,
 ): ResolvedFigure {
   const ready = views.filter((view) => view.image)
-  const preset =
-    findPreset(choice.styleId ?? roadView.styleId ?? DEFAULT_FIGURE_STYLE) ?? findPreset(DEFAULT_FIGURE_STYLE)!
+  const preset = findPreset(look.styleId ?? DEFAULT_FIGURE_STYLE) ?? findPreset(DEFAULT_FIGURE_STYLE)!
   return {
     view: ready.find((entry) => entry.id === choice.viewId) ?? ready.at(-1) ?? null,
     preset,
-    labelStyle: choice.labelStyle ?? roadView.labelStyle ?? figureLabelStyle({ preset }),
+    labelStyle: look.labelStyle ?? figureLabelStyle({ preset }),
     cameraInfo: choice.cameraInfo ?? preset.cameraInfo ?? false,
     paintBlocks: choice.paintBlocks ?? paintsBlocks({ preset }),
   }
@@ -532,38 +539,43 @@ export function AnalysisSheetOptions({
   views,
   resolved,
   onChange,
+  onLook,
 }: {
   views: readonly FigureView[]
   resolved: ResolvedFigure
   onChange: (patch: Partial<FigureChoice>) => void
+  /** The export's figure style and label style (`FigureLook`): every figure the export draws, and the road view's preview. */
+  onLook: (patch: Partial<FigureLook>) => void
 }) {
   const ready = views.filter((view) => view.image)
   const styleOptions = useMemo(() => VIA_STYLE_PRESETS.filter((entry) => entry.family !== 'G'), [])
   const { view, preset, labelStyle, cameraInfo, paintBlocks } = resolved
   return (
     <div className="grid gap-2 text-xs sm:grid-cols-2" data-testid="figure-sheet-panel">
-      <label className="block">
-        <span className="mb-1 block text-2xs font-medium text-muted-foreground">Saved view</span>
-        <StyledSelect
-          aria-label="Saved view for the analysis sheet"
-          className="w-full"
-          value={view?.id ?? ''}
-          onChange={(event) => onChange({ viewId: event.target.value })}
-        >
-          {ready.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.name}
-            </option>
-          ))}
-        </StyledSelect>
-      </label>
+      {ready.length > 0 && (
+        <label className="block">
+          <span className="mb-1 block text-2xs font-medium text-muted-foreground">Saved view</span>
+          <StyledSelect
+            aria-label="Saved view for the analysis sheet"
+            className="w-full"
+            value={view?.id ?? ''}
+            onChange={(event) => onChange({ viewId: event.target.value })}
+          >
+            {ready.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name}
+              </option>
+            ))}
+          </StyledSelect>
+        </label>
+      )}
       <label className="block">
         <span className="mb-1 block text-2xs font-medium text-muted-foreground">Figure style</span>
         <StyledSelect
           aria-label="Analysis sheet figure style"
           className="w-full"
           value={preset.id}
-          onChange={(event) => onChange({ styleId: event.target.value })}
+          onChange={(event) => onLook({ styleId: event.target.value })}
         >
           {styleOptions.map((entry) => (
             <option key={entry.id} value={entry.id}>
@@ -578,7 +590,7 @@ export function AnalysisSheetOptions({
           aria-label="Analysis sheet label style"
           className="w-full"
           value={labelStyle}
-          onChange={(event) => onChange({ labelStyle: event.target.value as LabelStyleId })}
+          onChange={(event) => onLook({ labelStyle: event.target.value as LabelStyleId })}
         >
           {LABEL_STYLES.map((entry) => (
             <option key={entry.id} value={entry.id}>
@@ -611,9 +623,11 @@ export function AnalysisSheetOptions({
         </InlineAlert>
       )}
       <p className="text-3xs text-muted-foreground sm:col-span-2">
-        Pixel figures count what this picture shows; the sightline figure is the run&apos;s and stays the
-        assessment&apos;s. Both are printed side by side. Paint blocks shows each block&apos;s visible ground as
-        harvested ground, as the reference simulations render it; it changes the picture, never a count.
+        The figure style and label style are the export&apos;s one choice: the block note&apos;s figures and the
+        package&apos;s document format follow them, and the road view previews them under <em>View options</em>. Pixel
+        figures count what this picture shows; the sightline figure is the run&apos;s and stays the assessment&apos;s.
+        Both are printed side by side. Paint blocks shows each block&apos;s visible ground as harvested ground, as the
+        reference simulations render it; it changes the picture, never a count.
       </p>
     </div>
   )

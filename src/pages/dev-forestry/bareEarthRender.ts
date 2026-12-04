@@ -23,8 +23,8 @@ export function wantsBareEarthRender(recipe: {
  * The road view's look while a bare-earth render is taken: no drawn timber, no imagery, no planning-note white, no
  * analysis colours, no draped EVQO or landform (the figure style draws the landform), no haze. Each is put back after
  * (`bareEarthRestore`). The figure style itself is not a drive setting here: the page draws the recipe's style in place
- * of the reviewer's while the render is taken, so the export's own context (which reads `drive.figureStyle`) never
- * changes under it.
+ * of the reviewer's while the render is taken, so the export's own context (which reads its figure style, `FigureLook`)
+ * never changes under it.
  */
 export const BARE_EARTH_DRIVE = {
   forest: false,

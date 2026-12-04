@@ -7,6 +7,7 @@
  * viewpoint-specific assessment landform.
  */
 
+import { BC_HARVEST_SERVICE } from '@/lib/forestry/bcHarvest'
 import { inventoryFetch } from '@/lib/offline/inventoryCopies'
 import { copyReadAt } from '@/lib/offline/keptReads'
 import type { CanopyStand } from './canopy'
@@ -22,7 +23,10 @@ export const BC_VISUAL_LAYERS = {
   sensitivityUnits: 6,
   establishedVqo: 14,
   scenicAreas: 28,
-  /** Harvested Areas of BC (Consolidated Cutblocks) — existing disturbance. */
+  /**
+   * Harvested Areas of BC (Consolidated Cutblocks) in this service: a stale partial copy, kept only for
+   * reference. Cutblocks are read from the current service's layer 543 (`BC_HARVEST_SERVICE`).
+   */
   harvestedAreas: 4,
   /**
    * RESULTS forest cover — carries a real species height and crown closure for
@@ -389,7 +393,10 @@ const HARVEST_FIELDS = [
   'DATA_SOURCE',
 ].join(',')
 
-/** ArcGIS query URL for consolidated cutblocks over a bbox. */
+/**
+ * ArcGIS query URL for consolidated cutblocks over a bbox, on the current BCGW service (`BC_HARVEST_SERVICE`,
+ * layer 543). The `whse` copy's layer 4 returned no cutblocks where the current one returns dozens.
+ */
 export function buildHarvestQueryUrl(
   bounds: Bounds,
   { simplifyDegrees = DEFAULT_SIMPLIFY_DEGREES, maxRecords = MAX_RECORDS }: InventoryQueryOptions = {},
@@ -406,7 +413,7 @@ export function buildHarvestQueryUrl(
     f: 'geojson',
   })
   if (simplifyDegrees > 0) parameters.set('maxAllowableOffset', String(simplifyDegrees))
-  return `${BC_VISUAL_SERVICE}/${BC_VISUAL_LAYERS.harvestedAreas}/query?${parameters.toString()}`
+  return `${BC_HARVEST_SERVICE}/query?${parameters.toString()}`
 }
 
 function finiteNumber(value: unknown): number | null {

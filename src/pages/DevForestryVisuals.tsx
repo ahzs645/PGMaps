@@ -101,6 +101,7 @@ import {
   lensEntryLabel,
   lensEntryNote,
   lensEntryUsed,
+  savedViewEyeElevation,
   viewCaptureCamera,
   viewEyeLabel,
   type ViewEye,
@@ -319,7 +320,9 @@ import { KeyViewpointFields, renamedViewpointRecords, ViewpointRecordFields } fr
 import { FinalRatingFields, viewpointTypeEstimate } from './dev-forestry/ViaPanels'
 import { MovableContent } from '@/components/ui/movable-content'
 import { otherPlannedName } from './dev-forestry/viaDocument/resolve'
+import { MapHeadingIndicator } from '@/components/ui/map-heading-indicator'
 import { DrawnTimberButton, OptionRow, RoadViewOptionsButton } from './dev-forestry/RoadViewOptions'
+import { RoadViewStatus } from './dev-forestry/RoadViewStatus'
 import { useExportOpener, useVisualsExport, type BlockNoteChoices } from './dev-forestry/useVisualsExport'
 import type { BuiltFile } from './dev-forestry/VisualsExportDialog'
 import { layoutStageLabel, layoutStageOf } from './dev-forestry/fieldChecklist'
@@ -388,7 +391,13 @@ import {
 } from './dev-forestry/figureClassPass'
 import { blockCallouts, type BlockSight } from './dev-forestry/figureCallouts'
 import type { FigureStyleData } from './dev-forestry/FigureStyleLayers'
-import { DEFAULT_FIGURE_STYLE, figureNoteImage, type SavedFigure } from './dev-forestry/FigureSheetPanel'
+import {
+  DEFAULT_FIGURE_STYLE,
+  figureNoteImage,
+  NO_FIGURE_LOOK,
+  type FigureLook,
+  type SavedFigure,
+} from './dev-forestry/FigureSheetPanel'
 import { PrivateLandPanel } from './dev-forestry/PrivateLandPanel'
 import { NetFootprintPanel } from './dev-forestry/NetFootprintPanel'
 import { reserveMaskFields } from './dev-forestry/resultsReserves'
@@ -510,6 +519,18 @@ import { runResultMetrics, viewpointSummaryMetrics } from './dev-forestry/viewpo
 import { landCheckMetrics } from './dev-forestry/landStatusChecks'
 import { useLandChecks } from './dev-forestry/useLandChecks'
 import { useSceneWater } from './dev-forestry/useSceneWater'
+import { useSceneRoads } from './dev-forestry/useSceneRoads'
+import type { RoadOptionsRowsProps } from './dev-forestry/RoadOptionsRows'
+import {
+  MAX_ADDED_ROADS,
+  roadClearings,
+  roadFromTenure,
+  roadLines,
+  roadSurfaces,
+  sceneRoadsNote,
+  type SceneRoad,
+  type TenureRoad,
+} from './dev-forestry/sceneRoads'
 import { sceneWaterNote } from './dev-forestry/sceneWater'
 import { RouteCardPanel, type SessionLayer } from './dev-forestry/RouteCardPanel'
 import {
@@ -625,8 +646,7 @@ const DEFAULT_DRIVE: DriveState = {
   showEvqo: false,
   showLandform: false,
   haze: false,
-  figureStyle: null,
-  labelStyle: null,
+  previewFigureStyle: false,
 }
 
 const HARVEST_PHASE_OPTIONS = [
@@ -1027,6 +1047,14 @@ function DevForestryVisuals({
   const driveLiveEyeRef = useRef<{ lng: number; lat: number } | null>(null)
   const [preliminaryDrive, setPreliminaryDrive] = useState(false)
   const [drive, setDrive] = useState<DriveState>(DEFAULT_DRIVE)
+  // How the export draws its figures (`FigureLook`): chosen once in Save & export's analysis sheet options. The road
+  // view drapes it only while *Preview the export's figure style* is on. Display only, out of the run.
+  const [figureLook, setFigureLook] = useState<FigureLook>(NO_FIGURE_LOOK)
+  const updateFigureLook = useCallback(
+    (patch: Partial<FigureLook>) => setFigureLook((current) => ({ ...current, ...patch })),
+    [],
+  )
+  const roadViewFigureStyle = drive.previewFigureStyle ? (figureLook.styleId ?? DEFAULT_FIGURE_STYLE) : null
   const driveRef = useRef(drive)
   driveRef.current = drive
   const [cameraEye, setCameraEye] = useState<{ lng: number; lat: number } | null>(null)
@@ -1119,12 +1147,14 @@ function DevForestryVisuals({
   }, [reportBasemap])
   // A VIA report's bare-earth render (`captureBareEarthRenders`): the figure style the road view draws in place of the
   // reviewer's while it is taken, and the ground drawn bare. Never a drive setting, so the export's context, which
-  // reads `drive.figureStyle`, does not change under the build. `bareEarthShown` follows once the layers are committed.
+  // reads its own figure style (`figureLook`), does not change under the build. `bareEarthShown` follows once the layers are committed.
   const [bareEarthLook, setBareEarthLook] = useState<{ styleId: string } | null>(null)
   const bareEarthShown = useRef<string | null>(null)
   useEffect(() => {
     bareEarthShown.current = bareEarthLook?.styleId ?? null
   }, [bareEarthLook])
+  // The figure style the road view drapes: a bare-earth render's while one is taken, else the export's while previewed.
+  const drapedFigureStyle = bareEarthLook?.styleId ?? roadViewFigureStyle
   const planLook: PlanShow = planShow
   const [seenRoadClass, setSeenRoadClass] = useState<string | null>(null)
   const [autoClearing, setAutoClearing] = useState(DEFAULT_DRIVE.roadClearWidthMeters)
@@ -1144,6 +1174,30 @@ function DevForestryVisuals({
   // The water the stand is grown and packaged with: FWA and TRIM over the scene's box (`sceneWater.ts`), the same for
   // every reader of the scene; the basemap's loaded water only until that read answers or when it fails.
   const sceneWater = useSceneWater(basemapBounds, basemap.water)
+  // Roads the drawn stand is kept off (`sceneRoads.ts`): the road atlas over the same box while the scene asks for it,
+  // and the tenure road sections once the reviewer asks. Display only: never a run input.
+  const sceneRoads = useSceneRoads(basemapBounds, scene.clearMappedRoads === true)
+  const mappedRoadList = sceneRoads.mapped?.status === 'ready' ? sceneRoads.mapped.roads : null
+  // Every road the stand is kept off, mapped and added: one list, so the clearings and the drawn surfaces agree.
+  const keptClearRoads = useMemo<SceneRoad[]>(
+    () => [...(mappedRoadList ?? []), ...(scene.addedRoads ?? [])],
+    [mappedRoadList, scene.addedRoads],
+  )
+  // Their cleared rights-of-way, each road cut into short strips: a road that arrives or changes regrows only the
+  // patches round its own strips (`harvestChangeBoxes`), and a stem tests only the strips near it (`preparePolygons`).
+  const sceneRoadClearings = useMemo(() => roadClearings(keptClearRoads), [keptClearRoads])
+  const addSceneRoads = useCallback(
+    (roads: SceneRoad[]) =>
+      setScene((current) => ({
+        ...current,
+        addedRoads: [...(current.addedRoads ?? []), ...roads].slice(-MAX_ADDED_ROADS),
+      })),
+    [setScene],
+  )
+  const addTenureRoad = useCallback(
+    (candidate: TenureRoad) => addSceneRoads([roadFromTenure(candidate, createId('road'))]),
+    [addSceneRoads],
+  )
   const sceneLandform = findSceneLandform(scene)
   const assessmentMasks = useMemo(
     () => masksForLandform(scene.masks, sceneLandform?.id),
@@ -1335,6 +1389,19 @@ function DevForestryVisuals({
             return current
           }
         })
+    } else if (drawMode === 'scene-road') {
+      if (draftCoordinates.length >= 2)
+        setScene((current) => {
+          const roads = current.addedRoads ?? []
+          const road: SceneRoad = {
+            id: createId('road'),
+            name: `Added road ${roads.length + 1}`,
+            roadClass: 'fsr',
+            lines: [draftCoordinates.map(([lng, lat]) => [lng, lat] as [number, number])],
+            source: 'drawn',
+          }
+          return { ...current, addedRoads: [...roads, road].slice(-MAX_ADDED_ROADS) }
+        })
     } else if (drawMode === 'tree-free') {
       const geometry = ringToPolygon(draftCoordinates)
       if (geometry)
@@ -1377,7 +1444,7 @@ function DevForestryVisuals({
       // A tree-free area is drawn on the plan while the road view stays open, to see the timber go.
       // So is a view of interest: placing one needs no road view, but need not close it either.
       setDrive((current) =>
-        mode === 'tree-free' || mode === 'wildlife-tree-patch' || mode === 'view'
+        mode === 'tree-free' || mode === 'wildlife-tree-patch' || mode === 'view' || mode === 'scene-road'
           ? { ...current, playing: false }
           : { ...current, active: false, playing: false },
       )
@@ -2069,7 +2136,9 @@ function DevForestryVisuals({
     setExportDrawMode(drawMode)
     if (drawMode !== 'none' && exportOpener.open) {
       exportOpener.setOpen(false)
-      setStepForDrawing({ step: drawMode === 'view' || drawMode === 'tree-free' ? 'visit' : 'identify' })
+      setStepForDrawing({
+        step: drawMode === 'view' || drawMode === 'tree-free' || drawMode === 'scene-road' ? 'visit' : 'identify',
+      })
     }
   }
   useEffect(() => {
@@ -2441,8 +2510,8 @@ function DevForestryVisuals({
             .sort((a, b) => a.savedAt - b.savedAt)
             .map((image) =>
               noteFigures
-                ? figureNoteImage(image, drive.figureStyle ?? DEFAULT_FIGURE_STYLE, {
-                    labelStyle: drive.labelStyle,
+                ? figureNoteImage(image, figureLook.styleId ?? DEFAULT_FIGURE_STYLE, {
+                    labelStyle: figureLook.labelStyle,
                     sceneDenominator: scene.settings,
                   }).catch(() => image)
                 : image,
@@ -2482,7 +2551,7 @@ function DevForestryVisuals({
         ...told,
       }
     },
-    [scene, savedViews, awayViews, viewImages, noteFigures, drive.figureStyle, drive.labelStyle],
+    [scene, savedViews, awayViews, viewImages, noteFigures, figureLook],
   )
   /** Back to the road the first stand replaced, at the point on it nearest where you stood. */
   const handleBackToRoad = useCallback(() => {
@@ -2772,7 +2841,7 @@ function DevForestryVisuals({
   // The plan map and the road view each drape EVQO by their own switch; either one loads it.
   // A figure style that tints the VQO zones needs them too, for its road-view drape and zone pass.
   const figureZones = (() => {
-    const preset = findFigurePreset(drive.figureStyle)
+    const preset = findFigurePreset(drapedFigureStyle)
     return !!preset && VQO_ZONE_ROLES.some(([role]) => preset.symbols[role])
   })()
   const showEvqo = planShow.evqo || (drive.active && (drive.showEvqo || figureZones))
@@ -3502,6 +3571,23 @@ function DevForestryVisuals({
     [previewRoadScar],
   )
 
+  // The roads the stand is kept off: their running surfaces on the road view's ground, and on the plan the mapped
+  // roads, the added ones and the tenure sections the reviewer may add (`sceneRoads.ts`).
+  const sceneRoadLayers = useMemo(
+    () => ({
+      surfaces: roadSurfaces(keptClearRoads),
+      mapped: roadLines(mappedRoadList ?? [], 'mapped'),
+      added: roadLines(scene.addedRoads ?? [], 'added'),
+      candidates: roadLines(
+        (sceneRoads.tenure?.status === 'ready' ? sceneRoads.tenure.roads : []).filter(
+          (candidate) => !(scene.addedRoads ?? []).some((road) => road.sourceId === candidate.sourceId),
+        ),
+        'tenure',
+      ),
+    }),
+    [keptClearRoads, mappedRoadList, scene.addedRoads, sceneRoads.tenure],
+  )
+
   const previewRoad = useMemo<GeoJSON.FeatureCollection>(() => {
     const shape = bufferLine(scene.viewpoint.coordinates, Math.min(8, drive.roadClearWidthMeters / 2))
     return { type: 'FeatureCollection', features: shape ? [{ type: 'Feature', properties: {}, geometry: shape }] : [] }
@@ -3604,8 +3690,11 @@ function DevForestryVisuals({
       ...(corridor ? [corridor] : []),
       // A fresh cut bank or fill slope grows no timber.
       ...previewRoadScar.map((strip) => strip.geometry),
+      // Nor does a mapped or added road's right-of-way (`sceneRoads.ts`), when the scene keeps the stand off them.
+      ...sceneRoadClearings,
     ]
   }, [
+    sceneRoadClearings,
     drive.roadClearWidthMeters,
     scene.viewpoint,
     assessmentMasks,
@@ -4045,7 +4134,7 @@ function DevForestryVisuals({
   // Terrain candidates a figure style can draw: sub-landform dividers at the VSU boundaries in the
   // landform, and lines of force from the road view's DEM. Designer aids: never adopted, never a figure.
   // An own photo can draw both on itself (*Layers on the photo*), so they are found while one is open too.
-  const figurePreset = findFigurePreset(drive.figureStyle)
+  const figurePreset = findFigurePreset(drapedFigureStyle)
   const ownPhotoOpen = fieldPhoto.ownPhotos.length > 0
   const wantsDividers = !!figurePreset?.symbols.subLandform || ownPhotoOpen
   const wantsForces = !!(figurePreset?.symbols.forceConvex || figurePreset?.symbols.forceConcave) || ownPhotoOpen
@@ -4133,7 +4222,7 @@ function DevForestryVisuals({
     return out
   }, [sceneInventoryKey, sceneInventory, sceneLandform, figureLines, viewpointInventory])
   const figureStyleData = useMemo<FigureStyleData>(() => {
-    if (!drive.figureStyle) return {}
+    if (!drapedFigureStyle) return {}
     const multi = (geometries: ReadonlyArray<GeoJSON.Polygon | GeoJSON.MultiPolygon>): GeoJSON.FeatureCollection => ({
       type: 'FeatureCollection',
       features: geometries.map((geometry, i) => ({ type: 'Feature', id: i, properties: {}, geometry })),
@@ -4175,7 +4264,7 @@ function DevForestryVisuals({
       ),
     }
   }, [
-    drive.figureStyle,
+    drapedFigureStyle,
     figureClassInput,
     figureClasses,
     blockCollection,
@@ -6044,6 +6133,9 @@ function DevForestryVisuals({
         `${scene.viewpoint.name || 'Viewpoint'}, ${(drive.positionMeters / 1000).toFixed(2)} km along the road, ${harvestPhase} harvest.`,
         'Terrain: the road view’s drawn ground (AWS Open Data CDEM/SRTM). Trees: VRI where recorded, the regional stand elsewhere.',
         sceneWaterNote(sceneWater.read),
+        ...[
+          sceneRoadsNote(sceneRoads.mapped, scene.clearMappedRoads === true, scene.addedRoads?.length ?? 0) ?? [],
+        ].flat(),
       ],
     })
   }
@@ -7139,6 +7231,8 @@ function DevForestryVisuals({
     mapStyle?: string
     /** The overview and location maps' shapes, times as wide as tall (the recipe's); `REPORT_MAP_ASPECT`'s when absent. */
     mapAspects?: { overview?: number; location?: number }
+    /** The recipe's viewpoint look and map tables (`ReportMapLook`); absent, the maps draw as before. */
+    mapLook?: import('./dev-forestry/reportMaps').ReportMapLook
     /**
      * Which groups to capture, when not all (the draft draws one at a time, and a build captures only the groups it
      * has not kept): the plan map's maps, each view's before picture, the overhead and oblique renders, and each view's
@@ -7167,6 +7261,11 @@ function DevForestryVisuals({
       before: Record<string, ReportFigure & { source: 'photo' | 'render'; takenOn?: string | null }>
       overhead: ReportFigure[]
     } = { locationMaps: {}, before: {}, overhead: [] }
+    // A planned view's surveyed eye or photo altitude, by the name the report gives it.
+    const plannedEyeMeters = (name: string) => {
+      const planned = (scene.viewsOfInterest ?? []).find((entry) => entry.name === name)
+      return planned ? viewCaptureCamera(planned).surveyedEyeMeters : null
+    }
     const viewpoints: ReportViewpoint[] = request.views.flatMap((view) => {
       const image = viewImages[view.id]
       const camera = image?.figure?.camera
@@ -7182,6 +7281,13 @@ function DevForestryVisuals({
           bearingDeg:
             camera?.azimuthDeg != null ? wrapBearing(camera.azimuthDeg) : (image?.viewpoint?.bearingDegrees ?? null),
           fovDeg: camera?.fovDeg ?? image?.figure?.hfovDeg ?? null,
+          // The reference label's elevation and the map's inventory table, from what the saved view kept.
+          elevationM: savedViewEyeElevation({
+            figure: image?.figure,
+            poseEyeMeters: pose?.eyeElevationMeters ?? null,
+            surveyedEyeMeters: plannedEyeMeters(view.name),
+          }),
+          inventory: image?.figure?.rating ?? null,
         },
       ]
     })
@@ -7193,6 +7299,7 @@ function DevForestryVisuals({
       viewpoints,
       masks: assessmentMasks,
       ...(request.mapStyle ? { symbols: figureMapStyle(request.mapStyle) } : {}),
+      ...(request.mapLook ? { look: request.mapLook } : {}),
     })
     const sheetStyle = request.overviewSheet?.style ?? DEFAULT_OVERVIEW_SHEET_STYLE
     const wants = (group: 'maps' | 'before' | 'renders') => !request.only || !!request.only[group]
@@ -7612,7 +7719,8 @@ function DevForestryVisuals({
     savedViews,
     otherViews: awayViews.flatMap((entry) => entry.views),
     images: viewImages,
-    roadView: { styleId: drive.figureStyle ?? null, labelStyle: drive.labelStyle ?? null },
+    figureLook,
+    onFigureLook: updateFigureLook,
     currentStation: driveStationIndex,
     blockNoteParts,
     noteFigures,
@@ -8013,6 +8121,14 @@ function DevForestryVisuals({
     forestGround,
     previewRoad,
     previewRoadScar: previewRoadScarCollection,
+    sceneRoads: {
+      ...sceneRoadLayers,
+      onAddCandidate: (id: string) => {
+        const candidate =
+          sceneRoads.tenure?.status === 'ready' ? sceneRoads.tenure.roads.find((road) => road.id === id) : undefined
+        if (candidate) addTenureRoad(candidate)
+      },
+    },
     basemapBounds,
     mapPick,
     inventoryCollection,
@@ -8031,6 +8147,7 @@ function DevForestryVisuals({
     maskCollection,
     hazeCollection,
     figureStyleData,
+    previewFigureStyle: roadViewFigureStyle,
     bareEarth: bareEarthLook,
     sampleCollection,
     eyeSampleCollection,
@@ -8946,6 +9063,35 @@ function DevForestryVisuals({
       onAddRoadDisturbance={handleAddRoadDisturbance}
     />
   )
+
+  // View options' Roads tab (`RoadOptionsRows`): the roads the drawn stand is kept off. Scene content, display only.
+  const roadViewRoads: RoadOptionsRowsProps = {
+    clearMapped: scene.clearMappedRoads === true,
+    onClearMappedChange: (on) =>
+      setScene((current) => {
+        const next = { ...current }
+        if (on) next.clearMappedRoads = true
+        else delete next.clearMappedRoads
+        return next
+      }),
+    mapped: sceneRoads.mapped,
+    mappedPending: sceneRoads.mappedPending,
+    added: scene.addedRoads ?? [],
+    onAddedChange: (roads) =>
+      setScene((current) => {
+        const next = { ...current }
+        if (roads.length) next.addedRoads = roads
+        else delete next.addedRoads
+        return next
+      }),
+    onAddTenure: addTenureRoad,
+    drawing: drawMode === 'scene-road',
+    onDrawChange: (drawing) => handleDrawModeChange(drawing ? 'scene-road' : 'none'),
+    tenure: sceneRoads.tenure,
+    tenurePending: sceneRoads.tenurePending,
+    onFindTenure: sceneRoads.findTenure,
+    onRetry: sceneRoads.retry,
+  }
 
   // The plan map's tools and the ribbon's commands share these, so a tool does one thing wherever it is.
   const startPlanDraw = (mode: PlanDrawTool | 'none') => {
@@ -9956,6 +10102,11 @@ function DevForestryVisuals({
                             masks={[...new Set((scene.masks ?? []).map((mask) => mask.kind))]}
                             privateParcels={privateParcels.collection.features.length > 0}
                             treeFreeAreas={(scene.treeFreeAreas ?? []).length > 0 || !!viewpointClearing}
+                            sceneRoads={{
+                              mapped: sceneRoadLayers.mapped.features.length > 0,
+                              added: sceneRoadLayers.added.features.length > 0,
+                              tenure: sceneRoadLayers.candidates.features.length > 0,
+                            }}
                             standTrees={standTreeCollection.features.length > 0}
                             standStrip={standStripCollection.features.length > 0}
                             evqo={planEvqoCodes}
@@ -10010,7 +10161,10 @@ function DevForestryVisuals({
                             zoom={14}
                             maxPitch={85}
                             controls={
-                              <MapControls position="top-right" showZoom showCompass>
+                              // A flat heading needle, not the tilting compass button: at eye level the button
+                              // flattens to a sliver, and its reset to north would turn the camera off the road.
+                              <MapControls position="top-right" showZoom>
+                                <MapHeadingIndicator />
                                 <MapLayersControl
                                   basemaps={IMAGERY_BASEMAPS}
                                   basemap={drive.imagery ? 'satellite' : 'map'}
@@ -10088,6 +10242,10 @@ function DevForestryVisuals({
                                             lensMm={roadViewLens}
                                             onLensChange={setRoadViewLens}
                                             distantTreesNote={previewTerrain.forestContextNote}
+                                            exportFigureStyleName={
+                                              findFigurePreset(figureLook.styleId ?? DEFAULT_FIGURE_STYLE)?.name ?? null
+                                            }
+                                            roads={roadViewRoads}
                                           />
                                           <DrawnTimberButton
                                             drive={drive}
@@ -10163,8 +10321,10 @@ function DevForestryVisuals({
                                           )}
                                           {!!liveForest.data?.issues.length && (
                                             <p>
-                                              Existing forest records are incomplete; retry under Road view in the
-                                              sidebar.
+                                              Existing forest records are incomplete.
+                                              <TextButton className="ml-2" onClick={liveForest.retry}>
+                                                Retry
+                                              </TextButton>
                                             </p>
                                           )}
                                           {(previewTerrain.loading ||
@@ -10188,8 +10348,8 @@ function DevForestryVisuals({
                                           )}
                                           {lowFrameRate && drive.quality === 'auto' && (
                                             <p>
-                                              Frame rate is low: pause to inspect, or set display quality to Faster in
-                                              the sidebar.
+                                              Frame rate is low: pause to inspect, or set Display quality to Faster
+                                              under View options → Trees.
                                             </p>
                                           )}
                                           {drive.showEvqo && evqoDisplay?.key === evqoKey && evqoDisplay.error && (
@@ -10398,37 +10558,16 @@ function DevForestryVisuals({
                             <MapOverlay
                               position="top-left"
                               clearChrome
-                              className="max-w-[20rem] px-2.5 py-1.5"
-                              aria-label="Road view status"
+                              // The chips carry their own surface; the overlay only places them.
+                              className="border-0 bg-transparent shadow-none backdrop-blur-none"
                             >
-                              {preliminaryDrive ? (
-                                <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                                  Route overview · raised 150 m
-                                  <InfoTip label="About the route overview">
-                                    Red is ground seen from driver-height samples along the road; pause for a detailed
-                                    calculation at the stopped position. Terrain only, at true scale: no trees,
-                                    buildings or cutblock figures. Return to the map to add cutblocks and run the
-                                    assessment.
-                                  </InfoTip>
-                                </p>
-                              ) : (
-                                <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-foreground">
-                                  <span className="font-medium">
-                                    {drive.harvestPhase === 'before' ? 'Before harvest' : 'After harvest'}
-                                  </span>
-                                  {currentExposure &&
-                                    ((currentExposure.unknownPercent ?? 0) > 0 ? (
-                                      <span className="text-warning">· terrain incomplete here</span>
-                                    ) : (
-                                      <span>
-                                        ·{' '}
-                                        <span className="font-semibold tabular-nums" data-ground-visible>
-                                          {currentExposure.visiblePercent.toFixed(0)}%
-                                        </span>{' '}
-                                        of {exposureName.length <= 16 ? exposureName : 'the block'} in view
-                                      </span>
-                                    ))}
-                                  <InfoTip label="About this view">
+                              <RoadViewStatus
+                                preliminary={!!preliminaryDrive}
+                                phase={drive.harvestPhase === 'before' ? 'before' : 'after'}
+                                exposure={currentExposure ?? null}
+                                exposureName={exposureName}
+                                about={
+                                  <p>
                                     {currentExposure ? `${exposureName}: the` : 'The'} percentage is the share of the
                                     block&rsquo;s ground the terrain lets you see from the nearest calculated station —
                                     not the share of your screen, and the drawn trees do not change it.
@@ -10444,48 +10583,48 @@ function DevForestryVisuals({
                                     {scene.viewpoint.id === ROADSIDE_DEMO_ID
                                       ? ' This demo is a hypothetical harvest on real terrain.'
                                       : ''}
-                                  </InfoTip>
-                                </p>
-                              )}
-                              {standingNow && !preliminaryDrive && (
-                                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 whitespace-normal text-2xs text-muted-foreground">
-                                  <span>Standing at {standingNow.name}</span>
-                                  <TextButton onClick={handleBackToRoad}>
-                                    Back to {standingNow.previous.name || 'the road'}
-                                  </TextButton>
-                                </p>
-                              )}
-                              {scene.viewpoint.id === ROADSIDE_DEMO_ID && !preliminaryDrive && (
-                                <div className="mt-1 whitespace-normal text-2xs leading-4 text-muted-foreground">
-                                  <p>{roadsideDriveCue(drive.positionMeters)}</p>
-                                  <div className="mt-1 flex gap-1.5">
-                                    <Button
-                                      variant="outline"
-                                      size="xs"
-                                      className="text-2xs touch:h-9"
-                                      onClick={() =>
-                                        updateDrive({
-                                          positionMeters: 600,
-                                          lookAtTargetId: scene.targets.find((t) => t.role === 'block')?.id ?? null,
-                                          playing: false,
-                                        })
-                                      }
-                                    >
-                                      View opening
-                                    </Button>
-                                    <Button
-                                      variant="outline"
-                                      size="xs"
-                                      className="text-2xs touch:h-9"
-                                      onClick={() =>
-                                        updateDrive({ positionMeters: 200, lookAtTargetId: null, playing: true })
-                                      }
-                                    >
-                                      Replay approach
-                                    </Button>
-                                  </div>
-                                </div>
-                              )}
+                                  </p>
+                                }
+                                standing={
+                                  standingNow
+                                    ? { name: standingNow.name, previousName: standingNow.previous.name }
+                                    : null
+                                }
+                                onBackToRoad={handleBackToRoad}
+                                extra={
+                                  scene.viewpoint.id === ROADSIDE_DEMO_ID && !preliminaryDrive ? (
+                                    <div className="rounded-md border border-border bg-background/90 px-2.5 py-1.5 text-2xs leading-4 text-muted-foreground shadow-sm backdrop-blur-sm">
+                                      <p>{roadsideDriveCue(drive.positionMeters)}</p>
+                                      <div className="mt-1 flex gap-1.5">
+                                        <Button
+                                          variant="outline"
+                                          size="xs"
+                                          className="text-2xs touch:h-9"
+                                          onClick={() =>
+                                            updateDrive({
+                                              positionMeters: 600,
+                                              lookAtTargetId: scene.targets.find((t) => t.role === 'block')?.id ?? null,
+                                              playing: false,
+                                            })
+                                          }
+                                        >
+                                          View opening
+                                        </Button>
+                                        <Button
+                                          variant="outline"
+                                          size="xs"
+                                          className="text-2xs touch:h-9"
+                                          onClick={() =>
+                                            updateDrive({ positionMeters: 200, lookAtTargetId: null, playing: true })
+                                          }
+                                        >
+                                          Replay approach
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  ) : null
+                                }
+                              />
                             </MapOverlay>
                           )}
                         </>

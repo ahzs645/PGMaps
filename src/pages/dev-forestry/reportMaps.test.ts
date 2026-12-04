@@ -35,6 +35,9 @@ import {
   FIGURE_WEDGE_MIN_ARC_STEPS,
   figureWedge,
   fitCamera,
+  mapTablesFor,
+  REFERENCE_VIEWPOINT,
+  referenceLabelLines,
   frameProjectionFor,
   MAX_REGIONAL_ZOOM,
   metresPerPixel,
@@ -410,6 +413,105 @@ describe('report map figure', () => {
     expect(map.labels.filter((label) => /Block name/.test(label))).toHaveLength(3)
     const ys = map.ops.flatMap((op) => (op.op === 'text' && /Block name/.test(op.text) ? [op.y] : []))
     expect(new Set(ys.map((y) => Math.round(y))).size).toBe(3)
+  })
+})
+
+describe('the reference look on the maps (28 to 30)', () => {
+  const frame = { width: 800, height: 600 }
+  const unit = { vsu: '968', vsc: 'M', vac: 'M', evc: 'PR', vqo: 'PR', date: '2024-05-01' }
+  const looked = (look: ReportMapFeatures['look'], over: Partial<ReportMapFeatures['viewpoints'][number]> = {}) => ({
+    ...features,
+    viewpoints: [{ ...features.viewpoints[0], elevationM: 812.4, inventory: unit, ...over }],
+    ...(look ? { look } : {}),
+  })
+  const plans = () => planReportMaps(looked(undefined), frame)
+
+  it('draws nothing new by default: the same map with or without the elevation and inventory on its viewpoints', () => {
+    for (const plan of plans()) {
+      const before = composeReportMap(plan, features, frame, null, null)
+      const after = composeReportMap(plan, looked(undefined), frame, null, null)
+      expect(after, plan.kind).toEqual(before)
+      expect(after.tables).toBeUndefined()
+    }
+    expect(reportMapFeatures({ targets: [], units: [], evqo: null, road: null, viewpoints: [] }).look).toBeUndefined()
+    expect(
+      reportMapFeatures({ targets: [], units: [], evqo: null, road: null, viewpoints: [], look: {} }).look,
+    ).toBeUndefined()
+  })
+
+  it('draws a VP disc, a solid red arrow and dashed field edges with no wedge fill, and keys them as a diagram', () => {
+    const [overview] = plans()
+    const map = composeReportMap(overview, looked({ viewpoints: 'reference' }), frame, null, null)
+    const texts = map.ops.flatMap((op) => (op.op === 'text' ? [op.text] : []))
+    expect(texts).toContain('VP')
+    const discs = map.ops.filter((op) => op.op === 'circle' && op.fill === REFERENCE_VIEWPOINT.fill)
+    expect(discs.length).toBeGreaterThanOrEqual(2) // the map's and the legend's
+    const red = map.ops.filter((op) => op.op === 'path' && op.stroke?.color === REFERENCE_VIEWPOINT.line)
+    expect(red.filter((op) => op.op === 'path' && op.stroke?.dash).length).toBeGreaterThanOrEqual(2)
+    expect(red.some((op) => op.op === 'path' && !op.stroke?.dash)).toBe(true)
+    // An arrow head, filled red; no filled wedge.
+    expect(map.ops.some((op) => op.op === 'path' && op.closed && op.fill === REFERENCE_VIEWPOINT.line)).toBe(true)
+    expect(map.legend).toEqual(expect.arrayContaining(['Viewpoint #', 'Field of View; Viewpoint Direction']))
+    expect(map.legend).not.toContain('Viewing direction')
+    expect(texts).toEqual(expect.arrayContaining(['Field of View', 'Viewpoint Direction']))
+    // The label: name, latitude over longitude to eight places, then the elevation.
+    expect(texts).toEqual(expect.arrayContaining(['VP1', '53.99300000', '-122.82500000', '812 m']))
+    // A viewpoint with no bearing keeps its disc and no diagram row.
+    const unturned = composeReportMap(
+      overview,
+      looked({ viewpoints: 'reference' }, { bearingDeg: null }),
+      frame,
+      null,
+      null,
+    )
+    expect(unturned.legend).toContain('Viewpoint #')
+    expect(unturned.legend).not.toContain('Field of View; Viewpoint Direction')
+  })
+
+  it('prints the elevation line only when the view kept one', () => {
+    const vp = { ...features.viewpoints[0] }
+    const lines = (elevationM: number | null) =>
+      referenceLabelLines('VP1', vp, [{ vp: { ...vp, elevationM } }], 1).map((line) => line.text)
+    expect(lines(640.6)).toEqual(['VP1', '53.99300000', '-122.82500000', '641 m'])
+    expect(lines(null)).toEqual(['VP1', '53.99300000', '-122.82500000'])
+  })
+
+  it('boxes the inventory and viewing details tables only when asked, from the viewpoints, a missing value blank', () => {
+    const [overview] = plans()
+    expect(composeReportMap(overview, looked({ viewpoints: 'reference' }), frame, null, null).tables).toBeUndefined()
+    const map = composeReportMap(overview, looked({ tables: true }), frame, null, null)
+    expect(map.tables).toEqual([
+      {
+        kind: 'inventory',
+        columns: ['EVQO', 'VAC', 'VLI', 'EVC', 'VSC', 'Date'],
+        rows: [['PR', 'M', '968', 'PR', 'M', '2024-05-01']],
+      },
+      { kind: 'viewing', columns: ['VP Name', 'View Direction', 'Field of View'], rows: [['VP1', '45°', '40°']] },
+    ])
+    const texts = map.ops.flatMap((op) => (op.op === 'text' ? [op.text] : []))
+    expect(texts).toEqual(expect.arrayContaining(['Viewing Details', 'EVQO', '968', 'VP Name']))
+    // A value not read prints blank, and a column no unit has is left out; no inventory, no inventory table.
+    const partial = mapTablesFor([
+      { ...features.viewpoints[0], inventory: { vsu: '968', vqo: 'PR', vac: undefined } },
+      { ...features.viewpoints[0], name: 'VP2', bearingDeg: null, fovDeg: null, inventory: { vsu: '970' } },
+    ])
+    expect(partial[0]).toEqual({
+      kind: 'inventory',
+      title: null,
+      columns: ['EVQO', 'VLI'],
+      rows: [
+        ['PR', '968'],
+        ['', '970'],
+      ],
+    })
+    expect(partial[1].rows[1]).toEqual(['VP2', '', ''])
+    expect(mapTablesFor([{ ...features.viewpoints[0] }]).map((t) => t.kind)).toEqual(['viewing'])
+    // Inside the frame, every ruled line and every word.
+    for (const op of map.ops)
+      if (op.op === 'text') {
+        expect(op.x).toBeGreaterThanOrEqual(0)
+        expect(op.x).toBeLessThanOrEqual(frame.width)
+      }
   })
 })
 

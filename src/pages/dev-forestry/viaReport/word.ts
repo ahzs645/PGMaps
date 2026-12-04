@@ -45,6 +45,9 @@ import { imageLabel, isPortraitSheet, isSheet, isWide, untitled, type ReportLogo
 import { scaleGeometry } from './htmlScales'
 import {
   FACTS_BAND_COLUMNS,
+  sheetHeadWeight,
+  type SheetHead,
+  type VqoDefinitions,
   type AssembledReport,
   type FieldRow,
   type FigureSlot,
@@ -1324,9 +1327,213 @@ function bandedFigurePageBlocks(block: Kind<'figurePage'>, flow: Flow, H: number
   return [title, spacer, facts, spacer, main]
 }
 
+/**
+ * A sheet head (`SheetHead`, `sheetHeadPdf` in the PDF): the title bar, the title bold italic left and the viewpoint
+ * right, then the groups boxed side by side by their weights, a side label turned to read up its cell.
+ */
+function sheetHeadBlocks(head: SheetHead, width: number): Block[] {
+  const size = 7.5
+  const bar: TableBlock = {
+    type: 'table',
+    columnWidths: [width * 0.75, width * 0.25],
+    borders: { ...box(line(0.75, BLACK)), insideHorizontal: NONE, insideVertical: NONE },
+    cantSplit: true,
+    cellPadding: { top: 2, bottom: 2, left: 4.5, right: 4.5 },
+    rows: [
+      {
+        cells: [
+          run(head.title, { bold: true, italic: true, size: 11 }),
+          { content: run(head.viewpoint, { bold: true, italic: true, size: 11 }), align: 'right' },
+        ],
+      },
+    ],
+  }
+  const gap = 0.06 * IN
+  const side = 14
+  const weights = head.groups.map(sheetHeadWeight)
+  const total = weights.reduce((sum, w) => sum + w, 0)
+  const room = width - gap * Math.max(0, head.groups.length - 1)
+  const columnWidths: number[] = []
+  const cells: TableCell[] = []
+  head.groups.forEach((group, i) => {
+    const w = (room * weights[i]) / total
+    if (i) {
+      columnWidths.push(gap)
+      cells.push({ content: '', borders: { top: NONE, bottom: NONE } })
+    }
+    const inner = w - (group.sideLabel ? side : 0)
+    const content: Block[] = [
+      paragraph(run(group.title, { bold: true, underline: true, size: size + 0.75 }), {
+        spacing: { before: 0, after: 1 },
+      }),
+      ...(group.rows ?? []).map((row) =>
+        paragraph(
+          row.value === null
+            ? [run(`${row.label}: `, { bold: row.strong }), { type: 'blank' as const, what: row.label, width: 45 }]
+            : [run(`${row.label}: `, { bold: row.strong }), run(row.value, { bold: true, source: row.source })],
+          { text: { size }, spacing: { before: 0, after: 0 } },
+        ),
+      ),
+      ...(group.table
+        ? [
+            {
+              type: 'table',
+              columnWidths: group.table.columns.map(
+                (_, j) => ((inner - 8) * (j === 0 ? 1.6 : 1)) / (group.table!.columns.length + 0.6),
+              ),
+              borders: ruled(BLACK, 0.4),
+              cellPadding: { top: 0, bottom: 0, left: 1.5, right: 1.5 },
+              rows: [
+                {
+                  cells: group.table.columns.map((c) => ({
+                    content: run(c, { bold: true, size: 6.75 }),
+                    shading: PANEL,
+                    align: 'center' as const,
+                  })),
+                },
+                ...group.table.rows.map((row) => ({
+                  cells: row.map((cell, j) => ({
+                    content: run(cell, { size: 6.75, source: group.table!.source }),
+                    align: j === 0 ? ('left' as const) : ('center' as const),
+                  })),
+                })),
+              ],
+            } satisfies TableBlock,
+          ]
+        : []),
+      ...(group.note
+        ? [
+            paragraph(run(group.note, { italic: true, size: size - 1.5, color: MUTED }), {
+              spacing: { before: 1, after: 0 },
+            }),
+          ]
+        : []),
+    ]
+    if (group.sideLabel) {
+      columnWidths.push(side)
+      cells.push({
+        content: run(group.sideLabel, { bold: true, size: size + 0.75 }),
+        textDirection: 'up',
+        align: 'center',
+        verticalAlign: 'center',
+        borders: {
+          top: line(0.75, BLACK),
+          bottom: line(0.75, BLACK),
+          left: line(0.75, BLACK),
+          right: line(0.5, BLACK),
+        },
+      })
+    }
+    columnWidths.push(inner)
+    cells.push({
+      blocks: content,
+      verticalAlign: 'top',
+      borders: {
+        top: line(0.75, BLACK),
+        bottom: line(0.75, BLACK),
+        left: group.sideLabel ? line(0.5, BLACK) : line(0.75, BLACK),
+        right: line(0.75, BLACK),
+      },
+    })
+  })
+  const groups: TableBlock = {
+    type: 'table',
+    columnWidths,
+    borders: ALL_NONE,
+    cantSplit: true,
+    cellPadding: { top: 2, bottom: 2, left: 3, right: 3 },
+    rows: [{ cells }],
+  }
+  return [bar, { type: 'spacer', height: gap }, groups]
+}
+
+/**
+ * The VQO definitions table (`VqoDefinitions`). The PDF and HTML turn it to run up the sheet's right edge; Word cannot
+ * turn a table, so it prints unrotated under the places as its stated equivalent: the same rows, code cells in their
+ * class colours, and the footnote.
+ */
+function definitionsBlocks(defs: VqoDefinitions, width: number): Block[] {
+  const size = 7
+  const fixed = [1.2, 1, 4.5]
+  const shares = defs.columns.map((_, i) => fixed[i] ?? 1)
+  const sum = shares.reduce((a, b) => a + b, 0)
+  return [
+    {
+      type: 'table',
+      columnWidths: shares.map((share) => (width * share) / sum),
+      borders: ruled(BLACK, 0.5),
+      cantSplit: true,
+      cellPadding: { top: 1, bottom: 1, left: 2.5, right: 2.5 },
+      rows: [
+        {
+          cells: defs.columns.map((c) => ({
+            content: run(c, { bold: true, size }),
+            shading: PANEL,
+            align: 'center' as const,
+          })),
+        },
+        ...defs.rows.map((row) => ({
+          cells: [
+            {
+              content: run(row.code, { bold: true, size, color: WHITE }),
+              shading: colour(row.color),
+              align: 'center' as const,
+            },
+            ...row.cells.map((cell, j) => ({
+              content: run(cell, { size, source: defs.source }),
+              align: j === 0 ? ('center' as const) : ('left' as const),
+            })),
+          ],
+        })),
+      ],
+    },
+    paragraph(run(defs.footnote, { italic: true, size: 6.5, color: MUTED }), { spacing: { before: 1, after: 0 } }),
+  ]
+}
+
+/** A figure page under a sheet head (`head`, `headedFigurePage` in the PDF): the head, then the places at full width. */
+function headedFigurePageBlocks(
+  block: Kind<'figurePage'>,
+  head: SheetHead,
+  flow: Flow,
+  H: number,
+  pics: Pictures,
+): Block[] {
+  const rows = Math.max(...head.groups.map((g) => (g.rows?.length ?? 0) + (g.table ? g.table.rows.length + 2 : 0) + 2))
+  const used = 18 + rows * 7.5 * 1.3 + 0.3 * IN
+  const room = Math.max(60, H - used)
+  const main: Block =
+    block.mainColumns === 2
+      ? gridMain(block.main, flow.width, room, pics)
+      : {
+          type: 'table',
+          borders: ALL_NONE,
+          cellPadding: { top: 0, bottom: 0, left: 0, right: 0 },
+          rows: block.main.map((slot) => ({
+            cantSplit: true,
+            cells: [{ blocks: [barSlot(slot, flow.width, room / Math.max(1, block.main.length), flow.width, pics)] }],
+          })),
+        }
+  return [...sheetHeadBlocks(head, flow.width), { type: 'spacer', height: 0.08 * IN }, main]
+}
+
 function figurePageBlocks(block: Kind<'figurePage'>, flow: Flow, pics: Pictures): Block[] {
   const geometry = FIGURE_PAGE_GEOMETRY[block.paper ?? 'letter']
+  // The definitions table under the places, unrotated (`definitionsBlocks`): the places take what height is left.
+  if (block.definitions) {
+    const defsH = (block.definitions.rows.length + 1) * 2 * 7 * 1.3 + 30
+    return [
+      ...figurePageBlocks(
+        { ...block, definitions: undefined },
+        { ...flow, height: Math.min(geometry.height, flow.height) - defsH },
+        pics,
+      ),
+      { type: 'spacer', height: 0.06 * IN },
+      ...definitionsBlocks(block.definitions, flow.width),
+    ]
+  }
   const H = Math.min(geometry.height, flow.height) - 8
+  if (block.head && !block.side.length) return headedFigurePageBlocks(block, block.head, flow, H, pics)
   if (block.factsBand && !block.side.length) return bandedFigurePageBlocks(block, flow, H, pics)
   const sideW = geometry.sideW
   const gapW = 0.1 * IN

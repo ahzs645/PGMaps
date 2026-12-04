@@ -1,4 +1,5 @@
 import { groupIdForName } from './viewGroups'
+import { savedViewPitch } from './viewCamera'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { standFileSummary, standTreeCsv, standTreeGeoJson, type PrescribedStandFile } from './stand/standExport'
@@ -11,7 +12,6 @@ import { CheckboxField, StyledSelect } from '@/components/ui/form-field'
 import { MapStyleField } from '@/components/ui/map-style-field'
 import { DocumentTitleField } from '@/components/ui/document-title-field'
 import { storedDocumentTitle, titleFileStem } from '@/lib/documentTitle'
-import type { LabelStyleId } from '@/lib/mapSheet/callouts'
 import { LABEL_STYLES } from '@/lib/mapSheet/callouts'
 import { isSheetFormat } from '@/lib/mapSheet/sheetFormats'
 
@@ -30,6 +30,7 @@ import {
   resolveFigureChoice,
   timberMeasureFor,
   type FigureChoice,
+  type FigureLook,
   type FigureView,
   type SavedFigure,
 } from './FigureSheetPanel'
@@ -159,8 +160,11 @@ export type ViewImage = NoteImage & {
   /** Why its analysis sheet (class pass) could not be drawn when it was saved, when it could not. */
   figureError?: string
   viewpoint?: Omit<ViewpointPage, 'simulation'>
-  /** Where and how it was framed (`FigureAt`): only whether it kept the drive's pose is read here. */
-  figureAt?: { pose?: object | null }
+  /** Where and how it was framed (`FigureAt`): whether it kept the drive's pose, and that pose's eye elevation. */
+  figureAt?: {
+    pose?: { eyeElevationMeters?: number; groundElevationMeters?: number; pitch?: number } | null
+    figureFrame?: { pitchDeg?: number } | null
+  }
 }
 
 /** A before-harvest render a capture took where the view stands (`capture(ids, { before: true })`), by saved view. */
@@ -320,7 +324,9 @@ export function useVisualsExport(input: {
   savedViews: ReadonlyArray<SavedDriveView>
   otherViews: ReadonlyArray<SavedDriveView>
   images: Readonly<Record<string, ViewImage>>
-  roadView: { styleId: string | null; labelStyle: LabelStyleId | null }
+  /** The export's figure style and label style (`FigureLook`), chosen in the analysis sheet's options. */
+  figureLook: FigureLook
+  onFigureLook: (patch: Partial<FigureLook>) => void
   /** The blocks with a stand prescription, read (`stand/standExport.ts`). */
   prescribedStands: ReadonlyArray<PrescribedStandFile>
   /** The run retained this session in Reference measurements (`useAssessmentTools`); never in the project. */
@@ -426,6 +432,8 @@ export function useVisualsExport(input: {
     mapStyle?: string
     /** The overview and location maps' shapes, times as wide as tall (the recipe's); absent, `REPORT_MAP_ASPECT`'s. */
     mapAspects?: { overview?: number; location?: number }
+    /** The recipe's viewpoint look and map tables (`mapViewpoints`, `mapTables`); absent, the maps draw as before. */
+    mapLook?: import('./reportMaps').ReportMapLook
     /**
      * Only these groups (the draft draws one at a time; a file captures only those it has not kept). The bare-earth
      * renders are taken only when named here, with `bareEarthStyle`.
@@ -488,7 +496,7 @@ export function useVisualsExport(input: {
     savedViews,
     otherViews,
     images,
-    roadView,
+    figureLook,
     blockNoteParts,
     noteFigures,
     evidence,
@@ -503,7 +511,7 @@ export function useVisualsExport(input: {
     setFs1252({ selected: result ? [result.assessmentStationIndex] : [], reviews: {} })
   }
   const [figureChoice, setFigureChoice] = useState<FigureChoice>(NO_FIGURE_CHOICE)
-  // The VIA document's format; until chosen, the one drawn in the road view's figure style.
+  // The VIA document's format; until chosen, the one drawn in the export's figure style.
   const [documentFormatId, setDocumentFormatId] = useState<string | null>(null)
   const { figureRenderer, setFigureRenderer } = input.opener
   // The package's recipe (the VIA report's structure, and the VIA document's format it names); until chosen, none:
@@ -626,7 +634,7 @@ export function useVisualsExport(input: {
     choice: { recipeId: packageRecipeId, documentFormatId, excludedViews },
     recipes: allRecipes,
     formats: VIA_DOCUMENT_FORMATS,
-    roadViewStyleId: roadView.styleId,
+    roadViewStyleId: figureLook.styleId,
     planned: plannedViews,
     blocks: scene.targets.filter((target) => target.role === 'block'),
     landforms: scene.targets.filter((target) => target.role === 'landscape'),
@@ -771,7 +779,7 @@ export function useVisualsExport(input: {
     image: figureImages[view.id],
   }))
   // The sheet's calculation follows the scene's denominators when the scene takes private land out of them.
-  const resolved = { ...resolveFigureChoice(figureChoice, figureViews, roadView), sceneDenominator: scene.settings }
+  const resolved = { ...resolveFigureChoice(figureChoice, figureViews, figureLook), sceneDenominator: scene.settings }
 
   // PGMaps' with-timber pixel figure: the view's before-harvest render against its after picture (`timberScreen.ts`).
   const timberKey = (id: string) => `${input.sceneKey}|${id}|${images[id]?.savedAt ?? ''}`
@@ -806,6 +814,9 @@ export function useVisualsExport(input: {
 
   const landform = findSceneLandform(scene)
   const blocks = scene.targets.filter((target) => target.role === 'block')
+  // The open run's scene: `result` is null while the run is stale, so a run here was made from the scene as it stands.
+  // Only a view captured under it takes the run's assessment (`figureAtAssessment`); every other is rated on its own.
+  const assessmentRunKey = result && input.sceneKey ? input.sceneKey : null
 
   // The block map sheet: the scene's shapes, the views of interest in the package and, when the page has read
   // the inventory, its polygons with an established objective. The sheet reads nothing of its own.
@@ -837,6 +848,7 @@ export function useVisualsExport(input: {
           objective: landform ? EVQO_CODE_FOR_CLASS[landform.objectiveId] : null,
           views: documentViews,
           assessmentStation: result?.assessmentStationIndex ?? null,
+          assessmentRunKey,
           review: scene.viaReview ?? null,
           assessment,
           breakdown: runFigures(result).perspective,
@@ -860,11 +872,32 @@ export function useVisualsExport(input: {
     ...(reportRecipe.options?.overviewMapAspect ? { overview: reportRecipe.options.overviewMapAspect } : {}),
     ...(reportRecipe.options?.locationMapAspect ? { location: reportRecipe.options.locationMapAspect } : {}),
   }
+  // How the maps draw their viewpoints and whether they box their tables (`mapViewpoints`, `mapTables`).
+  const reportMapLook = {
+    ...(reportRecipe.options?.mapViewpoints === 'reference' ? { viewpoints: 'reference' as const } : {}),
+    ...(reportRecipe.options?.mapTables ? { tables: true } : {}),
+  }
   const overviewSheetStyle: OverviewSheetStyle =
     overviewSheetChoice ?? reportRecipe.overviewSheetStyle ?? DEFAULT_OVERVIEW_SHEET_STYLE
   const reportViews: ReportView[] = figureViews.flatMap((view) =>
     view.image?.figure
-      ? [{ name: view.name, figure: view.image.figure, settings: figureImages[view.id]?.viewpoint?.settings ?? null }]
+      ? [
+          {
+            name: view.name,
+            figure: view.image.figure,
+            settings: figureImages[view.id]?.viewpoint?.settings ?? null,
+            // The eye the view was saved at (the drive's pose), for the elevation a report prints.
+            eyeElevationM: figureImages[view.id]?.figureAt?.pose?.eyeElevationMeters ?? null,
+            // The ground under the stand at that pose, for the viewpoint's own elevation (the eye is the camera's).
+            groundElevationM: figureImages[view.id]?.figureAt?.pose?.groundElevationMeters ?? null,
+            // The picture's pitch: a fixed frame's, else the pose's for a picture drawn at it (`savedViewPitch`).
+            cameraPitchDeg: savedViewPitch({
+              figure: view.image.figure,
+              framePitchDeg: figureImages[view.id]?.figureAt?.figureFrame?.pitchDeg ?? null,
+              poseMapPitch: figureImages[view.id]?.figureAt?.pose?.pitch ?? null,
+            }),
+          },
+        ]
       : [],
   )
   const reportContext = (
@@ -878,6 +911,7 @@ export function useVisualsExport(input: {
       scene,
       views,
       assessmentStation: result?.assessmentStationIndex ?? null,
+      assessmentRunKey,
       assessment,
       breakdown: runFigures(result).perspective,
       figures,
@@ -1201,8 +1235,9 @@ export function useVisualsExport(input: {
       reportRecipe.parts.includes('ea-figure-pages') ? 'figure-page-maps' : '',
       // The maps draw their blocks and openings in the chosen style.
       reportMapStyle,
-      // And at the recipe's shapes.
+      // And at the recipe's shapes, with its viewpoint look and tables.
       JSON.stringify(reportMapAspects),
+      JSON.stringify(reportMapLook),
     ].join('|'),
     renders: [
       input.sceneKey,
@@ -1240,6 +1275,7 @@ export function useVisualsExport(input: {
           ...(reportRecipe.parts.includes('ea-figure-pages') ? { figurePageMaps: true } : {}),
           ...(reportMapStyle !== SHEET_SYMBOLS_STYLE ? { mapStyle: reportMapStyle } : {}),
           ...(Object.keys(reportMapAspects).length ? { mapAspects: reportMapAspects } : {}),
+          ...(Object.keys(reportMapLook).length ? { mapLook: reportMapLook } : {}),
           only: { maps: true },
         }),
       )
@@ -2097,20 +2133,18 @@ export function useVisualsExport(input: {
         attachmentNames={input.attachments?.map((file) => file.name)}
       />
     ),
-    ...(figureViews.some((view) => view.image)
-      ? {
-          'analysis-sheet': (
-            <div className="grid gap-2">
-              <AnalysisSheetOptions
-                views={figureViews}
-                resolved={resolved}
-                onChange={(patch) => setFigureChoice((current) => ({ ...current, ...patch }))}
-              />
-              <PrintedPreparer portalContainer={input.portalContainer} />
-            </div>
-          ),
-        }
-      : {}),
+    // Offered before any view is saved too: its figure style is the export's one choice, which the road view previews.
+    'analysis-sheet': (
+      <div className="grid gap-2">
+        <AnalysisSheetOptions
+          views={figureViews}
+          resolved={resolved}
+          onChange={(patch) => setFigureChoice((current) => ({ ...current, ...patch }))}
+          onLook={input.onFigureLook}
+        />
+        {figureViews.some((view) => view.image) && <PrintedPreparer portalContainer={input.portalContainer} />}
+      </div>
+    ),
     'via-report': (
       <div className="grid gap-2">
         <DocumentTitleField

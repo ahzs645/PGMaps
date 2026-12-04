@@ -154,6 +154,8 @@ const SIGHTLINE_READERS = new Set([
   'src/lib/forestry/viaFigure/composeFigure.ts',
   'src/pages/dev-forestry/viaReport/parts.ts',
   'src/pages/dev-forestry/viaReport/partsDistrict.ts',
+  // The four-panel sheet head reads a document viewpoint, whose figure `facts.ts` took through `capturedSightline`.
+  'src/pages/dev-forestry/viaReport/partsFourPanel.ts',
   'src/pages/dev-forestry/viaDocument/markdown.ts',
   'src/pages/dev-forestry/referenceComparison.ts',
   // Builds a stamp from a ready run (`captureSightline`): a stamp site, not a reader of a saved figure.

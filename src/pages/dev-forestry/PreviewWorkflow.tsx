@@ -18,6 +18,7 @@ const DRAFT_NOUNS: Record<Exclude<DrawMode, 'none'>, string> = {
   'tree-free': 'area to draw without timber',
   'wildlife-tree-patch': 'wildlife tree patch',
   view: 'view of interest',
+  'scene-road': 'road to keep the timber off',
 }
 
 function ActionButton({ className, ...props }: ButtonProps) {
@@ -61,12 +62,12 @@ export function PreviewWorkflow(props: Props) {
               ? 'Click the road to drop the viewpoint.'
               : props.drawMode === 'view'
                 ? 'Click the plan where the view of interest stands.'
-                : `Click the map to trace the ${DRAFT_NOUNS[props.drawMode]}. ${props.pointCount} points added — double-click or Finish to ${props.drawMode === 'corridor' ? 'end the line' : 'close the shape'}.`}
+                : `Click the map to trace the ${DRAFT_NOUNS[props.drawMode]}. ${props.pointCount} points added — double-click or Finish to ${props.drawMode === 'corridor' || props.drawMode === 'scene-road' ? 'end the line' : 'close the shape'}.`}
           </p>
           <div className="mt-2 flex gap-2">
             {props.drawMode !== 'spot' && props.drawMode !== 'view' && (
               <ActionButton
-                disabled={props.pointCount < (props.drawMode === 'corridor' ? 2 : 3)}
+                disabled={props.pointCount < (props.drawMode === 'corridor' || props.drawMode === 'scene-road' ? 2 : 3)}
                 onClick={props.onFinish}
               >
                 Finish drawing

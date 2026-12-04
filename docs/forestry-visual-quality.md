@@ -390,8 +390,8 @@ What each part holds:
   `viaReview.keyViewpoints` by block name and view name, taking the choice
   over from another view; unticking clears only this view's choice. A row
   offers its own block, and any block the review already gives it.
-- *Place*, *Lens* and *Eye* (`ViewCameraFields`, under the lens in the View
-  tab): the view's coordinates in both systems, a place typed as coordinates,
+- _Place_, _Lens_ and _Eye_ (`ViewCameraFields`, under the lens in the View
+  tab): the view's coordinates (decimal, DMS or UTM, one at a time), a place typed as coordinates,
   its own lens and its surveyed eye; see **A view's place, lens and eye** below.
   At the view stood at, the eye is the stand's too, as a capture stands it.
 - At the view stood at (`standingViewId`, the summary's `currentPlannedView`),
@@ -3635,6 +3635,69 @@ carries them as holes (an inner ring), which is how a block with group
 retention imports; `harvestedGround.test.ts` pins it. Existing openings are
 drawn at their regrowth height (`regrowth.ts`, *Existing forest*), as before.
 
+### Existing and added roads
+
+The drawn stand grows over every road but the one being assessed unless the
+reviewer says otherwise, because the basemap's roads are only read for the
+assessed road's class. _View options → Roads_ (`RoadOptionsRows.tsx`, rules in
+`sceneRoads.ts`, read by `useSceneRoads.ts`) keeps the timber off two more
+kinds of road, both display only: they are kept out of `AnalysisInput` and
+`sceneFingerprint`, so no edit stales a run, and no sightline figure moves.
+Like tree-free areas they change the picture, so a view saved afterwards, and
+its _with drawn timber_ pixel figure, see the gap they leave.
+
+- **Mapped roads** (_Keep them clear_, `scene.clearMappedRoads`, off by
+  default so older scenes draw as before). BC's Digital Road Atlas
+  (`WHSE_BASEMAPPING.DRA_DGTL_ROAD_ATLAS_MPAR_SP`, live from DataBC's WFS
+  through `inventoryFetch`), read once for the scene's box rounded out to
+  0.01° (`sceneRoadBox`), with the box in `CQL_FILTER` longitude first, never
+  from the basemap's tiles, which would make the same view draw differently
+  as tiles load. Overgrown and decommissioned roads, trails, skid trails,
+  ferries, proposed roads, water and runways are left out. A read stops at
+  `MAX_MAPPED_ROADS` (5,000 lines) or 16 MB and says it was cut short; a
+  failed read says so with _Try again_ and keeps nothing clear. The atlas is
+  the province's road network, not every spur: a recent or unmapped spur is
+  missing until the reviewer adds it.
+- **Roads you add** (`scene.addedRoads`, at most 50): _Draw a road_ traces one
+  on the plan map with the page's sketch (draw mode `scene-road`, which keeps
+  the road view open); _Find FSRs_ lists the Forest Service Roads (`B40`) and
+  road permit sections (`B01`) the tenure road layer the road designer reads
+  (`BC_ROADS_SERVICE`) maps round the scene, Forest Service Roads first, and
+  one becomes a road only on its _Add_ or a click on its dashed line on the
+  plan (not while the road view holds the plan's clicks). A tenure record
+  says a road was authorised, not that it was built; no client or holder
+  field is requested. An added road is reviewer content kept with the scene
+  and in the project file; it is never `scene.road`, the road assessed.
+
+Each road keeps the timber off its cleared right-of-way and the road view draws
+its running surface on the ground (grey if paved, gravel otherwise). The widths
+are a stated screen by class, not a survey, and an added road's cleared width
+can be typed:
+
+| Class                                                          | Running surface | Cleared right-of-way |
+| -------------------------------------------------------------- | --------------- | -------------------- |
+| Highway (atlas: freeway, expressway, highway, arterial, ramp)  | 10 m            | 40 m                 |
+| Local (collector, local, strata, lane)                         | 8 m             | 24 m                 |
+| Forest Service Road                                            | 6 m             | 20 m                 |
+| Resource road (resource, unclassified, recreation, restricted) | 5 m             | 14 m                 |
+| Spur (driveway, service, alleyway)                             | 4 m             | 10 m                 |
+
+A road's clearing goes to the stand as strips of at most 400 m
+(`STRIP_RUN_METERS`, broken sooner at a turn past 35°) with a round cap at
+each joint, so a road arriving regrows only the patches near it, and the
+strips join the stand's clearings: tested stem by stem through
+`preparePolygons`, kept clear of the far bands' canopy tiles by
+`canopyReachAt`, and part of what places a stem in the patch key.
+`sceneRoads.test.ts` pins the buffering, that no stem stands on a road's
+clearing and none is moved, that the patch key changes when roads change, and
+that the scene's fingerprint and run input do not.
+
+Another renderer gets the same clearings in the scene package's forest, with
+no schema change, so its trees leave the gap too, but it draws no road surface
+of its own; the package's notes name the atlas read (its box, date and line count) and how many roads the reviewer added. A capture
+does not wait for the atlas read: a view saved before it answers is drawn
+without the mapped roads.
+
 ### Stand prescriptions: which trees a block takes
 
 A retention or partial-cut block can carry a **stand prescription**
@@ -4562,28 +4625,51 @@ be shown, and most start hidden so the stack stays short.
 
 The bar over the map plays: play and pause, the route position with 10 m
 steps, speed, the harvest phase, **Save**, **Image**, **View options** and **Drawn timber**, reset
-look, the keys behind an (i), and the way back to the map. *View options*
+look, the keys behind an (i), and the way back to the map, in one row where the
+view is wide enough. _View options_
 (`RoadViewOptions.tsx`, the shared `ToolbarPopover`) holds how the view looks,
-in four groups: **Look** (where to look, a jump to a view of the block, the
-lens),
-**Show** (analysis points, the note screenshot look, EVQO polygons, the landform,
-distance haze, as checkboxes), **Figure** (figure and label style) and
-**Drawing** (display quality, tree shading, detail when stopped). Every option
-is one `OptionRow`: its label and explanation on the left, its control in one
+in tabs, one per kind of setting (`ROAD_VIEW_OPTION_TABS`): **General** (where
+to look, a jump to a view of the block, the lens; analysis points, the note
+screenshot look, EVQO polygons, the landform and distance haze as checkboxes;
+and _Export's figure style_, a preview of the style Save & export draws in),
+**Trees** (drawing while moving, display quality, the renderer and another
+engine's light and weather, tree shading, light, shadows, colours, detail when
+stopped and distant trees), **Water** (another engine's wind over water) and
+**Roads** (the roads the drawn stand is kept off). The panel keeps one height
+and width whichever tab is open, and a long tab scrolls inside it; the open tab
+is this browser's (`localStorage`), never the scene's. Every option is one
+`OptionRow`: its label and explanation on the left, its control in one
 fixed-width column on the right, so the panel's rows line up; only the engine's
-date and time stack under their label. *Drawn timber* (the tree button,
+date and time stack under their label. Closing a dropdown in the panel, by a
+press elsewhere in it or by Escape, closes the dropdown only, and switching tabs
+never closes the panel: every floating layer the app draws follows one rule
+(`src/components/ui/dismiss-layer.ts`, `docs/shared-ui.md`, **Popovers and
+nested layers**). _Drawn timber_ (the tree button,
 `DrawnTimberButton` over `DrawnTimberPanel`) holds whether timber stands, its
 height and cleared width, the viewpoint clearing, clearing private land,
 tree-free areas, how a stem is drawn and the viewing gap; tracing a tree-free
 area keeps its drawing controls in the sidebar, where the other drawings' are. Its badge counts what is drawn over
 the plain view. Satellite imagery is the road view's Layers button. What the
 stand is drawn from — block colours, the drawn timber, existing forest and
-regrowth — stays in step 2, first in that step while the road view is open. One status line over the map reads the
-harvest phase and the share of the block's ground in view; its assumptions are
-behind an (i). Loading, saving and data issues share one status line under the
-bar and are absent when there is nothing to say. On a phone the bar opens to the
-player row; *Show options* adds the phase and saving, and a held arrow pad walks
-off the road. The roadside demo's *View opening* and *Replay approach* sit with
+regrowth — stays in step 2, first in that step while the road view is open.
+
+The view's status sits top left as small chips (`RoadViewStatus.tsx`), each a
+`ToolbarPopover` with its details, so it covers no more of the view than a
+button: the figure chip shows only the share of the block's ground in view
+(`data-ground-visible`) and opens the harvest phase, the block and what the
+figure measures; a pin, while the eye stands at a viewpoint off the road, opens
+where it stands and _Back to_ the road. The heading is a flat needle under the
+zoom buttons (`MapHeadingIndicator`) that turns with the bearing only: the
+toolkit's compass button tilts with the pitch, which at eye level flattened it
+to a sliver, and its reset to north would turn the camera off the road, so the
+road view shows an indicator, not a button. Loading, saving and data issues are
+small notes stacked above the bar, never inside it, so a long message does not
+make the bar tall; a note that can be acted on carries its button (_Retry_ for
+incomplete forest records). The bar and its notes stand above the taller of the
+map's bottom corners (`--map-bottom-left-controls-height`,
+`--map-bottom-right-controls-height`), so they never cover the attribution. On a phone the bar opens to the
+player row; _Show options_ adds the phase and saving, and a held arrow pad walks
+off the road. The roadside demo's _View opening_ and _Replay approach_ sit with
 its cue, not on the bar. Explanations everywhere in step 2 are (i) tips rather
 than paragraphs.
 
@@ -4899,14 +4985,23 @@ artwork reaches a preset, and the analysis sheet's logo slot is the user's own.
 `presets.test.ts` checks every colour parses, every legend role has a symbol,
 and every printed string fits the PDF fonts.
 
-**In the road view** (step 2, *Figure style*), `FigureStyleLayers.tsx` drapes the
+**Chosen once, in Save & export.** The figure style and label style are the
+export's one choice (`FigureLook`, `FigureSheetPanel.tsx`), made in the analysis
+sheet's options and read by every figure the export draws: the analysis sheet,
+the block note's figures and the package's default document format. The road
+view does not choose it: _View options → General → Export's figure style_ only
+previews it (`DriveState.previewFigureStyle`, off by default). Neither is saved in
+a scene or a project file, so no saved file changes meaning; before this the
+road view held the choice (`drive.figureStyle`), which was never saved either.
+
+**In the road view** (the preview), `FigureStyleLayers.tsx` drapes the
 roles the scene has data for through `areaSymbolPaint` / `lineSymbolPaint`, so
 the live view and the exported sheet read the same symbol objects. Draped layers
 sit in the terrain texture, so nearer terrain hides them exactly as it hides the
 blocks. Strokes are drawn `LIVE_STROKE_SCALE` (1.6×) wider than print, because a
 stroke draped at a grazing angle reads thinner than one printed flat. The choice
-is `DriveState.figureStyle`: display only, never in `sceneFingerprint` or
-`AnalysisInput`, like block colours. Hatched and stippled areas (rock, treated
+is `FigureLook` and the preview `DriveState.previewFigureStyle`: display only,
+never in `sceneFingerprint` or `AnalysisInput`, like block colours. Hatched and stippled areas (rock, treated
 ground) need a `fill-pattern`, which the toolkit's `MapFillLayer` does not take
 yet: the road view draws their outline and fill colour, and the export hatches
 them (follow-up below).
@@ -5928,8 +6023,9 @@ and every figure stay unchanged; a field photograph keeps its own framing.
 
 **Four-panel sheets** (`partsFourPanel.ts`, recipes `four-panel-via` and
 `four-panel-post-harvest`, format `four-panel-gross`; references 28 to 30) print
-each viewpoint on its own 11 × 17 page: the viewpoint's facts in a band across
-the top, as the references print them (`sheetFacts: 'band'`, `figurePage`'s
+each viewpoint on its own 11 × 17 page: the viewpoint's facts under the
+references' head (`sheetFacts: 'reference'`, **The reference look** below), in a
+band across the top (`sheetFacts: 'band'`, `figurePage`'s
 `factsBand`, `FACTS_BAND_COLUMNS` to a row: `pdf.ts`'s `bandedFigurePage`, the
 HTML's `vf-facts-band`, a facts table in Word), or down the side, and four
 places two to a row (`figurePage`'s `mainColumns: 2`, drawn by `pdf.ts`'s
@@ -5984,19 +6080,62 @@ shipped recipe, the first one makes your own copy and chooses it
 field's default is the behaviour before the options existed, and the shipped
 recipes set what their references print:
 
-| Option | Choices | Default | What it does | Set in |
-| --- | --- | --- | --- | --- |
-| `calculationPage` | `sheet`, `report` | `sheet` | The calculation's picture as an 11 × 17 sheet cropped to the landform, or on the report's own paper at the text width, uncropped, framed like the pair (06 and 07, about 2:1-3:1) | appendix-1-report |
-| `widePairs` | `landscape`, `report` | `landscape` | A before/after pair at least `widePairAspect` wide goes on a letter landscape page, or stays on the report's paper at the text width (06, 07) | appendix-1-report |
-| `widePairAspect` | 1.5-8 | 2.5 (`PANORAMA_PAIR_ASPECT`) | Width over height from which a pair counts as wide | — |
-| `sheetsFullPage` | on, off | off | A figure-style family A analysis sheet prints as the whole 11 × 17 page (03, 22, 23): its headings become bookmarks and its calculation cell carries the sightline figure beside the pixel figure; lines the sheet has no cell for follow in the report | form-2001-sheets, consultant-net-private, consultant-gross |
-| `figurePagePaper` | `letter`, `tabloid` | `letter` | The figure pages (`ea-figure-pages`) on letter landscape or 11 × 17 landscape (26), `FIGURE_PAGE_GEOMETRY` | ea-visual-memo |
-| `figurePanorama` | 1.5-4 | none | The figure pages' before and after as a band this wide (26 prints about 3.5) | ea-visual-memo (3.5) |
-| `harvestPhase` | `planned`, `harvested` | `planned` | The four-panel parts' wording for a harvest proposed or already made (30); no figure changes | four-panel-via (planned), four-panel-post-harvest (harvested) |
-| `bareEarth` | `analysis`, `render` | `analysis` | The four-panel sheets' bare-earth place: the view's analysis figure, or a render of the saved view with no trees in the report's figure style (28 to 30) | four-panel-via, four-panel-post-harvest (render) |
-| `sheetFacts` | `side`, `band` | `side` | The four-panel sheets' facts down the side, or in a band across the top (28 to 30) | four-panel-via, four-panel-post-harvest (band) |
-| `overviewMapAspect` | 0.5-2 | 4:3 | The overview map's width over height: square 1 (01, 06), portrait about 0.7-0.76 (07, 21) | appendix-1-report (1), partial-cut-form (1), board-comparison (0.76) |
-| `locationMapAspect` | 0.5-2 | 4:3 | Each viewpoint's location map (06 and 07 about 0.94) | appendix-1-report (0.94) |
+| Option              | Choices                     | Default                      | What it does                                                                                                                                                                                                                                                                                                        | Set in                                                               |
+| ------------------- | --------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `calculationPage`   | `sheet`, `report`           | `sheet`                      | The calculation's picture as an 11 × 17 sheet cropped to the landform, or on the report's own paper at the text width, uncropped, framed like the pair (06 and 07, about 2:1-3:1)                                                                                                                                   | appendix-1-report                                                    |
+| `widePairs`         | `landscape`, `report`       | `landscape`                  | A before/after pair at least `widePairAspect` wide goes on a letter landscape page, or stays on the report's paper at the text width (06, 07)                                                                                                                                                                       | appendix-1-report                                                    |
+| `widePairAspect`    | 1.5-8                       | 2.5 (`PANORAMA_PAIR_ASPECT`) | Width over height from which a pair counts as wide                                                                                                                                                                                                                                                                  | —                                                                    |
+| `sheetsFullPage`    | on, off                     | off                          | A figure-style family A analysis sheet prints as the whole 11 × 17 page (03, 22, 23): its headings become bookmarks and its calculation cell carries the sightline figure beside the pixel figure; lines the sheet has no cell for follow in the report                                                             | form-2001-sheets, consultant-net-private, consultant-gross           |
+| `figurePagePaper`   | `letter`, `tabloid`         | `letter`                     | The figure pages (`ea-figure-pages`) on letter landscape or 11 × 17 landscape (26), `FIGURE_PAGE_GEOMETRY`                                                                                                                                                                                                          | ea-visual-memo                                                       |
+| `figurePanorama`    | 1.5-4                       | none                         | The figure pages' before and after as a band this wide (26 prints about 3.5)                                                                                                                                                                                                                                        | ea-visual-memo (3.5)                                                 |
+| `harvestPhase`      | `planned`, `harvested`      | `planned`                    | The four-panel parts' wording for a harvest proposed or already made (30); no figure changes                                                                                                                                                                                                                        | four-panel-via (planned), four-panel-post-harvest (harvested)        |
+| `bareEarth`         | `analysis`, `render`        | `analysis`                   | The four-panel sheets' bare-earth place: the view's analysis figure, or a render of the saved view with no trees in the report's figure style (28 to 30)                                                                                                                                                            | four-panel-via, four-panel-post-harvest (render)                     |
+| `sheetFacts`        | `side`, `band`, `reference` | `side`                       | The four-panel sheets' facts down the side, in a band of ruled cells across the top, or under 28 to 30's head: a title bar and five boxed groups (`sheetHead`, below)                                                                                                                                               | four-panel-via, four-panel-post-harvest (reference)                  |
+| `sheetDefinitions`  | on, off                     | off                          | The four-panel sheets print the VQO definitions table along their right edge, turned a quarter (`vqoDefinitions`, below); Word prints it unrotated under the places                                                                                                                                                 | four-panel-via, four-panel-post-harvest (on)                         |
+| `overviewMapAspect` | 0.5-2                       | 4:3                          | The overview map's width over height: square 1 (01, 06), portrait about 0.7-0.76 (07, 21)                                                                                                                                                                                                                           | appendix-1-report (1), partial-cut-form (1), board-comparison (0.76) |
+| `locationMapAspect` | 0.5-2                       | 4:3                          | Each viewpoint's location map (06 and 07 about 0.94)                                                                                                                                                                                                                                                                | appendix-1-report (0.94)                                             |
+| `mapViewpoints`     | `plain`, `reference`        | `plain`                      | How the overview, landscape sheet and location maps draw viewpoints: the figure style's star or disc and wedge, or 28 to 30's yellow VP disc, labelled name, latitude over longitude to eight places and elevation (when known), a solid red direction arrow and dashed field-of-view edges, keyed by a diagram row | four-panel-via, four-panel-post-harvest (reference)                  |
+| `mapTables`         | on, off                     | off                          | Those maps box an inventory table (EVQO, VAC, VLI, EVC, VSC, Date from the saved views' live VLI read) top left and a Viewing Details table (name, direction, field of view) at the bottom                                                                                                                          | four-panel-via, four-panel-post-harvest (on)                         |
+
+**The reference look** (`mapViewpoints`, `mapTables`, `sheetFacts: 'reference'`,
+`sheetDefinitions`) draws what 28 to 30 print, and changes nothing while off.
+On the maps (`composeReportMap`, `ReportMapLook`), a viewpoint is a yellow disc
+with a black edge and "VP", labelled with its name, its latitude over its
+longitude to eight places and its eye elevation where the view kept one (the
+framed camera's, else the pose it was saved at, else the planned view's surveyed
+eye: `savedViewEyeElevation`); its direction is a solid red arrow and its field
+of view two dashed red edges, with no filled wedge. The legend keys the disc as
+_Viewpoint #_ and one diagram of the arrow and edges captioned _Field of View_
+and _Viewpoint Direction_, and only what the map drew. The tables
+(`mapTablesFor`) take each saved view's inventory unit as its figure kept it
+(`SavedFigure.rating`, the live VLI read) once each, a value not read blank and a
+column no unit has left out, and each view's name, bearing and field of view;
+they are placed clear of the north arrow, scale bar, legend and viewpoints.
+
+On the four-panel sheets, `sheetHead` prints a title bar (the licensee, the
+district and the blocks, bold italic; _Viewpoint: n_ on the right) over five
+boxed groups: **Viewpoint** (a rotated side label; latitude, longitude, the
+ground's elevation at the pose, importance, duration, distance as 05's zone and
+range with the run's distance, "Midground, 1.0–5.0 km (3.2 km)", and type),
+**Analysis Parameters** (direction, the eye's elevation, the picture's pitch
+where the view kept it: a fixed frame's, or the pose's for a picture drawn at
+it, `savedViewPitch`; field of view and focal length), **Objective\Outcome**
+(EVQO, VQO met), **Disturbance Details** (a row per landform unit the class pass
+counted, the view's own then each other landform it sees, never rows of zeros:
+existing and proposed render pixels and the pixel figure on the format's rule)
+and **Analysis Summary** (existing, proposed and total disturbance and the
+landform in render pixels, the pixel figure, then in bold the non-adjusted
+alteration, which is the run's sightline figure, the handbook's X, and the final
+alteration, its step 4 adjustment). The two measures are separate rows and each
+group says which it is; without a class pass the pixel cells print blank. A
+value nobody gave prints blank and is listed to complete. `vqoDefinitions` is
+the table along the sheet's right edge: each class's code cell in the guide's
+colour (`CLASS_GUIDE_COLORS`), its Table 2 range (`table2Range`) and the FPPR
+s. 1.1 wording `vqo.ts` holds, with the references' footnote. Their fourth
+column, a plan's disturbance definition, is left out: PGMaps holds no wording
+for it. The PDF turns the table a quarter (`definitionsStrip`), the HTML with
+`writing-mode`; Word cannot turn a table and prints it unrotated under the
+places, its stated equivalent.
 
 A map's shape is a capture frame (`captureFrame`, `planReportMaps`' `frames`),
 so the camera is fitted to the shape asked and every block and viewpoint stays
@@ -6559,9 +6698,9 @@ the VQO polygons, and stand at the viewpoints.
   speed at a spot; looking around and walking stay. The road it replaced is
   kept: *Back to Hwy 97* returns to it at the point nearest where you stood.
   Each place's saved views are shelved while you are elsewhere and come back
-  with it, and step 5 lists the captions from every place ("View of CHU_26_1
+  with it, and step 5 lists the captions from every place ("View of CHU*26_1
   from Davie Lake South Rec Site."). Saved views are kept for the session;
-  *Save & export* → **Saved views** keeps the current place's.
+  \_Save & export* → **Saved views** keeps the current place's.
 - **Block colours**: in step 2 while the road view is open, one swatch per block opens a colour picker with screenshot
   presets (white, yellow, orange, magenta, cyan, purple, black); the (×)
   resets it. It lives there, and only there, because the colour is chosen while

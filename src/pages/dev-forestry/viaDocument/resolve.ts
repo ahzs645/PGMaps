@@ -193,6 +193,10 @@ export interface DocumentViewpoint {
   elevationM?: number | null
   /** The view's centre line, degrees clockwise from north (the camera's azimuth). */
   bearingDeg?: number | null
+  /** The picture's pitch, degrees above level (negative below), when the view kept it. */
+  pitchDeg?: number | null
+  /** The ground under the viewpoint, metres above sea level, when the view kept the pose it was saved at. */
+  groundElevationM?: number | null
   blocks: readonly BlockAtStation[]
   review?: ViewpointReview
   /**

@@ -162,11 +162,17 @@ const AREA_ROLES: readonly SheetAreaRole[] = [
   'rockNonVeg',
 ]
 
-/** A style's own area symbol for a role, under the name its legend gives it; null when it draws none. */
+/**
+ * A style's own area symbol for a role, under the name its legend gives it; null when it draws none. A map draws
+ * every looked-up cutblock whatever its green-up, so an opening the legend does not name keeps its symbol's own name
+ * (or "Existing opening"), never the role's "not greened up".
+ */
 function presetArea(preset: ViaStylePreset | null, role: ViaRole): AreaSymbol | null {
   const symbol = preset?.symbols[role]?.symbol
   if (!symbol || symbol.kind !== 'area') return null
-  return { ...symbol, label: preset!.legend.order.find((entry) => entry.role === role)?.label ?? ROLE_NAMES[role] }
+  const named = preset!.legend.order.find((entry) => entry.role === role)?.label
+  const fallback = role === 'existingNonVeg' ? symbol.label || 'Existing opening' : ROLE_NAMES[role]
+  return { ...symbol, label: named ?? fallback }
 }
 
 /** The first figure style that draws `role` as an area, named as PGMaps names the role. */

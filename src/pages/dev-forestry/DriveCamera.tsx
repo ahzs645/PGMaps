@@ -96,6 +96,12 @@ const NARROW_VIEW: FoldThresholds = { foldBelow: 640, unfoldFrom: 656 }
 /** Look-around owns pointer gestures only while driving; the ordinary map is fully restored on exit. */
 /** How long the camera's frame loop keeps running after its last change, ms, before it sleeps. */
 const DRIVE_AWAKE_MS = 1000
+/**
+ * The bar's bottom edge: as `MapOverlay`'s own clearing (the phone's sheet and safe area, a timeline), and above the
+ * taller of the map's two bottom corners, so it never lies over the attribution or a corner control.
+ */
+const BAR_BOTTOM =
+  'bottom-[calc(var(--map-mobile-sheet-visible-height,0px)_+_var(--map-safe-bottom-offset,0px)_+_var(--map-timeline-height,0px)_+_max(0.75rem,var(--map-bottom-left-controls-height,0px)_+_0.375rem,var(--map-bottom-right-controls-height,0px)_+_0.375rem))] workspace-desktop:bottom-[calc(var(--map-timeline-height,0px)_+_max(0.75rem,var(--map-bottom-left-controls-height,0px)_+_0.375rem,var(--map-bottom-right-controls-height,0px)_+_0.375rem))]'
 
 export function DriveCamera(props: Props) {
   const { map, isLoaded } = useMap()
@@ -380,159 +386,169 @@ export function DriveCamera(props: Props) {
       : status === 'invalid-camera'
         ? 'This camera pose is invalid. Reset the look or return to the map.'
         : null
+  const notices = (statusText || props.status) && (
+    // Status and progress, each a small note of its own above the bar, so a long message never makes the bar tall.
+    // `empty:hidden`: the page's status can be a fragment of conditions that all render nothing.
+    <div
+      className="pointer-events-none flex flex-col items-center gap-1 text-2xs leading-4 empty:hidden [&>*]:pointer-events-auto [&>*]:max-w-full [&>*]:rounded-md [&>*]:border [&>*]:border-border [&>*]:bg-background/95 [&>*]:px-2 [&>*]:py-1 [&>*]:text-center [&>*]:shadow-sm"
+      role="status"
+      data-testid="road-view-notices"
+    >
+      {statusText ? <p>{statusText}</p> : null}
+      {props.status}
+    </div>
+  )
   return (
     <MapOverlay
       position="bottom-center"
       clearChrome
-      // Full width on a phone; a centred bar on wider screens.
-      className="left-3 right-3 translate-x-0 rounded-lg bg-background/95 px-2.5 py-2 text-xs shadow-lg md:left-1/2 md:right-auto md:w-[min(46rem,calc(100%-6rem))] md:-translate-x-1/2"
+      // Full width on a phone; a centred bar on wider screens. It stands above the map's corner controls on both
+      // sides (the attribution, `--map-bottom-*-controls-height`), which a full-width bar would otherwise cover.
+      className={cn(
+        'left-3 right-3 flex translate-x-0 flex-col gap-1.5 border-0 bg-transparent text-xs shadow-none backdrop-blur-none md:left-1/2 md:right-auto md:w-[min(46rem,calc(100%-6rem))] md:-translate-x-1/2',
+        BAR_BOTTOM,
+      )}
       role="region"
       aria-label="Road view controls"
     >
-      {/* Row 1: the player. Nothing to drive at a single spot. */}
-      {!props.spot && (
-        <PlaybackControls
-          mode="continuous"
-          label="Playback"
-          value={props.seekMeters}
-          max={props.routeLengthMeters ?? 0}
-          step={5}
-          onValueChange={(metres) => props.onSeek?.(metres)}
-          disabled={!props.onSeek && props.stations.length < 2}
-          playing={props.playing}
-          onPlayingChange={(play) => (play ? props.onPlay?.() : props.onPause?.())}
-          canPlay={props.stations.length >= 2 && status === 'ready' && props.forestReady !== false}
-          skip={props.onSeek ? 10 : undefined}
-          skipLabel="10 m"
-          seekLabel="Route position"
-          pauseOnScrub={false}
-          playButton="labelled"
-          formatValue={km}
-          valueText={`${km(props.seekMeters)} of ${km(props.routeLengthMeters ?? 0)} km`}
-          valueLabel={
-            <>
-              {km(props.seekMeters)}
-              <span className="max-sm:hidden"> / {km(props.routeLengthMeters ?? 0)}</span> km
-            </>
-          }
-        />
-      )}
+      {notices}
+      <div
+        className="rounded-lg border border-border bg-background/95 px-2.5 py-2 shadow-lg"
+        data-testid="road-view-bar"
+      >
+        {/* Row 1: the player. Nothing to drive at a single spot. */}
+        {!props.spot && (
+          <PlaybackControls
+            mode="continuous"
+            label="Playback"
+            value={props.seekMeters}
+            max={props.routeLengthMeters ?? 0}
+            step={5}
+            onValueChange={(metres) => props.onSeek?.(metres)}
+            disabled={!props.onSeek && props.stations.length < 2}
+            playing={props.playing}
+            onPlayingChange={(play) => (play ? props.onPlay?.() : props.onPause?.())}
+            canPlay={props.stations.length >= 2 && status === 'ready' && props.forestReady !== false}
+            skip={props.onSeek ? 10 : undefined}
+            skipLabel="10 m"
+            seekLabel="Route position"
+            pauseOnScrub={false}
+            playButton="labelled"
+            formatValue={km}
+            valueText={`${km(props.seekMeters)} of ${km(props.routeLengthMeters ?? 0)} km`}
+            valueLabel={
+              <>
+                {km(props.seekMeters)}
+                <span className="max-sm:hidden"> / {km(props.routeLengthMeters ?? 0)}</span> km
+              </>
+            }
+          />
+        )}
 
-      {/* Row 2: the page's actions, then the look reset, the keys and the way out. */}
-      <div className={`${props.spot ? '' : 'mt-1.5 '}flex flex-wrap items-center gap-1.5`}>
-        {/* Not the `hidden` attribute: the flex class would override it. */}
-        {optionsExpanded && (
-          <div className="order-2 flex w-full flex-wrap items-center gap-1.5 sm:order-1 sm:w-auto sm:min-w-0 sm:flex-1">
-            {props.actions}
+        {/* Row 2: the page's actions, then the look reset, the keys and the way out. */}
+        <div className={`${props.spot ? '' : 'mt-1.5 '}flex flex-wrap items-center gap-1.5`}>
+          {/* Not the `hidden` attribute: the flex class would override it. */}
+          {optionsExpanded && (
+            <div className="order-2 flex w-full flex-wrap items-center gap-1.5 sm:order-1 sm:w-auto sm:min-w-0 sm:flex-1">
+              {props.actions}
+            </div>
+          )}
+          <div className="order-1 ml-auto flex items-center gap-1 sm:order-2">
+            {props.onSpeedChange && !props.spot && (
+              <StyledSelect
+                aria-label="Driving speed"
+                title="Preview speed; posted limits are not loaded"
+                className="h-7 shrink-0 rounded-md border bg-background px-1 touch:h-10"
+                value={props.speedKmh}
+                onChange={(e) => props.onSpeedChange?.(Number(e.target.value))}
+              >
+                {DRIVE_SPEEDS_KMH.map((speed) => (
+                  <option key={speed} value={speed}>
+                    {speed} km/h
+                  </option>
+                ))}
+              </StyledSelect>
+            )}
+
+            <Button
+              variant="outline"
+              size="xs"
+              // Wherever the view is narrow, a phone or a pane beside the plan, not only below `md`; and wherever the
+              // options are hidden: a choice made in a narrow pane holds through Fullscreen or a pane dragged wide, and
+              // a wide view without this button left Save, Image, View options and Drawn timber out of reach.
+              className={narrowView || !optionsExpanded ? 'touch:h-10' : 'md:hidden touch:h-10'}
+              aria-expanded={optionsExpanded}
+              onClick={() => setOptionsChoice(!optionsExpanded)}
+            >
+              {optionsExpanded ? 'Hide options' : 'Show options'}
+            </Button>
+            {/* Off the road, the reset also walks back, and turns amber to say the
+            red ground is still the nearest station's view rather than this spot's. */}
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={offRoad ? `Back to the ${home} and reset the look. ${offRoad}` : 'Reset look'}
+              title={offRoad ? `${offRoad}\nClick (or R) to go back to the ${home}.` : 'Reset look (R)'}
+              data-off-road={offRoadMeters > 0 ? offRoadMeters : undefined}
+              className={cn(
+                'relative touch:h-10 touch:w-10',
+                offRoadMeters > 0 &&
+                  'bg-warning-surface text-warning-foreground hover:bg-warning/15 hover:text-warning-foreground',
+              )}
+              onClick={resetLook}
+            >
+              {offRoadMeters > 0 ? <TriangleAlert className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
+            </Button>
+            <InfoTip label="Keys and gestures">
+              Drag to look around. Arrow keys turn and tilt; R resets the look; Space plays or pauses; Escape returns to
+              the map. While paused, hold W A S D to walk off the road along where you look (Shift to hurry); the eye
+              stays on the same ground model, and stops where the loaded ground ends.
+            </InfoTip>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Return to map"
+              title="Return to map (Esc)"
+              className="touch:h-10 touch:w-10"
+              onClick={props.onExit}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Walking on a phone: the keyboard's job, as held buttons. */}
+        {!props.playing && !props.preliminary && (
+          <div className="mt-1.5 hidden touch:flex items-center gap-1" role="group" aria-label="Walk off the road">
+            {(
+              [
+                ['a', 'Step left', <ArrowLeft key="a" className="h-4 w-4" />],
+                ['w', 'Walk forward', <ArrowUp key="w" className="h-4 w-4" />],
+                ['s', 'Walk back', <ArrowDown key="s" className="h-4 w-4" />],
+                ['d', 'Step right', <ArrowRight key="d" className="h-4 w-4" />],
+              ] as const
+            ).map(([keyName, label, icon]) => (
+              <Button
+                key={keyName}
+                variant="outline"
+                size="sm"
+                aria-label={label}
+                className="h-10 w-10 p-0"
+                onPointerDown={(event) => {
+                  event.currentTarget.setPointerCapture(event.pointerId)
+                  heldRef.current.add(keyName)
+                }}
+                onPointerUp={() => heldRef.current.delete(keyName)}
+                onPointerCancel={() => heldRef.current.delete(keyName)}
+                onLostPointerCapture={() => heldRef.current.delete(keyName)}
+              >
+                {icon}
+              </Button>
+            ))}
+            <span className="ml-1 text-2xs text-muted-foreground">Walk</span>
           </div>
         )}
-        <div className="order-1 ml-auto flex items-center gap-1 sm:order-2">
-          {props.onSpeedChange && !props.spot && (
-            <StyledSelect
-              aria-label="Driving speed"
-              title="Preview speed; posted limits are not loaded"
-              className="h-7 shrink-0 rounded-md border bg-background px-1 touch:h-10"
-              value={props.speedKmh}
-              onChange={(e) => props.onSpeedChange?.(Number(e.target.value))}
-            >
-              {DRIVE_SPEEDS_KMH.map((speed) => (
-                <option key={speed} value={speed}>
-                  {speed} km/h
-                </option>
-              ))}
-            </StyledSelect>
-          )}
-
-          <Button
-            variant="outline"
-            size="xs"
-            // Wherever the view is narrow, a phone or a pane beside the plan, not only below `md`; and wherever the
-            // options are hidden: a choice made in a narrow pane holds through Fullscreen or a pane dragged wide, and
-            // a wide view without this button left Save, Image, View options and Drawn timber out of reach.
-            className={narrowView || !optionsExpanded ? 'touch:h-10' : 'md:hidden touch:h-10'}
-            aria-expanded={optionsExpanded}
-            onClick={() => setOptionsChoice(!optionsExpanded)}
-          >
-            {optionsExpanded ? 'Hide options' : 'Show options'}
-          </Button>
-          {/* Off the road, the reset also walks back, and turns amber to say the
-            red ground is still the nearest station's view rather than this spot's. */}
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={offRoad ? `Back to the ${home} and reset the look. ${offRoad}` : 'Reset look'}
-            title={offRoad ? `${offRoad}\nClick (or R) to go back to the ${home}.` : 'Reset look (R)'}
-            data-off-road={offRoadMeters > 0 ? offRoadMeters : undefined}
-            className={cn(
-              'relative touch:h-10 touch:w-10',
-              offRoadMeters > 0 &&
-                'bg-warning-surface text-warning-foreground hover:bg-warning/15 hover:text-warning-foreground',
-            )}
-            onClick={resetLook}
-          >
-            {offRoadMeters > 0 ? <TriangleAlert className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
-          </Button>
-          <InfoTip label="Keys and gestures">
-            Drag to look around. Arrow keys turn and tilt; R resets the look; Space plays or pauses; Escape returns to
-            the map. While paused, hold W A S D to walk off the road along where you look (Shift to hurry); the eye
-            stays on the same ground model, and stops where the loaded ground ends.
-          </InfoTip>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Return to map"
-            title="Return to map (Esc)"
-            className="touch:h-10 touch:w-10"
-            onClick={props.onExit}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
       </div>
-
-      {/* Walking on a phone: the keyboard's job, as held buttons. */}
-      {!props.playing && !props.preliminary && (
-        <div className="mt-1.5 hidden touch:flex items-center gap-1" role="group" aria-label="Walk off the road">
-          {(
-            [
-              ['a', 'Step left', <ArrowLeft key="a" className="h-4 w-4" />],
-              ['w', 'Walk forward', <ArrowUp key="w" className="h-4 w-4" />],
-              ['s', 'Walk back', <ArrowDown key="s" className="h-4 w-4" />],
-              ['d', 'Step right', <ArrowRight key="d" className="h-4 w-4" />],
-            ] as const
-          ).map(([keyName, label, icon]) => (
-            <Button
-              key={keyName}
-              variant="outline"
-              size="sm"
-              aria-label={label}
-              className="h-10 w-10 p-0"
-              onPointerDown={(event) => {
-                event.currentTarget.setPointerCapture(event.pointerId)
-                heldRef.current.add(keyName)
-              }}
-              onPointerUp={() => heldRef.current.delete(keyName)}
-              onPointerCancel={() => heldRef.current.delete(keyName)}
-              onLostPointerCapture={() => heldRef.current.delete(keyName)}
-            >
-              {icon}
-            </Button>
-          ))}
-          <span className="ml-1 text-2xs text-muted-foreground">Walk</span>
-        </div>
-      )}
-
-      {(statusText || props.status) && (
-        // `empty:hidden`: the page's status can be a fragment of conditions that all render nothing, which left an
-        // empty ruled strip under the bar.
-        <div
-          className="mt-1.5 space-y-1 border-t border-border/60 pt-1.5 text-2xs leading-4 empty:hidden"
-          role="status"
-        >
-          {statusText ? <p>{statusText}</p> : null}
-          {props.status}
-        </div>
-      )}
     </MapOverlay>
   )
 }
