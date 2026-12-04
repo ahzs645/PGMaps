@@ -2,6 +2,14 @@
 
 PGMaps is the frontend map app. Data scraper tooling and scraper-related source documentation live in the `bcdatamapper` submodule:
 
+## Desktop application (experimental)
+
+PGMaps has an isolated Electron desktop foundation using the same React/Vite
+application. It includes native procedural tree-atlas generation, GPU diagnostics
+and host-platform packaging. See [desktop setup and testing](apps/desktop/README.md)
+and the [SmartImposter integration plan](docs/desktop-smartimposter.md).
+The web deployment is unchanged.
+
 ## Agent-native maps with WebMCP
 
 The project catalog and its interactive workspaces expose page-scoped

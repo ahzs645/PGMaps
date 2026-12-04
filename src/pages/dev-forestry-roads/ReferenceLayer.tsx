@@ -1,3 +1,4 @@
+import type { MapPatternOptions } from '@/lib/mapSheet/mapSymbols'
 import { useEffect, useMemo } from 'react'
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl'
 import { MapMarker, MarkerContent } from '@/components/ui/map'
@@ -36,7 +37,11 @@ export { referenceLayerColor }
  * has restyled adds only what they set (`referenceStyleProperties`), so the layers below draw an
  * unstyled layer from their own defaults.
  */
-export function referencePlanData(features: readonly ReferenceFeature[], styles?: readonly ReferenceLayerStyle[]) {
+export function referencePlanData(
+  features: readonly ReferenceFeature[],
+  styles?: readonly ReferenceLayerStyle[],
+  patterns: MapPatternOptions = {},
+) {
   const data = referenceGeoJson(features, false)
   for (const feature of data.features) {
     const key = String(feature.properties?.source ?? '')
@@ -50,6 +55,7 @@ export function referencePlanData(features: readonly ReferenceFeature[], styles?
         feature.properties?.shape as ReferenceShape,
         style,
         firstLatitude(feature.geometry),
+        patterns,
       ),
     }
   }
@@ -125,6 +131,19 @@ export const REFERENCE_LAYERS = [
     paint: { 'fill-pattern': ['get', 'pattern'] },
   },
   {
+    // A one-colour hatch over the plain fill: an SDF tile, sharp at any zoom, coloured by the feature.
+    // Its own layer, because MapLibre reads every pattern of a layer as SDF or every one as colour.
+    id: 'road-reference-sdf-pattern',
+    type: 'fill',
+    source: REFERENCE_SOURCE,
+    filter: ['all', ['==', ['geometry-type'], 'Polygon'], NOT_IMAGE_FRAME, ['has', 'sdfPattern']],
+    paint: {
+      'fill-pattern': ['get', 'sdfPattern'],
+      'fill-color': ['get', 'sdfColor'],
+      'fill-opacity': ['get', 'sdfOpacity'],
+    },
+  },
+  {
     id: 'road-reference-casing',
     type: 'line',
     source: REFERENCE_SOURCE,
@@ -183,6 +202,7 @@ export const REFERENCE_LAYERS = [
 export const REFERENCE_LINEWORK_LAYER_IDS = [
   'road-reference-fill',
   'road-reference-pattern',
+  'road-reference-sdf-pattern',
   'road-reference-casing',
   'road-reference-line',
   'road-reference-marker',

@@ -12,7 +12,7 @@ import {
   stationCandidates,
   type FieldReviewState,
 } from './fieldReview'
-import { parseKml } from './surveyInterchange'
+import { parseKml, readSpatialFile } from './surveyInterchange'
 import { DEFAULT_TEMPLATE } from './terrain'
 import type { Alignment, Coordinate } from './types'
 
@@ -112,6 +112,80 @@ describe('reading returned observations', () => {
     state = { ...state, observations: first.added }
     const again = readObservations(state, file, 'return.kml')
     expect(again).toMatchObject({ added: [], duplicates: 2 })
+  })
+
+  function returnPoint(issueId: string, issueLabel: string, at: Coordinate, note = 'Wet') {
+    return returned(
+      `<Placemark id="p1"><name>${issueLabel} C-01</name><description>${note}</description><ExtendedData>` +
+        `<Data name="issue_id"><value>${issueId}</value></Data><Data name="issue_label"><value>${issueLabel}</value></Data>` +
+        `</ExtendedData><Point><coordinates>${at.join(',')}</coordinates></Point></Placemark>`,
+    )
+  }
+
+  it('keeps separate branch returns with the same document-local ID, but not an exact retry', () => {
+    const a = issued()
+    const b = { ...issued(), label: 'FR-02' }
+    const state: FieldReviewState = { issues: [a, b], observations: [] }
+    const first = readObservations(state, returnPoint(a.id, a.label, north(120)), 'return.kml')
+    const kml = returnPoint(b.id, b.label, north(123))
+    const second = readObservations({ ...state, observations: first.added }, kml, 'return.kml')
+    expect(second.added[0]).toMatchObject({ issueId: b.id, checkId: b.checks[0].id, match: 'file' })
+    expect(first.added[0]).toMatchObject({ issueId: a.id, checkId: a.checks[0].id, match: 'file' })
+    const combined = { ...state, observations: [...first.added, ...second.added] }
+    expect(readObservations(combined, kml, 'renamed-return.kml')).toMatchObject({ duplicates: 1, added: [] })
+    expect(parseFieldReview(JSON.parse(JSON.stringify(combined)))).toEqual(combined)
+  })
+
+  it('leaves a foreign issue unmatched even when its display label and short check match', () => {
+    const a = issued()
+    const state: FieldReviewState = { issues: [a], observations: [] }
+    const result = readObservations(state, returnPoint('foreign-project', a.label, north(120)), 'foreign.kml')
+    expect(result.added[0]).toMatchObject({ issueId: null, checkId: null, match: null, status: 'pending' })
+  })
+
+  it('recognizes an unchanged return already stored with the legacy ID without losing a new note', () => {
+    const a = issued()
+    const state: FieldReviewState = { issues: [a], observations: [] }
+    const at = north(120)
+    const kml = returnPoint(a.id, a.label, at)
+    const imported = readObservations(state, kml, 'return.kml').added[0]
+    const legacy = { ...state, observations: [{ ...imported, id: 'kml:p1', status: 'accepted' as const }] }
+    expect(readObservations(legacy, kml, 'return.kml')).toMatchObject({ duplicates: 1, added: [] })
+    expect(readObservations(legacy, returnPoint(a.id, a.label, at, 'Dry'), 'return.kml').added[0]?.note).toBe('Dry')
+  })
+
+  it('accepts separate KML and zipped KMZ File returns through the same reader used by Field review', async () => {
+    const a = issued()
+    const b = { ...issued(), label: 'FR-02' }
+    const state: FieldReviewState = { issues: [a, b], observations: [] }
+    const xml = (issue: typeof a, at: Coordinate) =>
+      `<kml xmlns="http://www.opengis.net/kml/2.2"><Placemark id="p1"><name>${issue.label} C-01</name>` +
+      `<ExtendedData><Data name="issue_id"><value>${issue.id}</value></Data></ExtendedData>` +
+      `<Point><coordinates>${at.join(',')}</coordinates></Point></Placemark></kml>`
+    const { default: JSZip } = await import('jszip')
+    const fileA = new File([xml(a, north(120))], 'branch-a.kml')
+    const fileB = new File(
+      [
+        await new JSZip()
+          .file('doc.kml', xml(b, north(125)))
+          .file('files/crossing.jpg', new Uint8Array([255, 216, 255, 217]))
+          .generateAsync({ type: 'arraybuffer' }),
+      ],
+      'branch-b.kmz',
+    )
+    const attachmentCounts: number[] = []
+    const importFile = async (current: FieldReviewState, file: File) =>
+      readObservations(
+        current,
+        (await readSpatialFile(file, (count) => attachmentCounts.push(count))) as GeoJSON.FeatureCollection,
+        file.name,
+      )
+    const first = await importFile(state, fileA)
+    const second = await importFile({ ...state, observations: first.added }, fileB)
+    expect(second.added[0]).toMatchObject({ issueId: b.id, checkId: b.checks[0].id })
+    const combined = { ...state, observations: [...first.added, ...second.added] }
+    expect(await importFile(combined, fileB)).toMatchObject({ added: [], duplicates: 1 })
+    expect(attachmentCounts).toEqual([1, 1])
   })
 
   it('keeps an observation on the issued station after the road has moved', () => {

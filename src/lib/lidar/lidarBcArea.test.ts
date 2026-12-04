@@ -322,6 +322,18 @@ describe('measuring a downloaded point cloud', () => {
     expect(result.files[0].extentShare).toBeCloseTo(1, 2)
   })
 
+  it('finds zero coverage inside the block when returns are elsewhere within overlapping file bounds', async () => {
+    const outsideBlock = {
+      ...sample,
+      box: [594800, 5994700, 595300, 5995100] as typeof sample.box,
+      xs: sample.xs.map((x) => x - 150),
+    }
+    const result = await measureDemFiles([laz], block, { readPoints: async () => outsideBlock })
+    expect(outsideBlock.points).toBeGreaterThan(0)
+    expect(result.files[0].extentShare).toBeCloseTo(1, 2)
+    expect(result.files[0].elevationShare).toBe(0)
+  })
+
   it('says a point cloud was not read when no reader is given', async () => {
     const result = await measureDemFiles([laz], block)
     expect(result.files[0].error).toMatch(/^Not read: point clouds/)

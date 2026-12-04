@@ -4,7 +4,14 @@
  * look changes nothing but the plan and its legend. Planned blocks keep the block sheet's symbol.
  * A layer with no saved look is drawn exactly as before. No DOM or network access.
  */
-import { areaPatternId, lineMarkerId, pointSymbolId } from '@/lib/mapSheet/mapSymbols'
+import {
+  areaPatternId,
+  areaSdfPatternId,
+  lineMarkerId,
+  pointSymbolId,
+  type MapPatternOptions,
+} from '@/lib/mapSheet/mapSymbols'
+import { areaSdfHatchColor } from '@/lib/mapSheet/symbolRaster'
 import { PX_PER_PT } from '@/lib/mapSheet/symbolRaster'
 import {
   parseSymbolStyle,
@@ -86,8 +93,9 @@ export function referenceCustomDashes(styles: readonly ReferenceLayerStyle[] | u
 
 /**
  * What a styled layer adds to its features on the plan: only the values the person set, so an
- * unstyled layer carries nothing and the layers' own defaults draw it. `pattern` is the id of the
- * area's pattern tile, which bakes in the fill, and is set for areas only.
+ * unstyled layer carries nothing and the layers' own defaults draw it. An area's one-colour hatch is
+ * `sdfPattern`, drawn in `sdfColor` at `sdfOpacity` over the plain fill and sharp at any zoom; any
+ * other pattern is `pattern`, the id of a coloured tile that bakes in the fill. Areas only.
  */
 export function referenceStyleProperties(
   key: string,
@@ -95,18 +103,25 @@ export function referenceStyleProperties(
   style: SymbolStyle | undefined,
   /** The feature's latitude: Web Mercator stretches the ground by 1 / cos(latitude). */
   latitude = 0,
+  { sdf = false }: MapPatternOptions = {},
 ): {
   lineWidth?: number
   lineWidthM?: number
   lineDash?: string
   fillOpacity?: number
   pattern?: string
+  sdfPattern?: string
+  sdfColor?: string
+  sdfOpacity?: number
   lineMarker?: string
   pointIcon?: string
 } {
   if (!style || symbolStyleIsEmpty(style)) return {}
   const defaults = referenceStyleDefaults(key, '', shape)
-  const pattern = shape === 'area' ? areaPatternId(styledAreaSymbol(defaults, style)) : null
+  const area = shape === 'area' ? styledAreaSymbol(defaults, style) : null
+  const sdfLines = sdf && area ? areaSdfHatchColor(area) : null
+  const sdfPattern = area && sdfLines ? areaSdfPatternId(area) : null
+  const pattern = area && !sdfPattern ? areaPatternId(area) : null
   const [marker] = shape === 'line' ? styleLineMarkers(defaults, style) : []
   const fillOpacity = style.noFill ? 0 : style.opacity
   return {
@@ -118,6 +133,7 @@ export function referenceStyleProperties(
     ...(style.dash !== undefined ? { lineDash: referenceDashKey(style) } : {}),
     ...(fillOpacity !== undefined ? { fillOpacity } : {}),
     ...(pattern ? { pattern } : {}),
+    ...(sdfLines && sdfPattern ? { sdfPattern, sdfColor: sdfLines.color, sdfOpacity: sdfLines.opacity } : {}),
     ...(marker ? { lineMarker: lineMarkerId(marker) } : {}),
     ...(shape === 'point' && (style.icon !== undefined || style.size !== undefined)
       ? { pointIcon: pointSymbolId(styledPointSymbol(defaults, style)) }

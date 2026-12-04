@@ -11,7 +11,7 @@
  * family of lines that repeats in it; `PatternTile.hatches` reports the angle and spacing drawn.
  * No DOM or network access.
  */
-import { organicHatchRecipe, organicHatchTile } from '@pgmaps/geo-toolkit/patterns'
+import { organicHatchRecipe, organicHatchTile, sdfPatternAlpha } from '@pgmaps/geo-toolkit/patterns'
 import { ICONS, type IconId, type IconPaint, type IconPart } from './icons'
 import type { AreaSymbol } from './symbols'
 
@@ -215,6 +215,84 @@ export function tileSide(periods: readonly number[], fallback: number): number {
 }
 
 /**
+ * The tile an area's straight hatches and marker grid repeat in, and each hatch as the family of
+ * lines `x·gx + y·gy − shift ∈ ℤ` drawn in it (device pixels): whole line counts across and down
+ * the tile, so the family repeats exactly. Shared by the coloured tile and the SDF tile.
+ */
+function hatchTileLayout(symbol: AreaSymbol, pixelRatio: number) {
+  const hatches = symbol.hatches ?? []
+  const markers = symbol.markerFill
+  const scale = PX_PER_PT * pixelRatio
+  // Lines n·p = c with n = (sin θ, cos θ) repeat every s / |sin θ| across and s / |cos θ| down.
+  const along = (trig: (a: number) => number) =>
+    hatches.flatMap((h) => {
+      const t = Math.abs(trig((h.angleDeg * Math.PI) / 180))
+      return t > 1e-6 ? [(h.spacing * scale) / t] : []
+    })
+  const markerX = markers ? [markers.spacingX * scale] : []
+  const markerY = markers ? [markers.spacingY * scale * (markers.stagger ? 2 : 1)] : []
+  const fallback = Math.max(4, ...hatches.map((h) => h.spacing * scale))
+  const width = tileSide([...along(Math.sin), ...markerX], fallback)
+  const height = tileSide([...along(Math.cos), ...markerY], fallback)
+  const lines = hatches.flatMap((hatch) => {
+    const theta = (hatch.angleDeg * Math.PI) / 180
+    const s = hatch.spacing * scale
+    // Whole line counts across and down the tile; the family of lines through them repeats exactly.
+    const a = Math.round((width * Math.sin(theta)) / s)
+    const b = Math.round((height * Math.cos(theta)) / s)
+    if (!a && !b) return []
+    const gx = a / width,
+      gy = b / height
+    const gradient = Math.hypot(gx, gy)
+    const shift = (hatch.phase ?? 0) * scale * gradient
+    const half = (hatch.stroke.width * scale) / 2
+    return [{ hatch, gx, gy, gradient, shift, half }]
+  })
+  return { width, height, lines }
+}
+
+/**
+ * The colour an area's hatches can be drawn in as one SDF pattern, or null when they cannot: every
+ * hatch the same colour, opacity and solid line, with no marker grid or organic strokes. The fill
+ * is then drawn on its own under the pattern, and the map colours the lines.
+ */
+export function areaSdfHatchColor(symbol: AreaSymbol): { color: string; opacity: number } | null {
+  const hatches = symbol.hatches ?? []
+  if (!hatches.length || symbol.markerFill || symbol.organicHatch) return null
+  const [first] = hatches
+  const color = first.stroke.color.toLowerCase()
+  const opacity = first.stroke.opacity ?? 1
+  const same = hatches.every(
+    (h) => h.stroke.color.toLowerCase() === color && (h.stroke.opacity ?? 1) === opacity && !h.stroke.dash?.length,
+  )
+  return same ? { color: first.stroke.color, opacity } : null
+}
+
+/**
+ * An area's hatches as an SDF pattern tile (`areaSdfHatchColor` must accept it): the same tile and
+ * the same lines as `areaPatternTile`, with each pixel's distance from the nearest line in alpha
+ * (`sdfPatternAlpha`) and no colour. MapLibre draws it sharp at any size, in the layer's colour.
+ */
+export function areaSdfTile(symbol: AreaSymbol, pixelRatio: number): RgbaImage | null {
+  if (!areaSdfHatchColor(symbol)) return null
+  const { width, height, lines } = hatchTileLayout(symbol, pixelRatio)
+  if (!lines.length) return null
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let py = 0; py < height; py++)
+    for (let px = 0; px < width; px++) {
+      const x = px + 0.5,
+        y = py + 0.5
+      let distance = Infinity
+      for (const { gx, gy, gradient, shift, half } of lines) {
+        const f = x * gx + y * gy - shift
+        distance = Math.min(distance, Math.abs(f - Math.round(f)) / gradient - half)
+      }
+      data[(py * width + px) * 4 + 3] = sdfPatternAlpha(distance)
+    }
+  return { width, height, data }
+}
+
+/**
  * A repeating tile for an area's fill, hatches and marker fill, or null when the symbol has none of
  * the patterned parts (a plain fill needs no image). The fill colour is baked in at its opacity.
  */
@@ -234,33 +312,12 @@ export function areaPatternTile(symbol: AreaSymbol, pixelRatio: number): Pattern
   const hatches = symbol.hatches ?? []
   const markers = symbol.markerFill
   if (!hatches.length && !markers) return null
+  const { width, height, lines } = hatchTileLayout(symbol, pixelRatio)
   const scale = PX_PER_PT * pixelRatio
-  // Lines n·p = c with n = (sin θ, cos θ) repeat every s / |sin θ| across and s / |cos θ| down.
-  const along = (trig: (a: number) => number) =>
-    hatches.flatMap((h) => {
-      const t = Math.abs(trig((h.angleDeg * Math.PI) / 180))
-      return t > 1e-6 ? [(h.spacing * scale) / t] : []
-    })
-  const markerX = markers ? [markers.spacingX * scale] : []
-  const markerY = markers ? [markers.spacingY * scale * (markers.stagger ? 2 : 1)] : []
-  const fallback = Math.max(4, ...hatches.map((h) => h.spacing * scale))
-  const width = tileSide([...along(Math.sin), ...markerX], fallback)
-  const height = tileSide([...along(Math.cos), ...markerY], fallback)
   const image = { width, height, data: new Uint8ClampedArray(width * height * 4) }
   if (symbol.fill) paint(image, symbol.fill, symbol.fillOpacity ?? 1, () => true)
   const drawn: PatternTile['hatches'] = []
-  for (const hatch of hatches) {
-    const theta = (hatch.angleDeg * Math.PI) / 180
-    const s = hatch.spacing * scale
-    // Whole line counts across and down the tile; the family of lines through them repeats exactly.
-    const a = Math.round((width * Math.sin(theta)) / s)
-    const b = Math.round((height * Math.cos(theta)) / s)
-    if (!a && !b) continue
-    const gx = a / width,
-      gy = b / height
-    const gradient = Math.hypot(gx, gy)
-    const shift = (hatch.phase ?? 0) * scale * gradient
-    const half = (hatch.stroke.width * scale) / 2
+  for (const { hatch, gx, gy, gradient, shift, half } of lines) {
     paint(image, hatch.stroke.color, hatch.stroke.opacity ?? 1, (x, y) => {
       const f = x * gx + y * gy - shift
       return Math.abs(f - Math.round(f)) / gradient <= half

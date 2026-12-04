@@ -144,7 +144,16 @@ import { historicalMapFeatures } from './accessHistoryMap'
 import type { AccessHistorySelection } from './AccessHistorySelection'
 import { riparianMapFeatures, RIPARIAN_MAP_COLORS } from './riparian'
 import { mergeRiparianZones } from './riparianDisplay'
-import { areaPatternId, keepSymbolImages, symbolImages, type SymbolImageMap } from '@/lib/mapSheet/mapSymbols'
+import {
+  addSymbolImage,
+  areaPatternId,
+  areaSdfPatternId,
+  keepSymbolImages,
+  mapPatternsUseSdf,
+  mapSymbolImages,
+  type SymbolImageMap,
+} from '@/lib/mapSheet/mapSymbols'
+import { areaSdfHatchColor } from '@/lib/mapSheet/symbolRaster'
 import type { AreaSymbol, SheetSymbol } from '@/lib/mapSheet/symbols'
 import { cutblockBufferSymbol } from './cutblockBufferStyle'
 import { keepAttributionFolded } from '@/components/ui/map-attribution'
@@ -321,9 +330,14 @@ type PlanSymbolStyle = 'road-plan' | 'block-sheet' | 'saved-styles'
 const planSymbolStyle = (value: string | null): PlanSymbolStyle =>
   value === 'road-plan' || value === 'saved-styles' ? value : 'block-sheet'
 /** The sheet symbols as PGMaps defines them: what the plan draws unless saved styles are asked for. */
-const PLAN_SHEET_SET = planSheetLayerSet('road-context')
+/**
+ * One-colour hatches as SDF patterns on screens of pixel ratio 2 and up (`mapPatternsUseSdf`), read
+ * once: the layers and their images must agree.
+ */
+const PLAN_PATTERNS = { sdf: mapPatternsUseSdf(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1) }
+const PLAN_SHEET_SET = planSheetLayerSet('road-context', {}, PLAN_PATTERNS)
 /** The same on the dark plan, where the sheets' black ink is drawn light (`darkPlanSymbol`). */
-const DARK_PLAN_SHEET_SET = planSheetLayerSet('road-context', {}, { dark: true })
+const DARK_PLAN_SHEET_SET = planSheetLayerSet('road-context', {}, { ...PLAN_PATTERNS, dark: true })
 /** The plan's own context colours, hidden while the block sheet's symbols draw the context. */
 const PLAN_CONTEXT_LINE_LAYER_IDS = ['road-context-line', ...ROAD_HISTORY_LAYER_IDS]
 const CONTEXT_FILL_OPACITY = 0.18
@@ -331,6 +345,7 @@ const CUTBLOCK_BUFFER_SOURCE = 'road-cutblock-buffers'
 const CUTBLOCK_BUFFER_LAYERS = [
   'road-cutblock-buffer-fill',
   'road-cutblock-buffer-pattern',
+  'road-cutblock-buffer-sdf-pattern',
   'road-cutblock-buffer-edge',
 ]
 const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features })
@@ -1092,7 +1107,7 @@ function Layers(
   // its layers take their place in the ordered group, and updated by its own effect below, so a
   // road edit does not send up to 50,000 reference vertices through MapLibre's worker again.
   const reference = useMemo(
-    () => referencePlanData(props.visibleReference, props.referenceStyles),
+    () => referencePlanData(props.visibleReference, props.referenceStyles, PLAN_PATTERNS),
     [props.visibleReference, props.referenceStyles],
   )
   const latestReference = useRef(reference)
@@ -1233,6 +1248,7 @@ function Layers(
       map as unknown as SymbolImageMap,
       Object.values(props.sheetLayerSet.symbols),
       window.devicePixelRatio || 1,
+      PLAN_PATTERNS,
     )
   }, [map, isLoaded, props.sheetLayerSet])
 
@@ -1308,7 +1324,19 @@ function Layers(
       paint: { 'fill-pattern': ['get', 'pattern'] },
     })
     add({
+      // A one-colour hatch: an SDF tile over the plain fill, sharp at any zoom (`areaSymbolPaint`'s `sdf`).
       id: CUTBLOCK_BUFFER_LAYERS[2],
+      type: 'fill',
+      source: CUTBLOCK_BUFFER_SOURCE,
+      filter: ['has', 'sdfPattern'],
+      paint: {
+        'fill-pattern': ['get', 'sdfPattern'],
+        'fill-color': ['get', 'sdfColor'],
+        'fill-opacity': ['get', 'sdfOpacity'],
+      },
+    })
+    add({
+      id: CUTBLOCK_BUFFER_LAYERS[3],
       type: 'line',
       source: CUTBLOCK_BUFFER_SOURCE,
       paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-dasharray': [3, 2] },
@@ -1985,7 +2013,7 @@ function Layers(
     if (!map || !isLoaded) return
     const images = new globalThis.Map(
       [...props.bufferSymbols, ...props.referenceSymbols]
-        .flatMap((symbol) => symbolImages(symbol, window.devicePixelRatio || 1))
+        .flatMap((symbol) => mapSymbolImages(symbol, window.devicePixelRatio || 1, PLAN_PATTERNS))
         .map((image) => [image.id, image]),
     )
     for (const id of bufferImages.current) {
@@ -1993,7 +2021,7 @@ function Layers(
     }
     const add = (id: string) => {
       const image = images.get(id)
-      if (image && !map.hasImage(id)) map.addImage(id, image.image, { pixelRatio: image.pixelRatio })
+      if (image && !map.hasImage(id)) addSymbolImage(map, image)
     }
     for (const id of images.keys()) add(id)
     bufferImages.current = new Set(images.keys())
@@ -2897,7 +2925,7 @@ export function PlanView(input: PlanProps) {
   const sheetLayerSet = useMemo(
     () =>
       symbolStyle === 'saved-styles'
-        ? planSheetLayerSet('road-context', roleOverrides(readStoredStyleLibrary()), { dark })
+        ? planSheetLayerSet('road-context', roleOverrides(readStoredStyleLibrary()), { ...PLAN_PATTERNS, dark })
         : dark
           ? DARK_PLAN_SHEET_SET
           : PLAN_SHEET_SET,
@@ -2970,7 +2998,10 @@ export function PlanView(input: PlanProps) {
     const symbols: AreaSymbol[] = []
     const features = visible.flatMap((setting) => {
       const symbol = cutblockBufferSymbol(setting)
-      const pattern = areaPatternId(symbol)
+      // A one-colour hatch is an SDF tile over the plain fill; any other pattern a coloured tile with the fill in it.
+      const sdf = PLAN_PATTERNS.sdf ? areaSdfHatchColor(symbol) : null
+      const sdfPattern = sdf ? areaSdfPatternId(symbol) : null
+      const pattern = sdfPattern ? null : areaPatternId(symbol)
       const color = symbol.fill
       const polygons = cutblockBufferFeatures(setting, props.project.context, reference)
       if (polygons.length) {
@@ -2982,7 +3013,12 @@ export function PlanView(input: PlanProps) {
       }
       return polygons.map((feature) => ({
         ...feature,
-        properties: { ...feature.properties, color, ...(pattern ? { pattern } : {}) },
+        properties: {
+          ...feature.properties,
+          color,
+          ...(pattern ? { pattern } : {}),
+          ...(sdf && sdfPattern ? { sdfPattern, sdfColor: sdf.color, sdfOpacity: sdf.opacity } : {}),
+        },
       }))
     })
     return { data: fc(features), symbols }

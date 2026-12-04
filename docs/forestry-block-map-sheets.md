@@ -275,8 +275,41 @@ legend draws from that same symbol (`symbolMismatches.ts`, checked by `symbolCat
 `lineMarkerLayers` (`symbol-placement: line` icons at the sheet spacing, rotated with the line),
 `areaSymbolPaint` (a colour fill, or a `fill-pattern` tile for hatched and marker-filled areas, with
 the fill baked into the tile) and `pointSymbolLayout`. `symbolRaster.ts` draws the tiles and icons as
-RGBA pixels at the device pixel ratio, without a canvas, and `keepSymbolImages` adds them and answers
-`styleimagemissing`, so they come back after a style reload or theme change.
+RGBA pixels without a canvas, and `keepSymbolImages` adds them and answers `styleimagemissing`, so
+they come back after a style reload or theme change. Icons are drawn at the device pixel ratio and
+pattern tiles at twice it (`mapPatternPixelRatio`, at most `MAP_PATTERN_MAX_PIXEL_RATIO`, 4):
+MapLibre keeps a pattern's size fixed for each whole zoom (its `tileZoom`), so between two whole
+zooms a pattern grows on screen up to twice its size and then snaps back, and a tile drawn at the
+screen's own ratio went soft just before each whole zoom.
+
+On a screen of pixel ratio 2 or more (`mapPatternsUseSdf`), the road plan draws an area whose
+hatches are all one colour, opacity and solid line as an SDF pattern (`mapSymbolImages`,
+`areaSymbolPaint` with `sdf`; `areaSdfHatchColor`, `areaSdfTile` in `symbolRaster.ts`): the same
+tile and the same lines as the coloured tile, with each pixel's distance from the nearest line in
+alpha, drawn at the screen's own ratio and sharp at any size in the layer's `fill-color`, over the
+fill as a plain colour layer. A throwaway bench of 45° lines 8 px apart (3 December, headless
+Chromium, software rendering) measured, through one whole zoom:
+
+| Screen | Tile | Edge, 10–90 % (device px) | Line evenness (residual / contrast) |
+|---|---|---|---|
+| Ratio 2 | Coloured, at twice the ratio | 0.8 → 1.3 | 0.6–1.4 % |
+| Ratio 2 | SDF, at the ratio | 0.9–1.1 | 0–0.9 % |
+| Ratio 1 | Coloured, at twice the ratio | 0.8 → 1.4 | 1.0–1.5 % |
+| Ratio 1 | SDF, at twice the ratio | 0.7–0.8 | 4 % at whole zooms (specks: 2:1 minification without mipmaps) |
+| Ratio 1 | SDF, at the ratio | 0.7–1.1 | 5 % between whole zooms |
+
+So a ratio-1 screen keeps the coloured tile. Every `fill-pattern` approach, MapLibre's or a plugin's
+(stipple, maplibre-gl-polygon-patterns), still grows up to twice its size between whole zooms and
+snaps back; only a pattern computed in a shader from map coordinates (deck.gl's
+`FillStyleExtension`, a MapLibre custom layer) follows the ground smoothly, and then it grows with
+the ground (2 px apart at zoom 10, 32 px at 14 for the same hatch) unless it is made to change
+octave. Its id names only the lines' geometry (`areaSdfPatternId`), so the constraint
+and riparian reserve hatches share one image in red and green. Two-colour hatches, dots and other
+marker fills, dashed hatch lines and the organic hatch stay coloured tiles. MapLibre reads every
+pattern in one layer as SDF or every one as colour, whichever it meets first, so the cutblock buffers
+and reference layers, which pick their pattern per feature, carry an SDF hatch as `sdfPattern`,
+`sdfColor` and `sdfOpacity` on a layer of their own (`road-cutblock-buffer-sdf-pattern`,
+`road-reference-sdf-pattern`). Styles exported for other software keep the coloured tiles.
 
 A point is 96/72 CSS pixels, as for line widths, so on screen a pattern matches the print at the
 sheet's scale on a 96 dpi display. The road plan offers **Map settings → Legend and map symbols**,
