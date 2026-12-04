@@ -44,6 +44,8 @@ jobs:
       - run: npm run lint -- --max-warnings=0
       - run: npm run format:check
       - run: npx vitest run
+      - name: Desktop asset protocol unit tests (no Electron install)
+        run: node --test apps/desktop/test/protocol.test.cjs
 
   # The wasm only changes with these files, so cable-wasm runs when one of them does (or by hand).
   # A job skipped by `if:` reports Skipped, which counts as passing, so this stays safe if cable-wasm
