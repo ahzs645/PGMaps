@@ -296,9 +296,9 @@ export function CoverageStep({
         <InfoTip label="What these shares mean">
           &ldquo;Listed&rdquo; is the share of the blocks inside a tile the index lists. &ldquo;Can hold data&rdquo;
           keeps only the part under the same survey&rsquo;s point-cloud tiles. That overlap estimates an upper bound,
-          not how much usable elevation the file actually has. In the 2019 floodplain example 093I003, only about
-          0.07% of the mapped sheet and 0.18% of the whole GeoTIFF had elevations. A survey with no point clouds
-          in the index cannot be checked; its rasters count as listed.
+          not how much usable elevation the file actually has. In the 2019 floodplain example 093I003, only about 0.07%
+          of the mapped sheet and 0.18% of the whole GeoTIFF had elevations. A survey with no point clouds in the index
+          cannot be checked; its rasters count as listed.
         </InfoTip>
       }
       contentClassName="px-4 pb-4"
