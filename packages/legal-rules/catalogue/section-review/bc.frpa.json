@@ -708,30 +708,28 @@
       "n": "15.2",
       "relevance": "block",
       "bearsOn": "Before each operating period of at least 2 years, a timber sales manager must publish a forest operations map showing cutblocks for timber sale licences and contract logging, and roads to be built, for review and comment.",
-      "review": "none",
-      "gapPriority": "medium",
-      "gapNote": "For BCTS blocks, a rule would check the block was on the forest operations map published for the operating period it is offered in.",
-      "encodable": "document-check",
-      "proposedFacts": [
-        "For a BC Timber Sales block, was it shown on the forest operations map published before the operating period in which the licence will be advertised?"
-      ],
+      "review": "rule",
       "topics": [
         "plans",
         "public-review-and-notice"
+      ],
+      "coveredBy": [
+        "bc.forest-permits@1.5.0:bcts-fom",
+        "bc.forest-permits@1.5.0:bcts-fom-window"
       ]
     },
     {
       "n": "15.3",
       "relevance": "plan",
       "bearsOn": "The minister may exempt a person in writing from publishing a forest operations map when timber should be harvested without delay because it is in danger of being damaged, losing value or being lost.",
-      "review": "none",
-      "gapPriority": "low",
-      "gapNote": "A rule could accept a written exemption in place of a forest operations map for salvage.",
-      "encodable": "document-check",
+      "review": "rule",
       "topics": [
         "plans",
         "exemptions-and-variances",
         "public-review-and-notice"
+      ],
+      "coveredBy": [
+        "bc.forest-permits@1.5.0:bcts-fom#minister-exemption"
       ]
     },
     {

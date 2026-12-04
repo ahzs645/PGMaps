@@ -1,7 +1,7 @@
 {
   "format": "pgmaps-legal-pack/v1",
   "id": "bc.forest-permits",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "title": "BC cutting and road permits",
   "description": "Whether a block and its roads can be applied for and harvested: the forest stewardship plan and its forest development unit, the plan's results and strategies the block must achieve, the site plan, the forest operations map and its review, the cutting permit, a forest operations plan in a forest landscape area, and special purpose areas. The minister decides every permit; these rules say what the law requires first, and list the exceptions it makes.",
   "coverage": {
@@ -191,6 +191,29 @@
       "unit": "years"
     },
     {
+      "id": "bcts-fom-notice",
+      "label": "Did the timber sales manager make the forest operations map showing this block or road available for review, with notice on a public website and in a newspaper (FRPA §15.2(2); FPPR §34.9(1))?",
+      "type": "boolean"
+    },
+    {
+      "id": "bcts-fom-notice-days",
+      "label": "How many days before the operating period began were both notices published, measured from the later publication date (FPPR §34.9(1))? Enter a negative number if the later notice came out after the operating period began.",
+      "type": "number",
+      "unit": "days"
+    },
+    {
+      "id": "bcts-fom-review-days",
+      "label": "How many days did the BC Timber Sales review and comment period run, from the review start stated in the notices once both notices were published (FPPR §34.9(3)–(4))?",
+      "type": "number",
+      "min": 0,
+      "unit": "days"
+    },
+    {
+      "id": "bcts-fom-after-expiry",
+      "label": "After reconciling the notice and portal dates, does the planned activity relying on this BC Timber Sales map fall after its three-year operating period, counted from the close of review and comment (FRPA §15.2(1), (3); FPPR §34.7)?",
+      "type": "boolean"
+    },
+    {
       "id": "fom-consistent",
       "label": "Are the cutting permit area and the road consistent with the approximate locations of cutblocks and roads the forest operations map shows?",
       "type": "boolean"
@@ -226,6 +249,11 @@
       "id": "fom-reliance",
       "value": 3,
       "unit": "years"
+    },
+    {
+      "id": "bcts-fom-notice-lead",
+      "value": 30,
+      "unit": "days"
     }
   ],
   "sourceFiles": [

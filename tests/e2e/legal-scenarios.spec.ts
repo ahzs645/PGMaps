@@ -21,7 +21,7 @@ test('the workbench loads a back-test case and replays it on its recorded dates'
   await expect(fppr.getByText(/Exception relied on/)).toBeVisible()
   // The recorded start: no FPPR release holds it, so its rules are not assessed and say so.
   await banner.getByRole('button', { name: /Recorded start/ }).click()
-  const current = page.locator('[data-release="bc.fppr@1.3.0"]')
+  const current = page.locator('[data-release="bc.fppr@1.4.0"]')
   await expect(current.getByText(/Not assessed on June 24, 2013/)).toBeVisible()
   await expect(current.getByText('Cutblock size · 40 ha regions · Review required', { exact: true })).toHaveCount(0)
 })
@@ -38,7 +38,7 @@ test('a scenario opened from the workbench becomes a case in the legal review to
   await expect(raised.locator('[data-raised="limit-60"]')).toContainText('BC Forest Planning and Practices Regulation')
   // The complete record, under its kinds of law, is one press away and counts the same release.
   await review.getByRole('button', { name: 'All rules, by law' }).click()
-  const fppr = review.locator('[data-release="bc.fppr@1.3.0"]').first()
+  const fppr = review.locator('[data-release="bc.fppr@1.4.0"]').first()
   await expect(fppr).toContainText('1 need review')
   await review.getByRole('button', { name: 'To do', exact: true }).click()
   // The review tool's own list adds another scenario beside it.
@@ -69,11 +69,11 @@ test('packages show their releases and rules, and the coverage map opens a secti
   await page.goto('/dev/legal-rules?tab=packages')
   const fppr = page.locator('[data-instrument="bc.fppr"]')
   // The workbench starts on the landscape releases, the FPPR's current one among them.
-  const current = fppr.getByRole('checkbox', { name: /Forest Planning and Practices Regulation · 1\.3\.0$/ })
+  const current = fppr.getByRole('checkbox', { name: /Forest Planning and Practices Regulation · 1\.4\.0$/ })
   await expect(current).toBeChecked()
   await current.uncheck()
   await page.getByRole('tab', { name: /^Review/ }).click()
-  await expect(page.locator('[data-release="bc.fppr@1.3.0"]')).toHaveCount(0)
+  await expect(page.locator('[data-release="bc.fppr@1.4.0"]')).toHaveCount(0)
   await page.getByRole('tab', { name: /^Packages/ }).click()
   await fppr.getByRole('button', { name: 'Details' }).first().click()
   const dialog = page.getByTestId('lw-package-dialog')

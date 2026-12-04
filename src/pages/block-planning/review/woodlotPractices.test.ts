@@ -137,6 +137,23 @@ describe('woodlot licence practices', () => {
     ])
   })
 
+  it('uses the whole W1674 licence and leaves actual coverage open without a verified measurement', () => {
+    // W1674 public plan, August 2024, pp. 5 and 15. These are planned areas.
+    // https://crgl.ca/wp-content/uploads/2024/08/W1674-Woodlot_License_Plan_Document_Public.pdf#page=15
+    const licenceHa = 406.2
+    const plannedRetentionHa = 63.4
+    const blockAssociatedHa = 3.5
+    const defaultThreshold = { ...HOLDER, 'wtra-lower': false }
+    const status = (answers: Answers) => run(answers).findings.find((f) => f.rule === 'wildlife-tree-area')?.status
+    expect(status(defaultThreshold)).toBe('missing_evidence')
+    expect(status({ ...defaultThreshold, 'wtra-share': 8 })).toBe('condition_not_triggered')
+    expect(status({ ...defaultThreshold, 'wtra-share': (100 * plannedRetentionHa) / licenceHa })).toBe(
+      'condition_not_triggered',
+    )
+    expect(status({ ...defaultThreshold, 'wtra-share': (100 * blockAssociatedHa) / licenceHa })).toBe('review_required')
+    expect(status({ ...HOLDER, 'wtra-share': (100 * plannedRetentionHa) / licenceHa })).toBe('missing_evidence')
+  })
+
   it('raises the plan’s areas, the riparian zones, water and wildlife only when they arise', () => {
     expect(raised({ ...QUIET, 'plan-avoid': true, 'plan-modify': true })).toEqual(['avoid-area', 'modified-area'])
     expect(raised({ ...QUIET, 'riparian-reserve': true, 'road-in-reserve': true, 'road-in-management': true })).toEqual(

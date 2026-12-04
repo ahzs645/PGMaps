@@ -58,11 +58,11 @@ describe('example scenarios', () => {
     expect(harvest.selected).toContain('bc.fppr@1.3.2014063001')
     const permit = replayOn(s, harvest, '1999-06-01', defaults, true)
     expect(permit.date).toBe('1999-06-01')
-    expect(permit.selected).toContain('bc.fppr@1.3.0')
+    expect(permit.selected).toContain('bc.fppr@1.4.0')
     // A case the reviewer has changed is carried as any date change carries it, keeping its answers.
     const carried = replayOn(s, harvest, '2026-11-17', defaults, false)
-    expect(carried.selected).toContain('bc.fppr@1.3.0')
-    expect(carried.sets['bc.fppr@1.3.0']?.facts.find((f) => f.id === 'nar')?.value).toBe(75)
+    expect(carried.selected).toContain('bc.fppr@1.4.0')
+    expect(carried.sets['bc.fppr@1.4.0']?.facts.find((f) => f.id === 'nar')?.value).toBe(75)
   })
 
   it('keep no place of the back-test’s harvested blocks: only examples carry a shape', () => {

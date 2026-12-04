@@ -1675,6 +1675,51 @@
       ]
     },
     "bc.forest-permits": {
+      "bcts-fom#minister-exemption": [
+        {
+          "source": "bc.frpa",
+          "provision": "15.3",
+          "quote": "The minister, in writing, may exempt a person from section 15.1 or 15.2 if the minister considers that timber should be harvested without delay because the timber is in danger of being"
+        }
+      ],
+      "bcts-fom": [
+        {
+          "source": "bc.frpa",
+          "provision": "15.2",
+          "quote": "make the forest operations map publicly available, in accordance with the regulations, for review and comment."
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "34.9",
+          "quote": "at least 30 days before the date the operating period to which the map relates begins"
+        }
+      ],
+      "bcts-fom-review#shorter-period": [
+        {
+          "source": "bc.fppr",
+          "provision": "34.9",
+          "quote": "a lesser number of days after that date that the minister may determine if the minister considers that the lesser number of days is necessary in order to respond to risks relating to the environment, forest health or wildfire."
+        }
+      ],
+      "bcts-fom-review": [
+        {
+          "source": "bc.fppr",
+          "provision": "34.9",
+          "quote": "30 days after that date, if no lesser number of days is determined under subparagraph (ii), or"
+        }
+      ],
+      "bcts-fom-window": [
+        {
+          "source": "bc.fppr",
+          "provision": "34.7",
+          "quote": "3 years is prescribed as the length of an operating period."
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "15.2",
+          "quote": "Nothing in this section is intended to limit the authority of a timber sales manager"
+        }
+      ],
       "cutting-permit#authorized-without": [
         {
           "source": "bc.forest-act",
@@ -5278,6 +5323,305 @@
           "source": "bc.fppr",
           "provision": "1",
           "quote": "“agreement holder” means a holder of an agreement under the Forest Act, other than a woodlot licence"
+        }
+      ]
+    },
+    "bc.forest-permits@1.5.20240715": {
+      "fsp-results#replaced": [
+        {
+          "source": "bc.frpa",
+          "provision": "20.22",
+          "quote": "that other plan includes a provision that is identified as being a replacement for the result, strategy or other provision to which the obligation relates."
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "20.23",
+          "quote": "the plan, as it read on that date, continues to apply in relation to the activities carried out under the permit in the portion despite any subsequent amendment, replacement or expiration of the plan:"
+        }
+      ]
+    },
+    "bc.forest-permits@1.5.20260101": {
+      "fsp-results#replaced": [
+        {
+          "source": "bc.frpa",
+          "provision": "20.22",
+          "quote": "that other plan includes a provision that is identified as being a replacement for the result, strategy or other provision to which the obligation relates."
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "20.23",
+          "quote": "the plan, as it read on that date, continues to apply in relation to the activities carried out under the permit in the portion despite any subsequent amendment, replacement or expiration of the plan:"
+        }
+      ]
+    },
+    "bc.forest-permits@1.5.20260521": {
+      "fsp-results#replaced": [
+        {
+          "source": "bc.frpa",
+          "provision": "20.22",
+          "quote": "that other plan includes a provision that is identified as being a replacement for the result, strategy or other provision to which the obligation relates."
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "20.23",
+          "quote": "the plan, as it read on that date, continues to apply in relation to the activities carried out under the permit in the portion despite any subsequent amendment, replacement or expiration of the plan:"
+        }
+      ],
+      "cla-operational-plan": [
+        {
+          "source": "bc.forest-act",
+          "provision": "51.2",
+          "quote": "A timber sales manager may not issue a contract logging authorization if the timber sales manager does not hold an operational plan"
+        },
+        {
+          "source": "bc.forest-act",
+          "provision": "51.1",
+          "quote": "a contract logging authorization does not grant to the holder any rights to the Crown timber harvested under the authorization."
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "3",
+          "quote": "issue a contract logging authorization;"
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "2.35",
+          "quote": "issue a contract logging authorization."
+        }
+      ],
+      "cla-plan-dated": [
+        {
+          "source": "bc.frpa",
+          "provision": "20.23",
+          "quote": "the plan, as it read on the applicable date, continues to apply in relation to the activities carried out under the authorization in the portion despite any subsequent amendment, replacement or expiration of the plan:"
+        }
+      ],
+      "cla-fom-publication": [
+        {
+          "source": "bc.frpa",
+          "provision": "15.2",
+          "quote": "shows the approximate locations of areas that are to be subject to contract logging authorizations that the timber sales manager intends to issue during the operating period,"
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "15.2",
+          "quote": "Nothing in this section is intended to limit the authority of a timber sales manager"
+        }
+      ],
+      "cla-fom-publication#minister-exemption": [
+        {
+          "source": "bc.frpa",
+          "provision": "15.3",
+          "quote": "The minister, in writing, may exempt a person from section 15.1 or 15.2"
+        }
+      ]
+    },
+    "bc.fppr@1.4.0": {
+      "retention-block#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 66 if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the stand level set out in section 9.1"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 66 if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "retention-block#tenure-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of any form of minor tenure from one or more specified provisions of this regulation"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of a forestry licence to cut, other than a major licence or a minor tenure, from one or more of sections 35, 36, 47 to 52 and 64 to 67."
+        }
+      ],
+      "retention-period#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 66 if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the stand level set out in section 9.1"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 66 if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "retention-period#tenure-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of any form of minor tenure from one or more specified provisions of this regulation"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of a forestry licence to cut, other than a major licence or a minor tenure, from one or more of sections 35, 36, 47 to 52 and 64 to 67."
+        }
+      ],
+      "wt-harvest#equivalent-wtra": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "The minister may exempt an agreement holder from section 67 if the minister is satisfied that the holder has specified one or more wildlife tree retention areas that provide an area, number of trees or habitat that is equivalent to the portion of the wildlife tree retention area"
+        }
+      ],
+      "wt-harvest#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 67 if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the stand level set out in section 9.1"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 67 if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "wt-harvest#tenure-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of any form of minor tenure from one or more specified provisions of this regulation"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of a forestry licence to cut, other than a major licence or a minor tenure, from one or more of sections 35, 36, 47 to 52 and 64 to 67."
+        }
+      ]
+    },
+    "bc.fppr@1.4.20240715": {
+      "objective-conflict": [
+        {
+          "source": "bc.fppr",
+          "provision": "92.1",
+          "quote": "Subject to subsection (2), if the minister responsible for the Forest Act approves a result or strategy in a forest stewardship plan in respect of an established objective that conflicts with a requirement of Part 4 or 5"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "92.1",
+          "quote": "An exemption under this section does not affect any of the following that are in effect on the date the result or strategy referred to in that subsection is approved:"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "92.1",
+          "quote": "a declared area."
+        }
+      ],
+      "retention-block#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 66 if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the stand level set out in section 9.1"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 66 if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "retention-block#tenure-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of any form of minor tenure from one or more specified provisions of this regulation"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of a forestry licence to cut, other than a major licence or a minor tenure, from one or more of sections 35, 36, 47 to 52 and 64 to 67."
+        }
+      ],
+      "retention-period#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 66 if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the stand level set out in section 9.1"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 66 if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "retention-period#tenure-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of any form of minor tenure from one or more specified provisions of this regulation"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of a forestry licence to cut, other than a major licence or a minor tenure, from one or more of sections 35, 36, 47 to 52 and 64 to 67."
+        }
+      ],
+      "wt-harvest#equivalent-wtra": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "The minister may exempt an agreement holder from section 67 if the minister is satisfied that the holder has specified one or more wildlife tree retention areas that provide an area, number of trees or habitat that is equivalent to the portion of the wildlife tree retention area"
+        }
+      ],
+      "wt-harvest#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 67 if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the stand level set out in section 9.1"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 67 if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "wt-harvest#tenure-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of any form of minor tenure from one or more specified provisions of this regulation"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of a forestry licence to cut, other than a major licence or a minor tenure, from one or more of sections 35, 36, 47 to 52 and 64 to 67."
         }
       ]
     }

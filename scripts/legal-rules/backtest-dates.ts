@@ -30,6 +30,7 @@ const dateKinds = ['permit', 'harvest'] as const
 // Former block defaults from the original dated back-test's profile (commit c8860b6).
 // This is opt-in: a manually retained old release must not silently change in other replays.
 const originalBlockDefaults = new Set([
+  'bc.fppr@1.3.0',
   'bc.forest-permits@1.3.0',
   'bc.omineca.old-growth@1.2.0',
   'bc.mackenzie.biodiversity@1.1.0',
