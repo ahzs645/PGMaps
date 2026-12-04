@@ -40,14 +40,15 @@ function candidates(pack: Pack, fact: Fact): Scalar[] {
 const nodes = (n: TreeNode): TreeNode[] => (n.kind === 'rule' ? [n] : [n, ...n.edges.flatMap((e) => nodes(e.to))])
 
 describe('decisionTree', () => {
-  it('reaches exactly the rules the evaluator triggers, for random answers to every shipped pack', () => {
-    for (const pack of packs) {
+  it.each(packs.map((pack) => ({ release: `${pack.id}@${pack.version}`, pack })))(
+    'reaches exactly the rules the evaluator triggers for random answers to $release',
+    ({ pack }) => {
       const next = random(pack.rules.length * 7919)
+      const optionsByFact = pack.facts.map((fact) => ({ id: fact.id, options: candidates(pack, fact) }))
       for (let trial = 0; trial < 300; trial++) {
         const answers: Record<string, Scalar | null> = {}
-        for (const fact of pack.facts) {
-          const options = candidates(pack, fact)
-          answers[fact.id] = next() < 0.2 || !options.length ? null : options[Math.floor(next() * options.length)]
+        for (const { id, options } of optionsByFact) {
+          answers[id] = next() < 0.2 || !options.length ? null : options[Math.floor(next() * options.length)]
         }
         const facts = Object.entries(answers)
           .filter(([, v]) => v !== null)
@@ -59,11 +60,10 @@ describe('decisionTree', () => {
         )
         const triggered = report.releases[0].findings.filter((f) => f.status === 'review_required').map((f) => f.rule)
         const tree = decisionTree(pack, answers)
-        expect([...new Set(tree.reached)].sort(), `${pack.id}@${pack.version} trial ${trial}`).toEqual(triggered.sort())
+        expect([...new Set(tree.reached)].sort(), `trial ${trial}`).toEqual(triggered.sort())
       }
-    }
-    // Every shipped pack, 300 evaluations each: the evaluator parses its pack on every call.
-  }, 20_000)
+    },
+  )
 
   it('puts every rule in the tree once per way it can be met', () => {
     for (const pack of packs) {
