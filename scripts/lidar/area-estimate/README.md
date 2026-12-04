@@ -12,6 +12,9 @@ python3 -I scripts/lidar/area-estimate/area_estimate.py AREA.shp OUT_DIR \
 ```
 
 - **The area** is any polygon file GDAL opens. A shapefile shared without its `.shx` still reads.
+  `province` in its place reads every file in LidarBC's index instead (attributes only, no
+  polygons): about 144,000 sheets, some 40 minutes with `--workers 32`. A file whose header cannot be
+  read is left out, counted in `files_unread` and listed in `unread.txt`, never guessed.
 - **The tiles** are LidarBC's point-cloud files touching any polygon, newest flight per 1:2,500
   sheet. Each file's size and point count come from its length and its LAS header (375 bytes by
   range request), so nothing is downloaded in full.

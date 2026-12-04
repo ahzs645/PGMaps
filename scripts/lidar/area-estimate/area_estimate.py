@@ -91,6 +91,22 @@ def tiles_touching(area: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return gpd.GeoDataFrame.from_features(list(found.values()), crs=ALBERS)
 
 
+def every_tile() -> pd.DataFrame:
+    """Every LidarBC point-cloud file in the index (attributes only), paged 1,000 at a time."""
+    rows, offset = [], 0
+    while True:
+        data = {"f": "json", "where": "1=1", "outFields": FIELDS, "returnGeometry": "false",
+                "resultOffset": offset, "resultRecordCount": 1000, "orderByFields": "OBJECTID"}
+        request = urllib.request.Request(INDEX, data=urllib.parse.urlencode(data).encode())
+        with urllib.request.urlopen(request, timeout=300) as response:
+            features = json.load(response).get("features", [])
+        rows.extend(f["attributes"] for f in features)
+        if len(features) < 1000:
+            break
+        offset += 1000
+    return pd.DataFrame(rows).drop_duplicates("OBJECTID")
+
+
 def read_file_facts(url: str) -> dict:
     """The file's length and its LAS header's point count, without downloading it."""
     error = ""
@@ -125,7 +141,7 @@ GROUPS = {"faib_complete": "complete", "faib_qa": "qa", "analysis_ready": "waiti
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("area", help="polygons of the area (any format GDAL opens)")
+    parser.add_argument("area", help="polygons of the area (any format GDAL opens), or 'province' for every tile")
     parser.add_argument("out", help="output folder (outside the repository for someone else's area)")
     parser.add_argument("--faib-index", help="FAIB's product index shapefile, for each sheet's status")
     parser.add_argument("--workers", type=int, default=8, help="HEAD and header reads at once")
@@ -133,40 +149,54 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    area = gpd.read_file(args.area).to_crs(ALBERS)
-    whole = area.union_all()
-    tiles = tiles_touching(area)
+    province = args.area == "province"
+    if province:
+        area = whole = None
+        tiles = every_tile()
+    else:
+        area = gpd.read_file(args.area).to_crs(ALBERS)
+        whole = area.union_all()
+        tiles = tiles_touching(area)
     newest = tiles.sort_values("year").groupby("maptile").tail(1).copy()
     print(f"{len(tiles)} files on {len(newest)} sheets; reading sizes and headers", flush=True)
 
     with cf.ThreadPoolExecutor(args.workers) as pool:
         facts = list(pool.map(read_file_facts, newest.s3Url))
     failed = [f["error"] for f in facts if "error" in f]
-    if failed:
+    if failed and not province:
         raise SystemExit(f"{len(failed)} files could not be read, e.g. {failed[0]}")
-    newest["bytes"] = [f["bytes"] for f in facts]
-    newest["points"] = [f["points"] for f in facts]
-    newest["point_format"] = [f["point_format"] for f in facts]
-    newest["share_inside"] = newest.geometry.intersection(whole).area / newest.geometry.area
+    # province-wide, a file that cannot be read is counted and left out, never guessed
+    unread = [u for u, f in zip(newest.s3Url, facts) if "error" in f]
+    newest["bytes"] = [f.get("bytes") for f in facts]
+    newest["points"] = [f.get("points") for f in facts]
+    newest["point_format"] = [f.get("point_format") for f in facts]
+    newest = newest[newest.points.notna()].copy()
+    newest["points"] = newest.points.astype("int64")
+    newest["bytes"] = newest.bytes.astype("int64")
+    if not province:
+        newest["share_inside"] = newest.geometry.intersection(whole).area / newest.geometry.area
     if args.faib_index:
         newest["faib"] = faib_status(newest.maptile, args.faib_index)
 
     returns_m = newest.points.sum() / 1e6
     hours = {name: round(returns_m * rate / 3600, 1) for name, rate in RATES.items()}
     gpu = RATES["PGMaps, one T4 GPU"]
-    summary = {
+    summary = {} if province else {
         "area_polygons": len(area),
         "area_ha": round(whole.area / 1e4),
         "lidar_ha": round(newest.union_all().intersection(whole).area / 1e4),
+        "share_of_tile_area_inside": round(
+            (newest.share_inside * newest.geometry.area).sum() / newest.geometry.area.sum(), 3),
+    }
+    summary |= {
         "files_touching": len(tiles),
+        "files_unread": len(unread),
         "sheets": len(newest),
         "terabytes": round(newest.bytes.sum() / 1e12, 3),
         "returns_billion": round(returns_m / 1e3, 2),
         "median_returns_million": round(newest.points.median() / 1e6, 1),
         "largest_returns_million": round(newest.points.max() / 1e6, 1),
         "tiles_over_150_million": int((newest.points > 150e6).sum()),
-        "share_of_tile_area_inside": round(
-            (newest.share_inside * newest.geometry.area).sum() / newest.geometry.area.sum(), 3),
         "rates_s_per_million": {k: round(v, 3) for k, v in RATES.items()},
         "hours": hours,
         "t4_hours_by_gpus": {n: {"chm": round(returns_m * gpu / 3600 / n, 1),
@@ -185,7 +215,9 @@ def main():
                 for (y, g), d in grouped]
         (out / "chart_rows.json").write_text(json.dumps(rows, indent=1))
 
-    newest.drop(columns="geometry").to_csv(out / "tiles.csv", index=False)
+    newest.drop(columns="geometry", errors="ignore").to_csv(out / "tiles.csv", index=False)
+    if unread:
+        (out / "unread.txt").write_text("\n".join(unread))
     (out / "summary.json").write_text(json.dumps(summary, indent=1, default=int))
     print(json.dumps({k: summary[k] for k in ("sheets", "terabytes", "returns_billion", "hours")}, indent=1))
 
