@@ -1,0 +1,725 @@
+{
+  "base": "bc-forest-permits.json",
+  "historical": true,
+  "releases": [
+    {
+      "version": "1.5.20240715",
+      "file": "bc-forest-permits-v1.5.20240715.json",
+      "coverage": {
+        "from": "2024-07-15",
+        "through": "2025-12-31"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2024-07-15_2025-12-31",
+        "instrument": "bc.fppr.2024-07-15_2025-10-26",
+        "forest-act": "bc.forest-act.2024-07-15_2026-05-20"
+      },
+      "description": "Dated release for 2024-07-15 to 2025-12-31, read in the whole archived statutes and regulation. This is after the forest operations map and new cutting permit provisions commenced on 1 April 2024, and after the forest landscape area and forest operations plan changes on 15 July 2024. FRPA section 20.22 replaces the former section 21 duty. Coverage stops before the next FPPR amendment on 1 January 2026.",
+      "rules": {
+        "fsp-results": {
+          "id": "fsp-results",
+          "title": "The FSP's results and strategies for the block",
+          "source": "frpa",
+          "provision": "20.22(1)–(3), 20.23",
+          "scope": [
+            [
+              {
+                "fact": "tenure",
+                "op": "in",
+                "value": [
+                  "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+                  "BC Timber Sales, under a timber sale licence"
+                ]
+              },
+              {
+                "fact": "landscape-area",
+                "op": "in",
+                "value": [
+                  "No",
+                  "Partly"
+                ]
+              },
+              {
+                "fact": "fdu",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact": "fsp-standing",
+                "op": "in",
+                "value": [
+                  "It is in its term",
+                  "It has expired",
+                  "The holder has been removed from it (a forest stewardship plan)"
+                ]
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "fsp-soils",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-timber",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-wildlife",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-water",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-landscape",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-stand",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-visual",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-heritage",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-other",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ]
+          ],
+          "finding": "The holder must achieve the intended results, carry out the strategies and comply with the related provisions of the applicable forest stewardship plan. On these answers the block's design falls short of at least one. Expiry or removal from a plan does not by itself end the obligation; issued permits and advertised timber sale licences retain the applicable plan under FRPA §20.23.",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Identify each result and strategy in the plan as it read on the applicable permit issue date, amendment adding the area, or timber sale licence advertisement date; keep the approval and those dated records. Change the design to meet the applicable provisions. A later amendment or replacement alone does not displace the plan preserved by FRPA §20.23."
+            }
+          ],
+          "exceptions": [
+            {
+              "id": "replaced",
+              "label": "The expired plan or the plan the holder left has an identified replacement provision in another applicable plan for the same area under §20.22(4), and §20.23 does not keep the earlier provision applicable to these activities under an issued permit or advertised timber sale licence",
+              "source": "frpa",
+              "provision": "20.22(4), 20.23",
+              "kind": "by-law",
+              "when": [
+                [
+                  {
+                    "fact": "fsp-standing",
+                    "op": "in",
+                    "value": [
+                      "It has expired",
+                      "The holder has been removed from it (a forest stewardship plan)"
+                    ]
+                  },
+                  {
+                    "fact": "fsp-replacement",
+                    "op": "eq",
+                    "value": true
+                  }
+                ]
+              ],
+              "evidence": [
+                "The other plan, its approval and the provision identified as the replacement",
+                "The permit issue date or amendment adding the area, or the timber sale licence advertisement date",
+                "The applicable plan at that date and why §20.23 does not preserve the earlier provision for these activities"
+              ]
+            }
+          ]
+        }
+      },
+      "facts": {
+        "fsp-standing": {
+          "id": "fsp-standing",
+          "label": "Where does the forest stewardship plan that applies to the block stand? FRPA §20.23 preserves the plan at the permit's issue or area-addition date, or the timber sale licence's advertisement date, despite later amendment, replacement or expiry.",
+          "type": "choice",
+          "choices": [
+            "It is in its term",
+            "It has expired",
+            "The holder has been removed from it (a forest stewardship plan)"
+          ]
+        },
+        "fsp-replacement": {
+          "id": "fsp-replacement",
+          "label": "Does the holder have another forest stewardship plan, woodlot licence plan or forest operations plan for the same area with an identified replacement under FRPA §20.22(4), and has it been confirmed that §20.23 does not keep the earlier provision applicable to these activities at the permit's issue or area-addition date, or the timber sale licence's advertisement date?",
+          "type": "boolean"
+        }
+      }
+    },
+    {
+      "version": "1.5.20260101",
+      "file": "bc-forest-permits-v1.5.20260101.json",
+      "coverage": {
+        "from": "2026-01-01",
+        "through": "2026-05-20"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2024-07-15_2025-12-31",
+        "instrument": "bc.fppr.2026-01-01_2026-02-10",
+        "forest-act": "bc.forest-act.2024-07-15_2026-05-20"
+      },
+      "description": "Dated release from the repeal of FPPR section 14(4) to the day before the May 2026 contract logging authorization changes. The remaining questions and findings continue to read FRPA sections 20.22–20.23 and FPPR section 14(1)–(3); none relies on former section 14(4).",
+      "rules": {
+        "fsp-results": {
+          "id": "fsp-results",
+          "title": "The FSP's results and strategies for the block",
+          "source": "frpa",
+          "provision": "20.22(1)–(3), 20.23",
+          "scope": [
+            [
+              {
+                "fact": "tenure",
+                "op": "in",
+                "value": [
+                  "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+                  "BC Timber Sales, under a timber sale licence"
+                ]
+              },
+              {
+                "fact": "landscape-area",
+                "op": "in",
+                "value": [
+                  "No",
+                  "Partly"
+                ]
+              },
+              {
+                "fact": "fdu",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact": "fsp-standing",
+                "op": "in",
+                "value": [
+                  "It is in its term",
+                  "It has expired",
+                  "The holder has been removed from it (a forest stewardship plan)"
+                ]
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "fsp-soils",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-timber",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-wildlife",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-water",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-landscape",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-stand",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-visual",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-heritage",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-other",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ]
+          ],
+          "finding": "The holder must achieve the intended results, carry out the strategies and comply with the related provisions of the applicable forest stewardship plan. On these answers the block's design falls short of at least one. Expiry or removal from a plan does not by itself end the obligation; issued permits and advertised timber sale licences retain the applicable plan under FRPA §20.23.",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Identify each result and strategy in the plan as it read on the applicable permit issue date, amendment adding the area, or timber sale licence advertisement date; keep the approval and those dated records. Change the design to meet the applicable provisions. A later amendment or replacement alone does not displace the plan preserved by FRPA §20.23."
+            }
+          ],
+          "exceptions": [
+            {
+              "id": "replaced",
+              "label": "The expired plan or the plan the holder left has an identified replacement provision in another applicable plan for the same area under §20.22(4), and §20.23 does not keep the earlier provision applicable to these activities under an issued permit or advertised timber sale licence",
+              "source": "frpa",
+              "provision": "20.22(4), 20.23",
+              "kind": "by-law",
+              "when": [
+                [
+                  {
+                    "fact": "fsp-standing",
+                    "op": "in",
+                    "value": [
+                      "It has expired",
+                      "The holder has been removed from it (a forest stewardship plan)"
+                    ]
+                  },
+                  {
+                    "fact": "fsp-replacement",
+                    "op": "eq",
+                    "value": true
+                  }
+                ]
+              ],
+              "evidence": [
+                "The other plan, its approval and the provision identified as the replacement",
+                "The permit issue date or amendment adding the area, or the timber sale licence advertisement date",
+                "The applicable plan at that date and why §20.23 does not preserve the earlier provision for these activities"
+              ]
+            }
+          ]
+        }
+      },
+      "facts": {
+        "fsp-standing": {
+          "id": "fsp-standing",
+          "label": "Where does the forest stewardship plan that applies to the block stand? FRPA §20.23 preserves the plan at the permit's issue or area-addition date, or the timber sale licence's advertisement date, despite later amendment, replacement or expiry.",
+          "type": "choice",
+          "choices": [
+            "It is in its term",
+            "It has expired",
+            "The holder has been removed from it (a forest stewardship plan)"
+          ]
+        },
+        "fsp-replacement": {
+          "id": "fsp-replacement",
+          "label": "Does the holder have another forest stewardship plan, woodlot licence plan or forest operations plan for the same area with an identified replacement under FRPA §20.22(4), and has it been confirmed that §20.23 does not keep the earlier provision applicable to these activities at the permit's issue or area-addition date, or the timber sale licence's advertisement date?",
+          "type": "boolean"
+        }
+      }
+    },
+    {
+      "version": "1.5.20260521",
+      "file": "bc-forest-permits-v1.5.20260521.json",
+      "coverage": {
+        "from": "2026-05-21",
+        "through": "2026-11-16"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2026-05-21_2026-11-24",
+        "instrument": "bc.fppr.2026-01-01_2026-02-10",
+        "forest-act": "bc.forest-act.2026-05-28_2026-11-24"
+      },
+      "description": "Dated release covering the May 2026 introduction of contract logging authorizations. It adds the operating-plan, preserved-plan and operating-period map checks without treating the authorization as a timber sale licence or turning the map rule into an automatic refusal.",
+      "rules": {
+        "fsp-results": {
+          "id": "fsp-results",
+          "title": "The FSP's results and strategies for the block",
+          "source": "frpa",
+          "provision": "20.22(1)–(3), 20.23",
+          "scope": [
+            [
+              {
+                "fact": "tenure",
+                "op": "in",
+                "value": [
+                  "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+                  "BC Timber Sales, under a timber sale licence"
+                ]
+              },
+              {
+                "fact": "landscape-area",
+                "op": "in",
+                "value": [
+                  "No",
+                  "Partly"
+                ]
+              },
+              {
+                "fact": "fdu",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact": "fsp-standing",
+                "op": "in",
+                "value": [
+                  "It is in its term",
+                  "It has expired",
+                  "The holder has been removed from it (a forest stewardship plan)"
+                ]
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "fsp-soils",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-timber",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-wildlife",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-water",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-landscape",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-stand",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-visual",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-heritage",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ],
+            [
+              {
+                "fact": "fsp-other",
+                "op": "eq",
+                "value": "Yes, and the design falls short of it"
+              }
+            ]
+          ],
+          "finding": "The holder must achieve the intended results, carry out the strategies and comply with the related provisions of the applicable forest stewardship plan. On these answers the block's design falls short of at least one. Expiry or removal from a plan does not by itself end the obligation; issued permits and advertised timber sale licences retain the applicable plan under FRPA §20.23.",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Identify each result and strategy in the plan as it read on the applicable permit issue date, amendment adding the area, or timber sale licence advertisement date; keep the approval and those dated records. Change the design to meet the applicable provisions. A later amendment or replacement alone does not displace the plan preserved by FRPA §20.23."
+            }
+          ],
+          "exceptions": [
+            {
+              "id": "replaced",
+              "label": "The expired plan or the plan the holder left has an identified replacement provision in another applicable plan for the same area under §20.22(4), and §20.23 does not keep the earlier provision applicable to these activities under an issued permit or advertised timber sale licence",
+              "source": "frpa",
+              "provision": "20.22(4), 20.23",
+              "kind": "by-law",
+              "when": [
+                [
+                  {
+                    "fact": "fsp-standing",
+                    "op": "in",
+                    "value": [
+                      "It has expired",
+                      "The holder has been removed from it (a forest stewardship plan)"
+                    ]
+                  },
+                  {
+                    "fact": "fsp-replacement",
+                    "op": "eq",
+                    "value": true
+                  }
+                ]
+              ],
+              "evidence": [
+                "The other plan, its approval and the provision identified as the replacement",
+                "The permit issue date or amendment adding the area, or the timber sale licence advertisement date",
+                "The applicable plan at that date and why §20.23 does not preserve the earlier provision for these activities"
+              ]
+            }
+          ]
+        },
+        "fop": {
+          "id": "fop",
+          "title": "Forest operations plan in a forest landscape area",
+          "source": "forest-act",
+          "provision": "52.05(1)(c), 117(3)(b)",
+          "scope": [
+            [
+              {
+                "fact": "landscape-area",
+                "op": "in",
+                "value": [
+                  "Yes",
+                  "Partly"
+                ]
+              },
+              {
+                "fact": "tenure",
+                "op": "in",
+                "value": [
+                  "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+                  "A woodlot licence",
+                  "BC Timber Sales, under a timber sale licence",
+                  "Another licence or permit"
+                ]
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "fop-held",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          ],
+          "finding": "In a forest landscape area the minister must refuse a cutting or road permit unless the applicant holds a forest operations plan for the area and the block and road match its proposed cutblocks and roads.",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Confirm the forest operations plan in effect for the area and compare the block and road with the cutblocks and roads it proposes."
+            }
+          ]
+        }
+      },
+      "facts": {
+        "fsp-standing": {
+          "id": "fsp-standing",
+          "label": "Where does the forest stewardship plan that applies to the block stand? FRPA §20.23 preserves the plan at the permit's issue or area-addition date, or the timber sale licence's advertisement date, despite later amendment, replacement or expiry.",
+          "type": "choice",
+          "choices": [
+            "It is in its term",
+            "It has expired",
+            "The holder has been removed from it (a forest stewardship plan)"
+          ]
+        },
+        "fsp-replacement": {
+          "id": "fsp-replacement",
+          "label": "Does the holder have another forest stewardship plan, woodlot licence plan or forest operations plan for the same area with an identified replacement under FRPA §20.22(4), and has it been confirmed that §20.23 does not keep the earlier provision applicable to these activities at the permit's issue or area-addition date, or the timber sale licence's advertisement date?",
+          "type": "boolean"
+        },
+        "tenure": {
+          "id": "tenure",
+          "label": "Under which agreement will the block be harvested?",
+          "type": "choice",
+          "choices": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+            "A woodlot licence",
+            "BC Timber Sales, under a timber sale licence",
+            "BC Timber Sales, under a contract logging authorization",
+            "Another licence or permit"
+          ]
+        }
+      },
+      "addFacts": [
+        {
+          "id": "cla-operational-plan",
+          "type": "boolean",
+          "label": "Does the timber sales manager hold the required approved operational plan covering the authorization area: an FSP with the area in its FDU where FRPA §3(2) applies, or an applicable FOP where FRPA §2.35(3) applies? For a split area check each part."
+        },
+        {
+          "id": "cla-plan-dated",
+          "type": "boolean",
+          "label": "Does this review use the applicable FOP or FSP as it read when the authorization was issued, or when an amendment added this portion, if a plan applied on that date? Assess the correct date for each portion."
+        },
+        {
+          "id": "cla-map-duty",
+          "type": "boolean",
+          "label": "Is this area proposed for a contract logging authorization that the timber sales manager intends to issue during the operating period being checked under FRPA §15.2(2)?"
+        },
+        {
+          "id": "cla-map-published",
+          "type": "boolean",
+          "label": "Before the operating period, did the timber sales manager prepare and make the required forest operations map publicly available for review and comment, showing the proposed authorization areas and the access roads that the manager intends to build?"
+        }
+      ],
+      "addRules": [
+        {
+          "id": "cla-operational-plan",
+          "title": "Operational plan for a contract logging authorization",
+          "source": "forest-act",
+          "provision": "51.2",
+          "scope": [
+            [
+              {
+                "fact": "tenure",
+                "op": "eq",
+                "value": "BC Timber Sales, under a contract logging authorization"
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "cla-operational-plan",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          ],
+          "finding": "The Forest Act bars issuance without the required operational plan for the area. A contract logging authorization is not a timber sale licence and gives the holder no rights to the Crown timber.",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Verify the authorization area and the manager’s approved FSP/FDU or FOP for each relevant part. Record the authorization and applicable plan before relying on it."
+            }
+          ]
+        },
+        {
+          "id": "cla-plan-dated",
+          "title": "Plan preserved at the authorization date",
+          "source": "frpa",
+          "provision": "20.23(3)",
+          "scope": [
+            [
+              {
+                "fact": "tenure",
+                "op": "eq",
+                "value": "BC Timber Sales, under a contract logging authorization"
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "cla-plan-dated",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          ],
+          "finding": "Where an FOP or FSP applied on the authorization’s issue date, or the date an amendment added the relevant portion, the plan as read on that date continues to apply to those activities despite subsequent amendment, replacement or expiry.",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Check the issued authorization and any area-adding amendments. Obtain the plan as it read on the applicable date for each portion."
+            }
+          ]
+        },
+        {
+          "id": "cla-fom-publication",
+          "title": "Timber sales manager’s operating-period map",
+          "source": "frpa",
+          "provision": "15.2(2)–(3)",
+          "scope": [
+            [
+              {
+                "fact": "tenure",
+                "op": "eq",
+                "value": "BC Timber Sales, under a contract logging authorization"
+              },
+              {
+                "fact": "cla-map-duty",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "cla-map-published",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          ],
+          "finding": "The operating-period map duty is the timber sales manager’s. Check publication, the planned authorization areas and roads, and any written exemption. This is not an automatic refusal of the authorization under §15.2(3).",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Obtain the dated map and participating operating-period record from BC Timber Sales, or the written §15.3 exemption."
+            }
+          ],
+          "exceptions": [
+            {
+              "id": "minister-exemption",
+              "label": "Written exemption from the map duty because timber should be harvested without delay under FRPA §15.3",
+              "source": "frpa",
+              "provision": "15.3",
+              "kind": "decision",
+              "decidedBy": "Minister",
+              "evidence": [
+                "The dated written exemption and its scope"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

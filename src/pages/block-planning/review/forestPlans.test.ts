@@ -6,6 +6,8 @@ import permitsPack from '../../../../packages/legal-rules/packs/bc-forest-permit
 import permitsEarlier from '../../../../packages/legal-rules/packs/bc-forest-permits-v1.1.0.json'
 import permitsSaved from '../../../../packages/legal-rules/packs/bc-forest-permits-v1.2.0.json'
 import permitsV13 from '../../../../packages/legal-rules/packs/bc-forest-permits-v1.3.0.json'
+import permitsV14 from '../../../../packages/legal-rules/packs/bc-forest-permits-v1.4.0.json'
+import fpprPack from '../../../../packages/legal-rules/packs/bc-fppr-planning-1.4.0.json'
 import operationsPack from '../../../../packages/legal-rules/packs/bc-forest-operations.json'
 import { questions } from '@/lib/legal/review/questions'
 import { ruleTopic } from '@/lib/legal/review/topics'
@@ -54,11 +56,88 @@ const licensee = {
   fdu: true,
 }
 
+describe('forest operations maps for BC Timber Sales', () => {
+  const bcts = { ...licensee, tenure: 'BC Timber Sales, under a timber sale licence' }
+  const published = { ...bcts, 'bcts-fom-notice': true }
+
+  it('keeps the earlier release reproducible and removes its FSP timing and report questions from the new BCTS path', () => {
+    const olderAnswers = { ...bcts, 'fom-published': true, 'fom-report': false, 'fom-years': 3.08 }
+    const earlier = run(parsePack(permitsV14), olderAnswers)
+    expect(earlier.status('fom')).toBe('review_required')
+    expect(earlier.status('fom-window')).toBe('review_required')
+
+    const next = run(permits, { ...olderAnswers, 'fom-consistent': false })
+    expect(next.status('fom')).toBe('outside_scope')
+    expect(next.status('fom-window')).toBe('outside_scope')
+    expect(next.status('permit-refusal')).toBe('condition_not_triggered')
+    expect(next.status('bcts-fom')).toBe('missing_evidence')
+    expect(next.open).toContain('bcts-fom-notice')
+    expect(next.open.filter((fact) => ['fom-report', 'fom-years', 'fom-consistent'].includes(fact))).toEqual([])
+  })
+
+  it('keeps the distinct FSP publication, report and reliance conditions', () => {
+    const result = run(permits, { ...licensee, 'fom-published': true, 'fom-report': false, 'fom-years': 3.08 })
+    expect(result.status('fom')).toBe('review_required')
+    expect(result.status('fom-window')).toBe('review_required')
+    expect(result.status('bcts-fom')).toBe('outside_scope')
+  })
+
+  it('uses the BCTS notice requirement, 30-day boundary and operating period independently', () => {
+    const blocked = run(permits, { ...bcts, 'bcts-fom-notice': false })
+    expect(blocked.status('bcts-fom')).toBe('review_required')
+    expect(blocked.status('bcts-fom-review')).toBe('outside_scope')
+    expect(blocked.status('bcts-fom-window')).toBe('outside_scope')
+
+    const short = run(permits, { ...published, 'bcts-fom-review-days': 29 })
+    expect(short.status('bcts-fom-review')).toBe('review_required')
+    expect(short.status('bcts-fom-window')).toBe('missing_evidence')
+    const within = run(permits, { ...published, 'bcts-fom-review-days': 30, 'bcts-fom-after-expiry': false })
+    expect(within.status('bcts-fom-review')).toBe('condition_not_triggered')
+    expect(within.status('bcts-fom-window')).toBe('condition_not_triggered')
+    expect(within.status('bcts-fom')).toBe('missing_evidence')
+    expect(within.open).toContain('bcts-fom-notice-days')
+    expect(run(permits, { ...published, 'bcts-fom-notice-days': 30 }).status('bcts-fom')).toBe(
+      'condition_not_triggered',
+    )
+    for (const days of [-1, 29]) {
+      const late = run(permits, { ...published, 'bcts-fom-notice-days': days, 'bcts-fom-review-days': 30 })
+      expect(late.status('bcts-fom')).toBe('review_required')
+      expect(late.status('bcts-fom-review')).toBe('condition_not_triggered')
+    }
+    const outside = run(permits, { ...published, 'bcts-fom-after-expiry': true })
+    expect(outside.status('bcts-fom-window')).toBe('review_required')
+    expect(outside.status('permit-refusal')).toBe('condition_not_triggered')
+  })
+
+  it('records the minister’s shortened period or written exemption as an exception', () => {
+    const shortened = run(
+      permits,
+      { ...published, 'bcts-fom-review-days': 29 },
+      {
+        rule: 'bcts-fom-review',
+        exception: 'shorter-period',
+        decision: { by: 'Minister', date: '2026-11-16' },
+      },
+    )
+    expect(shortened.status('bcts-fom-review')).toBe('review_required')
+    expect(shortened.standing('bcts-fom-review')).toBe('decided')
+    const exempted = run(
+      permits,
+      { ...bcts, 'bcts-fom-notice': false },
+      {
+        rule: 'bcts-fom',
+        exception: 'minister-exemption',
+      },
+    )
+    expect(exempted.standing('bcts-fom')).toBe('pending')
+  })
+})
+
 describe('the permit pack 1.2.0: the FSP’s results for an ordinary block (FRPA §20.22)', () => {
-  it('keeps 1.1.0 for saved reviews and moves the block profile to 1.2.0', () => {
+  it('keeps 1.1.0 and 1.2.0 available for saved reviews', () => {
     expect(parsePack(permitsEarlier).version).toBe('1.1.0')
     expect(parsePack(permitsEarlier).rules.some((r) => r.id === 'fsp-results')).toBe(false)
-    expect(profile.blockReleases).toContain('bc.forest-permits@1.4.0')
+    expect(profile.blockReleases).toContain('bc.forest-permits@1.5.0')
     expect(profile.blockReleases).not.toContain('bc.forest-permits@1.1.0')
     expect(profile.blockReleases).not.toContain('bc.forest-permits@1.2.0')
   })
@@ -77,6 +156,19 @@ describe('the permit pack 1.2.0: the FSP’s results for an ordinary block (FRPA
     expect(run(permits, { ...inTerm, ...all(NONE) }).status('fsp-results')).toBe('condition_not_triggered')
     expect(run(permits, { ...inTerm, ...all(MET) }).status('fsp-results')).toBe('condition_not_triggered')
     expect(run(permits, { ...inTerm, 'fsp-visual': SHORT }).status('fsp-results')).toBe('review_required')
+  })
+
+  it('can flag a stand-level plan target even where the default block comparison is untriggered', () => {
+    const defaultScreen = run(parsePack(fpprPack), {
+      applicable: true,
+      holder: true,
+      fibre: false,
+      completed: true,
+      'retention-block': 5,
+    })
+    const planScreen = run(permits, { ...licensee, 'fsp-standing': 'It is in its term', 'fsp-stand': SHORT })
+    expect(defaultScreen.status('retention-block')).toBe('condition_not_triggered')
+    expect(planScreen.status('fsp-results')).toBe('review_required')
   })
 
   it('binds a plan that has expired, and lists §20.22(4)’s replacement as an exception, never a question', () => {
@@ -221,12 +313,12 @@ describe('the permit pack 1.3.0: when a site plan is not required (FPPR §33)', 
   })
 })
 
-describe('the permit pack 1.4.0: the areas an FSP identifies, mapped and not (FPPR §14(2)–(3))', () => {
+describe('the permit pack: the areas an FSP identifies, mapped and not (FPPR §14(2)–(3))', () => {
   it('keeps 1.3.0 for saved reviews, with one question for every kind of area', () => {
     const earlier = parsePack(permitsV13)
     expect(earlier.facts.some((f) => f.id === 'fdu-feature-unmapped')).toBe(false)
     expect(profile.blockReleases).not.toContain('bc.forest-permits@1.3.0')
-    expect(permits.version).toBe('1.4.0')
+    expect(permits.version).toBe('1.5.0')
   })
 
   it('asks the areas On this ground maps apart from those no public layer maps', () => {

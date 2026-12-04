@@ -1,8 +1,8 @@
 {
   "format": "pgmaps-acquire-channels/v1",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "checkedOn": "2026-11-27",
-  "notes": "Where to ask for the records a block's or a crossing's review cannot answer from public data, from docs/research/acquiring-missing-records-2026-11-27.md. A holder is an office or a role, never a person. Every route URL answered with a page on the date checked. FOIPPA is not stored in PGMaps: its sections are named, not quoted.",
+  "notes": "Channels for obtaining the records a block or crossing review needs. The original routes were checked in docs/research/acquiring-missing-records-2026-11-27.md. The FOM portal and RESULTS reserve catalogue were checked again on 2026-12-04. Each holder is an office or role. FOIPPA sections are listed by reference.",
   "channels": [
     {
       "id": "bcts-business-area",
@@ -36,7 +36,7 @@
     {
       "id": "holder",
       "label": "The agreement holder",
-      "holder": "The holder of the licence and the forest stewardship plan, by its planning office",
+      "holder": "The holder of the licence, by its planning office",
       "route": {
         "url": "https://www2.gov.bc.ca/gov/content/industry/forestry/managing-our-forest-resources/forest-stewardship-plans",
         "label": "Forest stewardship plans (the province's page)"
@@ -222,6 +222,39 @@
       "note": "Field confirmation is the source for small streams below the Freshwater Atlas and for fish-stream limbs. Submitting a PSCIS assessment needs a BCeID and a role granted by the fish passage program."
     },
     {
+      "id": "fom-portal",
+      "label": "Forest Operations Map public portal",
+      "holder": "The Province's public Forest Operations Map portal",
+      "route": { "url": "https://fom.nrs.gov.bc.ca/public/projects", "label": "Public Forest Operations Maps" },
+      "ask": "the project and attached public notices",
+      "identifiers": ["fsp", "licence", "cutting-permit"],
+      "fee": "None",
+      "days": null,
+      "daysNote": "Search by project name, publisher or map location.",
+      "foippa": [],
+      "search": true,
+      "cites": [],
+      "note": "Compare the attached notice to the portal dates. The holder or district can confirm when the newspaper notice ran and supply the underlying records."
+    },
+    {
+      "id": "results-reserves",
+      "label": "Public RESULTS opening and reserve records",
+      "holder": "The Province's RESULTS data catalogue",
+      "route": {
+        "url": "https://catalogue.data.gov.bc.ca/dataset/results-forest-cover-reserve",
+        "label": "DataBC RESULTS forest cover reserve"
+      },
+      "ask": "the opening's reported harvest and reserve polygons keyed by RESULTS opening ID",
+      "identifiers": ["opening", "licence", "cutting-permit", "timber-mark"],
+      "fee": "None",
+      "days": null,
+      "daysNote": "Search the DataBC WFS by opening ID. Public map-service results can be incomplete.",
+      "foippa": [],
+      "search": true,
+      "cites": [],
+      "note": "Read all reserve objectives. A riparian or other reserve can serve wildlife retention when the applicable plan and reporting records establish that use. Check the opening it was reported against, the credited area and any dispersed retention."
+    },
+    {
       "id": "air-photos",
       "label": "Air photo order, GeoBC",
       "holder": "GeoBC, through the Base Map Online Store",
@@ -244,8 +277,8 @@
       "kind": "fsp-amendment",
       "label": "Forest stewardship plan and amendment in force",
       "subject": "block",
-      "ask": "the forest stewardship plan and amendment in force when the cutting permit was issued, with its approval letter, and its results and strategies for the block's forest development unit",
-      "why": "Which plan and amendment applied, and what it said, decide the FSP questions; the FDU layer misses amendments and the FSP Tracking System is login-only.",
+      "ask": "the forest stewardship plan and amendment that applied on the controlling date, with its approval and the results and strategies for the block's forest development unit. Include the timber sale advertisement date for a timber sale licence, or the permit issue date or the amendment that added the area for a cutting or road permit",
+      "why": "FRPA s. 20.23 can preserve the plan that applied at advertisement, permit issuance or the relevant permit amendment. The mapped forest development unit gives a candidate plan.",
       "channels": ["bcts-business-area", "holder", "district-stewardship", "foi-forests"],
       "facts": [
         { "pack": "bc.forest-permits", "fact": "fsp-standing" },
@@ -269,6 +302,124 @@
       "why": "The site plan says how the plan's results and strategies apply to the block; none was posted for the traced cases.",
       "channels": ["bcts-business-area", "holder", "district-stewardship", "foi-forests"],
       "facts": [{ "pack": "bc.forest-permits", "fact": "site-plan" }]
+    },
+    {
+      "kind": "fom-notice",
+      "label": "FOM notices and public review",
+      "subject": "block",
+      "ask": "the published map, website and newspaper notices with their publication dates, the actual comment opening and closing dates, any determination changing the review period and, where required, the public review report and receipt",
+      "why": "Portal dates and attached notices can disagree. Both publication records and any applicable determination establish the period.",
+      "channels": ["fom-portal", "bcts-business-area", "holder", "district-stewardship", "foi-forests"],
+      "facts": [
+        { "pack": "bc.forest-permits", "fact": "fom-published" },
+        { "pack": "bc.forest-permits", "fact": "fom-report" },
+        { "pack": "bc.forest-permits", "fact": "fom-review-days" },
+        { "pack": "bc.forest-permits", "fact": "bcts-fom-notice" },
+        { "pack": "bc.forest-permits", "fact": "bcts-fom-notice-days" },
+        { "pack": "bc.forest-permits", "fact": "bcts-fom-review-days" }
+      ]
+    },
+    {
+      "kind": "fom-reliance",
+      "label": "Permit application or timber sale activity date",
+      "subject": "block",
+      "ask": "the dated cutting or road permit application receipt or, for BC Timber Sales, the dated record of the specific activity under review, such as the invitation to apply. Include the FOM and version relied on, its review boundary and the location of the permitted block or road",
+      "why": "The permit issue date, the public auction schedule and the harvest completion date each describe a different event.",
+      "channels": ["bcts-business-area", "holder", "district-stewardship", "foi-forests"],
+      "facts": [
+        { "pack": "bc.forest-permits", "fact": "fom-years" },
+        { "pack": "bc.forest-permits", "fact": "fom-consistent" },
+        { "pack": "bc.forest-permits", "fact": "bcts-fom-after-expiry" }
+      ]
+    },
+    {
+      "kind": "block-retention",
+      "label": "Completed cutblock and its credited wildlife tree retention",
+      "subject": "block",
+      "ask": "the harvest completion record, cutblock area, site plan or as-built reserve map, and submitted RESULTS records. Identify each reserve credited to this cutblock, including shared reserves or reserves reported under another objective. For shared reserves, identify the other openings and the basis for the credit. For dispersed trees, show how their credit was calculated",
+      "why": "A field observation, a FOM reserve and a reported RESULTS reserve each answer a different question. A missing reserve record leaves the credited area unknown.",
+      "channels": ["results-reserves", "bcts-business-area", "holder", "district-stewardship", "foi-forests"],
+      "facts": [
+        { "pack": "bc.fppr", "fact": "completed" },
+        { "pack": "bc.fppr", "fact": "retention-block" }
+      ]
+    },
+    {
+      "kind": "annual-retention",
+      "label": "Holder’s April–March wildlife tree retention accounting",
+      "subject": "block",
+      "ask": "the reporting period and the agreement holder’s complete list of cutblocks completed in it, with their completion dates, cutblock areas, credited reserve areas, the submitted annual report and how shared reserves were counted",
+      "why": "The 7% calculation uses the total cutblock area for the holder and period. The accounting needs the complete group and shared areas counted once.",
+      "channels": ["bcts-business-area", "holder", "district-stewardship", "foi-forests"],
+      "facts": [
+        { "pack": "bc.fppr", "fact": "period-ended" },
+        { "pack": "bc.fppr", "fact": "retention-period" }
+      ]
+    },
+    {
+      "kind": "annual-reserve-report",
+      "label": "Annual reserve report and submission receipt",
+      "subject": "block",
+      "ask": "the applicable April–March report and its dated submission receipt. Identify the responsible reporting office or agreement holder and the approximate location and size reported for each associated wildlife tree retention area",
+      "why": "FPPR s. 86 asks for the filed reserve information. The documented filing date establishes timeliness, and public reserve maps can only show records visible in the service.",
+      "channels": ["bcts-business-area", "holder", "district-stewardship", "foi-forests"],
+      "facts": [
+        { "pack": "bc.fppr-reporting", "fact": "holder-reserves-reported" },
+        { "pack": "bc.fppr-reporting", "fact": "manager-reserves-reported" }
+      ]
+    },
+    {
+      "kind": "stand-retention-plan",
+      "label": "Approved stand-level biodiversity result or strategy",
+      "subject": "block",
+      "needsDecision": true,
+      "ask": "the approved forest stewardship plan and controlling amendment, the FPPR s. 9.1 result or strategy and its schedule or map, and the approval record. Identify the activities and areas covered and include the permit issue or area amendment date or the timber sale advertisement date. For an annual claim, show which approved plan version covers each completed cutblock",
+      "why": "The FPPR s. 12.5 claim depends on the approved text and what it covers. A mapped development unit or a consultation draft cannot establish those terms.",
+      "channels": ["holder", "bcts-business-area", "district-stewardship", "foi-forests"],
+      "facts": [
+        { "pack": "bc.fppr", "fact": "stand-fsp-activity" },
+        { "pack": "bc.fppr", "fact": "stand-fsp-annual-group" }
+      ]
+    },
+    {
+      "kind": "stand-retention-exemption",
+      "label": "Ministerial wildlife tree retention exemption",
+      "subject": "block",
+      "needsDecision": true,
+      "ask": "the dated ministerial decision, the FPPR provision it identifies, the tenure and the activities and areas it covers. For an equivalent reserve under s. 91(2), include the replacement areas and the comparison of area, number of trees or habitat",
+      "why": "The decision establishes the limits of the exemption. A forest operations plan or a proposed replacement reserve is supporting evidence.",
+      "channels": ["holder", "bcts-business-area", "district-stewardship", "foi-forests"],
+      "facts": [
+        { "pack": "bc.fppr", "fact": "stand-fop-retention" },
+        { "pack": "bc.fppr", "fact": "stand-fop-annual-group" },
+        { "pack": "bc.fppr", "fact": "stand-fop-harvest" },
+        { "pack": "bc.fppr", "fact": "stand-tenure-exemption-block" },
+        { "pack": "bc.fppr", "fact": "stand-tenure-exemption-period" },
+        { "pack": "bc.fppr", "fact": "stand-tenure-exemption-harvest" },
+        { "pack": "bc.fppr", "fact": "wtra-equivalent" }
+      ]
+    },
+    {
+      "kind": "woodlot-retention",
+      "label": "Whole woodlot licence and credited wildlife tree retention",
+      "subject": "block",
+      "ask": "the effective approved woodlot licence plan and amendments, current legal licence area, applicable land use objective and retained areas across the entire licence",
+      "why": "WLPPR s. 52 compares the licence-wide share with the applicable minimum. The proposed reserve size inside one cutblock supplies only part of the evidence.",
+      "channels": ["holder", "district-stewardship", "foi-forests"],
+      "facts": [
+        { "pack": "bc.woodlot-practices", "fact": "wtra-lower" },
+        { "pack": "bc.woodlot-practices", "fact": "wtra-below-least" },
+        { "pack": "bc.woodlot-practices", "fact": "wtra-share" }
+      ]
+    },
+    {
+      "kind": "woodlot-tree-strategy",
+      "label": "Woodlot wildlife tree strategy and site assessment",
+      "subject": "block",
+      "ask": "the applicable woodlot licence plan’s wildlife tree retention strategy and the site records for the trees affected. Include the tree or reserve classification, any habitat or safety assessment, alternatives considered and any removal or replacement records the strategy calls for",
+      "why": "The strategy identifies which trees require protection and under what conditions trees can be removed. The licence-wide retention percentage leaves those individual tree questions open.",
+      "channels": ["holder", "district-stewardship", "foi-forests"],
+      "facts": [{ "pack": "bc.woodlot-practices", "fact": "wildlife-trees" }]
     },
     {
       "kind": "riparian-class",

@@ -343,11 +343,8 @@
       [
         {
           "fact": "tenure",
-          "op": "in",
-          "value": [
-            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
-            "BC Timber Sales, under a timber sale licence"
-          ]
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+          "op": "eq"
         },
         {
           "fact": "landscape-area",
@@ -409,11 +406,8 @@
       [
         {
           "fact": "tenure",
-          "op": "in",
-          "value": [
-            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
-            "BC Timber Sales, under a timber sale licence"
-          ]
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+          "op": "eq"
         },
         {
           "fact": "landscape-area",
@@ -471,11 +465,8 @@
       [
         {
           "fact": "tenure",
-          "op": "in",
-          "value": [
-            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
-            "BC Timber Sales, under a timber sale licence"
-          ]
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+          "op": "eq"
         },
         {
           "fact": "landscape-area",
@@ -508,6 +499,175 @@
       {
         "kind": "review",
         "description": "Publish a new forest operations map showing the cutblock or road and review it again before applying."
+      }
+    ]
+  },
+  {
+    "id": "bcts-fom",
+    "title": "BC Timber Sales forest operations map and notices",
+    "source": "frpa",
+    "provision": "15.2(2) with FPPR 34.9(1)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "eq",
+          "value": "BC Timber Sales, under a timber sale licence"
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "bcts-fom-notice",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      [
+        {
+          "fact": "bcts-fom-notice",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "bcts-fom-notice-days",
+          "op": "lt",
+          "value": {
+            "parameter": "bcts-fom-notice-lead"
+          }
+        }
+      ]
+    ],
+    "exceptions": [
+      {
+        "id": "minister-exemption",
+        "label": "The minister granted a written exemption because timber should be harvested without delay (§15.3)",
+        "source": "frpa",
+        "provision": "15.3",
+        "kind": "decision",
+        "decidedBy": "The minister (Minister of Forests)",
+        "evidence": [
+          "The written exemption and the timber and area it covers"
+        ]
+      }
+    ],
+    "finding": "The timber sales manager must prepare a map for the operating period and make it publicly available for review. Notice must be published on a website and in a newspaper at least 30 days before the period begins.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Check the map and the dates of both published notices, or record the minister’s written exemption."
+      }
+    ]
+  },
+  {
+    "id": "bcts-fom-review",
+    "title": "BC Timber Sales forest operations map review period",
+    "source": "instrument",
+    "provision": "34.9(3)–(4)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "eq",
+          "value": "BC Timber Sales, under a timber sale licence"
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        },
+        {
+          "fact": "bcts-fom-notice",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "bcts-fom-review-days",
+          "op": "lt",
+          "value": {
+            "parameter": "fom-review-period"
+          }
+        }
+      ]
+    ],
+    "exceptions": [
+      {
+        "id": "shorter-period",
+        "label": "The minister set a shorter period to respond to risks to the environment, forest health or wildfire (FPPR §34.9(3)(b)(ii))",
+        "source": "instrument",
+        "provision": "34.9(3)(b)(ii)",
+        "kind": "decision",
+        "decidedBy": "The minister (Minister of Forests)",
+        "evidence": [
+          "The minister’s determination of the shorter period"
+        ]
+      }
+    ],
+    "finding": "The recorded public review period is shorter than 30 days. Review the period stated in the notices and any shorter period determined by the minister.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Verify when both notices were published, the dates stated in them, and any ministerial decision before using the portal’s date range."
+      }
+    ]
+  },
+  {
+    "id": "bcts-fom-window",
+    "title": "BC Timber Sales forest operations map operating period",
+    "source": "instrument",
+    "provision": "34.7 with FRPA 15.2(1), (3)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "eq",
+          "value": "BC Timber Sales, under a timber sale licence"
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        },
+        {
+          "fact": "bcts-fom-notice",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "bcts-fom-after-expiry",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "finding": "The planned activity falls after the map’s three-year operating period. Review which map and operating period apply and the timber sales manager’s authority under FRPA §15.2(3).",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Check the public review close, applicable operating period and any later map. Resolve discrepancies between the notice and the portal."
       }
     ]
   },
@@ -559,11 +719,8 @@
       [
         {
           "fact": "tenure",
-          "op": "in",
-          "value": [
-            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
-            "BC Timber Sales, under a timber sale licence"
-          ]
+          "op": "eq",
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut"
         },
         {
           "fact": "fom-published",
@@ -574,11 +731,8 @@
       [
         {
           "fact": "tenure",
-          "op": "in",
-          "value": [
-            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
-            "BC Timber Sales, under a timber sale licence"
-          ]
+          "op": "eq",
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut"
         },
         {
           "fact": "fom-published",

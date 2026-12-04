@@ -70,6 +70,8 @@ test('a crossing’s missing records are drafted, tracked and, once received, us
   // Its gaps, grouped by where to ask: the road permit file answers when it was built.
   await section(page, /^Records to get (\d|None)/).click()
   const records = page.getByTestId('block-planning-records')
+  await expect(records.getByTestId('records-channel-fom-portal')).toContainText('FOM notices and public review')
+  await expect(records.getByTestId('records-channel-results-reserves')).toContainText('Completed cutblock')
   const engineering = records.getByTestId('records-channel-district-engineering')
   const built = engineering.locator('[data-gap="crossing-build-date:block-1:proposed:crossing-1"]')
   await expect(built).toContainText('When the crossing was built or replaced · Block 1 · Culvert at Spur 3')
@@ -133,6 +135,7 @@ test('a crossing’s missing records are drafted, tracked and, once received, us
   const history = fsp.getByTestId('fsp-history-24')
   await expect(history).toContainText('The layer holds nothing before amendment 25')
   await expect(history).toContainText('The layer skips amendment 26')
+  await expect(history).toContainText('verify the plan and amendment that applied on the advertisement date')
   await expect(fsp).not.toContainText('Not to be kept')
   await fsp.getByLabel('FSP id').fill('24')
   await fsp.getByLabel('FSP amendment').fill('26')

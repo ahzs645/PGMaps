@@ -812,7 +812,7 @@
         "bc.fppr-crossings@1.0.0:fish-passage-activity#fop-exemption",
         "bc.fppr-crossings@1.0.0:fish-habitat#fop-exemption"
       ],
-      "gapNote": "Listed as a decision exception on every rule whose provision the table names, and on no other.",
+      "gapNote": "Listed as a decision exception on rules whose provisions the table names. The sections 66 and 67 checks ask whether the decision covers the specific section, holder and activity. The annual retention check asks for coverage across the reporting group.",
       "gapPriority": "low",
       "topics": [
         "exemptions-and-variances",
@@ -1333,6 +1333,7 @@
         "bc.fppr@1.3.0:retention-block#fsp-result",
         "bc.fppr@1.3.0:wt-harvest#fsp-result"
       ],
+      "gapNote": "The claim checks the minister-approved result or strategy for the relevant holder and activity, or for the full reporting group for annual retention. The plan, its application date and its extent remain reviewer evidence.",
       "encodable": "reviewer-question",
       "topics": [
         "plans",
@@ -1844,12 +1845,12 @@
       "n": "34.7",
       "relevance": "plan",
       "bearsOn": "Prescribes 3 years as the operating period for a timber sales manager's forest operations map.",
-      "review": "none",
-      "gapPriority": "low",
-      "gapNote": "BCTS blocks are advertised within the operating period their map covers; the planner records no operating period.",
-      "encodable": "numeric",
+      "review": "rule",
       "topics": [
         "plans"
+      ],
+      "coveredBy": [
+        "bc.forest-permits@1.5.0:bcts-fom-window"
       ]
     },
     {
@@ -1868,17 +1869,15 @@
       "n": "34.9",
       "relevance": "plan",
       "bearsOn": "Requires a timber sales manager to publish notice of a forest operations map on a website and in a newspaper at least 30 days before its operating period begins, with a 30-day review (or a shorter period the minister sets for environment, forest health or wildfire risk).",
-      "review": "none",
-      "gapPriority": "medium",
-      "gapNote": "BCTS blocks in the Omineca go through this map; nothing tests the 30-day notice lead time or the review period for a BCTS block.",
-      "encodable": "numeric",
-      "proposedFacts": [
-        "Was the BC Timber Sales forest operations map showing this cutblock published on a website and in a newspaper at least 30 days before its operating period began?",
-        "Did its review period run 30 days, or a shorter period the minister set for environment, forest health or wildfire risk?"
-      ],
+      "review": "rule",
       "topics": [
         "plans",
         "public-review-and-notice"
+      ],
+      "coveredBy": [
+        "bc.forest-permits@1.5.0:bcts-fom",
+        "bc.forest-permits@1.5.0:bcts-fom-review",
+        "bc.forest-permits@1.5.0:bcts-fom-review#shorter-period"
       ]
     },
     {
@@ -2523,7 +2522,7 @@
         "bc.fppr@1.1.0:retention-period",
         "bc.fppr@1.1.0:retention-block"
       ],
-      "gapNote": "Both thresholds are tested. The denominator is the cutblock's area, not its net area to be reforested, and the planner could compute the per-block share from drawn retention areas.",
+      "gapNote": "The checks use credited retention area and total cutblock area at completion, or the full holder group at the end of the April–March period. Shared retention requires collective accounting under subsection (3). The tool has no credited calculation from public mapping alone.",
       "encodable": "numeric",
       "topics": [
         "stand-retention"
@@ -2869,9 +2868,11 @@
     },
     {
       "n": "86",
-      "relevance": "admin",
-      "bearsOn": "Requires agreement holders and timber sales managers to report each year (by June 1) harvested areas, forest cover updates, wildlife tree retention areas, newly found resource and wildlife habitat features, seed use and silviculture treatments.",
-      "review": "n/a",
+      "relevance": "block",
+      "bearsOn": "Requires annual reports before June 1. For the areas specified in subsections (3)(a) and (5)(a), the agreement holder or the timber sales manager reports the location and approximate size of associated wildlife tree retention areas.",
+      "review": "partial",
+      "encodable": "reviewer-question",
+      "gapNote": "The retention reporting pack tests the filed reserve information and deadline. Other parts of the annual reporting duty include harvest area, forest cover, features, seed use and silviculture treatments.",
       "topics": [
         "administration",
         "reforestation",
@@ -2880,9 +2881,11 @@
     },
     {
       "n": "86.1",
-      "relevance": "admin",
-      "bearsOn": "Exempts some forest cover updates and cutblocks under 1 ha from the annual report.",
-      "review": "n/a",
+      "relevance": "block",
+      "bearsOn": "Exempts some forest cover updates and cutblocks under 1 ha from the annual report, with an exception for adjacent cutblocks with a combined area over 1 ha.",
+      "review": "partial",
+      "encodable": "reviewer-question",
+      "gapNote": "The reserve reporting pack lists the small-cutblock exception. The other forest cover update provision remains separate.",
       "topics": [
         "administration",
         "exemptions-and-variances"
@@ -2890,9 +2893,11 @@
     },
     {
       "n": "86.2",
-      "relevance": "admin",
-      "bearsOn": "Exempts BCTS forestry licences to cut and restricted-category timber sale licences from the annual report.",
-      "review": "n/a",
+      "relevance": "block",
+      "bearsOn": "Exempts holders of specified BCTS forestry licences to cut, restricted-category timber sale licences and related road permits from the annual reporting provisions.",
+      "review": "rule",
+      "encodable": "reviewer-question",
+      "gapNote": "The holder’s reporting rule lists this exception. The timber sales manager has its own rule under section 86(5).",
       "topics": [
         "administration",
         "exemptions-and-variances"
@@ -2945,7 +2950,7 @@
         "bc.crown-grazing@1.3.0:permanent-grazing-opening#minister-exemption"
       ],
       "gapPriority": "low",
-      "gapNote": "ministerial-exemption, and the minister-exemption exception crown grazing 1.2.0 lists on the free growing rules, cover (1)(a)(i) for the FRPA s. 29 free growing duty only. An exemption from s. 51 (riparian reserves), s. 68 (logs), ss. 55-63 or, for a small FLTC, ss. 35-36, 47-52 and 64-67 would also lift a rule's finding and is not asked; (2) offers a route around s. 67 the wt-harvest rule does not mention.",
+      "gapNote": "The retention checks list the decisions under (1)(b)–(c), and the wildlife tree retention area harvest check also lists the equivalent replacement area decision under (2). The grazing pack addresses (1)(a)(i) for free growing. Other minor-tenure and area-specific practice exemptions remain for review.",
       "encodable": "reviewer-question",
       "topics": [
         "exemptions-and-variances"

@@ -7,7 +7,8 @@
  * trigger), or an exception claimed on a raised rule whose own conditions wait. Within a rule's
  * test, only the alternatives no answer has already ruled out count. A gap is *asked* when the
  * review's questions ask one of its facts now (`openFacts`); otherwise it *may be needed*, once
- * an earlier answer says the rule applies. The forest stewardship plan's identification is part
+ * an earlier answer says the rule applies. A tagged claim can also need a decision record after
+ * its questions are answered. The forest stewardship plan's identification is part
  * of the `fsp-amendment` gap until the reviewer states the plan and amendment.
  *
  * Ids are stable: `<kind>:<block>:<schedule>[:<crossing key>]`. A request kept for a gap that is
@@ -42,7 +43,7 @@ export interface Gap {
   schedule: string
   crossing?: string
   facts: GapFact[]
-  /** What else the gap waits on that is no fact: the plan's identification. */
+  /** What else the gap waits on, such as the plan's identification or a decision record. */
   statements: string[]
   asked: boolean
   /** The channels that can answer it, most direct first, for this block's holder. */
@@ -83,48 +84,61 @@ function waitingFacts(pack: Pack, facts: FactSet, finding: Finding): string[] {
   return 'condition' in finding ? openIn(finding.condition as Parameters<typeof openIn>[0]) : []
 }
 
-interface CaseFact extends GapFact {
-  kind: GapKind
-}
+type CaseNeed = { kind: GapKind } & (GapFact | { statement: string })
 
-/** A review case's tagged facts that are gaps. */
-export function caseGapFacts(review: ReviewCase, library: Pack[]): CaseFact[] {
+/** A review case's tagged record needs. */
+function caseNeeds(review: ReviewCase, library: Pack[]): CaseNeed[] {
   let evaluated: ReturnType<typeof assessCase>
   try {
     evaluated = assessCase(review, library)
   } catch {
     return []
   }
-  const out = new Map<string, CaseFact>()
+  const facts = new Map<string, GapFact & { kind: GapKind }>()
+  const decisions: CaseNeed[] = []
   for (const release of evaluated.report.releases) {
     const asked = new Set(release.findings.flatMap((f) => openFacts(f)))
-    for (const finding of release.findings)
+    for (const finding of release.findings) {
       for (const id of waitingFacts(release.pack, release.facts, finding)) {
         const entry = gapKindOfFact(release.pack.id, id)
         if (!entry || !unanswered(release.facts, id)) continue
         const key = `${releaseKey(release.pack)}:${id}`
-        const previous = out.get(key)
-        out.set(key, {
+        facts.set(key, {
           kind: entry.kind,
           pack: release.pack.id,
           release: releaseKey(release.pack),
           fact: id,
           label: release.pack.facts.find((f) => f.id === id)?.label ?? id,
-          asked: asked.has(id) || !!previous?.asked,
+          asked: asked.has(id),
         })
       }
+      const exception = 'exception' in finding ? finding.exception : undefined
+      if (exception?.standing !== 'pending') continue
+      for (const id of factsOf(exception.when)) {
+        const entry = gapKindOfFact(release.pack.id, id)
+        if (entry?.needsDecision) {
+          decisions.push({
+            kind: entry.kind,
+            statement: `Decision for ${finding.title} (§${exception.provision})`,
+          })
+        }
+      }
+    }
   }
-  return [...out.values()]
+  return [...facts.values(), ...decisions]
+}
+
+export function reviewedPermitTenure(plan: Plan, block: string): string | undefined {
+  const review = blockReviewOf(plan, block)
+  const permits = review.selected.find((key) => key.startsWith('bc.forest-permits@'))
+  const tenure = permits && review.sets[permits]?.facts.find((f) => f.id === 'tenure')?.value
+  return typeof tenure === 'string' ? tenure : undefined
 }
 
 /** Whether the block is BC Timber Sales': from the tenure answered, else the plan the reviewer stated; null when neither says. */
 export function blockIsBcts(plan: Plan, block: string): boolean | null {
-  const review = blockReviewOf(plan, block)
-  const tenure = Object.values(review.sets)
-    .filter((s) => s.pack === 'bc.forest-permits')
-    .map((s) => s.facts.find((f) => f.id === 'tenure')?.value)
-    .find((v) => typeof v === 'string')
-  if (typeof tenure === 'string') return /BC Timber Sales/.test(tenure)
+  const tenure = reviewedPermitTenure(plan, block)
+  if (tenure) return /BC Timber Sales/.test(tenure)
   const fsp = recordIdsOf(plan, block).fsp
   return fsp ? Boolean(bctsPlanOf(fsp.id)) : null
 }
@@ -138,26 +152,33 @@ export function channelsFor(kind: GapKind, bcts: boolean | null): string[] {
 }
 
 function gather(
-  facts: CaseFact[],
+  needs: CaseNeed[],
   base: { block: string; schedule: string; crossing?: string },
   bcts: boolean | null,
   subject: 'block' | 'crossing',
 ): Map<GapKind, Gap> {
   const gaps = new Map<GapKind, Gap>()
-  for (const f of facts) {
-    if (gapKindOf(f.kind).subject !== subject) continue
-    const gap = gaps.get(f.kind) ?? {
-      id: gapId(f.kind, base.block, base.schedule, base.crossing),
-      kind: f.kind,
+  for (const need of needs) {
+    const { kind } = need
+    if (gapKindOf(kind).subject !== subject) continue
+    const gap = gaps.get(kind) ?? {
+      id: gapId(kind, base.block, base.schedule, base.crossing),
+      kind,
       ...base,
       facts: [],
       statements: [],
       asked: false,
-      channels: channelsFor(f.kind, bcts),
+      channels: channelsFor(kind, bcts),
     }
-    gap.facts.push({ pack: f.pack, release: f.release, fact: f.fact, label: f.label, asked: f.asked })
-    gap.asked ||= f.asked
-    gaps.set(f.kind, gap)
+    if ('statement' in need) {
+      gap.statements.push(need.statement)
+      gap.asked = true
+    } else {
+      const { pack, release, fact, label, asked } = need
+      gap.facts.push({ pack, release, fact, label, asked })
+      gap.asked ||= asked
+    }
+    gaps.set(kind, gap)
   }
   return gaps
 }
@@ -170,10 +191,14 @@ export function blockGaps(plan: Plan, library: Pack[], block: string, schedule: 
   if (!plan.blocks.some((b) => b.id === block) || !plan.schedules.some((s) => s.id === schedule)) return []
   const bcts = blockIsBcts(plan, block)
   const review = blockReviewOf(plan, block)
-  const own = gather(caseGapFacts(review, library), { block, schedule }, bcts, 'block')
-  // The plan's identification: needed while the permit release is chosen and the plan is not stated.
+  const own = gather(caseNeeds(review, library), { block, schedule }, bcts, 'block')
+  // The plan's identification is needed on the forest stewardship path.
   const fsp = recordIdsOf(plan, block).fsp
-  if (review.selected.some((k) => k.startsWith('bc.forest-permits@')) && (!fsp || !fsp.amendment)) {
+  if (
+    review.selected.some((k) => k.startsWith('bc.forest-permits@')) &&
+    reviewedPermitTenure(plan, block) !== 'A woodlot licence' &&
+    (!fsp || !fsp.amendment)
+  ) {
     const gap = own.get('fsp-amendment') ?? {
       id: gapId('fsp-amendment', block, schedule),
       kind: 'fsp-amendment' as const,
@@ -191,7 +216,7 @@ export function blockGaps(plan: Plan, library: Pack[], block: string, schedule: 
   const order = (gaps: Map<GapKind, Gap>) =>
     CHANNEL_CATALOGUE.gaps.flatMap((g) => (gaps.has(g.kind) ? [gaps.get(g.kind)!] : []))
   const crossings = crossingsOf(plan, block, schedule).flatMap((c) =>
-    order(gather(caseGapFacts(c.review, library), { block, schedule, crossing: c.key }, bcts, 'crossing')),
+    order(gather(caseNeeds(c.review, library), { block, schedule, crossing: c.key }, bcts, 'crossing')),
   )
   return [...order(own), ...crossings]
 }

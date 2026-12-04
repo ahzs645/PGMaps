@@ -43,19 +43,19 @@ describe('dated forest permits', () => {
       ['2023-07-14', '1.4.20230626'],
       ['2023-07-15', '1.4.20230715'],
       ['2024-03-31', '1.4.20230715'],
-      ['2024-07-15', '1.4.20240715'],
-      ['2025-12-31', '1.4.20240715'],
-      ['2026-01-01', '1.4.20260101'],
-      ['2026-02-10', '1.4.20260101'],
-      ['2026-05-20', '1.4.20260101'],
-      ['2026-05-21', '1.4.20260521'],
-      ['2026-11-16', '1.4.20260521'],
-      ['2026-11-17', '1.4.0'],
+      ['2024-07-15', '1.5.20240715'],
+      ['2025-12-31', '1.5.20240715'],
+      ['2026-01-01', '1.5.20260101'],
+      ['2026-02-10', '1.5.20260101'],
+      ['2026-05-20', '1.5.20260101'],
+      ['2026-05-21', '1.5.20260521'],
+      ['2026-11-16', '1.5.20260521'],
+      ['2026-11-17', '1.5.0'],
     ])
       expect(selected(date).version, date).toBe(version)
     for (const date of ['2014-05-29', '2024-04-01', '2024-07-14']) {
       const pack = selected(date)
-      expect(pack.version, date).toBe('1.4.0')
+      expect(pack.version, date).toBe('1.5.0')
       expect(
         run(pack, date, { tenure, fdu: false }).findings.every((entry) => entry.status === 'outside_source_window'),
         date,
@@ -101,6 +101,7 @@ describe('dated forest permits', () => {
           pack.rules.some((entry) => entry.id === id),
           `${date}: ${id}`,
         ).toBe(false)
+      expect(pack.rules.some((entry) => entry.id.startsWith('bcts-fom'))).toBe(false)
       for (const id of ['fom-published', 'fom-report', 'fom-review-days', 'fom-years', 'fop-held', 'cutting-permit'])
         expect(
           pack.facts.some((entry) => entry.id === id),
@@ -122,6 +123,24 @@ describe('dated forest permits', () => {
         (entry) => entry.rule === 'fom',
       )?.status,
     ).toBe('review_required')
+  })
+
+  it('replays the BCTS map rules on all covered modern dates', () => {
+    for (const date of ['2024-07-15', '2026-01-01', '2026-05-21', '2026-11-17']) {
+      const pack = selected(date)
+      const results = run(pack, date, {
+        tenure: 'BC Timber Sales, under a timber sale licence',
+        'landscape-area': 'No',
+        'fom-report': false,
+        'fom-years': 3.08,
+        'bcts-fom-notice': true,
+        'bcts-fom-review-days': 30,
+        'bcts-fom-after-expiry': false,
+      }).findings
+      expect(results.find((r) => r.rule === 'fom')?.status, date).toBe('outside_scope')
+      expect(results.find((r) => r.rule === 'bcts-fom-review')?.status, date).toBe('condition_not_triggered')
+      expect(results.find((r) => r.rule === 'bcts-fom-window')?.status, date).toBe('condition_not_triggered')
+    }
   })
 
   it('uses the former section 21 duty and replacement exception on an older block date', () => {

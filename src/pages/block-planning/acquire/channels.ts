@@ -21,6 +21,15 @@ export const CHANNELS_FORMAT = 'pgmaps-acquire-channels/v1'
 export const GAP_KINDS = [
   'fsp-amendment',
   'site-plan',
+  'fom-notice',
+  'fom-reliance',
+  'block-retention',
+  'annual-retention',
+  'annual-reserve-report',
+  'stand-retention-plan',
+  'stand-retention-exemption',
+  'woodlot-retention',
+  'woodlot-tree-strategy',
   'riparian-class',
   'fish-stream-determination',
   'crossing-design',
@@ -108,6 +117,8 @@ export interface GapKindEntry {
   kind: GapKind
   label: string
   subject: 'block' | 'crossing'
+  /** The acquisition gap stays open while a claimed exception still needs a decision. */
+  needsDecision?: boolean
   ask: string
   why: string
   channels: string[]
@@ -213,6 +224,7 @@ function parseGap(value: unknown, index: number, channels: readonly Channel[]): 
     ask: text(g.ask, `${kind} ask`, 600),
     why: text(g.why, `${kind} why`, 600),
     channels: listed,
+    ...(g.needsDecision === undefined ? {} : { needsDecision: bool(g.needsDecision, `${kind} needsDecision`) }),
     facts: list(g.facts, `${kind} facts`, 40, 1).map((x, i) => {
       const f = object(x, `${kind} fact ${i + 1}`)
       return { pack: text(f.pack, `${kind} fact pack`, 100), fact: text(f.fact, `${kind} fact`, 100) }

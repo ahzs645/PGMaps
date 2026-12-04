@@ -76,6 +76,28 @@ describe('declarative pack runtime', () => {
     expect(results.find((r) => r.rule === 'retention-block')?.status).toBe('condition_not_triggered')
     expect(run(base, { ...facts, fibre: true }).find((r) => r.rule === 'retention-block')?.status).toBe('outside_scope')
   })
+  it('holds both retention limits open until the applicable completion and retention evidence is available', () => {
+    const scope = { applicable: true, holder: true, fibre: false }
+    const status = (values: Record<string, Scalar | null>) => {
+      const findings = run(base, { ...scope, ...values })
+      return ['retention-block', 'retention-period'].map((id) => findings.find((r) => r.rule === id)?.status)
+    }
+
+    expect(status({ 'retention-block': 3.9, 'retention-period': 10.92 })).toEqual([
+      'missing_evidence',
+      'missing_evidence',
+    ])
+    expect(
+      status({ completed: false, 'period-ended': false, 'retention-block': 3.9, 'retention-period': 10.92 }),
+    ).toEqual(['outside_scope', 'outside_scope'])
+    expect(
+      status({ completed: true, 'period-ended': true, 'retention-block': null, 'retention-period': null }),
+    ).toEqual(['missing_evidence', 'missing_evidence'])
+    expect(status({ completed: true, 'period-ended': true, 'retention-block': 3.49, 'retention-period': 7 })).toEqual([
+      'review_required',
+      'condition_not_triggered',
+    ])
+  })
   it('composes instruments while preserving independent regional decisions', () => {
     const facts = parseFacts(
       {

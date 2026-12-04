@@ -101,13 +101,26 @@ function citedSections(p: Pack, sourceId: string) {
 }
 
 const dated = packs.filter((p) => readsPastText(p, new Set(versionByUrl.keys())))
+const bases = new Map<string, Pack>()
+for (const file of readdirSync(new URL('dated/', root)).filter((name) => name.endsWith('.json'))) {
+  const spec: { base: string; releases: { version: string }[] } = read(`dated/${file}`)
+  const base = parsePack(read(`packs/${spec.base}`))
+  for (const release of spec.releases) bases.set(`${base.id}@${release.version}`, base)
+}
+
+function datedSections(pack: Pack, sourceId: string) {
+  const base = bases.get(`${pack.id}@${pack.version}`)
+  if (!base) throw Error(`No base specification for ${pack.id}@${pack.version}`)
+  // Check provisions omitted from this dated release against the base it was built from.
+  return [...new Set([pack, base].flatMap((p) => citedSections(p, sourceId)))]
+}
 
 describe('signed-table reconciliation for the early-2018 FPPR practice release', () => {
   const section52 = (key: string) => {
     const text: LawSource = read(`catalogue/generated/versions/${key}.sections.json`)
     return text.sections.find((s) => s.number === '52')!.blocks.map((b) => b.text)
   }
-  const cited = [...new Set(packs.filter((p) => p.id === 'bc.fppr').flatMap((p) => citedSections(p, 'bc.fppr')))]
+  const cited = datedSections(dated.find((p) => p.id === 'bc.fppr' && p.version === '1.3.20180101')!, 'bc.fppr')
   const window = (h: LawHistory, sections = cited) => early2018FpprPracticeWindow(h, '2017-12-31', sections, 'loo103')
 
   it('allows only the six attested table glyphs to differ in the stored section', () => {
@@ -160,9 +173,7 @@ describe('dated releases', () => {
       for (const s of p.sources) {
         const v = versionByUrl.get(s.url)
         if (!v) continue
-        // Every release of the instrument counts: a section a dated release leaves out because it
-        // did not exist yet must still not exist on any date the release covers.
-        const sections = [...new Set(packs.filter((x) => x.id === p.id).flatMap((x) => citedSections(x, v.sourceId)))]
+        const sections = datedSections(p, v.sourceId)
         // Only this practice release relies on the signed-table reconciliation.
         const window = p.id === 'bc.fppr' && p.version === '1.3.20180101' ? early2018FpprPracticeWindow : textWindow
         const w = window(history(v.sourceId), v.consolidation.date, sections, v.consolidation.collection)

@@ -11,7 +11,7 @@ const dir = new URL('../../../packages/legal-rules/packs/', import.meta.url)
 const library = readdirSync(dir)
   .filter((n) => n.endsWith('.json'))
   .map((n) => parsePack(JSON.parse(readFileSync(new URL(n, dir), 'utf8'))))
-const fppr = library.find((p) => p.id === 'bc.fppr' && p.version === '1.3.0')!
+const fppr = library.find((p) => p.id === 'bc.fppr' && p.version === '1.4.0')!
 const synthetic = () => ({
   format: 'pgmaps-dated-backtest/v1',
   cases: [
@@ -214,7 +214,7 @@ describe('replaying externally held block cases on their recorded dates', () => 
     )
   })
 
-  it('retains the four original baseline releases but reselects supported dates in original-profile mode', () => {
+  it('retains the original baseline releases and reselects supported dates in original-profile mode', () => {
     const input = synthetic()
     const { block } = input.cases[0].passes.record
     const former = [
@@ -222,8 +222,9 @@ describe('replaying externally held block cases on their recorded dates', () => 
       'bc.omineca.old-growth@1.2.0',
       'bc.mackenzie.biodiversity@1.1.0',
       'bc.block-crossings@1.0.0',
+      'bc.fppr@1.3.0',
     ]
-    block.selected = [...former, 'bc.fppr@1.2.0']
+    block.selected = former
     block.sets = Object.fromEntries(
       [
         [
@@ -267,6 +268,7 @@ describe('replaying externally held block cases on their recorded dates', () => 
       'bc.omineca.old-growth@1.3.20140530',
       'bc.mackenzie.biodiversity@1.2.20101007',
       'bc.block-crossings@1.1.20160907',
+      'bc.fppr@1.3.2014063001',
     ].entries()) {
       expect(harvest.releases.find((r) => r.release === key)).toMatchObject({
         baselineRelease: former[index],
@@ -276,8 +278,18 @@ describe('replaying externally held block cases on their recorded dates', () => 
     expect(harvest.releases.find((r) => r.baselineRelease === former[0])?.answeredFacts).toBe(1)
     const oldGrowth = harvest.releases.find((r) => r.baselineRelease === former[1])!
     expect(oldGrowth.changes).toContainEqual({ rule: 'cofa', from: 'review_required', to: 'absent_in_release' })
-    expect(harvest.releases.find((r) => r.release === 'bc.fppr@1.2.0')?.baselineRelease).toBe('bc.fppr@1.2.0')
     expect(JSON.stringify(input)).toBe(before)
+  })
+
+  it('keeps a manually selected release even in original-profile mode', () => {
+    const input = synthetic()
+    input.cases[0].passes.record.block.selected = ['bc.fppr@1.2.0']
+    input.cases[0].passes.record.block.sets = {}
+    const result = rerunDatedBacktest(input, library, { useOriginalProfile: true })
+    expect(result.rows.find((r) => r.dateKind === 'harvest')?.releases[0]).toMatchObject({
+      release: 'bc.fppr@1.2.0',
+      baselineRelease: 'bc.fppr@1.2.0',
+    })
   })
 
   it('rejects unknown releases and mismatched fact-set keys rather than dropping evidence', () => {

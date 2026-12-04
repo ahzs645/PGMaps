@@ -1,5 +1,5 @@
 import { reviewOutcome } from '@/lib/legal/review/outcome'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -13,13 +13,15 @@ import { releaseKey, type Pack, type Scalar } from '../../../packages/legal-rule
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import type { ExceptionSignal, ReviewCase } from '@/lib/legal/review/reviewCase'
 import type { SuggestedAnswers } from '@/lib/legal/ground/caseOffers'
-import { chooseRelease, DEFAULT_ENTERED_IN, instrumentOf, setClaim } from '@/lib/legal/review/caseEdits'
+import { chooseRelease, DEFAULT_ENTERED_IN, instrumentOf, setClaim, setFact } from '@/lib/legal/review/caseEdits'
 import { recordLinkedAnswer, setLinkedFact } from '@/lib/legal/review/linkedFacts'
 import { changeReviewDate, moveToRelease, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
 import { dateGaps, questions, type Question } from '@/lib/legal/review/questions'
 import { kindGroups } from '@/lib/legal/review/kindGroups'
 import { topicSections } from '@/lib/legal/review/topics'
 import { reviewLinks, worklist } from '@/lib/legal/review/worklist'
+import { fomDateCheck, FOM_DATE_EVIDENCE_PREFIX } from '@/lib/legal/review/fomDates'
+import { FomDateEvidence } from './FomDateEvidence'
 import { ReviewByLaw } from './ReviewByLaw'
 import { Answer, LinkedQuestion } from './ReviewParts'
 import { ReviewWorklist, type AnswerOptions, type WorkFilter } from './ReviewWorklist'
@@ -121,9 +123,25 @@ export function CaseReview({
     { prominent = false, onAnswered }: AnswerOptions = {},
   ) => {
     const shared = links.linked(pack, q)
+    const dateCheck =
+      !shared && pack.id === 'bc.forest-permits' && pack.facts.some((f) => f.id === 'bcts-fom-after-expiry')
+        ? fomDateCheck(q.fact.id)
+        : undefined
+    const previousEvidence = dateCheck
+      ? review.sets[releaseKey(pack)]?.facts.find((f) => f.id === dateCheck)?.evidence
+      : undefined
+    const savedDates = previousEvidence?.startsWith(FOM_DATE_EVIDENCE_PREFIX)
+      ? previousEvidence.slice(FOM_DATE_EVIDENCE_PREFIX.length)
+      : undefined
     const change = (v: Scalar | undefined, resolve?: boolean) => {
       onAnswered?.()
-      onChange(setLinkedFact(review, packs, pack, q.fact.id, v, { resolve, enteredIn }))
+      onChange(
+        setLinkedFact(review, packs, pack, q.fact.id, v, {
+          resolve,
+          enteredIn,
+          evidence: savedDates ? `Entered in ${enteredIn}` : undefined,
+        }),
+      )
     }
     if (shared && shared.kind !== 'ask')
       return (
@@ -142,24 +160,36 @@ export function CaseReview({
       )
     const also = shared?.also.map((p) => p.title).join(' and ')
     return (
-      <Answer
-        key={q.fact.id}
-        question={q}
-        instrument={pack.id}
-        value={value}
-        prominent={prominent}
-        hint={
-          also ? (
-            <>
-              {hints[q.fact.id]}
-              {hints[q.fact.id] ? ' ' : ''}Also answers {also}, which asks the same.
-            </>
-          ) : (
-            hints[q.fact.id]
-          )
-        }
-        onChange={(v) => change(v)}
-      />
+      <Fragment key={q.fact.id}>
+        <Answer
+          question={q}
+          instrument={pack.id}
+          value={value}
+          prominent={prominent}
+          hint={
+            also ? (
+              <>
+                {hints[q.fact.id]}
+                {hints[q.fact.id] ? ' ' : ''}Also answers {also}, which asks the same.
+              </>
+            ) : (
+              hints[q.fact.id]
+            )
+          }
+          onChange={(v) => change(v)}
+        />
+        {dateCheck && (
+          <FomDateEvidence
+            key={releaseKey(pack)}
+            fact={dateCheck}
+            saved={savedDates}
+            onRecord={(next, evidence) => {
+              if (next !== null) onAnswered?.()
+              onChange(setFact(review, pack, dateCheck, next, FOM_DATE_EVIDENCE_PREFIX + evidence, enteredIn))
+            }}
+          />
+        )}
+      </Fragment>
     )
   }
   const onClaim = (pack: Pack, rule: string, claim: Parameters<typeof setClaim>[3]) =>
