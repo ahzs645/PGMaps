@@ -16,6 +16,10 @@
           { "label": "Blocks", "value": "{{ facts.blocks.listed }}", "source": "scene" },
           { "label": "Natural resource district", "value": "{{ facts.office.district }}", "source": "scene" },
           {
+            "if": "facts.recipe.coverObjective",
+            "then": [{ "label": "VQO to meet", "value": "{{ facts.objective }}", "source": "scene" }]
+          },
+          {
             "label": "General location",
             "value": "{{ facts.generalLocation.value }}",
             "source": "{{ facts.generalLocation.source }}"

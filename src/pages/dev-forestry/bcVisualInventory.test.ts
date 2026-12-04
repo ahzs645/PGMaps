@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  buildHarvestQueryUrl,
   buildInventoryWfsUrl,
   VLI_WFS_LAYER,
   BC_VISUAL_LAYERS,
@@ -97,6 +98,14 @@ describe('buildInventoryQueryUrl', () => {
     expect(
       new URL(buildInventoryQueryUrl(6, bounds, { simplifyDegrees: 0 })).searchParams.get('maxAllowableOffset'),
     ).toBeNull()
+  })
+})
+
+describe('buildHarvestQueryUrl', () => {
+  it('reads cutblocks from the current BCGW service, never the stale whse copy', () => {
+    const url = new URL(buildHarvestQueryUrl([-123.5, 52, -123.3, 52.15]))
+    expect(url.pathname).toBe('/arcgis/rest/services/mpcm/bcgwpub/MapServer/543/query')
+    expect(url.searchParams.get('outFields')).toContain('HARVEST_MID_YEAR_CALENDAR')
   })
 })
 

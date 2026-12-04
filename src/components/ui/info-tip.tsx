@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom'
 import { Info, TriangleAlert } from 'lucide-react'
 import { MOTION_DURATION, useMotionPresence } from '@pgmaps/geo-toolkit/ui/motion'
 import { usePanelPortalContainer } from '@pgmaps/geo-toolkit/ui/panel-portal'
+import { useDismissLayer } from '@/components/ui/dismiss-layer'
 import { cn } from '@/lib/utils'
 
 const GAP = 6,
@@ -103,27 +104,19 @@ export function InfoTip({
       restoringFocus.current = false
     }
   }, [open, present, place])
+  // Escape or a press outside closes the bubble alone: it is a floating layer, so a popover it is opened in stays
+  // open (`dismiss-layer.ts`).
+  useDismissLayer({ open, layer: bubble, inside: [button], onDismiss: close })
   useEffect(() => {
     if (!open) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close()
-    }
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target as Node
-      if (!button.current?.contains(target) && !bubble.current?.contains(target)) close()
-    }
     const view = button.current?.ownerDocument.defaultView ?? window
-    view.addEventListener('keydown', onKey)
-    view.addEventListener('pointerdown', onPointer)
     view.addEventListener('resize', place)
     view.addEventListener('scroll', place, true)
     return () => {
-      view.removeEventListener('keydown', onKey)
-      view.removeEventListener('pointerdown', onPointer)
       view.removeEventListener('resize', place)
       view.removeEventListener('scroll', place, true)
     }
-  }, [open, close, place])
+  }, [open, place])
   return (
     <span
       className={cn('inline-flex', className)}
@@ -179,6 +172,7 @@ export function InfoTip({
             ref={bubble}
             role="tooltip"
             id={id}
+            data-floating-layer=""
             aria-hidden={!open || undefined}
             {...(!open ? { inert: '' } : {})}
             data-motion-state={open && visible ? 'open' : 'closed'}

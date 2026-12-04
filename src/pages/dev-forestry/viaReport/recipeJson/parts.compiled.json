@@ -197,10 +197,10 @@
       "from": {
         "code": [],
         "components": [
-          { "hash": "sha256:e139323e5fb3c83d9c55ff467e88b8e74bd66c319f9fa48bbb1db8145e70297d", "id": "cover" },
+          { "hash": "sha256:c09473f9eae0e706390257f4966c3fa7a7a6410fdbeb8f6cf675203f376fe7b9", "id": "cover" },
           { "hash": "sha256:4f474c20728256639367e7164d2398b7ab18403875cd81f112c04e4f7f1d755f", "id": "via-fields" }
         ],
-        "hash": "sha256:408524498d592ebb9b1bddece1c1a8eed0cc9b2ef4350623412273ec35e7f103",
+        "hash": "sha256:d07a4cd6c50932fa0a83dda34e05b30076c13ea4abcaacb54b29f537db529496",
         "recipes": [
           { "hash": "sha256:a596c3aa1c1337ce66ff004a59d6d5242742354ce9f5f8b6b508abf125835cd5", "id": "part.cover" }
         ]
@@ -225,7 +225,7 @@
           "path": "facts.date",
           "places": [
             {
-              "at": "sections[0].parts[0].blocks[0].params.rows[7].value",
+              "at": "sections[0].parts[0].blocks[0].params.rows[8].value",
               "inLoop": false,
               "part": "cover",
               "use": "value"
@@ -238,7 +238,7 @@
           "path": "facts.generalLocation.source",
           "places": [
             {
-              "at": "sections[0].parts[0].blocks[0].params.rows[6].source",
+              "at": "sections[0].parts[0].blocks[0].params.rows[7].source",
               "inLoop": false,
               "part": "cover",
               "use": "value"
@@ -251,7 +251,20 @@
           "path": "facts.generalLocation.value",
           "places": [
             {
-              "at": "sections[0].parts[0].blocks[0].params.rows[6].value",
+              "at": "sections[0].parts[0].blocks[0].params.rows[7].value",
+              "inLoop": false,
+              "part": "cover",
+              "use": "value"
+            }
+          ],
+          "uses": ["value"]
+        },
+        {
+          "inLoop": false,
+          "path": "facts.objective",
+          "places": [
+            {
+              "at": "sections[0].parts[0].blocks[0].params.rows[6].then[0].value",
               "inLoop": false,
               "part": "cover",
               "use": "value"
@@ -323,6 +336,19 @@
             }
           ],
           "uses": ["value"]
+        },
+        {
+          "inLoop": false,
+          "path": "facts.recipe.coverObjective",
+          "places": [
+            {
+              "at": "sections[0].parts[0].blocks[0].params.rows[6].if",
+              "inLoop": false,
+              "part": "cover",
+              "use": "condition"
+            }
+          ],
+          "uses": ["condition"]
         }
       ],
       "options": {},
@@ -372,6 +398,10 @@
                         "label": "Natural resource district",
                         "source": "scene",
                         "value": "{{ facts.office.district }}"
+                      },
+                      {
+                        "if": "facts.recipe.coverObjective",
+                        "then": [{ "label": "VQO to meet", "source": "scene", "value": "{{ facts.objective }}" }]
                       },
                       {
                         "label": "General location",

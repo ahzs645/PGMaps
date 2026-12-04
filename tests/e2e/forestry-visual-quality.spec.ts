@@ -335,13 +335,19 @@ async function openDrawnTimber(page: Page) {
   return panel
 }
 
-/** How the road view looks is in its bar's View options panel; this opens it and returns the panel. */
-async function openViewOptions(page: Page) {
+/**
+ * How the road view looks is in its bar's View options panel, in tabs (General, Trees, Water, Roads); this opens it
+ * on `tab` and returns the panel. The panel remembers its last tab in this browser, so always name the one wanted.
+ */
+async function openViewOptions(page: Page, tab: 'General' | 'Trees' | 'Water' | 'Roads' = 'General') {
   const controls = page.getByRole('region', { name: 'Road view controls' })
   await showRoadOptions(controls)
   await controls.getByRole('button', { name: /^View options/ }).click()
   const panel = page.getByTestId('road-view-options')
   await expect(panel).toBeVisible()
+  const tabButton = panel.getByRole('tab', { name: tab, exact: true })
+  await tabButton.click()
+  await expect(tabButton).toHaveAttribute('aria-selected', 'true')
   return panel
 }
 
@@ -908,8 +914,31 @@ test.describe('forestry visual quality', () => {
     // Preview defaults to forward-facing driving and illustrative timber.
     await showStep(page, 'visit')
     await page.getByRole('button', { name: 'Look from the road' }).click()
-    await expectSelected((await openViewOptions(page)).getByLabel('Where to look'), '')
+    const viewOptions = await openViewOptions(page)
+    await expectSelected(viewOptions.getByLabel('Where to look'), '')
+    // Closing a dropdown inside the panel, by a press elsewhere in the panel or by Escape, closes the dropdown only;
+    // switching tabs never closes the panel. The next Escape closes the panel.
+    const whereToLook = viewOptions.getByLabel('Where to look')
+    await whereToLook.click()
+    await expect(page.getByRole('listbox').last()).toBeVisible()
+    // A press on the panel's own padding, by its place: with the list open the page's body takes no pointer events
+    // (Radix's modal select), so a locator click would wait for an element that cannot be hit.
+    const panelBox = (await viewOptions.getByRole('tabpanel').boundingBox())!
+    await page.mouse.click(panelBox.x + 4, panelBox.y + 4)
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    await expect(viewOptions).toBeVisible()
+    await whereToLook.click()
+    await expect(page.getByRole('listbox').last()).toBeVisible()
+    await expect(async () => {
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('listbox')).toHaveCount(0, { timeout: 1_000 })
+    }).toPass()
+    await expect(viewOptions).toBeVisible()
+    await viewOptions.getByRole('tab', { name: 'Trees', exact: true }).click()
+    await expect(viewOptions.getByLabel('Tree shading', { exact: true })).toBeVisible()
+    await viewOptions.getByRole('tab', { name: 'General', exact: true }).click()
     await page.keyboard.press('Escape')
+    await expect(viewOptions).toBeHidden()
     await openDrawnTimber(page)
     await expect(page.getByRole('button', { name: 'Baked from 3D', exact: true })).toHaveAttribute(
       'aria-pressed',
@@ -961,7 +990,7 @@ test.describe('forestry visual quality', () => {
     // regrows the stand or stops it drawing.
     const stemsBefore = (await readMapState(page))?.treeCount
     await page.keyboard.press('Escape')
-    const looks = await openViewOptions(page)
+    const looks = await openViewOptions(page, 'Trees')
     await choose(looks.getByLabel('Tree light', { exact: true }), 'site')
     await choose(looks.getByLabel('Tree shadows', { exact: true }), 'off')
     await choose(looks.getByLabel('While moving', { exact: true }), 'reduced')

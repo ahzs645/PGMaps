@@ -12,6 +12,7 @@ import {
   MASK_COLORS,
   OTHER_RIDGE_LAYER_COLOR,
   ROAD_COLOR,
+  SCENE_ROAD_COLORS,
   TREE_FREE_COLOR,
   SCREENED_COLOR,
   STAND_TREE_COLORS,
@@ -159,6 +160,8 @@ export type PlanMapLegendProps = {
   privateParcels?: boolean
   /** Tree-free areas drawn for the road view's timber. */
   treeFreeAreas?: boolean
+  /** Roads the road view keeps its timber off (`sceneRoads.ts`), by kind; absent: none drawn. */
+  sceneRoads?: { mapped: boolean; added: boolean; tenure: boolean }
   /** A stand prescription's trees drawn: kept, taken and protected (`stand/`). */
   standTrees?: boolean
   /** The stand profile's strip drawn while the prescription dialog shows it. */
@@ -204,6 +207,9 @@ export function PlanMapLegend(props: PlanMapLegendProps) {
     !props.privateParcels &&
     !evqo.length &&
     !props.treeFreeAreas &&
+    !props.sceneRoads?.mapped &&
+    !props.sceneRoads?.added &&
+    !props.sceneRoads?.tenure &&
     !props.standTrees &&
     !props.viewsOfInterest?.views &&
     !props.viewsOfInterest?.arrows &&
@@ -231,6 +237,9 @@ export function PlanMapLegend(props: PlanMapLegendProps) {
             existingOpenings ||
             masks.length > 0 ||
             props.treeFreeAreas ||
+            props.sceneRoads?.mapped ||
+            props.sceneRoads?.added ||
+            props.sceneRoads?.tenure ||
             props.standTrees) && (
             <MapLegendSection title="Proposal" data-legend-section="proposal">
               {blocks.count > 0 && (
@@ -263,6 +272,30 @@ export function PlanMapLegend(props: PlanMapLegendProps) {
                   color={TREE_FREE_COLOR}
                   swatch={<AreaSwatch color={TREE_FREE_COLOR} dashed />}
                   label="Tree-free area (road view)"
+                />
+              )}
+              {props.sceneRoads?.mapped && (
+                <Row
+                  id="scene-road:mapped"
+                  color={SCENE_ROAD_COLORS.mapped}
+                  shape="line"
+                  label="Mapped road kept clear (road view)"
+                />
+              )}
+              {props.sceneRoads?.added && (
+                <Row
+                  id="scene-road:added"
+                  color={SCENE_ROAD_COLORS.added}
+                  shape="line"
+                  label="Road you added (road view)"
+                />
+              )}
+              {props.sceneRoads?.tenure && (
+                <Row
+                  id="scene-road:tenure"
+                  color={SCENE_ROAD_COLORS.tenure}
+                  shape="line"
+                  label="Tenure road found: click to add"
                 />
               )}
               {props.standTrees && (

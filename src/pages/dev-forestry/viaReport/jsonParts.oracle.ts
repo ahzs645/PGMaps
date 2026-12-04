@@ -10,6 +10,7 @@ import {
   CERTIFICATION_STATEMENTS,
   generalLocationRow,
   missingFields,
+  objectiveName,
   officeRow,
   preparerRow,
   proposedBlocks,
@@ -41,6 +42,9 @@ const cover: ReportPart = {
         'scene',
       ),
       officeRow(ctx, 'district', 'Natural resource district'),
+      ...(ctx.recipeParts?.includes('four-panel-summary-form')
+        ? [field('VQO to meet', objectiveName(ctx), 'scene')]
+        : []),
       generalLocationRow(ctx),
       field('Date', ctx.date.toISOString().slice(0, 10), 'run'),
     ]

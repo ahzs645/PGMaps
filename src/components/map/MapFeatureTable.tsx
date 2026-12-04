@@ -22,6 +22,7 @@ import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
+import { useDismissLayer } from '@/components/ui/dismiss-layer'
 import { LayerSwatch, type LayerSwatchShape } from '@/components/ui/layer-list-item'
 import { SearchInput } from '@/components/ui/map-panels'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
@@ -1240,30 +1241,19 @@ function LayerPicker<TLayerId extends string>({
     }
   }, [anchorRef, showOnlyInViewEnabled])
 
-  useEffect(() => {
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target
-      if (!(target instanceof Element)) return
-      // The panel body renders twice (mobile card + desktop pane), so both pickers
-      // are mounted at once. Ignore clicks inside *either* picker root, otherwise
-      // one instance dismisses the other before its click lands.
-      if (target.closest('[data-layer-picker-root]')) return
-      onClose()
-    }
-    // Capture, and mark the key handled: the phone card closes itself on an unhandled Escape, so
-    // one press would otherwise close the layer list and the whole card behind it.
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      onClose()
-    }
-    window.addEventListener('pointerdown', handlePointerDown)
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => {
-      window.removeEventListener('pointerdown', handlePointerDown)
-      window.removeEventListener('keydown', handleKeyDown, true)
-    }
-  }, [onClose])
+  // A press outside either picker root, or Escape, closes it (`dismiss-layer.ts`): a layer opened from inside it keeps
+  // it open. The panel body renders twice (mobile card + desktop pane), so both pickers are mounted at once; a press
+  // inside *either* picker root is inside, otherwise one instance dismisses the other before its click lands. The
+  // Escape is marked handled: the phone card closes itself on an unhandled Escape, so one press would otherwise close
+  // the layer list and the whole card behind it.
+  const pickerRef = useRef<HTMLDivElement>(null)
+  useDismissLayer({
+    open: true,
+    layer: pickerRef,
+    inside: [anchorRef],
+    isInside: (target) => !!target.closest('[data-layer-picker-root]'),
+    onDismiss: onClose,
+  })
 
   const normalized = layerQuery.trim().toLowerCase()
   const visibleLayers = normalized ? layers.filter((item) => item.label.toLowerCase().includes(normalized)) : layers
@@ -1272,6 +1262,8 @@ function LayerPicker<TLayerId extends string>({
 
   return createPortal(
     <div
+      ref={pickerRef}
+      data-floating-layer=""
       data-layer-picker-root="true"
       data-layer-picker-placement={position.placement}
       className="fixed z-[100] flex flex-col overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-xl"

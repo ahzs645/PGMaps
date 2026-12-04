@@ -55,6 +55,25 @@ describe('VIA figure style presets', () => {
       }
     for (const preset of VIA_STYLE_PRESETS)
       for (const ramp of preset.ramps ?? []) for (const c of ramp.classes) expect(c.color).toMatch(HEX)
+    // The report maps' own symbols too, each citing its reference by document and page.
+    for (const preset of VIA_STYLE_PRESETS)
+      for (const [name, entry] of Object.entries(preset.mapSymbols ?? {})) {
+        expect(entry!.spec, `${preset.id} ${name}`).toMatch(/\b\d{2} p\d+/)
+        for (const colour of colours(entry!.symbol)) expect(colour, `${preset.id} ${name}`).toMatch(HEX)
+        if (entry!.symbol.kind === 'point' && entry!.symbol.secondary) expect(entry!.symbol.secondary).toMatch(HEX)
+        expect('source' in entry!.data || 'missing' in entry!.data).toBe(true)
+      }
+  })
+
+  it('give the bare-earth style the location map’s wildlife tree patches, viewpoint discs and fields of view', () => {
+    const map = presetById('bare-earth-landform-fill').mapSymbols!
+    expect(map.retention?.symbol).toMatchObject({ kind: 'area', fill: '#62a943' })
+    expect(map.viewpoint?.symbol).toMatchObject({ kind: 'point', color: '#fffe00' })
+    expect(map.viewWedge?.symbol.kind).toBe('area')
+    // What is now drawn is no longer listed as a gap; the lines of force still are.
+    const gaps = presetById('bare-earth-landform-fill').gaps.join(' ')
+    expect(gaps).toMatch(/lines of force/)
+    expect(gaps).not.toMatch(/wildlife tree patches \(#62a943\)/)
   })
 
   it('paint block ground where the reference renders cut ground, with sampled colours and a cited spec', () => {
@@ -97,6 +116,7 @@ describe('VIA figure style presets', () => {
         ...(preset.panelLabels?.labels ?? []),
         ...(preset.vsuBadge ? [...preset.vsuBadge.lines, ...preset.vsuBadge.keyLines] : []),
         ...(preset.labels?.existing ? [preset.labels.existing.title] : []),
+        ...Object.values(preset.mapSymbols ?? {}).map((entry) => entry!.symbol.label),
       ]
       for (const text of strings) expect(pdfTextUnfolded(text), text).toEqual([])
     }

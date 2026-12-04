@@ -631,7 +631,27 @@ export type ViewpointRecord = {
    * and fall back to the review's own `viewpointType` (recorded before types were kept per view).
    */
   type?: ViewpointTypeId
+  /** Whether the viewpoint is an established one (a district's or an inventory's) or added for this assessment. */
+  standing?: ViewpointStanding
+  /**
+   * A post-harvest check's comparison (30): the earlier assessment's viewpoint nearest this one, as that report names
+   * it, and whether it shows the same view. The reviewer's, read from the earlier report; never matched by PGMaps.
+   */
+  earlierViewpoint?: string
+  sameAsEarlier?: SameView
 }
+
+/** Whether a viewpoint is an established one or one added for this assessment (28, 29 Table 3). */
+export const VIEWPOINT_STANDINGS = { established: 'Established', supplemental: 'Supplemental' } as const
+export type ViewpointStanding = keyof typeof VIEWPOINT_STANDINGS
+
+/** Whether a viewpoint shows the same view as the earlier assessment's (30's baseline). */
+export const SAME_VIEW = {
+  yes: 'Yes, the same place and view',
+  partly: 'Partly: nearby, or a different direction',
+  no: 'No',
+} as const
+export type SameView = keyof typeof SAME_VIEW
 
 /** A key viewpoint the reviewer chose for the report: a saved view's name, and why. */
 export type KeyViewpointRecord = { view: string; reason?: string }
@@ -1072,6 +1092,15 @@ function parseViewpointRecord(value: Record<string, unknown>): ViewpointRecord {
     type:
       typeof value.type === 'number' && [1, 2, 3, 4, 5].includes(value.type)
         ? (value.type as ViewpointTypeId)
+        : undefined,
+    standing:
+      typeof value.standing === 'string' && value.standing in VIEWPOINT_STANDINGS
+        ? (value.standing as ViewpointStanding)
+        : undefined,
+    earlierViewpoint: text(value.earlierViewpoint, 200),
+    sameAsEarlier:
+      typeof value.sameAsEarlier === 'string' && value.sameAsEarlier in SAME_VIEW
+        ? (value.sameAsEarlier as SameView)
         : undefined,
   })
 }

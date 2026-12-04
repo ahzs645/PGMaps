@@ -272,3 +272,39 @@ export function viewCaptureCamera(view: {
     eyeHeightMeters: eye?.reference === 'ground' ? eye.meters : null,
   }
 }
+
+/**
+ * Where a saved view's eye stood above sea level, metres, from what the view kept, first found: its framed figure's
+ * camera (an unframed figure's camera prints 0, so it is never read), the stand's pose it was saved at (the drive's
+ * own eye), else the planned view's surveyed eye or photo altitude (`viewCaptureCamera`'s `surveyedEyeMeters`). Null
+ * when none is known: a printed elevation is never guessed.
+ */
+export function savedViewEyeElevation(view: {
+  figure?: { frameImage?: unknown; camera?: { elevationM: number } } | null
+  poseEyeMeters?: number | null
+  surveyedEyeMeters?: number | null
+}): number | null {
+  const known = (value: number | null | undefined): value is number =>
+    value !== null && value !== undefined && Number.isFinite(value)
+  const framed = view.figure?.frameImage ? view.figure.camera?.elevationM : null
+  if (known(framed)) return framed
+  if (known(view.poseEyeMeters)) return view.poseEyeMeters
+  return known(view.surveyedEyeMeters) ? view.surveyedEyeMeters : null
+}
+
+/**
+ * The pitch of a saved view's picture, degrees above level (negative below), from what the view kept: a framed
+ * figure's fixed frame pitch (`FigureFrame.pitchDeg`, the scene's own frame), else, for a figure drawn at the drive's
+ * pose (unframed), that pose's map pitch less 90. A framed figure whose frame chose its own pitch from the landform keeps
+ * none, so null: a printed pitch is never guessed.
+ */
+export function savedViewPitch(view: {
+  figure?: { frameImage?: unknown } | null
+  framePitchDeg?: number | null
+  poseMapPitch?: number | null
+}): number | null {
+  const known = (value: number | null | undefined): value is number =>
+    value !== null && value !== undefined && Number.isFinite(value)
+  if (view.figure?.frameImage) return known(view.framePitchDeg) ? view.framePitchDeg : null
+  return known(view.poseMapPitch) ? view.poseMapPitch - 90 : null
+}

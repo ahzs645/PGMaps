@@ -133,6 +133,43 @@ export const RECIPE_OPTION_FIELDS: readonly RecipeOptionField[] = [
     whenAbsent: false,
   },
   {
+    key: 'harvestPhase',
+    label: 'Four-panel wording',
+    kind: 'choice',
+    choices: [
+      { value: 'planned', label: 'A proposal, before harvest (28, 29)' },
+      { value: 'harvested', label: 'A harvest already made (30)' },
+    ],
+    whenAbsent: 'planned',
+  },
+  {
+    key: 'bareEarth',
+    label: 'Four-panel bare earth',
+    kind: 'choice',
+    choices: [
+      { value: 'analysis', label: 'The view’s analysis figure' },
+      { value: 'render', label: 'A render with the trees off, from the road view (28 to 30)' },
+    ],
+    whenAbsent: 'analysis',
+  },
+  {
+    key: 'sheetFacts',
+    label: 'Four-panel facts',
+    kind: 'choice',
+    choices: [
+      { value: 'side', label: 'Down the side' },
+      { value: 'band', label: 'In a band across the top' },
+      { value: 'reference', label: 'Under a title bar, in boxed groups across the top (28 to 30)' },
+    ],
+    whenAbsent: 'side',
+  },
+  {
+    key: 'sheetDefinitions',
+    label: 'VQO definitions table along the four-panel sheet’s edge (28 to 30)',
+    kind: 'flag',
+    whenAbsent: false,
+  },
+  {
     key: 'figurePagePaper',
     label: 'Figure pages',
     kind: 'choice',
@@ -158,6 +195,22 @@ export const RECIPE_OPTION_FIELDS: readonly RecipeOptionField[] = [
     step: 0.05,
     hint: 'Blank: 1.33 (4:3). 06 and 07 print them nearly square (about 0.94).',
   },
+  {
+    key: 'mapViewpoints',
+    label: 'Viewpoints on the maps',
+    kind: 'choice',
+    choices: [
+      { value: 'plain', label: 'A mark and its name, with a viewing arrow or field' },
+      { value: 'reference', label: 'Labelled with place and elevation, red arrow, dashed field edges (28 to 30)' },
+    ],
+    whenAbsent: 'plain',
+  },
+  {
+    key: 'mapTables',
+    label: 'Inventory and viewing details tables on the maps (28 to 30)',
+    kind: 'flag',
+    whenAbsent: false,
+  },
 ]
 
 /**
@@ -170,9 +223,16 @@ export const LAYOUT_OPTION_PARTS: Partial<Record<keyof RecipeOptions, readonly s
   widePairAspect: ['photo-simulation-pairs', 'viewpoint-sections'],
   sheetsFullPage: ['calculations', 'appendix-sheets'],
   figurePagePaper: ['ea-figure-pages'],
+  harvestPhase: ['four-panel-declaration', 'four-panel-summary-form', 'four-panel-sheets'],
+  bareEarth: ['four-panel-sheets'],
+  sheetFacts: ['four-panel-sheets'],
+  sheetDefinitions: ['four-panel-sheets'],
   figurePanorama: ['ea-figure-pages'],
   overviewMapAspect: ['overview-map'],
   locationMapAspect: ['viewpoint-pages', 'viewpoint-sections', 'ea-figure-pages'],
+  // The maps `composeReportMap` draws: the overview, the landscape 11 × 17 sheet and the location maps.
+  mapViewpoints: ['overview-map', 'overview-sheet', 'viewpoint-pages', 'viewpoint-sections', 'board-comparison'],
+  mapTables: ['overview-map', 'overview-sheet', 'viewpoint-pages', 'viewpoint-sections', 'board-comparison'],
 }
 
 /** The layout options that change something `parts` prints, in the editor's order. */

@@ -1,0 +1,109 @@
+/// <reference lib="webworker" />
+/** Runs `tileChm.ts` on a LAS/LAZ `File` off the page, read a chunk at a time. */
+import { createLazPerf, type LazPerf } from 'laz-perf'
+import wasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
+import { inspectLas } from './lasInspect'
+import { planLargeLaz, type NativeBox } from './largeLaz'
+import { chmGeoTiff } from './chmGeoTiff'
+import { CHM_MAX_HEIGHT_M, groundNear, tileChm, type ChmGrid, type GroundPoints, type TileChmStats } from './tileChm'
+import { gridSummary } from './tileChmFolder'
+
+/** The longest side of the picture a finished tile is drawn with on the map. */
+const PREVIEW_MAX = 512
+
+/** The grid shrunk by taking the highest cell in each block, for drawing. */
+function preview(grid: ChmGrid) {
+  const step = Math.max(1, Math.ceil(Math.max(grid.width, grid.height) / PREVIEW_MAX))
+  const width = Math.ceil(grid.width / step),
+    height = Math.ceil(grid.height / step)
+  const values = new Float32Array(width * height).fill(NaN)
+  for (let row = 0; row < grid.height; row++)
+    for (let col = 0; col < grid.width; col++) {
+      const v = grid.values[row * grid.width + col]
+      const at = Math.floor(row / step) * width + Math.floor(col / step)
+      if (v === v && !(values[at] >= v)) values[at] = v
+    }
+  return { width, height, step, values }
+}
+
+export type TileChmJob =
+  | { id: number; type: 'chm'; file: File; extraGround?: GroundPoints[]; box?: NativeBox }
+  | { id: number; type: 'ground'; file: File; boxes: NativeBox[] }
+export type TileChmReply =
+  | { id: number; type: 'progress'; phase: string; done: number; total: number }
+  | {
+      id: number
+      type: 'chm'
+      grid: Omit<ChmGrid, 'values'>
+      tif: Uint8Array
+      preview: { width: number; height: number; step: number; values: Float32Array }
+      summary: { filledCells: number; maxHeightM: number | null }
+      stats: TileChmStats
+      epsg: number | null
+    }
+  | { id: number; type: 'ground'; ground: GroundPoints }
+  | { id: number; type: 'error'; message: string }
+
+const scope = globalThis as unknown as DedicatedWorkerGlobalScope
+let laz: Promise<LazPerf> | undefined
+
+scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
+  try {
+    const plan = await planLargeLaz(job.file, await inspectLas(job.file))
+    const module = plan.header.compressed ? await (laz ??= createLazPerf({ locateFile: () => wasmUrl })) : null
+    const read = async (c: { start: number; bytes: number }) =>
+      new Uint8Array(await job.file.slice(c.start, c.start + c.bytes).arrayBuffer())
+    if (job.type === 'ground') {
+      let last = 0
+      const ground = await groundNear(module, plan, read, job.boxes, (done, total) => {
+        const t = Date.now()
+        if (done < total && t - last < 250) return
+        last = t
+        scope.postMessage({ id: job.id, type: 'progress', phase: 'edges', done, total } satisfies TileChmReply)
+      })
+      const reply: TileChmReply = { id: job.id, type: 'ground', ground }
+      scope.postMessage(reply, [ground.xy.buffer, ground.z.buffer])
+      return
+    }
+    let last = 0
+    const { grid, stats } = await tileChm({
+      module,
+      plan,
+      read,
+      extraGround: job.extraGround,
+      box: job.box,
+      onProgress: (phase, done, total) => {
+        const t = Date.now()
+        if (done < total && t - last < 250) return
+        last = t
+        scope.postMessage({ id: job.id, type: 'progress', phase, done, total } satisfies TileChmReply)
+      },
+    })
+    if (!plan.epsg) throw Error('The file names no CRS (EPSG code), so its canopy model cannot be placed on a map.')
+    scope.postMessage({ id: job.id, type: 'progress', phase: 'writing', done: 0, total: 1 } satisfies TileChmReply)
+    const tif = chmGeoTiff(
+      grid,
+      plan.epsg,
+      `Canopy height (m): highest return in each ${grid.cellM} m cell above a ground TIN (classes 2 and 9), 0 to ${CHM_MAX_HEIGHT_M} m, from ${job.file.name}`,
+    )
+    const small = preview(grid)
+    const meta = { west: grid.west, north: grid.north, width: grid.width, height: grid.height, cellM: grid.cellM }
+    const reply: TileChmReply = {
+      id: job.id,
+      type: 'chm',
+      grid: meta,
+      tif,
+      preview: small,
+      summary: gridSummary(grid.values),
+      stats,
+      epsg: plan.epsg,
+    }
+    scope.postMessage(reply, [tif.buffer, small.values.buffer])
+  } catch (error) {
+    scope.postMessage({
+      id: job.id,
+      type: 'error',
+      message: error instanceof Error ? error.message : String(error),
+    } satisfies TileChmReply)
+  }
+}

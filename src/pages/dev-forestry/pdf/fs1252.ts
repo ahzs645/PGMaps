@@ -43,6 +43,24 @@ export type FormMetadata = {
    * the licence and cutting permit, else the proposed blocks (`reportSubtitle`).
    */
   documentTitle?: string
+  /**
+   * Not on the FS1252: who made the maps and renders, and their designation, for a report that signs them apart from
+   * the assessment (the four-panel VIA's sign-off, 28 to 30). Never filled from *Use my details*, which is the
+   * evaluator's.
+   */
+  mapper?: string
+  mapperDesignation?: string
+  /** Not on the FS1252: how the renders were made, as the reviewer words it ("ArcGIS Pro and a game engine on LiDAR"). */
+  renderMethod?: string
+  /**
+   * Not on the FS1252: a post-harvest check's record (30). What changed in the blocks since the assessment before
+   * harvest; when harvesting was completed, who confirmed it, and where the harvested shapes were taken from. The
+   * reviewer's words, never inferred from the scene or a record read.
+   */
+  baselineChanges?: string
+  harvestCompletedOn?: string
+  harvestConfirmedBy?: string
+  harvestShapeSource?: string
 }
 /** Who gave a design row: the reviewer, or the model's measurement. */
 export type DesignSource = 'reviewer' | 'modelled'

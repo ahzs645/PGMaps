@@ -92,7 +92,14 @@ export type OfficeFields = Partial<
     | 'evaluatorOrganisation'
     | 'lakeManagementZone'
     | 'inventoryDate'
-    | 'documentTitle',
+    | 'documentTitle'
+    | 'mapper'
+    | 'mapperDesignation'
+    | 'renderMethod'
+    | 'baselineChanges'
+    | 'harvestCompletedOn'
+    | 'harvestConfirmedBy'
+    | 'harvestShapeSource',
     string
   >
 >
@@ -224,12 +231,38 @@ export interface ReportContext {
      * lines it does not carry follow it. Absent, it is fitted under its heading with the calculation strip.
      */
     sheetsFullPage?: boolean
+    /**
+     * Whether the report checks a harvest already made (`harvested`: the post-harvest four-panel report, 30) or
+     * assesses a proposal (`planned`, the default). Changes the four-panel parts' wording only, never a figure.
+     */
+    harvestPhase?: 'planned' | 'harvested'
+    /**
+     * The four-panel sheets' second place: the view's analysis figure (`analysis`, the default) or a bare-earth render
+     * from the view's pose with the trees off and the recipe's figure style drawn (`render`, 28 to 30), which Save &
+     * export captures from the road view.
+     */
+    bareEarth?: 'analysis' | 'render'
+    /**
+     * Where a four-panel sheet prints the viewpoint's facts: down the side (the default), in a band of ruled cells across
+     * the top (`band`), or under 28 to 30's head (`reference`): a title bar, then the facts in boxed groups (Viewpoint,
+     * Analysis Parameters, Objective\Outcome, Disturbance Details, Analysis Summary) across the top.
+     */
+    sheetFacts?: 'side' | 'band' | 'reference'
+    /** A four-panel sheet prints 28 to 30's VQO definitions table along its right edge; off when absent. */
+    sheetDefinitions?: boolean
     /** The paper of the figure pages (26): `letter` landscape (the default) or `tabloid`, 11 × 17 landscape. */
     figurePagePaper?: 'letter' | 'tabloid'
     /** The overview map's shape, times as wide as tall (4:3 when absent): 1 square (01, 06), about 0.7 portrait (07, 21). */
     overviewMapAspect?: number
     /** Each viewpoint's location map, times as wide as tall (4:3 when absent): about 0.94 in 06 and 07. */
     locationMapAspect?: number
+    /**
+     * How the overview, location and landscape 11 × 17 maps draw a viewpoint (`ReportMapLook.viewpoints`): `plain`
+     * (the default) or `reference`, 28 to 30's labelled disc, red direction arrow and dashed field-of-view edges.
+     */
+    mapViewpoints?: 'plain' | 'reference'
+    /** The inventory and viewing details tables boxed on those maps (`ReportMapLook.tables`, 28 to 30); off when absent. */
+    mapTables?: boolean
   }
   /**
    * Maps and extra pictures the page captured for the report (`useVisualsExport`); all optional, a part without the
@@ -297,6 +330,18 @@ export interface ReportImages {
       }
     >
   >
+  /**
+   * Per viewpoint whose before picture is a field photograph: PGMaps' render before harvest from the same pose, for a
+   * layout that prints both (the four-panel sheets, 28). Absent where the before picture is itself a render, or the
+   * after picture is another engine's (a pair is always one renderer's).
+   */
+  beforeRender?: Readonly<Record<string, ReportFigure>>
+  /**
+   * Per viewpoint: PGMaps' bare-earth render from the view's framed pose (the four-panel sheets' second place, 28 to
+   * 30): the road view with its trees off and the recipe's figure style drawn, after harvest. Captured only when the
+   * recipe asks (`recipeOptions.bareEarth === 'render'`); the view's analysis figure stands in its place otherwise.
+   */
+  bareEarth?: Readonly<Record<string, ReportFigure>>
   /** Overhead and oblique renders of the blocks (01 p7 model confirmation). */
   overhead?: readonly ReportFigure[]
   /**

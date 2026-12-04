@@ -36,10 +36,12 @@ import {
 import {
   areaSymbolOps,
   lineSymbolOps,
+  pointSymbolOps,
   swatchOps,
   symbolKeyColor,
   type AreaSymbol,
   type LineSymbol,
+  type PointSymbol,
 } from '@/lib/mapSheet/symbols'
 import { fitText, textWidth } from '@/lib/mapSheet/textMetrics'
 import { ASSESSMENT_VIEWPOINT_COLOR, ROAD_COLOR } from './planMapStyle'
@@ -70,6 +72,36 @@ export interface ReportViewpoint {
   /** Compass bearing of the view's centre line, and its horizontal field, degrees; null when not kept. */
   bearingDeg: number | null
   fovDeg: number | null
+  /**
+   * The eye's elevation above sea level, metres, where the saved view knows it (its framed camera, its stand's pose or
+   * a surveyed eye); the reference viewpoint label prints it, and leaves its line out when absent.
+   */
+  elevationM?: number | null
+  /**
+   * The visual landscape inventory unit the view looks at, as its saved figure chose it (`SavedFigure.rating`, from
+   * the live `REC_VISUAL_LANDSCAPE_INVENTORY` read through `inventoryBadge`); the map's inventory table prints it.
+   */
+  inventory?: { vsu?: string; vsc?: string; vac?: string; evc?: string; vqo?: string; date?: string } | null
+}
+
+/**
+ * How the report's maps draw their viewpoints and what they box on the map, the recipe's choice (`mapViewpoints`,
+ * `mapTables`): absent, everything draws exactly as before.
+ */
+export interface ReportMapLook {
+  /**
+   * `reference`: as 28 to 30's location map draws a viewpoint: a yellow disc lettered "VP", a label of its name, its
+   * latitude and longitude to eight places and its elevation, a solid red arrow along the view's direction and its
+   * field of view's two edges as dashed red lines (never a filled wedge), keyed in the legend by one small diagram.
+   * `plain` (the default): the star or the style's mark, a viewing arrow or the style's filled wedge, and the name.
+   */
+  viewpoints?: 'plain' | 'reference'
+  /**
+   * Boxed tables drawn on the map (28 to 30): the visual landscape inventory unit each viewpoint looks at (EVQO, VAC,
+   * VLI, EVC, VSC, date) at the top, and the viewing details (name, direction, field of view) at the bottom. Never on
+   * the regional map.
+   */
+  tables?: boolean
 }
 
 export interface ReportMapFeatures {
@@ -87,6 +119,8 @@ export interface ReportMapFeatures {
    * (`ReportMapStyle`). Absent: every map keeps its own.
    */
   symbols?: ReportMapStyle
+  /** The recipe's viewpoint look and map tables (`ReportMapLook`); absent, the maps draw as before. */
+  look?: ReportMapLook
 }
 
 /**
@@ -94,7 +128,26 @@ export interface ReportMapFeatures {
  * overview map, the 11 × 17 sheet in either style and the figure page's location map, and listed in their legends.
  * A role the style does not draw keeps the map's own symbol.
  */
-export type ReportMapStyle = { block?: AreaSymbol; opening?: AreaSymbol }
+export type ReportMapStyle = {
+  block?: AreaSymbol
+  opening?: AreaSymbol
+  /** The style's own symbol for each established VQO; a code it does not give keeps the maps' hatch (`vqoSymbol`). */
+  vqo?: Partial<Record<EvqoCode, AreaSymbol>>
+  /**
+   * The style's map-only symbols (`ViaMapSymbols`), drawn by `composeReportMap` (the overview, location and regional
+   * maps and the landscape 11 × 17 sheet; never the figure page's maps or the portrait end map, which keep their
+   * own): wildlife tree patches (`ReportMapFeatures.retention`), each viewpoint's mark in place of the star, and a
+   * field-of-view wedge per viewpoint (`viewWedge`) in place of the viewing arrows. Absent, none of them is drawn
+   * and the maps draw exactly as before.
+   */
+  retention?: AreaSymbol
+  viewpoint?: PointSymbol
+  viewWedge?: AreaSymbol
+}
+
+/** Whether a map style changes anything the report's maps draw. */
+const restyles = (style: ReportMapStyle | undefined) =>
+  !!(style?.block || style?.opening || style?.vqo || style?.retention || style?.viewpoint || style?.viewWedge)
 
 export type ReportMapKind = 'overview' | 'location' | 'regional' | 'sheet'
 
@@ -263,6 +316,8 @@ export function reportMapFeatures(input: {
   masks?: ReadonlyArray<{ name: string; kind: string; geometry: PolygonGeometry }>
   /** A chosen map style's symbols for the blocks and openings; absent, each map's own. */
   symbols?: ReportMapStyle
+  /** The recipe's viewpoint look and map tables; absent or all off, the maps draw as before. */
+  look?: ReportMapLook
 }): ReportMapFeatures {
   const inventory: Array<ReportMapFeatures['inventory'][number]> = input.units.map((unit) => ({
     id: unit.id,
@@ -290,7 +345,15 @@ export function reportMapFeatures(input: {
     inventory,
     road: input.road && input.road.length > 1 ? input.road : null,
     viewpoints: input.viewpoints.filter((vp) => Number.isFinite(vp.lng) && Number.isFinite(vp.lat)),
-    ...(input.symbols?.block || input.symbols?.opening ? { symbols: input.symbols } : {}),
+    ...(restyles(input.symbols) ? { symbols: input.symbols } : {}),
+    ...(input.look?.viewpoints === 'reference' || input.look?.tables
+      ? {
+          look: {
+            ...(input.look.viewpoints === 'reference' ? { viewpoints: 'reference' as const } : {}),
+            ...(input.look.tables ? { tables: true } : {}),
+          },
+        }
+      : {}),
   }
 }
 
@@ -1269,6 +1332,8 @@ export interface ComposedReportMap {
   scale: string
   /** Labels placed on the map, for the tests and the caption. */
   labels: string[]
+  /** The tables boxed on the map (`ReportMapLook.tables`), as printed; absent when none is drawn. */
+  tables?: Array<{ kind: MapTable['kind']; columns: string[]; rows: string[][] }>
 }
 
 type Box = { x: number; y: number; w: number; h: number }
@@ -1381,6 +1446,470 @@ export function viewpointPlaces<T extends { vp: ReportViewpoint; x: number; y: n
 }
 
 const HALO = { color: '#ffffff', width: 3 }
+
+// ---------------------------------------------------------------- the reference viewpoint look and map tables
+
+/**
+ * The reference's viewpoint (28 p12 legend, sampled at 200 dpi): a yellow disc #fffe00 with a dark edge lettered
+ * "VP", `disc` points across at k = 1; the view's direction a solid red arrow and its field's edges dashed red lines,
+ * the map's road red #e40000. A figure style's viewpoint mark and field-of-view outline give their colours instead.
+ */
+export const REFERENCE_VIEWPOINT = {
+  disc: 13,
+  fill: '#fffe00',
+  edge: '#1a1a1a',
+  line: '#e40000',
+  dash: [5, 3],
+  arrowWidth: 1.6,
+  edgeWidth: 1.2,
+  head: 9,
+  headWidth: 7,
+  /** The arrow's length as a share of the field's edges, and its shortest, points at k = 1. */
+  arrowShare: 0.55,
+  minArrow: 34,
+  /** The field's edges' shortest on the map, points at k = 1, so a near block still shows the field. */
+  minEdge: 46,
+} as const
+
+type ReferenceLook = { fill: string; edge: string; line: string; dash: readonly number[] }
+
+/** The reference look's colours: the style's viewpoint mark and field-of-view outline where it gives them. */
+export function referenceViewpointLook(style: ReportMapStyle | undefined): ReferenceLook {
+  const outline = style?.viewWedge?.outline?.find((stroke) => stroke.width > 0)
+  return {
+    fill: style?.viewpoint?.color ?? REFERENCE_VIEWPOINT.fill,
+    edge: style?.viewpoint?.secondary ?? REFERENCE_VIEWPOINT.edge,
+    line: outline?.color ?? REFERENCE_VIEWPOINT.line,
+    dash: outline?.dash ?? REFERENCE_VIEWPOINT.dash,
+  }
+}
+
+/** The reference's disc, `size` across, lettered "VP". */
+export function referenceDiscOps(x: number, y: number, size: number, k: number, look: ReferenceLook): DrawOp[] {
+  return [
+    { op: 'circle', x, y, r: size / 2, fill: look.fill, stroke: { color: look.edge, width: 1.1 * k } },
+    {
+      op: 'text',
+      x,
+      y,
+      text: 'VP',
+      size: size * 0.4,
+      style: 'bold',
+      color: look.edge,
+      align: 'center',
+      baseline: 'middle',
+    },
+  ]
+}
+
+/** A filled arrowhead at `tip`, pointing along (dx, dy). */
+const headRing = (tip: Point, dx: number, dy: number, head: number, half: number): Point[] => [
+  tip,
+  [tip[0] - dx * head - dy * half, tip[1] - dy * head + dx * half],
+  [tip[0] - dx * head + dy * half, tip[1] - dy * head - dx * half],
+]
+
+/**
+ * A viewpoint's direction and field as the reference draws them: the field's two edges, dashed, from the disc out to
+ * where the field reaches (`reachM`, at least `minEdge`), and a solid arrow with a filled head along the direction.
+ * The map is north-up Web Mercator, so the edges are projected and the arrow follows the screen bearing.
+ */
+export function referenceRayOps(
+  vp: ReportViewpoint,
+  at: Point,
+  reachM: number | null,
+  project: (lngLat: LngLat) => Point,
+  from: number,
+  k: number,
+  look: ReferenceLook,
+): { ops: DrawOp[]; tip: Point; box: Box } {
+  const bearing = vp.bearingDeg ?? 0
+  const fov = Math.min(170, Math.max(5, vp.fovDeg ?? DEFAULT_WEDGE_FOV_DEG))
+  const [x, y] = at
+  const ray = (deg: number) => {
+    const a = (deg * Math.PI) / 180
+    return { dx: Math.sin(a), dy: -Math.cos(a) }
+  }
+  const edgeLength = (deg: number) => {
+    if (reachM === null) return REFERENCE_VIEWPOINT.minEdge * k
+    const [ex, ey] = project(destinationPoint(vp.lng, vp.lat, deg, reachM))
+    const length = Math.hypot(ex - x, ey - y)
+    return Number.isFinite(length) ? Math.max(REFERENCE_VIEWPOINT.minEdge * k, length) : REFERENCE_VIEWPOINT.minEdge * k
+  }
+  const ops: DrawOp[] = []
+  let longest = 0
+  for (const deg of [bearing - fov / 2, bearing + fov / 2]) {
+    const { dx, dy } = ray(deg)
+    const length = edgeLength(deg)
+    longest = Math.max(longest, length)
+    ops.push({
+      op: 'path',
+      parts: [
+        [
+          [x + dx * from, y + dy * from],
+          [x + dx * length, y + dy * length],
+        ],
+      ],
+      closed: false,
+      stroke: {
+        color: look.line,
+        width: REFERENCE_VIEWPOINT.edgeWidth * k,
+        dash: look.dash.map((d) => d * k),
+        cap: 'butt',
+      },
+    })
+  }
+  const { dx, dy } = ray(bearing)
+  const length = Math.max(REFERENCE_VIEWPOINT.minArrow * k, longest * REFERENCE_VIEWPOINT.arrowShare)
+  const head = REFERENCE_VIEWPOINT.head * k
+  const tip: Point = [x + dx * length, y + dy * length]
+  ops.push(
+    {
+      op: 'path',
+      parts: [
+        [
+          [x + dx * from, y + dy * from],
+          [x + dx * (length - head * 0.8), y + dy * (length - head * 0.8)],
+        ],
+      ],
+      closed: false,
+      stroke: { color: look.line, width: REFERENCE_VIEWPOINT.arrowWidth * k, cap: 'butt' },
+    },
+    {
+      op: 'path',
+      parts: [headRing(tip, dx, dy, head, (REFERENCE_VIEWPOINT.headWidth * k) / 2)],
+      closed: true,
+      fill: look.line,
+      stroke: { color: look.line, width: 0.6 * k, join: 'round' },
+    },
+  )
+  return {
+    ops,
+    tip,
+    box: {
+      x: Math.min(x, tip[0]) - 3 * k,
+      y: Math.min(y, tip[1]) - 3 * k,
+      w: Math.abs(tip[0] - x) + 6 * k,
+      h: Math.abs(tip[1] - y) + 6 * k,
+    },
+  }
+}
+
+/**
+ * The reference's viewpoint label: its name, then its latitude over its longitude to eight places as the reference
+ * prints them, then its eye's elevation where one of the place's viewpoints knows it (left out otherwise).
+ */
+export function referenceLabelLines(
+  name: string,
+  vp: ReportViewpoint,
+  members: ReadonlyArray<{ vp: ReportViewpoint }>,
+  k: number,
+): Array<{ text: string; size: number; style: 'bold' | 'normal' }> {
+  const elevation = members.map((member) => member.vp.elevationM).find((m) => m !== null && m !== undefined)
+  const small = 8 * k
+  return [
+    { text: name, size: 10 * k, style: 'bold' },
+    { text: vp.lat.toFixed(8), size: small, style: 'normal' },
+    { text: vp.lng.toFixed(8), size: small, style: 'normal' },
+    ...(elevation !== undefined && elevation !== null && Number.isFinite(elevation)
+      ? [{ text: `${Math.round(elevation)} m`, size: small, style: 'normal' as const }]
+      : []),
+  ]
+}
+
+/** The reference's legend rows for its viewpoints: the disc, then one diagram of the field's edges and the arrow. */
+function referenceLegendRows(k: number, look: ReferenceLook, directed: boolean): LegendRow[] {
+  const disc: LegendRow = {
+    label: 'Viewpoint #',
+    color: look.fill,
+    kind: 'point',
+    draw: (at) => referenceDiscOps(at.x + at.w / 2, at.y + at.h / 2, Math.min(at.h * 1.3, 13 * k), k, look),
+  }
+  if (!directed) return [disc]
+  const diagram: LegendRow = {
+    label: 'Field of View; Viewpoint Direction',
+    color: look.line,
+    kind: 'line',
+    span: 2,
+    captions: [
+      { text: 'Field of View', at: 0.15 },
+      { text: 'Viewpoint Direction', at: 0.5 },
+    ],
+    draw: (at) => {
+      const ox = at.x + 3 * k,
+        oy = at.y + at.h / 2
+      const end = at.x + at.w
+      const stroke = {
+        color: look.line,
+        width: REFERENCE_VIEWPOINT.edgeWidth * k,
+        dash: look.dash.map((d) => d * k * 0.8),
+        cap: 'butt' as const,
+      }
+      const head = 6 * k
+      return [
+        {
+          op: 'path',
+          parts: [
+            [
+              [ox, oy],
+              [end, at.y + at.h * 0.15],
+            ],
+          ],
+          closed: false,
+          stroke,
+        },
+        {
+          op: 'path',
+          parts: [
+            [
+              [ox, oy],
+              [end, at.y + at.h * 0.85],
+            ],
+          ],
+          closed: false,
+          stroke,
+        },
+        {
+          op: 'path',
+          parts: [
+            [
+              [ox, oy],
+              [end - head * 0.8, oy],
+            ],
+          ],
+          closed: false,
+          stroke: { color: look.line, width: REFERENCE_VIEWPOINT.arrowWidth * k, cap: 'butt' },
+        },
+        { op: 'path', parts: [headRing([end, oy], 1, 0, head, 2.5 * k)], closed: true, fill: look.line },
+        ...referenceDiscOps(ox, oy, 7 * k, k, look),
+      ]
+    },
+  }
+  return [disc, diagram]
+}
+
+/** A table boxed on the map: the inventory unit each viewpoint looks at, or each viewpoint's viewing details. */
+export interface MapTable {
+  kind: 'inventory' | 'viewing'
+  title: string | null
+  columns: readonly string[]
+  rows: ReadonlyArray<readonly string[]>
+}
+
+/** The inventory table's columns, as the reference heads them, and the saved figure's value each reads. */
+const INVENTORY_COLUMNS = [
+  ['EVQO', 'vqo'],
+  ['VAC', 'vac'],
+  ['VLI', 'vsu'],
+  ['EVC', 'evc'],
+  ['VSC', 'vsc'],
+  ['Date', 'date'],
+] as const
+
+/**
+ * The map's tables from its viewpoints: the inventory units they look at, once each in viewpoint order, with a column
+ * dropped only when no row has a value for it (a value not read prints blank, never a guess); and each viewpoint's
+ * name, direction and field of view, blank where the view kept none. A table with no row is left out.
+ */
+export function mapTablesFor(viewpoints: readonly ReportViewpoint[]): MapTable[] {
+  const tables: MapTable[] = []
+  const seen = new Set<string>()
+  const units: Array<NonNullable<ReportViewpoint['inventory']>> = []
+  for (const vp of viewpoints) {
+    const unit = vp.inventory
+    if (!unit || !INVENTORY_COLUMNS.some(([, key]) => unit[key])) continue
+    const key = INVENTORY_COLUMNS.map(([, field]) => unit[field] ?? '').join('|')
+    if (seen.has(key)) continue
+    seen.add(key)
+    units.push(unit)
+  }
+  const kept = INVENTORY_COLUMNS.filter(([, field]) => units.some((unit) => unit[field]))
+  if (units.length && kept.length)
+    tables.push({
+      kind: 'inventory',
+      title: null,
+      columns: kept.map(([label]) => label),
+      rows: units.map((unit) => kept.map(([, field]) => unit[field] ?? '')),
+    })
+  if (viewpoints.length) {
+    const degrees = (value: number | null) =>
+      value === null || !Number.isFinite(value) ? '' : `${Math.round(((value % 360) + 360) % 360)}°`
+    tables.push({
+      kind: 'viewing',
+      title: 'Viewing Details',
+      columns: ['VP Name', 'View Direction', 'Field of View'],
+      rows: viewpoints.map((vp) => [vp.name, degrees(vp.bearingDeg), vp.fovDeg === null ? '' : degrees(vp.fovDeg)]),
+    })
+  }
+  return tables
+}
+
+/** A table's size and its drawing at (x, y): a title row, a header row, then a row per entry, ruled in black. */
+function tableLayout(table: MapTable, k: number) {
+  const size = 8 * k,
+    pad = 3.5 * k,
+    rowH = size * 1.7
+  const maxCell = 150 * k
+  const cell = (text: string, bold: boolean) => fitText(text, size, maxCell, bold ? 'bold' : 'normal')
+  const header = table.columns.map((c) => cell(c, true))
+  const body = table.rows.map((row) => row.map((c) => cell(c, false)))
+  const widths = header.map(
+    (h, i) => Math.max(textWidth(h, size, 'bold'), ...body.map((row) => textWidth(row[i] ?? '', size))) + pad * 2,
+  )
+  let w = widths.reduce((sum, width) => sum + width, 0)
+  const title = table.title ? cell(table.title, true) : null
+  if (title) {
+    const titleW = textWidth(title, size, 'bold') + pad * 2
+    if (titleW > w) {
+      const grow = (titleW - w) / widths.length
+      for (let i = 0; i < widths.length; i++) widths[i] += grow
+      w = titleW
+    }
+  }
+  const h = rowH * (body.length + 1 + (title ? 1 : 0))
+  const draw = (x: number, y: number): DrawOp[] => {
+    const line = { color: '#000000', width: 0.6 * k }
+    const ops: DrawOp[] = [{ op: 'rect', x, y, w, h, fill: '#ffffff', fillOpacity: 0.95, stroke: line }]
+    let top = y
+    if (title) {
+      ops.push({
+        op: 'text',
+        x: x + w / 2,
+        y: top + rowH / 2,
+        text: title,
+        size,
+        style: 'bold',
+        color: '#000000',
+        align: 'center',
+        baseline: 'middle',
+      })
+      top += rowH
+      ops.push({
+        op: 'path',
+        parts: [
+          [
+            [x, top],
+            [x + w, top],
+          ],
+        ],
+        closed: false,
+        stroke: line,
+      })
+    }
+    ops.push({ op: 'rect', x, y: top, w, h: rowH, fill: '#e8e8e8', stroke: line })
+    const rows = [header, ...body]
+    rows.forEach((row, j) => {
+      let left = x
+      row.forEach((text, i) => {
+        if (text)
+          ops.push({
+            op: 'text',
+            x: left + widths[i] / 2,
+            y: top + rowH / 2,
+            text,
+            size,
+            ...(j === 0 ? { style: 'bold' as const } : {}),
+            color: '#000000',
+            align: 'center',
+            baseline: 'middle',
+          })
+        left += widths[i]
+      })
+      top += rowH
+      if (j < rows.length - 1)
+        ops.push({
+          op: 'path',
+          parts: [
+            [
+              [x, top],
+              [x + w, top],
+            ],
+          ],
+          closed: false,
+          stroke: line,
+        })
+    })
+    let left = x
+    for (let i = 0; i < widths.length - 1; i++) {
+      left += widths[i]
+      ops.push({
+        op: 'path',
+        parts: [
+          [
+            [left, y + (title ? rowH : 0)],
+            [left, y + h],
+          ],
+        ],
+        closed: false,
+        stroke: line,
+      })
+    }
+    return ops
+  }
+  return { w, h, draw }
+}
+
+/**
+ * The tables' places: the inventory table at the top left beside the north arrow (else the top right), the viewing
+ * details at the bottom between the scale bar and the legend (else above the scale bar, else at the top), each in the
+ * first place inside the frame that meets none of the map's furniture and covers no viewpoint; where every place
+ * covers one, the first that meets no furniture.
+ */
+function placeMapTables(
+  tables: readonly MapTable[],
+  frame: Box,
+  k: number,
+  taken: readonly Box[],
+  viewpoints: readonly Point[],
+  discSize: number,
+): Array<MapTable & { box: Box; ops: DrawOp[] }> {
+  const margin = 8 * k
+  const used: Box[] = [...taken]
+  const out: Array<MapTable & { box: Box; ops: DrawOp[] }> = []
+  const bar = taken[1]
+  const legend = taken[2] ?? null
+  for (const table of tables) {
+    const layout = tableLayout(table, k)
+    const { w, h } = layout
+    const top = frame.y + margin,
+      bottom = frame.y + frame.h - margin - h
+    const left = frame.x + margin,
+      right = frame.x + frame.w - margin - w
+    const afterArrow = frame.x + 48 * k
+    const between = bar ? (bar.x + bar.w + (legend ? legend.x : frame.x + frame.w)) / 2 - w / 2 : left
+    const candidates: Array<[number, number]> =
+      table.kind === 'inventory'
+        ? [
+            [afterArrow, top],
+            [right, top],
+            [afterArrow, top + 40 * k],
+          ]
+        : [
+            [between, bottom],
+            [left, (bar ? bar.y : bottom) - 6 * k - h],
+            [right, top],
+            [afterArrow, top],
+            [right, (legend ? legend.y : bottom) - 6 * k - h],
+          ]
+    const inFrame = (b: Box) =>
+      b.x >= frame.x + 2 &&
+      b.y >= frame.y + 2 &&
+      b.x + b.w <= frame.x + frame.w - 2 &&
+      b.y + b.h <= frame.y + frame.h - 2
+    const boxes = candidates
+      .map(([x, y]) => ({ x, y, w, h }))
+      .filter((b) => inFrame(b) && !used.some((o) => boxesMeet(o, b)))
+    const covers = (b: Box) =>
+      viewpoints.some(
+        ([x, y]) => x > b.x - discSize && x < b.x + b.w + discSize && y > b.y - discSize && y < b.y + b.h + discSize,
+      )
+    const box = boxes.find((b) => !covers(b)) ?? boxes[0]
+    if (!box) continue
+    used.push(box)
+    out.push({ ...table, box, ops: layout.draw(box.x, box.y) })
+  }
+  return out
+}
 
 /**
  * The north arrow the block sheets draw (`composeSheet.ts`): a red needle with a white edge and an N, here in the
@@ -1520,6 +2049,12 @@ type LegendRow = {
   color: string
   kind: 'area' | 'line' | 'point'
   draw: (box: Box) => DrawOp[]
+  /**
+   * A diagram taller than a row (the reference's viewpoint key): how many rows it spans, and its captions in place of
+   * the label, each at a share of its height. Absent: one row, its label beside its swatch.
+   */
+  span?: number
+  captions?: ReadonlyArray<{ text: string; at: number }>
 }
 
 function legendOps(rows: readonly LegendRow[], frame: Box, k: number, avoid: Box): { ops: DrawOp[]; box: Box } {
@@ -1530,12 +2065,15 @@ function legendOps(rows: readonly LegendRow[], frame: Box, k: number, avoid: Box
   const titleSize = 10.5 * k
   const maxText = frame.w * 0.36
   const labels = rows.map((row) => fitText(row.label, size, maxText))
+  const captions = rows.map((row) => (row.captions ?? []).map((caption) => fitText(caption.text, size, maxText)))
+  const texts = rows.flatMap((row, i) => (row.captions ? captions[i] : [labels[i]]))
   const w =
     pad * 2 +
     swatch.w +
     6 * k +
-    Math.max(textWidth('Legend', titleSize, 'bold'), ...labels.map((label) => textWidth(label, size)))
-  const h = pad * 2 + titleSize * 1.3 + rows.length * pitch
+    Math.max(textWidth('Legend', titleSize, 'bold'), ...texts.map((label) => textWidth(label, size)))
+  const spans = rows.map((row) => row.span ?? 1)
+  const h = pad * 2 + titleSize * 1.3 + spans.reduce((sum, span) => sum + span, 0) * pitch
   let box: Box = { x: frame.x + frame.w - 8 * k - w, y: frame.y + frame.h - 8 * k - h, w, h }
   // The scale bar keeps its corner; a legend that would meet it moves up.
   if (boxesMeet(box, avoid)) box = { ...box, y: Math.max(frame.y + 8 * k, avoid.y - 6 * k - h) }
@@ -1551,8 +2089,28 @@ function legendOps(rows: readonly LegendRow[], frame: Box, k: number, avoid: Box
       color: '#000000',
     },
   ]
+  let top = box.y + pad + titleSize * 1.3
   rows.forEach((row, i) => {
-    const y = box.y + pad + titleSize * 1.3 + i * pitch + (pitch - swatch.h) / 2
+    const rowTop = top
+    top += spans[i] * pitch
+    if (row.captions) {
+      // A diagram: drawn over its whole height, its captions where its parts end.
+      const height = spans[i] * pitch
+      ops.push(...row.draw({ x: box.x + pad, y: rowTop, w: swatch.w, h: height }))
+      row.captions.forEach((caption, j) =>
+        ops.push({
+          op: 'text',
+          x: box.x + pad + swatch.w + 6 * k,
+          y: rowTop + caption.at * height,
+          text: captions[i][j],
+          size,
+          color: '#000000',
+          baseline: 'middle',
+        }),
+      )
+      return
+    }
+    const y = rowTop + (pitch - swatch.h) / 2
     ops.push(...row.draw({ x: box.x + pad, y, w: swatch.w, h: swatch.h }))
     ops.push({
       op: 'text',
@@ -1570,7 +2128,9 @@ function legendOps(rows: readonly LegendRow[], frame: Box, k: number, avoid: Box
 /**
  * The map figure over its capture: the capture itself, the inventory, openings, the road, the wedge or project area,
  * the blocks, the viewpoints and their labels (placed so no two meet), then the north arrow, scale bar and a legend
- * of what was drawn. `image` null draws a grey frame (the tests, and a capture that failed).
+ * of what was drawn. A map style's own symbols (`ReportMapStyle`) add its wildlife tree patches over the blocks, a
+ * field-of-view wedge per viewpoint in place of the viewing arrows, and its viewpoint mark in place of the star.
+ * `image` null draws a grey frame (the tests, and a capture that failed).
  */
 export function composeReportMap(
   plan: ReportMapPlan,
@@ -1602,7 +2162,7 @@ export function composeReportMap(
     { op: 'clip', parts: [rectRing(0, 0, frame.width, frame.height)] },
   ]
   const legend: LegendRow[] = []
-  const areaRow = (symbol: AreaSymbol | LineSymbol): LegendRow => ({
+  const areaRow = (symbol: AreaSymbol | LineSymbol | PointSymbol): LegendRow => ({
     label: symbol.label,
     color: symbolKeyColor(symbol),
     kind: symbol.kind,
@@ -1613,18 +2173,19 @@ export function composeReportMap(
   // The regional map places the project in its region: the project area stands for the scene's polygons there,
   // which its inventory, openings and blocks would otherwise bury.
   const units = plan.projectArea ? [] : features.inventory.filter((unit) => visible(unit.geometry))
+  const vqoOf = (code: EvqoCode) => features.symbols?.vqo?.[code] ?? vqoSymbol(code)
   const codes = new Set<EvqoCode>()
   let unrated = false
   for (const unit of units) {
     if (unit.code) {
       codes.add(unit.code)
-      ops.push(...areaSymbolOps(partsOf(unit.geometry), vqoSymbol(unit.code), k))
+      ops.push(...areaSymbolOps(partsOf(unit.geometry), vqoOf(unit.code), k))
     } else {
       unrated = true
       ops.push(...areaSymbolOps(partsOf(unit.geometry), REPORT_MAP_SYMBOLS.unrated, k))
     }
   }
-  for (const code of ['P', 'R', 'PR', 'M', 'MM'] as const) if (codes.has(code)) legend.push(areaRow(vqoSymbol(code)))
+  for (const code of ['P', 'R', 'PR', 'M', 'MM'] as const) if (codes.has(code)) legend.push(areaRow(vqoOf(code)))
   if (unrated) legend.push(areaRow(REPORT_MAP_SYMBOLS.unrated))
 
   const openings = plan.projectArea ? [] : features.openings.filter((opening) => visible(opening.geometry))
@@ -1642,15 +2203,42 @@ export function composeReportMap(
     ops.push(...lineSymbolOps([road], REPORT_MAP_SYMBOLS.road, k))
     legend.push(areaRow(REPORT_MAP_SYMBOLS.road))
   }
-  if (plan.wedge) {
-    ops.push(...areaSymbolOps([plan.wedge.ring.map(project)], REPORT_MAP_SYMBOLS.wedge, k))
-    legend.push(areaRow(REPORT_MAP_SYMBOLS.wedge))
+  // Viewpoints: on a location map only its own, elsewhere every one.
+  const viewpoints = plan.viewpoint ? [plan.viewpoint] : features.viewpoints
+  // A style's field of view: the location map's own wedge in its symbol, elsewhere a wedge per viewpoint
+  // (`viewWedge`, reaching about the blocks), which stands for the viewing arrow. Never on the regional map.
+  const wedgeSymbol = features.symbols?.viewWedge
+  const wedged = new Set<ReportViewpoint>()
+  // The reference look draws each field of view as its two dashed edges, never a filled wedge (`ReportMapLook`).
+  const reference = features.look?.viewpoints === 'reference' && !plan.projectArea
+  if (reference) {
+    // Drawn with the viewpoints below.
+  } else if (plan.wedge) {
+    ops.push(...areaSymbolOps([plan.wedge.ring.map(project)], wedgeSymbol ?? REPORT_MAP_SYMBOLS.wedge, k))
+    legend.push(areaRow(wedgeSymbol ?? REPORT_MAP_SYMBOLS.wedge))
+    if (wedgeSymbol && plan.viewpoint) wedged.add(plan.viewpoint)
+  } else if (wedgeSymbol && !plan.projectArea) {
+    const [west, south, east, north] = projection.bounds
+    for (const vp of viewpoints) {
+      const wedge = viewWedge(vp, features.blocks)
+      const box = wedge && boundsOf(wedge.ring)
+      if (!wedge || !box || box[2] < west || box[0] > east || box[3] < south || box[1] > north) continue
+      ops.push(...areaSymbolOps([wedge.ring.map(project)], wedgeSymbol, k))
+      wedged.add(vp)
+    }
+    if (wedged.size) legend.push(areaRow(wedgeSymbol))
   }
   // On the regional map the project area stands for the blocks too: at that scale they are specks under labels.
   const blocks = plan.projectArea ? [] : features.blocks.filter((block) => visible(block.geometry))
   const blockSymbol: AreaSymbol = features.symbols?.block ?? REPORT_MAP_SYMBOLS.block
   for (const block of blocks) ops.push(...areaSymbolOps(partsOf(block.geometry), blockSymbol, k))
   if (blocks.length) legend.push(areaRow(blockSymbol))
+  // A style's wildlife tree patches, over the blocks they are left in; the maps' own symbols draw none.
+  const retentionSymbol = features.symbols?.retention
+  const retention =
+    retentionSymbol && !plan.projectArea ? (features.retention ?? []).filter((patch) => visible(patch.geometry)) : []
+  for (const patch of retention) ops.push(...areaSymbolOps(partsOf(patch.geometry), retentionSymbol!, k))
+  if (retention.length) legend.push(areaRow(retentionSymbol!))
   if (plan.projectArea) {
     const [w, s, e, n] = plan.projectArea
     const ring: LngLat[] = [
@@ -1663,9 +2251,10 @@ export function composeReportMap(
     legend.push(areaRow(REPORT_MAP_SYMBOLS.projectArea))
   }
 
-  // Viewpoints: on a location map only its own, elsewhere every one.
-  const viewpoints = plan.viewpoint ? [plan.viewpoint] : features.viewpoints
-  const starSize = 15 * k
+  // A style's viewpoint mark stands in the star's place, and its size in the star's for the labels round it.
+  const mark = features.symbols?.viewpoint
+  const referenceLook = referenceViewpointLook(features.symbols)
+  const starSize = reference ? REFERENCE_VIEWPOINT.disc * k : mark ? mark.size * k : 15 * k
   const placedViewpoints = viewpoints.flatMap((vp) => {
     const [x, y] = project([vp.lng, vp.lat])
     return x >= 0 && x <= frame.width && y >= 0 && y <= frame.height ? [{ vp, x, y }] : []
@@ -1678,28 +2267,64 @@ export function composeReportMap(
     for (const { vp, x, y, arrowName } of place.members) {
       // The regional map places the project in its region; an arrow there would point at nothing.
       if (plan.projectArea || vp.bearingDeg === null || !Number.isFinite(vp.bearingDeg)) continue
+      if (reference) {
+        // The field's edges reach as the wedge would (the location map's own, else about the blocks).
+        const reachM =
+          plan.wedge && plan.viewpoint === vp ? plan.wedge.lengthM : (viewWedge(vp, features.blocks)?.lengthM ?? null)
+        const rays = referenceRayOps(vp, [x, y], reachM, project, starSize / 2, k, referenceLook)
+        ops.push(...rays.ops)
+        arrowBoxes.push(rays.box)
+        if (arrowName)
+          arrowTips.push({ text: arrowName, x: rays.tip[0], y: rays.tip[1], bearingDeg: vp.bearingDeg, from: [x, y] })
+        continue
+      }
       const arrow = viewArrowOps(x, y, vp.bearingDeg, starSize * 0.45, k)
-      ops.push(...arrow.ops)
-      const [tx, ty] = arrow.tip
-      arrowBoxes.push({
-        x: Math.min(x, tx) - 3 * k,
-        y: Math.min(y, ty) - 3 * k,
-        w: Math.abs(tx - x) + 6 * k,
-        h: Math.abs(ty - y) + 6 * k,
-      })
+      // A viewpoint whose field of view is drawn has no arrow; an arrow's name still goes where its tip would be.
+      if (!wedged.has(vp)) {
+        ops.push(...arrow.ops)
+        const [tx, ty] = arrow.tip
+        arrowBoxes.push({
+          x: Math.min(x, tx) - 3 * k,
+          y: Math.min(y, ty) - 3 * k,
+          w: Math.abs(tx - x) + 6 * k,
+          h: Math.abs(ty - y) + 6 * k,
+        })
+      }
       if (arrowName)
         arrowTips.push({ text: arrowName, x: arrow.tip[0], y: arrow.tip[1], bearingDeg: vp.bearingDeg, from: [x, y] })
     }
-  const arrows = !plan.projectArea && viewpoints.some((vp) => vp.bearingDeg !== null && Number.isFinite(vp.bearingDeg))
-  for (const { x, y } of placedViewpoints) ops.push(...starOps(x, y, starSize, k))
-  if (placedViewpoints.length && arrows)
+  const arrows =
+    !plan.projectArea &&
+    !reference &&
+    viewpoints.some((vp) => !wedged.has(vp) && vp.bearingDeg !== null && Number.isFinite(vp.bearingDeg))
+  for (const { x, y } of placedViewpoints)
+    ops.push(
+      ...(reference
+        ? referenceDiscOps(x, y, starSize, k, referenceLook)
+        : mark
+          ? pointSymbolOps(mark, x, y, k)
+          : starOps(x, y, starSize, k)),
+    )
+  // The reference keys its viewpoint first, as a disc and as one small diagram of the arrow and the field's edges.
+  if (placedViewpoints.length && reference)
+    legend.unshift(
+      ...referenceLegendRows(
+        k,
+        referenceLook,
+        placedViewpoints.some(({ vp }) => vp.bearingDeg !== null && Number.isFinite(vp.bearingDeg)),
+      ),
+    )
+  else if (placedViewpoints.length && arrows)
     legend.push({
       label: 'Viewing direction',
       color: '#000000',
       kind: 'line',
       draw: (at) => viewArrowOps(at.x, at.y + at.h / 2, 90, 0, k, Math.min(at.w, VIEW_ARROW.length * k)).ops,
     })
-  if (placedViewpoints.length)
+  if (placedViewpoints.length && reference) {
+    // Keyed above.
+  } else if (placedViewpoints.length && mark) legend.push(areaRow(mark))
+  else if (placedViewpoints.length)
     legend.push({
       label: viewpoints.length === 1 && plan.viewpoint ? 'Viewpoint' : 'Viewpoint (saved view)',
       color: ASSESSMENT_VIEWPOINT_COLOR,
@@ -1719,6 +2344,19 @@ export function composeReportMap(
   )
   const keyRows = legendOps(legend, { ...box, h: box.h - 10 * k }, k, bar.box)
   const taken: Box[] = [{ x: 0, y: 0, w: 48 * k, h: 60 * k }, bar.box, ...(legend.length ? [keyRows.box] : [])]
+  // The recipe's tables (`ReportMapLook.tables`), placed before any label so none lands under them.
+  const tables =
+    features.look?.tables && !plan.projectArea
+      ? placeMapTables(
+          mapTablesFor(viewpoints),
+          box,
+          k,
+          taken,
+          placedViewpoints.map(({ x, y }) => [x, y] as Point),
+          starSize,
+        )
+      : []
+  for (const table of tables) taken.push(table.box)
   const placedLabels: string[] = []
   const label = (
     text: string,
@@ -1779,8 +2417,49 @@ export function composeReportMap(
   // The place names and everything after keep off the arrows (a diagonal one keeps them off its whole box, which is
   // cautious); an arrow's own name, placed before, sits at its tip or beside its shaft.
   taken.push(...arrowBoxes)
+  // The reference labels a viewpoint with its name, place and elevation in one block beside its disc; one that fits
+  // nowhere keeps its name alone, placed as below.
+  const labelBlock = (
+    lines: ReadonlyArray<{ text: string; size: number; style: 'bold' | 'normal' }>,
+    x: number,
+    y: number,
+  ) => {
+    const widths = lines.map((line) => textWidth(line.text, line.size, line.style))
+    const w = Math.max(...widths)
+    const h = lines.reduce((sum, line) => sum + line.size * 1.2, 0)
+    const r = starSize / 2 + 3 * k
+    for (const [left, top] of [
+      [x + r, y - h / 2],
+      [x - r - w, y - h / 2],
+      [x - w / 2, y + r],
+      [x - w / 2, y - r - h],
+    ] as const) {
+      const rect: Box = { x: left - 2 * k, y: top - 1 * k, w: w + 4 * k, h: h + 2 * k }
+      if (rect.x < 2 || rect.y < 2 || rect.x + rect.w > frame.width - 2 || rect.y + rect.h > frame.height - 2) continue
+      if (taken.some((other) => boxesMeet(other, rect))) continue
+      taken.push(rect)
+      let baseline = top
+      for (const line of lines) {
+        baseline += line.size * 1.2
+        placedLabels.push(line.text)
+        ops.push({
+          op: 'text',
+          x: left,
+          y: baseline - line.size * 0.25,
+          text: line.text,
+          size: line.size,
+          style: line.style,
+          color: '#000000',
+          halo: { color: HALO.color, width: HALO.width * k },
+        })
+      }
+      return true
+    }
+    return false
+  }
   // A viewpoint's name goes right of its star, else left, above or below it.
-  for (const { name, x, y } of places) {
+  for (const { name, x, y, members } of places) {
+    if (reference && labelBlock(referenceLabelLines(name, members[0].vp, members, k), x, y)) continue
     const size = 10.5 * k
     const width = textWidth(name, size, 'bold')
     for (const [at, dy] of [
@@ -1838,6 +2517,7 @@ export function composeReportMap(
   ops.push(...northArrowOps(box, k))
   ops.push(...bar.ops)
   if (legend.length) ops.push(...keyRows.ops)
+  for (const table of tables) ops.push(...table.ops)
   ops.push({ op: 'rect', ...box, stroke: { color: '#000000', width: 1.2 * k } })
   return {
     ops,
@@ -1847,6 +2527,15 @@ export function composeReportMap(
     legendRows: legend.map(({ label, color, kind }) => ({ label, color, kind })),
     scale: plan.sheet ? formatScale(plan.sheet.scale) : `Scale bar: ${formatDistance(bar.spanM)}`,
     labels: placedLabels,
+    ...(tables.length
+      ? {
+          tables: tables.map(({ kind, columns, rows }) => ({
+            kind,
+            columns: [...columns],
+            rows: rows.map((r) => [...r]),
+          })),
+        }
+      : {}),
   }
 }
 

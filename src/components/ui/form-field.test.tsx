@@ -178,6 +178,174 @@ describe('shared field interactions', () => {
     act(() => view!.unmount())
   })
 
+  describe('a hint action beside the label', () => {
+    // The label line that holds the label and the action (`FieldLabelRow`).
+    const rowOf = (root: ReturnType<typeof create>['root']) => root.findByProps({ 'data-field-label-row': '' })
+    const actionOf = (root: ReturnType<typeof create>['root']) => root.findByProps({ 'data-field-hint-action': '' })
+
+    it('puts the action right after the label text, outside the label, on a direct input', () => {
+      let view: ReturnType<typeof create>
+      act(() => {
+        view = create(
+          <FormField label="Area" hint="In hectares" hintAction={<button>About area</button>}>
+            <input />
+          </FormField>,
+        )
+      })
+      const root = view!.root,
+        input = root.findByType('input'),
+        label = root.findByType('label'),
+        row = rowOf(root)
+      expect(label.props.htmlFor).toBe(input.props.id)
+      expect(label.children).toEqual(['Area'])
+      expect(label.findAllByType('button')).toHaveLength(0)
+      // Label first, then the action, in one row; the input is not in the row.
+      expect(row.children.map((child) => (typeof child === 'string' ? child : child.type))).toEqual(['label', 'span'])
+      expect(row.children[1]).toBe(actionOf(root))
+      expect(actionOf(root).findByType('button').children).toEqual(['About area'])
+      expect(row.findAllByType('input')).toHaveLength(0)
+      // Positioned by the row, not by the caller: no absolute placement is needed.
+      expect(row.props.className).toContain('items-center')
+      expect(root.findByProps({ id: input.props['aria-describedby'] }).children).toEqual(['In hectares'])
+      act(() => view!.unmount())
+    })
+
+    it('keeps a compound control without an id named by its wrapping label', () => {
+      let view: ReturnType<typeof create>
+      act(() => {
+        view = create(
+          <FormField label="Checked by" hintAction={<button>About checked by</button>}>
+            <span>
+              <input />
+            </span>
+          </FormField>,
+        )
+      })
+      const root = view!.root
+      const wrapping = root.findByType('label')
+      // The input's name is still the label's text, read from a screen-reader-only copy; the visible text beside the
+      // action is hidden from screen readers so it is not read twice.
+      expect(wrapping.findByType('input')).toBeTruthy()
+      expect(wrapping.findByProps({ className: 'sr-only' }).children).toEqual(['Checked by'])
+      expect(wrapping.findAllByType('button')).toHaveLength(0)
+      const visible = rowOf(root).findByProps({ 'aria-hidden': 'true' })
+      expect(visible.children).toEqual(['Checked by'])
+      expect(rowOf(root).findByType('button').children).toEqual(['About checked by'])
+      act(() => view!.unmount())
+    })
+
+    it('names a group by the label in its row', () => {
+      let view: ReturnType<typeof create>
+      act(() => {
+        view = create(
+          <FormField label="Range" group hintAction={<button>About range</button>}>
+            <input />
+            <input />
+          </FormField>,
+        )
+      })
+      const root = view!.root,
+        group = root.findByProps({ role: 'group' })
+      expect(root.findByProps({ id: group.props['aria-labelledby'] }).children).toEqual(['Range'])
+      expect(rowOf(root).findByType('button').children).toEqual(['About range'])
+      act(() => view!.unmount())
+    })
+
+    it('names a number field by its visible label, with the action outside every label', () => {
+      let view: ReturnType<typeof create>
+      act(() => {
+        view = create(
+          <NumberField
+            label="Crop factor"
+            value={1}
+            onValueChange={vi.fn()}
+            unit="×"
+            hint="1 for full frame"
+            fieldClassName="col-span-2"
+            hintAction={<button>About the crop factor</button>}
+          />,
+        )
+      })
+      const root = view!.root,
+        input = root.findByType('input'),
+        row = rowOf(root),
+        visible = row.findByType('label')
+      expect(visible.props.htmlFor).toBe(input.props.id)
+      expect(input.props['aria-labelledby']).toBe(visible.props.id)
+      expect(visible.children).toEqual(['Crop factor'])
+      for (const label of root.findAllByType('label')) expect(label.findAllByType('button')).toHaveLength(0)
+      expect(row.children[1]).toBe(actionOf(root))
+      // The field keeps its unit, its help and its own classes on the outside box.
+      expect(root.findAll((node) => node.children.length === 1 && node.children[0] === '×').length).toBeGreaterThan(0)
+      expect(root.findByProps({ id: input.props['aria-describedby'] }).children).toEqual(['1 for full frame'])
+      const outer = root.find((node) => node.type === 'div' && String(node.props.className).includes('col-span-2'))
+      expect(outer.findAllByProps({ 'data-field-label-row': '' })).toHaveLength(1)
+      expect(outer.findByType('input')).toBe(input)
+      act(() => view!.unmount())
+    })
+
+    it('leaves a caller-given name on a number field alone', () => {
+      let view: ReturnType<typeof create>
+      act(() => {
+        view = create(
+          <NullableNumberField
+            label="Speed"
+            aria-label="Design speed"
+            value={null}
+            onValueChange={vi.fn()}
+            hintAction={<button>About speed</button>}
+          />,
+        )
+      })
+      const input = view!.root.findByType('input')
+      expect(input.props['aria-label']).toBe('Design speed')
+      expect(input.props['aria-labelledby']).toBeUndefined()
+      act(() => view!.unmount())
+    })
+
+    it("puts a dropdown's action beside its label", () => {
+      let view: ReturnType<typeof create>
+      act(() => {
+        view = create(
+          <SelectField
+            label="Eye"
+            id="eye"
+            value="a"
+            onValueChange={vi.fn()}
+            hintAction={<button>About the eye</button>}
+          >
+            <option value="a">A</option>
+          </SelectField>,
+        )
+      })
+      const root = view!.root,
+        label = rowOf(root).findByType('label')
+      expect(label.props.htmlFor).toBe('eye')
+      expect(label.findAllByType('button')).toHaveLength(0)
+      expect(rowOf(root).children[1]).toBe(actionOf(root))
+      act(() => view!.unmount())
+    })
+
+    it('draws a field without an action, or with its label hidden, as before', () => {
+      let view: ReturnType<typeof create>
+      act(() => {
+        view = create(
+          <NumberField
+            label="Station"
+            value={2}
+            onValueChange={vi.fn()}
+            hideLabel
+            hintAction={<button>About</button>}
+          />,
+        )
+      })
+      expect(view!.root.findAllByProps({ 'data-field-label-row': '' })).toHaveLength(0)
+      expect(view!.root.findByType('input').parent?.type).toBe('label')
+      expect(view!.root.findAllByType('button')).toHaveLength(0)
+      act(() => view!.unmount())
+    })
+  })
+
   it('passes select props, option children and explicit label associations to the styled dropdown', () => {
     const change = vi.fn()
     let view: ReturnType<typeof create>

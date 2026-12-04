@@ -238,7 +238,14 @@ Use `form-field.tsx` exports `FormField`, `StyledSelect`, `SelectField`,
 `NumberField` and `NullableNumberField`. `FormField` associates a label and
 help/error text with direct native children; compound controls can pass
 `htmlFor` / `descriptionId`. `group` names a group of controls, and `hintAction`
-keeps an optional `InfoTip` outside the input's label.
+puts an optional `InfoTip` right after the label's text, centred on the label
+line and outside the `<label>`, so it never changes the control's name. Pass the
+bare `InfoTip`: never position it (`absolute … right-0`). A compound control
+should get an id and `htmlFor`, so its label stays clickable; without one its
+wrapping label keeps the name for screen readers. The app's `form-field.tsx`
+places it (`FieldLabelRow`) until the toolkit's `FormField` does; the road
+designer's fields import the toolkit's directly, because the ribbon's quick
+fields place the (i) at the end of the row from that structure.
 
 ### Dropdowns
 
@@ -578,6 +585,30 @@ Felt-style "layers, legend, table" pages. `/dev/data` is the reference.
   trap.
   A `FullscreenPanel` stacks above the portal's level and keeps Tab inside itself,
   so a popover opened from one needs `container` set to that panel.
+
+### Popovers and nested layers
+
+Every floating layer the app draws itself closes by one rule, `useDismissLayer`
+(`src/components/ui/dismiss-layer.ts`): `AnchoredPopover` (so `ToolbarPopover`
+and `ActionMenu`), `InfoTip`'s bubble, the feature table's layer picker and the
+Labs export menu use it. A press outside the layer, or Escape, closes it, but
+never while a layer opened from inside it is open: a `StyledSelect`'s list, a
+nested popover, a `ColorField`'s picker, a pinned (i). That layer takes the
+press or the Escape and closes alone; the next Escape closes the panel under it.
+A layer is any open element marked `data-floating-layer` that sits inside the
+panel or after it in the document (portals append as they open; `hasLayerAbove`).
+
+Two things made the old target test wrong. An open `StyledSelect` is a Radix
+Select, which is modal: while its list is open the body takes no pointer events,
+so a press anywhere in a panel portalled into the body lands on `<html>`, and the
+panel read it as a press outside (`pressIsInside` reads such a press by its
+point). And Radix listens for Escape on the document, after a panel's own
+listener on the window, so one Escape closed both. Give a new portalled layer
+`data-floating-layer`, and a hand-made menu the hook, never its own `pointerdown`
+and `keydown` listeners. The toolkit's own hand-made panels (`MapLayersControl`,
+`MapTimeline`'s options, `PanelWindowButton`'s menu) still test the target alone;
+the rule belongs upstream in `@pgmaps/geo-toolkit` for them.
+
 - `ToolbarPopover` (`toolbar-popover.tsx`): an icon button that opens a small
   panel of form controls, with a count of the settings in force, so a narrow
   toolbar stays on one row at any pane width. `ActiveFilterChip` shows one such

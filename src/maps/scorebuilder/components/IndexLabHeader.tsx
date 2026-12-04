@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   BookOpen,
@@ -10,6 +10,7 @@ import {
   Settings as SettingsIcon,
   Undo2,
 } from 'lucide-react'
+import { useDismissLayer } from '@/components/ui/dismiss-layer'
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
 import { cn } from '@/lib/utils'
 import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
@@ -218,21 +219,8 @@ function ExportMenu({
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('pointerdown', onPointerDown)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
+  const close = useCallback(() => setOpen(false), [])
+  useDismissLayer({ open, layer: menuRef, onDismiss: close })
 
   return (
     <div ref={menuRef} className="relative">
