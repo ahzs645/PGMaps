@@ -87,7 +87,8 @@ treetop shapefile and a CSV describing the 60 metric bands.
 - **1–17** `chm_b02`…`chm_b98`. FAIB describes these as the "proportion of points … within the first 2 % of the height distribution", then 5 %, 10 % and so on up to 98 %. The values rise from a mean of 0.33 to 0.999. That matches LAStools' bincentiles: the share of returns below that fraction of the cell's highest return.
 - **18** `chm_all`: returns per cell (1,999–31,762 here).
 - **19–25** `chm_avg`, `chm_kur`, `chm_max`, `chm_min`, `chm_qav`, `chm_ske`, `chm_std`.
-- **26–27** `cov_gap` and `dns_gap`: the share of first returns and of all returns under 1.3 m.
+- **26–27** `cov_gap` and `dns_gap`: the share of first returns and of all returns under 1.3 m,
+  says the CSV; the files match 1.37 m (below).
 - **28–44** `chm_p02`…`chm_p98`: height percentiles.
 - **45–56** `TTall`, `TTavg`, `TTkur`, `TTmax`, `TTmin`, `TTp25`, `TTp50`, `TTp75`, `TTp85`, `TTqav`, `TTske`, `TTstd`: statistics of the treetops in the cell.
 - **57–60** `chm_vc0`…`chm_vc3`: Shannon entropy over 1, 5, 10 and 15 m height bins, from 0 to 1.
@@ -107,7 +108,8 @@ treetop shapefile and a CSV describing the 60 metric bands.
 - **The 20 m grid counts more trees than the shapefile holds.** Its `TTall` adds up to 33,277
   treetops, 246 more than the shapefile, even though the grid covers slightly less of the sheet.
   The cause is not known. The metrics may count treetops from the 20 m buffer, or before the
-  shapefile's 70° slope and transmission-line rules drop some.
+  shapefile's 70° slope and transmission-line rules drop some. The extra treetops sit in 2 % of
+  the cells; on the other 98 % the 12 treetop bands are made again exactly (below).
 - **The index's summary columns** (`chmavg`, `chmmax`, `chmp85`, `covgap`, `TTavg` and `TTmax`,
   each with `_mu` and `_sd`) are the mean and SD of that band over the tile's 20 m cells. On this
   tile they agree with the file to within 0.04.
@@ -127,9 +129,40 @@ Each command then makes one group of bands:
 | 3       | `-height_cutoff 0 -b 2 5 … 98 -fractions`                                       |
 | 4       | `-vci 1 5 10 15`                                                                |
 
-Commands 1 and 2 state no `-height_cutoff`, so they take LAStools' default. The 12 treetop bands
-(45–56) come from no printed command, and we have not yet made the bands from a point cloud and
-compared them with FAIB's file band by band.
+Commands 1, 2 and 4 state no `-height_cutoff`, so they take LAStools' default of 1.37 m, which
+lascanopy's README applies to every statistic ("All these statistical metrics only consider the
+points above the height cutoff") but not to `-all` ("including those that are below the cutoff").
+The 12 treetop bands (45–56) come from no printed command.
+
+**Made again band by band (4 December 2026).** The 48 point-cloud bands were made from the raw
+LidarBC point cloud on a T4 GPU in every reading the specification leaves open (point set, cutoff,
+percentile rule, moment forms, gap cutoff, VCI bins and normalisation: 1,279 readings a tile,
+`scripts/lidar/basics/metrics_gpu.py`), on FAIB's own grid, and each band compared with FAIB's
+file (`compare_metrics.py`) on the cells one in from the tile's edge. FAIB rounds heights to
+0.01 m and fractions to 0.001; "within one step" is within that. The treetop bands were made from
+FAIB's treetops shapefile (`faib_treetop_bands.py`).
+
+| Bands                   | The reading FAIB's file holds                                                                                                                  | Within one step, 092K004 2.1.1 / 093B097 4.3.3                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `chm_b02`…`b98`         | FAIB's classes from 0 m: the share of returns below each percentage of the cell's maximum                                                      | 74–99.7 % (mean 94.7 %) / 94–99.9 % (97.5 %)                                                                          |
+| `chm_all`               | Every return of FAIB's classes, those under the cutoff too                                                                                     | 98.6 % / 97.0 % within 0.1 %                                                                                          |
+| `chm_avg`, `min`, `max` | Returns at or above 1.37 m                                                                                                                     | 97.5, 97.1, 97.4 % / 95.7, 99.2, 97.8 %                                                                               |
+| `chm_std`               | Above 1.37 m, the sample SD (n − 1)                                                                                                            | 99.3 % / 97.6 %                                                                                                       |
+| `chm_ske`, `chm_kur`    | Above 1.37 m, m3 / (var × SD sample) and m4 / (var × var sample), var the population variance; kurtosis not the excess                         | 97.9, 93.5 % / 97.2, 95.1 %                                                                                           |
+| `chm_qav`               | Above 1.37 m, the mean of squared heights                                                                                                      | 78.5 % / 82.1 % within 0.1 %                                                                                          |
+| `cov_gap`, `dns_gap`    | First returns and all returns below 1.37 m (not the CSV's 1.3 m), over all of them                                                             | 98.5, 99.0 % / 97.8, 97.9 %                                                                                           |
+| `chm_p02`…`p98`         | Above 1.37 m; linear, lower and inverted-CDF percentiles cannot be told apart with thousands of returns a cell                                 | 92–96 % / 91–96 %                                                                                                     |
+| `chm_vc0`…`vc3`         | Shannon entropy of the returns above 1.37 m in 1, 5, 10 and 15 m bins counted from 1.37 m, over ln of the number of bins holding returns       | 92.6, 93.9, 96.5, 96.5 % / 95.2, 95.5, 94.3, 94.1 %                                                                   |
+| `TTall`…`TTstd`         | FAIB's treetops (`CHM`): linear percentiles, sample SD, the same skewness and kurtosis forms; 0 for SD, skewness and kurtosis with one treetop | Every band exact on the 98 % of cells whose treetops are the shapefile's (092K004 2.1.1), but for `TTqav` on one cell |
+
+The cells that miss by more than a step are close misses (correlation 0.99 or better, mean error
+under 0.02 m): our heights are above a ground TIN read on a 0.25 m grid, LAStools' above the TIN at
+each return, which moves a return near a bin edge or the cutoff. `chm_b02`, which turns on returns
+within about half a metre of the ground, is hit hardest. The `chm_all` counts on 093B097 4.3.3 are
+FAIB's on 97 % of cells, but FAIB's are higher by 114 returns a cell on average; nothing in the
+LidarBC file is withheld, so the cause is not traced. All 1,279 readings took 61 s and 89 s of the
+GPU's time; each tile in all 2.7 and 3.9 minutes, half of it reading the LAZ and moving it to BC
+Albers on the CPU.
 
 **How the treetops are made.** The specification (§5.2.1) gives the method:
 
