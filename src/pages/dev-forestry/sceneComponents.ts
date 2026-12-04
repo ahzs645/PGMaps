@@ -6,6 +6,7 @@ export const ACCEPTS_STAND_COMPONENTS = 'stand-components-v1'
 /** In an engine's hello: a capture's package may carry `captureBearings` (its frames' span) for the far forest. */
 export const ACCEPTS_CAPTURE_BEARINGS = 'capture-bearings-v1'
 export const ACCEPTS_STAND_FIELDS = 'stand-fields-v1'
+export const ACCEPTS_TREE_TILE_ROUTE = 'tree-tile-route-v1'
 export const LEGACY_TREE_FIELDS = ['x', 'y', 'z', 'species', 'height', 'crownWidth', 'tone'] as const
 export const SCENE_TREE_FIELDS = [...LEGACY_TREE_FIELDS, 'crownBase', 'dbhCm', 'expansion', 'form', 'source'] as const
 export const LEGACY_PACKAGE_SPECIES = ['pine', 'spruce', 'fir', 'douglasFir', 'aspen', 'birch'] as const
@@ -63,6 +64,10 @@ function tableForEngine<T extends TreeTable>(table: T, capabilities: unknown): T
 
 /** Send modern components only to a consumer that advertises them. The input is never mutated. */
 export function sceneForEngine(scene: ScenePackage, capabilities: unknown): ScenePackage {
+  if (scene.liveTreeTiles?.route && !accepts(capabilities, ACCEPTS_TREE_TILE_ROUTE)) {
+    const { generation, size } = scene.liveTreeTiles
+    scene = { ...scene, liveTreeTiles: { generation, size } }
+  }
   if (scene.captureBearings && !accepts(capabilities, ACCEPTS_CAPTURE_BEARINGS)) {
     const rest = { ...scene }
     delete rest.captureBearings

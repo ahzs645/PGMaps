@@ -1,5 +1,5 @@
 /**
- * Real Chrome smoke and coverage probe for the two bundled workers.
+ * Real Chrome smoke and coverage probe for the bundled workers.
  * PGMAPS_TEST_URL=http://127.0.0.1:42320 node scripts/forestry/tree-views/live-stream.mjs nanite hill
  */
 import { chromium } from 'playwright'
@@ -8,8 +8,9 @@ import { decode } from 'fast-png'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const [engine, terrain] = process.argv.slice(2)
-if (!['worldgen', 'nanite'].includes(engine) || !['hill', 'valley'].includes(terrain)) {
-  throw new Error('Choose worldgen or nanite, and hill or valley.')
+const renderers = { worldgen: 'threejs-worldgen', nanite: 'Nanite Forest', smartimposter: 'SmartImposter' }
+if (!Object.hasOwn(renderers, engine) || !['hill', 'valley'].includes(terrain)) {
+  throw new Error('Choose worldgen, nanite or smartimposter, and hill or valley.')
 }
 const hill = terrain === 'hill'
 const folder = process.env.PGMAPS_TREE_PROBE_OUT ?? 'tmp/tree-streaming'
@@ -28,12 +29,17 @@ page.setDefaultTimeout(90000)
 const result = { engine, terrain, pageErrors: [], requests: {} }
 page.on('pageerror', (error) => result.pageErrors.push(error.message))
 let driving = false
+const sceneReads = new Set()
 page.on('request', (request) => {
+  const url = new URL(request.url())
+  if (/maps\.gov\.bc\.ca$/.test(url.hostname) && /\/wfs\/?$/i.test(url.pathname)) sceneReads.add(request)
   if (driving) {
-    const host = new URL(request.url()).hostname
+    const host = url.hostname
     if (host) result.requests[host] = (result.requests[host] ?? 0) + 1
   }
 })
+page.on('requestfinished', (request) => sceneReads.delete(request))
+page.on('requestfailed', (request) => sceneReads.delete(request))
 await page.addInitScript((id) => {
   const WorkerClass = window.Worker
   const post = WorkerClass.prototype.postMessage
@@ -110,6 +116,7 @@ try {
       await bar.getByRole('button', { name: /^View options/ }).click()
       await expect(panel).toBeVisible()
     }
+    await panel.getByRole('tab', { name: control === 'Where to look' ? 'General' : 'Trees', exact: true }).click()
     const combo = panel.getByRole('combobox', { name: control, exact: true })
     await combo.click()
     await page.getByRole('option', { name: value, exact: typeof value === 'string' }).click()
@@ -127,9 +134,19 @@ try {
   const start = hill ? 1050 : 5000
   await page.evaluate((m) => window.treeMap.seek(m), start)
   await select('Where to look', hill ? /^Face Block A/ : /^Face /)
-  await select('Renderer', engine === 'worldgen' ? 'threejs-worldgen' : 'Nanite Forest')
+  await select('Renderer', renderers[engine])
   console.log(`${name} engine selected`)
-  await expect(page.getByTestId('road-view-engine')).toHaveAttribute('data-engine-phase', 'ready', { timeout: 120000 })
+  await page.waitForFunction(
+    () => {
+      const phase = document.querySelector('[data-testid=road-view-engine]')?.getAttribute('data-engine-phase')
+      return phase === 'ready' || phase === 'error'
+    },
+    undefined,
+    { timeout: 120000 },
+  )
+  const initial = await state()
+  if (initial.errors.length) throw new Error(initial.errors.join('\n'))
+  await expect(page.getByTestId('road-view-engine')).toHaveAttribute('data-engine-phase', 'ready')
   await expect
     .poll(
       async () => {
@@ -143,7 +160,10 @@ try {
     .poll(
       async () => {
         const p = await state()
-        return p.sent.length > 0 && p.sent.length === p.applied.length
+        const generation = p.scenes.at(-1)?.region?.generation
+        const sent = p.sent.filter((entry) => entry.generation === generation)
+        const applied = p.applied.filter((entry) => entry.generation === generation)
+        return sceneReads.size === 0 && sent.length > 0 && sent.length === applied.length
       },
       { timeout: 90000 },
     )

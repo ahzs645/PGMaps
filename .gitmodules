@@ -28,3 +28,8 @@
 [submodule "vendor/pgmaps-story-prague"]
 	path = vendor/pgmaps-story-prague
 	url = https://github.com/ahzs645/pgmaps-story-prague.git
+[submodule "vendor/smartimposter-webgpu"]
+	path = vendor/smartimposter-webgpu
+	url = https://github.com/ahzs645/SmartImposter-WebGPU.git
+	branch = codex/pgmaps-road-view
+	shallow = true

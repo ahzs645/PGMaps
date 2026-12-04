@@ -4001,12 +4001,13 @@ crowns across the view. A crown over the eye itself is left out too. A stem the
 gap leaves out lays no shadow, by the same rule. *Viewing gap* in *Drawn
 timber* puts the timber back; no number moves either way.
 
-The Worldgen and Nanite road previews accept `viewing-gap-v1` on the live camera channel.
+The Worldgen, Nanite and SmartImposter road previews accept `viewing-gap-v1` on the live camera channel.
 They also stream detailed trees over a resident coarse canopy on the road. The tile handoff,
 terrain limits, exposure adjustment and browser probe are in [Streaming trees in the road view](forestry-tree-streaming.md).
 Worldgen drops stems from its draw and shadow lists. Nanite applies the wedge in its camera and
-shadow instance passes and clips across the procedural canopy's patch boundaries. Both reuse the
-stored tree placements during camera updates and draw the complete stand for report captures.
+shadow instance passes and clips across the procedural canopy's patch boundaries. SmartImposter
+applies the gap to the tree passes, shadows and distant canopy shading. Camera updates reuse the
+stored tree placements. Worldgen and Nanite draw the complete stand for report captures.
 
 The silhouettes are drawn at crown ratios near what the closure gives (spruce
 0.17, fir 0.12) on cards 0.3 of the tree's height wide, so a near card is not
@@ -4104,28 +4105,29 @@ never shipped.
 
 ### Choosing the renderer
 
-View options → **Renderer** picks what draws the road view: *PGMaps* (its own
-map, the default), *threejs-worldgen* or *Nanite Forest*
+View options → **Trees → Renderer** picks what draws the road view: *PGMaps*
+(its own map, the default), *threejs-worldgen*, *Nanite Forest* or *SmartImposter*
 (`externalRenderers.ts`, `ExternalRoadRenderer.tsx`). The engine draws over the
 road view's map, which stays mounted underneath and keeps driving: the engine
 takes no pointer input, so dragging to look round, the drive bar and every
 control still act on PGMaps' map, and the engine follows it. An engine runs one
 of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
 
-- **As a worker PGMaps starts** (both engines). PGMaps lays a canvas over the
+- **As a worker PGMaps starts.** PGMaps lays a canvas over the
   map, hands it to the worker as an OffscreenCanvas
   (`pgmaps-worker-init`), sends its size as it changes
   (`pgmaps-worker-viewport`), and places it where the engine says its
   letterboxed drawing sits (`pgmaps-engine-viewport`). The worker has its own
   thread, so a stand it builds never blocks the page, and it is same-origin, so
   it needs no second site. Each engine's script is built from its submodule
-  (`vendor/threejs-nanites`, `vendor/threejs-worldgen`) into the git-ignored
+  (`vendor/threejs-nanites`, `vendor/threejs-worldgen`, `vendor/smartimposter-webgpu`) into the git-ignored
   `public/engines/<id>/` by `npm run engines:build`
   (`scripts/build-engines.mjs`, run by `predev` and `prebuild` too; it
-  rebuilds an engine only when its submodule's commit moves). The engine's own
+  uses each submodule commit and SmartImposter's generated model inputs to track
+  what needs rebuilding). The engine's own
   scene code runs unchanged in its page and its worker through a host
   (`examples/pgmaps/host.ts` in Nanite, `example/pgmaps-host.ts` in
-  worldgen).
+  worldgen). SmartImposter runs through the fork's `pgmaps/pgmaps-engine.js`.
 - **As its own page in a frame**, only when `VITE_FORESTRY_WORLDGEN_URL` or
   `VITE_FORESTRY_NANITE_URL` names one: a release, or the engine's dev server,
   to compare against. Nothing of the engine is bundled; the frame is found by
@@ -4140,14 +4142,21 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   tree radius (200 m) from the package's origin. Display switches never send one.
 - **Where an engine is**: its worker at `engines/<id>/pgmaps-engine.js` under
   the site's base, or the page its variable names. A worker that was never
-  built says to run `npm run engines:build`. Nanite also needs WebGPU (in a
-  worker as well); worldgen falls back to WebGL2.
-- **Display only, but for the analysis sheet.** Saved views, *Image* and every
-  figure but one come from PGMaps' map, never the engine's frame. Engines draw a
-  tree differently, and a drawn shape moved screening by 10–12 points in the
-  trial, so the status line under an engine says its figures are PGMaps' own.
-- **The analysis sheet from an engine** (`engineCapture.ts`,
-  `engineFramedCapture.ts`). *Save viewpoint* with an engine chosen asks the
+  built says to run `npm run engines:build`. Nanite and SmartImposter need worker
+  WebGPU. SmartImposter's atlases use BC3 and BC5 texture compression. Worldgen
+  can use WebGL2.
+- **SmartImposter.** Build with Rust's `wasm32-unknown-unknown` target. The fork
+  uses PGMaps' 16 generated species and form drawings, with close meshes, 144
+  baked views per drawing for the depth impostors, far crowns and traced shadows.
+  Live resolution and frame limit are in **Trees**. The preview uses the scene's
+  terrain, harvest phase, water and crown closure. The standalone preview opens
+  exported 3D scene files and has a sample forest. [Standalone preview instructions](https://github.com/ahzs645/SmartImposter-WebGPU/blob/codex/pgmaps-road-view/pgmaps/README.md)
+- **Saved evidence.** PGMaps supplies saved views, *Image* and the assessment.
+  SmartImposter draws the live Road View. Worldgen and Nanite can supply the
+  analysis sheet. A change in tree shape moved screening by 10–12 points in the
+  trial, so each sheet names the renderer used for its figures.
+- **The analysis sheet from Worldgen or Nanite** (`engineCapture.ts`,
+  `engineFramedCapture.ts`). *Save viewpoint* with either chosen asks the
   engine for the sheet's frames (`pgmaps-capture`), not PGMaps' map: first a
   scene whose terrain reaches a kilometre past the landform and blocks
   (`captureTerrain`, up to 12 km, near 800 posts across), then, for each frame

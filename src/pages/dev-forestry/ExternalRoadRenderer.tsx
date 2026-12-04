@@ -17,12 +17,14 @@ import {
   engineEnvironment,
   type EngineEnvironmentChoice,
   engineStatsLine,
+  isFigureRendererId,
   needsNewPackage,
   readEngineMessage,
   roadRendererInfo,
   type RoadRendererId,
 } from './externalRenderers'
 import type { EngineChannel } from './engineChannel'
+import type { RenderEngineId } from './renderEstimate'
 import { EngineSurface } from './EngineSurface'
 import { captureTransfer, type EngineCaptureRequest } from './engineCapture'
 import type { ScenePackage } from './scenePackage'
@@ -54,7 +56,7 @@ type Props = {
 
 /** How the page asks the engine in the frame for a capture. */
 export type EngineCaptureHandle = {
-  renderer: Exclude<RoadRendererId, 'pgmaps'>
+  renderer: RenderEngineId
   label: string
   /**
    * Has the engine draw `scene` (a package sized for the capture), waits until it is ready, then sends the request
@@ -124,6 +126,7 @@ export function ExternalRoadRenderer({
   useEffect(() => {
     if (!channel) return
     let listening = false
+    let engineFailed = false
     let current: ScenePackage | null = null
     let tiles: ReturnType<typeof createLiveTreeTiles> | null = null
     let generation = 0
@@ -210,7 +213,7 @@ export function ExternalRoadRenderer({
     let waitTimer = 0
     let waitedMs = 0
     const sendScene = () => {
-      if (!listening || captureFailure) return
+      if (!listening || captureFailure || engineFailed) return
       window.clearTimeout(waitTimer)
       const pose = poseRef.current
       let scene: ScenePackage | null = null
@@ -313,10 +316,15 @@ export function ExternalRoadRenderer({
         postScene(scene)
         sendCamera()
       })
-    if (captureRef) captureRef.current = { renderer, label: info.label, capture }
+    if (captureRef && isFigureRendererId(renderer)) captureRef.current = { renderer, label: info.label, capture }
 
     const onMessage = (message: unknown) => {
-      const raw = message as { type?: unknown; id?: unknown; generation?: unknown; error?: unknown } | null
+      const raw = message as {
+        type?: unknown
+        id?: unknown
+        generation?: unknown
+        error?: unknown
+      } | null
       if (raw?.type === 'pgmaps-tree-tiles-applied') {
         if (tiles && commitTiles && raw.generation === current?.liveTreeTiles?.generation) {
           window.clearTimeout(tileAckTimer)
@@ -357,6 +365,7 @@ export function ExternalRoadRenderer({
       } else if (data.type === 'pgmaps-engine-stats') {
         setStats(data)
       } else if (data.type === 'pgmaps-engine-error') {
+        engineFailed = data.fatal === true
         captureFailure?.(new Error(data.message ?? 'The engine stopped.'))
         setPhase('error')
         setMessage(data.message ?? 'The engine stopped.')
@@ -387,7 +396,7 @@ export function ExternalRoadRenderer({
     // An engine that never answers (its server not running, a wrong address, a worker never built) says so rather
     // than spinning.
     const timer = window.setTimeout(() => {
-      if (listening) return
+      if (listening || engineFailed) return
       setPhase('error')
       setMessage(`no answer from ${new URL(url, window.location.href).origin}. Is it running?`)
     }, 20000)
@@ -434,7 +443,7 @@ export function ExternalRoadRenderer({
         data-testid="road-view-engine"
         data-engine={renderer}
         data-engine-phase={phase}
-        className="absolute inset-0 h-full w-full"
+        className={phase === 'error' ? 'invisible absolute inset-0 h-full w-full' : 'absolute inset-0 h-full w-full'}
       />
       <MapOverlay
         position="top-center"

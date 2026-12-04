@@ -6151,6 +6151,12 @@ function DevForestryVisuals({
       liveTreeTiles: { generation, size: TREE_TILE_METERS },
     })
     const scale = metersPerDegree(area.origin.lat)
+    if (background.liveTreeTiles) {
+      background.liveTreeTiles.route = scene.viewpoint.coordinates.map(([lng, lat]) => [
+        (lng - area.origin.lng) * scale.lng,
+        (lat - area.origin.lat) * scale.lat,
+      ])
+    }
     background.camera.position = [
       (eye.lng - area.origin.lng) * scale.lng,
       (eye.lat - area.origin.lat) * scale.lat,

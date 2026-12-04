@@ -34,53 +34,57 @@ export function EngineRenderControls({ renderer }: { renderer: Exclude<RoadRende
         <option value="30">30 fps</option>
         <option value="15">15 fps</option>
       </SelectField>
-      <SelectField
-        label="Pending GPU frames"
-        description="A smaller limit reduces queued work and input delay."
-        value={String(options.maxInFlight)}
-        onChange={(event) => update({ maxInFlight: Number(event.target.value) })}
-      >
-        <option value="1">1</option>
-        <option value="2">2</option>
-        <option value="3">3</option>
-      </SelectField>
-      <SelectField
-        label="Distant forest transition"
-        value={options.dissolveMode}
-        onChange={(event) => update({ dissolveMode: event.target.value === 'pixels' ? 'pixels' : 'relative' })}
-      >
-        <option value="relative">Relative to image height</option>
-        <option value="pixels">Fixed pixel threshold</option>
-      </SelectField>
-      <SelectField
-        label="Dissolve threshold"
-        description="Larger values switch to canopy sooner. Relative mode scales this threshold with image height."
-        value={String(options.dissolvePixels)}
-        onChange={(event) => update({ dissolvePixels: Number(event.target.value) })}
-      >
-        <option value="0.5">0.5 pixels</option>
-        <option value="1">1 pixel</option>
-        <option value="2">2 pixels</option>
-        <option value="4">4 pixels</option>
-        <option value="8">8 pixels</option>
-        <option value="16">16 pixels</option>
-      </SelectField>
-      {options.dissolveMode === 'relative' && (
-        <SelectField
-          label="Dissolve reference height"
-          value={String(options.dissolveReferenceHeight)}
-          onChange={(event) => update({ dissolveReferenceHeight: Number(event.target.value) })}
-        >
-          <option value="720">720 pixels</option>
-          <option value="1080">1080 pixels</option>
-          <option value="2160">2160 pixels</option>
-        </SelectField>
+      {renderer !== 'smartimposter' && (
+        <>
+          <SelectField
+            label="Pending GPU frames"
+            description="A smaller limit reduces queued work and input delay."
+            value={String(options.maxInFlight)}
+            onChange={(event) => update({ maxInFlight: Number(event.target.value) })}
+          >
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+          </SelectField>
+          <SelectField
+            label="Distant forest transition"
+            value={options.dissolveMode}
+            onChange={(event) => update({ dissolveMode: event.target.value === 'pixels' ? 'pixels' : 'relative' })}
+          >
+            <option value="relative">Relative to image height</option>
+            <option value="pixels">Fixed pixel threshold</option>
+          </SelectField>
+          <SelectField
+            label="Dissolve threshold"
+            description="Larger values switch to canopy sooner. Relative mode scales this threshold with image height."
+            value={String(options.dissolvePixels)}
+            onChange={(event) => update({ dissolvePixels: Number(event.target.value) })}
+          >
+            <option value="0.5">0.5 pixels</option>
+            <option value="1">1 pixel</option>
+            <option value="2">2 pixels</option>
+            <option value="4">4 pixels</option>
+            <option value="8">8 pixels</option>
+            <option value="16">16 pixels</option>
+          </SelectField>
+          {options.dissolveMode === 'relative' && (
+            <SelectField
+              label="Dissolve reference height"
+              value={String(options.dissolveReferenceHeight)}
+              onChange={(event) => update({ dissolveReferenceHeight: Number(event.target.value) })}
+            >
+              <option value="720">720 pixels</option>
+              <option value="1080">1080 pixels</option>
+              <option value="2160">2160 pixels</option>
+            </SelectField>
+          )}
+          <CheckboxField
+            label="Cull forest outside the camera"
+            checked={options.frustumCulling}
+            onCheckedChange={(checked) => update({ frustumCulling: checked })}
+          />
+        </>
       )}
-      <CheckboxField
-        label="Cull forest outside the camera"
-        checked={options.frustumCulling}
-        onCheckedChange={(checked) => update({ frustumCulling: checked })}
-      />
     </fieldset>
   )
 }

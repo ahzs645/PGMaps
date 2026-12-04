@@ -223,7 +223,7 @@ export type ScenePackage = {
    */
   captureBearings?: [number, number]
   /** Live previews use an overlapping window of tree tiles in this package's fixed coordinate frame. */
-  liveTreeTiles?: { generation: number; size: number }
+  liveTreeTiles?: { generation: number; size: number; route?: Array<[east: number, north: number]> }
   notes: string[]
 }
 

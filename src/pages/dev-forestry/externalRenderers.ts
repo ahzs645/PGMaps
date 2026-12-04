@@ -1,16 +1,15 @@
 /**
  * Other forest renderers drawing the road view, chosen in View options.
  *
- * The road view can hand its picture to another engine (threejs-worldgen, Nanite Forest), fed the scene package
+ * The road view can hand its picture to another engine, fed the scene package
  * (`scenePackage.ts`) and the drive camera by `postMessage`. An engine runs one of two ways (`engineKindOf`):
  * - a **worker** PGMaps starts itself (`workerPath`), drawing into an OffscreenCanvas laid over the road view
- *   (`engineChannel.ts`). Its script is built from the engine's submodule (`vendor/threejs-<name>`) into
+ *   (`engineChannel.ts`). Its script is built from the engine's submodule into
  *   `public/engines/<id>/` by `npm run engines:build`, so it is same-origin and on its own thread: a stand it
- *   builds never blocks the page. This is how both engines run.
+ *   builds never blocks the page.
  * - its own **page** in a frame, found by URL and never bundled, when the engine's `urlVariable` names one (a
  *   release, or its dev server): the fallback, and the old path to compare against.
- * PGMaps' own map stays underneath and keeps driving: the camera, the analysis, every figure, saved views and
- * exported images are PGMaps' own. The engine draws only.
+ * PGMaps' map stays underneath and drives the camera. Worldgen and Nanite also accept analysis sheet captures.
  *
  * Message protocol (`pgmaps-engine` v1), parent → engine:
  * - `{ type: 'pgmaps-scene', scene, key? }`: a whole scene package; replaces whatever the engine drew. To an engine
@@ -36,10 +35,16 @@
 
 import { sunPosition } from '@/lib/geo/solarPosition'
 import type { ScenePackage } from './scenePackage'
+import type { RenderEngineId } from './renderEstimate'
 import { metersPerDegree } from './visibility'
 import { scenePerspective, type SceneCamera, type SceneViewport } from './sceneCamera'
 
-export type RoadRendererId = 'pgmaps' | 'worldgen' | 'nanite'
+export type FigureRendererId = 'pgmaps' | RenderEngineId
+export type RoadRendererId = FigureRendererId | 'smartimposter'
+
+export function isFigureRendererId(id: string): id is FigureRendererId {
+  return id === 'pgmaps' || id === 'worldgen' || id === 'nanite'
+}
 
 export type RoadRendererInfo = {
   id: RoadRendererId
@@ -85,6 +90,15 @@ export const ROAD_RENDERERS: readonly RoadRendererInfo[] = [
     needsWebGpu: true,
     workerPath: 'engines/nanite/pgmaps-engine.js',
     urlVariable: 'VITE_FORESTRY_NANITE_URL',
+  },
+  {
+    id: 'smartimposter',
+    label: 'SmartImposter',
+    summary:
+      'WebGPU road preview with PGMaps tree meshes, depth impostors, and traced tree shadows. Needs BC texture compression.',
+    licence: 'MIT',
+    needsWebGpu: true,
+    workerPath: 'engines/smartimposter/pgmaps-engine.js',
   },
 ]
 
@@ -501,7 +515,7 @@ export type EngineMessage =
   | { type: 'pgmaps-engine-scene-needed'; engine?: string; key?: unknown }
   | { type: 'pgmaps-engine-ready'; engine?: string }
   | { type: 'pgmaps-engine-stats'; engine?: string; [key: string]: unknown }
-  | { type: 'pgmaps-engine-error'; message?: string }
+  | { type: 'pgmaps-engine-error'; message?: string; fatal?: boolean }
 
 /** An engine's message, or null for anything else arriving on the window. */
 export function readEngineMessage(data: unknown): EngineMessage | null {

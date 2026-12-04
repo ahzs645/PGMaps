@@ -9,7 +9,8 @@
 //
 // An engine's output records the commit it was built from (engine.json), so an unchanged submodule costs nothing.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -36,6 +37,15 @@ const ENGINES = [
     output: 'dist-pgmaps-worker',
     entry: 'pgmaps-engine.js',
   },
+  {
+    id: 'smartimposter',
+    label: 'SmartImposter',
+    submodule: 'vendor/smartimposter-webgpu',
+    script: 'build:pgmaps-worker',
+    output: 'dist-pgmaps-worker',
+    entry: 'pgmaps-engine.js',
+    modelSource: 'scripts/forestry/smartimposter-models.ts',
+  },
 ]
 
 const git = (cwd, ...rest) => execFileSync('git', rest, { cwd, encoding: 'utf8' }).trim()
@@ -56,20 +66,45 @@ for (const engine of ENGINES) {
   }
   const commit = git(source, 'rev-parse', 'HEAD')
   const dirty = git(source, 'status', '--porcelain', '--untracked-files=no') !== ''
+  const models =
+    engine.modelSource &&
+    execFileSync(process.execPath, ['--import', 'tsx', engine.modelSource], {
+      cwd: root,
+      maxBuffer: 32 * 1024 * 1024,
+    })
+  const modelHash = models && createHash('sha256').update(models).digest('hex')
   const stamp = join(target, 'engine.json')
   const built = existsSync(stamp) ? JSON.parse(readFileSync(stamp, 'utf8')) : null
-  if (!force && !dirty && built?.commit === commit && existsSync(join(target, engine.entry))) {
+  if (
+    !force &&
+    !dirty &&
+    built?.commit === commit &&
+    built?.modelHash === modelHash &&
+    existsSync(join(target, engine.entry))
+  ) {
     console.log(`${engine.label}: up to date (${commit.slice(0, 7)}).`)
     continue
   }
-  if (!existsSync(join(source, 'node_modules'))) {
+  let buildArgs = []
+  if (engine.modelSource) {
+    if (ifReady && spawnSync('cargo', ['--version'], { stdio: 'ignore' }).status !== 0) {
+      console.log(
+        `${engine.label}: Rust is unavailable. Install Rust with wasm32-unknown-unknown to build this worker.`,
+      )
+      continue
+    }
+    const modelFile = join(source, 'target', 'pgmaps-models.json')
+    mkdirSync(dirname(modelFile), { recursive: true })
+    writeFileSync(modelFile, models)
+    buildArgs = ['--', `--models=${modelFile}`]
+  } else if (!existsSync(join(source, 'node_modules'))) {
     console.log(`${engine.label}: installing its dependencies…`)
     execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: source, stdio: 'inherit' })
   }
   console.log(
     `${engine.label}: building its worker (${commit.slice(0, 7)}${dirty ? ', with uncommitted changes' : ''})…`,
   )
-  execFileSync('npm', ['run', engine.script], { cwd: source, stdio: 'inherit' })
+  execFileSync('npm', ['run', engine.script, ...buildArgs], { cwd: source, stdio: 'inherit' })
   const output = join(source, engine.output)
   if (!existsSync(join(output, engine.entry))) {
     console.error(`${engine.label}: its build made no ${engine.output}/${engine.entry}.`)
@@ -79,9 +114,10 @@ for (const engine of ENGINES) {
   rmSync(target, { recursive: true, force: true })
   mkdirSync(dirname(target), { recursive: true })
   cpSync(output, target, { recursive: true })
+  if (engine.modelSource) cpSync(join(root, 'LICENSE'), join(target, 'LICENSE-PGMAPS'))
   writeFileSync(
     stamp,
-    `${JSON.stringify({ id: engine.id, commit, dirty, entry: engine.entry, built: new Date().toISOString() }, null, 2)}\n`,
+    `${JSON.stringify({ id: engine.id, commit, dirty, modelHash, entry: engine.entry, built: new Date().toISOString() }, null, 2)}\n`,
   )
   console.log(`${engine.label}: public/engines/${engine.id}/${engine.entry}`)
 }

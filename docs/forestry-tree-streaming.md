@@ -1,6 +1,6 @@
 # Streaming trees in the road view
 
-PGMaps builds one background scene from the road view's existing terrain and inventory. The bundled Worldgen and Nanite workers draw it immediately when their ground and coarse forest are ready. The camera then gets detailed trees in geographic tiles as it moves along the road. Reports and exported scene packages use the full stand for their requested viewpoint and format.
+PGMaps builds one background scene from the road view's existing terrain and inventory. The bundled Worldgen, Nanite and SmartImposter workers draw it when their ground and coarse forest are ready. The camera then gets detailed trees in geographic tiles as it moves along the road. Reports and exported scene packages use the full stand for their requested viewpoint and format.
 
 ## Tile selection and handoff
 
@@ -8,8 +8,9 @@ PGMaps builds one background scene from the road view's existing terrain and inv
 - PGMaps generates detailed trees from the native 4 m placement band and reuses its geographic patch seeds across tile boundaries. Each stem belongs to one tile. The placement inputs include vegetation inventory, harvest and retention, water and other clearings. Terrain seating in each worker uses the ground that worker draws.
 - Within 220 m, the tile queue favors proximity in every direction so nearby trees and useful shadow casters arrive first. Beyond that it requests detail within the camera's view plus 20° to each side, up to 625 m from the nearest tile edge. An elevation sample probe lowers the priority of tiles behind an apparent ridge. It is a scheduling hint so uncertain or partly visible tiles eventually arrive. An open valley keeps its far canopy and preferentially fills in the nearer visible slope.
 - The sender prepares up to two tiles per update at least 120 ms apart. One update can be in flight. The active list holds up to 48 tiles, and a loaded tile can stay to 850 m to reduce churn when the camera turns or backs up. These messages reuse the existing terrain and VRI reads. Each worker checks the background generation before applying changes.
-- The coarse forest supplies a picture while tiles load. An occupancy texture masks coarse fragments inside tiles with drawable detail. Adding detail and updating the occupancy texture happen together. Removing detailed trees restores coarse cover in those cells. Each worker clips its coarse canopy against the live viewing gap. Worldgen's streamed scatter and Nanite's instance and shadow passes apply the same gap to detailed trees.
+- The coarse forest supplies a picture while tiles load. Worldgen and Nanite update an occupancy texture in the same frame that draws incoming detail. SmartImposter swaps the tile's coarse instances for detailed stems in its next forest update. Removing detailed trees restores coarse cover in those cells. The live viewing gap clips the coarse canopy, detailed trees and their shadows.
 - Worldgen reuses its model and impostor cache across streamed tiles. Nanite grows a shared set of species and crown-width variants for the preview, then reuses the GPU instance buffers and draw pipelines. Nanite has a 100,000-stem budget for active detail. If a tile would exceed that budget, its coarse fallback stays visible. The report path still uses its own tree models, attributes and full-density stand.
+- SmartImposter takes the road alignment in local metres through `tree-tile-route-v1`. The alignment keeps the denser fallback fixed as the camera moves. The worker fills tiles within about 480 m of the road more closely than the rest of the terrain, allowing about 96,000 candidate positions for this band. Toward the horizon, the scene's crown closure fills in between separate impostors. SmartImposter keeps the terrain and atlases through each tile swap, caps the buffer at 1.3 million pixels and keeps its coarse trees if an update would exceed its 500,000-stem budget.
 
 ## Light and evidence
 
@@ -17,7 +18,7 @@ The external previews now offer exposure from −1 to +2 stops under View option
 
 Nanite's live preview restores diffuse sky light to the shaded foliage in its coarse canopy and stand impostors. The added light follows the environment's hemisphere light. At the same Purden Lake station, the far canopy crop went from mean luma 16 to 60 on a 255-point scale with the sun at 13.7° and default exposure. The sky crop stayed at 202. Worldgen's canopy at the same camera measured 70. Final capture class passes use their existing colours.
 
-The coarse canopy is a lower-resolution interpretation of the inventory. Narrow cutlines and retention islands smaller than its ground sampling need careful inspection in both preview and report images. The two workers match tree placement inputs but have different representations, lighting and shadow calculations.
+The coarse canopy is a lower-resolution interpretation of the inventory. Narrow cutlines and retention islands smaller than its ground sampling need careful inspection in preview and report images. The workers share tree placement inputs and use their own representations, lighting and shadow calculations. SmartImposter applies the clock, exposure, cloud cover, snow on the ground and visibility to the live view.
 
 ## Verification
 
@@ -29,6 +30,8 @@ node scripts/forestry/tree-views/live-stream.mjs worldgen hill
 node scripts/forestry/tree-views/live-stream.mjs worldgen valley
 node scripts/forestry/tree-views/live-stream.mjs nanite hill
 node scripts/forestry/tree-views/live-stream.mjs nanite valley
+node scripts/forestry/tree-views/live-stream.mjs smartimposter hill
+node scripts/forestry/tree-views/live-stream.mjs smartimposter valley
 ```
 
 The probe outputs to `tmp/tree-streaming/`. It checks that the terrain generation holds while tile replies wait and that composited frames retain visible content. Inspect the saved images for continuity of the forest itself. Use worker completion telemetry separately for performance measurements, since screencast readback adds work.
@@ -49,6 +52,21 @@ Both engines saved an analysis sheet from the regular Save viewpoint action. Cha
 The checks found two issues that an image-only smoke test would have missed. Starting Nanite with an empty detailed stand also left its GPU chunk-list storage and its compute dispatch guard sized for zero. The worker could acknowledge tile data without drawing detailed trees. Both now use the reserved capacity, and the browser probe requires both resident tiles and a positive count of drawn trees. At the same time, a replacement background made a weak test look successful if it checked the last screenshot only. The probe now tracks ready generations throughout the drive.
 
 The drive's network activity went to the existing basemap and elevation tile hosts. Detailed tree transfers ran inside the browser with no new inventory request. Under concurrent local load, some screencast samples arrived seconds apart. Those captures show retained screen content and a steady terrain generation. Measure frame timing in a separate run with one renderer and no screencast readback.
+
+### SmartImposter measurements on 4 December 2026
+
+Chrome on the same Apple M4 Pro used the same two 1 km drives. The SmartImposter runs used the production build. Each run held a tile update during the drive and released it at the destination. The table counts tile messages and transfer bytes from the beginning of the move through the release.
+
+| Renderer and route | Nonblank composited samples | Terrain generations | Tile messages | Tree data transferred |
+| --- | ---: | ---: | ---: | ---: |
+| Worldgen, Tabor Mountain | 442 of 442 | 1 | 4 | 1.09 MB |
+| SmartImposter, Tabor Mountain | 440 of 440 | 1 | 6 | 1.56 MB |
+| Worldgen, Purden Lake | 458 of 458 | 1 | 5 | 2.48 MB |
+| SmartImposter, Purden Lake | 456 of 456 | 1 | 7 | 3.31 MB |
+
+The screenshots kept the Tabor roadside trees and the Purden Lake shore and opening visible while detail was held. Tabor's coarse crowns are sparser in that frame. SmartImposter's reported exposure doubled with a one-stop increase on both routes. The finished stands contained about 75,000 and 109,000 coarse and detailed trees respectively. Mid- and far-band counters were active in the drive.
+
+At Tabor, the Worldgen and SmartImposter runs each made 48 CARTO and 5 AWS elevation requests. At Purden Lake, Worldgen made 49 CARTO and 6 AWS requests, and SmartImposter made 50 CARTO and 5 AWS requests. Each SmartImposter run also recorded 4 requests to the existing DataBC host. The tile bytes in the table crossed from PGMaps to the worker locally. Composited sample counts indicate continuity during the probe. The probe adds screenshot readback to the frame workload.
 
 ## Next steps
 

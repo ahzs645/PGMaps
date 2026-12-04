@@ -35,6 +35,9 @@ jobs:
           node-version-file: '.nvmrc'
           cache: npm
 
+      - name: Enable the SmartImposter WebAssembly build
+        run: rustup target add wasm32-unknown-unknown
+
       # npm ci spends most of a minute rebuilding node_modules from the npm
       # cache. Restore the whole tree when the lockfile and Node version match.
       # node_modules/.cache is left out: it holds build caches, not packages.
@@ -113,9 +116,8 @@ jobs:
           PGMAPS_SKIP_VENDOR_DATA_SYNC: '1'
           VITE_BC_DB_CHUNK_BASE_URL: https://data.map.ahmad.sh/census/bc-db-chunks
           VITE_NECHAKO_GATEWAY_URL: https://pgmaps-nechako-portal.ahzs645.workers.dev/api/nechako-portal
-          # The road view's other renderers (threejs-worldgen, Nanite Forest) run as workers, built by the prebuild
-          # from vendor/threejs-worldgen and vendor/threejs-nanites at their pinned submodule commits
-          # (scripts/build-engines.mjs; externalRenderers.ts). VITE_FORESTRY_*_URL would put one back in a frame.
+          # The road view's external renderers run as workers built by prebuild from pinned submodules
+          # (scripts/build-engines.mjs and externalRenderers.ts). VITE_FORESTRY_*_URL can put Worldgen or Nanite in a frame.
 
       # EPT divides the 551 MB original into small browser-streamable tiles.
       # Keep generated binaries out of Git and restore them after the app build.

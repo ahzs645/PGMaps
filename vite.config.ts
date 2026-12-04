@@ -170,6 +170,7 @@ export default defineConfig({
       '!vendor/brandkit/**',
       '!vendor/threejs-nanites/**',
       '!vendor/threejs-worldgen/**',
+      '!vendor/smartimposter-webgpu/**',
     ],
   },
   build: {
