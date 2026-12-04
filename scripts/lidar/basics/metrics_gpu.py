@@ -21,8 +21,12 @@ vertical complexity index counts its bins. So every band is made each way:
   variance, and the form FAIB's treetop bands use (m3 / (var * sd_sample), m4 / (var * var_sample));
 - bincentiles: the share of returns below, or at or below, each percentage of the cell's maximum;
 - gap fractions: first (cover) or all (density) returns below 1.3 or 1.37 m, over all of them;
-- vertical complexity: Shannon entropy of 1, 5, 10 and 15 m bins over ln of the bin count, counted
-  as ceil(max / bin) or floor(max / bin) + 1.
+- bincentiles also from the cutoff: the share between the cutoff and each percentage of the way from
+  it to the maximum (lascanopy's README: "between the height cutoff ... and the maximum height");
+- vertical complexity: Shannon entropy of 1, 5, 10 and 15 m bins, the bins counted from 0 or from the
+  cutoff, over ln of the bin count, counted as ceil(range / bin) or floor(range / bin) + 1, or of
+  the bins holding returns;
+- counts with withheld returns kept (`faibwh/all/n`).
 
 Heights are above a TIN of the ground returns, as `basics_gpu.py` makes it (one triangulation read
 at 0.25 m, bilinear at each return). The returns are moved to FAIB's BC Albers grid first.
@@ -115,26 +119,28 @@ def cell_statistics(cell, z, ncell, out: dict, prefix: str):
     return cs, zs, n
 
 
-def bincentiles(cs, zs, n, ncell, mx, out: dict, prefix: str):
+def bincentiles(cs, zs, n, ncell, mx, out: dict, prefix: str, origin: float = 0.0, tag: str = ""):
     has = n > 0
     safe = cp.where(has, n, 1).astype(cp.float64)
-    ratio = zs / cp.where(mx[cs] > 0, mx[cs], cp.inf)
+    span = mx[cs] - origin
+    ratio = (zs - origin) / cp.where(span > 0, span, cp.inf)
     for p in PERCENTS:
-        out[f"{prefix}/b{p:02d}_lt"] = cp.where(has, cp.bincount(cs, (ratio < p / 100).astype(cp.float64), minlength=ncell) / safe, cp.nan)
-        out[f"{prefix}/b{p:02d}_le"] = cp.where(has, cp.bincount(cs, (ratio <= p / 100).astype(cp.float64), minlength=ncell) / safe, cp.nan)
+        out[f"{prefix}/b{p:02d}_lt{tag}"] = cp.where(has, cp.bincount(cs, (ratio < p / 100).astype(cp.float64), minlength=ncell) / safe, cp.nan)
+        out[f"{prefix}/b{p:02d}_le{tag}"] = cp.where(has, cp.bincount(cs, (ratio <= p / 100).astype(cp.float64), minlength=ncell) / safe, cp.nan)
 
 
-def vci(cs, zs, n, ncell, mx, out: dict, prefix: str):
+def vci(cs, zs, n, ncell, mx, out: dict, prefix: str, origin: float = 0.0, tag: str = ""):
     has = n > 0
     for k, b in enumerate(VCI_BINS):
         nb = int(MAX_Z // b) + 2
-        counts = cp.bincount(cs * nb + cp.floor(zs / b).astype(cs.dtype), minlength=ncell * nb).reshape(ncell, nb)
+        counts = cp.bincount(cs * nb + cp.floor((zs - origin) / b).astype(cs.dtype), minlength=ncell * nb).reshape(ncell, nb)
         p = counts / cp.where(has, n, 1)[:, None]
         entropy = -cp.sum(cp.where(p > 0, p * cp.log(cp.where(p > 0, p, 1.0)), 0.0), axis=1)
-        for name, bins in (("ceil", cp.ceil(mx / b)), ("floor1", cp.floor(mx / b) + 1)):
+        span = mx - origin
+        for name, bins in (("ceil", cp.ceil(span / b)), ("floor1", cp.floor(span / b) + 1), ("occupied", cp.sum(counts > 0, axis=1).astype(cp.float64))):
             norm = cp.log(cp.where(bins > 1, bins, 2.0))
-            out[f"{prefix}/vc{k}_{name}"] = cp.where(has, cp.where(bins > 1, entropy / norm, 0.0), cp.nan)
-        out[f"{prefix}/vc{k}_entropy"] = cp.where(has, entropy, cp.nan)
+            out[f"{prefix}/vc{k}_{name}{tag}"] = cp.where(has, cp.where(bins > 1, entropy / norm, 0.0), cp.nan)
+        out[f"{prefix}/vc{k}_entropy{tag}"] = cp.where(has, entropy, cp.nan)
 
 
 def main():
@@ -156,7 +162,7 @@ def main():
         x0, y1, res, w, h = g.transform.c, g.transform.f, g.transform.a, g.width, g.height
     with rasterio.open(args.cells) as c:
         cx0, cy1, cres, cw, ch = c.transform.c, c.transform.f, c.transform.a, c.width, c.height
-    xs, ys, zs, ground, _, classes, first = read_returns(args.laz, target, t, extras=True)
+    xs, ys, zs, ground, _, classes, first, withheld = read_returns(args.laz, target, t, extras=True)
     lx, ly = (xs - x0).astype(np.float32), (ys - y1).astype(np.float32)
     col = np.floor((xs - cx0) / cres).astype(np.int32)
     row = np.floor((cy1 - ys) / cres).astype(np.int32)
@@ -173,7 +179,7 @@ def main():
     inside = (dcol >= 0) & (dcol < cw) & (drow >= 0) & (drow < ch) & ~cp.isnan(dz) & (dz <= MAX_Z)
     cell = (drow * cw + dcol)[inside].astype(cp.int32)
     z = cp.maximum(dz[inside], 0.0)
-    dcls, dfirst = cp.asarray(classes)[inside], cp.asarray(first)[inside]
+    dcls, dfirst, dheld = cp.asarray(classes)[inside], cp.asarray(first)[inside], cp.asarray(withheld)[inside]
     del dz, dcol, drow
     sync()
     t["heights_s"] = round(time.time() - t0, 2)
@@ -181,15 +187,20 @@ def main():
     t0 = time.time()
     ncell = cw * ch
     out: dict = {}
-    sets = {"faib": cp.isin(dcls, cp.asarray(FAIB_CLASSES, dtype=dcls.dtype)), "any": cp.ones(z.size, dtype=bool)}
+    faib_classes = cp.isin(dcls, cp.asarray(FAIB_CLASSES, dtype=dcls.dtype))
+    out["faibwh/all/n"] = cp.bincount(cell[faib_classes], minlength=ncell).astype(cp.float64)
+    sets = {"faib": faib_classes & ~dheld, "any": ~dheld}
     for sname, smask in sets.items():
         for cname, cut in CUTOFFS.items():
             keep = smask if cut is None else smask & ((z > cut[0]) if cut[1] else (z >= cut[0]))
             cs, zsorted, n = cell_statistics(cell[keep], z[keep], ncell, out, f"{sname}/{cname}")
-            if cname in ("all", "ge1.37"):
+            if cname in ("all", "ge1.3", "ge1.37"):
                 mx = out[f"{sname}/{cname}/max"]
                 bincentiles(cs, zsorted, n, ncell, mx, out, f"{sname}/{cname}")
                 vci(cs, zsorted, n, ncell, mx, out, f"{sname}/{cname}")
+                if cut is not None:  # bins and bincentiles counted from the cutoff
+                    bincentiles(cs, zsorted, n, ncell, mx, out, f"{sname}/{cname}", cut[0], "_fromcut")
+                    vci(cs, zsorted, n, ncell, mx, out, f"{sname}/{cname}", cut[0], "_fromcut")
             del cs, zsorted
         sc, sz, sf = cell[smask], z[smask], dfirst[smask]
         n_all = cp.bincount(sc, minlength=ncell).astype(cp.float64)
@@ -210,6 +221,7 @@ def main():
         "laz": Path(args.laz).name,
         "device": cp.cuda.runtime.getDeviceProperties(0)["name"].decode(),
         "returns_in_cells": int(z.size),
+        "withheld_in_cells": int(dheld.sum()),
         "faib_class_returns": int(sets["faib"].sum()),
         "readings": len(out),
         "cells": {"x0": cx0, "y1": cy1, "res": cres, "width": cw, "height": ch},

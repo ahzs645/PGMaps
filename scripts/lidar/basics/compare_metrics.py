@@ -31,11 +31,11 @@ METHODS = ["linear", "lower", "higher", "nearest", "inverted_cdf"]
 def statistics_for(band: str) -> list[str]:
     name = band.split("_", 1)[1] if band.startswith("chm_") else band
     if name.startswith("b") and name[1:].isdigit():
-        return [f"{name}_lt", f"{name}_le"]
+        return [f"{name}_{rule}{tag}" for rule in ("lt", "le") for tag in ("", "_fromcut")]
     if name.startswith("p") and name[1:].isdigit():
         return [f"{name}_{m}" for m in METHODS]
     if name.startswith("vc"):
-        return [f"{name}_ceil", f"{name}_floor1"]
+        return [f"{name}_{rule}{tag}" for rule in ("ceil", "floor1", "occupied") for tag in ("", "_fromcut")]
     return {
         "all": ["n", "n_first"],
         "kur": ["kur", "kur_tt"],
@@ -61,6 +61,7 @@ def agreement(ours: np.ndarray, faib: np.ndarray, step: float) -> dict:
         "within_one_step": round(float(np.mean(np.abs(d) <= step * 1.01)), 4),
         "mae": float(f"{np.abs(d).mean():.4g}"),
         "bias": float(f"{d.mean():.4g}"),
+        "within_0.1_percent": round(float(np.mean(np.abs(d) <= np.maximum(np.abs(faib) * 0.001, step * 1.01))), 4),
         "r": round(float(np.corrcoef(ours, faib)[0, 1]), 4) if ours.std() > 0 and faib.std() > 0 else None,
     }
 
