@@ -50,11 +50,67 @@ here as `p2r_1m`. It is the reference every other figure in this note is measure
 
 The same specification delivers, for each 1:2,500 map tile:
 
-| Product                                 | Grid           | Contents                                                                                                                                                                                                                                         |
-| --------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| BEM/CHM (`_bem_chm_*.tif`)              | 1 m, BC Albers | band 1 bare earth (class 2 TIN, `blast2dem`), band 2 CHM                                                                                                                                                                                         |
+| Product                                 | Grid           | Contents                                                                                                                                                                                                                                             |
+| --------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BEM/CHM (`_bem_chm_*.tif`)              | 1 m, BC Albers | band 1 bare earth (class 2 TIN, `blast2dem`), band 2 CHM                                                                                                                                                                                             |
 | Canopy structure metrics (`_csm_*.tif`) | 20 m           | 60 bands: cover above 17 height fractions, return counts, mean, max, min, quadratic mean, skewness, kurtosis, SD, gap fractions (first and all returns under 1.3 m), percentiles 2–98, treetop statistics, Shannon entropy at 1, 5, 10 and 15 m bins |
-| Treetops (`_treetops_*.shp`)            | points         | local maxima ≥ 4 m on a smoothed CHM (3 × 3 window), with CHM, BEM and DSM heights; dropped on terrain over 70° and within 20 m of transmission lines                                                                                            |
+| Treetops (`_treetops_*.shp`)            | points         | local maxima ≥ 4 m on a smoothed CHM (3 × 3 window), with CHM, BEM and DSM heights; dropped on terrain over 70° and within 20 m of transmission lines                                                                                                |
+
+### FAIB's tile ZIP, file by file
+
+Checked on 4 December 2026 against `bc_092K004211_xli_bcalb_20240203_20240203_FAIB.zip` (LidarBC
+092K004 2.1.1, flown 3 February 2024, 18.5 MB). The ZIP holds seven files: two GeoTIFFs, a
+treetop shapefile and a CSV describing the 60 metric bands.
+
+**Names.** `bc_<sheet>_xli_bcalb_<first flight day>_<last flight day>_<product>_<made>`:
+
+- `<sheet>` is the 1:2,500 map sheet in ten characters (`092K004211`).
+- The two flight days are those of the source LAZ, which the index's `file` column names.
+- `<made>` is when FAIB made that product, to the second (here 18 August 2026).
+- The CSV's own timestamp is when its table was made.
+
+**Grid.** The files cover the whole map sheet (1,807 × 1,409 m, 255 ha here), not a 1 km tile:
+
+- Coordinates are NAD83(CSRS) BC Albers, with CGVD2013 heights written into the CRS as a compound system.
+- Files are tiled 512 × 512 and deflate-compressed, `float32`, with NaN as no-data.
+- There is no licence, author or processing record in any file's metadata.
+
+| File                       | Grid                                                                                                                                                     | Contents (this tile)                                                                                                                                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_bem_chm_*.tif` (16.8 MB) | 1 m, 1,807 × 1,409, overviews at 2 and 4                                                                                                                 | Band 1 `BEM`: ground 41.0–108.7 m, no-data on 50,131 cells (2.0 %, ground with no returns). Band 2 `CHM`: 0–54.7 m, no-data on 53,602 cells, 3,471 of them where there is ground; 0.04 % of cells are exactly 0 |
+| `_csm_*.tif` (1.2 MB)      | 20 m, 90 × 70, on whole multiples of 20 m: its edges sit 8 m inside the sheet to the west and south, 1 m inside to the north and 1 m past it to the east | The 60 bands below. The 17 cover, 4 moment, 2 gap, 17 percentile and 4 entropy bands fill every cell. The 12 treetop bands are no-data on the 728 cells (12 %) with no treetop                                  |
+| `_treetops_*.shp`          | 2D points, same CRS                                                                                                                                      | 33,031 treetops (130 per ha over the whole sheet), each at a 1 m cell centre. Fields `CHM` (4.0–54.1 m), `BEM` and `DSM`, in metres                                                                             |
+| `CSM_stack_*_names.csv`    |                                                                                                                                                          | One row per band: number, name, source (point cloud or treetops), range and a description                                                                                                                       |
+
+**The 60 bands, as the CSV names them:**
+
+- **1–17** `chm_b02`…`chm_b98`. FAIB describes these as the "proportion of points … within the first 2 % of the height distribution", then 5 %, 10 % and so on up to 98 %. The values rise from a mean of 0.33 to 0.999. That matches LAStools' bincentiles: the share of returns below that fraction of the cell's highest return.
+- **18** `chm_all`: returns per cell (1,999–31,762 here).
+- **19–25** `chm_avg`, `chm_kur`, `chm_max`, `chm_min`, `chm_qav`, `chm_ske`, `chm_std`.
+- **26–27** `cov_gap` and `dns_gap`: the share of first returns and of all returns under 1.3 m.
+- **28–44** `chm_p02`…`chm_p98`: height percentiles.
+- **45–56** `TTall`, `TTavg`, `TTkur`, `TTmax`, `TTmin`, `TTp25`, `TTp50`, `TTp75`, `TTp85`, `TTqav`, `TTske`, `TTstd`: statistics of the treetops in the cell.
+- **57–60** `chm_vc0`…`chm_vc3`: Shannon entropy over 1, 5, 10 and 15 m height bins, from 0 to 1.
+
+**What to know before using them:**
+
+- **The two `qav` bands hold the mean of squared heights, in m², not a quadratic mean in metres.**
+  They equal mean² + SD² to within 0.04 % (`chm_qav`) and 0.4 % (`TTqav`). `TTqav`'s minimum is
+  16.08 = 4.01², which is why the CSV gives its range as 16–inf. Take the square root for the
+  quadratic mean height.
+- **Two errors in the CSV.** `TTp25`'s description says "below which 2 % …"; it is the 25th
+  percentile. The ranges also do not always hold: `chm_ske` is listed as 0–inf but runs −6.35 to
+  5.58, and `TTske` is listed only as "inf".
+- **The treetops' `CHM` and `BEM`** are exactly the raster values at the treetop's cell, on every
+  treetop. **`DSM` is not exactly `BEM` + `CHM`.** It differs by up to 0.63 m (by 0.21 m or less on
+  99 %), so it comes from a surface of its own, which the specification does not name.
+- **The 20 m grid counts more trees than the shapefile holds.** Its `TTall` adds up to 33,277
+  treetops, 246 more than the shapefile, even though the grid covers slightly less of the sheet.
+  The cause is not known. The metrics may count treetops from the 20 m buffer, or before the
+  shapefile's 70° slope and transmission-line rules drop some.
+- **The index's summary columns** (`chmavg`, `chmmax`, `chmp85`, `covgap`, `TTavg` and `TTmax`,
+  each with `_mu` and `_sd`) are the mean and SD of that band over the tile's 20 m cells. On this
+  tile they agree with the file to within 0.04.
 
 FAIB's _Lidar Enhanced Forest Inventory_ delivery specification (May 2025, v2.1.4) names three tiers:
 
