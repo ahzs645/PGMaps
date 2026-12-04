@@ -12,6 +12,8 @@ that starts the run keeps only timings and small previews.
 pip install google-colab-cli && colab sessions        # once: sign in
 python3 -I scripts/lidar/area-estimate/area_estimate.py AREA.shp OUT     # the tile list, OUT/tiles.csv
 python3 scripts/lidar/area-run/run_area_on_colab.py OUT/tiles.csv OUT/run --gpu L4 --name area --drive area-lidar
+python3 scripts/lidar/area-run/run_mosaic_on_colab.py AREA.shp area-lidar OUT --name area
+python3 scripts/lidar/area-run/area_report.py AREA.shp OUT --name area --folder area-lidar
 ```
 
 | File | Runs on | Does |
@@ -19,8 +21,10 @@ python3 scripts/lidar/area-run/run_area_on_colab.py OUT/tiles.csv OUT/run --gpu 
 | `run_area_on_colab.py` | the starting machine | starts the GPU VMs, splits the tiles between them, follows the jobs, brings back each tile's timings (and rasters without `--drive`) |
 | `area_job.py` | each GPU VM | downloads three tiles at once, up to four ahead, runs `tile_products.py` on each, deletes the LAZ, resumes |
 | `tile_products.py` | each GPU VM | one tile: ground TIN, heights, the three rasters (needs `../chm-compare/engine_gpu.py`) |
-| `mosaic.py` | a high-memory CPU VM | joins the tiles into the area's DEM, slope classes, CHM, CHM classes and hillshade, with QGIS styles, hectares by class and 8 m previews |
-| `area_pictures.py` | anywhere | draws the area's pictures from the 8 m previews |
+| `run_mosaic_on_colab.py` | the starting machine | starts a high-memory CPU VM, runs `mosaic.py` on it, brings back the previews, keeps the run's inputs on Drive, stops the VM, draws the pictures |
+| `mosaic.py` | a high-memory CPU VM | joins the tiles into the area's DEM, slope classes, CHM, CHM classes and hillshade, with QGIS styles, hectares by class, 8 m previews and the median tile's 1 m crops |
+| `area_pictures.py` | anywhere | draws the area's pictures and the median tile's from the previews |
+| `area_report.py`, `area_report.html` | anywhere | the results page, every figure read from the run's files |
 
 Per tile, in the tile's own CRS on whole metres, heights to the centimetre:
 

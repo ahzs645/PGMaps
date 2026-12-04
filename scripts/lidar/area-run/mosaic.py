@@ -13,11 +13,15 @@ SRC holds the per-tile `<tile>_bem_1m.tif` and `<tile>_chm_1m.tif` that `area_jo
 - `<NAME>_chm_class_1m.tif`: the CHM in the block sheet's 5 m canopy classes, 1 < 5 m … 9 40 m +.
 - `.qml` styles for QGIS beside the DEM and CHM, and `<NAME>_mosaic.json` with each class's share of
   the area inside AREA.geojson (polygons in the tiles' CRS) and the DEM's range there.
-- `preview_*.tif` at 8 m for drawing pictures of the whole area: DEM mean, CHM highest, slope class mode.
+- `preview_*_8m.tif` for drawing pictures of the whole area (DEM mean, CHM highest, class modes), and
+  `preview_tile_*_1m.tif` with `preview_tile.json`: the median tile's own window of each product.
+  `run_mosaic_on_colab.py` brings these home and deletes them from OUT.
+
+All tiles must share one CRS (LidarBC's UTM zone); an area across two zones is joined zone by zone.
 
 Each tile's cells are copied as they are. Where two tiles overlap, the DEM keeps the first tile's cell
-and the CHM the higher of the two (the highest return of both tiles), and `<NAME>_mosaic.json` reports how far the two disagreed. Gaps between tiles' ground models no
-wider than 40 m are filled in the DEM (GDAL's inverse-distance fill, no smoothing) before slope and
+and the CHM the higher of the two (the highest return of both tiles), and `<NAME>_mosaic.json`
+reports how far the two disagreed. Gaps between tiles' ground models no wider than 40 m are filled in the DEM (GDAL's inverse-distance fill, no smoothing) before slope and
 hillshade, so a seam is never classed as flat; the CHM keeps its gaps as no data. A cell outside every
 tile is no data.
 """
@@ -30,7 +34,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
-from osgeo import gdal
+from osgeo import gdal, osr
 
 gdal.UseExceptions()
 SRC, OUT, NAME, AREA = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
@@ -55,6 +59,7 @@ SEAM_MAX_HALF_WIDTH_M = 20
 def union_grid(files):
     """The 1 m grid holding every tile: each tile is already on whole metres, so no cell moves."""
     xs0, ys0, xs1, ys1 = [], [], [], []
+    crs = crs_tile = None
     for f in files:
         ds = gdal.Open(str(f))
         gt = ds.GetGeoTransform()
@@ -64,6 +69,11 @@ def union_grid(files):
         xs1.append(gt[0] + ds.RasterXSize)
         ys0.append(gt[3] - ds.RasterYSize)
         proj = ds.GetProjection()
+        here = osr.SpatialReference(wkt=proj)
+        if crs is None:
+            crs, crs_tile = here, f.name
+        elif not crs.IsSame(here):
+            sys.exit(f"{f.name} is not in the same CRS as {crs_tile}: split the area by UTM zone and join each part")
     x0, y1 = min(xs0), max(ys1)
     return {"x0": x0, "y1": y1, "w": int(max(xs1) - x0), "h": int(y1 - min(ys0)), "proj": proj}
 
@@ -285,6 +295,18 @@ def main():
 
     for src, name, r in ((dem, "dem", "average"), (chm, "chm", "max"), (slope_cls, "slope_class", "mode"), (chm_cls, "chm_class", "mode")):
         run("gdalwarp", "-overwrite", "-tr", "8", "8", "-r", r, src, W / f"preview_{name}_8m.tif")
+
+    # The area's median tile by returns, at 1 m, for a close look: its own window of each product.
+    tiles = [json.loads(p.read_text()) for p in SRC.glob("*.json") if p.stem not in ("vm", "failed")]
+    tiles = sorted((t for t in tiles if "returns" in t), key=lambda t: t["returns"])
+    if tiles:
+        med = tiles[len(tiles) // 2]
+        tds = gdal.Open(str(local / f"{med['tile']}_bem_1m.tif"))
+        tgt = tds.GetGeoTransform()
+        win = [str(int(tgt[0] - gt[0])), str(int(gt[3] - tgt[3])), str(tds.RasterXSize), str(tds.RasterYSize)]
+        for src, name in ((dem, "dem"), (chm, "chm"), (slope, "slope"), (slope_cls, "slope_class"), (chm_cls, "chm_class"), (hs, "hillshade")):
+            run("gdal_translate", "-srcwin", *win, "-co", "COMPRESS=DEFLATE", src, W / f"preview_tile_{name}_1m.tif")
+        (W / "preview_tile.json").write_text(json.dumps({"tile": med["tile"], "returns": med["returns"], "box": med.get("box")}))
 
     for f in sorted(W.glob(f"{NAME}_*")) + sorted(W.glob("preview_*")):
         shutil.copyfile(f, OUT / f"{f.name}.part")

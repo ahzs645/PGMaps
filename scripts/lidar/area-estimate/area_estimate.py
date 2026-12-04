@@ -50,6 +50,13 @@ RATES = {
     # Chrome, one worker, 4 vCPUs of a 2.1 GHz Xeon: three 083D047 tiles, 107.37 million returns,
     # 237.15 s by the tiles' own records (65 + 58 + 114 s), after a 70 s edge pass.
     "PGMaps in Chrome, one 4-core machine": 237.15 / 107.37,
+    # CHM, bare earth and slope from raw LAZ by scripts/lidar/area-run, on Colab (docs/lidar-area-run.md):
+    # the whole Eaglet area (BCTS PG, 122 tiles, 14,712.58 million returns, flown 2024-25) on an NVIDIA
+    # L4 with 12 vCPUs and 53 GB, 3,188.0 s of processing; and its median tile (093J010 3.3.1, 107.86
+    # million returns) on a T4 VM (2 vCPUs) in 93.06 s. Downloading is not included: with three tiles
+    # fetched at once the Eaglet run took 5,394 s, 0.367 s per million returns.
+    "PGMaps area run, one L4 GPU, CHM + bare earth + slope": 3188.0 / 14712.58,
+    "PGMaps area run, one T4 GPU, CHM + bare earth + slope": 93.06 / 107.86,
 }
 EDGE_FACTOR = (237.15 + 70) / 237.15  # the edge pass: each tile's borders read once more
 GPU_COUNTS = (1, 2, 4, 8, 16, 32)

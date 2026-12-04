@@ -38,24 +38,17 @@ skipped.
 
 ### 3. The whole area, on a CPU
 
-The mosaic needs the area's outline in the tiles' CRS (LidarBC's UTM zone, EPSG 3157 for zone 10):
-
 ```bash
-ogr2ogr -t_srs EPSG:3157 OUT/area_utm.geojson AREA.shp
-colab new -s eaglet-mosaic --high-mem                              # 8 CPUs, 51 GB, no GPU
-colab upload -s eaglet-mosaic scripts/lidar/area-run/mosaic.py /content/mosaic.py
-colab upload -s eaglet-mosaic OUT/area_utm.geojson /content/area_utm.geojson
-colab drivemount -s eaglet-mosaic                                  # consent in the browser, then Enter
-colab exec -s eaglet-mosaic -f start.py                            # starts mosaic.py under nohup, below
+python3 scripts/lidar/area-run/run_mosaic_on_colab.py AREA.shp eaglet-lidar OUT --name eaglet
 ```
 
-```python
-# start.py
-import subprocess
-subprocess.Popen("nohup python3 /content/mosaic.py /content/drive/MyDrive/eaglet-lidar "
-                 "/content/drive/MyDrive/eaglet-lidar/mosaic eaglet /content/area_utm.geojson "
-                 "> /content/mosaic.log 2>&1 &", shell=True)
-```
+It starts a high-memory CPU VM (`eaglet-mosaic`: 8 CPUs, 51 GB, no GPU), waits for Drive to be
+mounted on it the same way as step 2, runs `mosaic.py` there under `nohup` and follows its log. When
+it is done it brings back only the small files, deletes the previews from Drive, keeps the run's
+inputs beside the rasters (below), stops the VM and draws the pictures (step 4). Run it again to
+resume: a VM still running the job is followed rather than started twice. The area is reprojected
+to the tiles' own CRS, read from a tile's record; `mosaic.py` refuses tiles in more than one CRS, so
+an area across two UTM zones is run as two parts.
 
 `mosaic.py` writes, to `My Drive/eaglet-lidar/mosaic`:
 
@@ -68,20 +61,35 @@ subprocess.Popen("nohup python3 /content/mosaic.py /content/drive/MyDrive/eaglet
 | `eaglet_hillshade_1m.tif` | The DEM shaded from the north-west at 45° |
 | `eaglet_dem_1m.qml`, `eaglet_chm_1m.qml` | QGIS styles: an elevation tint, and the canopy ramp of *LiDAR canopy compared* |
 | `eaglet_mosaic.json` | Hectares by class inside the area, the DEM's range there, and how the tiles joined |
-| `preview_*_8m.tif` | 8 m copies for drawing pictures; download these, then delete them from Drive |
 
-Follow it with `tail /content/mosaic.log` through `colab exec`, and `colab stop` the VM when it
-prints `DONE`.
+and, to `My Drive/eaglet-lidar/inputs`, what the run started from: the area's file (a shapefile with
+its sidecars), `tiles.csv`, `summary.json`, and the run's `run.log`, `vm-*.json` and `failed-*.json`
+(named `run_…`). With these and the commit of the scripts, the area can be run again or checked
+without the machine that started it. `OUT/mosaic/inputs.json` lists what was kept.
 
-### 4. Pictures of the area
+Back in `OUT/mosaic` come `eaglet_mosaic.json`, 8 m previews of the whole area
+(`preview_{dem,chm,slope_class,chm_class}_8m.tif`) and 1 m crops of the median tile cut from the
+mosaic (`preview_tile_*_1m.tif`, `preview_tile.json`): about 100 MB for an area of Eaglet's size.
+
+### 4. Pictures and the results page
 
 ```bash
-colab download -s eaglet-mosaic /content/mosaic/preview_dem_8m.tif PREVIEWS/preview_dem_8m.tif   # and the other three
-python3 scripts/lidar/area-run/area_pictures.py PREVIEWS PICTURES
+python3 scripts/lidar/area-run/area_pictures.py OUT/mosaic OUT/pictures       # step 3 runs this itself
+python3 scripts/lidar/area-run/area_report.py AREA.shp OUT --name eaglet --folder eaglet-lidar
 ```
 
-`area_pictures.py` draws `area_dem.jpg`, `area_slope_class.jpg`, `area_chm.jpg` and
-`area_chm_class.jpg` in the same colours, about 100 MB of downloads for an area of Eaglet's size.
+`area_pictures.py` draws the area's DEM, slope classes, CHM and CHM classes, and the median tile at
+1 m, in the colours of *LiDAR canopy compared* and the block sheet. `area_report.py` writes
+`OUT/report/index.html` with the pictures in `OUT/report/art/`: the area's figures, the layers to
+switch between, the tile index coloured by time, returns or download, the median tile, where the
+time went and what is on Drive. Every figure is read from the run's files (`OUT/run`, `tiles.csv`,
+`OUT/mosaic`, the area's polygons); the template `area_report.html` holds nothing about a
+particular area. Open it in a browser, or publish the folder as an artifact. `--label` sets the
+area's name on the page; `--cu-per-hour` the Colab price, which otherwise is the L4's measured
+2.73 an hour when every VM was an L4.
+
+Keep `OUT` (it is small: timings, previews, pictures and the page) outside the repository, and the
+rasters on Drive.
 
 ## What we learned
 
@@ -118,6 +126,9 @@ fetchers on one VM have not been tried.
   Don't mount while another `exec` is talking to the same VM: both lost the connection.
 - A stopped VM loses `/content`; start the next step on a new VM, mount Drive again and read from
   Drive.
+- The CLI's own `colab exec` output is not a reliable record of a job. Every runner writes the job's
+  log on the VM and reads it back in polls; `run.log` in `OUT/run` is the record the results page
+  reads (start to finish, VMs refused, tiles failed).
 
 ### Joining tiles
 

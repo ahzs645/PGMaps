@@ -1,0 +1,363 @@
+<title>__TITLE__ LiDAR products</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a run report for a forestry team, beside "LiDAR canopy compared"
+   IDEA a forest survey's map sheet of one operating area: bare earth, slope and canopy, one sheet each
+   PICTURE the whole area at 1 m, switched between DEM, slope class and canopy, the outline over it
+   COLOUR white ground, forest ink #12301f, the compared page's canopy ramp pale to deep green, block-sheet classes
+   TYPE Overpass 800 + Overpass
+   LAYOUT finding and figures across the top; the area map full width with its legend beside; tiles, one tile, speed, files below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1411);--ink:light-dark(#12301f,#e3ece5);--mute:light-dark(#4f6357,#9fb2a6);--line:light-dark(#d9e2dc,#26332b);--panel:light-dark(#f3f6f3,#151d18);--acc:light-dark(#1f6b45,#6fcf97);--chip:light-dark(#e6efe9,#1c2a22);--amber:#d9622b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;max-width:20ch}
+h2{font-weight:800;font-size:clamp(22px,2.4vw,28px);line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
+h3{font-size:15px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:18px;color:var(--mute)}
+.lede b{color:var(--ink);font-weight:600}
+.top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:16px 20px}
+.fig1 b{display:block;font-size:clamp(26px,2.8vw,36px);font-weight:800;line-height:1;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fig1 span{font-size:14px;color:var(--mute);line-height:1.35;display:block;margin-top:6px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:600 14px Overpass,sans-serif;color:var(--ink);background:var(--chip);border:1px solid transparent;border-radius:999px;padding:9px 14px;min-height:40px;cursor:pointer}
+.seg button:hover{border-color:var(--acc)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--bg)}
+.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.lab{font-size:13px;color:var(--mute);margin-right:2px}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px}
+.cv{position:relative;overflow:hidden;border-radius:3px;cursor:zoom-in;background:#fff}
+.cv.zoom{cursor:zoom-out}
+.cv .z{position:absolute;inset:0;transition:transform .3s ease}
+.cv img,.cv svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cv.zoom .z{transform:scale(3.2)}
+.cv .tag{position:absolute;left:8px;bottom:8px;background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--ink);border-radius:4px;padding:2px 8px;font-size:12px}
+.legend{display:flex;flex-direction:column;gap:5px;font-size:14px}
+.row{display:grid;grid-template-columns:14px minmax(0,1fr) 5em 3.4em;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+.row .v{text-align:right}
+.row .p{text-align:right;color:var(--mute)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;border:1px solid var(--line)}
+.ramp{display:inline-block;width:180px;height:12px;border-radius:2px;vertical-align:middle;margin:0 6px}
+.note{font-size:14px;color:var(--mute);margin-top:10px}
+.note code,td code{font-size:13px;background:var(--chip);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:0}
+.facts dt{color:var(--mute)}
+.facts dd{margin:0;font-variant-numeric:tabular-nums}
+.idx{position:relative}
+.idx svg{position:absolute;inset:0;width:100%;height:100%}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.4;box-shadow:0 2px 8px rgb(0 0 0 / .12);white-space:nowrap;z-index:2}
+.split{display:flex;height:34px;border-radius:4px;overflow:hidden;margin:8px 0 6px}
+.split div{display:flex;align-items:center;padding-left:8px;color:#fff;font-size:13px;white-space:nowrap;overflow:hidden}
+.fig{position:relative;height:320px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:12px Overpass,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td:first-child{white-space:nowrap}
+hr{border:0;border-top:1px solid var(--line);margin:0}
+[hidden]{display:none!important}
+@media(max-width:860px){.top,.mapgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}td:first-child{white-space:normal}}
+@media(prefers-reduced-motion:reduce){.cv .z{transition:none}}
+</style>
+
+<section class="band"><div class="wrap top">
+  <div>
+    <h1 id="h1"></h1>
+    <p class="lede" id="lede"></p>
+  </div>
+  <div class="figs" id="figs"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Layer" id="layers"></div>
+    <label class="lab" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="outline" checked style="width:18px;height:18px;margin:0"> <span id="outlinelab"></span></label>
+  </div>
+  <div class="mapgrid">
+    <div class="pan">
+      <div class="cv" id="cv"><div class="z" id="z"><img id="aimg" alt=""><svg id="aout" aria-hidden="true"></svg></div><span class="tag" id="atag"></span></div>
+    </div>
+    <div>
+      <h2 id="ltitle"></h2>
+      <p class="note" id="lnote" style="margin-top:0"></p>
+      <div class="legend" id="legend"></div>
+      <p class="note" id="lfoot"></p>
+    </div>
+  </div>
+</div></section>
+
+<hr>
+<section class="band"><div class="wrap">
+  <h2>The tiles behind it</h2>
+  <p class="note" style="margin-top:0" id="tileslede"></p>
+  <div class="mapgrid">
+    <div>
+      <div class="controls" style="margin-top:0">
+        <div class="seg" role="group" aria-label="Colour tiles by">
+          <button id="by-s" aria-pressed="true">Seconds to make</button><button id="by-r" aria-pressed="false">Returns</button><button id="by-d" aria-pressed="false">Download</button>
+        </div>
+        <span class="lab"><span id="lo"></span><i class="ramp" id="rampbar"></i><span id="hi"></span></span>
+      </div>
+      <div class="pan"><div class="idx" id="map"><svg id="mapsvg" role="img" aria-label="Tile index map of the area"></svg><div class="tip" id="tip" hidden></div></div></div>
+    </div>
+    <div>
+      <h3>The run</h3>
+      <dl class="facts" id="runfacts"></dl>
+      <p class="note" id="joinnote"></p>
+    </div>
+  </div>
+</div></section>
+
+<hr>
+<section class="band"><div class="wrap">
+  <h2>One tile at 1 m</h2>
+  <p class="note" id="tilelede" style="margin-top:0"></p>
+  <div class="controls"><div class="seg" role="group" aria-label="Tile layer" id="tlayers"></div></div>
+  <div class="mapgrid">
+    <div class="pan"><div class="cv" id="tcv"><div class="z"><img id="timg" alt=""></div><span class="tag" id="ttag"></span></div></div>
+    <div id="tlegend"></div>
+  </div>
+</div></section>
+
+<hr>
+<section class="band"><div class="wrap">
+  <h2 id="speedh"></h2>
+  <p class="note" id="speedlede" style="margin-top:0"></p>
+  <div class="mapgrid">
+    <div class="fig" id="scatter"></div>
+    <div>
+      <h3 id="splith"></h3>
+      <div class="split" id="split"></div>
+      <div class="legend" id="splitkey"></div>
+      <p class="note" id="dlnote"></p>
+    </div>
+  </div>
+</div></section>
+
+<hr>
+<section class="band"><div class="wrap">
+  <h2 id="filesh"></h2>
+  <div class="scroll" style="margin-top:12px"><table>
+    <thead><tr><th>File</th><th>What it holds</th></tr></thead>
+    <tbody id="files"></tbody>
+  </table></div>
+  <p class="note" id="filesnote"></p>
+</div></section>
+
+<script>
+{
+const D = __DATA__, A = __AREA__, I = __IMAGES__;
+const T = D.tiles, S = I.sample || null, R = D.run, N = D.label, NM = D.name;
+const fmt = (n, d = 0) => Number(n).toLocaleString('en-CA', {maximumFractionDigits: d, minimumFractionDigits: d});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum = (a, f) => a.reduce((s, x) => s + (f(x) || 0), 0);
+const km = m => m < 1000 ? fmt(m) + ' m' : fmt(m / 1000, m % 1000 === 0 ? 0 : m >= 10000 ? 1 : 2) + ' km';
+const returns = sum(T, t => t.r), gpu = sum(T, t => t.s), dl = sum(T, t => t.d), WALL = R.wall_s;
+const STOPS = [[0,[239,233,216]],[.06,[220,228,170]],[.2,[150,196,108]],[.42,[66,145,80]],[.68,[29,94,69]],[1,[10,40,46]]];
+const rampCss = (stops = STOPS) => 'linear-gradient(90deg,' + stops.map(([t, c]) => `rgb(${c}) ${t * 100}%`).join(',') + ')';
+const CLEAR = 'rgb(244,244,240)', NOVAL = 'rgb(209,37,143)';
+const inside = A.inside_with_data_ha;
+const steep = sum(A.slope.slice(4), r => r.ha), tall = sum(A.chm.slice(4), r => r.ha);
+const gpus = R.vms.map(v => v.gpu_short), oneGpu = gpus.length === 1 ? 'one ' + gpus[0] + ' GPU' : gpus.length + ' GPUs (' + [...new Set(gpus)].join(', ') + ')';
+const years = R.years[0] === R.years[1] ? String(R.years[0]) : R.years[0] + '–' + String(R.years[1]).slice(-2);
+const set = (id, v) => document.getElementById(id).textContent = v;
+
+set('h1', N + ' LiDAR products');
+document.getElementById('lede').innerHTML = `The whole ${esc(N)} area now has a <b>1 m bare-earth DEM, slope classes and canopy height</b>, joined across all ${T.length} LidarBC tiles and saved in <b>My Drive/${esc(D.folder)}/mosaic</b>. All of it ran on Colab; no LiDAR was stored on the machine that started it.`;
+set('outlinelab', N + ' outline');
+document.getElementById('figs').innerHTML = [
+  [fmt(D.area_ha) + ' ha', N + ', ' + D.polygons + (D.polygons === 1 ? ' polygon' : ' polygons')],
+  [T.length, 'LidarBC tiles joined'],
+  [fmt(A.dem.min_m) + '–' + fmt(A.dem.max_m) + ' m', 'ground elevation inside ' + N],
+  [fmt(steep / inside * 100) + '%', 'of it at 40% slope or steeper'],
+  [fmt(tall / inside * 100) + '%', 'under canopy 20 m or taller'],
+  [fmt(WALL / 3600, 1) + ' h', 'for the tiles, on ' + oneGpu],
+].map(([v, l]) => `<div class="fig1"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+
+/* ---- the whole area ---- */
+const [bx0, by0, bx1, by1] = I.bounds, aW = bx1 - bx0, Z = 3.2;
+const aout = document.getElementById('aout');
+aout.setAttribute('viewBox', `${bx0} ${-by1} ${bx1 - bx0} ${by1 - by0}`);
+aout.setAttribute('preserveAspectRatio', 'none');
+aout.innerHTML = D.polys.map(p => `<path d="M${p.map(([x, y]) => x + ' ' + -y).join('L')}Z" fill="none" stroke="#12301f" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('');
+document.getElementById('cv').style.aspectRatio = `${I.w}/${I.h}`;
+document.getElementById('outline').addEventListener('change', e => aout.style.display = e.target.checked ? '' : 'none');
+const shareRows = (rows, clearLabel) => rows.map(r => `<div class="row"><i class="sw" style="background:${r.color || CLEAR}"></i><span>${esc(r.label)}${r.color ? '' : ' <span class="lab">(' + clearLabel + ')</span>'}</span><span class="v">${fmt(r.ha)} ha</span><span class="p">${fmt(r.ha / inside * 100, 1)}%</span></div>`).join('');
+const AL = {
+  dem: {name: 'Bare earth (DEM)', src: 'art/area_dem.jpg', file: NM + '_dem_1m.tif',
+    note: 'Ground elevation from the ground returns, shaded from the north-west and tinted from low to high. Roads, cut banks and creek channels show up at 1 m.',
+    body: () => `<dl class="facts"><dt>Lowest</dt><dd>${fmt(A.dem.min_m, 1)} m</dd><dt>Highest</dt><dd>${fmt(A.dem.max_m, 1)} m</dd><dt>Mean</dt><dd>${fmt(A.dem.mean_m, 1)} m</dd><dt>Datum</dt><dd>${esc(D.crs.vertical || 'as flown')}</dd></dl><p class="note">Figures are inside the ${esc(N)} outline.</p>`},
+  slope: {name: 'Slope class', src: 'art/area_slope_class.jpg', file: NM + '_slope_class_1m.tif',
+    note: 'Horn\'s slope of the joined DEM in percent, in the PGMaps block sheet\'s classes. Under 20% is left clear, as on the sheet. At 1 m, stumps and trail edges show up as short steep streaks.',
+    body: () => shareRows(A.slope, 'clear')},
+  chm: {name: 'Canopy height', src: 'art/area_chm.jpg', file: NM + '_chm_1m.tif',
+    note: 'FAIB\'s CHM: the highest return in each 1 m cell above the ground. Drawn on the compared page\'s green ramp; magenta means no value.',
+    body: () => `<div class="lab" style="display:flex;align-items:center">0 m<i class="ramp" style="background:${rampCss()}"></i>40 m +</div><div class="lab" style="margin-top:6px"><i class="sw" style="background:${NOVAL};vertical-align:-1px"></i> no value</div><h3 style="margin-top:14px">Area by height inside ${esc(N)}</h3>` + shareRows(A.chm, 'under 5 m')},
+  chmc: {name: 'Canopy height classes', src: 'art/area_chm_class.jpg', file: NM + '_chm_class_1m.tif',
+    note: 'The same CHM in the block sheet\'s 5 m classes, the compared page\'s default colouring. Under 5 m is left clear.',
+    body: () => shareRows(A.chm, 'clear')},
+};
+const aimg = document.getElementById('aimg');
+function showArea(k) {
+  const L = AL[k];
+  aimg.src = L.src; aimg.alt = L.name + ' of the ' + N + ' area';
+  set('ltitle', L.name);
+  set('lnote', L.note);
+  document.getElementById('legend').innerHTML = L.body();
+  document.getElementById('lfoot').innerHTML = `Full resolution: <code>mosaic/${esc(L.file)}</code>. The picture here is drawn at ${fmt(aW / I.w)} m.`;
+  document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
+}
+document.getElementById('layers').innerHTML = Object.entries(AL).map(([k, L]) => `<button data-k="${k}" aria-pressed="false">${esc(L.name.replace(' (DEM)', ''))}</button>`).join('');
+document.querySelectorAll('#layers button').forEach(b => b.addEventListener('click', () => showArea(b.dataset.k)));
+function zoomable(cv, tag, out, inTxt) {
+  const z = cv.querySelector('.z');
+  tag.textContent = out;
+  cv.addEventListener('click', e => {
+    const r = cv.getBoundingClientRect();
+    if (!cv.classList.contains('zoom')) z.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`;
+    cv.classList.toggle('zoom');
+    tag.textContent = cv.classList.contains('zoom') ? inTxt : out;
+  });
+}
+zoomable(document.getElementById('cv'), document.getElementById('atag'), km(aW) + ' across · click to zoom in', km(aW / Z) + ' across · click to zoom out');
+showArea('dem');
+
+const mg = A.merge || {};
+const filled = mg.dem && mg.dem.seams_filled_ha, ov = mg.chm ? mg.chm.overlap_cells / 1e4 : 0;
+set('joinnote', `Joining keeps every tile's own cells, with no resampling.` +
+  (mg.dem && mg.dem.overlap_cells ? ` The tiles' bare earth overlaps on ${fmt(mg.dem.overlap_cells / 1e4, 1)} ha, where the first tile's ground is kept.` : ` The tiles' bare earth meets without overlap.`) +
+  (filled ? ` ${fmt(filled, 2)} ha of thin gaps between tiles were filled from the ground round them, so slope along a tile edge reads the neighbouring tile.` : '') +
+  (ov ? ` Where two tiles' canopy overlaps (${fmt(ov, ov < 10 ? 1 : 0)} ha), the higher return is kept.` : ''));
+
+/* ---- tile index ---- */
+set('tileslede', `Each square is one LidarBC tile, flown ${years}, coloured by how long it took to make.${S ? ' The orange tile is shown at full detail below.' : ''} Hover over a tile to see its figures.`);
+const failed = R.failed || 0;
+const facts = [
+  ['Machine', R.vms.map(v => `Colab ${v.gpu_short} GPU, ${v.cpus} vCPUs, ${fmt(v.memory_gb)} GB`).join('; ')],
+  ['Returns', fmt(returns / 1e9, 1) + ' billion, ' + fmt(R.gb) + ' GB of LAZ'],
+  ['Processing', fmt(gpu / 60) + ' min, ' + fmt(gpu / (returns / 1e6), 2) + ' s per million returns'],
+  ['Start to finish', fmt(WALL / 60) + ' min, ' + (failed ? failed + (failed === 1 ? ' tile' : ' tiles') + ' failed' : 'no tile failed')],
+  ['Joining', 'a high-memory CPU machine'],
+];
+if (R.compute_units) facts.push(['Cost', 'about ' + fmt(R.compute_units, 1) + ' compute units for the tiles']);
+document.getElementById('runfacts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+const [X0, Y0, X1, Y1] = D.extent, k = (X1 - X0) / 27905, pad = 400 * k;
+const map = document.getElementById('map'), svg = document.getElementById('mapsvg'), tip = document.getElementById('tip');
+map.style.aspectRatio = `${X1 - X0 + 2 * pad}/${Y1 - Y0 + 2 * pad}`;
+svg.setAttribute('viewBox', [X0 - pad, -(Y1 + pad), X1 - X0 + 2 * pad, Y1 - Y0 + 2 * pad].join(' '));
+document.getElementById('rampbar').style.background = rampCss();
+const bar = [1, 2, 5, 10, 20, 50].map(v => v * 1000).filter(v => v <= (X1 - X0) / 4).pop() || 500;
+const measures = {s: [t => t.s, v => fmt(v) + ' s'], r: [t => t.r / 1e6, v => fmt(v) + ' M'], d: [t => t.d, v => fmt(v) + ' s']};
+let by = 's';
+function colour(t) {
+  t = Math.max(0, Math.min(1, t)) * .8 + .04;
+  for (let i = 1; i < STOPS.length; i++) if (t <= STOPS[i][0]) { const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], f = (t - a) / (b - a); return `rgb(${ca.map((v, k) => Math.round(v + (cb[k] - v) * f))})`; }
+}
+function drawMap() {
+  const [get, label] = measures[by], vals = T.map(get), lo = Math.min(...vals), hi = Math.max(...vals);
+  set('lo', label(lo)); set('hi', label(hi));
+  const sample = S && T.find(t => t.t === S.tile);
+  svg.innerHTML = T.map((t, i) => { const [x0, y0, x1, y1] = t.b; return `<rect data-i="${i}" x="${x0}" y="${-y1}" width="${x1 - x0}" height="${y1 - y0}" fill="${colour((vals[i] - lo) / ((hi - lo) || 1))}" stroke="var(--bg)" stroke-width="${30 * k}"/>`; }).join('') +
+    D.polys.map(p => `<path d="M${p.map(([x, y]) => x + ' ' + -y).join('L')}Z" fill="none" stroke="var(--ink)" stroke-width="${70 * k}" stroke-linejoin="round" pointer-events="none"/>`).join('') +
+    (sample ? `<rect x="${sample.b[0]}" y="${-sample.b[3]}" width="${sample.b[2] - sample.b[0]}" height="${sample.b[3] - sample.b[1]}" fill="none" stroke="var(--amber)" stroke-width="${140 * k}" pointer-events="none"/>` : '') +
+    `<g transform="translate(${X1 - bar - 200 * k},${-Y0 - 900 * k})"><rect width="${bar}" height="${120 * k}" fill="var(--ink)"/><text x="${bar / 2}" y="${-220 * k}" text-anchor="middle" style="font-size:${600 * k}px;stroke-width:${120 * k}px">${km(bar)}</text></g>`;
+}
+['s', 'r', 'd'].forEach(m => document.getElementById('by-' + m).addEventListener('click', () => {
+  by = m; document.querySelectorAll('[id^=by-]').forEach(b => b.setAttribute('aria-pressed', b.id === 'by-' + m)); drawMap();
+}));
+svg.addEventListener('pointermove', e => {
+  const i = e.target.dataset && e.target.dataset.i;
+  if (i === undefined) { tip.hidden = true; return; }
+  const t = T[+i], r = map.getBoundingClientRect();
+  tip.innerHTML = `<b>${esc(t.t)}</b>${S && t.t === S.tile ? ' · shown below' : ''}<br>${fmt(t.r / 1e6)} M returns · ${fmt(t.s)} s to make<br>download ${fmt(t.d)} s · ${fmt(t.in * 100)}% inside ${esc(N)}`;
+  tip.hidden = false;
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  tip.style.left = Math.max(4, Math.min(x + 14, r.width - tip.offsetWidth - 6)) + 'px';
+  tip.style.top = (y > r.height / 2 ? y - tip.offsetHeight - 12 : y + 14) + 'px';
+});
+svg.addEventListener('pointerleave', () => tip.hidden = true);
+drawMap();
+
+/* ---- one tile ---- */
+const tileBand = document.getElementById('tilelede').closest('section');
+if (!S) { tileBand.hidden = true; tileBand.previousElementSibling.hidden = true; }
+else {
+  const st = T.find(t => t.t === S.tile), tW = S.bounds[2] - S.bounds[0];
+  set('tilelede', `Tile ${S.tile}: ${fmt(st.r / 1e6)} million returns (the median for ${N}), made in ${fmt(st.s)} s. ${fmt(S.cover2)}% of it has canopy 2 m or taller; the 95th-percentile height is ${fmt(S.chm_p95, 1)} m and the tallest return is ${fmt(S.chm_max, 1)} m.`);
+  document.getElementById('tcv').style.aspectRatio = `${S.w}/${S.h}`;
+  const bars = (rows, unit) => '<div class="legend">' + rows.map(r => `<div class="row" style="grid-template-columns:14px minmax(0,1fr) 3.4em"><i class="sw" style="background:${r.color || CLEAR}"></i><span>${esc(r.label)} ${unit}</span><span class="v">${fmt(r.pct, 1)}%</span></div>`).join('') + '</div>';
+  const TL = {
+    cc: ['Canopy height', 'art/tile_chm_cont.jpg', () => `<div class="lab" style="display:flex;align-items:center">0 m<i class="ramp" style="background:${rampCss()}"></i>40 m +</div><dl class="facts" style="margin-top:12px"><dt>Cover ≥ 2 m</dt><dd>${fmt(S.cover2, 1)}%</dd><dt>95th percentile</dt><dd>${fmt(S.chm_p95, 1)} m</dd><dt>Tallest</dt><dd>${fmt(S.chm_max, 1)} m</dd></dl><p class="note">Magenta cells hold no return above the ground.</p>`],
+    chm: ['Height classes', 'art/tile_chm.jpg', () => bars(S.chm, 'm')],
+    bem: ['Bare earth', 'art/tile_bem.jpg', () => `<dl class="facts"><dt>Lowest</dt><dd>${fmt(S.bem_min, 1)} m</dd><dt>Highest</dt><dd>${fmt(S.bem_max, 1)} m</dd></dl><p class="note">Skid trails and road cuts show clearly at 1 m.</p>`],
+    slope: ['Slope', 'art/tile_slope.jpg', () => bars(S.slope, '%') + `<p class="note">Median slope ${fmt(S.slope_median, 1)}%. Cut from the mosaic, so the slope along the tile's edges reads the neighbouring tiles.</p>`],
+  };
+  document.getElementById('tlayers').innerHTML = Object.entries(TL).map(([m, L]) => `<button data-t="${m}" aria-pressed="false">${L[0]}</button>`).join('');
+  const timg = document.getElementById('timg');
+  const showTile = m => {
+    const [n, src, body] = TL[m]; timg.src = src; timg.alt = n + ', tile ' + S.tile;
+    document.getElementById('tlegend').innerHTML = `<h3>${esc(n)}</h3>` + body();
+    document.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === m));
+  };
+  document.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => showTile(b.dataset.t)));
+  zoomable(document.getElementById('tcv'), document.getElementById('ttag'), km(tW) + ' across · click to see 1 m cells', km(tW / Z) + ' across · 1 m cells');
+  showTile('cc');
+}
+
+/* ---- speed ---- */
+const waiting = WALL - gpu / R.vms.length;
+set('speedh', waiting > gpu / R.vms.length ? 'Downloading, not the GPU, set the pace' : 'Where the time went');
+set('speedlede', `The GPU spent ${fmt(gpu / 60)} minutes making rasters, and the run took ${fmt(WALL / 60)} minutes from start to finish. Tiles came from LidarBC's object store a few at a time while the GPU worked on the ones already downloaded.`);
+const sc = document.getElementById('scatter');
+function drawScatter() {
+  const W = sc.clientWidth, H = sc.clientHeight, m = {l: 46, r: 14, t: 14, b: 40};
+  if (!W) return;
+  const xmax = Math.ceil(Math.max(...T.map(t => t.r)) / 50e6) * 50, ymax = Math.ceil(Math.max(...T.map(t => Math.max(t.s, t.d || 0))) / 100) * 100;
+  const x = v => m.l + v / xmax * (W - m.l - m.r), y = v => H - m.b - v / ymax * (H - m.t - m.b);
+  let g = '';
+  for (let v = 0; v <= ymax; v += ymax > 600 ? 200 : 100) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let v = 0; v <= xmax; v += (W < 520 ? 100 : 50)) g += `<text x="${x(v)}" y="${H - m.b + 18}" text-anchor="middle">${v}</text>`;
+  g += `<text x="${W - m.r}" y="${H - 4}" text-anchor="end">million returns in the tile</text><text x="${m.l}" y="${m.t - 2}">seconds</text>`;
+  g += T.filter(t => t.d != null).map(t => `<circle cx="${x(t.r / 1e6)}" cy="${y(t.d)}" r="3.5" fill="var(--amber)" opacity=".75"/>`).join('');
+  g += T.map(t => `<circle cx="${x(t.r / 1e6)}" cy="${y(t.s)}" r="3.5" fill="var(--acc)"/>`).join('');
+  const lx = m.l + 10;
+  g += `<circle cx="${lx}" cy="${m.t + 30}" r="4" fill="var(--amber)"/><text x="${lx + 9}" y="${m.t + 34}" style="fill:var(--ink)">download, ${R.fetchers} at once</text><circle cx="${lx}" cy="${m.t + 50}" r="4" fill="var(--acc)"/><text x="${lx + 9}" y="${m.t + 54}" style="fill:var(--ink)">making the rasters</text>`;
+  sc.innerHTML = `<svg role="img" aria-label="Seconds per tile against returns">${g}</svg>`;
+}
+new ResizeObserver(drawScatter).observe(sc);
+const per = R.vms.length, rd = sum(T, t => t.read) / per, gd = sum(T, t => t.g) / per, made = gpu / per;
+const parts = [['Reading the LAZ', rd, '#1f6b45'], ['Ground triangulation', gd, '#429150'], ['Heights, rasters, writing', made - rd - gd, '#96c46c'], ['Waiting for downloads', Math.max(0, WALL - made), '#d9622b']];
+set('splith', per === 1 ? 'Where the GPU machine\'s time went' : 'Where each GPU machine\'s time went, on average');
+document.getElementById('split').innerHTML = parts.map(([n, v, c]) => `<div style="width:${(v / WALL * 100).toFixed(1)}%;background:${c}" title="${esc(n)}">${v / WALL > .12 ? fmt(v / 60) + ' min' : ''}</div>`).join('');
+document.getElementById('splitkey').innerHTML = parts.map(([n, v, c]) => `<div class="row" style="grid-template-columns:14px minmax(0,1fr) 4.2em"><i class="sw" style="background:${c}"></i><span>${esc(n)}</span><span class="v">${fmt(v / 60)} min</span></div>`).join('');
+set('dlnote', `On average a tile took ${fmt(dl / T.length)} s to download and ${fmt(gpu / T.length)} s to make.` +
+  (R.refused.length ? ` Colab would not start ${R.refused.length === 1 ? 'a second GPU machine' : R.refused.length + ' of the GPU machines asked for'} (${R.refused.join(', ')}); each machine fetches its own share of the tiles, so more machines would shorten the run.` : per > 1 ? ` The tiles were split between ${per} machines, each fetching its own share.` : ` A second GPU machine would fetch its own share of the tiles and roughly halve the time.`));
+
+/* ---- files ---- */
+set('filesh', 'What is in My Drive/' + D.folder);
+document.getElementById('filesnote').innerHTML = `Cloud-optimised GeoTIFFs in ${esc(D.crs.name)}${D.crs.epsg ? ' (EPSG ' + D.crs.epsg + ')' : ''}${D.crs.vertical ? ', with heights in ' + esc(D.crs.vertical) + ' rounded to the centimetre' : ''}. The class rasters carry their colours, so QGIS and ArcGIS draw them as shown here. The <code>.qml</code> files give the DEM and CHM these colours in QGIS. Made by <code>scripts/lidar/area-run/</code> in PGMaps (<code>docs/lidar-area-run.md</code>).`;
+const F = [
+  [`mosaic/${NM}_dem_1m.tif`, 'Bare-earth DEM for the whole area, float32, 1 m. Each cell is read from its tile\'s ground TIN (FAIB\'s band 1); gaps between tiles up to 40 m wide are filled from the ground round them.'],
+  [`mosaic/${NM}_slope_class_1m.tif`, 'Slope classes, 1 m, byte: 1 under 20%, 2 20–30, 3 30–35, 4 35–40, 5 40–50, 6 50–60, 7 60–85, 8 85–95, 9 95% and over, 0 no data. Horn\'s method on the joined DEM, with the colours stored in the file.'],
+  [`mosaic/${NM}_chm_1m.tif`, 'Canopy height model, float32, 1 m: FAIB\'s band 2. Where two tiles overlap the higher return is kept, and gaps stay no data.'],
+  [`mosaic/${NM}_chm_class_1m.tif`, 'The CHM in 5 m classes: 1 under 5 m up to 9 40 m and over, 0 no data, with the colours stored in the file.'],
+  [`mosaic/${NM}_hillshade_1m.tif`, 'Hillshade of the DEM, from the north-west at 45°, for drawing under the other layers.'],
+  [`mosaic/${NM}_dem_1m.qml, ${NM}_chm_1m.qml`, 'QGIS styles: the elevation tint, and the compared page\'s canopy ramp from 0 to 40 m.'],
+  [`mosaic/${NM}_mosaic.json`, `The figures on this page: hectares by class inside ${N}, the DEM's range, and how the tiles joined.`],
+  ['<tile>_chm_1m.tif, _bem_1m.tif, _slope_pct_1m.tif, .json', `The ${T.length} tiles' rasters as made, and each tile's timings.`],
+];
+if (D.inputs) F.push(['inputs/', 'What the run started from: ' + D.inputs.files.join(', ') + '.']);
+document.getElementById('files').innerHTML = F.map(([f, w]) => `<tr><td><code>${esc(f)}</code></td><td>${esc(w)}</td></tr>`).join('');
+}
+</script>
