@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import profile from '../../packages/legal-rules/forestry-profile.json' with { type: 'json' }
 
 /**
  * The example scenarios shared by the legal rules workbench and the legal review tool
@@ -133,9 +134,11 @@ test('the review tool lists what is left to do, keeps an answered question in pl
 
   // The Releases pane says the same of the same instruments, and moves a case to the release that holds its date.
   const pane = page.getByTestId('legal-review-release-pane')
+  const instrumentCount = new Set(profile.blockReleases.map((release) => release.split('@')[0])).size
   await expect(pane.getByTestId('case-releases-summary')).toContainText(
-    /\d+ of 11 instruments read on this date · \d+ rules not assessed/,
+    new RegExp(`\\d+ of ${instrumentCount} instruments read on this date · \\d+ rules not assessed`),
   )
+  await expect(pane.locator('[data-instrument="bc.fppr-reporting"]')).toHaveAttribute('data-coverage', 'covered')
   await expect(pane.locator('[data-instrument="bc.land-status"]')).toHaveAttribute('data-coverage', 'before')
   const fppr = pane.locator('[data-instrument="bc.fppr"]')
   await expect(fppr).toHaveAttribute('data-coverage', 'covered')
