@@ -228,22 +228,31 @@ export function harvestAgeSummary(evidence: HarvestEvidence | undefined, year: n
   return `${age.minYears} ${calendarYears(age.minYears)} since reported harvest (${evidence!.endYear})`
 }
 const calendarYears = (years: number | undefined) => (years === 1 ? 'calendar year' : 'calendar years')
+/** The age classes' colours, read by every map that keys harvest by age (the road designer, the outdoors planner, VIA maps). */
+export const HARVEST_AGE_COLORS = {
+  proposed: '#7c3aed',
+  unknown: '#64748b',
+  recent: '#d97706',
+  medium: '#0d9488',
+  older: '#166534',
+} as const
 export function harvestHistoryStyle(
   evidence: HarvestEvidence | undefined,
   year: number,
 ): { key: string; label: string; color: string } {
   const age = harvestAge(evidence, year)
-  if (age.kind === 'proposed') return { key: 'proposed', label: 'Proposed cutblock', color: '#7c3aed' }
-  const unknown = { key: 'unknown', label: 'Harvest age unknown or uncertain', color: '#64748b' }
+  if (age.kind === 'proposed')
+    return { key: 'proposed', label: 'Proposed cutblock', color: HARVEST_AGE_COLORS.proposed }
+  const unknown = { key: 'unknown', label: 'Harvest age unknown or uncertain', color: HARVEST_AGE_COLORS.unknown }
   if (age.minYears === undefined || age.maxYears === undefined) return unknown
   const bin = (years: number) =>
     years <= HARVEST_RECENT_YEARS ? 'recent' : years <= HARVEST_MEDIUM_YEARS ? 'medium' : 'older'
   if (bin(age.minYears) !== bin(age.maxYears)) return unknown
   if (age.minYears <= HARVEST_RECENT_YEARS)
-    return { key: 'recent', label: 'Harvest 0–10 calendar years ago', color: '#d97706' }
+    return { key: 'recent', label: 'Harvest 0–10 calendar years ago', color: HARVEST_AGE_COLORS.recent }
   if (age.minYears <= HARVEST_MEDIUM_YEARS)
-    return { key: 'medium', label: 'Harvest 11–30 calendar years ago', color: '#0d9488' }
-  return { key: 'older', label: 'Harvest over 30 calendar years ago', color: '#166534' }
+    return { key: 'medium', label: 'Harvest 11–30 calendar years ago', color: HARVEST_AGE_COLORS.medium }
+  return { key: 'older', label: 'Harvest over 30 calendar years ago', color: HARVEST_AGE_COLORS.older }
 }
 
 /** The layer's fields that `bcHarvestEvidence` reads. */

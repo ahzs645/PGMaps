@@ -45,6 +45,7 @@ import {
   type ReportMapFeatures,
   type ReportMapPlan,
 } from './reportMaps'
+import { openingGroups } from './openingsMapStyle'
 import { pointInPolygon, polygonBounds, polygonInteriorPoint, type PolygonGeometry } from './visibility'
 import type { EvqoCode } from './visualsNarrative'
 
@@ -306,6 +307,7 @@ export function composeEndMap(input: EndMapInput): ComposedReportMap {
       any = true
     }
     if (any && key) drawn.add(key)
+    return any
   }
   const lines = (list: readonly LngLat[][], symbol: LineSymbol, key: EndMapLegendKey) => {
     const parts = list.filter((line) => visibleBox(lineBounds(line))).map((line) => line.map(project))
@@ -314,11 +316,12 @@ export function composeEndMap(input: EndMapInput): ComposedReportMap {
     drawn.add(key)
   }
   if (basemap) area(basemap.parks, S.parks, 'parks')
-  area(
-    features.openings.map((opening) => opening.geometry),
-    styled.harvested,
-    'harvested',
-  )
+  // The openings in one colour as always, or in the chosen age classes (`openingsMapStyle.ts`): one legend row each.
+  const openingRows: AreaSymbol[] = []
+  for (const group of openingGroups(features.openings, styled.harvested, 'sheet', features.openingsStyle)) {
+    const geometries = group.openings.map((opening) => opening.geometry)
+    if (area(geometries, group.symbol, 'harvested')) openingRows.push(group.symbol)
+  }
 
   // Contours under the water and every line, labelled along the index lines.
   const contourLabels: DrawOp[] = []
@@ -396,10 +399,12 @@ export function composeEndMap(input: EndMapInput): ComposedReportMap {
   if (placed.length) drawn.add('viewpoint')
 
   // ---- Labels: viewpoints, blocks, VQO classes, water names; none over another or the legend ----
-  const rows = endMapLegendKeys(drawn).map((key) => ({
-    key,
-    symbol: (key === 'block' || key === 'harvested' ? styled[key] : S[key]) as AreaSymbol | LineSymbol | PointSymbol,
-  }))
+  type LegendRow = { key: EndMapLegendKey; symbol: AreaSymbol | LineSymbol | PointSymbol }
+  const rows = endMapLegendKeys(drawn).flatMap((key): LegendRow[] =>
+    key === 'harvested'
+      ? openingRows.map((symbol) => ({ key, symbol }))
+      : [{ key, symbol: (key === 'block' ? styled[key] : S[key]) as LegendRow['symbol'] }],
+  )
   const legend = legendLayout(rows, map)
   const taken: Box[] = [legend.box, ...placed.map(({ at }) => ({ x: at[0] - 5, y: at[1] - 5, w: 10, h: 10 }))]
   const labels: string[] = []
