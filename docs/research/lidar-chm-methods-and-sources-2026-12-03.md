@@ -549,6 +549,30 @@ most of the difference is decompressing LAZ on the CPU. With downloads (three ti
 LidarBC's object store) the run took 5,394 s, so downloading, not the GPU, set the pace
 (`docs/lidar-area-run.md`).
 
+**The same method against FAIB's own files.** `scripts/lidar/basics` makes the bare earth, CHM and
+slope class on FAIB's grid and compares them cell by cell with FAIB's file. It was run on two tiles
+FAIB has finished, 092K004 2.1.1 and 093B097 4.3.3, on a T4 VM:
+
+- **Bare earth:** within 5 cm of FAIB's on 99.95 % and 99.98 % of interior cells, 2.6 mm apart on
+  average.
+- **CHM:** within 5 cm on 97.1 % and 96.7 % of cells.
+- **Slope class**, from both bare earths by the same code: the same class on 99.99 % and 99.97 % of
+  cells once averaged over 11 m, and never more than one class apart.
+
+The figures and timings are in `scripts/lidar/basics/README.md`.
+
+**The whole province.** `area_estimate.py province` read the LAS header of every file in LidarBC's
+index on 4 December 2026:
+
+- **The province:** 143,488 map sheets (newest flight on each), 70.79 TB and 11,772 billion
+  returns. 15 files could not be read.
+- **FAIB's progress:** FAIB has finished 16 % of those returns.
+- **The BCTS Prince George operating areas:** 1.94 % of the returns, none of them finished by FAIB.
+
+At the area run's rates, the basics for the whole province take about 1,199 hours on one L4 VM with
+downloads, or about 150 hours on eight. The eight-VM figure is untested, since it assumes LidarBC's
+store keeps up with eight VMs downloading at once.
+
 **Many products from one set of heights.** Each library's canopy products (p2r at 1 and 0.5 m, TIN,
 pit-free and its layers, and its own extras) from the same normalised whole tile, after lidR's
 normalisation (101 s): PDAL 379 s (5.1 GB), Whitebox 399 s (3.6 GB). lidR's and lasR's in-memory
