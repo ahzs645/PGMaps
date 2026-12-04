@@ -59,9 +59,9 @@ def measured_in(text: str) -> dict | None:
     return json.loads(line[9:]) if line else None
 
 
-def measured(cmd: list[str], log: Path) -> dict:
+def measured(cmd: list[str], log: Path, result: str = "basics.json") -> dict:
     """Runs a measured process, or reads the run a stopped job already finished from its log."""
-    done = log.parent / log.stem / "basics.json"
+    done = log.parent / log.stem / result
     if done.exists() and log.exists() and (m := measured_in(log.read_text())) and m.get("returncode") == 0:
         print(f"kept {log.name}: {json.dumps(m)}", flush=True)
         return m

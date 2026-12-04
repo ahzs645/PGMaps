@@ -53,8 +53,11 @@ def sync():
     cp.cuda.Device().synchronize()
 
 
-def read_returns(laz: str, target_crs, timings: dict):
-    """The kept returns as float64 map coordinates (moved to `target_crs` when given), z and flags."""
+def read_returns(laz: str, target_crs, timings: dict, extras: bool = False):
+    """The kept returns as float64 map coordinates (moved to `target_crs` when given), z and flags.
+
+    With `extras`, also each return's class and whether it is a first return (a single return is one),
+    which the canopy metrics need (`metrics_gpu.py`)."""
     t0 = time.time()
     moved = 0.0
     with laspy.open(laz) as reader:
@@ -69,6 +72,8 @@ def read_returns(laz: str, target_crs, timings: dict):
         xs, ys = np.empty(n, np.float64), np.empty(n, np.float64)
         zs = np.empty(n, np.float32)
         ground = np.empty(n, bool)
+        if extras:
+            classes, first = np.empty(n, np.uint8), np.empty(n, bool)
         i = 0
         for pts in reader.chunk_iterator(5_000_000):
             cls = np.asarray(pts.classification)
@@ -82,10 +87,15 @@ def read_returns(laz: str, target_crs, timings: dict):
             xs[i : i + k], ys[i : i + k] = x, y
             zs[i : i + k] = np.asarray(pts.z)[keep]
             ground[i : i + k] = (cls == 2)[keep]
+            if extras:
+                classes[i : i + k] = cls[keep]
+                first[i : i + k] = (np.asarray(pts.return_number) == 1)[keep]
             i += k
     timings["read_s"] = round(time.time() - t0 - moved, 2)
     if transformer is not None:
         timings["to_target_crs_s"] = round(moved, 2)
+    if extras:
+        return xs[:i], ys[:i], zs[:i], ground[:i], horizontal, classes[:i], first[:i]
     return xs[:i], ys[:i], zs[:i], ground[:i], horizontal
 
 
