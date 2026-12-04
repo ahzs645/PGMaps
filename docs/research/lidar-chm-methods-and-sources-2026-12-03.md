@@ -484,6 +484,15 @@ product from a LidarBC tile:
 - Memory is the peak resident size of the whole process tree, sampled every 0.5 s; the GPU's is the
   peak `nvidia-smi` reported above what was in use before the run.
 
+**A whole area, three products.** `scripts/lidar/area-run` made the CHM, bare earth and slope for
+all 122 tiles of the Eaglet operating area (BCTS Prince George, 14.71 billion returns, flown 2024–25)
+on one Colab L4 VM (12 vCPUs, 53 GB): 3,188 s of processing, 0.217 s per million returns, with no
+tile failed. Reading the LAZ was 39 minutes of the 53, the ground triangulation 6. Its median tile
+(093J010 3.3.1, 107.86 million returns) took 34.8 s on the L4 and 93.1 s on a T4 VM with 2 vCPUs:
+most of the difference is decompressing LAZ on the CPU. With downloads (three tiles at a time from
+LidarBC's object store) the run took 5,394 s, so downloading, not the GPU, set the pace
+(`docs/lidar-area-run.md`).
+
 **Many products from one set of heights.** Each library's canopy products (p2r at 1 and 0.5 m, TIN,
 pit-free and its layers, and its own extras) from the same normalised whole tile, after lidR's
 normalisation (101 s): PDAL 379 s (5.1 GB), Whitebox 399 s (3.6 GB). lidR's and lasR's in-memory
