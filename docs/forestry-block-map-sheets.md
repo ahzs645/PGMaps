@@ -303,7 +303,8 @@ So a ratio-1 screen keeps the coloured tile. Every `fill-pattern` approach, MapL
 snaps back; only a pattern computed in a shader from map coordinates (deck.gl's
 `FillStyleExtension`, a MapLibre custom layer) follows the ground smoothly, and then it grows with
 the ground (2 px apart at zoom 10, 32 px at 14 for the same hatch) unless it is made to change
-octave. Its id names only the lines' geometry (`areaSdfPatternId`), so the constraint
+octave. The illustrated map's live view tries that for its hatch (docs/illustrated-map-geographic.md,
+**The hatch drawn by the GPU (trial)**). Its id names only the lines' geometry (`areaSdfPatternId`), so the constraint
 and riparian reserve hatches share one image in red and green. Two-colour hatches, dots and other
 marker fills, dashed hatch lines and the organic hatch stay coloured tiles. MapLibre reads every
 pattern in one layer as SDF or every one as colour, whichever it meets first, so the cutblock buffers

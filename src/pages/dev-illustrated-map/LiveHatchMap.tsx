@@ -30,9 +30,12 @@ import {
   liveRoadsGeoJson,
 } from '@/lib/illustratedMap/liveGeography'
 import LiveIllustrations from './LiveIllustrations'
+import ShaderHatchLayer from './ShaderHatchLayer'
 
 /** The layer's id, which measurements and captures look up. */
 export const LIVE_HATCH_LAYER_ID = 'illustrated-live-hatch'
+/** The GPU hatch's layer id (`hatchDrawing: 'shader'`). */
+export const SHADER_HATCH_LAYER_ID = 'illustrated-shader-hatch'
 
 export interface LiveHatchMapProps {
   /**
@@ -65,6 +68,12 @@ export interface LiveHatchMapProps {
    * the hill shading, a paper grain, each off unless switched on.
    */
   ground?: LiveGround
+  /**
+   * How the hatch is drawn: `tiles` (the default), the drawing's own strokes as map tiles from a
+   * worker; `shader`, a trial, straight strokes drawn by the GPU from the ground, which grow
+   * smoothly with the zoom rather than jumping at each whole one (`ShaderHatchLayer`).
+   */
+  hatchDrawing?: 'tiles' | 'shader'
   /** The map's box; a fixed height by default, `h-full` to fill a map page's pane. */
   className?: string
 }
@@ -291,15 +300,25 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
             layerOrder={1.6}
           />
         )}
-        <MapHatchLayer
-          id={LIVE_HATCH_LAYER_ID}
-          recipe={recipe}
-          areas={areas}
-          edge={props.hatchEdge ?? 'cut'}
-          layerOrder={2}
-          visible={shown.hatching}
-          onStatus={props.onHatchStatus}
-        />
+        {props.hatchDrawing === 'shader' ? (
+          <ShaderHatchLayer
+            id={SHADER_HATCH_LAYER_ID}
+            recipe={recipe}
+            areas={areas}
+            layerOrder={2}
+            visible={shown.hatching}
+          />
+        ) : (
+          <MapHatchLayer
+            id={LIVE_HATCH_LAYER_ID}
+            recipe={recipe}
+            areas={areas}
+            edge={props.hatchEdge ?? 'cut'}
+            layerOrder={2}
+            visible={shown.hatching}
+            onStatus={props.onHatchStatus}
+          />
+        )}
         {(props.channelGap ?? 0) > 0 && (
           // Every shore drawn in the sea's colour over the land and hatch: the drawing's channel gap.
           <MapFillLayer

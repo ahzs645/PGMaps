@@ -251,6 +251,8 @@ export default function DevIllustratedMap() {
   const [layers, setLayers] = useState({ hatching: true, roads: true, symbols: true, labels: true })
   // The live map's ground under the hatch; both off by default, the drawing has none.
   const [ground, setGround] = useState({ relief: false, grain: false })
+  // The live map's hatch drawn by the GPU from the ground (`ShaderHatchLayer`), a trial; off by default.
+  const [shaderHatch, setShaderHatch] = useState(false)
   const [elementId, setElementId] = useState('all')
   const [overlay, setOverlay] = useState(50)
   const [comparisonMode, setComparisonMode] = useState('overlay')
@@ -833,7 +835,19 @@ export default function DevIllustratedMap() {
         </p>
         {view === 'live' && (
           <>
-            <p className="pt-1 text-xs font-medium text-muted-foreground">Under the hatch, live map only</p>
+            <p className="pt-1 text-xs font-medium text-muted-foreground">Live map only</p>
+            <ToggleRow
+              label="Hatch follows the ground (trial)"
+              description="Drawn by the GPU from the ground under each pixel: the strokes grow smoothly as you zoom, and at each doubling the next finer set fades in between them. Straight strokes in leaning patches, not the drawing's own strokes."
+              active={shaderHatch}
+              tone="primary"
+              onClick={() => {
+                setShaderHatch((previous) => !previous)
+                setHatchDrawing(false)
+                setHatchError(null)
+              }}
+            />
+            <p className="pt-1 text-xs font-medium text-muted-foreground">Under the hatch</p>
             <ToggleRow
               label="Relief"
               description="Faint hill shading from the open Terrarium elevation tiles, on the province only."
@@ -920,6 +934,7 @@ export default function DevIllustratedMap() {
             land={landFilter}
             layers={layers}
             ground={ground}
+            hatchDrawing={shaderHatch ? 'shader' : 'tiles'}
             hiddenRoads={hiddenRoads}
             labelSet={labelSet}
             composition={composition}
