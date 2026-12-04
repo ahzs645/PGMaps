@@ -64,8 +64,12 @@ def main():
         (out / tid).mkdir(exist_ok=True)
         for f in ("metrics.json", "metrics.npz"):
             (out / tid / f).write_bytes((last / f).read_bytes())
-        run([sys.executable, "-I", str(ROOT / "compare_metrics.py"), str(last / "metrics.npz"), str(found["csm"]), str(out / tid)])
-        summary["tiles"][tid]["compare"] = json.loads((out / tid / "compare_metrics.json").read_text())
+        (out / tid / "faib_csm.tif").write_bytes(found["csm"].read_bytes())
+        try:
+            run([sys.executable, "-I", str(ROOT / "compare_metrics.py"), str(last / "metrics.npz"), str(found["csm"]), str(out / tid)])
+            summary["tiles"][tid]["compare"] = json.loads((out / tid / "compare_metrics.json").read_text())
+        except RuntimeError as e:  # the readings are kept; the comparison can be run again from them
+            summary["tiles"][tid]["compare_error"] = str(e)
         (out / "summary.json").write_text(json.dumps(summary, indent=1))
     with tarfile.open(out / "results.tar.gz", "w:gz") as tar:
         for p in out.rglob("*"):

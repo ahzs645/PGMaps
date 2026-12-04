@@ -43,7 +43,7 @@ def statistics_for(band: str) -> list[str]:
         "std": ["std", "std_sample"],
         "cov_gap": ["cov_gap_1.3", "cov_gap_1.37"],
         "dns_gap": ["dns_gap_1.3", "dns_gap_1.37"],
-    }.get(band, [name])
+    }.get(name, [name])
 
 
 def step_for(band: str) -> float:
@@ -94,6 +94,10 @@ def main():
             sname, cutoff, stat = key.split("/")
             if stat in stats:
                 readings[key] = agreement(ours[key][inner].ravel()[keep], faib[keep], step_for(band))
+        if not readings:
+            result["bands"][band] = {"best": None}
+            print(f"{band:8s} no reading")
+            continue
         ranked = sorted(readings.items(), key=lambda kv: (-kv[1]["within_one_step"], kv[1]["mae"]))
         result["bands"][band] = {"best": ranked[0][0], **ranked[0][1], "next": [{"reading": k, **v} for k, v in ranked[1:4]]}
         print(f"{band:8s} {ranked[0][0]:32s} same {ranked[0][1]['same']:.3f} within {ranked[0][1]['within_one_step']:.3f} mae {ranked[0][1]['mae']}")
