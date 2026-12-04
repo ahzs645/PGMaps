@@ -525,6 +525,8 @@ export type ExportContext = {
     toComplete: number | null
     /** The figure style the maps' blocks and openings are drawn in, when one was chosen over the maps' own. */
     mapStyle?: string
+    /** How the maps draw the existing openings (`openingsOptionsSummary`), when chosen over one colour on every map. */
+    openings?: string
   } | null
   /**
    * The VIA report's contents as its list reads them (`recipeContents.ts`): the package's recipe, the parts of the
@@ -1787,6 +1789,7 @@ export function exportContents(kind: VisualsExport, ctx: ExportContext, known: C
             ...structure,
             { label: 'Logo', value: ctx.logo },
             ...(report.mapStyle ? [{ label: 'Map style', value: report.mapStyle }] : []),
+            ...(report.openings ? [{ label: 'Existing openings on the maps', value: report.openings }] : []),
             {
               label: 'Figures',
               value: `${plural(report.figures, 'saved view')}${undrawn ? `; ${undrawn} more in the package not drawn (below)` : ''}`,

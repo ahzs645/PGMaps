@@ -117,11 +117,11 @@ export function FieldReviewSection({
   const importFile = async (picked: File | undefined) => {
     if (!picked) return
     try {
-      const read = readObservations(
-        project.fieldReview,
-        (await readSpatialFile(picked)) as GeoJSON.FeatureCollection,
-        picked.name,
-      )
+      let separateFiles = 0
+      const collection = (await readSpatialFile(picked, (count) => {
+        separateFiles = count
+      })) as GeoJSON.FeatureCollection
+      const read = readObservations(project.fieldReview, collection, picked.name)
       if (read.added.length)
         write(
           (s) => ({ ...s, observations: [...s.observations, ...read.added] }),
@@ -131,6 +131,9 @@ export function FieldReviewSection({
         [
           `${read.added.length} new observation${read.added.length === 1 ? '' : 's'}`,
           read.duplicates ? `${read.duplicates} already held` : '',
+          separateFiles
+            ? `${separateFiles} embedded file${separateFiles === 1 ? '' : 's'} not saved to this project. Keep the original KMZ for photos or other evidence.`
+            : '',
           read.skipped ? `${read.skipped} line or area feature${read.skipped === 1 ? '' : 's'} not read` : '',
         ]
           .filter(Boolean)
