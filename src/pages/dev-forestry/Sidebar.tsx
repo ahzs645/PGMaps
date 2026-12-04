@@ -76,7 +76,6 @@ import {
   ViewpointTypeField,
 } from './ViaPanels'
 import { layoutStageOf } from './fieldChecklist'
-import type { LabelStyleId } from '@/lib/mapSheet/callouts'
 import type { EngineEnvironmentChoice, RoadRendererId } from './externalRenderers'
 import { landformAssignments } from './viewLandform'
 import { keepFieldKeysInRow } from './virtualRowKeys'
@@ -108,6 +107,8 @@ export type DrawMode =
   | 'tree-free'
   | 'wildlife-tree-patch'
   | 'view'
+  /** A road the drawn stand is kept off (`scene.addedRoads`, `sceneRoads.ts`), traced as a line. */
+  | 'scene-road'
 
 export type InventoryState = {
   status: 'idle' | 'loading' | 'ready' | 'error'
@@ -202,12 +203,10 @@ export type DriveState = {
   /** Stronger distance haze, so ridge layers separate as they do in real air. Display only. */
   haze: boolean
   /**
-   * A VIA figure style (`src/lib/forestry/viaFigure/presets.ts`) draped on the road view, and the
-   * style the analysis sheet is composed in. Display only, like block colours: never in the run.
+   * Drape the export's VIA figure style (`FigureLook`, chosen in Save & export's analysis sheet options) on the road
+   * view, to see it live. Display only, like block colours: never in the run, and the export reads its own choice.
    */
-  figureStyle: string | null
-  /** How the analysis sheet names features (`LABEL_STYLES`); the figure style's own when null. Display only. */
-  labelStyle: LabelStyleId | null
+  previewFigureStyle: boolean
 }
 
 const VIA_CLASS_CODES = {
@@ -275,7 +274,7 @@ function fieldTip(label: string, ...parts: ReactNode[]) {
   const shown = parts.filter((part) => part != null && part !== false)
   if (!shown.length) return undefined
   return (
-    <InfoTip label={`About ${label.toLowerCase()}`} className="absolute -top-1 right-0">
+    <InfoTip label={`About ${label.toLowerCase()}`}>
       {shown.map((part, index) => (
         <span key={index} className={cn('block', index > 0 && 'mt-1.5')}>
           {part}
@@ -1753,6 +1752,18 @@ export function Sidebar({
                 <div className="space-y-2">
                   <p className="text-2xs text-muted-foreground">
                     Trace the ground the road view draws without timber on the plan map.
+                  </p>
+                  {setup}
+                </div>
+              </ToolSection>
+            )}
+            {/* A road for the drawn stand to be kept off: started from View options' Roads tab. */}
+            {drawMode === 'scene-road' && (
+              <ToolSection title="Drawing a road">
+                <div className="space-y-2">
+                  <p className="text-2xs text-muted-foreground">
+                    Trace the road on the plan map. The road view keeps the timber off its cleared width; it is not the
+                    road to assess.
                   </p>
                   {setup}
                 </div>

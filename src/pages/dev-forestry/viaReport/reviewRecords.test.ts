@@ -11,6 +11,7 @@ import { buildReportContext } from './context'
 import type { ReportBlock } from './model'
 import { findReportPart } from './registry'
 import { assembleReportParts, REPORT_RECIPES, withViewsLeftOut } from './recipes'
+import { reportDetailFields } from './reportDetails'
 
 const square = (lng: number, lat: number, size = 0.01): TargetPolygon['geometry'] => ({
   type: 'Polygon',
@@ -118,6 +119,27 @@ describe('reviewer records reach the VIA report', () => {
     expect(ferry.atAssessment).toBe(true)
   })
 
+  it('gives the run’s assessment only to the view captured under the open run, not every view at its station', () => {
+    // Made-up views stood at under calculation 2: both station 0, each captured under its own run's scene.
+    const stood = (place: string, key: string) =>
+      ({ ...figure(0, place, 'Landform 1b'), sightlineRunKey: key, sightlineCaptureKey: key }) as SavedFigure
+    const ctx = buildReportContext({
+      recipe: recipe('consultant-gross'),
+      scene,
+      views: [
+        { name: 'View 1', figure: stood('Bay', 'run-bay') },
+        { name: 'View 2', figure: stood('Ferry', 'run-ferry') },
+      ],
+      assessmentStation: 0,
+      assessmentRunKey: 'run-ferry',
+      assessment: null,
+      breakdown: null,
+      figures: [],
+      date: new Date('2026-11-14T12:00:00Z'),
+    })
+    expect(ctx.facts.viewpoints.map((vp) => vp.atAssessment)).toEqual([false, true])
+  })
+
   it('prints a sub-landform’s parent and divider from step 1’s record in Table 2', () => {
     const ctx = contextFor('consultant-gross')
     expect(ctx.landforms).toEqual([
@@ -176,5 +198,28 @@ describe('a report whose views have no analysis sheet', () => {
         entry.id,
       ).toBe(true)
     }
+  })
+})
+
+describe('report details', () => {
+  it('lists each office field the recipe prints once, in the recipe’s order', () => {
+    expect(reportDetailFields(['cover', 'closing'])).toEqual([])
+    const keys = reportDetailFields([
+      'four-panel-declaration',
+      'baseline-assessment',
+      'sign-off-mapping',
+      'harvest-confirmation',
+      'baseline-assessment',
+    ]).map((field) => field.key)
+    expect(keys).toEqual([
+      'renderMethod',
+      'referenceDocument',
+      'baselineChanges',
+      'mapper',
+      'mapperDesignation',
+      'harvestCompletedOn',
+      'harvestConfirmedBy',
+      'harvestShapeSource',
+    ])
   })
 })

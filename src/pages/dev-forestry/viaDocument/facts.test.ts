@@ -6,6 +6,7 @@ import type { SavedFigure } from '../FigureSheetPanel'
 import {
   atAssessmentStation,
   documentFacts,
+  figureAtAssessment,
   judgedOcular,
   lensMmForHfov,
   offAxisDegrees,
@@ -111,6 +112,52 @@ describe('document facts from saved views', () => {
       breakdown: null,
     })
     expect(panorama.viewpoints[0].lensMm).toBe(59)
+  })
+
+  it('gives a view with no class pass no areas and no pixel figure, never 0 px, and keeps its sightline figure', () => {
+    const facts = documentFacts({
+      project: 'X',
+      objective: 'PR',
+      views: [{ name: 'p', figure: { ...figure(1), classes: { width: 0, height: 0, codes: new Uint8Array(0) } } }],
+      assessmentStation: null,
+      review: null,
+      assessment: null,
+      breakdown: null,
+    })
+    const [view] = facts.viewpoints
+    expect(view.areas).toBeNull()
+    expect(view.sightlinePercent).toBe(4.8)
+    for (const vp of resolveViaDocument(formatForSource('22')!, facts).viewpoints) {
+      expect(vp.alteration).toBeNull()
+      expect(vp.printed).toBeNull()
+    }
+  })
+
+  it('prints an elevation from the view where the framed camera has none, and the pitch and ground it kept', () => {
+    const read = (view: Partial<Parameters<typeof documentFacts>[0]['views'][number]>, framed: boolean) =>
+      documentFacts({
+        project: 'X',
+        objective: 'PR',
+        views: [
+          {
+            name: 'p',
+            figure: framed ? { ...figure(1), frameImage: { dataUrl: 'x', width: 1, height: 1 } as never } : figure(1),
+            ...view,
+          },
+        ],
+        assessmentStation: null,
+        review: null,
+        assessment: null,
+        breakdown: null,
+      }).viewpoints[0]
+    // A framed camera's eye stands; an unframed one's 0 is never read, the view's own eye is.
+    expect(read({ eyeElevationM: 640 }, true).elevationM).toBe(700)
+    expect(read({ eyeElevationM: 640 }, false).elevationM).toBe(640)
+    expect(read({}, false).elevationM).toBeNull()
+    const kept = read({ cameraPitchDeg: -1.5, groundElevationM: 638.4 }, false)
+    expect(kept.pitchDeg).toBe(-1.5)
+    expect(kept.groundElevationM).toBe(638.4)
+    expect('pitchDeg' in read({}, false)).toBe(false)
   })
 
   it('carries why the pixel and sightline figures part only when the picture drew the blocks far coarser', () => {
@@ -559,5 +606,90 @@ describe('step 4 per group of views of interest', () => {
     expect(unrecorded.review?.extent).toBeUndefined()
     // The same view saved from a ready run is rated.
     expect(away({}).review?.extent).toBeTruthy()
+  })
+})
+
+describe('which saved view takes the open run’s assessment', () => {
+  // Made-up views: under calculation 2 every view stood at is station 0 of the run made there.
+  const stood = (captureKey: string, runKey = captureKey): SavedFigure =>
+    ({ ...figure(0), sightlineRunKey: runKey, sightlineCaptureKey: captureKey }) as SavedFigure
+
+  it('matches the station and the scene the view was captured under, never the station alone', () => {
+    expect(figureAtAssessment(stood('scene-a'), 0, 'scene-a')).toBe(true)
+    expect(figureAtAssessment(stood('scene-b'), 0, 'scene-a')).toBe(false)
+    expect(figureAtAssessment(stood('scene-a'), 1, 'scene-a')).toBe(false)
+    // With no open run, a view with a recorded scene takes no run's assessment.
+    expect(figureAtAssessment(stood('scene-a'), 0, null)).toBe(false)
+    expect(figureAtAssessment(stood('scene-a'), null, 'scene-a')).toBe(false)
+    // Captured under the run's scene though stamped from an older run: the picture is of the scene the run measures.
+    expect(figureAtAssessment(stood('scene-a', 'scene-old'), 0, 'scene-a')).toBe(true)
+    // Stamped from the open run but captured after the scene moved on: another place, not the run's.
+    expect(figureAtAssessment(stood('scene-moved', 'scene-a'), 0, 'scene-a')).toBe(false)
+    // Only a run key recorded: it decides.
+    expect(figureAtAssessment({ stationIndex: 0, sightlineRunKey: 'scene-a' }, 0, 'scene-a')).toBe(true)
+    expect(figureAtAssessment({ stationIndex: 0, sightlineRunKey: 'scene-b' }, 0, 'scene-a')).toBe(false)
+    // A view saved before either key was kept is matched by its station, as it always was.
+    expect(figureAtAssessment(figure(0), 0, 'scene-a')).toBe(true)
+    expect(figureAtAssessment(figure(0), 0, null)).toBe(true)
+  })
+
+  it('gives two views at station 0 from different runs the assessment only from the open run', () => {
+    const judgement = {
+      ocular: { visibleness: 'easy' as const, scale: 'small' as const, shape: 'natural' as const, onBoundary: false },
+      design: {
+        'force-lines': -1 as const,
+        'natural-character': 0 as const,
+        'edge-treatment': 0 as const,
+        position: 0 as const,
+        'number-size-spacing': 0 as const,
+      },
+      roads: 0 as const,
+      retentionNetted: true,
+      rationale: 'Seen across the lake',
+    }
+    const groups: Record<string, string> = { 'Lookout A': 'voi-a', 'Lookout B': 'voi-b' }
+    const facts = documentFacts({
+      project: 'Block X1',
+      objective: 'PR',
+      objectiveId: 'partial-retention',
+      views: [
+        { name: 'Lookout A', figure: { ...stood('scene-a'), place: 'Lookout A' }, planned: true },
+        {
+          name: 'Lookout B',
+          figure: { ...stood('scene-b'), place: 'Lookout B', sightlinePercent: 9.5 },
+          planned: true,
+        },
+      ],
+      assessmentStation: 0,
+      assessmentRunKey: 'scene-a',
+      review: { stations: { 'voi-a': judgement, 'voi-b': judgement } },
+      assessment: null,
+      breakdown: null,
+      groupOf: (name) => groups[name] ?? null,
+    })
+    const [a, b] = facts.viewpoints
+    expect(a.atAssessment).toBe(true)
+    expect(a.captured).toBeUndefined()
+    expect(a.appendix1).toBeDefined()
+    // The view stood at under another run is rated on its own captured figure, never the open run's assessment.
+    expect(b.atAssessment).toBe(false)
+    expect(b.appendix1).toBeUndefined()
+    expect(b.captured?.x).toBe(9.5)
+    expect(b.review?.extent).toBeTruthy()
+
+    // With no open run's key, views that name their scene take no run's assessment, whatever their station.
+    const noRun = documentFacts({
+      project: 'Block X1',
+      objective: 'PR',
+      views: [
+        { name: 'Lookout A', figure: stood('scene-a') },
+        { name: 'Lookout B', figure: stood('scene-b') },
+      ],
+      assessmentStation: 0,
+      review: null,
+      assessment: null,
+      breakdown: null,
+    })
+    expect(noRun.viewpoints.map((vp) => vp.atAssessment)).toEqual([false, false])
   })
 })

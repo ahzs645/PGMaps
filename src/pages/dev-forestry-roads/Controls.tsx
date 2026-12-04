@@ -1,6 +1,9 @@
 import { useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { InfoTip } from '@/components/ui/info-tip'
-import { FormField, NumberField as SharedNumberField, NullableNumberField } from '@/components/ui/form-field'
+// The toolkit's fields, not the app's: the ribbon's quick fields (`.lp-quick-setting`, interfaces.css) place each
+// field's (i) at the end of its row, centred on the box, from the toolkit's structure, where the app's put it beside
+// the label's text.
+import { FormField, NumberField as SharedNumberField, NullableNumberField } from '@pgmaps/geo-toolkit/ui/form-field'
 import { AppSelect, compactSelectTriggerClass, workspaceSelectContentClass } from '@/components/ui/select'
 import {
   SEARCHABLE_FROM,

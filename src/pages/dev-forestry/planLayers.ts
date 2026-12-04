@@ -24,6 +24,10 @@ export type PlanLegendKey =
   | `mask:${AssessmentMaskKind}`
   | 'road'
   | 'tree-free'
+  /** Roads the road view keeps its timber off (`sceneRoads.ts`): mapped, added, and tenure sections found to add. */
+  | 'scene-road:mapped'
+  | 'scene-road:added'
+  | 'scene-road:tenure'
   | 'stand:kept'
   | 'stand:removed'
   | 'stand:protected'

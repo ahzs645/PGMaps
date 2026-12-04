@@ -229,6 +229,78 @@
       "parts": ["ea-visual-memo", "overview-map", "ea-figure-pages", "references"],
       "layout": { "paper": "letter", "cover": false, "contents": false },
       "options": { "figurePagePaper": "tabloid", "figurePanorama": 3.5 }
+    },
+    {
+      "id": "four-panel-via",
+      "name": "Four-panel VIA, before harvest",
+      "title": "Visual Impact Assessment",
+      "sources": ["28", "29"],
+      "format": "four-panel-gross",
+      "purpose": "Declaration, background tables, viewpoint selection, a summary form with a column per viewpoint, the discussion, a two-person sign-off, the viewpoint map and an 11 × 17 four-panel sheet per viewpoint.",
+      "figureStyle": "bare-earth-landform-fill",
+      "parts": [
+        "cover",
+        "four-panel-declaration",
+        "regulatory-frame",
+        "vqo-class-ranges",
+        "vocabulary",
+        "distance-zones",
+        "viewing-duration",
+        "viewpoint-selection",
+        "assessment-scope",
+        "four-panel-summary-form",
+        "block-discussion",
+        "sign-off-mapping",
+        "overview-sheet",
+        "viewing-details",
+        "four-panel-sheets"
+      ],
+      "layout": { "paper": "letter", "cover": true, "contents": false },
+      "options": {
+        "bareEarth": "render",
+        "harvestPhase": "planned",
+        "mapTables": true,
+        "mapViewpoints": "reference",
+        "sheetDefinitions": true,
+        "sheetFacts": "reference"
+      }
+    },
+    {
+      "id": "four-panel-post-harvest",
+      "name": "Four-panel VIA, after harvest",
+      "title": "Post-Harvest Visual Impact Assessment",
+      "sources": ["30"],
+      "format": "four-panel-gross",
+      "purpose": "A check of a harvest already made against its objective: as the four-panel report, worded for the harvest, with the baseline assessment made before harvest set beside it and the harvest's completion and photograph dates confirmed.",
+      "figureStyle": "bare-earth-landform-fill",
+      "parts": [
+        "cover",
+        "four-panel-declaration",
+        "regulatory-frame",
+        "vqo-class-ranges",
+        "vocabulary",
+        "distance-zones",
+        "viewing-duration",
+        "viewpoint-selection",
+        "baseline-assessment",
+        "assessment-scope",
+        "four-panel-summary-form",
+        "block-discussion",
+        "harvest-confirmation",
+        "sign-off-mapping",
+        "overview-sheet",
+        "viewing-details",
+        "four-panel-sheets"
+      ],
+      "layout": { "paper": "letter", "cover": true, "contents": false },
+      "options": {
+        "bareEarth": "render",
+        "harvestPhase": "harvested",
+        "mapTables": true,
+        "mapViewpoints": "reference",
+        "sheetDefinitions": true,
+        "sheetFacts": "reference"
+      }
     }
   ],
   "parts": [

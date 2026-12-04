@@ -330,6 +330,21 @@ describe('review storage and FS1252 hand-off', () => {
     expect(viewpointTypeOf(review, null, true)).toBe(2)
   })
 
+  it('keeps a view’s standing and its earlier viewpoint, and drops values it does not know', () => {
+    const review = parseViaReview({
+      viewpointRecords: {
+        Bay: { standing: 'supplemental', earlierViewpoint: '  VP 3 at the bridge ', sameAsEarlier: 'partly' },
+        Dock: { standing: 'primary', sameAsEarlier: 'maybe', type: 3 },
+      },
+    })!
+    expect(review.viewpointRecords?.Bay).toMatchObject({
+      standing: 'supplemental',
+      sameAsEarlier: 'partly',
+    })
+    expect(review.viewpointRecords?.Bay.earlierViewpoint?.trim()).toBe('VP 3 at the bridge')
+    expect(review.viewpointRecords?.Dock).toEqual({ type: 3 })
+  })
+
   it('drops anything it does not recognise', () => {
     const parsed = parseViaReview({
       ocular: { visibleness: 'glaring', scale: 'small', shape: 'natural', onBoundary: 'yes' },

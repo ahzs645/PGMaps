@@ -89,9 +89,24 @@ the tab. What was ruled out before the cause was found:
 | Engine memory carried between places | A fresh worker per place, and the atlas leak fixed, changed nothing |
 | Hot reloads from other sessions | Reproduced on a built site (`vite-preview`), which has none |
 
-**Left.** Each render still draws one reflection per water level, each a render of the scene at half resolution:
-184–241 a frame on these views. A final render took 5–15 s of frames. A view's far ponds could share a reflector, or go
-without one, to make Nanite's live road view and captures cheaper near many lakes.
+**Then (2 December 2026): a reflection budget.** Each water level's reflection was a render of the scene (about 9 M
+triangles, the terrain and the far forest), 184–241 a frame on these views, and a final render took 5–15 s of frames.
+`vendor/threejs-nanites` 4164c73 (`examples/pgmaps/water-budget.ts`, `water-probe.ts`) ranks the levels each frame by
+the pixels their ponds cover (area × slant × focal² / d²; a pond out of the frustum or behind the ground covers none),
+as Ghost Recon Wildlands' planar reflections do. Only the first few reflect the scene: 4 in the live view, held at
+1.3× so a level near the cut does not flip, its render targets let go after 3 s out; 24 in a capture, chosen afresh
+for its camera. The other levels reflect a horizon probe, a 256 px cube capture from the eye without the stand or the
+water (one face a frame live once the eye has moved 20 m, all six for a capture). `?watermirrors=N|all` on the
+engine's page sets the count.
+
+| Synthetic scene, 220 ponds, 1600×900 | Every level | Budget |
+|---|---|---|
+| From 250 m up, 202 levels in view | 0.95 fps, 1.87 B triangles | about 31 fps (4 mirrors), 6.7 fps (24, a capture's count) |
+| From 45 m up, 3 levels seen | 2 fps | 60 fps |
+
+A capture at 24 mirrors differs from every level reflecting by about as much as two frames of the same view do (48
+came no closer). What is lost: a pond outside the budget shows the far hills and the sky but not its own shoreline's
+trees. Reflections reach no figure: the class pass draws water without them.
 
 **Decide**
 

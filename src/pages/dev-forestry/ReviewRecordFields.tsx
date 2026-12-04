@@ -2,13 +2,17 @@ import { CheckboxField, FORM_INPUT_CLASS, FormField, SelectField } from '@/compo
 import { ToolDisclosure } from '@/components/ui/tool-section'
 
 import {
+  SAME_VIEW,
   VIEWPOINT_SIGNIFICANCE,
+  VIEWPOINT_STANDINGS,
   VIEWPOINT_TYPES,
+  type SameView,
   type KeyViewpointRecord,
   type LandformRecord,
   type ViaReview,
   type ViewpointRecord,
   type ViewpointSignificance,
+  type ViewpointStanding,
   type ViewpointTypeId,
 } from './via'
 
@@ -258,6 +262,52 @@ export function ViewpointRecordFields({
           onChange={(event) => change(name, { duration: event.target.value })}
         />
       </FormField>
+      <SelectField
+        label="Established or supplemental"
+        aria-label={`Whether ${name} is established or supplemental`}
+        value={record.standing ?? ''}
+        onChange={(event) =>
+          change(name, { standing: (event.target.value || undefined) as ViewpointStanding | undefined })
+        }
+      >
+        <option value="">Not recorded</option>
+        {Object.entries(VIEWPOINT_STANDINGS).map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </SelectField>
+      {/* A post-harvest check sets each viewpoint beside the earlier assessment's (30); read from that report. */}
+      <ToolDisclosure
+        label="Against an earlier assessment"
+        toggleProps={{ 'data-forestry-disclosure': `earlier-viewpoint:${name}` }}
+      >
+        <FormField label="The earlier assessment's viewpoint nearest this one">
+          <input
+            className={FORM_INPUT_CLASS}
+            maxLength={200}
+            aria-label={`Earlier viewpoint nearest ${name}`}
+            placeholder="As the earlier report names it, e.g. VP 2"
+            value={record.earlierViewpoint ?? ''}
+            onChange={(event) => change(name, { earlierViewpoint: event.target.value })}
+          />
+        </FormField>
+        <SelectField
+          label="Same place and view?"
+          aria-label={`Whether ${name} shows the earlier viewpoint's view`}
+          value={record.sameAsEarlier ?? ''}
+          onChange={(event) =>
+            change(name, { sameAsEarlier: (event.target.value || undefined) as SameView | undefined })
+          }
+        >
+          <option value="">Not recorded</option>
+          {Object.entries(SAME_VIEW).map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </SelectField>
+      </ToolDisclosure>
     </div>
   )
 }

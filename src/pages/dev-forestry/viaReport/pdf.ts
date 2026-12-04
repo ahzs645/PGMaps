@@ -16,7 +16,18 @@ import { layoutBlockMarks, MARK_LINE_HEIGHT } from './blockMarks'
 import { closingText, imageLabel, isPortraitSheet, isSheet, isWide, type ReportLogo } from './html'
 import { bandOf } from './htmlFigures'
 import { scaleGeometry } from './htmlScales'
-import type { AssembledReport, FieldRow, FigureSlot, FormCell, ReportBlock, ReportFigure } from './model'
+import {
+  FACTS_BAND_COLUMNS,
+  sheetHeadWeight,
+  type SheetHead,
+  type VqoDefinitions,
+  type AssembledReport,
+  type FieldRow,
+  type FigureSlot,
+  type FormCell,
+  type ReportBlock,
+  type ReportFigure,
+} from './model'
 
 type PdfModule = typeof import('jspdf')
 type Pdf = InstanceType<PdfModule['jsPDF']>
@@ -1902,6 +1913,22 @@ function figurePage(f: Flow, block: Block<'figurePage'>) {
   const geometry = FIGURE_PAGE_GEOMETRY[block.paper ?? 'letter']
   const H = Math.min(geometry.height, f.bottom() - f.y)
   const top = f.y
+  // The VQO definitions table along the right edge, rotated; the rest of the page lays out in what is left.
+  if (block.definitions) {
+    const strip = definitionsStrip(f, block.definitions, H)
+    const width = f.w
+    strip.draw(f.x + width - strip.width, top + H)
+    f.w = width - strip.width - 0.12 * IN
+    try {
+      figurePage(f, { ...block, definitions: undefined })
+    } finally {
+      f.w = width
+    }
+    f.y = top + H
+    return
+  }
+  if (block.head && !block.side.length) return headedFigurePage(f, block, block.head, top, H)
+  if (block.factsBand && !block.side.length) return bandedFigurePage(f, block, top, H)
   const sideW = geometry.sideW
   const mainX = f.x + sideW + 0.1 * IN
   const mainW = f.w - sideW - 0.1 * IN
@@ -1948,6 +1975,11 @@ function figurePage(f: Flow, block: Block<'figurePage'>) {
   block.side.forEach((slot, i) =>
     barSlot(f, slot, { x: f.x, y: sideTop + i * (sideEach + gapSide), w: sideW, h: sideEach }),
   )
+  if (block.mainColumns === 2) {
+    gridMain(f, block.main, { x: mainX, y: top, w: mainW, h: H })
+    f.y = top + H
+    return
+  }
   // The main column: each picture's box its picture's shape, as wide as the column allows; a missing picture's box
   // takes what height is left.
   const gapMain = 0.3 * IN
@@ -1985,6 +2017,315 @@ function figurePage(f: Flow, block: Block<'figurePage'>) {
     y += h + gapMain
   }
   f.y = top + H
+}
+
+/**
+ * A figure page with its title and facts in a band across the top (`factsBand`): the number and title in one box at
+ * the page's width, the facts `FACTS_BAND_COLUMNS` to a row in ruled cells, a blank to fill where nobody has given
+ * one, then the main places under it at the full width.
+ */
+function bandedFigurePage(f: Flow, block: Block<'figurePage'>, top: number, H: number) {
+  const pdf = f.ctx.pdf
+  const size = 8.25
+  const lh = size * 1.3
+  const gap = 0.08 * IN
+  const title = `${block.number}: ${block.title}`
+  const titleLines = wrap(pdf, title, f.w - 9, size + 1.5, 'bold')
+  const titleH = titleLines.length * (size + 1.5) * 1.3 + 4.5
+  rect(f, { x: f.x, y: top, w: f.w, h: titleH }, { stroke: BLACK, width: 0.75 })
+  titleLines.forEach((l, i) =>
+    put(f, l, f.x + f.w / 2, baseline(top + 2.25 + i * (size + 1.5) * 1.3, (size + 1.5) * 1.3, size + 1.5), {
+      size: size + 1.5,
+      style: 'bold',
+      color: BLACK,
+      align: 'center',
+    }),
+  )
+  let y = top + titleH + gap
+  const cellW = f.w / FACTS_BAND_COLUMNS
+  for (let start = 0; start < block.facts.length; start += FACTS_BAND_COLUMNS) {
+    const row = block.facts.slice(start, start + FACTS_BAND_COLUMNS)
+    const cells = row.map((fact: FieldRow) => ({
+      label: wrap(pdf, `${fact.label}:`, cellW - 6, size - 0.75, 'bold'),
+      value: fact.value === null ? [] : wrap(pdf, fact.value, cellW - 6, size, 'normal'),
+      blank: fact.value === null,
+    }))
+    const rowH = Math.max(...cells.map((c) => (c.label.length + Math.max(1, c.value.length)) * lh)) + 4
+    cells.forEach((cell, i) => {
+      const x = f.x + i * cellW
+      rect(f, { x, y, w: cellW, h: rowH }, { stroke: BLACK, width: 0.5 })
+      let ly = y + 2
+      for (const l of cell.label) {
+        put(f, l, x + 3, baseline(ly, lh, size - 0.75), { size: size - 0.75, style: 'bold', color: MUTED })
+        ly += lh
+      }
+      if (cell.blank) line(f, x + 3, ly + lh - 2, x + Math.min(cellW - 3, 3 + 52.5), ly + lh - 2, BLACK, 0.6)
+      for (const l of cell.value) {
+        put(f, l, x + 3, baseline(ly, lh, size), { size, color: BLACK })
+        ly += lh
+      }
+    })
+    y += rowH
+  }
+  const mainTop = y + gap
+  const area = { x: f.x, y: mainTop, w: f.w, h: Math.max(60, top + H - mainTop) }
+  if (block.mainColumns === 2) gridMain(f, block.main, area)
+  else {
+    const each = (area.h - gap * Math.max(0, block.main.length - 1)) / Math.max(1, block.main.length)
+    block.main.forEach((slot, i) => barSlot(f, slot, { ...area, y: area.y + i * (each + gap), h: each }))
+  }
+  f.y = top + H
+}
+
+/**
+ * A figure page under 28 to 30's sheet head (`head`): a title bar, the title bold italic on the left and the viewpoint
+ * on the right, then the head's groups in boxes side by side (each heading underlined, a side label rotated up its left
+ * edge, rows or a small ruled table), then the main places under it at the full width.
+ */
+function headedFigurePage(f: Flow, block: Block<'figurePage'>, head: SheetHead, top: number, H: number) {
+  const gap = 0.08 * IN
+  const used = sheetHeadPdf(f, head, { x: f.x, y: top, w: f.w })
+  const mainTop = top + used + gap
+  const area = { x: f.x, y: mainTop, w: f.w, h: Math.max(60, top + H - mainTop) }
+  if (block.mainColumns === 2) gridMain(f, block.main, area)
+  else {
+    const each = (area.h - gap * Math.max(0, block.main.length - 1)) / Math.max(1, block.main.length)
+    block.main.forEach((slot, i) => barSlot(f, slot, { ...area, y: area.y + i * (each + gap), h: each }))
+  }
+  f.y = top + H
+}
+
+/** Draws a sheet head (`SheetHead`) from `at` across `at.w`; returns its height. */
+function sheetHeadPdf(f: Flow, head: SheetHead, at: { x: number; y: number; w: number }): number {
+  const pdf = f.ctx.pdf
+  // The title bar.
+  let titleSize = 11
+  const right = fold(head.viewpoint)
+  while (
+    titleSize > 7 &&
+    textWidth(pdf, head.title, titleSize, 'bolditalic') + textWidth(pdf, right, titleSize, 'bolditalic') + 30 > at.w
+  )
+    titleSize -= 0.5
+  const barH = titleSize * 1.3 + 6
+  rect(f, { x: at.x, y: at.y, w: at.w, h: barH }, { stroke: BLACK, width: 0.75 })
+  const by = baseline(at.y + 3, titleSize * 1.3, titleSize)
+  put(f, head.title, at.x + 5, by, { size: titleSize, style: 'bolditalic', color: BLACK })
+  put(f, right, at.x + at.w - 5, by, { size: titleSize, style: 'bolditalic', color: BLACK, align: 'right' })
+  // The groups, side by side, each box as tall as the tallest.
+  const gap = 0.06 * IN
+  const weights = head.groups.map(sheetHeadWeight)
+  const total = weights.reduce((sum, w) => sum + w, 0)
+  const room = at.w - gap * Math.max(0, head.groups.length - 1)
+  const size = 7.5
+  const lh = size * 1.3
+  const side = 12
+  let x = at.x
+  const boxes = head.groups.map((group, i) => {
+    const w = (room * weights[i]) / total
+    const box = { x, w }
+    x += w + gap
+    const inner = { x: box.x + 3 + (group.sideLabel ? side : 0), w: box.w - 6 - (group.sideLabel ? side : 0) }
+    // Each row as label then value, the value carried to the next line when the two do not fit.
+    const lines: Array<{ text: string; style: FontStyle; x: number; blank?: boolean }[]> = []
+    for (const row of group.rows ?? []) {
+      const labelText = `${row.label}: `
+      const labelStyle: FontStyle = row.strong ? 'bold' : 'normal'
+      const valueStyle: FontStyle = 'bold'
+      const labelW = textWidth(pdf, labelText, size, labelStyle)
+      if (row.value === null) {
+        lines.push([
+          { text: labelText, style: labelStyle, x: 0 },
+          { text: '', style: valueStyle, x: labelW, blank: true },
+        ])
+        continue
+      }
+      const valueW = textWidth(pdf, row.value, size, valueStyle)
+      if (labelW + valueW <= inner.w) {
+        lines.push([
+          { text: labelText, style: labelStyle, x: 0 },
+          { text: row.value, style: valueStyle, x: labelW },
+        ])
+        continue
+      }
+      lines.push([{ text: labelText, style: labelStyle, x: 0 }])
+      for (const l of wrap(pdf, row.value, inner.w - 6, size, valueStyle))
+        lines.push([{ text: l, style: valueStyle, x: 6 }])
+    }
+    const table = group.table ? headTable(f, group.table, inner.w) : null
+    const note = group.note ? wrap(pdf, group.note, inner.w, size - 1.5, 'italic') : []
+    const height =
+      3 + lh + 2 + lines.length * lh + (table ? table.height + 2 : 0) + note.length * (size - 1.5) * 1.25 + 3
+    return { group, box, inner, lines, table, note, height }
+  })
+  const boxTop = at.y + barH + gap
+  const boxH = Math.max(...boxes.map((b) => b.height))
+  for (const b of boxes) {
+    rect(f, { x: b.box.x, y: boxTop, w: b.box.w, h: boxH }, { stroke: BLACK, width: 0.75 })
+    if (b.group.sideLabel) {
+      const labelW = textWidth(pdf, b.group.sideLabel, size + 0.75, 'bold')
+      line(f, b.box.x + side, boxTop, b.box.x + side, boxTop + boxH, BLACK, 0.5)
+      // Rotated a quarter turn: the text runs up the edge, centred on the box.
+      put(f, b.group.sideLabel, b.box.x + side / 2 + (size + 0.75) * 0.35, boxTop + (boxH + labelW) / 2, {
+        size: size + 0.75,
+        style: 'bold',
+        color: BLACK,
+        angle: 90,
+      })
+    }
+    let y = boxTop + 3
+    const headingW = textWidth(pdf, b.group.title, size + 0.75, 'bold')
+    put(f, b.group.title, b.inner.x, baseline(y, lh, size + 0.75), { size: size + 0.75, style: 'bold', color: BLACK })
+    line(f, b.inner.x, y + lh - 0.5, b.inner.x + Math.min(headingW, b.inner.w), y + lh - 0.5, BLACK, 0.6)
+    y += lh + 2
+    for (const parts of b.lines) {
+      for (const part of parts) {
+        if (part.blank) {
+          const x0 = b.inner.x + part.x
+          line(f, x0, y + lh - 2, Math.min(b.inner.x + b.inner.w, x0 + 45), y + lh - 2, BLACK, 0.6)
+        } else put(f, part.text, b.inner.x + part.x, baseline(y, lh, size), { size, style: part.style, color: BLACK })
+      }
+      y += lh
+    }
+    if (b.table) {
+      b.table.draw(b.inner.x, y)
+      y += b.table.height + 2
+    }
+    for (const l of b.note) {
+      put(f, l, b.inner.x, baseline(y, (size - 1.5) * 1.25, size - 1.5), {
+        size: size - 1.5,
+        style: 'italic',
+        color: MUTED,
+      })
+      y += (size - 1.5) * 1.25
+    }
+  }
+  return barH + gap + boxH
+}
+
+/** A head group's small ruled table (`SheetHeadGroup.table`), measured at `width`; drawn from its top-left corner. */
+function headTable(f: Flow, table: { columns: string[]; rows: string[][] }, width: number) {
+  const pdf = f.ctx.pdf
+  const size = 6.75
+  const lh = size * 1.25
+  const shares = table.columns.map((_, i) => (i === 0 ? 1.6 : 1))
+  const sum = shares.reduce((a, b) => a + b, 0)
+  const widths = shares.map((share) => (width * share) / sum)
+  const cellLines = (row: readonly string[], style: FontStyle) =>
+    row.map((cell, i) => (cell ? wrap(pdf, cell, widths[i] - 4, size, style) : []))
+  const rows = [
+    { lines: cellLines(table.columns, 'bold'), header: true },
+    ...table.rows.map((row) => ({ lines: cellLines(row, 'normal'), header: false })),
+  ].map((row) => ({ ...row, h: Math.max(1, ...row.lines.map((l) => l.length)) * lh + 2 }))
+  const height = rows.reduce((sum, row) => sum + row.h, 0)
+  return {
+    height,
+    draw(x0: number, y0: number) {
+      let y = y0
+      for (const row of rows) {
+        let x = x0
+        row.lines.forEach((lines, i) => {
+          rect(f, { x, y, w: widths[i], h: row.h }, { fill: row.header ? PANEL : null, stroke: BLACK, width: 0.4 })
+          lines.forEach((l, j) =>
+            put(f, l, x + (i === 0 ? 2 : widths[i] / 2), baseline(y + 1 + j * lh, lh, size), {
+              size,
+              style: row.header ? 'bold' : 'normal',
+              color: BLACK,
+              align: i === 0 ? 'left' : 'center',
+            }),
+          )
+          x += widths[i]
+        })
+        y += row.h
+      }
+    },
+  }
+}
+
+/**
+ * The VQO definitions table (`definitions`) laid out to run up the page's right edge, rotated a quarter turn, its
+ * length the page's height `H`: the header row, a row per class with its code cell in the class's colour, then the
+ * footnote. Returns the strip's width across the page and a draw from its bottom-left corner. Laid out in the table's
+ * own frame (u along the text, v down the rows) and turned onto the page at (x + v, y − u).
+ */
+function definitionsStrip(f: Flow, defs: VqoDefinitions, H: number) {
+  const pdf = f.ctx.pdf
+  const size = 7
+  const lh = size * 1.25
+  const pad = 2.5
+  const codeW = 92
+  const rangeW = 78
+  const widths = [codeW, rangeW, ...defs.columns.slice(2).map(() => (H - codeW - rangeW) / (defs.columns.length - 2))]
+  const wrapRow = (cells: readonly string[], style: FontStyle) =>
+    cells.map((cell, i) => wrap(pdf, cell, widths[i] - 2 * pad, size, style))
+  const rows = [
+    { lines: wrapRow(defs.columns, 'bold'), fill: PANEL, ink: BLACK, header: true },
+    ...defs.rows.map((row) => ({
+      lines: wrapRow([row.code, ...row.cells], 'normal'),
+      fill: hex(row.color),
+      ink: WHITE,
+      header: false,
+    })),
+  ].map((row) => ({ ...row, h: Math.max(1, ...row.lines.map((l) => l.length)) * lh + 2 * pad }))
+  const footSize = 6.5
+  const foot = wrap(pdf, defs.footnote, H, footSize, 'italic')
+  const tableV = rows.reduce((sum, row) => sum + row.h, 0)
+  const width = tableV + 3 + foot.length * footSize * 1.25
+  return {
+    width,
+    /** From the strip's bottom-left corner on the page. */
+    draw(x0: number, y0: number) {
+      // A local rectangle (u along the text, v down the rows) on the page.
+      const box = (u: number, v: number, w: number, h: number): Rect => ({ x: x0 + v, y: y0 - u - w, w: h, h: w })
+      const text = (value: string, u: number, v: number, o: { style: FontStyle; color: RGB; size?: number }) =>
+        put(f, value, x0 + v, y0 - u, { size: o.size ?? size, style: o.style, color: o.color, angle: 90 })
+      let v = 0
+      for (const row of rows) {
+        let u = 0
+        row.lines.forEach((lines, i) => {
+          const coded = !row.header && i === 0
+          rect(f, box(u, v, widths[i], row.h), {
+            fill: row.header ? PANEL : coded ? row.fill : null,
+            stroke: BLACK,
+            width: 0.5,
+          })
+          lines.forEach((l, j) => {
+            const style: FontStyle = row.header || coded ? 'bold' : 'normal'
+            // Centred by hand: jsPDF's own centring does not follow a turned line.
+            const across = i < 2 ? (widths[i] - textWidth(pdf, l, size, style)) / 2 : pad
+            text(l, u + across, v + pad + j * lh + size * 0.85, { style, color: coded ? row.ink : BLACK })
+          })
+          u += widths[i]
+        })
+        v += row.h
+      }
+      v += 3
+      for (const l of foot) {
+        text(l, 0, v + footSize * 0.9, { style: 'italic', color: MUTED, size: footSize })
+        v += footSize * 1.25
+      }
+    },
+  }
+}
+
+/**
+ * A figure page's main column two places to a row (`mainColumns: 2`): each row an equal share of the height, each
+ * picture its own shape inside its cell, centred, under its header bar; a missing picture's box fills its cell.
+ */
+function gridMain(f: Flow, slots: readonly FigureSlot[], area: { x: number; y: number; w: number; h: number }) {
+  const gap = 0.15 * IN
+  const rows = Math.max(1, Math.ceil(slots.length / 2))
+  const cellW = (area.w - gap) / 2
+  const rowH = (area.h - gap * (rows - 1)) / rows
+  slots.forEach((slot, i) => {
+    const x = area.x + (i % 2) * (cellW + gap)
+    const y = area.y + Math.floor(i / 2) * (rowH + gap)
+    if (!slot.figure) return barSlot(f, slot, { x, y, w: cellW, h: rowH })
+    const noteH = smallHeight(f, slot.note, cellW, 6.75)
+    const ar = aspectOf(slot.figure, bandOf(slot))
+    const room = Math.max(10, rowH - BAR_H - noteH)
+    const w = Math.min(cellW, room * ar)
+    barSlot(f, slot, { x: x + (cellW - w) / 2, y, w, h: w / ar + BAR_H + noteH })
+  })
 }
 
 /** What a block holds as plain text, for a kind drawn where its layout cannot go: never nothing. */

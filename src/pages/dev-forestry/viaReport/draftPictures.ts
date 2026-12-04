@@ -2,8 +2,8 @@
  * The VIA report's draft: the report laid out as its file will be, with a stand-in where a picture is not drawn yet.
  * A stand-in is a plain SVG at the picture's own size, so the draft's pages break where the file's will, and it says
  * what goes there and how it is drawn. Each carries its picture group (`data-draw`), which the draft reads back from the
- * page to draw that group alone: the plan map's maps, one view's before picture, the overhead and oblique renders, or
- * another engine's renders. Pictures already drawn (a view's own figure and simulation, a lined-up photo, a group drawn
+ * page to draw that group alone: the plan map's maps, one view's before picture, the overhead and oblique renders, one
+ * view's bare-earth render, or another engine's renders. Pictures already drawn (a view's own figure and simulation, a lined-up photo, a group drawn
  * earlier) are the real ones. Nothing here is printed in a downloaded file. No DOM or network access.
  */
 import type { OverviewSheetStyle } from '../reportMaps'
@@ -11,8 +11,11 @@ import { FIGURE_PAGE_MAP_ASPECT, overviewSheetAspect, REPORT_MAP_ASPECT } from '
 import type { ReportFigure } from './model'
 import type { ReportImages } from './parts'
 
-/** A picture group the draft can draw on its own. `before:<saved view id>` is one view's before picture. */
-export type DraftPictureId = 'maps' | 'renders' | 'engine' | `before:${string}`
+/**
+ * A picture group the draft can draw on its own. `before:<saved view id>` is one view's before picture,
+ * `bare-earth:<saved view id>` one view's bare-earth render (the four-panel sheets' second panel).
+ */
+export type DraftPictureId = 'maps' | 'renders' | 'engine' | `before:${string}` | `bare-earth:${string}`
 
 /** How a stand-in's `src` starts: an SVG data URL, which a PDF cannot embed (`reportDraftPages.ts` rasterises it). */
 export const STAND_IN_PREFIX = 'data:image/svg+xml;charset=utf-8,'
@@ -97,11 +100,13 @@ export function standIn(
 }
 
 /** How each group is drawn, for the stand-in's second line. */
-export const DRAW_HOW: Record<'maps' | 'renders' | 'engine' | 'before', string> = {
+export const DRAW_HOW: Record<'maps' | 'renders' | 'engine' | 'before' | 'bareEarth', string> = {
   maps: 'Drawn from the plan map. Click to draw the maps now, or they are drawn on Download.',
   renders: 'Rendered in the road view. Click to render now, or it is rendered on Download.',
   engine: 'Drawn by the chosen engine at final quality. Click to queue its renders, or they are drawn on Download.',
   before: 'Rendered before harvest in the road view. Click to render it now, or it is rendered on Download.',
+  bareEarth:
+    'Rendered after harvest in the road view without trees, the landform and blocks draped on the ground. Click to render it now, or it is rendered on Download.',
 }
 
 export interface StandInInput {
@@ -118,6 +123,8 @@ export interface StandInInput {
   beforeBy: 'pgmaps' | 'engine'
   /** The overview and location maps' shapes the recipe asks for, times as wide as tall (`captureReportImages`). */
   mapAspects?: { overview?: number; location?: number }
+  /** The recipe takes a bare-earth render per view (`recipeOptions.bareEarth === 'render'`): stand in for each not drawn. */
+  bareEarth?: boolean
 }
 
 /** At most this many obliques, as `captureReportImages` takes. */
@@ -125,8 +132,8 @@ const MAX_OBLIQUES = 4
 
 /**
  * `images` with a stand-in for every picture not drawn: the maps (overview, 11 × 17 sheet, regional, a location map
- * per view, the figure page's when the report prints one), each view's before picture, and the overhead and oblique
- * renders. Drawn pictures stay as they are.
+ * per view, the figure page's when the report prints one), each view's before picture, the overhead and oblique
+ * renders, and each view's bare-earth render when the recipe takes one. Drawn pictures stay as they are.
  */
 export function withStandIns(input: StandInInput): ReportImages {
   const { images, views } = input
@@ -152,6 +159,18 @@ export function withStandIns(input: StandInInput): ReportImages {
         ),
         source: 'render',
       }
+  const bareEarth: Record<string, ReportFigure> | undefined = input.bareEarth
+    ? { ...(images.bareEarth ?? {}) }
+    : images.bareEarth
+  if (input.bareEarth && bareEarth)
+    for (const view of views)
+      bareEarth[view.name] ??= standIn(
+        `bare-earth:${view.id}`,
+        view.name,
+        `${view.name}: bare earth, after harvest`,
+        DRAW_HOW.bareEarth,
+        view.aspect,
+      )
   const overhead = images.overhead?.length
     ? images.overhead
     : [
@@ -187,5 +206,6 @@ export function withStandIns(input: StandInInput): ReportImages {
     figurePageMaps,
     before,
     overhead,
+    ...(bareEarth ? { bareEarth } : {}),
   }
 }

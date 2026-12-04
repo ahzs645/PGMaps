@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { MOTION_DURATION, useMotionPresence } from '@pgmaps/geo-toolkit/ui/motion'
 import { usePanelPortalContainer } from '@pgmaps/geo-toolkit/ui/panel-portal'
+import { useDismissLayer, type DismissReason } from '@/components/ui/dismiss-layer'
 import { cn } from '@/lib/utils'
 
 const GAP = 6,
@@ -122,33 +123,26 @@ export function AnchoredPopover({
     // `present` too: the panel may mount a render after `open` turns on.
   }, [open, present, initialFocus, panelRef, anchorRef])
 
+  const dismiss = useCallback(
+    (reason: DismissReason) => {
+      onClose()
+      if (reason === 'escape') anchorRef.current?.focus()
+    },
+    [anchorRef, onClose],
+  )
+  // A press outside, or Escape, closes it; a dropdown's list or a popover opened from inside it takes its own press
+  // and Escape first (`dismiss-layer.ts`).
+  useDismissLayer({ open, layer: panelRef, inside: [anchorRef], onDismiss: dismiss })
+
   useEffect(() => {
     if (!open) return
     const window = anchorRef.current?.ownerDocument.defaultView ?? globalThis.window
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      onClose()
-      anchorRef.current?.focus()
-    }
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target as Node
-      if (anchorRef.current?.contains(target) || panelRef.current?.contains(target)) return
-      // A dropdown or popover opened from inside this one renders in its own portal; choosing in it
-      // is not a press outside.
-      if ((target as Element).nodeType === 1 && (target as Element).closest('[data-floating-layer]')) return
-      onClose()
-    }
     const place = () => {
       if (!placePanel(panelRef.current, anchorRef.current, align)) onClose()
     }
-    window.addEventListener('keydown', onKey, true)
-    window.addEventListener('pointerdown', onPointer)
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
     return () => {
-      window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('pointerdown', onPointer)
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }

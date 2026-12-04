@@ -18,6 +18,8 @@ import {
   lensHfovDeg,
   parseViewEye,
   parseViewLens,
+  savedViewEyeElevation,
+  savedViewPitch,
   viewCaptureCamera,
   viewEyeProblem,
   type ViewLensEntry,
@@ -221,5 +223,26 @@ describe('the lens a saved view prints', () => {
     // A photo viewpoint's photo holds the road view's lens; a view removed changes nothing.
     expect(followedViewLens(before, { ...after, photo: { hfov: 40 } })).toBeNull()
     expect(followedViewLens(before, undefined)).toBeNull()
+  })
+})
+
+describe('what a saved view kept of its camera, for a report', () => {
+  it('takes the eye from the framed camera, else the pose, else the surveyed eye, and never guesses one', () => {
+    const framed = { frameImage: {}, camera: { elevationM: 912 } }
+    expect(savedViewEyeElevation({ figure: framed, poseEyeMeters: 905, surveyedEyeMeters: 900 })).toBe(912)
+    // An unframed figure's camera prints 0: never read.
+    const unframed = { camera: { elevationM: 0 } }
+    expect(savedViewEyeElevation({ figure: unframed, poseEyeMeters: 905, surveyedEyeMeters: 900 })).toBe(905)
+    expect(savedViewEyeElevation({ figure: unframed, poseEyeMeters: null, surveyedEyeMeters: 900 })).toBe(900)
+    expect(savedViewEyeElevation({ figure: unframed })).toBeNull()
+    expect(savedViewEyeElevation({ figure: null, poseEyeMeters: Number.NaN })).toBeNull()
+  })
+
+  it('takes the pitch from a fixed frame, or from the pose only for a picture drawn at it', () => {
+    expect(savedViewPitch({ figure: {}, poseMapPitch: 87.5 })).toBeCloseTo(-2.5)
+    expect(savedViewPitch({ figure: { frameImage: {} }, framePitchDeg: 1.2, poseMapPitch: 87.5 })).toBe(1.2)
+    // A framed picture whose frame chose its own pitch kept none: the pose's is not the picture's.
+    expect(savedViewPitch({ figure: { frameImage: {} }, poseMapPitch: 87.5 })).toBeNull()
+    expect(savedViewPitch({ figure: {} })).toBeNull()
   })
 })

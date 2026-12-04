@@ -111,6 +111,11 @@ export interface ViewpointReview {
   selectionReason?: string
   /** What viewing from it is like ("sustained focal and side views", 22, 23 Table 3). */
   viewingExperience?: string
+  /** "Established" or "Supplemental" (28, 29 Table 3). */
+  standing?: string
+  /** A post-harvest check's earlier viewpoint nearest this one, and whether it shows the same view (30). */
+  earlierViewpoint?: string
+  sameAsEarlier?: string
 }
 
 /** The 2022 handbook's Appendix 1 figures, from `assessVia` when the reviewer has worked step 4. */
@@ -188,6 +193,10 @@ export interface DocumentViewpoint {
   elevationM?: number | null
   /** The view's centre line, degrees clockwise from north (the camera's azimuth). */
   bearingDeg?: number | null
+  /** The picture's pitch, degrees above level (negative below), when the view kept it. */
+  pitchDeg?: number | null
+  /** The ground under the viewpoint, metres above sea level, when the view kept the pose it was saved at. */
+  groundElevationM?: number | null
   blocks: readonly BlockAtStation[]
   review?: ViewpointReview
   /**

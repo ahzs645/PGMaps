@@ -218,7 +218,7 @@ export function CaseReview({
           description={dateNote}
           className="w-44"
           hintAction={
-            <InfoTip label="About the legal assessment date" className="absolute -top-0.5 right-0">
+            <InfoTip label="About the legal assessment date">
               The case is read as the law stood on this date. Each instrument uses the release whose stored text was in
               force then; changing the date moves each to the release that holds it. An instrument with no release for
               the date is not assessed, which is not the same as not applying.

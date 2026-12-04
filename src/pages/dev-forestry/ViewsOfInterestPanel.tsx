@@ -1,4 +1,4 @@
-import { Camera, Download, Footprints, History, Loader2, MapPinPlus, PenLine, Trash2 } from 'lucide-react'
+import { Camera, CheckCircle2, Download, Footprints, History, Loader2, MapPinPlus, PenLine, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ import {
   SelectField,
   unitInside,
 } from '@/components/ui/form-field'
-import { InfoTip } from '@/components/ui/info-tip'
+import { HoverTip, InfoTip } from '@/components/ui/info-tip'
 import { insetBox } from '@/components/ui/inset-box'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ResultRow, ResultRowDetail } from '@/components/ui/result-list'
@@ -658,7 +658,7 @@ export function ViewsOfInterestList({
                   leading={
                     <span
                       className={cn(
-                        'fixed-palette mt-0.5 flex h-5 w-5 items-center justify-center rounded-full text-2xs font-semibold tabular-nums text-white',
+                        'fixed-palette flex h-5 w-5 items-center justify-center rounded-full text-2xs font-semibold tabular-nums text-white',
                         !isIncluded(view) && 'opacity-50',
                       )}
                       style={{ backgroundColor: VIEW_OF_INTEREST_COLORS.view }}
@@ -676,14 +676,14 @@ export function ViewsOfInterestList({
                           className="h-6 w-9 shrink-0 rounded-sm object-cover"
                           data-view-photo-thumb=""
                         />
-                        <span className="min-w-0 truncate text-xs">{view.name}</span>
+                        <span className="min-w-0 truncate">{view.name}</span>
                       </span>
                     ) : (
-                      <span className="text-xs">{view.name}</span>
+                      view.name
                     )
                   }
                   subtitle={
-                    <span className="whitespace-normal text-3xs leading-4">
+                    <span className="block whitespace-normal text-2xs leading-4">
                       {viewSourceLabel(view)} · {block?.name ?? 'block missing'} · {facingSummary(view, arrows)} ·{' '}
                       {focalLabel(view.focalMm)}
                       {isIncluded(view) ? '' : ' · left out of exports'}
@@ -767,65 +767,77 @@ export function ViewsOfInterestList({
                       onKeep={onKeepEarlierCapture}
                       busy={running}
                     />
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="2xs"
-                        disabled={running || missingBlock}
-                        title="Run the assessment from here and open the road view on this facing (optional)"
-                        onClick={() => capture.standAt(view.id)}
-                      >
-                        <Footprints className="h-3.5 w-3.5" />
-                        Stand here
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="2xs"
-                        disabled={running || missingBlock}
-                        onClick={() => void capture.capture([view.id])}
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                        {state === 'not-captured' ? 'Capture' : 'Capture again'}
-                      </Button>
-                      {state === 'screenshot-only' && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="2xs"
-                          disabled={running || missingBlock}
-                          title="Stand at the view and draw its analysis sheet from the camera it was saved with"
-                          onClick={() => void capture.capture([view.id], { stage: 'sheet' })}
-                        >
-                          <PenLine className="h-3.5 w-3.5" />
-                          Draw analysis sheet again
-                        </Button>
-                      )}
-                      {onReopenSaved && canReopenSaved?.(view.id) && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="2xs"
-                          disabled={running}
-                          title="Open the road view where this view was saved, as it was saved"
-                          onClick={() => onReopenSaved(view.id)}
-                        >
-                          <History className="h-3.5 w-3.5" />
-                          Reopen saved
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="2xs"
-                        className="ml-auto"
-                        disabled={current}
-                        onClick={() => remove(view.id)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove
-                      </Button>
+                    <div className="flex items-start gap-1.5">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                        <HoverTip content="Run the assessment from here and open the road view on this facing (optional)">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="2xs"
+                            disabled={running || missingBlock}
+                            onClick={() => capture.standAt(view.id)}
+                          >
+                            <Footprints className="h-3.5 w-3.5" />
+                            Stand here
+                          </Button>
+                        </HoverTip>
+                        <HoverTip content="Stand at the view, run the assessment and save it, without driving">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="2xs"
+                            disabled={running || missingBlock}
+                            onClick={() => void capture.capture([view.id])}
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            {state === 'not-captured' ? 'Capture' : 'Capture again'}
+                          </Button>
+                        </HoverTip>
+                        {state === 'screenshot-only' && (
+                          <HoverTip content="Stand at the view and draw its analysis sheet from the camera it was saved with">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="2xs"
+                              disabled={running || missingBlock}
+                              onClick={() => void capture.capture([view.id], { stage: 'sheet' })}
+                            >
+                              <PenLine className="h-3.5 w-3.5" />
+                              Draw analysis sheet again
+                            </Button>
+                          </HoverTip>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {onReopenSaved && canReopenSaved?.(view.id) && (
+                          <HoverTip content="Reopen saved: open the road view where this view was saved, as it was saved">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-2xs"
+                              className="text-muted-foreground [&_svg]:size-3.5"
+                              aria-label="Reopen saved"
+                              disabled={running}
+                              onClick={() => onReopenSaved(view.id)}
+                            >
+                              <History aria-hidden="true" />
+                            </Button>
+                          </HoverTip>
+                        )}
+                        <HoverTip content="Remove this view from the list">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-2xs"
+                            className="text-muted-foreground hover:text-danger [&_svg]:size-3.5"
+                            aria-label="Remove this view"
+                            disabled={current}
+                            onClick={() => remove(view.id)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </HoverTip>
+                      </div>
                     </div>
                     <SegmentedControl
                       label={`What to show of ${view.name}`}
@@ -1066,26 +1078,45 @@ export function ViewsOfInterestList({
       )}
       {views.length > 0 && (
         <div className={cn('grid gap-1.5', onOpenExport ? 'grid-cols-2' : 'grid-cols-1')}>
-          <Button
-            type="button"
-            size="xs"
-            disabled={running || placing || toCapture.length === 0}
-            title="Stand at each view, run and save it, without driving the road view"
-            onClick={() =>
-              void captureAsNeeded(
-                capture.capture,
-                batch.map((view) => view.id),
-                sheetOnly,
-              )
-            }
-          >
-            <Camera className="h-3.5 w-3.5" />
-            {toCapture.length
-              ? `Capture ${batch.length} view${batch.length === 1 ? '' : 's'}${batch.length < toCapture.length ? ' of ' + toCapture.length + ' pending' : ''}`
-              : included.length
-                ? 'All captured'
-                : 'None included'}
-          </Button>
+          {toCapture.length ? (
+            <HoverTip content="Stand at each view, run and save it, without driving the road view">
+              <Button
+                type="button"
+                size="xs"
+                disabled={running || placing}
+                onClick={() =>
+                  void captureAsNeeded(
+                    capture.capture,
+                    batch.map((view) => view.id),
+                    sheetOnly,
+                  )
+                }
+              >
+                <Camera className="h-3.5 w-3.5" />
+                {`Capture ${batch.length} view${batch.length === 1 ? '' : 's'}${batch.length < toCapture.length ? ' of ' + toCapture.length + ' pending' : ''}`}
+              </Button>
+            </HoverTip>
+          ) : (
+            // Nothing left to capture: a status, not a control. It stays a (disabled) button in the same place, so
+            // the row does not jump and the capture button comes back where it was.
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              disabled
+              className={cn(
+                'justify-start px-1 font-normal disabled:opacity-100',
+                included.length ? 'text-success' : 'text-muted-foreground',
+              )}
+            >
+              {included.length ? (
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {included.length ? 'All captured' : 'None included'}
+            </Button>
+          )}
           {onOpenExport && (
             <Button type="button" variant="outline" size="xs" disabled={running} onClick={onOpenExport}>
               <Download className="h-3.5 w-3.5" />

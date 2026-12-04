@@ -1,5 +1,5 @@
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
-import { useMemo, type ReactNode } from 'react'
+import { useId, useMemo, type ReactNode } from 'react'
 import { PersonInput } from '@/branding/PersonInput'
 
 import { InfoTip } from '@/components/ui/info-tip'
@@ -221,17 +221,20 @@ export function CheckedByField({
   onReviewChange: (patch: Partial<ViaReview>) => void
 }) {
   const checklist = review.fieldChecklist ?? EMPTY_FIELD_CHECKLIST
+  const inputId = useId()
   return (
     <FormField
       label="Checked by"
+      htmlFor={inputId}
       hintAction={
-        <InfoTip label="About checked by" className="absolute -top-1 right-0">
+        <InfoTip label="About checked by">
           Printed in the brief&apos;s <em>Checked by</em> box, and stamped with today&apos;s date on each crew answer
           recorded while it is set.
         </InfoTip>
       }
     >
       <PersonInput
+        id={inputId}
         className={FORM_INPUT_CLASS}
         value={checklist.checkedBy}
         placeholder="Crew lead"

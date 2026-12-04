@@ -4,6 +4,7 @@
  * saved with. One function, so the dialog's contents and the file read the same context. No DOM or network access.
  */
 import { groupIdForName } from '../viewGroups'
+import { savedViewEyeElevation, viewCaptureCamera } from '../viewCamera'
 import type { TimberMeasure } from '@/lib/forestry/viaFigure/timberScreen'
 import type { SavedFigure } from '../FigureSheetPanel'
 import { assessmentAlterationClipper } from '../assessmentMaskGeometry'
@@ -246,6 +247,12 @@ export interface ReportView {
   settings?: ReadonlyArray<{ label: string; value: string }> | null
   /** PGMaps' with-timber measure of the view (`timberMeasureFor`), or why it has none; absent when not looked for. */
   timber?: TimberMeasure | null
+  /** The eye's elevation at the pose the view was saved at (the drive's own eye), metres; absent when not kept. */
+  eyeElevationM?: number | null
+  /** The picture's pitch, degrees above level, where the view kept it (`savedViewPitch`); absent when not kept. */
+  cameraPitchDeg?: number | null
+  /** The ground under the stand at the pose the view was saved at, metres; absent when not kept. */
+  groundElevationM?: number | null
 }
 
 export function buildReportContext(input: {
@@ -253,6 +260,8 @@ export function buildReportContext(input: {
   scene: ForestryScene
   views: readonly ReportView[]
   assessmentStation: number | null
+  /** The open run's scene fingerprint: only a view captured under it takes the run's assessment (`figureAtAssessment`). */
+  assessmentRunKey?: string | null
   assessment: ViaAssessment | null
   breakdown: AlterationBreakdown | null
   figures: readonly ReportFigure[]
@@ -283,13 +292,30 @@ export function buildReportContext(input: {
   const facts = documentFacts({
     project: blocks.length ? blocks.map((entry) => entry.name).join(', ') : 'the proposed blocks',
     objective,
-    views: input.views.map((view) => ({
-      name: view.name,
-      figure: view.figure,
-      ...(plannedNames.has(view.name) ? { planned: true } : {}),
-      ...(view.timber ? { timber: view.timber } : {}),
-    })),
+    views: input.views.map((view) => {
+      // The eye's elevation: the framed camera's, else the stand's pose, else the planned view's surveyed eye.
+      const planned = (scene.viewsOfInterest ?? []).find((entry) => entry.name === view.name)
+      const eyeElevationM = savedViewEyeElevation({
+        figure: view.figure,
+        poseEyeMeters: view.eyeElevationM ?? null,
+        surveyedEyeMeters: planned ? viewCaptureCamera(planned).surveyedEyeMeters : null,
+      })
+      return {
+        name: view.name,
+        figure: view.figure,
+        ...(plannedNames.has(view.name) ? { planned: true } : {}),
+        ...(view.timber ? { timber: view.timber } : {}),
+        ...(eyeElevationM !== null ? { eyeElevationM } : {}),
+        ...(view.cameraPitchDeg !== null && view.cameraPitchDeg !== undefined
+          ? { cameraPitchDeg: view.cameraPitchDeg }
+          : {}),
+        ...(view.groundElevationM !== null && view.groundElevationM !== undefined
+          ? { groundElevationM: view.groundElevationM }
+          : {}),
+      }
+    }),
     assessmentStation: input.assessmentStation,
+    assessmentRunKey: input.assessmentRunKey ?? null,
     review: scene.viaReview ?? null,
     assessment: input.assessment,
     breakdown: input.breakdown,

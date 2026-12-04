@@ -8,7 +8,17 @@ import { escapeHtml as e } from '@/branding/presentation'
 
 import { panoramaBand } from '../figureFraming'
 import { layoutBlockMarks, MARK_LINE_HEIGHT, markRows } from './blockMarks'
-import type { FieldRow, FigureSlot, MapFurniture, ReportBlock, ReportFigure } from './model'
+import {
+  FACTS_BAND_COLUMNS,
+  sheetHeadWeight,
+  type FieldRow,
+  type SheetHead,
+  type VqoDefinitions,
+  type FigureSlot,
+  type MapFurniture,
+  type ReportBlock,
+  type ReportFigure,
+} from './model'
 
 type FigurePageBlock = Extract<ReportBlock, { kind: 'figurePage' }>
 type FigurePairBlock = Extract<ReportBlock, { kind: 'figurePair' }>
@@ -37,7 +47,24 @@ export const FIGURES_CSS = `@page via-figure{size:letter landscape;margin:0.45in
 .vf-empty{border:1px dashed #94a3b8;color:#64748b;font-size:11px;text-align:center;padding:10px;font-weight:400}
 .vf-note{font-size:9px;color:#475569;margin:2px 0 0}
 .vf-main .vf-sized{flex:none;align-self:center;width:min(100%,calc(3.05in * var(--ar)))}.vf-main .vf-sized .vf-pic{flex:none;aspect-ratio:var(--ar)}
+.vf-main.vf-main-2{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:0.15in}.vf-main-2 .vf-sized{width:auto;max-width:100%;align-self:start}
 .vf-page.vf-tabloid{page:via-figure-tabloid;grid-template-columns:2.83in 1fr;height:10in}.vf-tabloid .vf-main .vf-sized{width:min(100%,calc(3.75in * var(--ar)))}
+.vf-page.vf-band{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr);gap:0.08in}.vf-band .vf-title{font-size:12px}
+.vf-facts-band{display:grid;grid-template-columns:repeat(var(--cols),1fr);border-top:1px solid #000;border-left:1px solid #000;font-size:10px;line-height:1.3}
+.vf-facts-band>div{border-right:1px solid #000;border-bottom:1px solid #000;padding:2px 3px}.vf-facts-band b{display:block;color:#475569;font-size:9.5px}.vf-facts-band .blank{display:inline-block;min-width:70px;border-bottom:1px solid #000;height:1em}
+.vf-page.vf-headed{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:0.08in}
+.vf-head{display:flex;flex-direction:column;gap:0.06in;font-size:10px;line-height:1.3}
+.vf-head-bar{display:flex;justify-content:space-between;gap:12px;border:1px solid #000;padding:3px 6px;font-weight:700;font-style:italic;font-size:14px}
+.vf-head-groups{display:flex;gap:0.06in;align-items:stretch}.vf-head-group{border:1px solid #000;display:flex;min-width:0}
+.vf-head-side{writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-weight:700;border-left:1px solid #000;padding:2px 1px}
+.vf-head-body{padding:3px 4px;min-width:0;flex:1}.vf-head-body h5{margin:0 0 2px;font-size:11px;text-decoration:underline}
+.vf-head-body p{margin:0}.vf-head-body p b{font-weight:700}.vf-head-body p.strong{font-weight:700}.vf-head-body .blank{display:inline-block;min-width:60px;border-bottom:1px solid #000;height:1em}
+.vf-head-body table{border-collapse:collapse;width:100%;font-size:9px}.vf-head-body th,.vf-head-body td{border:1px solid #000;padding:0 2px;text-align:center}.vf-head-body th{background:#e6e7e8}.vf-head-body td:first-child{text-align:left}
+.vf-head-note{font-size:8.5px;font-style:italic;color:#475569;margin-top:2px}
+.vf-page.vf-defs-page{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0.12in}.vf-defs-page>.vf-page{break-before:auto;break-after:auto}
+.vf-defs{writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;line-height:1.25;display:flex;flex-direction:column;gap:3px}
+.vf-defs table{border-collapse:collapse;height:100%}.vf-defs th,.vf-defs td{border:1px solid #000;padding:3px}.vf-defs th{background:#e6e7e8}
+.vf-defs td.vf-code{color:#fff;font-weight:700;text-align:center}.vf-defs p{margin:0;font-style:italic;color:#475569;font-size:8.5px}
 .vf-north{position:absolute;top:4px;right:4px;width:16px;height:26px}
 .vf-pair{break-before:page;break-inside:avoid;margin:0}.vf-pair h4{margin:0 0 8px}
 .vf-fit{aspect-ratio:var(--ar);margin:0 auto}.vf-fit img{width:100%;height:100%}
@@ -181,7 +208,44 @@ const note = (slot: FigureSlot) => (slot.figure && slot.note ? `<p class="vf-not
 const factLine = (row: FieldRow) =>
   `<span>${e(row.label)}: ${row.value === null ? '<span class="blank"></span>' : e(row.value)}</span>`
 
+/** A sheet head (`SheetHead`): the title bar, then its groups boxed side by side by their weights. */
+function sheetHeadHtml(head: SheetHead): string {
+  const groups = head.groups.map((group) => {
+    const rows = (group.rows ?? [])
+      .map(
+        (row) =>
+          `<p${row.strong ? ' class="strong"' : ''}>${e(row.label)}: ${row.value === null ? '<span class="blank"></span>' : `<b>${e(row.value)}</b>`}</p>`,
+      )
+      .join('')
+    const table = group.table
+      ? `<table><thead><tr>${group.table.columns.map((c) => `<th>${e(c)}</th>`).join('')}</tr></thead><tbody>${group.table.rows
+          .map((row) => `<tr>${row.map((cell) => `<td>${e(cell)}</td>`).join('')}</tr>`)
+          .join('')}</tbody></table>`
+      : ''
+    const note = group.note ? `<div class="vf-head-note">${e(group.note)}</div>` : ''
+    const side = group.sideLabel ? `<div class="vf-head-side">${e(group.sideLabel)}</div>` : ''
+    return `<div class="vf-head-group" style="flex:${sheetHeadWeight(group)} 1 0">${side}<div class="vf-head-body"><h5>${e(group.title)}</h5>${rows}${table}${note}</div></div>`
+  })
+  return `<div class="vf-head"><div class="vf-head-bar"><span>${e(head.title)}</span><span>${e(head.viewpoint)}</span></div><div class="vf-head-groups">${groups.join('')}</div></div>`
+}
+
+/** The VQO definitions table (`VqoDefinitions`) set to run up the page's right edge. */
+function definitionsHtml(defs: VqoDefinitions): string {
+  return `<aside class="vf-defs"><table><thead><tr>${defs.columns.map((c) => `<th>${e(c)}</th>`).join('')}</tr></thead><tbody>${defs.rows
+    .map(
+      (row) =>
+        `<tr><td class="vf-code" style="background:${e(row.color)}">${e(row.code)}</td>${row.cells.map((cell) => `<td>${e(cell)}</td>`).join('')}</tr>`,
+    )
+    .join('')}</tbody></table><p>${e(defs.footnote)}</p></aside>`
+}
+
 function figurePageHtml(block: FigurePageBlock): string {
+  // The definitions table beside the page's own grid, on the same sheet.
+  if (block.definitions) {
+    const inner = figurePageHtml({ ...block, definitions: undefined })
+    const paper = block.paper === 'tabloid' ? ' vf-tabloid' : ''
+    return `<section class="vf-page vf-defs-page${paper}">${inner.replace(/^<section class="vf-page/, '<section class="vf-page vf-inner')}${definitionsHtml(block.definitions)}</section>`
+  }
   // The right column's boxes take their picture's shape, as wide as the column allows (26 fits each to its picture);
   // a missing picture's box takes what height is left. The maps fit inside their boxes.
   const slot = (s: FigureSlot, sized = false) => {
@@ -195,13 +259,27 @@ function figurePageHtml(block: FigurePageBlock): string {
       s.label,
     )}</div>${picture(s)}${note(s)}</div>`
   }
+  const main = `<div class="vf-main${block.mainColumns === 2 ? ' vf-main-2' : ''}">${block.main
+    .map((s) => slot(s, true))
+    .join('')}</div>`
+  // 28 to 30's head: a title bar, the facts boxed in groups across the top, the places under them at full width.
+  if (block.head && !block.side.length)
+    return `<section class="vf-page vf-headed${block.paper === 'tabloid' ? ' vf-tabloid' : ''}">${sheetHeadHtml(block.head)}${main}</section>`
+  // The title and facts in a band across the top, the facts in ruled cells, the places under them at full width.
+  if (block.factsBand && !block.side.length)
+    return `<section class="vf-page vf-band${block.paper === 'tabloid' ? ' vf-tabloid' : ''}"><div class="vf-box vf-title">${e(
+      `${block.number}: ${block.title}`,
+    )}</div><div class="vf-facts-band" style="--cols:${FACTS_BAND_COLUMNS}">${block.facts
+      .map(
+        (row) =>
+          `<div><b>${e(row.label)}</b>${row.value === null ? '<span class="blank"></span>' : e(row.value)}</div>`,
+      )
+      .join('')}</div>${main}</section>`
   return `<section class="vf-page${block.paper === 'tabloid' ? ' vf-tabloid' : ''}"><div class="vf-side"><div class="vf-box vf-title"><span class="vf-number">${e(
     block.number,
   )}</span>${e(block.title)}</div><div class="vf-box vf-facts">${block.facts
     .map(factLine)
-    .join('<br>')}</div>${block.side.map((s) => slot(s)).join('')}</div><div class="vf-main">${block.main
-    .map((s) => slot(s, true))
-    .join('')}</div></section>`
+    .join('<br>')}</div>${block.side.map((s) => slot(s)).join('')}</div>${main}</section>`
 }
 
 function figurePairHtml(block: FigurePairBlock): string {
@@ -260,8 +338,30 @@ export function extraBlockMarkdown(block: ReportBlock): string {
       return [
         `**${block.number}: ${block.title}**`,
         '',
-        ...block.facts.map((row) => `- ${row.label}: ${row.value ?? '______'}`),
+        ...(block.head
+          ? [
+              `_${block.head.title}_ · ${block.head.viewpoint}`,
+              ...block.head.groups.flatMap((group) => [
+                `- ${group.title}:`,
+                ...(group.rows ?? []).map((row) => `  - ${row.label}: ${row.value ?? '______'}`),
+                ...(group.table
+                  ? [`  - ${group.table.columns.join(' / ')}`, ...group.table.rows.map((r) => `  - ${r.join(' / ')}`)]
+                  : []),
+                ...(group.note ? [`  - _${group.note}_`] : []),
+              ]),
+            ]
+          : block.facts.map((row) => `- ${row.label}: ${row.value ?? '______'}`)),
         ...[...block.side, ...block.main].map(slotMarkdown),
+        ...(block.definitions
+          ? [
+              '',
+              `| ${block.definitions.columns.join(' | ')} |`,
+              `| ${block.definitions.columns.map(() => '---').join(' | ')} |`,
+              ...block.definitions.rows.map((row) => `| ${[row.code, ...row.cells].join(' | ')} |`),
+              '',
+              `_${block.definitions.footnote}_`,
+            ]
+          : []),
       ].join('\n')
     case 'figurePair':
       return [

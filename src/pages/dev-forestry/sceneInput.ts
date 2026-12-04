@@ -69,6 +69,9 @@ export function sceneFingerprint(scene: ForestryScene): string | null {
     delete assessed.treeFreeAreas
     delete assessed.viewpointClearing
     delete assessed.clearPrivateLand
+    // Roads the drawn stand is kept off only change the drawn timber.
+    delete assessed.clearMappedRoads
+    delete assessed.addedRoads
     // The sheet's fixed frame only changes the picture.
     delete assessed.figureFrame
     // The planned views are a plan: capturing one stands there and runs again, editing the list never stales the run.
