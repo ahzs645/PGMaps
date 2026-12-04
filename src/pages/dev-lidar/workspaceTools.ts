@@ -5,6 +5,8 @@ export const LIDAR_BASE = '/dev/lidar/'
 export type LidarToolId =
   | 'coverage'
   | 'canopy'
+  | 'maps'
+  | 'tiles'
   | 'trees'
   | 'forestry'
   | 'species'
@@ -70,6 +72,24 @@ export const LIDAR_TOOLS: LidarTool[] = [
     outputs: 'Heatmaps · 1 m detail · height profiles',
     modes: ['canopy-height', 'canopy-density', 'strata'],
     defaultMode: 'canopy-height',
+  },
+  {
+    id: 'maps',
+    title: 'Canopy vs maps',
+    description:
+      "Set the tile's own LiDAR canopy height beside Meta CHM v2 and ETH 2020, read live over the same ground.",
+    outputs: 'Linked maps · 10 m differences · bias, MAE and r by height',
+    modes: [],
+    defaultMode: null,
+  },
+  {
+    id: 'tiles',
+    title: 'Canopy from your tiles',
+    description:
+      'Choose a folder of LidarBC point cloud tiles and make a 1 m canopy height model of each in this browser, by FAIB’s method.',
+    outputs: 'GeoTIFF a tile · VRT mosaic · edges joined across tiles · resumes',
+    modes: [],
+    defaultMode: null,
   },
   {
     id: 'trees',
