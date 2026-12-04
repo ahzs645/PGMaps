@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
-import { initialLidarStyle, LABEL_ANCHOR } from './basemaps'
+import type { StyleSpecification } from 'maplibre-gl'
+import { LABEL_ANCHOR, lidarAnchorLayers } from './basemaps'
 import { INITIAL_ANALYSIS } from './analysisWorkflows'
 import {
   applyCanopyHeatmaps,
@@ -10,6 +11,13 @@ import {
   sampleHeatmap,
   type CanopyHeatmaps,
 } from './canopyHeatmaps'
+
+/** A style holding just the LiDAR anchors, as `LidarMap` leaves one before a page adds its layers. */
+const anchoredStyle = (): StyleSpecification => ({
+  version: 8,
+  sources: {},
+  layers: [{ id: 'background', type: 'background' }, ...lidarAnchorLayers()],
+})
 const data = JSON.parse(readFileSync(new URL('./heatmaps.generated.json', import.meta.url), 'utf8')) as CanopyHeatmaps
 function location(col: number, row: number) {
   const b = data.grid.bounds_mercator,
@@ -43,7 +51,7 @@ describe('canopy heatmap measurements and layer transitions', () => {
     expect(heatmapLegend({ ...INITIAL_ANALYSIS, mode: 'canopy-density', threshold: 5 }).label).toContain('>5 m')
   })
   it('installs once, keeps raster below labels, and replaces opacity/visibility on every transition', () => {
-    const style = initialLidarStyle('satellite'),
+    const style = anchoredStyle(),
       sources = new Set<string>(),
       visibility: Record<string, unknown> = {},
       opacity: Record<string, unknown> = {}

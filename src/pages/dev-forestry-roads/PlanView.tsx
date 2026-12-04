@@ -24,8 +24,8 @@ import {
   Waves,
   X,
 } from 'lucide-react'
-import { Map, MapControls, MapLayersControl, MapMarker, MapScaleBar, MarkerContent, useMap } from '@/components/ui/map'
-import { IMAGERY_BASEMAPS, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
+import { Map, MapControls, MapMarker, MapScaleBar, MarkerContent, useMap } from '@/components/ui/map'
+import { BASEMAP_CHOICES, MapBasemapControl, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { MapSketchDraft, MapSketchLayers } from '@/components/ui/map-sketch'
 import { canFinishSketch, nearFirstVertex } from '@/lib/geo/mapSketch'
@@ -386,24 +386,6 @@ const CONTOUR_PAINT = {
 /** The plan's drawing colour: a pegged road's draft line and a drawn area's sketch. */
 const DRAFT_COLOR = '#0d9488'
 const EMPTY_COLLECTION: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
-/**
- * The plan's basemap choices: the shared Map and Satellite (`IMAGERY_BASEMAPS`), and *None*, the plain background the
- * flat plane is drawn on, for reading the plan's own layers alone.
- */
-const ROAD_BASEMAPS = [
-  ...IMAGERY_BASEMAPS,
-  {
-    value: 'none' as const,
-    label: (
-      <span className="flex items-center gap-2">
-        <span className="h-7 w-10 shrink-0 rounded-sm border border-border bg-muted" aria-hidden="true" />
-        None
-      </span>
-    ),
-    description: 'A plain background',
-  },
-]
-
 /** Covers the basemap under a project on the flat plane, or when the basemap is switched off. */
 const PLANE_BACKGROUND: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
@@ -3286,11 +3268,12 @@ export function PlanView(input: PlanProps) {
                 </Button>
               </div>
               <MapControls position="top-right" showZoom showCompass={false} className="road-map-controls">
-                <MapLayersControl
-                  label="Basemap"
-                  basemaps={ROAD_BASEMAPS}
-                  basemap={showBasemap ? basemap : 'none'}
-                  onBasemapChange={(value) => {
+                {/* The shared Map, Satellite and None. None is drawn here by covering the basemap
+                  (`PLANE_BACKGROUND`), never a `styles` swap, which would drop the plan's own layers. */}
+                <MapBasemapControl
+                  choices={BASEMAP_CHOICES}
+                  value={showBasemap ? basemap : 'none'}
+                  onChange={(value) => {
                     if (value === 'none') return setShowBasemap(false)
                     setBasemap(value)
                     setShowBasemap(true)

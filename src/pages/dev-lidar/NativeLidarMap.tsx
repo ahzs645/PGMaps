@@ -14,14 +14,15 @@ import { startNativeTransect, refreshNativeTransect } from './NativeTransect'
 import { applyTreeInspectionMap, inspectionPitch } from './treeInspectionMap'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as maplibregl from 'maplibre-gl'
-import { type LayerSpecification, type Map as MapLibreMap, type StyleSpecification } from 'maplibre-gl'
+import { type Map as MapLibreMap } from 'maplibre-gl'
+import type { MapLayersOverlay } from '@/components/ui/map'
 import { hideNativeLoadSection } from './imports/las'
 import { LidarControl, type ColorSchemeType } from 'maplibre-gl-lidar'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import 'maplibre-gl-lidar/style.css'
 import type { AnalysisSummary, RasterKey } from './types'
 import { heightAtLocation } from './data'
-import { applyAnalysisLayers, applyPointCloudVisibility } from './mapLayers'
+import { applyAnalysisLayers, applyPointCloudVisibility, installAnalysisLayers } from './mapLayers'
 import { installWorkflowLayers, applyWorkflowLayers, WORKFLOW_LAYERS } from './workflowMapLayers'
 import { buildingMeshLayer } from './buildingMesh'
 import type { BuildingModel, WorkflowFeature, WorkflowOptions } from './analysisWorkflows'
@@ -34,15 +35,7 @@ import {
   type CanopyHeatmaps,
 } from './canopyHeatmaps'
 import { sceneOffset } from './roofInspection'
-import {
-  applyBasemap,
-  installVectorContext,
-  initialLidarStyle,
-  LABEL_ANCHOR,
-  prepareVectorContext,
-  VECTOR_STYLE_URL,
-  type Basemap,
-} from './basemaps'
+import type { Basemap } from './basemaps'
 import { LidarMap, pointCloudFrame, RegionalHillshade } from './LidarMap'
 import { CAMERA_PARAM, formatCamera, parseCamera } from './mapCamera'
 import { DEFAULT_LOCALE } from '@/lib/format'
@@ -91,6 +84,8 @@ interface Props {
   toolsOpen: boolean
   onToolsOpenChange: (open: boolean) => void
   basemap: Basemap
+  /** Switches for the map's Basemap panel (labels, relief). */
+  mapOverlays?: ReadonlyArray<MapLayersOverlay>
   surfaceVisible: boolean
   surfaceOpacity: number
   labels: boolean
@@ -115,8 +110,9 @@ export function NativeLidarMap(props: Props) {
   const [error, setError] = useState('')
   const [height, setHeight] = useState<string | null>(null)
   const loadingCloud = useRef(false)
-  const contextLayers = useRef<LayerSpecification[]>([])
-  const [contextError, setContextError] = useState('')
+  // Counts style loads: a theme or basemap change drops the page's layers, and every effect that
+  // set them up runs again on the next count.
+  const [styleRevision, setStyleRevision] = useState(0)
 
   const viewContext = useMemo(
     () => [
@@ -166,110 +162,30 @@ export function NativeLidarMap(props: Props) {
     }
   }
 
+  /**
+   * The page's own sources and layers, on the first load and again after every style change
+   * (`LidarMap`'s `onStyleReady`). Visibility and data are reapplied by the effects that follow
+   * `styleRevision`.
+   */
+  const installLayers = (instance: MapLibreMap) => {
+    const current = latest.current
+    installAnalysisLayers(instance, current.summary, current.analysisBase, current)
+    installWorkflowLayers(instance)
+    setStyleRevision((count) => count + 1)
+  }
+
   // Recreate GPU resources only for a new source snapshot; option effects update the live map.
   const createMap = (instance: MapLibreMap) => {
     const initial = latest.current
     let active = true
     let samples: Float32Array | null = null
     const abort = new AbortController()
-    const contextAbort = new AbortController()
-    let contextTimeout: number | undefined
     map.current = instance
     instance.on('error', (event) => {
       if (active) setError(event.error?.message ?? 'A map resource could not load')
     })
     instance.on('load', () => {
       if (!active) return
-      for (const [key, layer] of Object.entries(initial.summary.rasters)) {
-        instance.addSource(`analysis-${key}`, {
-          type: 'image',
-          url: new URL(layer.file, initial.analysisBase).href,
-          coordinates: initial.summary.image_coordinates as [
-            [number, number],
-            [number, number],
-            [number, number],
-            [number, number],
-          ],
-        })
-        instance.addLayer(
-          {
-            id: `analysis-${key}`,
-            type: 'raster',
-            source: `analysis-${key}`,
-            layout: { visibility: latest.current.surfaceVisible && key === latest.current.raster ? 'visible' : 'none' },
-            paint: {
-              'raster-opacity': latest.current.surfaceOpacity,
-              'raster-resampling': key === 'crowns' ? 'nearest' : 'linear',
-              'raster-fade-duration': 0,
-            },
-          },
-          LABEL_ANCHOR,
-        )
-      }
-      instance.addSource('roof-candidates', {
-        type: 'geojson',
-        data: new URL('building-candidates.geojson', initial.analysisBase).href,
-      })
-      instance.addLayer({
-        id: 'roofs-fill',
-        type: 'fill',
-        source: 'roof-candidates',
-        layout: { visibility: latest.current.buildings ? 'visible' : 'none' },
-        paint: { 'fill-color': '#ffb347', 'fill-opacity': 0.3 },
-      })
-      instance.addLayer({
-        id: 'roofs-line',
-        type: 'line',
-        source: 'roof-candidates',
-        layout: { visibility: latest.current.buildings ? 'visible' : 'none' },
-        paint: { 'line-color': '#ffb347', 'line-width': 2 },
-      })
-      instance.addSource('tree-candidates', {
-        type: 'geojson',
-        data: new URL('tree-candidates.geojson', initial.analysisBase).href,
-      })
-      instance.addLayer({
-        id: 'trees',
-        type: 'circle',
-        source: 'tree-candidates',
-        layout: { visibility: latest.current.trees ? 'visible' : 'none' },
-        filter: ['>=', ['get', 'height_m'], latest.current.minTreeHeight],
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 1.3, 17, 4.2, 20, 7],
-          'circle-color': '#e9ffac',
-          'circle-stroke-color': '#284b25',
-          'circle-stroke-width': 0.7,
-          'circle-opacity': 0.92,
-        },
-      })
-      instance.addSource('reference-trees', {
-        type: 'geojson',
-        data: new URL('geolibre-tree-reference.geojson', initial.analysisBase).href,
-      })
-      instance.addSource('reference-area', {
-        type: 'geojson',
-        data: new URL('reference-area.geojson', initial.analysisBase).href,
-      })
-      instance.addLayer({
-        id: 'reference-area',
-        type: 'line',
-        source: 'reference-area',
-        layout: { visibility: latest.current.reference ? 'visible' : 'none' },
-        paint: { 'line-color': '#e052d2', 'line-width': 2, 'line-dasharray': [3, 2] },
-      })
-      instance.addLayer({
-        id: 'reference-trees',
-        type: 'circle',
-        source: 'reference-trees',
-        layout: { visibility: latest.current.reference ? 'visible' : 'none' },
-        paint: {
-          'circle-color': '#e052d2',
-          'circle-radius': 4.5,
-          'circle-stroke-color': '#fff',
-          'circle-stroke-width': 1,
-        },
-      })
-      installWorkflowLayers(instance)
       const control = new LidarControl({
         title: 'GeoLibre · 3D LiDAR',
         restoreFromUrl: false,
@@ -309,25 +225,6 @@ export function NativeLidarMap(props: Props) {
       })
       setReady(true)
       setStatus('Native MapLibre viewer · processed layers at 1 m source resolution')
-      // Fetch context independently: a provider outage must not block the LiDAR workspace.
-      contextTimeout = window.setTimeout(() => contextAbort.abort(), 20_000)
-      fetch(VECTOR_STYLE_URL, { signal: contextAbort.signal })
-        .then(async (response) => {
-          if (!response.ok) throw Error(`Vector basemap returned ${response.status}`)
-          return prepareVectorContext((await response.json()) as StyleSpecification)
-        })
-        .then((context) => {
-          if (!active) return
-          installVectorContext(instance, context)
-          contextLayers.current = context.layers
-          applyBasemap(instance, context.layers, latest.current.basemap, latest.current.labels)
-          setContextError('')
-        })
-        .catch(() => {
-          if (active)
-            setContextError('Vector context unavailable. Satellite is still available; LiDAR layers remain loaded.')
-        })
-        .finally(() => window.clearTimeout(contextTimeout))
     })
     fetch(new URL(initial.summary.sample_grid.file, initial.analysisBase), { signal: abort.signal })
       .then((r) => {
@@ -409,10 +306,7 @@ export function NativeLidarMap(props: Props) {
     return () => {
       active = false
       abort.abort()
-      contextAbort.abort()
-      window.clearTimeout(contextTimeout)
       lidar.current = null
-      contextLayers.current = []
       map.current = null
     }
   }
@@ -423,6 +317,7 @@ export function NativeLidarMap(props: Props) {
     applyAnalysisLayers(instance, Object.keys(props.summary.rasters), latest.current)
   }, [
     ready,
+    styleRevision,
     props.raster,
     props.surfaceVisible,
     props.surfaceOpacity,
@@ -436,14 +331,14 @@ export function NativeLidarMap(props: Props) {
   useEffect(() => {
     if (!ready || !map.current) return
     applyWorkflowLayers(map.current, props.workflowOptions, props.workflowFeatures, props.selectedWorkflowId)
-  }, [ready, props.workflowOptions, props.workflowFeatures, props.selectedWorkflowId])
+  }, [ready, styleRevision, props.workflowOptions, props.workflowFeatures, props.selectedWorkflowId])
 
   useEffect(() => {
     const instance = map.current
     if (!ready || !instance) return
     if (props.heatmaps) installCanopyHeatmaps(instance, props.heatmaps)
     applyCanopyHeatmaps(instance, props.workflowOptions)
-  }, [ready, props.heatmaps, props.workflowOptions])
+  }, [ready, styleRevision, props.heatmaps, props.workflowOptions])
 
   useEffect(() => {
     const instance = map.current
@@ -494,6 +389,7 @@ export function NativeLidarMap(props: Props) {
     }
   }, [
     ready,
+    styleRevision,
     props.analysisBase,
     props.summary.source_sha256,
     props.workflowOptions.mode,
@@ -513,13 +409,13 @@ export function NativeLidarMap(props: Props) {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setError(`Tree points could not render: ${String(error)}`)
       }
-  }, [ready, props.treeCrop, props.pointAppearance])
+  }, [ready, styleRevision, props.treeCrop, props.pointAppearance])
 
   useEffect(() => {
     const instance = map.current
     if (!ready || !instance) return
     applyTreeInspectionMap(instance, props.inspectionOverlay, props.pickedReturn)
-  }, [ready, props.inspectionOverlay, props.pickedReturn])
+  }, [ready, styleRevision, props.inspectionOverlay, props.pickedReturn])
 
   useEffect(() => {
     const control = lidar.current
@@ -559,11 +455,7 @@ export function NativeLidarMap(props: Props) {
         setError(`Building mesh could not render: ${String(e)}`)
       }
     }
-  }, [ready, props.buildingModel, props.sceneGround])
-
-  useEffect(() => {
-    if (ready && map.current) applyBasemap(map.current, contextLayers.current, props.basemap, props.labels)
-  }, [ready, props.basemap, props.labels])
+  }, [ready, styleRevision, props.buildingModel, props.sceneGround])
 
   useEffect(() => {
     const control = lidar.current
@@ -678,7 +570,11 @@ export function NativeLidarMap(props: Props) {
       <LidarMap
         key={mapGeneration}
         label="Interactive native LiDAR analysis map"
-        style={initialLidarStyle(props.basemap)}
+        basemap={props.basemap}
+        labels={props.labels}
+        overlays={props.mapOverlays}
+        lidarControl={() => lidar.current}
+        onStyleReady={installLayers}
         saveImage
         imageOverlays={() => pointCloudFrame(lidar.current)}
         {...(sharedView ?? {
@@ -691,7 +587,7 @@ export function NativeLidarMap(props: Props) {
         onMapCreate={createMap}
         onCreateError={(e) => setError(e instanceof Error ? e.message : 'WebGL map could not start')}
       >
-        {props.hillshade && <RegionalHillshade beforeId={`analysis-${Object.keys(props.summary.rasters)[0]}`} />}
+        {props.hillshade && <RegionalHillshade />}
         {props.children}
       </LidarMap>
       <div
@@ -710,9 +606,6 @@ export function NativeLidarMap(props: Props) {
           dismissLabel="Dismiss map error"
           onDismiss={() => setError('')}
         />
-      )}
-      {contextError && props.basemap === 'vector' && (
-        <Notification id="lidar-map-context" tone="warning" title="Map context" message={contextError} />
       )}
     </div>
   )

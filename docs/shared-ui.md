@@ -1060,9 +1060,24 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   visual-quality maps and the road-design plan share. Pass `IMAGERY_BASEMAPS` to
   `MapLayersControl`'s `basemaps` and render `<SatelliteImagery visible />`
   inside the map: Esri World Imagery as a raster layer under the basemap's
-  first label layer, capped at z18, re-added on `style.load`. Never a `styles`
-  swap, which `setStyle`s away every layer a page added.
-  `useStoredImageryBasemap(key)` remembers the choice in this browser.
+  first label layer (or below the page's own `beforeId`), capped at z18,
+  re-added on `style.load`. Never a `styles` swap, which `setStyle`s away every
+  layer a page added. `useStoredImageryBasemap(key)` remembers the choice in
+  this browser. `MapBasemapControl` is the Basemap button for a map's
+  `MapControls`, given its `choices`, the page's `value` and `onChange`, and any
+  `overlays` to list under them: every page that offers a basemap uses it,
+  never its own `MapLayersControl` of basemaps. `BASEMAP_CHOICES` adds None
+  (`PLAIN_BASEMAP`, choice type `BasemapChoice`) to Map and Satellite: a plain
+  background in each theme, given to the map as `styles={basemapStyles(value)}`
+  (`undefined` for Map and Satellite, which keep the app's own map). None
+  replaces the style, so offer it only on a map whose layers come back after a
+  style load: the toolkit's layer components do, and a page's own `addLayer`
+  calls do only when it adds them again, as the LiDAR maps do (`LidarMap`'s
+  `onStyleReady`). A map that cannot take the style change draws None itself,
+  as the road plan covers its basemap with a background layer
+  (`PLANE_BACKGROUND`); otherwise pass `IMAGERY_BASEMAPS`. Users: the LiDAR
+  maps and the LiDAR road restoration map, the road-design plan, and the
+  visual-quality plan (labelled Layers, for its overlays) and road view.
 
 - Drawing and measuring on a map: `src/lib/geo/mapSketch.ts` holds the rules
   (DOM-free, unit-tested) and `map-sketch.tsx` the map side, lifted from

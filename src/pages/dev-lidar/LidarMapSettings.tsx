@@ -14,10 +14,6 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
     summary,
     tool,
     basemap,
-    labels,
-    setLabels,
-    hillshade,
-    setHillshade,
     surfaceOpacity,
     setSurfaceOpacity,
     raster,
@@ -42,23 +38,16 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
         title="Map context"
         actions={
           <InfoTip label="About the map context">
-            {basemap === 'vector'
-              ? 'OpenFreeMap vector roads, buildings and labels. OSM footprints are context, not verified building truth.'
+            {basemap === 'map'
+              ? 'The app’s map: roads, buildings and labels from OpenStreetMap. Building footprints are context, not verified building truth.'
               : basemap === 'satellite'
-                ? 'Esri satellite/aerial imagery. Hide the surface with the eye button on the map to see imagery beneath candidate features.'
-                : 'Basemap geometry and labels are hidden to isolate the measured data.'}{' '}
-            Change the basemap in the picker at the top of this panel.
+                ? 'Esri satellite/aerial imagery under the map’s labels. Hide the surface with the eye button on the map to see imagery beneath candidate features.'
+                : 'A plain background, to isolate the measured data.'}{' '}
+            Change the basemap, its labels and the regional hillshade with the Basemap button on the map.
           </InfoTip>
         }
       >
         <div className="space-y-2">
-          <ToggleRow
-            active={labels}
-            label="Basemap labels"
-            onClick={() => setLabels(!labels)}
-            disabled={basemap === 'none'}
-          />
-          <ToggleRow active={hillshade} label="Regional hillshade" onClick={() => setHillshade(!hillshade)} />
           <NumericRangeField
             className="text-xs"
             label="Surface opacity"

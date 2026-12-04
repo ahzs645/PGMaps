@@ -13,10 +13,18 @@ import {
   type ModelData,
   type WorkflowData,
 } from './analysisWorkflows'
-import { initialLidarStyle, LABEL_ANCHOR } from './basemaps'
+import type { StyleSpecification } from 'maplibre-gl'
+import { LABEL_ANCHOR, lidarAnchorLayers } from './basemaps'
 import { applyWorkflowLayers, installWorkflowLayers, WORKFLOW_LAYERS } from './workflowMapLayers'
 import { isForestMode, type ForestData } from './forestry'
 import { meshVertices } from './buildingMesh'
+
+/** A style holding just the LiDAR anchors, as `LidarMap` leaves one before a page adds its layers. */
+const anchoredStyle = (): StyleSpecification => ({
+  version: 8,
+  sources: {},
+  layers: [{ id: 'background', type: 'background' }, ...lidarAnchorLayers()],
+})
 
 const species = JSON.parse(readFileSync(new URL('./species.generated.json', import.meta.url), 'utf8')) as SpeciesData
 const context = JSON.parse(
@@ -113,7 +121,7 @@ describe('actual processed workflow data and selections', () => {
 
 describe('workflow map integration', () => {
   it('installs once, validates style and clears every previous overlay during repeated transitions', () => {
-    const style = initialLidarStyle('vector')
+    const style = anchoredStyle()
     const visibility: Record<string, unknown> = {}
     const sources = new Map<string, { setData: (data: unknown) => void }>()
     const datasets = new Map<string, unknown>()

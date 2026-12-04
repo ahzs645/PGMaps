@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { MapMouseEvent } from 'maplibre-gl'
 import proj4 from 'proj4'
-import { Map, MapControls, MapLayersControl, MapScaleBar, useMap } from '@/components/ui/map'
+import { Map, MapControls, MapScaleBar, useMap } from '@/components/ui/map'
 import { MapImageLayer, type MapQuadCoordinates } from '@/components/ui/map-layers'
 import { MapGradientLegendItem, MapLegendPanel, MapOverlay } from '@/components/ui/map-panels'
 import {
   IMAGERY_BASEMAPS,
+  MapBasemapControl,
   SatelliteImagery,
   useStoredImageryBasemap,
   type ImageryBasemap,
@@ -137,12 +138,7 @@ export function RestorationMap({ result, product }: { result: RestorationResult 
       zoom={10}
       controls={
         <MapControls position="top-right" showZoom showCompass showFullscreen>
-          <MapLayersControl
-            label="Basemap"
-            basemaps={IMAGERY_BASEMAPS}
-            basemap={basemap}
-            onBasemapChange={setBasemap}
-          />
+          <MapBasemapControl choices={IMAGERY_BASEMAPS} value={basemap} onChange={setBasemap} />
         </MapControls>
       }
     >

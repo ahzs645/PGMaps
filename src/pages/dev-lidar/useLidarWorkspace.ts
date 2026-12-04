@@ -59,7 +59,7 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   /** Bumped to fold the phone sheet to its peek, so a choice shows on the map. */
   const [sheetCollapse, setSheetCollapse] = useState(0)
   const [toolsOpen, setToolsOpen] = useState(false)
-  const [basemap, setBasemap] = useState<Basemap>('vector')
+  const [basemap, setBasemap] = useState<Basemap>('map')
   const [labels, setLabels] = useState(true)
   const [hillshade, setHillshade] = useState(false)
   const [surfaceVisible, setSurfaceVisible] = useState(false)

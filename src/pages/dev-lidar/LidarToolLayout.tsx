@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useState,
-  type CSSProperties,
-  type ElementType,
-  type ReactNode,
-  type Ref,
-} from 'react'
+import { useState, type CSSProperties, type ElementType, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -32,8 +24,10 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { MapSidebarShell } from '@/components/ui/map-panels'
 import { AppSelect } from '@/components/ui/select'
-import type { Basemap } from './basemaps'
+import { useLidarFrame, type LidarFrame } from './lidarFrame'
 import { LIDAR_BASE, LIDAR_TOOLS, type LidarToolId } from './workspaceTools'
+
+export { LidarFrameProvider, type LidarFrame } from './lidarFrame'
 
 export const LIDAR_TOOL_ICONS: Record<LidarToolId, ElementType> = {
   coverage: Grid3x3,
@@ -51,24 +45,7 @@ export const LIDAR_TOOL_ICONS: Record<LidarToolId, ElementType> = {
   transects: Spline,
 }
 
-/** What every LiDAR tool's sidebar header needs from the workspace around it. */
-export interface LidarFrame {
-  toolId: LidarToolId
-  basemap: Basemap
-  setBasemap: (basemap: Basemap) => void
-  openTool: (id: LidarToolId | undefined) => void
-}
-
-const LidarFrameContext = createContext<LidarFrame | null>(null)
-export const LidarFrameProvider = LidarFrameContext.Provider
-
-const BASEMAP_OPTIONS = [
-  { value: 'vector', label: 'Vector map' },
-  { value: 'satellite', label: 'Satellite' },
-  { value: 'none', label: 'No basemap' },
-]
-
-/** Switches tool and basemap. Only shown inside the LiDAR workspace, which supplies the frame. */
+/** Switches tool. The basemap is chosen on the map (`LidarBasemapControl`), as on the app's other maps. */
 function LidarToolSwitcher({ frame }: { frame: LidarFrame }) {
   return (
     <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
@@ -79,13 +56,6 @@ function LidarToolSwitcher({ frame }: { frame: LidarFrame }) {
         onValueChange={(value) => frame.openTool(value as LidarToolId)}
         options={LIDAR_TOOLS.map((tool) => ({ value: tool.id, label: tool.title }))}
       />
-      <AppSelect
-        className="w-[8.5rem] shrink-0"
-        triggerAriaLabel="Basemap"
-        value={frame.basemap}
-        onValueChange={(value) => frame.setBasemap(value as Basemap)}
-        options={BASEMAP_OPTIONS}
-      />
     </div>
   )
 }
@@ -93,7 +63,7 @@ function LidarToolSwitcher({ frame }: { frame: LidarFrame }) {
 /**
  * The frame every `/dev/lidar` tool shares: the app's `MapSectionLayout` (resizable desktop
  * sidebar with its edge toggle, the phone bottom sheet, the docked table) with one sidebar
- * header naming the tool, a way back to the LiDAR library, and the tool and basemap pickers.
+ * header naming the tool, a way back to the LiDAR library, and the tool picker.
  *
  * `metadata` sits under the header and does not scroll (tabs, a view switch); `sidebar` is the
  * scrolling body. `children` fill the map pane, which is positioned, so overlays can float.
@@ -137,7 +107,7 @@ export function LidarToolLayout({
    */
   reserveMobileSheet?: boolean
 }) {
-  const frame = useContext(LidarFrameContext)
+  const frame = useLidarFrame()
   const tool = LIDAR_TOOLS.find((item) => item.id === toolId)
   const [width, setWidth] = useState(360)
   const heading = title ?? tool?.title ?? 'LiDAR'

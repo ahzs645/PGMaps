@@ -55,7 +55,9 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     sheetCollapse,
     sidebar,
     labels,
+    setLabels,
     hillshade,
+    setHillshade,
     surfaceVisible,
     surfaceOpacity,
     analysisOptions,
@@ -98,6 +100,25 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     [analysisOptions.mode, mappedRows, models],
   )
   const toolId = tool?.id
+  const mapOverlays = useMemo(
+    () => [
+      {
+        id: 'labels',
+        label: 'Basemap labels',
+        checked: labels,
+        onCheckedChange: setLabels,
+        disabled: basemap === 'none',
+      },
+      {
+        id: 'hillshade',
+        label: 'Regional hillshade',
+        description: 'Relief from the regional DEM',
+        checked: hillshade,
+        onCheckedChange: setHillshade,
+      },
+    ],
+    [basemap, labels, setLabels, hillshade, setHillshade],
+  )
   const frame = useMemo<LidarFrame | null>(
     () => (toolId ? { toolId, basemap, setBasemap, openTool } : null),
     [toolId, basemap, setBasemap, openTool],
@@ -175,6 +196,7 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
         toolsOpen={toolsOpen}
         onToolsOpenChange={setToolsOpen}
         basemap={basemap}
+        mapOverlays={mapOverlays}
         surfaceVisible={surfaceVisible}
         surfaceOpacity={surfaceOpacity}
         labels={labels}

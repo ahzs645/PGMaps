@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { FeatureCollection, Polygon } from 'geojson'
-import type { StyleSpecification } from 'maplibre-gl'
 import { Download, FolderOpen, Play, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FileButton } from '@/components/ui/file-button'
 import { InfoTip } from '@/components/ui/info-tip'
-import { Map, useMap } from '@/components/ui/map'
+import { Map, MapControls, useMap } from '@/components/ui/map'
+import { basemapStyles, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
 import { MapGeoJsonLayer, MapImageLayer } from '@/components/ui/map-layers'
 import { InlineAlert, KeyValueRows, MapSwatch, SidebarSection } from '@/components/ui/map-panels'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
@@ -19,34 +19,12 @@ import { CHM_MAX_HEIGHT_M, CHM_NEIGHBOUR_BUFFER_M } from '@/lib/lidar/tileChm'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { styleLegend } from '@/lib/rasterSources/style'
 import type { Basemap } from '../basemaps'
+import { LidarBasemapControl } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { LIDAR_BASE } from '../workspaceTools'
 import { canWriteFolders, memoryFolder, pickWritableFolder } from './chmFolderAccess'
 import { gridCorners, MAX_WORKERS, phaseLabel, useTileChmRun, type TileState } from './useTileChmRun'
 
-const SATELLITE_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    satellite: {
-      type: 'raster',
-      tiles: ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: 'Tiles © Esri — Esri, Vantor, Earthstar Geographics, and the GIS User Community',
-    },
-  },
-  layers: [{ id: 'satellite', type: 'raster', source: 'satellite' }],
-}
-const BLANK_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f1f5f9' } }],
-}
-const STYLES: Record<Basemap, { light: StyleSpecification; dark: StyleSpecification } | undefined> = {
-  vector: undefined,
-  satellite: { light: SATELLITE_STYLE, dark: SATELLITE_STYLE },
-  none: { light: BLANK_STYLE, dark: BLANK_STYLE },
-}
 const BC_CENTRE: [number, number] = [-122.8, 53.9]
 const STATUS_COLOURS: Record<TileState['status'], string> = {
   waiting: '#64748b',
@@ -399,7 +377,18 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
       }
     >
       <div className="relative min-h-0 flex-1">
-        <Map className="absolute inset-0" styles={STYLES[basemap]} center={BC_CENTRE} zoom={6}>
+        <Map
+          className="absolute inset-0"
+          styles={basemapStyles(basemap)}
+          controls={
+            <MapControls position="top-right" showZoom showCompass>
+              <LidarBasemapControl />
+            </MapControls>
+          }
+          center={BC_CENTRE}
+          zoom={6}
+        >
+          <SatelliteImagery visible={basemap === 'satellite'} />
           <FitTo bounds={bounds} />
           {run.tiles.map((t) => {
             const state = run.states[t.name]

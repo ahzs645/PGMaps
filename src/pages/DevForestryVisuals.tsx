@@ -28,7 +28,7 @@ import { useElementSize } from '@/hooks/useElementSize'
 import { useSizeFold } from '@/hooks/useSizeFold'
 import { MapTableBridge } from '@/components/map/useMapTable'
 import { Button } from '@/components/ui/button'
-import { Map, MapControls, MapLayersControl, type MapRef } from '@/components/ui/map'
+import { Map, MapControls, type MapRef } from '@/components/ui/map'
 import { MapMeasureControl, MapMeasurePanel, useMeasureKeys } from '@/components/ui/map-measure'
 import { MapSketch, useMapSketch } from '@/components/ui/map-sketch'
 import { InlineAlert, MapOverlay } from '@/components/ui/map-panels'
@@ -306,7 +306,12 @@ import { snagFates, snagStatesAt } from './dev-forestry/stand/snagDecay'
 import { Sidebar, type DrawMode, type DriveState, type StandPrescriptionLine } from './dev-forestry/Sidebar'
 import { TerrainSupport } from './dev-forestry/TerrainSupport'
 import { readShapeFiles, SHAPE_FILE_ACCEPT } from './dev-forestry/shapeImport'
-import { IMAGERY_BASEMAPS, SATELLITE_ATTRIBUTION, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
+import {
+  IMAGERY_BASEMAPS,
+  MapBasemapControl,
+  SATELLITE_ATTRIBUTION,
+  SatelliteImagery,
+} from '@/components/ui/map-satellite-imagery'
 import {
   VIEWPOINT_ROAD_CLASSES,
   arrowLabel,
@@ -9519,10 +9524,11 @@ function DevForestryVisuals({
     id: 'layers',
     priority: 10,
     node: (
-      <MapLayersControl
-        basemaps={IMAGERY_BASEMAPS}
-        basemap={planShow.basemap}
-        onBasemapChange={(value: PlanBasemap) => setPlanShow((current) => ({ ...current, basemap: value }))}
+      <MapBasemapControl
+        label="Layers"
+        choices={IMAGERY_BASEMAPS}
+        value={planShow.basemap}
+        onChange={(value: PlanBasemap) => setPlanShow((current) => ({ ...current, basemap: value }))}
         overlays={[
           {
             id: 'hillshade',
@@ -10171,10 +10177,10 @@ function DevForestryVisuals({
                               // flattens to a sliver, and its reset to north would turn the camera off the road.
                               <MapControls position="top-right" showZoom>
                                 <MapHeadingIndicator />
-                                <MapLayersControl
-                                  basemaps={IMAGERY_BASEMAPS}
-                                  basemap={drive.imagery ? 'satellite' : 'map'}
-                                  onBasemapChange={(value: PlanBasemap) =>
+                                <MapBasemapControl
+                                  choices={IMAGERY_BASEMAPS}
+                                  value={drive.imagery ? 'satellite' : 'map'}
+                                  onChange={(value: PlanBasemap) =>
                                     setDrive((current) => ({ ...current, imagery: value === 'satellite' }))
                                   }
                                 />

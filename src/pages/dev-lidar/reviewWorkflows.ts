@@ -49,7 +49,7 @@ export const REVIEW_WORKFLOWS: ReviewWorkflow[] = [
     id: 'support',
     label: 'Terrain quality',
     note: 'Larger ground-support distances indicate more interpolated terrain and less direct support for normalized heights. This is not a measured vertical error.',
-    basemap: 'vector',
+    basemap: 'map',
     raster: 'support',
     surfaceVisible: true,
     surfaceOpacity: 0.8,

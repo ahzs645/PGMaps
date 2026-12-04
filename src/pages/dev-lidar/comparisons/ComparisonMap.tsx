@@ -1,32 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
-import { type GeoJSONSource, type ImageSource, type LayerSpecification } from 'maplibre-gl'
+import { type GeoJSONSource, type ImageSource } from 'maplibre-gl'
 import type { FeatureCollection } from 'geojson'
-import {
-  initialLidarStyle,
-  prepareVectorContext,
-  installVectorContext,
-  applyBasemap,
-  VECTOR_STYLE_URL,
-  LABEL_ANCHOR,
-  type Basemap,
-} from '../basemaps'
+import { LABEL_ANCHOR, type Basemap } from '../basemaps'
 import { treePointLayer } from '../treePointLayer'
 import type { TreeCrop } from '../treeIsolation'
 import { EMPTY_FEATURES } from './data'
 import { LidarMap } from '../LidarMap'
 import { Notification } from '@/components/ui/notification'
-
-/** The vector context anchors on `analysis-height`, which a comparison has no raster for. */
-function comparisonStyle(basemap: Basemap) {
-  const style = initialLidarStyle(basemap)
-  style.layers.splice(style.layers.length - 1, 0, {
-    id: 'analysis-height',
-    type: 'background',
-    paint: { 'background-opacity': 0 },
-  })
-  return style
-}
 
 /** Relative centres let cameras stay linked even for two different crown locations. */
 export interface ComparisonCamera {
@@ -73,72 +54,78 @@ export function ComparisonMap(props: Props) {
   const map = useRef<maplibregl.Map | null>(null),
     latest = useRef(props),
     applying = useRef(false)
-  const context = useRef<LayerSpecification[]>([]),
-    [ready, setReady] = useState(false),
-    [error, setError] = useState('')
+  const [ready, setReady] = useState(false),
+    [error, setError] = useState(''),
+    // Counts style loads: a theme or basemap change drops the layers, and the effects add their state again.
+    [styleRevision, setStyleRevision] = useState(0)
   useLayoutEffect(() => {
     latest.current = props
   }, [props])
+  /** The comparison's own layers, on the first load and again after every style change. */
+  const installLayers = (instance: maplibregl.Map) => {
+    const addLayer = (layer: Parameters<maplibregl.Map['addLayer']>[0], before?: string) => {
+      if (!instance.getLayer(layer.id)) instance.addLayer(layer, before)
+    }
+    for (const [id, colour] of [
+      ['comparison-output', '#f59e0b'],
+      ['comparison-reference', '#06b6d4'],
+    ] as const) {
+      if (!instance.getSource(id)) instance.addSource(id, { type: 'geojson', data: EMPTY_FEATURES })
+      addLayer(
+        {
+          id: `${id}-fill`,
+          type: 'fill',
+          source: id,
+          paint: {
+            'fill-color': ['coalesce', ['get', 'colour'], colour],
+            'fill-opacity': id === 'comparison-reference' ? 0 : 0.25,
+          },
+        },
+        LABEL_ANCHOR,
+      )
+      addLayer(
+        {
+          id: `${id}-line`,
+          type: 'line',
+          source: id,
+          paint: {
+            'line-color': [
+              'case',
+              ['==', ['get', 'selected'], true],
+              '#111827',
+              ['coalesce', ['get', 'colour'], colour],
+            ],
+            'line-width': ['case', ['==', ['get', 'selected'], true], 3, 1.5],
+          },
+        },
+        LABEL_ANCHOR,
+      )
+      addLayer(
+        {
+          id: `${id}-tops`,
+          type: 'circle',
+          source: id,
+          filter: ['==', ['geometry-type'], 'Point'],
+          paint: {
+            'circle-radius': ['case', ['==', ['get', 'selected'], true], 6, 3],
+            'circle-color': ['coalesce', ['get', 'colour'], colour],
+            'circle-stroke-width': 1,
+            'circle-stroke-color': '#ffffff',
+          },
+        },
+        LABEL_ANCHOR,
+      )
+    }
+    setStyleRevision((count) => count + 1)
+  }
   const createMap = (instance: maplibregl.Map) => {
     let active = true
-    const abort = new AbortController(),
-      timer = setTimeout(() => abort.abort(), 20000)
     map.current = instance
     instance.on('error', (e) => {
       if (active) setError(e.error?.message ?? 'A map resource failed to load')
     })
     instance.on('load', () => {
       if (!active) return
-      for (const [id, colour] of [
-        ['comparison-output', '#f59e0b'],
-        ['comparison-reference', '#06b6d4'],
-      ] as const) {
-        instance.addSource(id, { type: 'geojson', data: EMPTY_FEATURES })
-        instance.addLayer(
-          {
-            id: `${id}-fill`,
-            type: 'fill',
-            source: id,
-            paint: {
-              'fill-color': ['coalesce', ['get', 'colour'], colour],
-              'fill-opacity': id === 'comparison-reference' ? 0 : 0.25,
-            },
-          },
-          LABEL_ANCHOR,
-        )
-        instance.addLayer(
-          {
-            id: `${id}-line`,
-            type: 'line',
-            source: id,
-            paint: {
-              'line-color': [
-                'case',
-                ['==', ['get', 'selected'], true],
-                '#111827',
-                ['coalesce', ['get', 'colour'], colour],
-              ],
-              'line-width': ['case', ['==', ['get', 'selected'], true], 3, 1.5],
-            },
-          },
-          LABEL_ANCHOR,
-        )
-        instance.addLayer(
-          {
-            id: `${id}-tops`,
-            type: 'circle',
-            source: id,
-            filter: ['==', ['geometry-type'], 'Point'],
-            paint: {
-              'circle-radius': ['case', ['==', ['get', 'selected'], true], 6, 3],
-              'circle-color': ['coalesce', ['get', 'colour'], colour],
-              'circle-stroke-width': 1,
-              'circle-stroke-color': '#ffffff',
-            },
-          },
-          LABEL_ANCHOR,
-        )
-      }
       instance.on('click', 'comparison-output-fill', (event) => {
         if (latest.current.drawing) return
         const p = event.features?.[0]?.properties
@@ -164,22 +151,6 @@ export function ComparisonMap(props: Props) {
         if (typeof p?.id === 'string') latest.current.onReferencePick?.(p.id)
       })
       setReady(true)
-      fetch(VECTOR_STYLE_URL, { signal: abort.signal })
-        .then((r) => {
-          if (!r.ok) throw Error('Vector context unavailable')
-          return r.json()
-        })
-        .then((style) => {
-          if (!active) return
-          const vector = prepareVectorContext(style)
-          installVectorContext(instance, vector)
-          context.current = vector.layers
-          applyBasemap(instance, context.current, latest.current.basemap, true)
-        })
-        .catch((e) => {
-          if (active) setError(`Context unavailable; model output retained. ${String(e)}`)
-        })
-        .finally(() => clearTimeout(timer))
     })
     instance.on('click', (event) => latest.current.onMapClick?.([event.lngLat.lng, event.lngLat.lat]))
     instance.on('moveend', () => {
@@ -196,10 +167,7 @@ export function ComparisonMap(props: Props) {
     })
     return () => {
       active = false
-      abort.abort()
-      clearTimeout(timer)
       map.current = null
-      context.current = []
     }
   }
   useEffect(() => {
@@ -210,15 +178,10 @@ export function ComparisonMap(props: Props) {
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
-    applyBasemap(m, context.current, props.basemap, true)
-  }, [ready, props.basemap])
-  useEffect(() => {
-    const m = map.current
-    if (!ready || !m) return
     ;(m.getSource('comparison-output') as GeoJSONSource).setData(props.features ?? EMPTY_FEATURES)
     ;(m.getSource('comparison-reference') as GeoJSONSource).setData(props.references ?? EMPTY_FEATURES)
     m.setPaintProperty('comparison-output-fill', 'fill-opacity', props.overlayOpacity ?? 0.25)
-  }, [ready, props.features, props.references, props.overlayOpacity])
+  }, [ready, styleRevision, props.features, props.references, props.overlayOpacity])
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
@@ -231,7 +194,7 @@ export function ComparisonMap(props: Props) {
           pointSize: props.pointSize ?? 2,
         }),
       )
-  }, [ready, props.crop, props.assignments, props.pointSize, props.pointColour])
+  }, [ready, styleRevision, props.crop, props.assignments, props.pointSize, props.pointColour])
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
@@ -255,7 +218,7 @@ export function ComparisonMap(props: Props) {
       m.removeLayer(id)
       m.removeSource(id)
     }
-  }, [ready, props.image])
+  }, [ready, styleRevision, props.image])
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
@@ -299,7 +262,8 @@ export function ComparisonMap(props: Props) {
     <div className="relative h-full min-h-0 w-full">
       <LidarMap
         label={props.label}
-        style={comparisonStyle(props.basemap)}
+        basemap={props.basemap}
+        onStyleReady={installLayers}
         center={props.centre}
         zoom={props.zoom ?? 19}
         pitch={props.view === '3d' ? 50 : 0}
