@@ -38,9 +38,14 @@
       },
       "description": "Dated release. The archived sections use the district manager as the reporting recipient. The history confirms these sections through March 31, 2024.",
       "facts": {
-        "reserves-reported": {
-          "id": "reserves-reported",
-          "label": "Did the report give the district manager the approximate location and size of every associated wildlife tree retention area before June 1, in the accepted form and manner?",
+        "holder-reserves-reported": {
+          "id": "holder-reserves-reported",
+          "label": "Did the agreement holder report the approximate location and size of every associated wildlife tree retention area to the district manager before June 1, in the accepted form and manner?",
+          "type": "boolean"
+        },
+        "manager-reserves-reported": {
+          "id": "manager-reserves-reported",
+          "label": "Did the timber sales manager report the approximate location and size of every associated wildlife tree retention area to the district manager before June 1, in the accepted form and manner?",
           "type": "boolean"
         }
       }

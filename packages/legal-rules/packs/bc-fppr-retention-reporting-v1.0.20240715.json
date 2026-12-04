@@ -16,6 +16,7 @@
       "choices": [
         "An agreement holder",
         "A timber sales manager",
+        "Both",
         "Neither"
       ]
     },
@@ -35,8 +36,13 @@
       "type": "boolean"
     },
     {
-      "id": "reserves-reported",
-      "label": "Did the report give the minister the approximate location and size of every associated wildlife tree retention area before June 1, in the accepted form and manner?",
+      "id": "holder-reserves-reported",
+      "label": "Did the agreement holder report the approximate location and size of every associated wildlife tree retention area to the minister before June 1, in the accepted form and manner?",
+      "type": "boolean"
+    },
+    {
+      "id": "manager-reserves-reported",
+      "label": "Did the timber sales manager report the approximate location and size of every associated wildlife tree retention area to the minister before June 1, in the accepted form and manner?",
       "type": "boolean"
     },
     {
@@ -76,8 +82,11 @@
         [
           {
             "fact": "reporter",
-            "op": "eq",
-            "value": "An agreement holder"
+            "op": "in",
+            "value": [
+              "An agreement holder",
+              "Both"
+            ]
           },
           {
             "fact": "holder-period",
@@ -94,7 +103,7 @@
       "when": [
         [
           {
-            "fact": "reserves-reported",
+            "fact": "holder-reserves-reported",
             "op": "eq",
             "value": false
           }
@@ -162,8 +171,11 @@
         [
           {
             "fact": "reporter",
-            "op": "eq",
-            "value": "A timber sales manager"
+            "op": "in",
+            "value": [
+              "A timber sales manager",
+              "Both"
+            ]
           },
           {
             "fact": "manager-period",
@@ -180,7 +192,7 @@
       "when": [
         [
           {
-            "fact": "reserves-reported",
+            "fact": "manager-reserves-reported",
             "op": "eq",
             "value": false
           }

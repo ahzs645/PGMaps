@@ -268,7 +268,7 @@ describe('gaps, derived and never stored', () => {
     const reviewed = { ...plan, reviews: { 'block-1': review } }
     const gaps = blockGaps(reviewed, library, 'block-1', 'proposed')
     const reportGap = gaps.find((g) => g.kind === 'annual-reserve-report')
-    expect(reportGap?.facts.map((f) => f.fact)).toEqual(['reserves-reported'])
+    expect(reportGap?.facts.map((f) => f.fact)).toEqual(['holder-reserves-reported'])
     expect(reportGap?.asked).toBe(true)
     const letters = draftLetters(reviewed, gaps, TODAY)
     expect(letters.find((l) => l.channel.id === 'district-stewardship')?.text).toContain('dated submission receipt')

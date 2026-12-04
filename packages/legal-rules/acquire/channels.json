@@ -363,7 +363,10 @@
       "ask": "the applicable April–March report and its dated submission receipt. Identify the responsible reporting office or agreement holder and the approximate location and size reported for each associated wildlife tree retention area",
       "why": "FPPR s. 86 asks for the filed reserve information. The documented filing date establishes timeliness, and public reserve maps can only show records visible in the service.",
       "channels": ["bcts-business-area", "holder", "district-stewardship", "foi-forests"],
-      "facts": [{ "pack": "bc.fppr-reporting", "fact": "reserves-reported" }]
+      "facts": [
+        { "pack": "bc.fppr-reporting", "fact": "holder-reserves-reported" },
+        { "pack": "bc.fppr-reporting", "fact": "manager-reserves-reported" }
+      ]
     },
     {
       "kind": "stand-retention-plan",
