@@ -29,5 +29,11 @@ FAIB's method is its *Provincial Lidar Forest Information Product Specifications
 bare earths. "Interior" in `compare.json` leaves out the 50 m round each tile: FAIB read its
 neighbours' returns 20 m past the edge, and these runs read one tile.
 
+`basics_gpu.py` is the same method as `../area-run/tile_products.py`, which made Eaglet's
+rasters (`docs/lidar-area-run.md`): the same ground triangulation read at 0.25 m and at 1 m, the
+same CHM, Horn's slope. This folder is the check of that method against FAIB's own files, and the
+area run is how an area is made; quote the area run's rates for time, since it decompresses LAZ on
+every CPU (`LazrsParallel`) and this check does not.
+
 The time for a whole area comes from `../area-estimate/area_estimate.py` (an area file, or
 `province` for every LidarBC tile) times the rates measured here.
