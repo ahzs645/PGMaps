@@ -10368,6 +10368,43 @@ function DevForestryVisuals({
                                               <p>No established VQO polygons around these blocks.</p>
                                             )}
                                           {previewMessage && <p>{previewMessage}</p>}
+                                          {scene.viewpoint.id === ROADSIDE_DEMO_ID && (
+                                            <div>
+                                              <p>{roadsideDriveCue(drive.positionMeters)}</p>
+                                              <div className="mt-1 flex gap-1.5">
+                                                <Button
+                                                  variant="outline"
+                                                  size="xs"
+                                                  className="text-2xs touch:h-9"
+                                                  onClick={() =>
+                                                    updateDrive({
+                                                      positionMeters: 600,
+                                                      lookAtTargetId:
+                                                        scene.targets.find((target) => target.role === 'block')?.id ??
+                                                        null,
+                                                      playing: false,
+                                                    })
+                                                  }
+                                                >
+                                                  View opening
+                                                </Button>
+                                                <Button
+                                                  variant="outline"
+                                                  size="xs"
+                                                  className="text-2xs touch:h-9"
+                                                  onClick={() =>
+                                                    updateDrive({
+                                                      positionMeters: 200,
+                                                      lookAtTargetId: null,
+                                                      playing: true,
+                                                    })
+                                                  }
+                                                >
+                                                  Replay approach
+                                                </Button>
+                                              </div>
+                                            </div>
+                                          )}
                                         </>
                                       )
                                     }
@@ -10597,39 +10634,6 @@ function DevForestryVisuals({
                                     : null
                                 }
                                 onBackToRoad={handleBackToRoad}
-                                extra={
-                                  scene.viewpoint.id === ROADSIDE_DEMO_ID && !preliminaryDrive ? (
-                                    <div className="rounded-md border border-border bg-background/90 px-2.5 py-1.5 text-2xs leading-4 text-muted-foreground shadow-sm backdrop-blur-sm">
-                                      <p>{roadsideDriveCue(drive.positionMeters)}</p>
-                                      <div className="mt-1 flex gap-1.5">
-                                        <Button
-                                          variant="outline"
-                                          size="xs"
-                                          className="text-2xs touch:h-9"
-                                          onClick={() =>
-                                            updateDrive({
-                                              positionMeters: 600,
-                                              lookAtTargetId: scene.targets.find((t) => t.role === 'block')?.id ?? null,
-                                              playing: false,
-                                            })
-                                          }
-                                        >
-                                          View opening
-                                        </Button>
-                                        <Button
-                                          variant="outline"
-                                          size="xs"
-                                          className="text-2xs touch:h-9"
-                                          onClick={() =>
-                                            updateDrive({ positionMeters: 200, lookAtTargetId: null, playing: true })
-                                          }
-                                        >
-                                          Replay approach
-                                        </Button>
-                                      </div>
-                                    </div>
-                                  ) : null
-                                }
                               />
                             </MapOverlay>
                           )}

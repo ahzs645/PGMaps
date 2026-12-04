@@ -919,11 +919,11 @@ test.describe('forestry visual quality', () => {
     // Closing a dropdown inside the panel, by a press elsewhere in the panel or by Escape, closes the dropdown only;
     // switching tabs never closes the panel. The next Escape closes the panel.
     const whereToLook = viewOptions.getByLabel('Where to look')
+    const panelBox = (await viewOptions.getByRole('tabpanel').boundingBox())!
     await whereToLook.click()
     await expect(page.getByRole('listbox').last()).toBeVisible()
     // A press on the panel's own padding, by its place: with the list open the page's body takes no pointer events
     // (Radix's modal select), so a locator click would wait for an element that cannot be hit.
-    const panelBox = (await viewOptions.getByRole('tabpanel').boundingBox())!
     await page.mouse.click(panelBox.x + 4, panelBox.y + 4)
     await expect(page.getByRole('listbox')).toHaveCount(0)
     await expect(viewOptions).toBeVisible()
@@ -1048,8 +1048,10 @@ test.describe('forestry visual quality', () => {
     await page.screenshot({ path: test.info().outputPath('cutblock-before.png') })
     const before = await readMapState(page)
     await controls.getByRole('button', { name: 'After harvest', exact: true }).click()
-    await expect.poll(async () => (await readMapState(page))?.nearTreeCount, { timeout: 60000 }).toBeGreaterThan(100)
-    expect((await readMapState(page))?.nearTreeCount).toBeLessThan(before!.nearTreeCount)
+    await expect
+      .poll(async () => (await readMapState(page))?.nearTreeCount, { timeout: 60000 })
+      .toBeLessThan(before!.nearTreeCount)
+    expect((await readMapState(page))?.nearTreeCount).toBeGreaterThan(100)
     expect((await readMapState(page))?.camera).toEqual(after?.camera)
     expect((await readMapState(page))?.forestError).toBeNull()
     await page.getByRole('button', { name: 'Replay approach', exact: true }).click()

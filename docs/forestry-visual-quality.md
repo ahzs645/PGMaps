@@ -4149,7 +4149,10 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   uses PGMaps' 16 generated species and form drawings, with close meshes, 144
   baked views per drawing for the depth impostors, far crowns and traced shadows.
   Live resolution and frame limit are in **Trees**. The preview uses the scene's
-  terrain, harvest phase, water and crown closure. The standalone preview opens
+  terrain, harvest phase, water and crown closure. At water boundaries, DEM posts
+  more than 0.5 m above the water surface stay dry. Where the same surface
+  extends at least 64 m in all four grid directions, the renderer allows up to
+  4 m of disagreement with the DEM to keep lake interiors continuous. The standalone preview opens
   exported 3D scene files and has a sample forest. [Standalone preview instructions](https://github.com/ahzs645/SmartImposter-WebGPU/blob/codex/pgmaps-road-view/pgmaps/README.md)
 - **Saved evidence.** PGMaps supplies saved views, *Image* and the assessment.
   SmartImposter draws the live Road View. Worldgen and Nanite can supply the

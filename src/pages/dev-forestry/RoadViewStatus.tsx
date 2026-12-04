@@ -18,7 +18,6 @@ export function RoadViewStatus({
   about,
   standing,
   onBackToRoad,
-  extra,
 }: {
   /** The route overview (terrain only, raised 150 m), before an assessment. */
   preliminary: boolean
@@ -31,8 +30,6 @@ export function RoadViewStatus({
   /** Standing at a viewpoint off the road: where, and the road it came from. */
   standing: { name: string; previousName: string } | null
   onBackToRoad: () => void
-  /** Anything else the page shows here (the roadside demo's cue), under the chips. */
-  extra?: ReactNode
 }) {
   const phaseText = phase === 'before' ? 'Before harvest' : 'After harvest'
   const incomplete = !!exposure && (exposure.unknownPercent ?? 0) > 0
@@ -128,7 +125,6 @@ export function RoadViewStatus({
           </ToolbarPopover>
         )}
       </div>
-      {extra}
     </div>
   )
 }
