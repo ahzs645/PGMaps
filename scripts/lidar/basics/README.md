@@ -37,3 +37,17 @@ every CPU (`LazrsParallel`) and this check does not.
 
 The time for a whole area comes from `../area-estimate/area_estimate.py` (an area file, or
 `province` for every LidarBC tile) times the rates measured here.
+
+## Results, 4 December 2026 (T4: 2 vCPUs, 12.7 GB RAM)
+
+Interior cells (the outer 50 m left out), our run against FAIB's file:
+
+| Tile | Returns | Bare earth within 5 cm (MAE) | CHM within 5 cm (MAE) | Same slope class, 1 m / 11 m |
+| --- | --- | --- | --- | --- |
+| 092K004 2.1.1 | 86.0 M | 99.95 % (2.6 mm) | 97.1 % (2.8 cm) | 99.81 % / 99.99 % |
+| 093B097 4.3.3 | 126.5 M | 99.98 % (2.6 mm) | 96.7 % (3.6 cm) | 99.47 % / 99.97 % |
+
+Every slope class that differs is one class off. CHM cells identical to the millimetre: 75 % and 76 %;
+99th percentile difference 0.54 m and 0.64 m, cause not traced. Median wall time 108.6 s and 138.3 s,
+of which 34–48 s is moving returns to BC Albers on the CPU (only for FAIB's grid); Albreda 083D047
+2.3.4 (28.1 M returns, own UTM grid) 34.0 s, bare earth and slope about 1 s of it.
