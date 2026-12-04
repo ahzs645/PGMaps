@@ -45,13 +45,30 @@ def sh(cmd: str) -> str:
     return out
 
 
+def run(cmd: list[str]) -> None:
+    """A command with arguments passed as they are (a title may hold an apostrophe)."""
+    print("$ " + " ".join(cmd), flush=True)
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    print("\n".join((res.stdout + res.stderr).strip().splitlines()[-20:]), flush=True)
+    if res.returncode:
+        raise RuntimeError(f"failed ({res.returncode}): {cmd[1]}")
+
+
+def measured_in(text: str) -> dict | None:
+    line = next((l for l in reversed(text.strip().splitlines()) if l.startswith("MEASURED ")), None)
+    return json.loads(line[9:]) if line else None
+
+
 def measured(cmd: list[str], log: Path) -> dict:
+    """Runs a measured process, or reads the run a stopped job already finished from its log."""
+    done = log.parent / log.stem / "basics.json"
+    if done.exists() and log.exists() and (m := measured_in(log.read_text())) and m.get("returncode") == 0:
+        print(f"kept {log.name}: {json.dumps(m)}", flush=True)
+        return m
     res = subprocess.run([sys.executable, "-c", MEASURE, *cmd], capture_output=True, text=True)
     log.write_text(res.stdout + "\n" + res.stderr)
-    lines = (res.stdout + res.stderr).strip().splitlines()
-    print("\n".join(lines[-6:]), flush=True)
-    line = next((l for l in reversed(lines) if l.startswith("MEASURED ")), None)
-    return json.loads(line[9:]) if line else {"returncode": res.returncode}
+    print("\n".join((res.stdout + res.stderr).strip().splitlines()[-6:]), flush=True)
+    return measured_in(res.stdout + res.stderr) or {"returncode": res.returncode}
 
 
 def main():
@@ -106,7 +123,7 @@ def main():
             cmd = [sys.executable, str(ROOT / "compare_basics.py"), str(last / "bem_chm.tif"), grid[1], str(out / tid)]
             if tile.get("figure"):
                 cmd += ["--figure", tile["figure"]]
-            sh(" ".join(f"'{c}'" for c in cmd))
+            run(cmd)
             summary["tiles"][tid]["compare"] = json.loads((out / tid / "compare.json").read_text())
         (out / "summary.json").write_text(json.dumps(summary, indent=1))
     with tarfile.open(out / "results.tar.gz", "w:gz") as tar:

@@ -43,7 +43,7 @@ For the BCTS Prince George operating areas (3 December 2026): 64 polygons, 747,5
 
 ## The charts
 
-`charts/*.widget.tsx` are the proposal doc's two charts exactly as published: Claude Docs widget
+`charts/*.widget.tsx` are the docs' charts exactly as published: Claude Docs widget
 modules, not app code (nothing in the build, lint or type check reads `scripts/`). To change one, edit
 the file and paste it as the widget's code. Each draws from its `data` rows, so new figures need only
 new rows:
