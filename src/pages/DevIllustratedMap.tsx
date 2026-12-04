@@ -52,6 +52,7 @@ type MapGeometry = 'geographic' | 'schematic'
 type HatchCoverage = NonNullable<GeographicMapOptions['coverage']>
 type HatchingPreview = 'pattern' | 'land-mask'
 type HatchStyle = NonNullable<GeographicMapOptions['hatchStyle']>
+type HatchEdge = NonNullable<GeographicMapOptions['hatchEdge']>
 // The live map first, as a map page opens on its map; the drawing and its parts follow.
 const VIEW_OPTIONS = [
   { value: 'live', label: 'Live map', icon: Globe },
@@ -241,12 +242,15 @@ export default function DevIllustratedMap() {
   const [hatch, setHatch] = useState<HatchOptions>({ ...DEFAULT_HATCH_OPTIONS })
   const deferredHatch = useDeferredValue(hatch)
   const [hatchStyle, setHatchStyle] = useState<HatchStyle>('contour')
+  const [hatchEdge, setHatchEdge] = useState<HatchEdge>('cut')
   const [channelGap, setChannelGap] = useState(DEFAULT_CHANNEL_GAP)
   const deferredChannelGap = useDeferredValue(channelGap)
   const [patchHatch, setPatchHatch] = useState<PatchHatchStyleOptions>({ ...DEFAULT_PAGE8_HATCH_OPTIONS })
   const deferredPatchHatch = useDeferredValue(patchHatch)
   const [composition, setComposition] = useState<CompositionOptions>({ ...DEFAULT_COMPOSITION_OPTIONS })
   const [layers, setLayers] = useState({ hatching: true, roads: true, symbols: true, labels: true })
+  // The live map's ground under the hatch; both off by default, the drawing has none.
+  const [ground, setGround] = useState({ relief: false, grain: false })
   const [elementId, setElementId] = useState('all')
   const [overlay, setOverlay] = useState(50)
   const [comparisonMode, setComparisonMode] = useState('overlay')
@@ -268,6 +272,7 @@ export default function DevIllustratedMap() {
       coverage,
       hatchStyle,
       patchHatch,
+      ...(hatchEdge === 'whole' ? { hatchEdge } : {}),
       channelGap,
       labelSet,
       lakes,
@@ -285,6 +290,7 @@ export default function DevIllustratedMap() {
       coverage,
       hatchStyle,
       patchHatch,
+      hatchEdge,
       channelGap,
       labelSet,
       lakes,
@@ -389,6 +395,7 @@ export default function DevIllustratedMap() {
       hiddenRoads: [...hiddenRoads],
       compassLettering: smallCapsCompass ? 'smallcaps' : 'badge',
       vectorMasks,
+      ...(hatchEdge === 'whole' ? { hatchEdge } : {}),
     } satisfies MapThemeMap,
   })
   const applyTheme = (options: GeographicMapOptions) => {
@@ -403,6 +410,7 @@ export default function DevIllustratedMap() {
     setSmallCapsCompass(options.compassLettering === 'smallcaps')
     setVectorMasks(options.vectorMasks ?? false)
     setHatchStyle(options.hatchStyle ?? 'contour')
+    setHatchEdge(options.hatchEdge ?? 'cut')
     if (options.hatch) setHatch({ ...DEFAULT_HATCH_OPTIONS, ...options.hatch })
     if (options.patchHatch) setPatchHatch({ ...DEFAULT_PAGE8_HATCH_OPTIONS, ...options.patchHatch })
     setLettering(options.lettering)
@@ -416,9 +424,10 @@ export default function DevIllustratedMap() {
     view === 'live' ? (
       <p className="text-xs leading-5 text-muted-foreground">
         The illustrated map on a live map. The hatch is drawn as tiles of one continuous field: a pan shows more of it,
-        with no repeat or seam, and the strokes keep their size on screen up to zoom {hatchStyle === 'patch' ? 13 : 10}.
-        Highways, places, names and illustrations stand on the ground at their drawn size at the drawing&rsquo;s scale,
-        and grow and shrink with the map round it. The Map layers switches apply here too. Real geography only.
+        with no repeat or seam. The strokes keep their size on screen up to zoom {hatchStyle === 'patch' ? 13 : 10}, and
+        grow past it, drawn sharp at every zoom. Highways, places, names and illustrations stand on the ground at their
+        drawn size at the drawing&rsquo;s scale, and grow and shrink with the map round it. The Map layers switches
+        apply here too. Real geography only.
       </p>
     ) : view === 'map' ? (
       <p className="text-xs leading-5 text-muted-foreground">
@@ -620,6 +629,17 @@ export default function DevIllustratedMap() {
             <option value="patch">Page 8 · patches</option>
           </SelectField>
         )}
+        {isGeographic && coverage !== 'province' && (
+          <SelectField
+            label="Hatch edge"
+            value={hatchEdge}
+            onChange={(event) => setHatchEdge(event.target.value as HatchEdge)}
+            description="Whole strokes keeps or leaves out each stroke by its middle, so the edge of the hatched region is made of whole strokes, as page 8 draws it. Cut at the line clips every stroke at the region's edge. The coastline cuts strokes either way."
+          >
+            <option value="cut">Cut at the line</option>
+            <option value="whole">Whole strokes</option>
+          </SelectField>
+        )}
         {isGeographic && (
           <NumericRangeField
             label="Channel gap"
@@ -711,6 +731,20 @@ export default function DevIllustratedMap() {
               unit="°"
               onChange={(lean) => setPatchHatch((previous) => ({ ...previous, lean }))}
             />
+            <SelectField
+              label="Where patches meet"
+              value={patchHatch.join === 0 ? 'cut' : 'join'}
+              onChange={(event) =>
+                setPatchHatch((previous) => ({
+                  ...previous,
+                  join: event.target.value === 'join' ? undefined : 0,
+                }))
+              }
+              description="Joined (the default): a stroke the edge of a patch cuts joins the nearest cut stroke across the edge into one line, when the two run on nearly in line, so the patches meet with no stubs or gaps. Some joined lines are longer than one stroke. Cut: each patch keeps its own side of the stroke. Either way, two strokes whose ends touch are drawn as one curve."
+            >
+              <option value="cut">Strokes cut at the edge</option>
+              <option value="join">Strokes joined across</option>
+            </SelectField>
           </>
         )}
         <NumberField
@@ -797,6 +831,25 @@ export default function DevIllustratedMap() {
         <p className="text-xs leading-5 text-muted-foreground">
           These choices apply to the map preview and its SVG export.
         </p>
+        {view === 'live' && (
+          <>
+            <p className="pt-1 text-xs font-medium text-muted-foreground">Under the hatch, live map only</p>
+            <ToggleRow
+              label="Relief"
+              description="Faint hill shading from the open Terrarium elevation tiles, on the province only."
+              active={ground.relief}
+              tone="primary"
+              onClick={() => setGround((previous) => ({ ...previous, relief: !previous.relief }))}
+            />
+            <ToggleRow
+              label="Paper grain"
+              description="Fine specks in the hatch's green, sharp at any zoom."
+              active={ground.grain}
+              tone="primary"
+              onClick={() => setGround((previous) => ({ ...previous, grain: !previous.grain }))}
+            />
+          </>
+        )}
       </SidebarSection>
       <SidebarSection title="How the drawing is made" className="space-y-2">
         <p className="text-xs leading-5 text-muted-foreground">
@@ -862,9 +915,11 @@ export default function DevIllustratedMap() {
             hatchStyle={hatchStyle}
             hatch={deferredHatch}
             patchHatch={deferredPatchHatch}
+            hatchEdge={hatchEdge}
             channelGap={deferredChannelGap}
             land={landFilter}
             layers={layers}
+            ground={ground}
             hiddenRoads={hiddenRoads}
             labelSet={labelSet}
             composition={composition}

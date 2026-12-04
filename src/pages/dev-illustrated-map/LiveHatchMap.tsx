@@ -8,10 +8,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { organicHatchRecipe, type OrganicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
+import { organicHatchRecipe, sdfGrainPattern, type OrganicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
 import { geojsonBasemapStyle } from '@pgmaps/geo-toolkit/map'
 import { Map, MapControls, useMap } from '@/components/ui/map'
-import { MapFillLayer, MapHatchLayer, type MapHatchStatus } from '@/components/ui/map-layers'
+import { MapFillLayer, MapHatchLayer, MapTerrain, type MapHatchStatus } from '@/components/ui/map-layers'
+import { registerMapLayerOrder } from '@/components/ui/map-layer-order'
+import { REGIONAL_RELIEF_MAX_ZOOM } from '@/components/ui/map-regional-relief'
+import { TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
+import { mapPatternPixelRatio } from '@/lib/mapSheet/mapSymbols'
+import { outsideOf, type LiveGround } from '@/lib/illustratedMap/liveGround'
 import type { HatchOptions, PatchHatchStyleOptions } from '@/lib/illustratedMap'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
 import { MapLineLayer } from '@/components/ui/map-layers'
@@ -41,6 +46,8 @@ export interface LiveHatchMapProps {
   hatchStyle: NonNullable<GeographicMapOptions['hatchStyle']>
   hatch: HatchOptions
   patchHatch: PatchHatchStyleOptions
+  /** How the hatch meets its coverage's edge, as the drawing's `hatchEdge`. */
+  hatchEdge?: GeographicMapOptions['hatchEdge']
   /** Water kept along every shore, CSS pixels, as the drawing's channel gap in its units. */
   channelGap?: number
   /** Lakes and the smallest islands and lakes, as the drawing's `lakes`, `minIslandKm2` and `minLakeKm2`. */
@@ -53,6 +60,11 @@ export interface LiveHatchMapProps {
   labelSet?: GeographicMapOptions['labelSet']
   composition?: GeographicMapOptions['composition']
   lettering?: GeographicMapOptions['lettering']
+  /**
+   * What lies under the hatch on the province, the live map only (the drawing has no ground):
+   * the hill shading, a paper grain, each off unless switched on.
+   */
+  ground?: LiveGround
   /** The map's box; a fixed height by default, `h-full` to fill a map page's pane. */
   className?: string
 }
@@ -89,6 +101,39 @@ function roadWidth(drawn: number) {
   ] as const
 }
 const PRIMARY = ['==', ['get', 'role'], 'primary'] as const
+
+/** Under the hatch (order 2), over the province's paper (order 1). */
+const RELIEF_ORDER = 1.2
+const RELIEF_ID = 'illustrated-ground-relief'
+const RELIEF_DEM = {
+  tiles: [TERRARIUM_TILE_URL],
+  encoding: 'terrarium' as const,
+  maxZoom: REGIONAL_RELIEF_MAX_ZOOM,
+  attribution: TERRAIN_ATTRIBUTION,
+}
+
+/**
+ * Faint hill shading from the open Terrarium tiles. `MapTerrain` places its layer by `beforeId`
+ * only, which the map's layer order (every `layerOrder` group moved to the top in turn) would bury
+ * under the basemap; registered in that order, it stays between the paper and the hatch.
+ */
+function GroundRelief() {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    return registerMapLayerOrder(map, [`${RELIEF_ID}-hillshade`], RELIEF_ORDER)
+  }, [map, isLoaded])
+  return (
+    <MapTerrain
+      id={RELIEF_ID}
+      dem={RELIEF_DEM}
+      reliefOnly
+      hillshadeIntensity={0.22}
+      hillshadeShadowColor={MAP_PALETTE.canopy}
+      hillshadeHighlightColor={MAP_PALETTE.paper}
+    />
+  )
+}
 const SUPPORTING = ['==', ['get', 'role'], 'supporting'] as const
 
 /** The workshop's settings as a saved recipe: artboard pixels become CSS pixels on the map. */
@@ -99,8 +144,14 @@ export function liveRecipe({
 }: Pick<LiveHatchMapProps, 'hatchStyle' | 'hatch' | 'patchHatch'>): OrganicHatchRecipe {
   const color = MAP_PALETTE.hatch.toLowerCase()
   if (hatchStyle === 'patch') {
-    const { patchSize, lean, leanBias, seam, ...rest } = patchHatch
-    return organicHatchRecipe({ style: 'patch', ...rest, patch: { patchSize, lean, leanBias, seam }, color })
+    const { patchSize, lean, leanBias, seam, join, ...rest } = patchHatch
+    return organicHatchRecipe({
+      style: 'patch',
+      ...rest,
+      // `join` only when named: absent draws the default reach, 0 cuts at the seams.
+      patch: { patchSize, lean, leanBias, seam, ...(join !== undefined ? { join } : {}) },
+      color,
+    })
   }
   return organicHatchRecipe({ ...hatch, color })
 }
@@ -128,6 +179,16 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
     () => liveRecipe(props),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the recipe follows these values, not the props object
     [props.hatchStyle, props.hatch, props.patchHatch],
+  )
+  const relief = props.ground?.relief ?? false
+  const grain = props.ground?.grain ?? false
+  // The relief covers the whole view, sea floor included: everything off the province is painted
+  // again over it, the land beyond in its own colour and the water in the sea's.
+  const offProvince = useMemo(() => (relief ? outsideOf(province) : null), [relief, province])
+  const offLand = useMemo(() => (relief ? outsideOf(land) : null), [relief, land])
+  const grainImage = useMemo(
+    () => (grain ? sdfGrainPattern({ pixelRatio: mapPatternPixelRatio(window.devicePixelRatio || 1) }) : null),
+    [grain],
   )
   const frame = useMemo(() => liveFrameBounds(), [])
   const [[west, south], [east, north]] = frame
@@ -194,10 +255,47 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           interactive={false}
           layerOrder={1}
         />
+        {relief && offProvince && offLand && (
+          <>
+            <GroundRelief />
+            <MapFillLayer
+              data={offProvince}
+              fillColor={MAP_PALETTE.surrounding}
+              fillOpacity={1}
+              lineWidth={0}
+              lineOpacity={0}
+              interactive={false}
+              layerOrder={1.3}
+            />
+            <MapFillLayer
+              data={offLand}
+              fillColor={MAP_PALETTE.ocean}
+              fillOpacity={1}
+              lineWidth={0}
+              lineOpacity={0}
+              interactive={false}
+              layerOrder={1.4}
+            />
+          </>
+        )}
+        {grain && grainImage && (
+          // Specks in the hatch's own green, drawn sharp at any zoom (an SDF pattern takes the fill colour).
+          <MapFillLayer
+            data={province}
+            fillColor={MAP_PALETTE.canopy}
+            fillOpacity={0.35}
+            fillPattern={grainImage}
+            lineWidth={0}
+            lineOpacity={0}
+            interactive={false}
+            layerOrder={1.6}
+          />
+        )}
         <MapHatchLayer
           id={LIVE_HATCH_LAYER_ID}
           recipe={recipe}
           areas={areas}
+          edge={props.hatchEdge ?? 'cut'}
           layerOrder={2}
           visible={shown.hatching}
           onStatus={props.onHatchStatus}

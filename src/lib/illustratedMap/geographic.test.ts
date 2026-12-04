@@ -15,7 +15,10 @@ import {
   PLACE_LABELS,
   VANCOUVER_ISLAND_HIGHWAY_1,
 } from './geographic'
+import { ringsContain } from '@pgmaps/geo-toolkit/patterns'
+import { geographyPaths } from './geographyPaths'
 import { lettering, letteringSize } from './lettering'
+import { svgPathRings } from './svgRings'
 import { ELEMENT_CATALOG } from './symbols'
 
 const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml')
@@ -132,13 +135,48 @@ describe('geographic illustration', () => {
 describe('page 8 hatch style', () => {
   it('draws the patch field under the same land and coverage clips, and records its settings', () => {
     const svg = buildGeographicMapSvg({ coverage: 'northern', hatchStyle: 'patch' })
-    expect(svg).toContain('data-generator="patch-hatch-v1"')
+    expect(svg).toContain('data-generator="patch-hatch-v2"')
     expect(svg).not.toContain('data-generator="contour-hatch-v3"')
     expect(svg).toContain('<g clip-path="url(#geo-land-clip)"><g clip-path="url(#geo-style-clip)"')
     expect(svg).toContain('&quot;hatchStyle&quot;:&quot;patch&quot;')
     expect(Number(svg.match(/data-stroke-count="(\d+)"/)![1])).toBeGreaterThan(20_000)
     // The default stays the continuous field every earlier export drew.
     expect(buildGeographicMapSvg({ coverage: 'northern' })).toContain('data-generator="contour-hatch-v3"')
+  })
+})
+
+describe('hatch edge', () => {
+  it('builds the coverage edge from whole strokes, kept by their middles, only when asked', () => {
+    const ring = (d: string) => svgPathRings(d).map((points) => points.map(([x, y]) => [x, y] as [number, number]))
+    const inCoverage = ringsContain(ring(geographyPaths().coastalCoverage))
+    const onLand = ringsContain(ring(landPath('bcLand')))
+    const strokes = (svg: string) =>
+      [
+        ...svg.matchAll(
+          /<path d="M(-?[\d.]+) (-?[\d.]+)C(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)"/g,
+        ),
+      ].map((match) => {
+        const [ax, ay, bx, by, cx, cy, dx, dy] = match.slice(1).map(Number)
+        return { x: (ax + 3 * bx + 3 * cx + dx) / 8, y: (ay + 3 * by + 3 * cy + dy) / 8 }
+      })
+    const cut = buildGeographicMapSvg({ coverage: 'coastal' })
+    const whole = buildGeographicMapSvg({ coverage: 'coastal', hatchEdge: 'whole' })
+    expect(cut).toContain('clip-path="url(#geo-style-clip)"')
+    expect(cut).not.toContain('hatchEdge')
+    // Whole strokes stand in for the coverage clip; the land clip still cuts them at the shore.
+    expect(whole).toContain('<g clip-path="url(#geo-land-clip)"><g color=')
+    expect(whole).toContain('&quot;hatchEdge&quot;:&quot;whole&quot;')
+    const kept = strokes(whole)
+    const all = strokes(cut)
+    expect(kept.length).toBeGreaterThan(1000)
+    expect(kept.length).toBeLessThan(all.length)
+    // Middles are tested to the drawing's two decimals, so allow a stroke on the line itself.
+    const near = (inside: (x: number, y: number) => boolean, { x, y }: { x: number; y: number }) =>
+      [-0.01, 0, 0.01].some((dx) => [-0.01, 0, 0.01].some((dy) => inside(x + dx, y + dy)))
+    expect(kept.every((middle) => near(inCoverage, middle) && near(onLand, middle))).toBe(true)
+    // Every stroke the cut field draws with its middle inside is kept whole.
+    const inside = all.filter(({ x, y }) => inCoverage(x, y) && onLand(x, y)).length
+    expect(Math.abs(kept.length - inside)).toBeLessThan(inside * 0.002)
   })
 })
 
@@ -174,7 +212,7 @@ describe('page 8 edition', () => {
 
   it('hatches BC outside the journey region and leaves the region white', () => {
     expect(document.getElementsByTagName('parsererror').length).toBe(0)
-    expect(svg).toContain('data-generator="patch-hatch-v1"')
+    expect(svg).toContain('data-generator="patch-hatch-v2"')
     // The style clip is the frame less the journey region, even-odd.
     const clip = byId(document, 'geo-style-clip')!
     const clipPath = clip.getElementsByTagName('path')[0]
