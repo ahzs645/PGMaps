@@ -4,24 +4,16 @@
   "sector": "crown-agency",
   "framing": "regional",
   "sourceUrl": "https://www.bchousing.org/indigenous",
-  "note": "Province-wide; corporate office on Musqueam, Squamish, and Tsleil-Waututh territory.",
+  "note": "The published acknowledgment applies to the organization’s work across British Columbia.",
   "statement": "BC Housing gratefully acknowledges that we live and work on the unceded traditional and ancestral homelands of hundreds of Indigenous Peoples",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Musqueam",
-    "Squamish",
-    "Tsleil-Waututh"
-  ],
+  "acknowledges": [],
   "campuses": [
     {
       "name": "Burnaby (HQ)",
       "latitude": 49.248,
       "longitude": -122.993,
-      "acknowledges": [
-        "Musqueam",
-        "Squamish",
-        "Tsleil-Waututh"
-      ]
+      "acknowledges": []
     }
   ]
 }

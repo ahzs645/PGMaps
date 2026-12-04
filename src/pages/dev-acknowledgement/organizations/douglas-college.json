@@ -2,11 +2,11 @@
   "id": "douglas-college",
   "name": "Douglas College",
   "sector": "college",
-  "framing": "single_specific",
+  "framing": "mixed",
   "sourceUrl": "https://www.douglascollege.ca/about-douglas/college-initiatives/indigenous-initiatives",
-  "note": "Coast Salish: Katzie, Kwantlen, Kwikwetlem, Musqueam, Qayqayt, Squamish, Tsawwassen, Tsleil-Waututh.",
+  "note": "The college’s statement applies to its campuses collectively.",
   "statement": "Douglas College respectfully acknowledges that our campuses are located on the unceded traditional and ancestral lands of the Coast Salish Peoples, including the territories of the q̓íc̓əy̓ (Katzie), qʼʷa:n̓ƛʼən̓ (Kwantlen), kʷikʷəƛ̓əm (Kwikwetlem), xʷməθkʷəy̓əm (Musqueam), qiqéyt (Qayqayt), Skwxwú7mesh (Squamish), scəw̓aθən (Tsawwassen) and səlilwətaɬ (Tsleil-Waututh) Peoples.",
-  "statementKind": "exact_statement",
+  "statementKind": "exact_excerpt",
   "acknowledges": [
     "Katzie",
     "Kwantlen",
@@ -22,24 +22,13 @@
       "name": "New Westminster",
       "latitude": 49.201,
       "longitude": -122.913,
-      "acknowledges": [
-        "Katzie",
-        "Kwantlen",
-        "Kwikwetlem",
-        "Musqueam",
-        "Qayqayt",
-        "Squamish",
-        "Tsawwassen",
-        "Tsleil-Waututh"
-      ]
+      "acknowledges": []
     },
     {
       "name": "Coquitlam",
       "latitude": 49.252,
       "longitude": -122.892,
-      "acknowledges": [
-        "Kwikwetlem"
-      ]
+      "acknowledges": []
     }
   ]
 }

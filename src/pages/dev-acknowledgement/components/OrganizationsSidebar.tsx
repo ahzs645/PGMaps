@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 
 import { SearchInput } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
-import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { organizations } from '../organizations'
 
 const humanize = (value: string) => value.replace(/[_-]+/g, ' ')
@@ -11,7 +10,7 @@ type OrganizationsSidebarProps = {
   /** Currently previewed org id (highlighted in the list). */
   selectedId: string | null
   /** Load an org's campuses onto the map for preview/comparison. */
-  onSelect: (id: string) => void
+  onSelect: (id: string, button: HTMLButtonElement) => void
 }
 
 /** Preset library of documented organizations — click one to preview it on the map. */
@@ -50,30 +49,34 @@ export function OrganizationsSidebar({ selectedId, onSelect }: OrganizationsSide
           className="min-h-11 rounded-md border-border bg-card text-foreground placeholder-muted-foreground"
         />
       </div>
-      <div data-map-sidebar-scroll="true" className="max-h-[70dvh] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
-        <VirtualResultList items={filtered} getKey={(org) => org.id} estimateSize={64} label="Organizations">
-          {(org) => {
+      <div className="max-h-[70dvh] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
+        <ul aria-label="Organizations" role="list" className="divide-y divide-border">
+          {filtered.map((org) => {
             const selected = selectedId === org.id
             return (
-              <ResultRow
-                accent="teal"
-                selected={selected}
-                aria-current={selected}
-                onClick={() => onSelect(org.id)}
-                className="min-h-11 py-2"
-                title={<span className="whitespace-normal break-words text-foreground">{org.name}</span>}
-                subtitle={
-                  <span className="text-muted-foreground">
-                    {humanize(org.sector)} ·{' '}
-                    {org.acknowledges.length
-                      ? `${org.acknowledges.length} Nation${org.acknowledges.length === 1 ? '' : 's'}`
-                      : 'region-wide'}
-                  </span>
-                }
-              />
+              <li key={org.id}>
+                <ResultRow
+                  accent="teal"
+                  selected={selected}
+                  aria-current={selected}
+                  onClick={(event) => onSelect(org.id, event.currentTarget)}
+                  className="min-h-11 py-2"
+                  title={<span className="whitespace-normal break-words text-foreground">{org.name}</span>}
+                  subtitle={
+                    <span className="text-muted-foreground">
+                      {humanize(org.sector)} ·{' '}
+                      {org.acknowledges.length
+                        ? `${org.acknowledges.length} ${org.acknowledges.length === 1 ? 'name' : 'names'}`
+                        : org.statementKind === 'not_found'
+                          ? 'source context'
+                          : 'region-wide'}
+                    </span>
+                  }
+                />
+              </li>
             )
-          }}
-        </VirtualResultList>
+          })}
+        </ul>
         {filtered.length === 0 && (
           <div className="p-4 text-xs text-muted-foreground">No organizations match “{query}”.</div>
         )}

@@ -3,14 +3,12 @@
   "name": "School District 57 (Prince George)",
   "sector": "school-district",
   "framing": "single_specific",
-  "sourceUrl": "https://www.sd57.bc.ca/",
-  "note": "Lheidli T’enneh First Nation; McLeod Lake Indian Band and Simpcw First Nation territories.",
+  "sourceUrl": "https://edgeweb.sd57.bc.ca/",
+  "note": "This example uses the acknowledgment published by Edgewood Elementary in Prince George.",
   "statement": "Respecting the beautiful unceded ancestral lands, culture and people of the Lheidli T'enneh First Nation",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Lheidli T’enneh First Nation",
-    "McLeod Lake Indian Band",
-    "Simpcw First Nation"
+    "Lheidli T’enneh First Nation"
   ],
   "campuses": [
     {
@@ -18,9 +16,7 @@
       "latitude": 53.9169,
       "longitude": -122.7494,
       "acknowledges": [
-        "Lheidli T’enneh First Nation",
-        "McLeod Lake Indian Band",
-        "Simpcw First Nation"
+        "Lheidli T’enneh First Nation"
       ]
     }
   ]

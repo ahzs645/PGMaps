@@ -5,13 +5,13 @@
   "framing": "regional",
   "pattern": "offers_services_on",
   "sourceUrl": "https://www.islandhealth.ca/learn-about-health/indigenous-health",
-  "note": "Coast Salish, Nuu-chah-nulth, and Kwakwaka’wakw Peoples (people-groups, not single Nations).",
+  "note": "The service-area acknowledgment recognizes three Peoples across the region.",
   "statement": "Island Health offers services and programs on the unceded and traditional territories of the Coast Salish, Kwakwa̱ka̱ʼwakw, and Nuu-chah-nulth Peoples.",
-  "statementKind": "exact_statement",
+  "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Coast Salish",
-    "Nuu-chah-nulth",
-    "Kwakwaka’wakw"
+    "Coast Salish Peoples",
+    "Kwakwa̱ka̱ʼwakw Peoples",
+    "Nuu-chah-nulth Peoples"
   ],
   "campuses": [
     {
@@ -20,5 +20,6 @@
       "longitude": -123.3656,
       "acknowledges": []
     }
-  ]
+  ],
+  "regionName": "the Island Health region"
 }

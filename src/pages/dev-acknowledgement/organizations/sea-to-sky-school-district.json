@@ -5,12 +5,12 @@
   "framing": "single_specific",
   "pattern": "unceded_ancestral_territories",
   "sourceUrl": "https://www.sd48seatosky.org/",
-  "note": "Homepage acknowledgement names Sḵwx̱wú7mesh Úxwumixw and St’át’y’emc Nations.",
-  "statement": "unceded and ancestral territories of the Sḵwx̱wú7mesh Úxwumixw and St’át’y’emc Nations",
+  "note": "The district’s homepage acknowledgment names Sḵwxwú7mesh Úxwumixw and St’át’yemc.",
+  "statement": "territories of the Sḵwxwú7mesh, Úxwumixw, and St’át’yemc Nations",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Sḵwx̱wú7mesh Úxwumixw",
-    "St’át’y’emc"
+    "Sḵwxwú7mesh Úxwumixw",
+    "St’át’yemc"
   ],
   "campuses": [
     {
@@ -18,8 +18,8 @@
       "latitude": 49.6998,
       "longitude": -123.1555,
       "acknowledges": [
-        "Sḵwx̱wú7mesh Úxwumixw",
-        "St’át’y’emc"
+        "Sḵwxwú7mesh Úxwumixw",
+        "St’át’yemc"
       ]
     }
   ]

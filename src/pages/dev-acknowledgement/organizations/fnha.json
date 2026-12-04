@@ -3,8 +3,8 @@
   "name": "First Nations Health Authority",
   "sector": "health",
   "framing": "regional",
-  "sourceUrl": "https://www.fnha.ca/Documents/FNHA-Annual-Report-2024-2025.pdf",
-  "note": "Province-wide guidance acknowledging the traditional territories of BC First Nations.",
+  "sourceUrl": "https://fnha.ca/wp-content/uploads/FNHA-Annual-Report-2024-2025.pdf#page=2",
+  "note": "The annual-report acknowledgment recognizes First Nations across British Columbia.",
   "statement": "acknowledges the unceded lands and territories of the self-determining First Nations",
   "statementKind": "exact_excerpt",
   "acknowledges": [],
@@ -13,10 +13,7 @@
       "name": "West Vancouver (head office)",
       "latitude": 49.328,
       "longitude": -123.14,
-      "acknowledges": [
-        "Squamish",
-        "Tsleil-Waututh"
-      ]
+      "acknowledges": []
     }
   ]
 }

@@ -12,33 +12,22 @@
     "Pauquachin",
     "Malahat",
     "Pacheedaht",
-    "Penelakut",
-    "Sc'ianew",
-    "Songhees",
-    "Tsawout",
-    "T’Sou-ke",
-    "Tsartlip",
-    "Tseycum",
-    "xʷsepsum (Kosapsum)"
+    "Penelakut Tribe",
+    "SC’IȺNEW̱ (Beecher Bay) First Nation",
+    "Songhees Nation",
+    "SȾÁUTW̱ (Tsawout) First Nation",
+    "T’Sou-ke Nation",
+    "W̱JOȽEȽP (Tsartlip) First Nation",
+    "W̱SIKEM (Tseycum) First Nation",
+    "xʷsepsəm (Esquimalt) Nation"
   ],
   "campuses": [
     {
       "name": "Headquarters",
       "latitude": 48.4284,
       "longitude": -123.3656,
-      "acknowledges": [
-        "Pauquachin",
-        "Malahat",
-        "Pacheedaht",
-        "Penelakut",
-        "Sc'ianew",
-        "Songhees",
-        "Tsawout",
-        "T’Sou-ke",
-        "Tsartlip",
-        "Tseycum",
-        "xʷsepsum (Kosapsum)"
-      ]
+      "acknowledges": []
     }
-  ]
+  ],
+  "regionName": "the Capital Regional District"
 }

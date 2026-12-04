@@ -5,11 +5,12 @@ import { CollapsiblePanel } from './CollapsiblePanel'
 import { sourceMeta } from '../data'
 import type { SourceKey, SourceLookupState, SourceStatus } from '../types'
 
-function sourceLookupMessage(status: SourceStatus) {
+function sourceLookupMessage(status: SourceStatus, enabled: boolean) {
+  if (status === 'skipped') return 'Manual'
+  if (!enabled) return 'Off'
   if (status === 'loading') return 'Checking'
   if (status === 'success') return 'Loaded'
   if (status === 'error') return 'Issue'
-  if (status === 'skipped') return 'Manual'
   return 'Ready'
 }
 
@@ -21,11 +22,7 @@ type SourceLayersPanelProps = {
 
 export function SourceLayersPanel({ sourceLookups, enabledSources, onToggle }: SourceLayersPanelProps) {
   return (
-    <CollapsiblePanel
-      title="Source evidence"
-      icon={<Layers3 className="h-4 w-4 text-teal-700 dark:text-teal-300" />}
-      defaultOpen={false}
-    >
+    <CollapsiblePanel title="Source evidence" icon={<Layers3 className="h-4 w-4 text-teal-700 dark:text-teal-300" />}>
       <div className="space-y-2">
         {(Object.keys(sourceMeta) as SourceKey[]).map((source) => {
           const isManualReference = sourceLookups[source].status === 'skipped'
@@ -59,7 +56,7 @@ export function SourceLayersPanel({ sourceLookups, enabledSources, onToggle }: S
                       sourceLookups[source].status === 'idle' && 'bg-muted text-muted-foreground',
                     )}
                   >
-                    {sourceLookupMessage(sourceLookups[source].status)}
+                    {sourceLookupMessage(sourceLookups[source].status, enabledSources[source])}
                   </span>
                 </span>
                 <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{sourceMeta[source].type}</span>

@@ -5,11 +5,13 @@
   "framing": "single_specific",
   "pattern": "located_on_unceded",
   "sourceUrl": "https://www.abbotsford.ca/business-development/economic-development/indigenous-businesses",
-  "note": "Traditional, ancestral, and unceded territory of the Stó:lō Nation.",
+  "note": "The Economic Development Department’s acknowledgment names these three First Nations.",
   "statement": "the City of Abbotsford is located on the traditional and ancestral territory of the Semá:th, Mathxwí, and Leq’á:mel First Nations",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Stó:lō Nation"
+    "Semá:th First Nation",
+    "Mathxwí First Nation",
+    "Leq’á:mel First Nation"
   ],
   "campuses": [
     {
@@ -17,7 +19,9 @@
       "latitude": 49.0517,
       "longitude": -122.3294,
       "acknowledges": [
-        "Stó:lō Nation"
+        "Semá:th First Nation",
+        "Mathxwí First Nation",
+        "Leq’á:mel First Nation"
       ]
     }
   ]

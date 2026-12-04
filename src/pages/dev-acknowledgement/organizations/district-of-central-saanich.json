@@ -5,13 +5,15 @@
   "framing": "single_specific",
   "pattern": "situated_on",
   "sourceUrl": "https://www.centralsaanich.ca/our-community/first-nations",
-  "note": "Footer acknowledgement names W̱SÁNEĆ territory, including W̱JOȽEȽP (Tsartlip) and SȾÁUTW̱ (Tsawout).",
-  "statement": "situated on the traditional territory of the W̱SÁNEĆ people which includes W̱JOȽEȽP (Tsartlip) and SȾÁUTW̱ (Tsawout) First Nations",
+  "note": "The current district acknowledgment identifies five Nations of the W̱SÁNEĆ Peoples.",
+  "statement": "within the traditional territories of the W̱SÁNEĆ peoples: W̱JOȽEȽP (Tsartlip), BOḰEĆEN (Pauquachin), SȾÁUTW̱ (Tsawout), W̱SIḴEM (Tseycum) and MÁLEXEȽ (Malahat) Nations.",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "W̱SÁNEĆ People",
     "W̱JOȽEȽP (Tsartlip)",
-    "SȾÁUTW̱ (Tsawout)"
+    "BOḰEĆEN (Pauquachin)",
+    "SȾÁUTW̱ (Tsawout)",
+    "W̱SIḴEM (Tseycum)",
+    "MÁLEXEȽ (Malahat)"
   ],
   "campuses": [
     {
@@ -19,9 +21,11 @@
       "latitude": 48.5785,
       "longitude": -123.4433,
       "acknowledges": [
-        "W̱SÁNEĆ People",
         "W̱JOȽEȽP (Tsartlip)",
-        "SȾÁUTW̱ (Tsawout)"
+        "BOḰEĆEN (Pauquachin)",
+        "SȾÁUTW̱ (Tsawout)",
+        "W̱SIḴEM (Tseycum)",
+        "MÁLEXEȽ (Malahat)"
       ]
     }
   ]

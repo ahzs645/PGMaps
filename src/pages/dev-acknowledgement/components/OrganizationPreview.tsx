@@ -1,5 +1,5 @@
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import { Copy, ExternalLink, MapPin, Quote } from 'lucide-react'
 import { useCopyText } from '../hooks/useCopyText'
 
@@ -51,6 +51,7 @@ export type OrganizationDraftOptions = { wordingMode: WordingMode; scope: Acknow
 
 type OrganizationPreviewProps = {
   orgId: string | null
+  headingRef: Ref<HTMLHeadingElement>
   /** Load this org's campuses onto the Map & Nations tab. */
   onPreviewOnMap: (id: string, options: OrganizationDraftOptions) => void
 }
@@ -61,7 +62,7 @@ type OrganizationPreviewProps = {
  * shape with the shared wording options. Mount with a key per org so the wording
  * state initializes from that org (voice = organization, name = org name).
  */
-export function OrganizationPreview({ orgId, onPreviewOnMap }: OrganizationPreviewProps) {
+export function OrganizationPreview({ orgId, headingRef, onPreviewOnMap }: OrganizationPreviewProps) {
   const org = orgId ? (organizations.find((item) => item.id === orgId) ?? null) : null
 
   const [wordingMode, setWordingMode] = useState<WordingMode>('institutional')
@@ -70,7 +71,7 @@ export function OrganizationPreview({ orgId, onPreviewOnMap }: OrganizationPrevi
   const [scope, setScope] = useState<AcknowledgementScope>(
     org?.framing === 'regional' || !org?.acknowledges.length ? 'regional' : 'specific',
   )
-  const [regionName, setRegionName] = useState('British Columbia')
+  const [regionName, setRegionName] = useState(org?.regionName ?? 'British Columbia')
   const [wordingOptions, setWordingOptions] = useState(defaultWordingOptions)
   const { copy, message } = useCopyText()
   const [showMap, setShowMap] = useState(false)
@@ -152,7 +153,9 @@ export function OrganizationPreview({ orgId, onPreviewOnMap }: OrganizationPrevi
       <div className="p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-foreground">{org.name}</h2>
+            <h2 ref={headingRef} tabIndex={-1} className="text-base font-semibold text-foreground">
+              {org.name}
+            </h2>
             <div className="mt-1 flex flex-wrap gap-1">
               <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold uppercase text-muted-foreground">
                 {humanize(org.sector)}
@@ -162,14 +165,17 @@ export function OrganizationPreview({ orgId, onPreviewOnMap }: OrganizationPrevi
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onPreviewOnMap(org.id, { wordingMode, scope, regionName })}
-            className="inline-flex min-h-11 flex-none items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium text-teal-800 dark:text-teal-300 transition hover:border-teal-300 dark:hover:border-teal-700"
-          >
-            <MapPin className="h-4 w-4" />
-            Use this draft in builder
-          </button>
+          {org.statementKind !== 'not_found' && (
+            <button
+              type="button"
+              onClick={() => onPreviewOnMap(org.id, { wordingMode, scope, regionName })}
+              disabled={!statement}
+              className="inline-flex min-h-11 flex-none items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium text-teal-800 dark:text-teal-300 transition hover:border-teal-300 dark:hover:border-teal-700"
+            >
+              <MapPin className="h-4 w-4" />
+              Use this draft in builder
+            </button>
+          )}
         </div>
 
         {org.note && !noteIsJustNames && <p className="mt-3 text-sm leading-6 text-muted-foreground">{org.note}</p>}
@@ -182,7 +188,9 @@ export function OrganizationPreview({ orgId, onPreviewOnMap }: OrganizationPrevi
             {org.acknowledges.length ? (
               org.acknowledges.join(', ')
             ) : (
-              <span className="text-muted-foreground">Region-wide — no specific Nations</span>
+              <span className="text-muted-foreground">
+                {org.statementKind === 'not_found' ? 'Reference material' : 'Region-wide — no specific Nations'}
+              </span>
             )}
           </div>
         </div>
@@ -214,56 +222,58 @@ export function OrganizationPreview({ orgId, onPreviewOnMap }: OrganizationPrevi
           </div>
         )}
 
-        <div className="mt-4 rounded-lg border border-teal-200 dark:border-teal-800 p-3">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-foreground">Generated recognition draft</h3>
-            <button
-              type="button"
-              onClick={() => void copy(statement)}
-              disabled={!statement}
-              className="inline-flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-teal-800 dark:text-teal-300 disabled:opacity-40"
-            >
-              <Copy className="h-4 w-4" /> Copy organization draft
-            </button>
-          </div>
-          {!statement && (
-            <p className="mb-3 text-sm text-warning-foreground">
-              This source lists no specific Nations. Choose Regional below.
+        {org.statementKind !== 'not_found' && (
+          <div className="mt-4 rounded-lg border border-teal-200 dark:border-teal-800 p-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground">Generated recognition draft</h3>
+              <button
+                type="button"
+                onClick={() => void copy(statement)}
+                disabled={!statement}
+                className="inline-flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-teal-800 dark:text-teal-300 disabled:opacity-40"
+              >
+                <Copy className="h-4 w-4" /> Copy organization draft
+              </button>
+            </div>
+            {!statement && (
+              <p className="mb-3 text-sm text-warning-foreground">
+                This source lists no specific Nations. Choose Regional below.
+              </p>
+            )}
+            <p className="mb-3 text-sm text-muted-foreground">
+              Names alone do not establish a location’s territorial relationship. This draft recognizes the listed
+              Nations and Peoples; use the official source wording for territorial details.
             </p>
-          )}
-          <p className="mb-3 text-sm text-muted-foreground">
-            Names alone do not establish a location’s territorial relationship. This draft recognizes the listed Nations
-            and Peoples; use the official source wording for territorial details.
-          </p>
-          <textarea
-            aria-label="Organization draft"
-            readOnly
-            value={statement}
-            onFocus={(event) => event.currentTarget.select()}
-            className="min-h-44 w-full rounded-md border bg-muted/50 p-3 text-base leading-7 text-foreground"
-          />
-          <p role="status" className="mt-2 text-sm text-teal-900 dark:text-teal-200">
-            {message}
-          </p>
-          <div className="mt-3">
-            <WordingOptionsControls
-              wordingMode={wordingMode}
-              onWordingModeChange={setWordingMode}
-              perspective={perspective}
-              onPerspectiveChange={setPerspective}
-              organizationName={organizationName}
-              onOrganizationNameChange={setOrganizationName}
-              scope={scope}
-              onScopeChange={setScope}
-              regionName={regionName}
-              onRegionNameChange={setRegionName}
-              wordingOptions={wordingOptions}
-              onToggleOption={toggleOption}
-              showContextToggles={false}
-              showVoice={false}
+            <textarea
+              aria-label="Organization draft"
+              readOnly
+              value={statement}
+              onFocus={(event) => event.currentTarget.select()}
+              className="min-h-44 w-full rounded-md border bg-muted/50 p-3 text-base leading-7 text-foreground"
             />
+            <p role="status" className="mt-2 text-sm text-teal-900 dark:text-teal-200">
+              {message}
+            </p>
+            <div className="mt-3">
+              <WordingOptionsControls
+                wordingMode={wordingMode}
+                onWordingModeChange={setWordingMode}
+                perspective={perspective}
+                onPerspectiveChange={setPerspective}
+                organizationName={organizationName}
+                onOrganizationNameChange={setOrganizationName}
+                scope={scope}
+                onScopeChange={setScope}
+                regionName={regionName}
+                onRegionNameChange={setRegionName}
+                wordingOptions={wordingOptions}
+                onToggleOption={toggleOption}
+                showContextToggles={false}
+                showVoice={false}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         {org.campuses.length > 0 && (
           <div className="mt-4">
@@ -294,6 +304,16 @@ export function OrganizationPreview({ orgId, onPreviewOnMap }: OrganizationPrevi
                       </div>
                       {campus.acknowledges.length > 0 && (
                         <div className="mt-0.5 text-muted-foreground">{campus.acknowledges.join(', ')}</div>
+                      )}
+                      {campus.sourceUrl && (
+                        <a
+                          href={campus.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-block text-teal-800 underline dark:text-teal-300"
+                        >
+                          {campus.name} source
+                        </a>
                       )}
                     </div>
                   </div>

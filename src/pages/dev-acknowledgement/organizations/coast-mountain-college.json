@@ -4,16 +4,15 @@
   "sector": "college",
   "framing": "mixed",
   "sourceUrl": "https://coastmountaincollege.ca/indigenous-resources/traditional-territories/acknowledgement-of-traditional-territories",
-  "note": "Broad multi-Nation acknowledgement plus campus-specific wording across the northwest.",
-  "statement": "Coast Mountain College acknowledges the Ts'msyen (or Tsimshian) people on whose unceded, traditional territory the Terrace campus is located.",
-  "statementKind": "exact_statement",
+  "note": "The excerpt applies to Terrace. The current Haida Gwaii campus is at Kay Llnagaay in Skidegate.",
+  "statement": "the Ts'msyen (Tsimshian) people on whose unceded, traditional territory the Terrace campus is located.",
+  "statementKind": "exact_excerpt",
   "acknowledges": [
     "Ts’msyen",
     "Gitxsan",
-    "Wet’suwet’en",
+    "Wit’suwit’en",
     "Nisg̱a’a",
     "Haisla",
-    "Tahltan",
     "Haida"
   ],
   "campuses": [
@@ -22,9 +21,7 @@
       "latitude": 54.5182,
       "longitude": -128.5996,
       "acknowledges": [
-        "Ts’msyen",
-        "Kitsumkalum First Nation",
-        "Kitselas First Nation"
+        "Ts’msyen"
       ]
     },
     {
@@ -32,9 +29,7 @@
       "latitude": 54.3122,
       "longitude": -130.3271,
       "acknowledges": [
-        "Ts’msyen",
-        "Lax Kw’alaams Band",
-        "Metlakatla First Nation"
+        "Ts’msyen"
       ]
     },
     {
@@ -42,7 +37,7 @@
       "latitude": 54.7804,
       "longitude": -127.1686,
       "acknowledges": [
-        "Wet’suwet’en"
+        "Wit’suwit’en"
       ]
     },
     {
@@ -52,6 +47,15 @@
       "acknowledges": [
         "Gitxsan"
       ]
+    },
+    {
+      "name": "Haida Gwaii campus (Skidegate)",
+      "latitude": 53.2494784,
+      "longitude": -131.9972883,
+      "acknowledges": [
+        "Haida"
+      ],
+      "sourceUrl": "https://www.coastmountaincollege.ca/about-cmtn/campus-locations/haida-gwaii"
     }
   ]
 }

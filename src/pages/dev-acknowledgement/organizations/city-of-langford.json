@@ -4,14 +4,18 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://langford.ca/city-hall/land-acknowledgment/",
-  "note": "Xwsepsum (Esquimalt), Lekwungen (Songhees), Sc’ianew, and W̱SÁNEĆ peoples.",
+  "note": "The City identifies five Nations as representatives of the W̱SÁNEĆ Peoples.",
   "statement": "The City of Langford acknowledges and honours the traditional territories of the Coast Salish",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Esquimalt Nation",
-    "Songhees Nation",
-    "Sc'ianew",
-    "W̱SÁNEĆ"
+    "Xwsepsum (Esquimalt)",
+    "Lekwungen (Songhees)",
+    "Sc’ianew (Beecher Bay)",
+    "Tsartlip",
+    "Pauquachin",
+    "Tsawout",
+    "Tseycum",
+    "Malahat"
   ],
   "campuses": [
     {
@@ -19,10 +23,14 @@
       "latitude": 48.4474,
       "longitude": -123.5046,
       "acknowledges": [
-        "Esquimalt Nation",
-        "Songhees Nation",
-        "Sc'ianew",
-        "W̱SÁNEĆ"
+        "Xwsepsum (Esquimalt)",
+        "Lekwungen (Songhees)",
+        "Sc’ianew (Beecher Bay)",
+        "Tsartlip",
+        "Pauquachin",
+        "Tsawout",
+        "Tseycum",
+        "Malahat"
       ]
     }
   ]

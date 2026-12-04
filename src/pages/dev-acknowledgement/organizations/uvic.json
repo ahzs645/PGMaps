@@ -4,12 +4,12 @@
   "sector": "university",
   "framing": "mixed",
   "sourceUrl": "https://www.uvic.ca/ovpi/ways-of-knowing/culture-and-protocol/index.php",
-  "note": "Lekwungen peoples (Songhees and Esquimalt) and the continuing relationships of W̱SÁNEĆ Peoples.",
-  "statement": "We acknowledge and respect the Lək̓ʷəŋən (Songhees and Xʷsepsəm/Esquimalt) Peoples on whose territory the university stands",
+  "note": "The campus statement names Lək̓ʷəŋən Peoples and separately recognizes their and W̱SÁNEĆ Peoples’ continuing relationships with the land.",
+  "statement": "We acknowledge and respect the Lək̓ʷəŋən (Songhees and Xʷsepsəm/ Esquimalt) Peoples on whose territory the university stands",
   "statementKind": "exact_excerpt",
   "acknowledges": [
     "Songhees Nation",
-    "Esquimalt Nation",
+    "Xʷsepsəm (Esquimalt) Nation",
     "W̱SÁNEĆ Peoples"
   ],
   "campuses": [
@@ -19,8 +19,7 @@
       "longitude": -123.3117,
       "acknowledges": [
         "Songhees Nation",
-        "Esquimalt Nation",
-        "W̱SÁNEĆ Peoples"
+        "Xʷsepsəm (Esquimalt) Nation"
       ]
     }
   ]

@@ -3,41 +3,31 @@
   "name": "Northern Lights College",
   "sector": "college",
   "framing": "mixed",
-  "sourceUrl": "https://www.nlc.bc.ca/",
-  "note": "Dane-zaa, Cree, Tse’Khene, Saulteau, Kaska Dena, Tahltan, Tlingit, and Métis.",
+  "sourceUrl": "https://www.nlc.bc.ca/organizer/indigenous-education/",
+  "note": "The source acknowledges the Northern B.C. service region and gives separate recognition to Métis people.",
   "statement": "Northern Lights College serves the communities of Northern British Columbia that are located on the territories of the Cree, Dene, Dunne-Za, Kaska, Saulteau",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Dane-zaa",
     "Cree",
-    "Tse’Khene",
+    "Dene",
+    "Dunne-Za",
+    "Kaska",
     "Saulteau",
-    "Kaska Dena",
     "Tahltan",
-    "Tlingit",
-    "Métis"
+    "Tlingit"
   ],
   "campuses": [
     {
       "name": "Dawson Creek",
       "latitude": 55.759,
       "longitude": -120.236,
-      "acknowledges": [
-        "Dane-zaa",
-        "Cree",
-        "Saulteau",
-        "Métis"
-      ]
+      "acknowledges": []
     },
     {
       "name": "Fort St. John",
       "latitude": 56.252,
       "longitude": -120.846,
-      "acknowledges": [
-        "Dane-zaa",
-        "Cree",
-        "Saulteau"
-      ]
+      "acknowledges": []
     }
   ]
 }

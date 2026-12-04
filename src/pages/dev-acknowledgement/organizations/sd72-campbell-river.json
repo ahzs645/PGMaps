@@ -2,18 +2,16 @@
   "id": "sd72-campbell-river",
   "name": "Campbell River School District (SD72)",
   "sector": "school-district",
-  "framing": "single_specific",
+  "framing": "mixed",
   "sourceUrl": "https://media.sd72.bc.ca/media/Default/medialib/2024-sd72-framework-for-enhanced-student-learning.9ee95418093.pdf",
-  "note": "Laich-Kwil-Tach, Xwémalhkwu, Klahoose, Métis, Kwakiutl, and Nuu-chah-nulth.",
+  "note": "The district groups its Campbell River and Quadra Island schools with the board office. It identifies separate Nations for Cortes, Sayward and Bute Inlet.",
   "statement": "Campbell River and Quadra Island schools and our school board office are located on the traditional territory of the Liǧʷiɫdax̌ʷ people",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Laich-Kwil-Tach",
-    "Xwémalhkwu",
-    "Klahoose",
-    "Métis",
-    "Kwakiutl",
-    "Nuu-chah-nulth"
+    "Liǧʷiɫdax̌ʷ people",
+    "Klahoose First Nation",
+    "K’ómoks First Nation",
+    "χʷɛmaɬkʷu First Nation"
   ],
   "campuses": [
     {
@@ -21,12 +19,7 @@
       "latitude": 50.0244,
       "longitude": -125.2475,
       "acknowledges": [
-        "Laich-Kwil-Tach",
-        "Xwémalhkwu",
-        "Klahoose",
-        "Métis",
-        "Kwakiutl",
-        "Nuu-chah-nulth"
+        "Liǧʷiɫdax̌ʷ people"
       ]
     }
   ]
