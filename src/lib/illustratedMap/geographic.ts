@@ -2,13 +2,16 @@
 import data from './geography.generated.json'
 import { geographyPaths } from './geographyPaths'
 import { RecentCache } from '@/lib/recentCache'
+import { hatchStrokeMiddle, ringsContain } from '@pgmaps/geo-toolkit/patterns'
 import {
   buildHatchPaths,
   buildPatchHatchPaths,
   DEFAULT_HATCH_OPTIONS,
   DEFAULT_PAGE8_HATCH_OPTIONS,
+  type HatchStrokeFilter,
   type PatchHatchStyleOptions,
 } from './hatching'
+import { svgPathRings } from './svgRings'
 import { DEFAULT_COMPOSITION_OPTIONS, type IllustratedMapOptions } from './index'
 import { MAP_PALETTE } from './layout'
 import { escapeXml, lettering, letteringSize, type LetteringFont, type LetteringSource } from './lettering'
@@ -36,6 +39,12 @@ export interface GeographicMapOptions extends IllustratedMapOptions {
    */
   hatchStyle?: 'contour' | 'patch'
   patchHatch?: Partial<PatchHatchStyleOptions>
+  /**
+   * How the hatch meets the edge of its coverage. `cut` (the default) clips every stroke at the
+   * line, as every earlier export did. `whole` keeps or leaves out each stroke whole by its middle,
+   * so the edge is made of whole strokes, as page 8 draws it; the shoreline still cuts them.
+   */
+  hatchEdge?: 'cut' | 'whole'
   /**
    * Drawing units of water kept along every shore, half each side of the coastline, so channels
    * narrower than a pixel at this scale still read as water: Vancouver Island is apart from the
@@ -670,6 +679,50 @@ function footer(body?: { family: string; src: string }) {
   )
 }
 
+/**
+ * The strokes a whole-stroke edge keeps: those whose middle is on BC's dry land and inside the
+ * coverage, tested on the same rings the clip paths draw.
+ */
+const strokeFilters = new RecentCache<string, HatchStrokeFilter>(4)
+function wholeStrokeFilter(
+  coverage: NonNullable<GeographicMapOptions['coverage']>,
+  land: LandFilter,
+): HatchStrokeFilter {
+  const key = `whole:${coverage}:${land.lakes ?? true}:${land.minIslandKm2 ?? 0}:${land.minLakeKm2 ?? 0}`
+  let filter = strokeFilters.get(key)
+  if (!filter) {
+    const onLand = ringsContain(svgPathRings(landPath('bcLand', land)))
+    const areas =
+      coverage === 'province'
+        ? []
+        : coverage === 'page8'
+          ? [
+              ringsContain([
+                [
+                  [-32, -32],
+                  [width + 32, -32],
+                  [width + 32, height + 32],
+                  [-32, height + 32],
+                ],
+                PAGE8_JOURNEY_REGION.polygon.map(([x, y]) => [x, y] as [number, number]),
+              ]),
+            ]
+          : [
+              ringsContain(svgPathRings(geographyPaths().coastalCoverage)),
+              ...(coverage === 'northern' ? [ringsContain(svgPathRings(NORTHERN_REFERENCE_COVERAGE.d))] : []),
+            ]
+    filter = {
+      key,
+      keep: (stroke) => {
+        const { x, y } = hatchStrokeMiddle(stroke)
+        return onLand(x, y) && (!areas.length || areas.some((inside) => inside(x, y)))
+      },
+    }
+    strokeFilters.set(key, filter)
+  }
+  return filter
+}
+
 export function buildGeographicMapSvg(options: GeographicMapOptions = {}): string {
   const coverage = options.coverage ?? DEFAULT_GEOGRAPHIC_OPTIONS.coverage
   const layers = { hatching: true, roads: true, symbols: true, labels: true, ...options.layers }
@@ -678,11 +731,12 @@ export function buildGeographicMapSvg(options: GeographicMapOptions = {}): strin
   const hatch = { ...DEFAULT_HATCH_OPTIONS, ...options.hatch }
   const patchHatch = { ...DEFAULT_PAGE8_HATCH_OPTIONS, ...options.patchHatch }
   const lakes = options.lakes ?? true
+  const whole = options.hatchEdge === 'whole'
   let svg = start(
     'Rainforest to Rockies — geographic illustration',
     'Real geographic shoreline, lake holes, province regions, highway centrelines and place coordinates projected together to BC Albers. Reconstructed page 8 symbols, glyph lettering and generated hatching provide the illustration style. Motifs are decorative regional illustrations. The title is a reconstructed study.',
   )
-  svg += `<metadata>${escapeXml(JSON.stringify({ generator: 'pgmaps-geographic-illustrated-map', version: 1, trace: false, coordinates: 'EPSG:3005', projection: data.projection, coverage, ...(hatchStyle === 'patch' ? { hatchStyle, patchHatch } : { hatch }), composition, provenance: data.provenance, ...(coverage === 'northern' ? { coverageStyle: NORTHERN_REFERENCE_COVERAGE } : {}), ...(coverage === 'page8' ? { coverageStyle: { kind: PAGE8_JOURNEY_REGION.kind, anchors: PAGE8_JOURNEY_REGION.anchors, d: PAGE8_JOURNEY_REGION.d }, labelSet: options.labelSet ?? 'all' } : {}), ...(lakes ? {} : { lakes: false }), ...(options.minIslandKm2 ? { minIslandKm2: options.minIslandKm2 } : {}), ...(options.minLakeKm2 ? { minLakeKm2: options.minLakeKm2 } : {}) }))}</metadata>`
+  svg += `<metadata>${escapeXml(JSON.stringify({ generator: 'pgmaps-geographic-illustrated-map', version: 1, trace: false, coordinates: 'EPSG:3005', projection: data.projection, coverage, ...(hatchStyle === 'patch' ? { hatchStyle, patchHatch } : { hatch }), composition, provenance: data.provenance, ...(coverage === 'northern' ? { coverageStyle: NORTHERN_REFERENCE_COVERAGE } : {}), ...(coverage === 'page8' ? { coverageStyle: { kind: PAGE8_JOURNEY_REGION.kind, anchors: PAGE8_JOURNEY_REGION.anchors, d: PAGE8_JOURNEY_REGION.d }, labelSet: options.labelSet ?? 'all' } : {}), ...(lakes ? {} : { lakes: false }), ...(whole ? { hatchEdge: 'whole' } : {}), ...(options.minIslandKm2 ? { minIslandKm2: options.minIslandKm2 } : {}), ...(options.minLakeKm2 ? { minLakeKm2: options.minLakeKm2 } : {}) }))}</metadata>`
   const landFilter: LandFilter = {
     lakes,
     minIslandKm2: Math.max(0, options.minIslandKm2 ?? 0),
@@ -725,6 +779,7 @@ export function buildGeographicMapSvg(options: GeographicMapOptions = {}): strin
           ? PAGE8_JOURNEY_REGION.right
           : bounds[2]
     const fieldWidth = Math.max(1, Math.min(width, Math.ceil(right + 8)))
+    const strokeFilter = whole ? wholeStrokeFilter(coverage, landFilter) : undefined
     const clearances =
       !composition.allowIllustrationOverlap && layers.symbols
         ? drawnMotifs()
@@ -750,7 +805,7 @@ export function buildGeographicMapSvg(options: GeographicMapOptions = {}): strin
     svg += layer(
       'geo-forest-hatching',
       '03 Generated hatching clipped to geographic land',
-      `<g clip-path="url(#geo-land-clip)"${gapMask}><g${coverage !== 'province' ? ' clip-path="url(#geo-style-clip)"' : ''}${clearances && !clearanceRects.length ? ' mask="url(#geo-illustration-clearances)"' : ''} color="${MAP_PALETTE.hatch}">${clearanceOpen}${hatchStyle === 'patch' ? buildPatchHatchPaths(fieldWidth, height - data.projection.footer, patchHatch) : buildHatchPaths(fieldWidth, height - data.projection.footer, hatch)}${clearanceClose}</g></g>`,
+      `<g clip-path="url(#geo-land-clip)"${gapMask}><g${coverage !== 'province' && !whole ? ' clip-path="url(#geo-style-clip)"' : ''}${clearances && !clearanceRects.length ? ' mask="url(#geo-illustration-clearances)"' : ''} color="${MAP_PALETTE.hatch}">${clearanceOpen}${hatchStyle === 'patch' ? buildPatchHatchPaths(fieldWidth, height - data.projection.footer, patchHatch, strokeFilter) : buildHatchPaths(fieldWidth, height - data.projection.footer, hatch, strokeFilter)}${clearanceClose}</g></g>`,
     )
   }
   if (gapStroke) {

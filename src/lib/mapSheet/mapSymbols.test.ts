@@ -4,6 +4,10 @@ import {
   areaSymbolPaint,
   keepSymbolImages,
   lineMarkerLayers,
+  MAP_PATTERN_MAX_PIXEL_RATIO,
+  mapPatternsUseSdf,
+  mapPatternPixelRatio,
+  pointSymbolId,
   lineSymbolPaint,
   PX_PER_PT,
   symbolImages,
@@ -63,6 +67,26 @@ describe('MapLibre symbol paints', () => {
   })
 })
 
+describe('mapPatternPixelRatio', () => {
+  it('doubles the screen ratio up to the cap, and reads a bad ratio as 1', () => {
+    expect(mapPatternPixelRatio(1)).toBe(2)
+    expect(mapPatternPixelRatio(1.5)).toBe(3)
+    expect(mapPatternPixelRatio(3)).toBe(MAP_PATTERN_MAX_PIXEL_RATIO)
+    expect(mapPatternPixelRatio(Number.NaN)).toBe(2)
+    expect(mapPatternPixelRatio(0)).toBe(2)
+  })
+})
+
+describe('mapPatternsUseSdf', () => {
+  it('draws one-colour hatches as SDF only from pixel ratio 2', () => {
+    expect(mapPatternsUseSdf(1)).toBe(false)
+    expect(mapPatternsUseSdf(1.5)).toBe(false)
+    expect(mapPatternsUseSdf(2)).toBe(true)
+    expect(mapPatternsUseSdf(3)).toBe(true)
+    expect(mapPatternsUseSdf(Number.NaN)).toBe(false)
+  })
+})
+
 describe('keepSymbolImages', () => {
   function fakeMap() {
     const images = new Map<string, unknown>()
@@ -80,7 +104,9 @@ describe('keepSymbolImages', () => {
     const { map, images, listeners, missing } = fakeMap()
     const stop = keepSymbolImages(map, [reserve, rail, pin], 2)
     expect(images.size).toBe(3)
-    expect(map.addImage).toHaveBeenCalledWith(areaPatternId(reserve), expect.anything(), { pixelRatio: 2 })
+    // Area patterns are drawn at twice the screen's ratio (`mapPatternPixelRatio`), icons at its own.
+    expect(map.addImage).toHaveBeenCalledWith(areaPatternId(reserve), expect.anything(), { pixelRatio: 4 })
+    expect(map.addImage).toHaveBeenCalledWith(pointSymbolId(pin), expect.anything(), { pixelRatio: 2 })
     keepSymbolImages(map, [reserve], 2)
     expect(map.addImage).toHaveBeenCalledTimes(3)
     // setStyle wipes the images; MapLibre then asks for each one a layer uses.

@@ -169,6 +169,7 @@ public/data/lidar-analysis/
 dist-lidar-preview/
 scripts/lidar/__pycache__/
 scripts/lidar/chm-compare/__pycache__/
+scripts/lidar/**/__pycache__/
 
 # Intermediate LiDAR grids kept for snapshot regeneration (scripts/lidar/run.py --work)
 .lidar-work/
