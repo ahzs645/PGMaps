@@ -748,7 +748,12 @@ Two kinds of table, one look:
 - **Height:** `maxHeight="max-h-80"` caps it; `fill` takes the rest of a flex
   column. Without either it grows with its rows and only scrolls sideways.
 - **Header:** sticks by default (`z-10`, above `engineeringPinnedColumnClass`).
-  Never add `sticky top-0` to a `<thead>` inside a frame.
+  Never add `sticky top-0` to a `<thead>` inside a frame. A pinned header cell
+  takes `z-20`, pinned body cells `z-[1]`. The one table left unframed on purpose
+  is the road tool's Compare alternatives: its header sticks to the panel it
+  shares with the vertical alternatives editor, and a frame would stop that.
+- **Ref:** a ref on `TableFrame` is the scroll box, for a page that scrolls it
+  (Projects on a page change, the station table to its selected row).
 - **Footer:** `count` (with `total` for "12 of 40 rows" and `noun` for the
   word), `csv={{ fileName, content }}` for a CSV button labelled **CSV**, and
   `actions` for other buttons. A CSV that sits in a page toolbar with other

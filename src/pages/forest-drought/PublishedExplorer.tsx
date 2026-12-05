@@ -397,7 +397,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   </caption>
                   <thead>
                     <tr>
-                      <ColumnHeader label="Species" className="sticky left-0 z-10 text-left" />
+                      <ColumnHeader label="Species" className="sticky left-0 z-20 text-left" />
                       {PUBLISHED_PERIODS.map((item) => (
                         <ColumnHeader
                           key={item.id}
@@ -414,7 +414,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   </thead>
                   <tbody>
                     <tr>
-                      <th scope="row" className="sticky left-0 z-10 border-b bg-background px-2 py-3 text-left">
+                      <th scope="row" className="sticky left-0 z-[1] border-b bg-background px-2 py-3 text-left">
                         AET / PET
                       </th>
                       {series.map((row) => (
@@ -427,7 +427,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                       <tr key={tree.code}>
                         <th
                           scope="row"
-                          className="sticky left-0 z-10 border-b bg-background px-2 py-3 text-left font-medium"
+                          className="sticky left-0 z-[1] border-b bg-background px-2 py-3 text-left font-medium"
                         >
                           <span className="block">{tree.code}</span>
                           <span className="block text-2xs font-normal text-muted-foreground">{tree.name}</span>
