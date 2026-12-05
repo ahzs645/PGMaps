@@ -28,6 +28,7 @@ import {
   type PlanShading,
   type ResolvedComponent,
 } from './planDisplay'
+import { lookProperties } from './planDisplayLook'
 import type { Coordinate, RoadAnalysis, RoadStation, RoadTemplate, SectionLayer } from './types'
 
 type Feature = GeoJSON.Feature<GeoJSON.Geometry, Record<string, unknown>>
@@ -569,6 +570,12 @@ export interface DisplayStyleProps {
   opacity: number
   legendLabel: string
   legendShape: 'line' | 'area'
+  /** A line's width on the ground, metres (`lookProperties`). */
+  widthM?: number
+  /** A line's repeated mark. */
+  markKind?: string
+  /** An area's pattern, and its hatch colour and organic settings where set. */
+  areaPattern?: string
 }
 
 export const displayDashKey = (style: PlanComponentStyle) =>
@@ -584,9 +591,12 @@ const styleProps = (
   color: style.color ?? fallbackColor,
   widthPt: style.width ?? 0.75,
   dash: displayDashKey(style),
-  opacity: opacityOverride ?? style.opacity ?? 1,
+  // An area drawn as its pattern only has no tint under it.
+  opacity: style.noFill ? 0 : (opacityOverride ?? style.opacity ?? 1),
   legendLabel,
   legendShape,
+  // A pattern, marks or a width on the ground (`planDisplayLook.ts`); nothing when the look sets none.
+  ...lookProperties(style, legendShape),
 })
 
 /** What one road draws, by the plan source each part goes to. */

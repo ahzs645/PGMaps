@@ -180,3 +180,25 @@ site-preparation field (`OptParms_Pit-n`) shows where that cost is kept.
 **Then.** Name field 8 as read from a sample in `roadEngStoredResults.ts`. Field 9 (attributes)
 needs a design costed with a cost-bearing attribute; where RoadEng enters such a cost is not in
 its documentation that was found.
+
+## 8. Plan display configurations (V12)
+
+**Question.** RoadEng V12 keeps named plan display configurations (how each road and its parts are
+drawn in plan) and road classes. None of the public samples was saved with one set, so where V12
+stores them (in the design, the project or a settings file of its own) and how is unknown. PGMaps'
+own configurations ([Plan display](plan-display.md)) are neither read from nor written to RoadEng.
+
+**Make.** In RoadEng V12, open `Location 18_1.dsnx` and save it unchanged as `display-default.dsnx`.
+Then, in the plan display settings, make a configuration named `Field`, set the centreline to red
+and 2 points, create a road class named `Spur`, put the design's road in it and set that class's
+centreline to dashed. Draw the plan with `Field` and save as `display-field.dsnx`. If RoadEng offers
+to export the configuration to a file of its own, export it too as `Field` with its own extension.
+
+**Read.** Compare the two designs part by part: which part changed, and where the name `Field`,
+the class `Spur`, the colour (as a COLORREF), the width and the dash are kept. If the configuration
+went to a separate file instead, compare that file with one exported from the default.
+
+**Then.** Read and write those settings through the plan display model (`planDisplay.ts`), mapping
+RoadEng's parts onto `PLAN_COMPONENTS`, beside the RoadEng project reader and writer
+(`roadEngProject.ts`, `roadEngProjectExport.ts`), and remove the first item of the plan display
+guide's **Not built**.

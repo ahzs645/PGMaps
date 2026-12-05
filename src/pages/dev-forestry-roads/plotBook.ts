@@ -38,7 +38,7 @@ import { issueStamp, PLANNING_CAVEAT, type IssueStamp, type ProjectIssue } from 
 import type { ProfileGradeLimits } from './profileAnnotations'
 import { SHEET_BANDS_HEIGHT, sheetBandsSvg, sheetProfileLabelsSvg } from './plotBookProfile'
 import type { PlanDisplaySettings } from './planDisplay'
-import { sheetDisplayLegendSvg, sheetDisplaySvg } from './planDisplaySheet'
+import { sheetDisplayLegendSvg, sheetDisplaySvg, type SheetOtherRoad } from './planDisplaySheet'
 
 /** A station label under the road's stationing (`roadStationing.ts`). */
 const formatRoadStation = (value: number) => labelStation(value)
@@ -158,7 +158,12 @@ function planProfileSheet(
   terrainCellM?: number,
   framing?: PlanSheetFraming,
   /** The project's plan display, for a chapter drawn in one of its configurations. */
-  planDisplay?: { settings: PlanDisplaySettings | undefined; reachM: number },
+  planDisplay?: {
+    settings: PlanDisplaySettings | undefined
+    reachM: number
+    /** The project's other roads, drawn in their non-selected look where they cross the frame. */
+    otherRoads?: readonly SheetOtherRoad[]
+  },
 ) {
   // Value bands take room from the plan and the profile; without them the sheet is laid out as before.
   const bandsOn = !!settings.subviews.bands && settings.subviews.profile
@@ -285,7 +290,13 @@ function planProfileSheet(
           analysis: { ...analysis, stations: inWindow },
           reachM: planDisplay?.reachM ?? reach,
           path: (points) => line(points.map((c) => toGrid(c))),
+          project: (point) => px(rotate(toGrid(point))),
           unitsPerPt: (unitsPerMm(settings) * 25.4) / 72,
+          // The grid is projected metres, so the plan's scale is sheet units per metre on the ground.
+          unitsPerM: scale,
+          idPrefix: `pd-${chapter.id}-${clipId}`,
+          frame: plan,
+          otherRoads: planDisplay?.otherRoads,
         })
       : null
   const roadLinework = displayed
@@ -412,6 +423,7 @@ function planProfileSheet(
           982,
           W - 120,
           'Legend:',
+          `pdl-${chapter.id}-${clipId}`,
         )
       : '<text x="60" y="982" font-size="11" fill="#4b5563">Legend: centreline magenta · formation grey · catch lines dashed brown · ground brown · design teal · mass purple</text>'
   const scaleNote = chapter.horizontalScale === null ? 'Auto-fit' : `Horizontal 1:${chapter.horizontalScale}`
@@ -743,10 +755,16 @@ function plotBookHtmlInChainage({
   logo,
   planDisplay,
   sectionReachM,
+  otherRoads,
 }: {
   projectName: string
   /** The project's plan display, for chapters drawn in one of its configurations (`planDisplayId`). */
   planDisplay?: PlanDisplaySettings
+  /**
+   * The project's other roads with their analyses, drawn on such a chapter's plan where they cross
+   * its frame. Never read by a chapter without a configuration.
+   */
+  otherRoads?: readonly SheetOtherRoad[]
   /** The project's section reach, for a batter drawn out past it on such a chapter. */
   sectionReachM?: number
   branding?: ExportBrand
@@ -829,7 +847,7 @@ function plotBookHtmlInChainage({
           // A RoadEng TIN by its point spacing, not the grid kept over its box.
           terrainResolution(terrain).spacingM,
           planSheetFraming(chapter, start, end, end >= rangeEnd - 1e-6),
-          { settings: planDisplay, reachM: sectionReachM ?? 60 },
+          { settings: planDisplay, reachM: sectionReachM ?? 60, otherRoads },
         )
         if (body)
           add({

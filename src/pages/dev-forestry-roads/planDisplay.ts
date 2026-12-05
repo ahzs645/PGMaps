@@ -15,6 +15,7 @@ import { COLOR_RAMPS } from '@pgmaps/geo-toolkit/scales/colorRamps'
 import { parseSymbolStyle, symbolStyleIsEmpty, type SymbolStyle } from '@/lib/mapSheet/symbolStyle'
 import { CLEARING_LINE_COLOR } from './preparationFootprint'
 import { PLAN_LINE_DASHES } from './planLegendModel'
+import type { PlanLookKind } from './planDisplayLook'
 
 /** The road components the plan can draw, in the order the editor lists them. Stored ids: never rename. */
 export const PLAN_COMPONENTS = [
@@ -44,6 +45,8 @@ export const PLAN_DISPLAY_STATE_LABELS: Record<PlanDisplayState, string> = {
 export interface PlanComponentInfo {
   label: string
   shape: 'line' | 'area'
+  /** What its look can draw (`drawnLook`): marks and ground widths on lines, patterns on areas. */
+  look: PlanLookKind
   /** What the component is, and where its geometry comes from. */
   description: string
 }
@@ -51,29 +54,53 @@ export const PLAN_COMPONENT_INFO: Record<PlanComponent, PlanComponentInfo> = {
   centreline: {
     label: 'Centreline',
     shape: 'line',
+    look: 'line',
     description:
       'The road’s centreline. Over the grade limit and without terrain keep their red and grey on the selected road.',
   },
-  'road-edges': { label: 'Road edges', shape: 'line', description: 'Formation edges from each station’s widths.' },
-  formation: { label: 'Formation', shape: 'area', description: 'The formation surface between the road edges.' },
+  'road-edges': {
+    label: 'Road edges',
+    shape: 'line',
+    look: 'line',
+    description: 'Formation edges from each station’s widths.',
+  },
+  formation: {
+    label: 'Formation',
+    shape: 'area',
+    look: 'area',
+    description: 'The formation surface between the road edges.',
+  },
   'slope-stakes': {
     label: 'Slope stakes',
     shape: 'line',
+    look: 'line',
     description: 'Catch lines: where each side’s batter meets the ground, from the sections’ daylight points.',
   },
-  cut: { label: 'Cut', shape: 'area', description: 'Cut in the plan’s cut/fill shading.' },
-  fill: { label: 'Fill', shape: 'area', description: 'Fill in the plan’s cut/fill shading.' },
-  clearing: { label: 'Clearing limit', shape: 'line', description: 'Each side’s clearing limit.' },
-  ditches: { label: 'Ditch bottoms', shape: 'line', description: 'Constructed ditch bottoms from the sections.' },
+  cut: { label: 'Cut', shape: 'area', look: 'area', description: 'Cut in the plan’s cut/fill shading.' },
+  fill: { label: 'Fill', shape: 'area', look: 'area', description: 'Fill in the plan’s cut/fill shading.' },
+  clearing: { label: 'Clearing limit', shape: 'line', look: 'line', description: 'Each side’s clearing limit.' },
+  ditches: {
+    label: 'Ditch bottoms',
+    shape: 'line',
+    look: 'line',
+    description: 'Constructed ditch bottoms from the sections.',
+  },
   shading: {
     label: 'Material, code pair and attribute shading',
     shape: 'area',
+    look: 'plain',
     description: 'Whether the configuration’s other shading is drawn for these roads, and its opacity.',
   },
-  'station-ticks': { label: 'Station ticks', shape: 'line', description: 'Chainage ticks across the selected road.' },
+  'station-ticks': {
+    label: 'Station ticks',
+    shape: 'line',
+    look: 'plain',
+    description: 'Chainage ticks across the selected road.',
+  },
   culverts: {
     label: 'Culverts',
     shape: 'line',
+    look: 'plain',
     description: 'Culvert barrels and flow arrows. A culvert with warnings stays red.',
   },
 }
@@ -93,14 +120,19 @@ export interface PlanDisplayClass {
   alignmentIds: string[]
 }
 
-/** A class's own looks in one configuration, and whether its roads' labels are drawn. */
+/** A class's own looks in one configuration, whether its roads' labels are drawn, and their format. */
 export interface PlanClassStyle extends PlanStyleSet {
   /** Off hides the station, curve and culvert labels of the class's roads. Absent is on. */
   labels?: boolean
+  /** The class's own label format: each value set here replaces the configuration's. */
+  labelFormat?: PlanLabelSettings
 }
 
 export type PlanLabelBackground = 'box' | 'halo' | 'none'
-/** One label format for the whole plan; classes only switch their labels on or off. */
+/**
+ * A label format: the configuration's for the whole plan, and a class's own over it
+ * (`PlanClassStyle.labelFormat`), each value left out inheriting.
+ */
 export interface PlanLabelSettings {
   stations?: boolean
   curves?: boolean
@@ -375,9 +407,44 @@ export function resolveRoadStyles(
   ) as Record<PlanComponent, ResolvedComponent>
 }
 
-/** The plan's label format, with each value left out read from `DEFAULT_PLAN_LABELS`. */
-export function resolveLabels(configuration: PlanDisplayConfiguration) {
-  return { ...DEFAULT_PLAN_LABELS, ...stripUndefined(configuration.labels ?? {}) }
+/**
+ * The label values set for a road's labels: the configuration's, then its class's own over them.
+ * Only what someone set, so labels with nothing set keep their own look.
+ */
+export function labelSettings(configuration: PlanDisplayConfiguration, classId?: string): PlanLabelSettings {
+  return {
+    ...stripUndefined(configuration.labels ?? {}),
+    ...(classId ? stripUndefined(configuration.classStyles?.[classId]?.labelFormat ?? {}) : {}),
+  }
+}
+
+/** A road's label format, with each value left out read from `DEFAULT_PLAN_LABELS`. */
+export function resolveLabels(configuration: PlanDisplayConfiguration, classId?: string) {
+  return { ...DEFAULT_PLAN_LABELS, ...labelSettings(configuration, classId) }
+}
+
+/**
+ * The configuration with a label format set at a scope (`null`: the configuration's own, else a
+ * class's). A value equal to what the scope inherits is not kept, so it follows a later change.
+ */
+export function withLabelFormat(
+  configuration: PlanDisplayConfiguration,
+  classId: string | null,
+  format: PlanLabelSettings,
+): PlanDisplayConfiguration {
+  const inherited: PlanLabelSettings = classId
+    ? resolveLabels({ ...configuration, classStyles: undefined })
+    : DEFAULT_PLAN_LABELS
+  const next = stripUndefined(format) as PlanLabelSettings
+  for (const key of Object.keys(next) as (keyof PlanLabelSettings)[]) if (next[key] === inherited[key]) delete next[key]
+  if (classId === null) {
+    const rest = { ...configuration }
+    delete rest.labels
+    return Object.keys(next).length ? { ...rest, labels: next } : rest
+  }
+  const current = { ...(configuration.classStyles?.[classId] ?? {}) }
+  delete current.labelFormat
+  return withClassStyle(configuration, classId, Object.keys(next).length ? { ...current, labelFormat: next } : current)
 }
 
 /** Whether a road's labels are drawn: its class can switch them off. */
@@ -736,9 +803,11 @@ function parseConfiguration(value: unknown, classIds: ReadonlySet<string>): Plan
       if (!classIds.has(classId)) continue
       const e = record(entry, `${name} class look`)
       const set = parseStyleSet({ selected: e.selected, nonSelected: e.nonSelected }, `${name} class look`)
+      const labelFormat = e.labelFormat === undefined ? undefined : parseLabels(e.labelFormat)
       const style: PlanClassStyle = {
         ...set,
         ...(e.labels === undefined ? {} : { labels: bool(e.labels, 'Class labels') }),
+        ...(labelFormat && Object.keys(labelFormat).length ? { labelFormat } : {}),
       }
       if (Object.keys(style).length) classStyles[classId] = style
     }

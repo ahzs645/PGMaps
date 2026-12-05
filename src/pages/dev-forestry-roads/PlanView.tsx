@@ -9,6 +9,7 @@ import type {
   Map as MapLibreMap,
   GeoJSONSource,
   ImageSource,
+  LayerSpecification,
   MapMouseEvent,
   MapTouchEvent,
 } from 'maplibre-gl'
@@ -49,6 +50,7 @@ import {
   referenceLineDash,
   referenceLineWidth,
   referencePlanData,
+  scaledLineWidth,
 } from './ReferenceLayer'
 import { hiddenDesignRoads, referenceLayerKey, referenceLayers, type ReferenceFeature } from './referenceFeatures'
 import { referenceCustomDashes, referenceStyleSymbols, type ReferenceLayerStyle } from './referenceStyles'
@@ -70,12 +72,15 @@ import {
   activeConfiguration,
   classLabelsShown,
   classOf,
+  labelSettings,
   classRank,
   resolveLabels,
   resolveRoadStyles,
   resolveShading,
 } from './planDisplay'
 import { displayDashKey, styledRoadFeatures } from './planDisplayFeatures'
+import { withMapLooks } from './planDisplayLook'
+import { LINE_MARKER_SPACING } from '@/lib/mapSheet/symbolStyle'
 import { PX_PER_PT } from '@/lib/mapSheet/symbolRaster'
 import { planHover, type ScreenStation } from './planHover'
 import { ROAD_HISTORY_STYLES } from './roadHistory'
@@ -358,15 +363,50 @@ const CUTBLOCK_BUFFER_LAYERS = [
   'road-cutblock-buffer-edge',
 ]
 const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features })
-/** A road component's width: its look's points (`widthPt`) in pixels, else the plan's old width. */
-const displayWidth = (fallbackPx: number): ExpressionSpecification => [
-  'case',
-  ['has', 'widthPt'],
-  ['*', ['to-number', ['get', 'widthPt']], PX_PER_PT],
-  ['has', 'widthPx'],
-  ['to-number', ['get', 'widthPx']],
-  fallbackPx,
+/**
+ * A road component's width: its look's points (`widthPt`) in pixels, else the plan's old width; a
+ * width on the ground (`lineWidthM`, already divided by cos(latitude)) is drawn to scale instead.
+ */
+const displayWidth = (fallbackPx: number): ExpressionSpecification =>
+  scaledLineWidth([
+    'case',
+    ['has', 'widthPt'],
+    ['*', ['to-number', ['get', 'widthPt']], PX_PER_PT],
+    ['has', 'widthPx'],
+    ['to-number', ['get', 'widthPx']],
+    fallbackPx,
+  ])
+/**
+ * The two pattern layers over a plan display fill: a coloured tile (it carries the tint, so the plain
+ * fill leaves the area out) and a one-colour SDF hatch over the plain fill, on a layer of its own
+ * because MapLibre reads every pattern of one layer as SDF or every one as colour.
+ */
+const displayPatternLayers = (id: string, source: string): LayerSpecification[] => [
+  {
+    id: `${id}-pattern`,
+    type: 'fill',
+    source,
+    filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['has', 'pattern']],
+    layout: { 'fill-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
+    paint: { 'fill-pattern': ['get', 'pattern'] },
+  },
+  {
+    id: `${id}-sdf-pattern`,
+    type: 'fill',
+    source,
+    filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['has', 'sdfPattern']],
+    layout: { 'fill-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
+    paint: {
+      'fill-pattern': ['get', 'sdfPattern'],
+      'fill-color': ['get', 'sdfColor'],
+      'fill-opacity': ['get', 'sdfOpacity'],
+    },
+  },
 ]
+/** The pattern layers of the corridor, formation and display fills, in the order they are added. */
+const DISPLAY_PATTERN_LAYER_IDS = Object.fromEntries(
+  ['road-corridor', 'road-formation', 'road-display-fill'].map((id) => [id, [`${id}-pattern`, `${id}-sdf-pattern`]]),
+) as Record<'road-corridor' | 'road-formation' | 'road-display-fill', string[]>
 /** A road component's dash by its key (`displayDashKey`): a preset by name, a custom one by its lengths. */
 const displayDash = (custom: ReadonlyMap<string, readonly number[]>) => referenceLineDash(custom, 'dash')
 const line = (
@@ -737,7 +777,12 @@ function Layers(
   const planDisplay = props.project.planDisplay
   const displayConfiguration = useMemo(() => activeConfiguration(planDisplay), [planDisplay])
   const displayShading = useMemo(() => resolveShading(displayConfiguration), [displayConfiguration])
-  const planLabels = useMemo(() => resolveLabels(displayConfiguration), [displayConfiguration])
+  // Labels are drawn for the active road only, in its class's format over the configuration's.
+  const activeClassId = classOf(planDisplay, props.alignment.id)?.id
+  const planLabels = useMemo(
+    () => resolveLabels(displayConfiguration, activeClassId),
+    [displayConfiguration, activeClassId],
+  )
   const roadLooks = useMemo(
     () =>
       new globalThis.Map(
@@ -764,12 +809,12 @@ function Layers(
     styles: resolveRoadStyles(displayConfiguration, undefined, 'selected'),
     labels: true,
   }
-  // Labels follow one format for the plan; a class can switch its road's labels off.
+  // A class can switch its road's labels off, and give them a format of its own.
   const stationLabelsShown = props.showLabels && planLabels.stations && activeLook.labels
   const curveLabelsShown = props.showLabels && planLabels.curves && activeLook.labels
   const culvertLabelsShown = props.showLabels && planLabels.culverts && activeLook.labels
   const labelLook = useMemo(() => {
-    const set = displayConfiguration.labels ?? {}
+    const set = labelSettings(displayConfiguration, activeClassId)
     // Unset values keep each label's own classes, so the built-in plan is unchanged.
     const style: React.CSSProperties = {}
     if (set.sizePt !== undefined) style.fontSize = `${set.sizePt * PX_PER_PT}px`
@@ -780,7 +825,7 @@ function Layers(
       style.textShadow =
         '0 0 2px var(--background), 0 0 2px var(--background), 0 0 3px var(--background), 0 0 3px var(--background)'
     return Object.keys(style).length ? style : undefined
-  }, [displayConfiguration])
+  }, [displayConfiguration, activeClassId])
   const ticks = useMemo(() => {
     if (!props.showLabels || labelInterval === null || pixelMetres === null) return fc([])
     return fc(
@@ -890,6 +935,12 @@ function Layers(
         const centreline = look?.styles.centreline
         const drawn = {
           ...(centreline?.style.width !== undefined ? { widthPx: centreline.style.width * PX_PER_PT } : {}),
+          // A width on the ground, divided by the Mercator scale here (`referenceLineWidth`).
+          ...(centreline?.style.widthM !== undefined
+            ? {
+                lineWidthM: centreline.style.widthM / Math.cos(((result.centerline[0]?.[1] ?? 0) * Math.PI) / 180),
+              }
+            : {}),
           dash: centreline ? displayDashKey(centreline.style) : 'solid',
           sortKey: -(look?.rank ?? 0),
         }
@@ -1028,16 +1079,44 @@ function Layers(
         rank: look.rank,
       })
       for (const key of Object.keys(out) as (keyof typeof out)[]) out[key].push(...parts[key])
+      // The centreline's marks follow the whole line; the line itself is drawn with the roads.
+      const centreline = look.styles.centreline
+      if (centreline.visible && centreline.style.marker && result.centerline.length > 1)
+        out.display.push(
+          line(result.centerline, {
+            alignmentId: road.id,
+            sortKey: -look.rank,
+            color: centreline.style.color ?? (active ? '#d97706' : (colors.get(road.id) ?? '#d97706')),
+            widthPt: centreline.style.width ?? 3,
+            dash: displayDashKey(centreline.style),
+            legendShape: 'line',
+            markKind: centreline.style.marker,
+          }),
+        )
+    }
+    // A pattern, marks or a ground width becomes MapLibre's properties and images (`planDisplayLook.ts`).
+    const symbols = new globalThis.Map<string, SheetSymbol>()
+    const marks: GeoJSON.Feature[] = []
+    const looked = (features: GeoJSON.Feature[]) => {
+      const result = withMapLooks(features, PLAN_PATTERNS, symbols)
+      marks.push(...result.marks)
+      return result.features
     }
     // Lower sort keys draw first; GeoJSON order is the fallback where a layer cannot sort.
     const sorted = (features: GeoJSON.Feature[]) =>
       fc([...features].sort((x, y) => Number(x.properties?.sortKey ?? 0) - Number(y.properties?.sortKey ?? 0)))
+    const corridor = sorted(looked(out.corridor)),
+      formation = sorted(looked(out.formation)),
+      edges = sorted(looked(out.edges)),
+      ditches = sorted(looked(out.ditches)),
+      display = looked(out.display)
     return {
-      corridor: sorted(out.corridor),
-      formation: sorted(out.formation),
-      edges: sorted(out.edges),
-      ditches: sorted(out.ditches),
-      display: sorted(out.display),
+      corridor,
+      formation,
+      edges,
+      ditches,
+      display: sorted([...display, ...marks]),
+      symbols: [...symbols.values()],
     }
   }, [
     analysis,
@@ -1058,6 +1137,7 @@ function Layers(
   const roadEdges = roadDisplay.edges
   const ditches = roadDisplay.ditches
   const displayShapes = roadDisplay.display
+  const displaySymbols = roadDisplay.symbols
   // Custom dashes travel by key (`displayDashKey`); the layers' dash expressions list the ones in use.
   const customDashes = useMemo(() => {
     const dashes = new globalThis.Map<string, number[]>()
@@ -1511,10 +1591,11 @@ function Layers(
       type: 'fill',
       source: 'road-corridor',
       // The clearing lines share the source; a fill layer would close each one into an area.
-      filter: ['==', ['geometry-type'], 'Polygon'],
+      filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!', ['has', 'pattern']]],
       layout: { 'fill-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
       paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['coalesce', ['get', 'opacity'], 0.28] },
     })
+    for (const layer of displayPatternLayers('road-corridor', 'road-corridor')) add(layer)
     add({
       id: 'road-clearing',
       type: 'line',
@@ -1538,21 +1619,24 @@ function Layers(
       id: 'road-formation',
       type: 'fill',
       source: 'road-formation',
+      filter: ['!', ['has', 'pattern']],
       layout: { 'fill-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
       paint: {
         'fill-color': ['coalesce', ['get', 'color'], '#fef3c7'],
         'fill-opacity': ['coalesce', ['get', 'opacity'], 0.55],
       },
     })
+    for (const layer of displayPatternLayers('road-formation', 'road-formation')) add(layer)
     // The configuration's shading over the formation: zones, materials, code pairs, attribute zones.
     add({
       id: 'road-display-fill',
       type: 'fill',
       source: 'road-display',
-      filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'role'], 'fill']],
+      filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'role'], 'fill'], ['!', ['has', 'pattern']]],
       layout: { 'fill-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
       paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['coalesce', ['get', 'opacity'], 0.45] },
     })
+    for (const layer of displayPatternLayers('road-display-fill', 'road-display')) add(layer)
     add({
       id: 'road-edges',
       type: 'line',
@@ -1610,6 +1694,21 @@ function Layers(
         'line-dasharray': displayDash(customDashes),
       },
     })
+    // Marks repeated along any road line whose look has them (`withMapLooks`); the image is in its colour.
+    add({
+      id: 'road-display-marks',
+      type: 'symbol',
+      source: 'road-display',
+      filter: ['==', ['get', 'role'], 'marks'],
+      layout: {
+        'symbol-placement': 'line',
+        'symbol-spacing': LINE_MARKER_SPACING * PX_PER_PT,
+        'icon-image': ['get', 'lineMarker'],
+        'icon-rotation-alignment': 'map',
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+    })
     add({
       id: 'road-alignments',
       type: 'line',
@@ -1617,7 +1716,7 @@ function Layers(
       layout: { 'line-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
       paint: {
         'line-color': ['get', 'color'],
-        'line-width': ['coalesce', ['get', 'widthPx'], ['case', ['get', 'selected'], 4, 2.5]],
+        'line-width': scaledLineWidth(['coalesce', ['get', 'widthPx'], ['case', ['get', 'selected'], 4, 2.5]]),
         'line-dasharray': displayDash(customDashes),
       },
     })
@@ -2053,14 +2152,18 @@ function Layers(
     map.setLayoutProperty('road-contours', 'visibility', props.showContours ? 'visible' : 'none')
     for (const id of [
       'road-corridor',
+      ...DISPLAY_PATTERN_LAYER_IDS['road-corridor'],
       'road-corridor-reach',
       'road-clearing',
       'road-formation',
+      ...DISPLAY_PATTERN_LAYER_IDS['road-formation'],
       'road-display-fill',
+      ...DISPLAY_PATTERN_LAYER_IDS['road-display-fill'],
       'road-edges',
       'road-display-band',
       'road-ditches',
       'road-display-line',
+      'road-display-marks',
     ])
       map.setLayoutProperty(id, 'visibility', props.showEarthwork && !props.terrainOnly ? 'visible' : 'none')
     // A custom dash is matched by key, so each dashed layer's expression follows the looks in use.
@@ -2090,14 +2193,18 @@ function Layers(
       'road-ground-drainage-snap',
       'road-ground-drainage-point',
       'road-corridor',
+      ...DISPLAY_PATTERN_LAYER_IDS['road-corridor'],
       'road-corridor-reach',
       'road-formation',
+      ...DISPLAY_PATTERN_LAYER_IDS['road-formation'],
       'road-display-fill',
+      ...DISPLAY_PATTERN_LAYER_IDS['road-display-fill'],
       'road-edges',
       'road-display-band',
       'road-ditches',
       'road-display-line',
       'road-clearing',
+      'road-display-marks',
       // A named point shows through the earthwork footprint and sits under the road that ends on it.
       REFERENCE_POINT_LAYER_ID,
       REFERENCE_ICON_LAYER_ID,
@@ -2186,7 +2293,7 @@ function Layers(
   useEffect(() => {
     if (!map || !isLoaded) return
     const images = new globalThis.Map(
-      [...props.bufferSymbols, ...props.referenceSymbols]
+      [...props.bufferSymbols, ...props.referenceSymbols, ...displaySymbols]
         .flatMap((symbol) => mapSymbolImages(symbol, window.devicePixelRatio || 1, PLAN_PATTERNS))
         .map((image) => [image.id, image]),
     )
@@ -2205,7 +2312,7 @@ function Layers(
     return () => {
       map.off('styleimagemissing', onMissing)
     }
-  }, [map, isLoaded, props.visibleBufferData, props.bufferSymbols, props.referenceSymbols])
+  }, [map, isLoaded, props.visibleBufferData, props.bufferSymbols, props.referenceSymbols, displaySymbols])
   useEffect(() => {
     if (!map || !isLoaded) return
     const located: ExpressionSpecification = ['==', ['get', 'id'], props.focusedReferenceId ?? '']

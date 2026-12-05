@@ -24,15 +24,21 @@ are DOM-free.
   none. The list's order is the draw order: the first class draws on top. Moving a road between
   classes does not touch the road, so no analysis runs again.
 - **Configurations** (`configurations`): a name, and everything else optional: the looks of each
-  component in each state (`styles`), each class's own looks and label switch (`classStyles`), code
-  lines (`codeLines`), the label format (`labels`) and the shading (`shading`).
+  component in each state (`styles`), each class's own looks, label switch and label format
+  (`classStyles`), code lines (`codeLines`), the label format (`labels`) and the shading (`shading`).
 - **The configuration the plan draws** (`activeId`). Absent, or an id the project no longer has,
   draws **PGMaps default** (`BUILT_IN_CONFIGURATION`), which is never stored.
 
-A look is the shared `SymbolStyle` with `visible`. A stored look keeps only what the person set; the
-plan draws a look's colour, line style (preset or custom dashes), width in points and opacity. A
-pattern, line marks or a width on the ground chosen in the shared look editor are not drawn on the
-plan and are not kept (`drawnPart`), and the dialog says so.
+A look is the shared `SymbolStyle` with `visible`. A stored look keeps only what the person set and
+what its component can draw (`drawnLook`, `planDisplayLook.ts`, by the component's `look` kind):
+
+| Kind    | Components                                              | Drawn                                                                       |
+| ------- | ------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `line`  | centreline, road edges, slope stakes, clearing, ditches | colour, line style, width in points or metres on the ground, marks, opacity |
+| `area`  | formation, cut, fill                                    | colour, opacity, pattern (with its colour)                                  |
+| `plain` | station ticks, culverts, the shading switch             | colour, line style, width in points, opacity                                |
+
+An area's outline is not drawn (the plan draws none) and is not kept. The dialog says so.
 
 The settings are parsed by hand (`parsePlanDisplay`) when a project opens; an unknown component,
 mode or attribute is refused with its reason. A project without `planDisplay` reads, saves and draws
@@ -107,15 +113,37 @@ Material, code-pair and attribute shading draw where the _Material, code pair an
 component is on for the road's class and state; cut and fill take the Cut and Fill components'
 looks.
 
+## Patterns, marks and ground widths
+
+A pattern, marks along a line and a width on the ground are carried on the styled feature as plain
+properties (`lookProperties`) and turned into one sheet symbol (`lookSymbol`), which the live plan,
+its legend and the plot book all draw, so the three agree. A look that sets none adds no property:
+PGMaps default draws exactly as before.
+
+- **On the plan** (`withMapLooks`): a pattern is a coloured tile (`fill-pattern`, the base fill
+  stepping aside for it) or, where `mapPatternsUseSdf` says, an SDF hatch on a layer of its own
+  (`-sdf-pattern`); images go through `keepSymbolImages`. Marks are a feature of their own
+  (`role: 'marks'`) on one symbol layer placed along the line (`road-display-marks`), so a line drawn
+  in pieces still has its marks spaced along the whole of it. A width on the ground is divided by
+  cos(latitude) and drawn through `scaledLineWidth`, as reference lines are.
+- **In the legend**: a patterned or marked row shows its symbol; the marks feature has no row.
+- **On plot-book sheets**: patterns and marks are drawn through the sheet's own symbol functions
+  (`areaSymbolOps`, `lineSymbolOps`) as an SVG fragment whose ids carry the chapter's prefix, so
+  several sheets share one document. A width on the ground is drawn at the sheet's scale.
+
 ## Code lines and labels
 
 **Code lines** draw a section code (any code the selected road's sections carry) as a line along the
 selected road, broken where a section does not have it.
 
-**Labels** have one format for the whole plan (`labels`): station, curve and culvert labels on or
+**Labels** have a format for the whole plan (`labels`): station, curve and culvert labels on or
 off, text size in points, a pale box, a halo or no background, and a text colour. Culvert labels are
-new and off by default. A class can switch its roads' labels off (`classStyles[id].labels`). With
-nothing set the labels are drawn as before, with no inline style.
+new and off by default. A class can switch its roads' labels off (`classStyles[id].labels`) and give
+them a format of its own (`classStyles[id].labelFormat`, **Labels for** in the dialog): each value
+it sets replaces the configuration's, and a value equal to what it would inherit is not kept, so it
+follows a later change (`withLabelFormat`, `resolveLabels(configuration, classId)`). Labels are drawn
+for the selected road only, in its class's format. With nothing set the labels are drawn as before,
+with no inline style.
 
 ## The legend
 
@@ -130,8 +158,13 @@ setup (`ReportChapter.planDisplayId`). Absent, the sheet draws its own linework 
 byte for byte. Set, `sheetDisplaySvg` draws the same styled features as the live plan for the sheet's
 window of stations, in the sheet's coordinates: widths are points on paper, an attribute band its
 millimetres on paper, and the sheet's legend lists what was drawn (one row; what does not fit is
-shown as "…"). An id the project no longer has draws PGMaps default. Only the chapter's own road is
-drawn on its sheets.
+shown as "…"). An id the project no longer has draws PGMaps default.
+
+Other roads are drawn too, as the plan draws them: each road's stations inside the sheet's frame
+(grown by the widest drawn part) are cut into runs (`stationRunsInFrame`), styled in the
+_other roads_ state of its class, and drawn under the chapter's road in class order. A road that does
+not reach the frame adds nothing. The legend names another road only where its centreline enters the
+frame itself; one whose batters alone reach in is drawn but not named.
 
 ## Editing
 
@@ -140,6 +173,23 @@ renamed, moved up or down and deleted in **Classes**; roads are assigned one at 
 several and moving them together, or by dragging a road onto a class. **Duplicate** copies a
 configuration with its looks; deleting the drawn configuration returns the plan to PGMaps default.
 PGMaps default itself cannot be edited: **New** or **Duplicate** first.
+
+## Moving configurations between projects
+
+**Export** writes the project's configurations as a plan display file (`planDisplayFile.ts`,
+schema `pgmaps-plan-display/v1`); **Import** adds a file's configurations beside the project's own.
+Roads do not travel: the file names the classes and keys each class look by its class's name, never
+by id, and holds no road. Reading (`readPlanDisplayFile`):
+
+- adds each configuration under a new id, renamed `Name (2)` where the project has the name, and
+  says so;
+- gives a class look to the project's class of the same name (case ignored), and adds a class with
+  no roads for a name the project lacks, saying so;
+- changes nothing already in the project, including which configuration the plan draws;
+- checks the result with the project file's own parser (`parsePlanDisplay`): a fault anywhere, or a
+  file that would take the project past a limit, refuses the whole file with its reason.
+
+The import is one undo step. A file larger than `PLAN_DISPLAY_FILE_MAX_BYTES` is refused unread.
 
 ## Limits
 
@@ -155,13 +205,13 @@ PGMaps default itself cannot be edited: **New** or **Duplicate** first.
 | Attribute band width             | 0.5–15 mm | `PLAN_BAND_WIDTH_LIMITS`             |
 | Default band width               | 5 mm      | `DEFAULT_BAND_WIDTH_MM`              |
 | Label text size                  | 6–16 pt   | `PLAN_LABEL_SIZE_LIMITS`             |
+| Plan display file size           | 1 MB      | `PLAN_DISPLAY_FILE_MAX_BYTES`        |
 
 ## Not built
 
 - **RoadEng's own display configuration files.** Reading or writing V12's stored plan display
   settings needs sample files that hold them; none of the public samples (`roadeng-samples-to-decide.md`)
   does. Until one is read, a RoadEng project's display settings are neither imported nor written back.
-- Line types with text or symbols along them, area patterns and ground-width lines on the plan: the
-  shared look editor offers them, the plan does not draw them yet.
-- Other roads on plot-book sheets.
-- Labels per class format (a class only switches its labels off).
+  PGMaps' own plan display file is not RoadEng's format.
+- Text along a line (RoadEng's line types that print a word): marks are PGMaps' symbols only.
+- Marks and ground widths on station ticks, culverts and the shading switch, and an area's outline.

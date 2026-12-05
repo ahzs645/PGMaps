@@ -22,6 +22,9 @@ import {
   withConfiguration,
   withoutClass,
   withoutConfiguration,
+  withLabelFormat,
+  labelSettings,
+  parsePlanDisplay as parseDisplay,
   type PlanDisplayConfiguration,
   type PlanDisplaySettings,
 } from './planDisplay'
@@ -222,6 +225,33 @@ describe('plan display model', () => {
       planDisplay: { classes: [{ id: 'k', name: 'K', alignmentIds: ['gone'] }] },
     })
     expect(without.planDisplay?.classes?.[0].alignmentIds).toEqual([])
+  })
+})
+
+describe('a class’s own label format', () => {
+  const base: PlanDisplayConfiguration = { id: 'c', name: 'C', labels: { sizePt: 8, background: 'halo' } }
+  it('reads over the configuration’s, value by value, and only for its own roads', () => {
+    const config = withLabelFormat(base, 'spur', { sizePt: 10, color: '#ff0000' })
+    expect(resolveLabels(config, 'spur')).toMatchObject({ sizePt: 10, background: 'halo', color: '#ff0000' })
+    expect(resolveLabels(config, 'main')).toMatchObject({ sizePt: 8, background: 'halo' })
+    expect(resolveLabels(config).color).toBeUndefined()
+    expect(labelSettings(config, 'spur')).toEqual({ sizePt: 10, background: 'halo', color: '#ff0000' })
+  })
+  it('keeps no value equal to what it inherits, so it follows a later change', () => {
+    const config = withLabelFormat(base, 'spur', { sizePt: 8, background: 'box' })
+    expect(config.classStyles?.spur?.labelFormat).toEqual({ background: 'box' })
+    const cleared = withLabelFormat(config, 'spur', { background: 'halo' })
+    expect(cleared.classStyles).toBeUndefined()
+    // The configuration's own format drops values equal to PGMaps' default.
+    expect(withLabelFormat(base, null, { sizePt: 6 }).labels).toBeUndefined()
+  })
+  it('survives the project file and keeps the class’s labels switch beside it', () => {
+    const config = withLabelFormat({ ...base, classStyles: { spur: { labels: false } } }, 'spur', { sizePt: 11 })
+    const parsed = parseDisplay(
+      { classes: [{ id: 'spur', name: 'Spur', alignmentIds: [] }], configurations: [config] },
+      [],
+    )
+    expect(parsed.configurations?.[0].classStyles?.spur).toEqual({ labels: false, labelFormat: { sizePt: 11 } })
   })
 })
 

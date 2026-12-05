@@ -83,14 +83,21 @@ const MAX_ZOOM = 24
  * doubles each zoom, and a pixel width is the same at both ends, so it stays constant.
  */
 export function referenceLineWidth(extra = 0, focusedId?: string | null): ExpressionSpecification {
-  const pixels: ExpressionSpecification = ['coalesce', ['get', 'lineWidth'], 1.75]
   const bonus: ExpressionSpecification = ['+', extra, ['case', ['==', ['get', 'id'], focusedId ?? ''], 1.75, 0]]
+  return scaledLineWidth(['coalesce', ['get', 'lineWidth'], 1.75], bonus)
+}
+/**
+ * A line's width: `pixels`, or a feature's `lineWidthM` (metres on the ground, already divided by
+ * cos(latitude)) drawn to scale, plus `bonus` pixels. One exponential interpolation over zoom, as
+ * `referenceLineWidth` explains; the road plan's display layers draw ground widths through it too.
+ */
+export function scaledLineWidth(pixels: ExpressionSpecification, bonus: number | ExpressionSpecification = 0) {
   const at = (zoom: number): ExpressionSpecification => [
     '+',
     bonus,
     ['case', ['has', 'lineWidthM'], ['*', ['get', 'lineWidthM'], 2 ** zoom / MERCATOR_M_PER_PX_AT_ZOOM_0], pixels],
   ]
-  return ['interpolate', ['exponential', 2], ['zoom'], 0, at(0), MAX_ZOOM, at(MAX_ZOOM)]
+  return ['interpolate', ['exponential', 2], ['zoom'], 0, at(0), MAX_ZOOM, at(MAX_ZOOM)] as ExpressionSpecification
 }
 /**
  * GeoJSON properties cannot carry an array to the style, so the dash travels by name: a preset by

@@ -78,9 +78,9 @@ const fontAttributes = (style?: SheetFontStyle) =>
   (style === 'bold' || style === 'bolditalic' ? ' font-weight="bold"' : '') +
   (style === 'italic' || style === 'bolditalic' ? ' font-style="italic"' : '')
 
-function svgParts(ops: readonly DrawOp[], encodeRgba: EncodeRgba | undefined, standalone: boolean) {
+function svgParts(ops: readonly DrawOp[], encodeRgba: EncodeRgba | undefined, standalone: boolean, prefix = '') {
   const defs: string[] = []
-  const counters = { clips: 0, textPaths: 0 }
+  const counters = { clips: 0, textPaths: 0, prefix }
   const body = drawSvg(ops, encodeRgba, standalone, defs, counters)
   return { defs: defs.join(''), body }
 }
@@ -91,7 +91,7 @@ function drawSvg(
   encodeRgba: EncodeRgba | undefined,
   standalone: boolean,
   defs: string[],
-  counters: { clips: number; textPaths: number },
+  counters: { clips: number; textPaths: number; prefix: string },
 ): string {
   const body: string[] = []
   const text = (value: string) => escapeXml(standalone ? value.replace(XML_FORBIDDEN, '') : value)
@@ -163,9 +163,9 @@ function drawSvg(
       case 'clip': {
         const clip = ++counters.clips
         defs.push(
-          `<clipPath id="sheet-clip-${clip}"><path d="${pathData(op.parts, true)}" clip-rule="evenodd"/></clipPath>`,
+          `<clipPath id="${counters.prefix}sheet-clip-${clip}"><path d="${pathData(op.parts, true)}" clip-rule="evenodd"/></clipPath>`,
         )
-        body.push(`<g clip-path="url(#sheet-clip-${clip})">`)
+        body.push(`<g clip-path="url(#${counters.prefix}sheet-clip-${clip})">`)
         open++
         break
       }
@@ -207,7 +207,7 @@ function drawSvg(
         break
       }
       case 'textPath': {
-        const id = `sheet-text-path-${++counters.textPaths}`
+        const id = `${counters.prefix}sheet-text-path-${++counters.textPaths}`
         const line = readingPath(op.path)
         defs.push(`<path id="${id}" d="${pathData([line], false)}" fill="none"/>`)
         const start = textPathStart(line, op.text, op.size, op.style, op.align, op.offset, op.family)
@@ -240,6 +240,16 @@ function fontFaces(fonts: SheetFontSources | undefined): string {
         `@font-face{font-family:'${GREAT_FOREST_CSS[family]}';src:url(${escapeXml(url)}) format('woff');}`,
     )
   return rules.length ? `<style>${rules.join('')}</style>` : ''
+}
+
+/**
+ * `ops` as a fragment to place inside another SVG document: its `<defs>` and body in one `<g>`. Its
+ * clip and text-path ids start with `idPrefix`, so several fragments can share one document (the
+ * plot book's sheets in one preview). Images must be URLs; no fonts are declared.
+ */
+export function sheetSvgFragment(ops: readonly DrawOp[], idPrefix: string): string {
+  const { defs, body } = svgParts(ops, undefined, false, safeId(idPrefix))
+  return `<g>${defs ? `<defs>${defs}</defs>` : ''}${body}</g>`
 }
 
 export function sheetSvg(
