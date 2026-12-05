@@ -136,6 +136,11 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   onLayerChange: (layer: TLayerId) => void
   onClose: () => void
   onSelect: (row: TRow) => void
+  /**
+   * Fill the parent as a page view of its own (a Map | Table switch) instead of docking under a
+   * map: no resize grip, no phone card, no close or expand buttons. The parent sets the height.
+   */
+  fill?: boolean
   title?: string
   emptyMessage?: string
   showOnlyInView?: boolean
@@ -224,6 +229,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
   onLayerChange,
   onClose,
   onSelect,
+  fill = false,
   title = 'Table',
   emptyMessage = 'No visible rows',
   showOnlyInView = false,
@@ -346,6 +352,14 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
       onSelect={onSelect}
     />
   )
+
+  if (fill) {
+    return (
+      <div role="region" aria-label={title} className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+        {renderBody()}
+      </div>
+    )
+  }
 
   return (
     <>

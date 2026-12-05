@@ -87,10 +87,17 @@ The middleware serves the catalog, config and named station JSON under
 `data/`. The browser fetches weather and streamflow from their public feeds
 at runtime.
 
-Both station maps use the shared light/dark Carto basemap. The watershed
-overlay and membership filter use Freshwater Atlas named watershed 8886 in
-PGMaps' existing stream-order-8 boundary snapshot. Filtering changes map and
-browser membership. Water stations already selected remain in the comparison.
+Both station maps use the shared light/dark Carto basemap. The dashed watershed
+overlay is Freshwater Atlas named watershed 8886 in PGMaps' existing
+stream-order-8 boundary snapshot; it is drawn for reference only, and every
+station is listed whether it falls inside it or not.
+
+Each station browser has a **Map | Table** switch above its map. Table shows the
+same stations as the shared map table (`useMapTable({ fill: true })`), filling
+the map's place rather than docking under the small map: search, sort, column
+stats, column picker and CSV as on every map page. Picking a row selects the
+station as a map click does. On the water tab the open table is kept in the URL
+(`?table=stations`).
 
 ## Weather stations and measured air
 

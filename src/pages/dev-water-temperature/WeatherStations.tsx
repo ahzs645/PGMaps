@@ -22,7 +22,8 @@ import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColu
 import { defineTableSource, MapTableBridge, useMapTable, useMapTableState } from '@/components/map/useMapTable'
 import { cn } from '@/lib/utils'
 import { FitStations } from './FitStations'
-import { inNechako, NechakoOutline, NechakoScope, type useNechakoBoundary } from './NechakoScope'
+import { NechakoOutline, type useNechakoBoundary } from './NechakoScope'
+import { MapTableSwitch } from './MapTableSwitch'
 import { WEATHER_EXPLORER_URL } from './source'
 import type { DateRange } from './data'
 import { useSourceResource } from './useSourceResource'
@@ -62,23 +63,11 @@ const WEATHER_COLUMNS = [
 const coverage = (station: WeatherStation) =>
   station.range ? `Through ${station.range[1]}` : 'Awaiting processed data'
 
-export function WeatherStations({
-  boundary,
-  nechakoOnly,
-  setNechakoOnly,
-}: {
-  boundary: ReturnType<typeof useNechakoBoundary>
-  nechakoOnly: boolean
-  setNechakoOnly: (active: boolean) => void
-}) {
+export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useNechakoBoundary> }) {
   const catalog = useSourceResource(loadWeatherStations)
   const [selectedId, setSelectedId] = useState('')
   const [search, setSearch] = useState('')
-  const outline = boundary.boundary
-  const scoped = useMemo(
-    () => catalog.data?.filter((station) => !nechakoOnly || !outline || inNechako(outline, station)) ?? [],
-    [catalog.data, nechakoOnly, outline],
-  )
+  const scoped = useMemo(() => catalog.data ?? [], [catalog.data])
   const filtered = useMemo(
     () =>
       scoped.filter((station) => `${station.id} ${station.name}`.toLowerCase().includes(search.trim().toLowerCase())),
@@ -113,14 +102,20 @@ export function WeatherStations({
     state: tableState,
     selectedRowId: station?.id ?? null,
     onSelectRow: (item: WeatherStation) => setSelectedId(item.id),
-    inlineButton: true,
+    fill: true,
   })
 
   return (
     <div className="grid items-start gap-3 p-3 lg:grid-cols-[clamp(320px,33vw,480px)_minmax(0,1fr)]">
       <section aria-label="Weather station browser" className="min-w-0 space-y-2 rounded-xl border bg-card p-3">
-        <h2 className="text-base font-semibold">Weather stations</h2>
-        <div className="relative h-72 overflow-hidden rounded-lg border lg:h-[340px]">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">Weather stations</h2>
+          <MapTableSwitch table={table} label="Show weather stations as" />
+        </div>
+        <div
+          hidden={Boolean(table.activeSource)}
+          className="relative h-72 overflow-hidden rounded-lg border lg:h-[340px]"
+        >
           <StationMap
             center={[-123.8, 54.1]}
             zoom={5.4}
@@ -158,9 +153,10 @@ export function WeatherStations({
               </MapMarker>
             ))}
           </StationMap>
-          {table.button && <div className="absolute left-2 top-2 z-10">{table.button}</div>}
-          {table.layout.bottomPane}
         </div>
+        {table.activeSource && (
+          <div className="h-72 overflow-hidden rounded-lg border lg:h-[340px]">{table.layout.bottomPane}</div>
+        )}
         <div
           aria-label="Map legend"
           role="group"
@@ -173,7 +169,6 @@ export function WeatherStations({
             <LegendItem color={NECHAKO_COLOR} label="Nechako watershed" swatchShape="dashed-line" />
           )}
         </div>
-        <NechakoScope {...boundary} active={nechakoOnly} onChange={setNechakoOnly} />
         <SearchInput
           value={search}
           onChange={(event) => setSearch(event.target.value)}

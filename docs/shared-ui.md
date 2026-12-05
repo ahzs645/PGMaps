@@ -705,6 +705,11 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   the page already has a map toolbar there, pass `inlineButton: true` and render
   `table.button` in that toolbar, with `buttonClassName` to match the toolbar's control
   height (`h-8 min-w-8` beside 32 px controls). Never position it per page.
+- **Table as a view:** where the map is a small panel beside other content (the
+  water temperature station browsers), pass `fill: true` and swap map and table
+  with the page's own Map | Table switch (`table.open()` / `table.close()`): the
+  pane fills a container the page sizes in the map's place, with no corner
+  button, grip, close button or phone card.
 - **Camera:** rows fly by default. Pass `flyOnSelect: false` when `onSelectRow`
   already moves the camera, so the two do not fight.
 - **URL:** pass `url: false` on a page that writes its URL outside the router
