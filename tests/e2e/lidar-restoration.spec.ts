@@ -129,7 +129,7 @@ test('real LAZ worker, raster map, GIS export, result invalidation and both libr
   await page.goto('/dev/forestry')
   await expect(page.getByRole('link', { name: 'Open LiDAR road restoration' })).toBeVisible()
   await page.goto('/dev/lidar')
-  await expect(page.getByRole('link', { name: 'Local LiDAR road restoration' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open LiDAR road restoration' })).toBeVisible()
 })
 
 test('rejects malformed files and can run again with LAS on the LiDAR route', async ({ page }) => {

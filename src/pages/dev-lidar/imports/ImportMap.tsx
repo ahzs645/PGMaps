@@ -5,6 +5,7 @@ import { LidarControl } from 'maplibre-gl-lidar'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import 'maplibre-gl-lidar/style.css'
 import type { Basemap } from '../basemaps'
+import { useLidarFrame } from '../lidarFrame'
 import { rasterPreview, rasterValue } from './raster'
 import { featureName } from './vector'
 import { hideNativeLoadSection } from './las'
@@ -54,9 +55,23 @@ export function ImportMap(props: Props) {
     [error, setError] = useState(''),
     // Counts style loads: a theme or basemap change drops the layers, and the effects add them again.
     [styleRevision, setStyleRevision] = useState(0)
+  // On 3D terrain an imported cloud stands at its own elevations; flat, GeoLibre lowers it.
+  const onTerrain = useLidarFrame()?.terrain3d ?? false
+  const terrainRef = useRef(onTerrain)
   useLayoutEffect(() => {
     latest.current = props
+    terrainRef.current = onTerrain
   })
+  useEffect(() => {
+    const control = pointControl.current
+    if (!ready || !control) return
+    if (onTerrain) control.setZOffsetEnabled(false)
+    else if (!control.getState().zOffsetEnabled) {
+      const base = control.getState().zOffsetBase
+      control.setZOffsetEnabled(true)
+      if (base !== undefined) control.setZOffset(-base)
+    }
+  }, [ready, onTerrain, pointId])
   /** The selection layers, on the first load and again after every style change. */
   const installLayers = (instance: MapLibreMap) => {
     const addLayer = (layer: Parameters<MapLibreMap['addLayer']>[0]) => {
@@ -291,6 +306,10 @@ export function ImportMap(props: Props) {
           progress.loadedPoints.toLocaleString(DEFAULT_LOCALE) + ' loaded points · streaming budget 750,000',
         )
     })
+    control.on('load', () => {
+      // GeoLibre lowers each cloud it loads; on terrain it keeps its own elevations.
+      if (active && terrainRef.current) control.setZOffsetEnabled(false)
+    })
     control.on('pointclick', (event) => {
       if (active && event.point)
         latest.current.onPointStatus('Picked point: ' + JSON.stringify(event.point).slice(0, 1800))
@@ -330,7 +349,6 @@ export function ImportMap(props: Props) {
       <LidarMap
         basemap={props.basemap}
         onStyleReady={installLayers}
-        lidarControl={() => pointControl.current}
         center={[-122.812, 53.894]}
         zoom={13}
         saveImage

@@ -94,6 +94,11 @@ export function installHeightDetail(map: Map, data: Awaited<ReturnType<typeof lo
       'workflow-gaps',
     )
 }
+/**
+ * Shows the 1 m layer once its image is on the map, keeping the overview until then. While it
+ * loads the layer stays visible at opacity 0: MapLibre loads no source whose layers are all hidden,
+ * so a layer hidden until its source had loaded never loaded, and past zoom 16 the map drew nothing.
+ */
 export function applyHeightDetail(
   map: Pick<Map, 'getLayer' | 'setLayoutProperty' | 'setPaintProperty' | 'setLayerZoomRange'>,
   enabled: boolean,
@@ -101,8 +106,8 @@ export function applyHeightDetail(
   ready: boolean,
 ) {
   if (map.getLayer(DETAIL_LAYER)) {
-    map.setLayoutProperty(DETAIL_LAYER, 'visibility', enabled && ready ? 'visible' : 'none')
-    map.setPaintProperty(DETAIL_LAYER, 'raster-opacity', opacity)
+    map.setLayoutProperty(DETAIL_LAYER, 'visibility', enabled ? 'visible' : 'none')
+    map.setPaintProperty(DETAIL_LAYER, 'raster-opacity', ready ? opacity : 0)
   }
   if (map.getLayer('canopy-heatmap-height'))
     map.setLayerZoomRange('canopy-heatmap-height', 0, enabled && ready ? 16 : 24)

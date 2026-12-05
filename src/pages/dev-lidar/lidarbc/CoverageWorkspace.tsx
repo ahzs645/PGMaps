@@ -34,7 +34,7 @@ import { areaCoverage, tileId, type AreaCoverage, type TileCoverage } from '@/li
 import { sampleRgba } from '@/lib/lidar/demFileCoverage'
 import { areaChoices, joinedArea, type PickedTile } from '@/lib/lidar/lidarBcSelection'
 import type { Basemap } from '../basemaps'
-import { LidarBasemapControl } from '../LidarMap'
+import { LidarBasemapControl, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { LIDAR_BASE } from '../workspaceTools'
 import {
@@ -793,6 +793,7 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
           onMoveEnd={(state) => setView({ bounds: state.bounds, zoom: state.zoom })}
         >
           <SatelliteImagery visible={basemap === 'satellite'} />
+          <LidarTerrain />
           {shownCoverage && (
             <MapGeoJsonLayer
               data={shownCoverage}

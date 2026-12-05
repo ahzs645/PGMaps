@@ -614,7 +614,9 @@ the rule belongs upstream in `@pgmaps/geo-toolkit` for them.
   toolbar stays on one row at any pane width. `ActiveFilterChip` shows one such
   setting beside the closed button and clears it. It sets `container` itself when
   its button is in a `FullscreenPanel`. Pass `children` as a function to get a
-  `close` for a control that starts work elsewhere. The road design station table is the
+  `close` for a control that starts work elsewhere, and `open` with `onOpenChange`
+  when the page also opens the panel itself (the LiDAR toolbar's _Point cloud_,
+  which the sidebar's _Show 3D points_ opens). The road design station table is the
   reference: in a panel it portals both buttons into the panel header
   (`variant="ghost"`, `buttonClassName="size-8"`, `align="end"`) through
   `useChartHeaderControls`, and its chips take a row only while a filter is on.
@@ -1451,6 +1453,9 @@ const handoff = useMapLayerHandoff('road-wayback', release ? { key: release.id, 
   style has moved it since. `RegionalReliefLayer` there is the regional hill shading the road
   designer and the outdoors planner both draw: under the basemap's water on the plain map, over
   imagery and under the labels with Satellite on (`src/lib/mapReliefPlace.ts`, DOM-free). Nothing survives `setStyle`, which drops every source.
+  `RegionalTerrain` in the same file is those tiles as 3D ground, capped at
+  `REGIONAL_RELIEF_MAX_ZOOM` (about 20 m cells): the light terrain every LiDAR map offers from its
+  Basemap panel (`LidarTerrain`). Give a map 3D ground through it rather than a source of its own.
 - A changed `tiles` on a plain `MapRasterLayer` reloads in place too (`setTiles`), tile by tile, so
   two versions show side by side until the last arrives. Use that where a patchwork is harmless;
   a timeline or a data layer hands over.

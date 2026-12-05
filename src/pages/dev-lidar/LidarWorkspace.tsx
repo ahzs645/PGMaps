@@ -17,7 +17,8 @@ import { lidarTableSources } from './lidarTable'
 import { useLidarWorkspace } from './useLidarWorkspace'
 import { ModelComparisonWorkspace } from './comparisons/ModelComparisonWorkspace'
 import { InventoryWorkspace } from './inventory/InventoryWorkspace'
-import { lazy, Suspense, useMemo, type CSSProperties } from 'react'
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react'
+import type { LidarControl } from 'maplibre-gl-lidar'
 import { VolumeWorkspace } from './volume/VolumeWorkspace'
 
 const CoverageWorkspace = lazy(() =>
@@ -29,6 +30,8 @@ const ImportWorkspace = lazy(() => import('./imports/ImportWorkspace').then((m) 
 
 export function LidarWorkspace(props: { analysisBase: string; cloudBase: string }) {
   const controller = useLidarWorkspace(props)
+  // The map's point-cloud control, for the toolbar's point cloud panel.
+  const [pointControl, setPointControl] = useState<LidarControl | null>(null)
   const {
     tool,
     summary,
@@ -45,10 +48,11 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     sceneGround,
     setSceneGround,
     color,
-    toolsOpen,
-    setToolsOpen,
+    pointRamp,
     basemap,
     setBasemap,
+    terrain3d,
+    setTerrain3d,
     openTool,
     panelOpen,
     setPanelOpen,
@@ -120,8 +124,8 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     [basemap, labels, setLabels, hillshade, setHillshade],
   )
   const frame = useMemo<LidarFrame | null>(
-    () => (toolId ? { toolId, basemap, setBasemap, openTool } : null),
-    [toolId, basemap, setBasemap, openTool],
+    () => (toolId ? { toolId, basemap, setBasemap, terrain3d, setTerrain3d, openTool } : null),
+    [toolId, basemap, setBasemap, terrain3d, setTerrain3d, openTool],
   )
   const table = useMapTable({
     sources: tableSources,
@@ -193,8 +197,8 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
         minTreeHeight={minTreeHeight}
         focus={focus}
         color={color}
-        toolsOpen={toolsOpen}
-        onToolsOpenChange={setToolsOpen}
+        pointRamp={pointRamp}
+        onPointControl={setPointControl}
         basemap={basemap}
         mapOverlays={mapOverlays}
         surfaceVisible={surfaceVisible}
@@ -205,7 +209,9 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
       >
         <MapTableBridge table={table} />
       </NativeLidarMap>
-      <LidarMapToolbar controller={controller}>{table.button}</LidarMapToolbar>
+      <LidarMapToolbar controller={controller} pointControl={pointControl}>
+        {table.button}
+      </LidarMapToolbar>
       <LidarLegend controller={controller} className={inspectorPane ? 'max-lg:hidden' : undefined} />
     </div>
   )

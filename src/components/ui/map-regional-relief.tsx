@@ -93,3 +93,12 @@ export function RegionalReliefLayer({
     />
   )
 }
+
+/**
+ * The app's light 3D terrain: the regional relief's own Terrarium tiles, capped at the same zoom
+ * (`REGIONAL_RELIEF_MAX_ZOOM`, about 20 m cells in BC), so it loads what the relief already reads
+ * and stays a context surface, never a survey one. Mount it to raise the map; unmount to flatten.
+ */
+export function RegionalTerrain({ id, exaggeration = 1 }: { id: string; exaggeration?: number }) {
+  return <MapTerrain id={id} dem={DEM} terrainOnly terrain exaggeration={exaggeration} />
+}

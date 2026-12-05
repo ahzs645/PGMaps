@@ -16,11 +16,13 @@ export type DevEntry = {
   icon: ElementType
   color: string
   label: string
+  /** A short line under the description, such as what the tool makes. */
+  detail?: string
   subpages?: DevSubpage[]
 }
 
 /** A dev tool card: the whole card opens the page; subpage chips link deeper. Shared by /dev and section hubs like /dev/forestry. */
-export function DevCard({ title, description, href, icon: Icon, color, label, subpages }: DevEntry) {
+export function DevCard({ title, description, href, icon: Icon, color, label, detail, subpages }: DevEntry) {
   return (
     <div className="group relative flex h-full flex-col rounded-lg border bg-card p-5 transition-all duration-200 hover:border-primary/50 hover:shadow-lg sm:p-6">
       {/* Stretched link makes the whole card open the main page, while the
@@ -38,6 +40,7 @@ export function DevCard({ title, description, href, icon: Icon, color, label, su
 
       <h2 className="text-xl font-semibold text-foreground">{title}</h2>
       <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{description}</p>
+      {detail && <p className="mt-3 text-xs font-medium text-muted-foreground">{detail}</p>}
 
       <div className="mt-5 flex items-center gap-1 text-sm font-medium text-primary transition-all group-hover:gap-2">
         Open dev page

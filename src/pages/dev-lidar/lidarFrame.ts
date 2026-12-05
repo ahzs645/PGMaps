@@ -7,6 +7,9 @@ export interface LidarFrame {
   toolId: LidarToolId
   basemap: Basemap
   setBasemap: (basemap: Basemap) => void
+  /** Raise every LiDAR map onto the app's light regional terrain (`RegionalTerrain`). */
+  terrain3d: boolean
+  setTerrain3d: (terrain3d: boolean) => void
   openTool: (id: LidarToolId | undefined) => void
 }
 

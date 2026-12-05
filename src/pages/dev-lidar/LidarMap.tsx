@@ -5,6 +5,8 @@ import { captureMapImage } from '@pgmaps/geo-toolkit/map/map-capture'
 import { ImageDown } from 'lucide-react'
 import { Map as ToolkitMap, MapControls, MapScaleBar, useMap, type MapLayersOverlay } from '@/components/ui/map'
 import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
+import { MapFloatingPanel } from '@/components/ui/map-overlays'
+import { RegionalTerrain } from '@/components/ui/map-regional-relief'
 import {
   BASEMAP_CHOICES,
   basemapStyles,
@@ -64,8 +66,8 @@ const REGIONAL_DEM: MapTerrainProps['dem'] = {
 }
 
 /**
- * Relief around the survey, over the imagery and under the LiDAR layers. `reliefOnly` matters:
- * maplibre-gl-lidar owns the map's 3D terrain, and a plain `MapTerrain` would clear it.
+ * Relief around the survey, over the imagery and under the LiDAR layers. `reliefOnly` keeps it from
+ * touching the map's 3D terrain, which `LidarTerrain` owns.
  */
 export function RegionalHillshade() {
   return (
@@ -85,9 +87,33 @@ export function LidarBasemapControl({ overlays }: { overlays?: ReadonlyArray<Map
       choices={BASEMAP_CHOICES}
       value={frame.basemap}
       onChange={frame.setBasemap}
-      overlays={overlays}
+      overlays={[
+        ...(overlays ?? []),
+        {
+          id: 'terrain3d',
+          label: '3D terrain',
+          description: 'Light regional terrain (about 20 m), on every LiDAR map',
+          checked: frame.terrain3d,
+          onCheckedChange: frame.setTerrain3d,
+        },
+      ]}
     />
   )
+}
+
+/**
+ * The workspace's 3D terrain choice on this map: the app's light regional terrain
+ * (`RegionalTerrain`), the one 3D terrain every LiDAR map uses. Turned on over a flat view, it
+ * tilts the map so the relief shows. Outside the workspace it draws nothing.
+ */
+export function LidarTerrain() {
+  const frame = useLidarFrame()
+  const { map, isLoaded } = useMap()
+  const on = !!frame?.terrain3d
+  useEffect(() => {
+    if (on && map && isLoaded && map.getPitch() < 20) map.easeTo({ pitch: 55, duration: 600 })
+  }, [on, map, isLoaded])
+  return on ? <RegionalTerrain id="lidar-3d" /> : null
 }
 
 /** Saves what the map shows; `overlays` adds a point cloud drawn on a separate canvas. */
@@ -131,11 +157,14 @@ function SaveMapImage({ overlays }: { overlays?: () => Promise<CanvasImageSource
  *
  * A theme or basemap change replaces the map's style, and the new style holds none of the layers
  * a page added itself. On the first load and after every such change this map puts its anchors
- * back (`installLidarAnchors`), restores maplibre-gl-lidar's 3D terrain, and calls `onStyleReady`,
+ * back (`installLidarAnchors`) and calls `onStyleReady`,
  * where a page adds its sources and layers again (each add checking what is already there) and
  * reapplies their state. Custom layers (deck.gl meshes and points) are not part of a style and
  * survive the change. Layers go under `LABEL_ANCHOR`; the imagery and relief have their own anchors.
  */
+/** The look the map status bar has, for every chip stacked above it. */
+export const MAP_CHIP = 'rounded-md border border-border bg-background/85 shadow-sm backdrop-blur'
+
 export function LidarMap({
   basemap,
   labels = true,
@@ -144,10 +173,10 @@ export function LidarMap({
   onMapCreate,
   onStyleReady,
   onCreateError,
-  lidarControl,
   children,
   saveImage = false,
   imageOverlays,
+  status,
   ...options
 }: {
   basemap: Basemap
@@ -160,16 +189,16 @@ export function LidarMap({
   /** Runs on the first load and after every style change, to add the page's layers again. */
   onStyleReady?: (map: MapLibreMap) => void
   onCreateError: (error: unknown) => void
-  /** The point-cloud control, whose 3D terrain a style change clears. */
-  lidarControl?: () => LidarControl | null
   children?: ReactNode
   saveImage?: boolean
   /** Frames of anything drawn outside the map's canvas, for a saved image to include. */
   imageOverlays?: () => Promise<CanvasImageSource[]>
+  /** A one-line note on what the map draws, stacked under the scale bar above the status bar. */
+  status?: ReactNode
 } & Pick<MapOptions, 'bounds' | 'fitBoundsOptions' | 'center' | 'zoom' | 'bearing' | 'pitch'>) {
-  const latest = useRef({ onStyleReady, labels, lidarControl })
+  const latest = useRef({ onStyleReady, labels })
   useLayoutEffect(() => {
-    latest.current = { onStyleReady, labels, lidarControl }
+    latest.current = { onStyleReady, labels }
   })
   const mapRef = useRef<MapLibreMap | null>(null)
   const [styleLoads, setStyleLoads] = useState(0)
@@ -180,8 +209,6 @@ export function LidarMap({
     const ready = () => {
       installLidarAnchors(map)
       applyBasemapLabels(map, latest.current.labels, true)
-      const control = latest.current.lidarControl?.()
-      if (control?.getState().terrainEnabled && !map.getTerrain()) control.setTerrain(true)
       latest.current.onStyleReady?.(map)
       setStyleLoads((count) => count + 1)
     }
@@ -226,10 +253,21 @@ export function LidarMap({
       onMapCreate={create}
       onCreateError={onCreateError}
     >
-      {/* MapLibre's scale control stayed on at any pitch, so this never hides; it clears the status strip. */}
-      <MapScaleBar hideAbovePitch={MAX_PITCH} className="bottom-[4.5rem]" />
+      {/*
+        One stack above the status bar, on its left edge and in its look: the scale bar (never
+        hidden, as MapLibre's scale control stayed on at any pitch) and the page's status note.
+      */}
+      <MapFloatingPanel
+        position="bottom-left"
+        reserveLegendSpace={false}
+        className="pointer-events-none left-2.5 flex max-w-[calc(100%-1.25rem)] flex-col items-start gap-2 md:max-w-[calc(100%-17rem)]"
+      >
+        <MapScaleBar hideAbovePitch={MAX_PITCH} className={`static ${MAP_CHIP}`} />
+        {status}
+      </MapFloatingPanel>
       {/* Under the relief and the LiDAR layers: the anchor is put back on every style load. */}
       <SatelliteImagery visible={basemap === 'satellite'} beforeId={IMAGERY_ANCHOR} />
+      <LidarTerrain />
       {children}
     </ToolkitMap>
   )

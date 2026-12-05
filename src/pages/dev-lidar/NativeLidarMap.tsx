@@ -17,7 +17,8 @@ import * as maplibregl from 'maplibre-gl'
 import { type Map as MapLibreMap } from 'maplibre-gl'
 import type { MapLayersOverlay } from '@/components/ui/map'
 import { hideNativeLoadSection } from './imports/las'
-import { LidarControl, type ColorSchemeType } from 'maplibre-gl-lidar'
+import { COLORMAPS, LidarControl, type ColorSchemeType, type ColormapName } from 'maplibre-gl-lidar'
+import { pluginRamp, pointRampColors, POINT_RAMP_COLORMAP, type PointRampChoice } from './pointCloudRamp'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import 'maplibre-gl-lidar/style.css'
 import type { AnalysisSummary, RasterKey } from './types'
@@ -35,8 +36,12 @@ import {
   type CanopyHeatmaps,
 } from './canopyHeatmaps'
 import { sceneOffset } from './roofInspection'
+import { useLidarFrame } from './lidarFrame'
 import type { Basemap } from './basemaps'
-import { LidarMap, pointCloudFrame, RegionalHillshade } from './LidarMap'
+import { orderControlStreaming } from './pointStreamingOrder'
+import { groundNear, nextViewGround } from './viewGround'
+import { readSourceGrid, type SourceGrid } from '@/lib/lidar/sourceGrids'
+import { LidarMap, MAP_CHIP, pointCloudFrame, RegionalHillshade } from './LidarMap'
 import { CAMERA_PARAM, formatCamera, parseCamera } from './mapCamera'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { Notification } from '@/components/ui/notification'
@@ -81,8 +86,10 @@ interface Props {
   minTreeHeight: number
   focus: { index: number; revision: number; center?: [number, number]; zoom?: number }
   color: ColorSchemeType
-  toolsOpen: boolean
-  onToolsOpenChange: (open: boolean) => void
+  /** The point colours, from the application's ramps (`pointCloudRamp.ts`). */
+  pointRamp: PointRampChoice
+  /** The point-cloud control, for PGMaps' own point cloud panel; null once the map goes. */
+  onPointControl?: (control: LidarControl | null) => void
   basemap: Basemap
   /** Switches for the map's Basemap panel (labels, relief). */
   mapOverlays?: ReadonlyArray<MapLayersOverlay>
@@ -98,6 +105,24 @@ export function NativeLidarMap(props: Props) {
   const sharedCamera = useRef(!!sharedView)
   const map = useRef<MapLibreMap | null>(null)
   const lidar = useRef<LidarControl | null>(null)
+  // On 3D terrain the points and meshes stand at their own elevations (`sceneOffset`).
+  const onTerrain = useLidarFrame()?.terrain3d ?? false
+  // On the flat map, the ground under the view's centre (`viewGround.ts`), unless a tree or a
+  // benchmark has set the scene's ground.
+  const [viewGround, setViewGround] = useState<number | null>(null)
+  const ground = props.sceneGround ?? viewGround
+  const offset = sceneOffset(ground, onTerrain)
+  const origin = onTerrain
+    ? 'own elevations on 3D terrain'
+    : props.sceneGround !== null
+      ? `local ground origin ${props.sceneGround.toFixed(1)} m`
+      : viewGround !== null
+        ? `ground at the view ${viewGround} m`
+        : 'whole-tile origin'
+  const latestOffset = useRef({ offset, onTerrain, origin })
+  useLayoutEffect(() => {
+    latestOffset.current = { offset, onTerrain, origin }
+  })
   const cloudId = useRef<string | null>(null)
   const latest = useRef(props)
   useLayoutEffect(() => {
@@ -122,7 +147,7 @@ export function NativeLidarMap(props: Props) {
       props.treeCrop,
       props.inspectionView,
       props.pointStatus,
-      props.sceneGround,
+      origin,
       props.workflowOptions.mode,
       props.workflowOptions.threshold,
     ],
@@ -133,7 +158,7 @@ export function NativeLidarMap(props: Props) {
       props.treeCrop,
       props.inspectionView,
       props.pointStatus,
-      props.sceneGround,
+      origin,
       props.workflowOptions.mode,
       props.workflowOptions.threshold,
     ],
@@ -152,7 +177,7 @@ export function NativeLidarMap(props: Props) {
           ? (props.pointStatus ??
               `${props.treeCrop.points.length.toLocaleString(DEFAULT_LOCALE)} isolated original returns · crown-column crop · candidates unvalidated`)
           : props.cloud
-            ? `Original points · ${props.sceneGround === null ? 'whole-tile' : `local ground ${props.sceneGround.toFixed(1)} m`} viewing origin · budget 750,000`
+            ? `Original points · ${origin} · budget 750,000`
             : props.modelActive
               ? 'Experimental Roofer model · amber roofs / blue walls · unverified patch input'
               : isHeatmapMode(props.workflowOptions.mode)
@@ -190,7 +215,7 @@ export function NativeLidarMap(props: Props) {
         title: 'GeoLibre · 3D LiDAR',
         restoreFromUrl: false,
         shareUrl: false,
-        collapsed: !latest.current.toolsOpen,
+        collapsed: true,
         panelWidth: 290,
         closeOnOutsideClick: false,
         autoZoom: false,
@@ -203,13 +228,14 @@ export function NativeLidarMap(props: Props) {
       })
       instance.addControl(control, 'top-left')
       hideNativeLoadSection(instance.getContainer())
+      // PGMaps' point cloud panel (`PointCloudPanel`, on the map toolbar) replaces GeoLibre's own,
+      // so its button never shows and its panel never opens.
+      const button = control.getContainer()
+      if (button) button.hidden = true
       lidar.current = control
-      control.on('expand', () => {
-        if (active) latest.current.onToolsOpenChange(true)
-      })
-      control.on('collapse', () => {
-        if (active) latest.current.onToolsOpenChange(false)
-      })
+      latest.current.onPointControl?.(control)
+      // Coarse levels first, so the whole view has points before the centre is refined.
+      control.on('statechange', () => orderControlStreaming(control))
       control.on('loaderror', (event) => {
         if (active) setError(String(event.error ?? 'Point-cloud loading failed'))
       })
@@ -219,9 +245,7 @@ export function NativeLidarMap(props: Props) {
       control.on('streamingprogress', () => {
         const progress = control.getStreamingProgress()
         if (active && latest.current.cloud && progress)
-          setStatus(
-            `Original points · ${latest.current.sceneGround === null ? 'whole-tile origin' : `local ground origin ${latest.current.sceneGround.toFixed(1)} m`} · budget 750,000`,
-          )
+          setStatus(`Original points · ${latestOffset.current.origin} · budget 750,000`)
       })
       setReady(true)
       setStatus('Native MapLibre viewer · processed layers at 1 m source resolution')
@@ -307,6 +331,7 @@ export function NativeLidarMap(props: Props) {
       active = false
       abort.abort()
       lidar.current = null
+      latest.current.onPointControl?.(null)
       map.current = null
     }
   }
@@ -448,21 +473,54 @@ export function NativeLidarMap(props: Props) {
     if (instance.getLayer('analysis-building-model')) instance.removeLayer('analysis-building-model')
     if (props.buildingModel) {
       try {
-        instance.addLayer(buildingMeshLayer(props.buildingModel, -sceneOffset(props.sceneGround)))
+        instance.addLayer(buildingMeshLayer(props.buildingModel, -offset))
       } catch (e) {
         // Publish a synchronous MapLibre/WebGL failure as visible error UI.
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setError(`Building mesh could not render: ${String(e)}`)
       }
     }
-  }, [ready, styleRevision, props.buildingModel, props.sceneGround])
+  }, [ready, styleRevision, props.buildingModel, offset])
 
   useEffect(() => {
     const control = lidar.current
     if (!ready || !control) return
     control.setZOffsetEnabled(true)
-    control.setZOffset(sceneOffset(props.sceneGround))
-  }, [ready, props.sceneGround])
+    control.setZOffset(offset)
+  }, [ready, offset])
+
+  // Points on the flat map follow the ground under the view's centre, read from the tile's 1 m DTM
+  // after each move; without it they stay on the tile's lowest elevation, which the status names.
+  const followView = ready && props.cloud && !onTerrain && props.sceneGround === null
+  useEffect(() => {
+    const instance = map.current
+    if (!followView || !instance) return
+    let active = true
+    let grid: SourceGrid | null = null
+    const read = () => {
+      if (!grid) return
+      const centre = instance.getCenter()
+      const reading = groundNear(grid, centre.lng, centre.lat)
+      setViewGround((current) => nextViewGround(current, reading))
+    }
+    fetch(new URL('checksums.json', props.analysisBase))
+      .then((response) => {
+        if (!response.ok) throw Error('Source checksums unavailable')
+        return response.json() as Promise<Record<string, { sha256?: string }>>
+      })
+      .then((sums) => readSourceGrid(props.analysisBase, 'dtm-1m.tif', sums['dtm-1m.tif']?.sha256 ?? ''))
+      .then((loaded) => {
+        if (!active) return
+        grid = loaded
+        read()
+      })
+      .catch(() => {})
+    instance.on('moveend', read)
+    return () => {
+      active = false
+      instance.off('moveend', read)
+    }
+  }, [followView, props.analysisBase])
 
   useEffect(() => {
     const control = lidar.current
@@ -479,7 +537,7 @@ export function NativeLidarMap(props: Props) {
           loadingCloud.current = false
           // Loading can replace the native automatic offset; restore the current local origin.
           control.setZOffsetEnabled(true)
-          control.setZOffset(sceneOffset(latest.current.sceneGround))
+          control.setZOffset(latestOffset.current.offset)
           applyPointCloudVisibility(control, info.id, latest.current.cloud)
           if (latest.current.cloud)
             map.current?.easeTo({ pitch: inspectionPitch(latest.current.inspectionView, true), duration: 700 })
@@ -494,20 +552,27 @@ export function NativeLidarMap(props: Props) {
   }, [ready, props.cloud, props.cloudUrl, props.color])
 
   useEffect(() => {
-    if (!ready) return
-    if (props.cloud && props.toolsOpen) lidar.current?.expand()
-    else lidar.current?.collapse()
-  }, [ready, props.cloud, props.toolsOpen])
+    const control = lidar.current
+    if (!ready || !control)
+      return // The plugin looks the colormap up by name each time it colours: replace the ramp under its
+      // own name, then select it, or recolour when it was already selected.
+    ;(COLORMAPS as Record<string, [number, number, number][]>)[POINT_RAMP_COLORMAP] = pluginRamp(
+      pointRampColors(props.pointRamp),
+    )
+    if ((control.getColormap() as string) === POINT_RAMP_COLORMAP) control.refreshPointColors()
+    else control.setColormap(POINT_RAMP_COLORMAP as ColormapName)
+  }, [ready, props.pointRamp])
 
   useEffect(() => {
     // A shared link's view wins over the tool's starting view until it has been applied.
     if (!ready || sharedCamera.current) return
     map.current?.easeTo({
-      pitch: inspectionPitch(props.inspectionView, !!(props.cloud || props.modelActive || props.treeCrop)),
+      pitch: inspectionPitch(props.inspectionView, !!(props.cloud || props.modelActive || props.treeCrop || onTerrain)),
       duration: 700,
     })
   }, [
     ready,
+    onTerrain,
     props.cloud,
     props.modelActive,
     props.treeCrop,
@@ -531,7 +596,12 @@ export function NativeLidarMap(props: Props) {
         zoom: props.focus.zoom ?? 18,
         pitch: inspectionPitch(
           latest.current.inspectionView,
-          !!(latest.current.cloud || latest.current.modelActive || latest.current.treeCrop),
+          !!(
+            latest.current.cloud ||
+            latest.current.modelActive ||
+            latest.current.treeCrop ||
+            latestOffset.current.onTerrain
+          ),
         ),
         duration: 900,
       })
@@ -541,7 +611,12 @@ export function NativeLidarMap(props: Props) {
         zoom: place.zoom,
         pitch: inspectionPitch(
           latest.current.inspectionView,
-          !!(latest.current.cloud || latest.current.modelActive || latest.current.treeCrop),
+          !!(
+            latest.current.cloud ||
+            latest.current.modelActive ||
+            latest.current.treeCrop ||
+            latestOffset.current.onTerrain
+          ),
         ),
         duration: 900,
       })
@@ -555,11 +630,18 @@ export function NativeLidarMap(props: Props) {
           padding: 35,
           pitch: inspectionPitch(
             latest.current.inspectionView,
-            !!(latest.current.cloud || latest.current.modelActive || latest.current.treeCrop),
+            !!(
+              latest.current.cloud ||
+              latest.current.modelActive ||
+              latest.current.treeCrop ||
+              latestOffset.current.onTerrain
+            ),
           ),
         },
       )
   }, [ready, props.focus, props.summary])
+
+  const mapNote = height ?? (props.workflowOptions.mode === 'canopy-height' ? detailStatus : status)
 
   return (
     <div
@@ -573,10 +655,18 @@ export function NativeLidarMap(props: Props) {
         basemap={props.basemap}
         labels={props.labels}
         overlays={props.mapOverlays}
-        lidarControl={() => lidar.current}
         onStyleReady={installLayers}
         saveImage
         imageOverlays={() => pointCloudFrame(lidar.current)}
+        status={
+          <div
+            className={`max-w-full truncate px-1.5 py-0.5 text-2xs leading-4 text-foreground max-md:hidden ${MAP_CHIP}`}
+            role="status"
+            title={mapNote}
+          >
+            {mapNote}
+          </div>
+        }
         {...(sharedView ?? {
           bounds: [
             [props.summary.bounds_wgs84[0], props.summary.bounds_wgs84[1]],
@@ -590,12 +680,13 @@ export function NativeLidarMap(props: Props) {
         {props.hillshade && <RegionalHillshade />}
         {props.children}
       </LidarMap>
+      {/* Phones have no status bar; the note sits under the toolbar there. */}
       <div
-        className="pointer-events-none absolute bottom-9 left-3 max-md:bottom-auto max-md:top-[calc(var(--map-mobile-toolbar-height,0px)_+_3.75rem)] max-md:max-w-[calc(100%-4.5rem)] w-fit max-w-[calc(100%-1.5rem)] truncate rounded bg-background/90 px-2 py-1 text-2xs text-foreground shadow md:max-w-[calc(100%-17rem)]"
+        className={`pointer-events-none absolute left-3 top-[calc(var(--map-mobile-toolbar-height,0px)_+_3.75rem)] max-w-[calc(100%-4.5rem)] truncate px-1.5 py-0.5 text-2xs leading-4 text-foreground md:hidden ${MAP_CHIP}`}
         role="status"
-        title={height ?? (props.workflowOptions.mode === 'canopy-height' ? detailStatus : status)}
+        title={mapNote}
       >
-        {height ?? (props.workflowOptions.mode === 'canopy-height' ? detailStatus : status)}
+        {mapNote}
       </div>
       {error && (
         <Notification

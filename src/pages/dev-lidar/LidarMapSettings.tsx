@@ -133,8 +133,8 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
         title="GeoLibre point cloud"
         actions={
           <InfoTip label="About the point cloud">
-            84.6 million source points with a display budget of 750,000. Drag to pan; right-drag to orbit. Point size,
-            colour and inspection tools are in GeoLibre's panel, which also opens from its button on the map.
+            84.6 million source points with a display budget of 750,000. Drag to pan; right-drag to orbit. Colours,
+            point size and classes are in the Point cloud panel, which also opens from its button on the map toolbar.
           </InfoTip>
         }
       >
@@ -144,7 +144,7 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
           <option value="classification">Source classification</option>
         </SelectField>
         <Button className="mt-2 w-full" size="sm" variant="outline" onClick={openTools}>
-          Show 3D points and GeoLibre tools
+          Show 3D points and their panel
         </Button>
       </SidebarSection>
       <SidebarSection
