@@ -4,6 +4,8 @@ One legal review, shown wherever a tool has something to review against the law.
 
 Every finding is advisory: a raised rule asks for review, never that something is unlawful, and nothing here decides that an exception applies.
 
+PGMaps pins the shared LegalKit package at `vendor/legalkit`. The forestry engine uses its predicate evaluator, and the review adapts the result's citation, release, date and evidence for the shared finding view. PGMaps supplies the law snapshots, spatial measurements and saved case formats. The same package powers `/dev/contract-review`, which opens Word files in the browser and compares two versions. `npm run legalkit:prepare` builds the package and stages the same-origin Word redline engine when preparing the PGMaps app.
+
 ## Where it is used
 
 | Tool                                                                    | Scope                            | Releases (forestry profile)                     | What the tool measures                                                                                                              | Where it is kept                                         |

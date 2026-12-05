@@ -55,7 +55,7 @@ export const ALIAS_ENTRIES = [
  * Submodules the tool builds against. The export records each at PGMaps' pinned commit, so the other
  * repository builds exactly what PGMaps tested.
  */
-export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit']
+export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit', 'vendor/legalkit']
 
 /**
  * Everything else the tool owns that no import reaches: the cable optimizer's Rust source and its
@@ -64,6 +64,7 @@ export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit']
 export const EXTRAS = [
   'crates/cable-layout/',
   'scripts/build-cable-wasm.mjs',
+  'scripts/ensure-legalkit.mjs',
   'scripts/ensure-tourkit.mjs',
   'scripts/postcss/',
   'scripts/forestry/cost-evidence/',
@@ -99,6 +100,7 @@ export const TEST_DATA_FOLDERS = ['testdata', 'fixtures', '__fixtures__']
 /** `package.json` scripts the export keeps, by name. */
 export const PACKAGE_SCRIPTS = [
   'toolkit:build',
+  'legalkit:build',
   'wasm:cable',
   'cost-evidence:build',
   'cost-evidence:check',

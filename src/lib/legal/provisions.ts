@@ -218,8 +218,4 @@ export function orderRefs(provision: string): OrderRef[] {
   )
 }
 
-/** The address of a section on BC Laws: the document URL with its `#section` anchor. */
-export function bcLawsSectionUrl(documentUrl: string, section: string) {
-  if (!/bclaws\.gov\.bc\.ca\/civix\/document/.test(documentUrl) || /^Schedule/i.test(section)) return documentUrl
-  return documentUrl.replace(/#.*$/, '') + '#section' + section
-}
+export { bcLawsSectionUrl } from '@ahzs645/legalkit/citations'

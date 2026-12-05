@@ -6,7 +6,7 @@
   "scripts": {
     "remediation:sync": "npm --prefix vendor/bcdatamapper run remediation:sync --",
     "boundaries:fsa": "npm --prefix vendor/bcdatamapper run boundaries:fsa -- && npm run data:sync-from-bcdatamapper",
-    "predev": "npm run toolkit:build && node scripts/ensure-vendor-json-url.mjs && node scripts/ensure-tourkit.mjs && node scripts/ensure-document-kit.mjs && npm run projects:build && npm run data:sync-from-bcdatamapper && node scripts/ensure-indigenous-data.mjs && node scripts/ensure-native-land-data.mjs && npm run boundaries:search-index && node scripts/build-engines.mjs --if-ready",
+    "predev": "npm run toolkit:build && node scripts/ensure-vendor-json-url.mjs && node scripts/ensure-tourkit.mjs && node scripts/ensure-document-kit.mjs && npm run legalkit:prepare && npm run projects:build && npm run data:sync-from-bcdatamapper && node scripts/ensure-indigenous-data.mjs && node scripts/ensure-native-land-data.mjs && npm run boundaries:search-index && node scripts/build-engines.mjs --if-ready",
     "dev": "vite",
     "prebuild": "npm run ci:prepare && npm run projects:build && npm run data:sync-from-bcdatamapper && node scripts/ensure-indigenous-data.mjs && node scripts/ensure-native-land-data.mjs && npm run aqmap:forecast-zones -- --if-missing && npm run boundaries:search-index && node scripts/build-engines.mjs --if-ready",
     "build": "tsc -b && vite build && node scripts/write-spa-fallback.mjs",
@@ -170,13 +170,16 @@
     "photo-match:fetch-models": "node scripts/forestry/photo-matching/fetch-match-models.mjs",
     "lidar:inspector:browser": "node scripts/lidar/check_inspector_browser.cjs",
     "lidar:preview:build": "vite build --config lidar-preview/vite.config.ts",
-    "ci:prepare": "npm run toolkit:build && npm --prefix vendor/json-url run build && node scripts/ensure-tourkit.mjs && node scripts/ensure-document-kit.mjs",
+    "legalkit:build": "node scripts/ensure-legalkit.mjs",
+    "legalkit:prepare": "npm run legalkit:build && node vendor/legalkit/scripts/stage-docxodus.mjs public/legalkit/docxodus",
+    "ci:prepare": "npm run toolkit:build && npm --prefix vendor/json-url run build && node scripts/ensure-tourkit.mjs && node scripts/ensure-document-kit.mjs && npm run legalkit:prepare",
     "example:access-history": "node --import tsx scripts/forestry/generate-access-history-example.ts",
     "check:access-history": "tsc --project scripts/forestry/tsconfig.access-history.json",
     "legal:coverage-book": "tsx scripts/legal-rules/coverage-book.ts",
     "legal:coverage-book:check": "tsx scripts/legal-rules/coverage-book.ts --check"
   },
   "dependencies": {
+    "@ahzs645/legalkit": "file:vendor/legalkit",
     "@deck.gl/core": "^9.3.4",
     "@deck.gl/geo-layers": "^9.3.4",
     "@deck.gl/layers": "^9.3.4",
