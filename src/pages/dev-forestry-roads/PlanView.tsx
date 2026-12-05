@@ -66,6 +66,17 @@ import {
   type PlanLegendSection,
 } from './planLegendModel'
 import { distinctRoadColors } from './roadColors'
+import {
+  activeConfiguration,
+  classLabelsShown,
+  classOf,
+  classRank,
+  resolveLabels,
+  resolveRoadStyles,
+  resolveShading,
+} from './planDisplay'
+import { displayDashKey, styledRoadFeatures } from './planDisplayFeatures'
+import { PX_PER_PT } from '@/lib/mapSheet/symbolRaster'
 import { planHover, type ScreenStation } from './planHover'
 import { ROAD_HISTORY_STYLES } from './roadHistory'
 import { contextHistoryProperties, historyTableSources } from './historyPresentation'
@@ -74,7 +85,6 @@ import {
   distance,
   horizontalCurveFits,
   horizontalCurveSummary,
-  isBeyondReachFlag,
   nearestStation,
   offsetCoordinate,
   positionAt,
@@ -98,7 +108,6 @@ import { buildTerrainDisplay, PLAN_TERRAIN_DISPLAY_SIDE } from './terrainDisplay
 import { terrainCoverShare } from './tinGround'
 import { formatRoadStation } from './Charts'
 import { cableCoordinateAtDistance, resolvedCableLine } from './cableGeometry'
-import { sectionCodePoints } from './sectionGeometry'
 import { safeAnalyzeRoad } from './analysisResult'
 import { TerrainRasterLayers } from './TerrainRasterLayers'
 import { commandDef } from '@/pages/dev-forestry-roads/interface/workspaceCommands'
@@ -162,7 +171,7 @@ import { culvertFlowArrow } from './culvertFlowArrow'
 import { planSheetLayerSet, riparianSheetKey, sheetProperties, type PlanSheetLayerSet } from './planSheetSymbols'
 import { roleOverrides } from './styleLibrary'
 import { readStoredStyleLibrary, STYLE_LIBRARY_CHANGED } from './StyleLibraryPanel'
-import { CLEARING_LINE_COLOR, clearingLineFeatures, preparationMarginFeatures } from './preparationFootprint'
+import { CLEARING_LINE_COLOR } from './preparationFootprint'
 import { usePlanTools } from './PlanTools'
 import { RoadColouringFields } from './RoadColouringFields'
 import type { RoadColouring } from './roadColouring'
@@ -349,6 +358,17 @@ const CUTBLOCK_BUFFER_LAYERS = [
   'road-cutblock-buffer-edge',
 ]
 const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features })
+/** A road component's width: its look's points (`widthPt`) in pixels, else the plan's old width. */
+const displayWidth = (fallbackPx: number): ExpressionSpecification => [
+  'case',
+  ['has', 'widthPt'],
+  ['*', ['to-number', ['get', 'widthPt']], PX_PER_PT],
+  ['has', 'widthPx'],
+  ['to-number', ['get', 'widthPx']],
+  fallbackPx,
+]
+/** A road component's dash by its key (`displayDashKey`): a preset by name, a custom one by its lengths. */
+const displayDash = (custom: ReadonlyMap<string, readonly number[]>) => referenceLineDash(custom, 'dash')
 const line = (
   coordinates: Coordinate[],
   properties: GeoJSON.GeoJsonProperties = {},
@@ -711,26 +731,103 @@ function Layers(
   // being designed its chainage ticks and curve labels with it.
   const hiddenRoads = useMemo(() => hiddenDesignRoads(props.hiddenReferenceLayers), [props.hiddenReferenceLayers])
   const activeRoadHidden = hiddenRoads.has(props.alignment.id)
+  // The plan display (`planDisplay.ts`, guide `plan-display.md`): each road's components drawn in
+  // the active configuration's look for its class and state. With nothing set it draws the plan as
+  // it always was; warnings (over grade, no terrain, a culvert's flags) keep their own colours.
+  const planDisplay = props.project.planDisplay
+  const displayConfiguration = useMemo(() => activeConfiguration(planDisplay), [planDisplay])
+  const displayShading = useMemo(() => resolveShading(displayConfiguration), [displayConfiguration])
+  const planLabels = useMemo(() => resolveLabels(displayConfiguration), [displayConfiguration])
+  const roadLooks = useMemo(
+    () =>
+      new globalThis.Map(
+        props.project.alignments.map((a) => {
+          const selected = a.id === props.alignment.id
+          const classId = classOf(planDisplay, a.id)?.id
+          return [
+            a.id,
+            {
+              selected,
+              // The selected road draws over every class; the classes in their order under it.
+              rank: selected ? -1000 : classRank(planDisplay, a.id),
+              styles: resolveRoadStyles(displayConfiguration, classId, selected ? 'selected' : 'nonSelected'),
+              labels: classLabelsShown(displayConfiguration, classId),
+            },
+          ] as const
+        }),
+      ),
+    [props.project.alignments, props.alignment.id, planDisplay, displayConfiguration],
+  )
+  const activeLook = roadLooks.get(props.alignment.id) ?? {
+    selected: true,
+    rank: -1000,
+    styles: resolveRoadStyles(displayConfiguration, undefined, 'selected'),
+    labels: true,
+  }
+  // Labels follow one format for the plan; a class can switch its road's labels off.
+  const stationLabelsShown = props.showLabels && planLabels.stations && activeLook.labels
+  const curveLabelsShown = props.showLabels && planLabels.curves && activeLook.labels
+  const culvertLabelsShown = props.showLabels && planLabels.culverts && activeLook.labels
+  const labelLook = useMemo(() => {
+    const set = displayConfiguration.labels ?? {}
+    // Unset values keep each label's own classes, so the built-in plan is unchanged.
+    const style: React.CSSProperties = {}
+    if (set.sizePt !== undefined) style.fontSize = `${set.sizePt * PX_PER_PT}px`
+    if (set.sizePt !== undefined) style.lineHeight = `${Math.max(16, set.sizePt * PX_PER_PT * 1.4)}px`
+    if (set.color !== undefined) style.color = set.color
+    if (set.background === 'none' || set.background === 'halo') style.backgroundColor = 'transparent'
+    if (set.background === 'halo')
+      style.textShadow =
+        '0 0 2px var(--background), 0 0 2px var(--background), 0 0 3px var(--background), 0 0 3px var(--background)'
+    return Object.keys(style).length ? style : undefined
+  }, [displayConfiguration])
   const ticks = useMemo(() => {
-    if (activeRoadHidden) return fc([])
-    if (!props.showLabels || !analysis.stations.length || labelInterval === null || pixelMetres === null) return fc([])
+    if (!props.showLabels || labelInterval === null || pixelMetres === null) return fc([])
     return fc(
-      tickChainages(analysis.length, labelInterval, pixelMetres).flatMap(({ chainage, major }) => {
-        const at = placeOn(props.alignment, chainage)
-        if (!at) return []
-        const half = (major ? 7 : 3.5) * pixelMetres
-        return [
-          line(
-            [
-              offsetCoordinate(at.coordinate, at.bearing - 90, half),
-              offsetCoordinate(at.coordinate, at.bearing + 90, half),
-            ],
-            { major },
-          ),
-        ]
+      props.project.alignments.flatMap((road) => {
+        const active = road.id === props.alignment.id
+        const look = roadLooks.get(road.id)
+        const result = active ? analysis : props.analyses.get(road.id)
+        const tickLook = look?.styles['station-ticks']
+        if (!look || !result?.stations.length || !tickLook?.visible || hiddenRoads.has(road.id) || !look.labels)
+          return []
+        if (!active && investigation) return []
+        const alignment = active ? props.alignment : road
+        const widthPx = (tickLook.style.width ?? 0.75) * PX_PER_PT
+        return tickChainages(result.length, labelInterval, pixelMetres).flatMap(({ chainage, major }) => {
+          const at = placeOn(alignment, chainage)
+          if (!at) return []
+          const half = (major ? 7 : 3.5) * pixelMetres * (active ? 1 : 0.7)
+          return [
+            line(
+              [
+                offsetCoordinate(at.coordinate, at.bearing - 90, half),
+                offsetCoordinate(at.coordinate, at.bearing + 90, half),
+              ],
+              {
+                major,
+                alignmentId: road.id,
+                color: tickLook.style.color ?? '#1c1917',
+                widthPx: major ? widthPx * 1.6 : widthPx,
+                opacity: tickLook.style.opacity ?? 0.8,
+              },
+            ),
+          ]
+        })
       }),
     )
-  }, [analysis, labelInterval, pixelMetres, props.alignment, props.showLabels, activeRoadHidden])
+  }, [
+    analysis,
+    labelInterval,
+    pixelMetres,
+    props.alignment,
+    props.project.alignments,
+    props.analyses,
+    props.showLabels,
+    roadLooks,
+    hiddenRoads,
+    investigation,
+  ])
   const radiusLabels = useMemo(() => {
     if (props.terrainOnly || pixelMetres === null || activeRoadHidden) return []
     try {
@@ -789,32 +886,62 @@ function Layers(
       props.project.alignments.flatMap((a) => {
         const result = props.analyses.get(a.id)
         if (!result || hiddenRoads.has(a.id)) return []
+        const look = roadLooks.get(a.id)
+        const centreline = look?.styles.centreline
+        const drawn = {
+          ...(centreline?.style.width !== undefined ? { widthPx: centreline.style.width * PX_PER_PT } : {}),
+          dash: centreline ? displayDashKey(centreline.style) : 'solid',
+          sortKey: -(look?.rank ?? 0),
+        }
         if (a.id !== props.alignment.id)
-          return [line(result.centerline, { id: a.id, color: colors.get(a.id)!, selected: false })]
-        return result.stations.slice(1).map((p, i) => {
+          return centreline?.visible === false
+            ? []
+            : [
+                line(result.centerline, {
+                  id: a.id,
+                  color: centreline?.style.color ?? colors.get(a.id)!,
+                  selected: false,
+                  ...drawn,
+                }),
+              ]
+        // A colour the configuration or the road's class sets replaces the plain road colour only.
+        const ownColor = centreline && centreline.sources.color !== 'built-in' ? centreline.style.color : undefined
+        return result.stations.slice(1).flatMap((p, i) => {
           const overGrade = gradeBreachBetween(result.stations, i, i + 1, gradeSpanOf(a))
-          return line([result.stations[i].coordinate, p.coordinate], {
-            id: a.id,
-            selected: true,
-            chainage: p.chainage,
-            ...(!props.terrainOnly && p.groundElevation !== null && overGrade
-              ? { legendLabel: 'Grade standard not met' }
-              : {}),
-            color:
-              props.terrainOnly && a.id === props.alignment.id
-                ? '#0284c7'
-                : p.groundElevation === null
-                  ? '#9ca3af'
-                  : overGrade
-                    ? '#dc2626'
-                    : a.mappedRoad
-                      ? (colors.get(a.id) ?? MAPPED_ROAD_COLOR)
-                      : '#d97706',
-          })
+          const warning = !props.terrainOnly && (p.groundElevation === null || overGrade)
+          // A centreline switched off still shows where it breaks the grade or has no terrain.
+          if (centreline?.visible === false && !warning && !props.terrainOnly) return []
+          return [
+            line([result.stations[i].coordinate, p.coordinate], {
+              id: a.id,
+              selected: true,
+              chainage: p.chainage,
+              ...drawn,
+              ...(!props.terrainOnly && p.groundElevation !== null && overGrade
+                ? { legendLabel: 'Grade standard not met' }
+                : {}),
+              color:
+                props.terrainOnly && a.id === props.alignment.id
+                  ? '#0284c7'
+                  : p.groundElevation === null
+                    ? '#9ca3af'
+                    : overGrade
+                      ? '#dc2626'
+                      : (ownColor ?? (a.mappedRoad ? (colors.get(a.id) ?? MAPPED_ROAD_COLOR) : '#d97706')),
+            }),
+          ]
         })
       }),
     )
-  }, [investigation, props.project.alignments, props.analyses, props.alignment.id, props.terrainOnly, hiddenRoads])
+  }, [
+    investigation,
+    props.project.alignments,
+    props.analyses,
+    props.alignment.id,
+    props.terrainOnly,
+    hiddenRoads,
+    roadLooks,
+  ])
   const roadColourMode = props.roadColouring?.mode ?? 'plain'
   const costSettings = props.roadColouring?.cost
   const gradeSettings = props.roadColouring?.grade
@@ -872,104 +999,76 @@ function Layers(
         : undefined,
     [costHeading, costRowId, onWholeEstimate],
   )
-  const corridor = useMemo(() => {
+  // Every road's components in its look (`styledRoadFeatures`): the geometry is built once per
+  // analysis and kept, so a change of look only restyles it. The selected road draws over the rest.
+  const roadDisplay = useMemo(() => {
+    const out = { corridor: [], formation: [], edges: [], ditches: [], display: [] } as Record<
+      'corridor' | 'formation' | 'edges' | 'ditches' | 'display',
+      GeoJSON.Feature[]
+    >
+    const colors = distinctRoadColors(props.project.alignments)
     const reach = props.project.settings.crossSectionHalfWidth
-    // A side whose batter ran past the section reach is drawn out to the reach, in red, rather
-    // than dropped: the road is still there, the section just cannot close it.
-    const extent = (s: RoadStation, side: 'Left' | 'Right') => {
-      const daylight = side === 'Left' ? s.leftDaylightM : s.rightDaylightM
-      if (daylight !== null) return { offset: Math.abs(daylight), beyond: false }
-      if (s.groundElevation === null || !s.flags.some((f) => f.startsWith(side) && isBeyondReachFlag(f))) return null
-      return { offset: reach, beyond: true }
+    for (const road of props.terrainOnly ? [] : props.project.alignments) {
+      const active = road.id === props.alignment.id
+      // The active road's footprint is drawn whatever the Layers list says, as it always was.
+      if (!active && (investigation || hiddenRoads.has(road.id))) continue
+      const result = active ? analysis : props.analyses.get(road.id)
+      const look = roadLooks.get(road.id)
+      if (!result || !look) continue
+      const parts = styledRoadFeatures({
+        alignmentId: road.id,
+        roadColor: active ? '#d97706' : (colors.get(road.id) ?? '#d97706'),
+        selected: active,
+        analysis: result,
+        template: active ? props.alignment.template : road.template,
+        styles: look.styles,
+        configuration: displayConfiguration,
+        shading: displayShading,
+        reach,
+        rank: look.rank,
+      })
+      for (const key of Object.keys(out) as (keyof typeof out)[]) out[key].push(...parts[key])
     }
-    const footprint = (props.terrainOnly ? [] : analysis.stations.slice(1)).flatMap((b, i) => {
-      const a = analysis.stations[i]
-      const al = extent(a, 'Left'),
-        bl = extent(b, 'Left'),
-        br = extent(b, 'Right'),
-        ar = extent(a, 'Right')
-      if (!al || !bl || !br || !ar) return []
-      const beyond = al.beyond || bl.beyond || br.beyond || ar.beyond
-      if (!beyond && (!a.complete || !b.complete)) return []
-      const points = [
-        offsetCoordinate(a.coordinate, a.bearing - 90, al.offset),
-        offsetCoordinate(b.coordinate, b.bearing - 90, bl.offset),
-        offsetCoordinate(b.coordinate, b.bearing + 90, br.offset),
-        offsetCoordinate(a.coordinate, a.bearing + 90, ar.offset),
-      ]
-      return [
-        ...preparationMarginFeatures(a, b),
-        {
-          type: 'Feature' as const,
-          geometry: { type: 'Polygon' as const, coordinates: [[...points, points[0]]] },
-          properties: {
-            chainage: (a.chainage + b.chainage) / 2,
-            beyond,
-            color: beyond
-              ? '#dc2626'
-              : (a.cutAreaM2 ?? 0) + (b.cutAreaM2 ?? 0) >= (a.fillAreaM2 ?? 0) + (b.fillAreaM2 ?? 0)
-                ? '#d97706'
-                : '#3b82f6',
-          },
-        },
-      ]
-    })
-    return fc([...footprint, ...(props.terrainOnly ? [] : clearingLineFeatures(analysis.stations))])
-  }, [analysis, props.terrainOnly, props.project.settings.crossSectionHalfWidth])
-  const formation = useMemo(
-    () =>
-      fc(
-        (props.terrainOnly ? [] : analysis.stations.slice(1)).flatMap((b, i) => {
-          const a = analysis.stations[i]
-          if (
-            a.groundElevation === null ||
-            b.groundElevation === null ||
-            a.designElevation === null ||
-            b.designElevation === null
-          )
-            return []
-          const coordinates = [
-            offsetCoordinate(a.coordinate, a.bearing - 90, a.leftWidth),
-            offsetCoordinate(b.coordinate, b.bearing - 90, b.leftWidth),
-            offsetCoordinate(b.coordinate, b.bearing + 90, b.rightWidth),
-            offsetCoordinate(a.coordinate, a.bearing + 90, a.rightWidth),
-          ]
-          return [
-            {
-              type: 'Feature' as const,
-              geometry: { type: 'Polygon' as const, coordinates: [[...coordinates, coordinates[0]]] },
-              properties: { chainage: (a.chainage + b.chainage) / 2 },
-            },
-          ]
-        }),
-      ),
-    [analysis, props.terrainOnly],
-  )
-  const roadEdges = useMemo(
-    () =>
-      fc(
-        (props.terrainOnly ? [] : analysis.stations.slice(1)).flatMap((b, i) => {
-          const a = analysis.stations[i]
-          if (
-            a.groundElevation === null ||
-            b.groundElevation === null ||
-            a.designElevation === null ||
-            b.designElevation === null
-          )
-            return []
-          return [-1, 1].map((side) =>
-            line(
-              [
-                offsetCoordinate(a.coordinate, a.bearing + side * 90, side < 0 ? a.leftWidth : a.rightWidth),
-                offsetCoordinate(b.coordinate, b.bearing + side * 90, side < 0 ? b.leftWidth : b.rightWidth),
-              ],
-              { chainage: (a.chainage + b.chainage) / 2 },
-            ),
-          )
-        }),
-      ),
-    [analysis, props.terrainOnly],
-  )
+    // Lower sort keys draw first; GeoJSON order is the fallback where a layer cannot sort.
+    const sorted = (features: GeoJSON.Feature[]) =>
+      fc([...features].sort((x, y) => Number(x.properties?.sortKey ?? 0) - Number(y.properties?.sortKey ?? 0)))
+    return {
+      corridor: sorted(out.corridor),
+      formation: sorted(out.formation),
+      edges: sorted(out.edges),
+      ditches: sorted(out.ditches),
+      display: sorted(out.display),
+    }
+  }, [
+    analysis,
+    props.terrainOnly,
+    props.project.alignments,
+    props.project.settings.crossSectionHalfWidth,
+    props.analyses,
+    props.alignment.id,
+    props.alignment.template,
+    investigation,
+    hiddenRoads,
+    roadLooks,
+    displayConfiguration,
+    displayShading,
+  ])
+  const corridor = roadDisplay.corridor
+  const formation = roadDisplay.formation
+  const roadEdges = roadDisplay.edges
+  const ditches = roadDisplay.ditches
+  const displayShapes = roadDisplay.display
+  // Custom dashes travel by key (`displayDashKey`); the layers' dash expressions list the ones in use.
+  const customDashes = useMemo(() => {
+    const dashes = new globalThis.Map<string, number[]>()
+    for (const collection of [corridor, roadEdges, ditches, displayShapes, allLines])
+      for (const feature of collection.features) {
+        const key = feature.properties?.dash
+        if (typeof key === 'string' && key.startsWith('custom:') && !dashes.has(key))
+          dashes.set(key, key.slice(7).split(',').map(Number))
+      }
+    return dashes
+  }, [corridor, roadEdges, ditches, displayShapes, allLines])
   const context = useMemo(
     () =>
       fc([
@@ -991,33 +1090,6 @@ function Layers(
       ]),
     [props.visibleContext, props.project.harvestHistoryYear],
   )
-  const ditches = useMemo(() => {
-    if (props.terrainOnly) return fc([])
-    const templates = new globalThis.Map(analysis.engineering?.stations.map((s) => [s.chainage, s.template]))
-    const points = analysis.stations.map((s) =>
-      sectionCodePoints(s, templates.get(s.chainage) ?? props.alignment.template),
-    )
-    return fc(
-      analysis.stations.slice(1).flatMap((b, index) => {
-        const a = analysis.stations[index]
-        return (['left', 'right'] as const).flatMap((side) => {
-          const pa = points[index].find((p) => p.code === `${side}-ditch-bottom`),
-            pb = points[index + 1].find((p) => p.code === `${side}-ditch-bottom`)
-          if (!pa || !pb || pa.ground === null || pb.ground === null || pa.design === null || pb.design === null)
-            return []
-          return [
-            line(
-              [
-                offsetCoordinate(a.coordinate, a.bearing + (side === 'left' ? -90 : 90), Math.abs(pa.offset)),
-                offsetCoordinate(b.coordinate, b.bearing + (side === 'left' ? -90 : 90), Math.abs(pb.offset)),
-              ],
-              { chainage: (a.chainage + b.chainage) / 2, kind: `${side}-ditch-bottom` },
-            ),
-          ]
-        })
-      }),
-    )
-  }, [analysis, props.alignment.template, props.terrainOnly])
   const cable = useMemo(
     () =>
       fc(
@@ -1036,33 +1108,69 @@ function Layers(
     () => (props.drainage ? crossDrainMarks(props.drainage, analysis) : fc([])),
     [props.drainage, analysis],
   )
-  const structures = useMemo(
+  const structures = useMemo(() => {
+    const culvertsOf = (road: { id: string }, result: RoadAnalysis | undefined, active: boolean) => {
+      const look = roadLooks.get(road.id)?.styles.culverts
+      return (result?.engineering?.culverts ?? []).flatMap((culvert) => {
+        // A culvert with warnings is drawn whatever its look; on another road only where it is switched on.
+        if (look?.visible === false && (!active || !culvert.warnings.length)) return []
+        const properties = {
+          id: culvert.id,
+          chainage: culvert.chainage,
+          name: culvert.name,
+          // Blue as RoadEng draws a culvert; red when it has warnings. Never amber, the road's own colour.
+          // Selection widens it (the layer's paint), so a selected culvert keeps its warning colour.
+          color: culvert.warnings.length ? '#dc2626' : (look?.style.color ?? '#0284c7'),
+          selected: active && culvert.id === props.selectedCulvertId,
+          ...(look?.style.width !== undefined ? { widthPx: look.style.width * PX_PER_PT } : {}),
+          ...(active ? {} : { alignmentId: road.id, otherRoad: true }),
+        }
+        // The profile runs inlet (distance 0) to outlet; the arrow leaves the outlet.
+        const inlet = culvert.profile[0]?.coordinate ?? culvert.start,
+          outlet = culvert.profile[culvert.profile.length - 1]?.coordinate ?? culvert.end
+        return [
+          line([culvert.start, culvert.end], { ...properties, kind: 'barrel' }),
+          ...culvertFlowArrow(inlet, outlet, distance(inlet, outlet)).map((part) =>
+            line(part, { ...properties, kind: 'arrow' }),
+          ),
+        ]
+      })
+    }
+    return fc([
+      ...(props.terrainOnly
+        ? []
+        : props.project.alignments.flatMap((road) =>
+            road.id === props.alignment.id
+              ? culvertsOf(road, analysis, true)
+              : investigation || hiddenRoads.has(road.id)
+                ? []
+                : culvertsOf(road, props.analyses.get(road.id), false),
+          )),
+      // Draft culverts from a cross-drain batch preview (`crossDrainBatchPlan.ts`).
+      ...(props.terrainOnly ? [] : (props.draftCulverts ?? [])),
+    ])
+  }, [
+    analysis,
+    props.terrainOnly,
+    props.selectedCulvertId,
+    props.draftCulverts,
+    props.project.alignments,
+    props.alignment.id,
+    props.analyses,
+    roadLooks,
+    investigation,
+    hiddenRoads,
+  ])
+  const culvertLabels = useMemo(
     () =>
-      fc([
-        ...(props.terrainOnly ? [] : (analysis.engineering?.culverts ?? [])).flatMap((culvert) => {
-          const properties = {
-            id: culvert.id,
-            chainage: culvert.chainage,
-            name: culvert.name,
-            // Blue as RoadEng draws a culvert; red when it has warnings. Never amber, the road's own colour.
-            // Selection widens it (the layer's paint), so a selected culvert keeps its warning colour.
-            color: culvert.warnings.length ? '#dc2626' : '#0284c7',
-            selected: culvert.id === props.selectedCulvertId,
-          }
-          // The profile runs inlet (distance 0) to outlet; the arrow leaves the outlet.
-          const inlet = culvert.profile[0]?.coordinate ?? culvert.start,
-            outlet = culvert.profile[culvert.profile.length - 1]?.coordinate ?? culvert.end
-          return [
-            line([culvert.start, culvert.end], { ...properties, kind: 'barrel' }),
-            ...culvertFlowArrow(inlet, outlet, distance(inlet, outlet)).map((part) =>
-              line(part, { ...properties, kind: 'arrow' }),
-            ),
-          ]
-        }),
-        // Draft culverts from a cross-drain batch preview (`crossDrainBatchPlan.ts`).
-        ...(props.terrainOnly ? [] : (props.draftCulverts ?? [])),
-      ]),
-    [analysis, props.terrainOnly, props.selectedCulvertId, props.draftCulverts],
+      culvertLabelsShown && pixelMetres !== null
+        ? (analysis.engineering?.culverts ?? []).flatMap((culvert) =>
+            culvert.name && roadLooks.get(props.alignment.id)?.styles.culverts.visible !== false
+              ? [{ id: culvert.id, name: culvert.name, at: placeOn(props.alignment, culvert.chainage) }]
+              : [],
+          )
+        : [],
+    [culvertLabelsShown, pixelMetres, analysis, roadLooks, props.alignment],
   )
   const section = useMemo(
     () =>
@@ -1082,6 +1190,8 @@ function Layers(
   const latestSection = useRef(section)
   // The sheet layers on the map now, so another set of symbols can take their place.
   const drawnSheetSet = useRef<PlanSheetLayerSet | null>(null)
+  // The custom dashes the road layers' dash expressions were last given.
+  const drawnDashKeys = useRef('')
   useLayoutEffect(() => {
     latestSection.current = section
   }, [section])
@@ -1249,6 +1359,7 @@ function Layers(
       section: latestSection.current,
       sketch: latestSketch.current,
       ticks,
+      display: displayShapes,
       contours: display?.contours ?? fc([]),
       overlay: props.overlay ?? fc([]),
       drainage,
@@ -1401,14 +1512,20 @@ function Layers(
       source: 'road-corridor',
       // The clearing lines share the source; a fill layer would close each one into an area.
       filter: ['==', ['geometry-type'], 'Polygon'],
-      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.28 },
+      layout: { 'fill-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
+      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['coalesce', ['get', 'opacity'], 0.28] },
     })
     add({
       id: 'road-clearing',
       type: 'line',
       source: 'road-corridor',
       filter: ['==', ['get', 'role'], 'clearing'],
-      paint: { 'line-color': CLEARING_LINE_COLOR, 'line-width': 1.4, 'line-dasharray': [4, 2] },
+      paint: {
+        'line-color': ['coalesce', ['get', 'color'], CLEARING_LINE_COLOR],
+        'line-width': displayWidth(1.4),
+        'line-opacity': ['coalesce', ['get', 'opacity'], 1],
+        'line-dasharray': displayDash(customDashes),
+      },
     })
     add({
       id: 'road-corridor-reach',
@@ -1421,13 +1538,45 @@ function Layers(
       id: 'road-formation',
       type: 'fill',
       source: 'road-formation',
-      paint: { 'fill-color': '#fef3c7', 'fill-opacity': 0.55 },
+      layout: { 'fill-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
+      paint: {
+        'fill-color': ['coalesce', ['get', 'color'], '#fef3c7'],
+        'fill-opacity': ['coalesce', ['get', 'opacity'], 0.55],
+      },
+    })
+    // The configuration's shading over the formation: zones, materials, code pairs, attribute zones.
+    add({
+      id: 'road-display-fill',
+      type: 'fill',
+      source: 'road-display',
+      filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'role'], 'fill']],
+      layout: { 'fill-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
+      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['coalesce', ['get', 'opacity'], 0.45] },
     })
     add({
       id: 'road-edges',
       type: 'line',
       source: 'road-edges',
-      paint: { 'line-color': '#78716c', 'line-width': 1.2 },
+      layout: { 'line-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
+      paint: {
+        'line-color': ['coalesce', ['get', 'color'], '#78716c'],
+        'line-width': displayWidth(1.2),
+        'line-opacity': ['coalesce', ['get', 'opacity'], 1],
+        'line-dasharray': displayDash(customDashes),
+      },
+    })
+    // An attribute band: a paper width along the centreline, in its classes' colours.
+    add({
+      id: 'road-display-band',
+      type: 'line',
+      source: 'road-display',
+      filter: ['==', ['get', 'role'], 'band'],
+      layout: { 'line-cap': 'butt', 'line-join': 'round', 'line-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': displayWidth(14),
+        'line-opacity': ['coalesce', ['get', 'opacity'], 1],
+      },
     })
     add({
       id: 'road-alignments-halo',
@@ -1439,22 +1588,47 @@ function Layers(
       id: 'road-ditches',
       type: 'line',
       source: 'road-ditches',
-      paint: { 'line-color': '#0f766e', 'line-width': 2, 'line-dasharray': PLAN_LINE_DASHES.ditch },
+      layout: { 'line-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
+      paint: {
+        'line-color': ['coalesce', ['get', 'color'], '#0f766e'],
+        'line-width': displayWidth(2),
+        'line-opacity': ['coalesce', ['get', 'opacity'], 1],
+        'line-dasharray': displayDash(customDashes),
+      },
+    })
+    // Slope stakes and code lines.
+    add({
+      id: 'road-display-line',
+      type: 'line',
+      source: 'road-display',
+      filter: ['==', ['get', 'role'], 'line'],
+      layout: { 'line-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': displayWidth(1.2),
+        'line-opacity': ['coalesce', ['get', 'opacity'], 1],
+        'line-dasharray': displayDash(customDashes),
+      },
     })
     add({
       id: 'road-alignments',
       type: 'line',
       source: 'road-roads',
-      paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['get', 'selected'], 4, 2.5] },
+      layout: { 'line-sort-key': ['coalesce', ['get', 'sortKey'], 0] },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['coalesce', ['get', 'widthPx'], ['case', ['get', 'selected'], 4, 2.5]],
+        'line-dasharray': displayDash(customDashes),
+      },
     })
     add({
       id: 'road-ticks',
       type: 'line',
       source: 'road-ticks',
       paint: {
-        'line-color': '#1c1917',
-        'line-width': ['case', ['get', 'major'], 1.6, 1],
-        'line-opacity': 0.8,
+        'line-color': ['coalesce', ['get', 'color'], '#1c1917'],
+        'line-width': ['coalesce', ['get', 'widthPx'], ['case', ['get', 'major'], 1.6, 1]],
+        'line-opacity': ['coalesce', ['get', 'opacity'], 0.8],
       },
     })
     add({
@@ -1492,7 +1666,7 @@ function Layers(
       layout: { 'line-cap': 'butt' },
       paint: {
         'line-color': ['get', 'color'],
-        'line-width': ['case', ['==', ['get', 'selected'], true], 2.5, 1.75],
+        'line-width': ['case', ['==', ['get', 'selected'], true], 2.5, ['coalesce', ['get', 'widthPx'], 1.75]],
         // A draft culvert's flow arrow is one line, not two walls.
         'line-gap-width': ['case', ['==', ['get', 'arrow'], true], 0, ['==', ['get', 'selected'], true], 6, 4],
       },
@@ -1504,7 +1678,10 @@ function Layers(
       source: 'road-structures',
       filter: ['==', ['get', 'kind'], 'arrow'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['==', ['get', 'selected'], true], 2.5, 1.75] },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['case', ['==', ['get', 'selected'], true], 2.5, ['coalesce', ['get', 'widthPx'], 1.75]],
+      },
     })
     add({
       id: 'road-draft',
@@ -1879,10 +2056,20 @@ function Layers(
       'road-corridor-reach',
       'road-clearing',
       'road-formation',
+      'road-display-fill',
       'road-edges',
+      'road-display-band',
       'road-ditches',
+      'road-display-line',
     ])
       map.setLayoutProperty(id, 'visibility', props.showEarthwork && !props.terrainOnly ? 'visible' : 'none')
+    // A custom dash is matched by key, so each dashed layer's expression follows the looks in use.
+    const dashKeys = [...customDashes.keys()].sort().join('|')
+    if (drawnDashKeys.current !== dashKeys) {
+      drawnDashKeys.current = dashKeys
+      for (const id of ['road-clearing', 'road-edges', 'road-ditches', 'road-display-line', 'road-alignments'])
+        map.setPaintProperty(id, 'line-dasharray', displayDash(customDashes))
+    }
     // Keep all analytical overlays above a replaced terrain image/style.
     for (const id of [
       'road-contours',
@@ -1905,8 +2092,11 @@ function Layers(
       'road-corridor',
       'road-corridor-reach',
       'road-formation',
+      'road-display-fill',
       'road-edges',
+      'road-display-band',
       'road-ditches',
+      'road-display-line',
       'road-clearing',
       // A named point shows through the earthwork footprint and sits under the road that ends on it.
       REFERENCE_POINT_LAYER_ID,
@@ -1956,6 +2146,8 @@ function Layers(
     structures,
     draft,
     ticks,
+    displayShapes,
+    customDashes,
     display,
     props.terrainLayer,
     props.imagery,
@@ -2100,6 +2292,10 @@ function Layers(
         ],
         { layers: ['road-structures'] },
       )[0]?.properties
+      if (structure?.otherRoad === true && structure.alignmentId) {
+        onSelectAlignment(String(structure.alignmentId))
+        return
+      }
       if (structure?.chainage !== undefined) {
         if (structure.id) {
           onSelectCulvert?.(String(structure.id))
@@ -2353,7 +2549,7 @@ function Layers(
             </MarkerContent>
           </MapMarker>
         ))}
-      {props.showLabels &&
+      {stationLabelsShown &&
         annotationStations
           .filter((s) => Math.abs(s.chainage - (chosen?.chainage ?? -1)) > (labelInterval ?? 0) * 0.3)
           .map((s) => {
@@ -2371,6 +2567,7 @@ function Layers(
                     className="whitespace-nowrap rounded-sm bg-background/80 px-1 text-3xs font-medium leading-4 tabular-nums text-foreground"
                     aria-label={`Inspect plan station ${s.chainage.toFixed(1)} metres`}
                     data-plan-station-label={s.chainage}
+                    style={labelLook}
                     onClick={() => props.onStation(s.chainage)}
                   >
                     {text}
@@ -2379,7 +2576,7 @@ function Layers(
               </MapMarker>
             )
           })}
-      {props.showLabels &&
+      {curveLabelsShown &&
         radiusLabels.map(({ id, label, title, at, curve }) => {
           const [dx, dy] = labelOffset(at.bearing, view?.bearing ?? 0, label.length, -1)
           return (
@@ -2389,6 +2586,7 @@ function Layers(
                   className="whitespace-nowrap rounded-sm bg-violet-50/85 px-1 text-3xs font-medium leading-4 text-violet-800"
                   title={title}
                   aria-label={`Inspect horizontal curve radius ${curve.radius.toFixed(1)} metres`}
+                  style={labelLook}
                   onClick={() => props.onStation((curve.start + curve.end) / 2)}
                 >
                   {label}
@@ -2397,7 +2595,7 @@ function Layers(
             </MapMarker>
           )
         })}
-      {props.showLabels &&
+      {curveLabelsShown &&
         curvePointLabels.map(({ id, label, at, event }) => {
           const [dx, dy] = labelOffset(at.bearing, view?.bearing ?? 0, label.length, -1)
           return (
@@ -2412,6 +2610,7 @@ function Layers(
                   className="whitespace-nowrap rounded-sm bg-violet-50/85 px-1 text-3xs leading-4 tabular-nums text-violet-800"
                   data-plan-curve-point={event.label}
                   aria-label={`Inspect curve point ${event.label} at ${formatRoadStation(event.chainage)}`}
+                  style={labelLook}
                   onClick={() => props.onStation(event.chainage)}
                 >
                   {label}
@@ -2420,6 +2619,31 @@ function Layers(
             </MapMarker>
           )
         })}
+      {culvertLabels.map(({ id, name, at }) =>
+        at ? (
+          <MapMarker
+            key={`culvert-label-${id}`}
+            longitude={at.coordinate[0]}
+            latitude={at.coordinate[1]}
+            offset={[...labelOffset(at.bearing, view?.bearing ?? 0, name.length, -1, 14)] as [number, number]}
+          >
+            <MarkerContent>
+              <button
+                className="whitespace-nowrap rounded-sm bg-sky-50/85 px-1 text-3xs leading-4 text-sky-800"
+                data-plan-culvert-label={id}
+                aria-label={`Inspect culvert ${name}`}
+                style={labelLook}
+                onClick={() => {
+                  props.onSelectCulvert?.(id)
+                  setCulvertCardId(id)
+                }}
+              >
+                {name}
+              </button>
+            </MarkerContent>
+          </MapMarker>
+        ) : null,
+      )}
       {props.mode === 'edit' &&
         props.alignment.points.map((p, index, points) => {
           // A point closer than a handle's width to a neighbour shrinks to a dot, so a dense
@@ -2673,6 +2897,7 @@ function Layers(
               formation,
               edges: roadEdges,
               ditches,
+              display: displayShapes,
               cable,
               structures,
               draft,
@@ -2704,7 +2929,7 @@ function Layers(
             crossingMarkers:
               !props.hiddenContextKinds.includes('stream') &&
               analysis.crossings.some((crossing) => crossing.kind === 'stream'),
-            curveLabels: props.showLabels && radiusLabels.length > 0,
+            curveLabels: curveLabelsShown && radiusLabels.length > 0,
             curveHandle: !!curveHandle,
             cableCursor: !!cableCursor,
             cableSupports: !!activeCable,

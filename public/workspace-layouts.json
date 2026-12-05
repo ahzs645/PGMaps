@@ -205,7 +205,7 @@
                 "waybackTimeline",
                 "earthworks"
               ],
-              "more": ["terrainDisplay", "mapSettings", "mapLegend"]
+              "more": ["terrainDisplay", "mapSettings", "planDisplay", "mapLegend"]
             },
             {
               "label": "Drawing views",

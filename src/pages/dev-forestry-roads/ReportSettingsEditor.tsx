@@ -72,9 +72,12 @@ export function ReportSettingsEditor({
   value,
   onChange,
   initialChapter,
+  planDisplays = [],
 }: {
   value?: RoadReportSettings
   onChange: (settings: RoadReportSettings) => void
+  /** The project's plan display configurations (`planDisplay.ts`), for a plan & profile chapter. */
+  planDisplays?: readonly { id: string; name: string }[]
   /** The chapter to open and bring into view, e.g. the one whose sheet was clicked in the preview. */
   initialChapter?: string
 }) {
@@ -173,6 +176,7 @@ export function ReportSettingsEditor({
               <ChapterFields
                 chapter={open}
                 settings={settings}
+                planDisplays={planDisplays}
                 onPatch={(changes) => patch(open.id, changes)}
                 onSubviews={(subviews) => update({ ...settings, subviews })}
               />
@@ -224,11 +228,13 @@ export function ReportSettingsEditor({
 function ChapterFields({
   chapter,
   settings,
+  planDisplays,
   onPatch,
   onSubviews,
 }: {
   chapter: ReportChapter
   settings: RoadReportSettings
+  planDisplays: readonly { id: string; name: string }[]
   onPatch: (changes: Partial<ReportChapter>) => void
   onSubviews: (subviews: RoadReportSettings['subviews']) => void
 }) {
@@ -322,6 +328,28 @@ function ChapterFields({
             onChange: (checked: boolean) => onSubviews({ ...settings.subviews, [key]: checked }),
           }))}
         />
+      )}
+      {chapter.kind === 'plan-profile' && (
+        <Field
+          label="Plan drawn in"
+          hint="A plan display configuration (View → Plan display) draws the plan's road components, shading and legend as it does on the map. The sheet's own linework is the default."
+        >
+          <RoadSelect
+            ariaLabel="Plan display configuration for this chapter"
+            value={chapter.planDisplayId ?? ''}
+            onValueChange={(id) => onPatch({ planDisplayId: id || undefined })}
+            options={[
+              { value: '', label: 'The sheet’s own linework' },
+              { value: 'pgmaps-default', label: 'PGMaps default plan look' },
+              ...planDisplays.map((c) => ({ value: c.id, label: c.name })),
+              ...(chapter.planDisplayId &&
+              chapter.planDisplayId !== 'pgmaps-default' &&
+              !planDisplays.some((c) => c.id === chapter.planDisplayId)
+                ? [{ value: chapter.planDisplayId, label: 'A configuration no longer in the project (default look)' }]
+                : []),
+            ]}
+          />
+        </Field>
       )}
       {chapter.kind === 'plan-profile' && <PlanSheetFramingFields chapter={chapter} onPatch={onPatch} />}
       {chapter.kind === 'schedule' && (

@@ -47,6 +47,7 @@ import { AccessLockup } from '@/pages/dev-forestry-roads/interface/AccessLockup'
 import { ThemeModeButton, useThemeModeItems } from '@/components/interfaces/ThemeModeButton'
 import type { ActionMenuItem } from '@/components/ui/action-menu'
 import { BrandingDialog } from '@/branding/BrandingDialog'
+import { PlanDisplayDialog } from './dev-forestry-roads/PlanDisplayDialog'
 import { useBranding } from '@/branding/useBranding'
 import { exportBrand } from '@/branding/store'
 import { brandedHtml } from '@/branding/presentation'
@@ -546,10 +547,23 @@ function RoadViewsOpening() {
   )
 }
 
-/** A map graphics failure leaves the other design views and the project mounted. */
-function RecoverablePlanView(props: ComponentProps<typeof PlanView>) {
+const PLAN_MAP_UNAVAILABLE = 'The plan map could not start in this browser. Plan display still opens.'
+
+/**
+ * A map graphics failure leaves the other design views and the project mounted. The map's own
+ * settings panel goes with the map, so the page is told (`onAvailableChange`) and turns the map-only
+ * commands off with a reason; what works without a map is offered in `unavailableActions`.
+ */
+function RecoverablePlanView({
+  onAvailableChange,
+  unavailableActions,
+  ...props
+}: ComponentProps<typeof PlanView> & {
+  onAvailableChange?: (available: boolean) => void
+  unavailableActions?: ReactNode
+}) {
   return (
-    <PlanViewBoundary>
+    <PlanViewBoundary onAvailableChange={onAvailableChange} actions={unavailableActions}>
       <PlanView {...props} />
     </PlanViewBoundary>
   )
@@ -608,6 +622,9 @@ export default function DevForestryRoads({
   })
   const [choosingInterface, setChoosingInterface] = useState(false)
   const [brandingOpen, setBrandingOpen] = useState(false)
+  const [planDisplayOpen, setPlanDisplayOpen] = useState(false)
+  // False while the plan map has failed to start (`PlanViewBoundary`); its settings and legend went with it.
+  const [planMapAvailable, setPlanMapAvailable] = useState(true)
   // Bumped when the browser's style library changes, so a styled export's preview is rebuilt.
   const [styleLibraryRevision, setStyleLibraryRevision] = useState(0)
   const branding = useBranding()
@@ -3868,6 +3885,8 @@ export default function DevForestryRoads({
       contours,
       ...exportGrid(project.terrain, road.points[0].coordinate),
       gradeLimits: { rule: gradeRule(project.settings, project.standards) },
+      planDisplay: safe.planDisplay,
+      sectionReachM: safe.settings.crossSectionHalfWidth,
     })
     return { html, contourError }
   }
@@ -5720,6 +5739,10 @@ export default function DevForestryRoads({
       showPane('plan')
       planDisplay.setSettingsOpen(true)
     },
+    planDisplay: () => {
+      showPane('plan')
+      setPlanDisplayOpen(true)
+    },
     mapLegend: () => togglePlanOption(planDisplay.setLegendOpen),
     haulInputs: () => showEngineeringInputs('haul'),
     customizeRibbon: () => setCustomizingRibbon(true),
@@ -5993,8 +6016,14 @@ export default function DevForestryRoads({
     })),
     zoomIn: { disabled: !planDisplay.zoom },
     zoomOut: { disabled: !planDisplay.zoom },
-    mapSettings: { disabled: false },
-    mapLegend: { disabled: false, pressed: planDisplay.legendOpen },
+    // Both panels live inside the plan map, so a map that could not start has neither.
+    mapSettings: { disabled: !planMapAvailable, reason: planMapAvailable ? undefined : PLAN_MAP_UNAVAILABLE },
+    planDisplay: { disabled: false, pressed: planDisplayOpen },
+    mapLegend: {
+      disabled: !planMapAvailable,
+      reason: planMapAvailable ? undefined : PLAN_MAP_UNAVAILABLE,
+      pressed: planDisplay.legendOpen,
+    },
     haulInputs: { disabled: editLocked || noRoad },
     customizeRibbon: { hidden: !toolbar?.groups.some((group) => group.sections?.length), disabled: false },
     newProject: { disabled: !!busy, reason: busyReason },
@@ -6525,6 +6554,25 @@ export default function DevForestryRoads({
       {brandingOpen && branding.ready && (
         <BrandingDialog onClose={() => setBrandingOpen(false)} portalContainer={ref.current} />
       )}
+      {planDisplayOpen && (
+        <PlanDisplayDialog
+          project={project}
+          analyses={w.analyses}
+          activeAlignmentId={alignment.id}
+          portalContainer={ref.current}
+          onClose={() => setPlanDisplayOpen(false)}
+          onChange={(planDisplay, label) => {
+            if (busy) return
+            try {
+              // Drawing only: the roads, and so every analysis, stay the same objects.
+              w.commit(shareUnchanged(project, parseProject({ ...project, planDisplay })), true, label, true)
+              w.setError('')
+            } catch (cause) {
+              w.setError(cause instanceof Error ? cause.message : 'Could not change the plan display.')
+            }
+          }}
+        />
+      )}
       {!distributed && !toolbar?.includeProjectHeader && projectHeader}
       {toolbar?.dock === 'top' && workspaceTools}
       {choosingInterface && (
@@ -6663,6 +6711,7 @@ export default function DevForestryRoads({
         baselineRoads={project.alignments
           .filter((road) => road.id !== alignment.id && road.id !== project.designPlaceholderId)
           .map((road) => ({ id: road.id, name: road.name }))}
+        planDisplays={project.planDisplay?.configurations?.map((c) => ({ id: c.id, name: c.name }))}
         roadScope={scopeFor}
         onRoadScope={(scope, kind) =>
           (kind === 'report-package' || kind === 'estimate-pdf' ? setPackageScope : setRoadScope)(scope)
@@ -7403,6 +7452,17 @@ export default function DevForestryRoads({
                             {() => (
                               <div className="min-h-0 flex-1" data-tutorial-id="road.plan">
                                 <RecoverablePlanView
+                                  onAvailableChange={setPlanMapAvailable}
+                                  unavailableActions={
+                                    investigation ? undefined : (
+                                      <CommandButton
+                                        id="planDisplay"
+                                        surface="header"
+                                        state={commandStates.planDisplay}
+                                        onRun={runCommand}
+                                      />
+                                    )
+                                  }
                                   display={planDisplay}
                                   toolPanel={drawToolPanel}
                                   selectedRange={investigation || terrainProfile ? undefined : selectedRange}

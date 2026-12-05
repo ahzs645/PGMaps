@@ -1,5 +1,6 @@
 import { EXPORT_ITEMS, type RoadExport } from '@/pages/dev-forestry-roads/exportCatalog'
 import {
+  PaintBucket,
   Cuboid,
   DatabaseZap,
   MapPinPlus,
@@ -228,6 +229,12 @@ export const workspaceCommands = {
   zoomIn: { label: 'Zoom in', icon: ZoomIn },
   zoomOut: { label: 'Zoom out', icon: ZoomOut },
   mapSettings: { label: 'Map display settings', icon: SlidersHorizontal },
+  planDisplay: {
+    label: 'Plan display',
+    icon: PaintBucket,
+    description:
+      'Display classes and named configurations: each road component’s look for the selected and other roads, cut/fill, material, code-pair and attribute shading, labels and code lines.',
+  },
   mapLegend: { label: 'Map legend', icon: ListTree },
   haulInputs: { label: 'Material haul & cost inputs', icon: Container },
 

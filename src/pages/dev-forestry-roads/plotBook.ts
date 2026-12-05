@@ -37,6 +37,8 @@ import { terrainResolution } from './tinGround'
 import { issueStamp, PLANNING_CAVEAT, type IssueStamp, type ProjectIssue } from './projectIssue'
 import type { ProfileGradeLimits } from './profileAnnotations'
 import { SHEET_BANDS_HEIGHT, sheetBandsSvg, sheetProfileLabelsSvg } from './plotBookProfile'
+import type { PlanDisplaySettings } from './planDisplay'
+import { sheetDisplayLegendSvg, sheetDisplaySvg } from './planDisplaySheet'
 
 /** A station label under the road's stationing (`roadStationing.ts`). */
 const formatRoadStation = (value: number) => labelStation(value)
@@ -155,6 +157,8 @@ function planProfileSheet(
   gradeLimits?: ProfileGradeLimits,
   terrainCellM?: number,
   framing?: PlanSheetFraming,
+  /** The project's plan display, for a chapter drawn in one of its configurations. */
+  planDisplay?: { settings: PlanDisplaySettings | undefined; reachM: number },
 ) {
   // Value bands take room from the plan and the profile; without them the sheet is laid out as before.
   const bandsOn = !!settings.subviews.bands && settings.subviews.profile
@@ -270,7 +274,24 @@ function planProfileSheet(
     .join('')
   const north = (-angle * 180) / Math.PI
   const bar = niceStep((plan.width / scale) * 0.25, 1)
-  const planSvg = `<clipPath id="${clipId}"><rect x="${plan.left}" y="${plan.top}" width="${plan.width}" height="${plan.height}"/></clipPath><rect x="${plan.left}" y="${plan.top}" width="${plan.width}" height="${plan.height}" fill="none" stroke="#111827"/><g clip-path="url(#${clipId})">${contourPaths}<path d="${side('daylight', -1)}" fill="none" stroke="#a16207" stroke-dasharray="6 4"/><path d="${side('daylight', 1)}" fill="none" stroke="#a16207" stroke-dasharray="6 4"/><path d="${side('width', -1)}" fill="none" stroke="#4b5563"/><path d="${side('width', 1)}" fill="none" stroke="#4b5563"/><path d="${line(grid)}" fill="none" stroke="#c026d3" stroke-width="2"/>${ticks}</g><g transform="translate(${plan.left + 40} ${plan.top + 50}) rotate(${north.toFixed(1)})"><path d="M0,-22 L7,8 L0,3 L-7,8 Z" fill="#111827"/><text y="-26" font-size="12" text-anchor="middle">N</text></g><g transform="translate(${plan.left + 20} ${plan.top + plan.height - 20})"><rect width="${(bar * scale).toFixed(1)}" height="6" fill="#111827"/><text y="-4" font-size="11">${bar} m</text></g><text x="${plan.left}" y="${plan.top - 10}" font-size="14" font-weight="600">Plan · ${formatRoadStation(start)} to ${formatRoadStation(end)}${framingNote(framing)}</text>${noteSvg}`
+  // A chapter drawn in a plan display configuration takes the live plan's linework and shading
+  // (`planDisplaySheet.ts`); without one the sheet keeps its own, exactly as before.
+  const displayed =
+    chapter.planDisplayId !== undefined
+      ? sheetDisplaySvg({
+          settings: planDisplay?.settings,
+          configurationId: chapter.planDisplayId,
+          alignment,
+          analysis: { ...analysis, stations: inWindow },
+          reachM: planDisplay?.reachM ?? reach,
+          path: (points) => line(points.map((c) => toGrid(c))),
+          unitsPerPt: (unitsPerMm(settings) * 25.4) / 72,
+        })
+      : null
+  const roadLinework = displayed
+    ? displayed.svg
+    : `<path d="${side('daylight', -1)}" fill="none" stroke="#a16207" stroke-dasharray="6 4"/><path d="${side('daylight', 1)}" fill="none" stroke="#a16207" stroke-dasharray="6 4"/><path d="${side('width', -1)}" fill="none" stroke="#4b5563"/><path d="${side('width', 1)}" fill="none" stroke="#4b5563"/><path d="${line(grid)}" fill="none" stroke="#c026d3" stroke-width="2"/>`
+  const planSvg = `<clipPath id="${clipId}"><rect x="${plan.left}" y="${plan.top}" width="${plan.width}" height="${plan.height}"/></clipPath><rect x="${plan.left}" y="${plan.top}" width="${plan.width}" height="${plan.height}" fill="none" stroke="#111827"/><g clip-path="url(#${clipId})">${contourPaths}${roadLinework}${ticks}</g><g transform="translate(${plan.left + 40} ${plan.top + 50}) rotate(${north.toFixed(1)})"><path d="M0,-22 L7,8 L0,3 L-7,8 Z" fill="#111827"/><text y="-26" font-size="12" text-anchor="middle">N</text></g><g transform="translate(${plan.left + 20} ${plan.top + plan.height - 20})"><rect width="${(bar * scale).toFixed(1)}" height="6" fill="#111827"/><text y="-4" font-size="11">${bar} m</text></g><text x="${plan.left}" y="${plan.top - 10}" font-size="14" font-weight="600">Plan · ${formatRoadStation(start)} to ${formatRoadStation(end)}${framingNote(framing)}</text>${noteSvg}`
 
   // Profile with a mass-haul strip, sharing the station scale.
   const profile = bandsOn
@@ -377,9 +398,22 @@ function planProfileSheet(
   const massOnly = profileSvg.slice(massStart)
   const curves =
     settings.curveTablePosition === 'plan-sheet' && settings.subviews.plan ? curveInset(alignment, start, end, W) : ''
-  const legend = settings.subviews.legend
-    ? '<text x="60" y="982" font-size="11" fill="#4b5563">Legend: centreline magenta · formation grey · catch lines dashed brown · ground brown · design teal · mass purple</text>'
-    : ''
+  const legend = !settings.subviews.legend
+    ? ''
+    : displayed
+      ? sheetDisplayLegendSvg(
+          [
+            ...(settings.subviews.plan ? displayed.legend : []),
+            { label: 'Ground', color: '#a07845', shape: 'line', dash: null },
+            { label: 'Design', color: '#0d9488', shape: 'line', dash: null },
+            { label: 'Mass', color: '#7c3aed', shape: 'line', dash: null },
+          ],
+          60,
+          982,
+          W - 120,
+          'Legend:',
+        )
+      : '<text x="60" y="982" font-size="11" fill="#4b5563">Legend: centreline magenta · formation grey · catch lines dashed brown · ground brown · design teal · mass purple</text>'
   const scaleNote = chapter.horizontalScale === null ? 'Auto-fit' : `Horizontal 1:${chapter.horizontalScale}`
   return `${settings.subviews.plan ? planSvg + curves : ''}<clipPath id="profile-${clipId}"><rect x="0" y="${profile.top - 32}" width="${W}" height="${profile.height + 58}"/></clipPath>${settings.subviews.profile ? `<g clip-path="url(#profile-${clipId})">${profileOnly}</g>${bandsSvg}` : ''}${settings.subviews.mass ? massOnly : ''}${legend}<text x="60" y="1000" font-size="10">${html(scaleNote)} · profile vertical exaggeration ${physicalScale === null ? `${drawnExaggeration.toFixed(1)}× on this sheet` : `${chapter.verticalExaggeration}×`}${chapter.horizontalScale !== null || chapter.verticalExaggeration !== 1 ? ' · plots clipped to their frames' : ''}</text>`
 }
@@ -707,8 +741,14 @@ function plotBookHtmlInChainage({
   gradeLimits,
   branding,
   logo,
+  planDisplay,
+  sectionReachM,
 }: {
   projectName: string
+  /** The project's plan display, for chapters drawn in one of its configurations (`planDisplayId`). */
+  planDisplay?: PlanDisplaySettings
+  /** The project's section reach, for a batter drawn out past it on such a chapter. */
+  sectionReachM?: number
   branding?: ExportBrand
   /** The user's own logo (`printedLogo`), printed in each title block in place of the brand's. */
   logo?: UploadedLogo | null
@@ -789,6 +829,7 @@ function plotBookHtmlInChainage({
           // A RoadEng TIN by its point spacing, not the grid kept over its box.
           terrainResolution(terrain).spacingM,
           planSheetFraming(chapter, start, end, end >= rangeEnd - 1e-6),
+          { settings: planDisplay, reachM: sectionReachM ?? 60 },
         )
         if (body)
           add({
