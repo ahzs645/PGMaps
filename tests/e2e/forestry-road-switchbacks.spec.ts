@@ -1,4 +1,5 @@
 import { openWorkbench } from './road-workbench'
+import { replaceSavedProjectWhenAsked } from './road-files'
 import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
@@ -20,6 +21,8 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
+  // Reopening a saved file meets the project it was saved from: open the file in its place.
+  await replaceSavedProjectWhenAsked(page)
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   return errors
@@ -147,11 +150,12 @@ test('a switchback alternative is staged, created, reviewed in linked views, sav
     await expect(row.locator('td').nth(1)).toHaveText('L · 90°')
     await expect(row.locator('td').nth(2)).toHaveText('40')
   }
+  // Review is the table's last column.
   await expect(
     curveRows
       .nth(curveCount - 1)
       .locator('td')
-      .nth(5),
+      .last(),
   ).toHaveText(/^(1 review flag|\d+ review flags)$/)
   await data.getByRole('button', { name: `Review curve ${lastId}`, exact: true }).click()
   const review = data.getByTestId('road-selected-curve-review')

@@ -121,7 +121,15 @@ function Coverage({ data }: { data: CoverageData }) {
   const sourceRow = (c: SourceCounts) => (
     <tr key={c.source} className="cursor-pointer" onClick={() => choose(c.source, true)}>
       <td>
-        <button type="button" className="lw-linkbtn" onClick={() => choose(c.source, true)}>
+        <button
+          type="button"
+          className="lw-linkbtn"
+          onClick={(event) => {
+            // The row chooses the source too; stop here so the choice (and its scroll) runs once.
+            event.stopPropagation()
+            choose(c.source, true)
+          }}
+        >
           {title(c.source)}
         </button>
       </td>

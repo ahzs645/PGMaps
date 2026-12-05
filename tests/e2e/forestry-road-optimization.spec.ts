@@ -1,4 +1,5 @@
 import { openWorkbench } from './road-workbench'
+import { replaceSavedProjectWhenAsked } from './road-files'
 import { expect, test, type Page, type Download } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { corridorFrame } from '../../src/pages/dev-forestry-roads/corridorOptimizer'
@@ -39,16 +40,13 @@ async function openProject(page: Page, project: RoadProject) {
   // Import includes local persistence and analysis/rendering before busy clears.
   // Wait for that lifecycle within the existing overall test budget, rather
   // than treating a generic button action timeout as an import deadline.
+  // Assertions, not queries: Playwright answers the file-name question (replaceSavedProjectWhenAsked)
+  // only before an action or assertion, and Save is out of reach while that dialog is open.
   const save = page.getByRole('button', { name: 'Save', exact: true })
-  await expect
-    .poll(
-      async () => ({
-        loading: await page.getByTestId('workspace-toast-loading').count(),
-        saveEnabled: await save.isEnabled(),
-      }),
-      { timeout: 60_000, message: 'Imported road project finishes loading and enables saving' },
-    )
-    .toEqual({ loading: 0, saveEnabled: true })
+  await expect(save, 'Imported road project enables saving').toBeEnabled({ timeout: 60_000 })
+  await expect(page.getByTestId('workspace-toast-loading'), 'Imported road project finishes loading').toHaveCount(0, {
+    timeout: 60_000,
+  })
   await expect(save).toBeEnabled()
   await expect(page.getByLabel('Active road', { exact: true })).toHaveAttribute('data-value', project.activeAlignmentId)
   await expect(page.getByTestId('workspace-toast-error')).toHaveCount(0)
@@ -59,6 +57,8 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (r) =>
     r.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
+  // Reopening a saved file meets the project it was saved from: open the file in its place.
+  await replaceSavedProjectWhenAsked(page)
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   const project = await saved(page),

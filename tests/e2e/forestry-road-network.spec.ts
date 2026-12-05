@@ -1,4 +1,5 @@
 import { openWorkbench } from './road-workbench'
+import { replaceSavedProjectWhenAsked } from './road-files'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { choose } from './styled-select'
@@ -12,6 +13,8 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
+  // Reopening a saved file meets the project it was saved from: open the file in its place.
+  await replaceSavedProjectWhenAsked(page)
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   return errors

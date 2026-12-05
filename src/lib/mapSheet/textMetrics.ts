@@ -5,7 +5,7 @@
  * letters share with their base letter; anything else is measured as an average glyph. No DOM or
  * network access. Great Forest is measured from its own advances (`greatForestMetrics.generated.json`).
  */
-import greatForest from './greatForestMetrics.generated.json'
+import greatForest from './greatForestMetrics.generated.json' with { type: 'json' }
 
 /* prettier-ignore */
 const HELVETICA = [

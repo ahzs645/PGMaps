@@ -6,6 +6,7 @@ import { demoTerrain } from '../../src/pages/dev-forestry-roads/terrain'
 import { createEngineeringDesign } from '../../src/pages/dev-forestry-roads/engineeringTypes'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { choose } from './styled-select'
+import { replaceSavedProjectWhenAsked } from './road-files'
 
 test.setTimeout(180_000)
 async function activate(locator: Locator) {
@@ -27,25 +28,34 @@ async function savedProject(page: Page): Promise<RoadProject> {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 async function importProject(page: Page, project: RoadProject) {
-  await activate(page.getByRole('button', { name: 'Open', exact: true }))
-  await page.getByTestId('road-file-input').setInputFiles({
+  const file = {
     name: 'material-flow.road.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
-  })
+  }
+  if ((page.viewportSize()?.width ?? 0) >= 1000) {
+    await activate(page.getByRole('button', { name: 'Open', exact: true }))
+    await page.getByTestId('road-file-input').setInputFiles(file)
+  } else {
+    // A phone keeps Open under the header's overflow menu.
+    await page.getByRole('button', { name: 'More workspace commands', exact: true }).tap()
+    const chooser = page.waitForEvent('filechooser')
+    await page
+      .getByRole('dialog', { name: 'More workspace commands', exact: true })
+      .getByRole('button', { name: 'Open project file', exact: true })
+      .tap()
+    await (await chooser).setFiles(file)
+  }
   // Import includes local persistence and analysis/rendering before busy clears.
   // Wait for that lifecycle within the existing overall test budget, rather
   // than treating a generic button action timeout as an import deadline.
+  // Assertions, not queries: Playwright answers the file-name question (replaceSavedProjectWhenAsked)
+  // only before an action or assertion, and Save is out of reach while that dialog is open.
   const save = page.getByRole('button', { name: 'Save', exact: true })
-  await expect
-    .poll(
-      async () => ({
-        loading: await page.getByTestId('workspace-toast-loading').count(),
-        saveEnabled: await save.isEnabled(),
-      }),
-      { timeout: 60_000, message: 'Imported road project finishes loading and enables saving' },
-    )
-    .toEqual({ loading: 0, saveEnabled: true })
+  await expect(save, 'Imported road project enables saving').toBeEnabled({ timeout: 60_000 })
+  await expect(page.getByTestId('workspace-toast-loading'), 'Imported road project finishes loading').toHaveCount(0, {
+    timeout: 60_000,
+  })
   await expect(save).toBeEnabled()
   await expect(page.getByLabel('Active road', { exact: true })).toHaveAttribute('data-value', project.activeAlignmentId)
   await expect(page.getByTestId('workspace-toast-error')).toHaveCount(0)
@@ -154,6 +164,8 @@ for (const size of [
       await page.route('https://basemaps.cartocdn.com/**', (route) =>
         route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
       )
+      // Re-importing the saved file meets the project it was saved from: open the file in its place.
+      await replaceSavedProjectWhenAsked(page)
       await openWorkbench(page, '/dev/forestry/road-design?example=training')
       await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
       await importProject(page, fixture())
