@@ -31,6 +31,19 @@ no trees** and **Can R be dropped?** of the write-up):
   papers, with the same outputs as `lidr_one.R`. `bash lang_bench.sh PLOTS OUT REPS` times all three on the
   same cores, and `python3 compare_ports.py DATA REF CAND OUT.json [r_ py_]` sets one against another.
 
+The field check (section **Against FAIB's field plots** of the write-up), on FAIB's permanent sample plots:
+
+1. `python3 gt_select.py OUT`: the plot search. FAIB's ground plot compilations (PSP, OGL-BC) and LidarBC's
+   tile index give `OUT/manifest.json` (plot visits whose live trees are mapped, measured within a year of a
+   flight) and `OUT/trees.csv` (their tree rows).
+2. `python3 gt_prepare.py OUT/manifest.json OUT/trees.csv GT`: reads each tile's header, downloads the tiles
+   whose points reach their plots, crops 40 m round each plot centre (`GT/plots/<site>.laz`) and places the
+   trees by azimuth and distance (`GT/field/<site>.csv`, `.json`). About an hour for 183 tiles on Colab.
+3. `bash gt_run.sh GT fast|scatr|satv2|all`: the six CHM methods in Rust, lidR's Li 2012, SCATR-ITS and
+   SegmentAnyTreeV2 v3 on every crop, into `GT/results/<method>/<site>/`.
+4. `python3 gt_score.py GT OUT.json`: matches each method's trees to the field trees and prints the tables;
+   `python3 gt_score.py --report OUT.json` prints them again from a saved run.
+
 `run_ff3d.sh` patches two lines of the ForestFormer3D clone (an unset variable on empty train lists, a missing
 `import torch` in `tools/test.py`) and ignores `test.py`'s exit code, whose metric fails on unlabelled input
 after the prediction is written. Never commit the tile, crops, labels or results.

@@ -125,15 +125,16 @@ legacy)
     cp scatr_its/overrides/transforms_3d.py "$S/mmdet3d/datasets/transforms/"
     (cd scatr_its && "$MAMBA_ROOT_PREFIX/envs/scatr/bin/python" -m pip install -q --no-build-isolation ./torch-graph-components)
     rm -rf "$B"
-    # the rest of each Dockerfile's pinned list (open3d needs plotly and dash; mmdet3d imports lyft)
-    for e in ff3d scatr; do
-      "$MAMBA_ROOT_PREFIX/envs/$e/bin/python" -m pip install -q --no-deps -r "/content/tb/reqs-$e.txt"
-      # mmengine's runner opens a tensorboard writer: its own dependencies, numpy held at its pin
-      "$MAMBA_ROOT_PREFIX/envs/$e/bin/python" -m pip install -q future tensorboard==2.14.0 numpy==1.24.1
-    done
     keep ff3d
     keep scatr
   fi
+  # the rest of each Dockerfile's pinned list (open3d needs plotly and dash; mmdet3d imports lyft), after a
+  # restore as well: the kept archives were made before these were added
+  for e in ff3d scatr; do
+    "$MAMBA_ROOT_PREFIX/envs/$e/bin/python" -m pip install -q --no-deps -r "/content/tb/reqs-$e.txt"
+    # mmengine's runner opens a tensorboard writer: its own dependencies, numpy held at its pin
+    "$MAMBA_ROOT_PREFIX/envs/$e/bin/python" -m pip install -q future tensorboard==2.14.0 numpy==1.24.1 prettytable tenacity
+  done
   ;;
 
 treeiso)

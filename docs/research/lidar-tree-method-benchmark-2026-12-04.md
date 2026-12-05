@@ -2,7 +2,7 @@
 
 4 December 2026. Fourteen individual-tree methods ran on the same eight plots of one LidarBC tile on a Colab L4 runtime. Each was timed from outside and its trees set beside FAIB's enhanced inventory (eVRI Tier 1: treetops, 1 m CHM, 20 m metrics) and the VRI polygon each plot sits in. It answers two open questions of the LiDAR inventory assessment of 4 December: how fast each candidate runs, and what it gives against the enhanced inventory.
 
-**None of this is accuracy.** There is no field or hand-labelled tree reference for these plots. FAIB's treetops are a CHM product: they cannot see a tree under another's crown, so a method that finds understory trees is counted against here. VRI is a photo-interpreted polygon projected to 2025, not a measurement of the plot. The figures say how the methods agree with each other and with the two inventories, and what they cost.
+**None of this is accuracy.** The accuracy check came later, on FAIB's own field plots elsewhere in the province (**Against FAIB's field plots**, below): it is what decides between the methods. There is no field or hand-labelled tree reference for these eight plots. FAIB's treetops are a CHM product: they cannot see a tree under another's crown, so a method that finds understory trees is counted against here. VRI is a photo-interpreted polygon projected to 2025, not a measurement of the plot. The figures say how the methods agree with each other and with the two inventories, and what they cost.
 
 ## What was run
 
@@ -54,6 +54,73 @@ The scripts are in `scripts/lidar/tree-benchmark/` (README there). The plot crop
 - Volume uses the inventory page's crown-to-DBH and interior equations with the polygon's leading species for every tree; it is the page's figure, not a measured one.
 - Licences: SCATR-ITS mixes MIT and CC BY-NC 4.0. ForestFormer3D is CC BY-NC on GitHub and GPL-3.0 on Zenodo. SegmentAnyTreeV2 and Treeiso are MIT. The non-commercial and GPL code was run as tools on Colab and nothing of it is copied into PGMaps.
 - The `093G086` tile the inventory page uses has no FAIB product, so this comparison could not be made there; `093B097` was chosen because it has one.
+
+## Against FAIB's field plots
+
+5 December 2026. The comparison above has no ground truth, so the methods were run again on FAIB's permanent sample plots (PSPs). On these plots a crew mapped every live tree by azimuth and distance from the plot centre, and measured them within a year of a LidarBC flight. The data are FAIB's ground plot compilations, version 3 (PSP), under the Open Government Licence – British Columbia.
+
+**How the plots were chosen** (`gt_select.py`):
+- A site's coordinates are DGPS or PPP, and it has a visit from 2015 on.
+- A LidarBC flight over it is within a year of the visit used; that is the visit nearest a flight.
+- At least 95% of the visit's live standing trees are mapped.
+
+That gives 208 plot visits on 183 tiles. Of these, 36 had no LiDAR over the plot. LidarBC's tile index lists each map sheet whole, but a flight often holds points over only part of the sheet, so `gt_prepare.py` reads each tile's header first. That leaves 172 plots. The seven square plots record no orientation, so they are left out. **165 circular plots** remain.
+
+**The plots** span seven BEC zones: BWBS 56, CWH 41, SBS 30, IDF 19, ESSF 13, SBPS 4 and ICH 2.
+- They were measured from 2016 to 2025, mostly 2023–2025.
+- Radii are 11.3–18 m.
+- Point densities are 2–68 first returns per m² (median 23).
+- Stems of 5 m and up run 440–2,700/ha (10th to 90th percentile).
+- In all, 14,426 field trees of 5 m or more: 509 dominant, 6,360 codominant, 4,552 intermediate and 3,005 suppressed.
+
+**Scoring** (`gt_score.py`):
+- Heights come from a TIN of each crop's ground returns.
+- A method's trees are its treetops, or, for the 3D models, each instance's highest return.
+- Each field tree is placed from the plot centre by its azimuth and horizontal distance.
+- Matching is one-to-one (Hungarian), within 3 m in plan, with heights within the larger of 3 m and 25%.
+- Recall is over the field trees of 5 m and up inside the plot radius. Precision is over the method's trees of 5 m and up inside the radius.
+
+The field map is used as recorded. A trial that also searched a rotation of up to ±30° found no shift toward the magnetic declination (median +1°). A shift of up to 3 m per plot, fitted to the canopy height, raises every method by 0.02–0.04 F1 and changes no ranking. So the figures below are as recorded.
+
+| Method | Recall | Precision | F1 | Median plot F1 | Dominant | Codominant | Intermediate | Suppressed | Trees found per field tree |
+|---|---|---|---|---|---|---|---|---|---|
+| **SCATR-ITS** (ALS-XL-20) | **0.45** | 0.74 | **0.56** | **0.59** | 0.61 | 0.59 | 0.38 | 0.22 | 0.52 |
+| ForestTools, small window (0.04x) | 0.30 | 0.76 | 0.43 | 0.44 | 0.58 | 0.49 | 0.18 | 0.04 | 0.34 |
+| Li 2012 (points) | 0.29 | 0.78 | 0.42 | 0.42 | 0.53 | 0.46 | 0.18 | 0.04 | 0.32 |
+| ForestTools, reference window (0.06x) | 0.29 | 0.77 | 0.42 | 0.42 | 0.54 | 0.47 | 0.17 | 0.03 | 0.32 |
+| ForestTools, large window (0.10x) | 0.21 | 0.78 | 0.33 | 0.32 | 0.42 | 0.34 | 0.13 | 0.03 | 0.23 |
+| Dalponte 2016, Silva 2016 | 0.17 | 0.78 | 0.27 | 0.29 | 0.37 | 0.27 | 0.10 | 0.02 | 0.18 |
+| FAIB-style local maxima | 0.16 | 0.78 | 0.27 | 0.28 | 0.41 | 0.27 | 0.08 | 0.01 | 0.18 |
+
+(The CHM methods are the Rust ports, `rs_trees`, which give R's treetops. Dalponte and Silva share their seeds, so they find the same trees. SegmentAnyTreeV2 was still running at the time of writing.)
+
+1. **SCATR-ITS is the most accurate, and not narrowly.**
+   - It scores higher than ForestTools' small window on 147 of the 165 plots, and higher than Li 2012 on 149.
+   - Its pooled F1 is 0.11–0.14 higher than ForestTools' (95% bootstrap interval over plots).
+   - It leads in every BEC zone and every stand density class: F1 0.60 against 0.43 in BWBS, 0.64 against 0.54 in CWH, and 0.54 against 0.38 above 1,600 stems/ha.
+   - The gain is mostly the trees below the canopy: it finds twice as many intermediate trees (0.38 against 0.18) and five times as many suppressed trees, at nearly the same precision.
+   - Its matched heights are the least biased (median −0.1 m, against +0.2–0.3 m for the CHM methods).
+2. **Of the CHM methods, ForestTools' small window and Li 2012 are best, and level with each other.**
+   - Their difference in F1 is −0.001 to +0.017 (95% interval). They find about a third of the field stems, and half the dominant and codominant trees.
+   - ForestTools is far cheaper: 0.7 s a plot in Rust, against 90 s/ha for Li 2012 in R.
+3. **FAIB's rule, and Dalponte and Silva seeded by it, find the fewest trees.** They find about one field tree in six (F1 0.27). The 3 × 3 smoothing merges neighbouring crowns. That suits FAIB's 20 m stand metrics, but undercounts stems wherever crowns touch.
+4. **No method sees most of the understory.** Even SCATR finds a fifth of the suppressed trees, and every method finds fewer trees than the crew counted (0.18–0.52 per field tree). A stems/ha from any of them is a count of the trees the LiDAR can separate, not of the stand.
+5. **Precision is about 0.75–0.78 for every method.** The unmatched detections are mostly trees the field map places more than 3 m away. They are not phantom trees: with a 5 m match radius and no height test, ForestTools' small window rises to an F1 of 0.65 and SCATR-ITS to 0.81. At 2 m both fall, to 0.31 and 0.41. The ranking held at every match distance and height tolerance tried.
+
+![Field trees found by crown class, and each method's precision and F1](lidar-tree-method-benchmark/fig13_field_recall_by_crown.png)
+
+![Plot F1 of SCATR-ITS against ForestTools' small window](lidar-tree-method-benchmark/fig14_field_scatr_als20_vs_rs_ft_small.png)
+
+**What this decides:**
+- **Stems and an individual-tree list:** SCATR-ITS. It is the most accurate on BC's own plots, in every zone and density measured. It is also the fastest of the 3D models: about 55 s/ha on a GPU, about 3.3 h a tile.
+- **Without a GPU, or in the browser:** ForestTools' variable window with the small window (0.04x), from the Rust port. It is as accurate as Li 2012, fast enough for a whole tile in minutes, and compiles to WebAssembly.
+- **FAIB's rule:** keep it only where PGMaps must reproduce FAIB's treetops (Finding 1). It is not the rule to count trees with.
+
+**Caveats for this check:**
+- PSPs are not a random sample of the forest. They favour managed and measurable stands, and BWBS and CWH make up 59% of these plots.
+- The point clouds are LidarBC's as published, flown 2016–2025, mostly at 20–35 first returns per m². The three plots under 5 per m² are too few to judge low density.
+- A plot centre carries GNSS error, and a stem's base is not its treetop. The 3 m match radius absorbs part of both; a larger radius raises every method's figures, but none changes rank.
+- SCATR-ITS is MIT and CC BY-NC 4.0 (its weights are non-commercial). It was run as a tool on Colab, and nothing of it is in PGMaps. Using it in PGMaps itself would need its licence settled first.
 
 ## How far the methods' trees and crowns overlap
 
