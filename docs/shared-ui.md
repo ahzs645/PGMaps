@@ -730,6 +730,43 @@ Search matches a prebuilt index and each keystroke is deferred. `tableGridLayout
 gives the grid a definite width on purpose: sized to its content, every flexible
 track grows to the longest cell in any column.
 
+## Data tables
+
+Two kinds of table, one look:
+
+| Rows                                                              | Use                                                                                 |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Features on a map (search, sort, All/Visible, fly-to)             | `useMapTable` (**Table view**, above)                                               |
+| Anything else: schedules, records, results, samples, comparisons | `EngineeringTable` inside `TableFrame`, or `DataTable` when the columns say it all |
+
+`TableFrame` (`src/components/ui/table-frame.tsx`) is the frame every
+`EngineeringTable` sits in, so no page writes its own scroll box:
+
+- **Box:** scrolls both ways, `overscroll-none`, rounded border. The table's own
+  outer rules are dropped inside it, so an edge is drawn once. Pass
+  `bordered={false}` where a card, dialog or schedule panel already frames it.
+- **Height:** `maxHeight="max-h-80"` caps it; `fill` takes the rest of a flex
+  column. Without either it grows with its rows and only scrolls sideways.
+- **Header:** sticks by default (`z-10`, above `engineeringPinnedColumnClass`).
+  Never add `sticky top-0` to a `<thead>` inside a frame.
+- **Footer:** `count` (with `total` for "12 of 40 rows" and `noun` for the
+  word), `csv={{ fileName, content }}` for a CSV button labelled **CSV**, and
+  `actions` for other buttons. A CSV that sits in a page toolbar with other
+  exports (`ScheduleToolbar`, an export menu) stays there.
+- **Empty:** `empty="No casings."` replaces the box when `count` is 0.
+- **Name:** `label` names the scroll box, makes it reachable from the keyboard
+  and names the CSV button. Give it whenever the box scrolls.
+- Keep a `data-testid` on the frame: it is passed to the scroll box.
+
+`DataTable` takes `rows`, `columns` (`key`, `label`, `unit`, `value`, optional
+`render`, `align`) and `rowKey`, renders the header with units, aligns numbers
+right, shows blanks as an em dash, tints `isSelected` rows and builds its CSV
+from the columns' `value` (`csv: false` leaves a column out). Put a button in a
+cell for a row that opens something; rows themselves are not clickable.
+
+A plain `<table>` is for text laid out in a grid (a legal provision's own
+table, a key) or a picture's legend, never for data.
+
 ## Dialogs
 
 - `DialogShell` (`dialog-shell.tsx`): pinned title row with a finger-sized
@@ -826,7 +863,8 @@ In use: the own photo on `/dev/forestry/visual-quality`'s Camera tab (`PhotoWith
 - Dense readouts: `ReadoutGrid` (`readout-grid.tsx`) lists abbreviated
   `label:` / value pairs in as many columns as fit, values right-aligned in a
   monospace face, with a `title` for each abbreviation and a `warning` tone.
-- Engineering schedules: `EngineeringTable` + `ColumnHeader` (`engineering-table.tsx`)
+- Engineering schedules: `EngineeringTable` + `ColumnHeader` (`engineering-table.tsx`),
+  framed by `TableFrame` (**Data tables**),
   give ruled columns, banded rows, a tinted `aria-selected` row and two-line
   quantity / unit headers. Format numbers with fixed decimals so columns align.
   In a narrow sidebar pass `compact`: it halves the cells' side padding and lets

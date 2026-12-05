@@ -1,9 +1,6 @@
-import { Download } from 'lucide-react'
 import { csvRows } from '@pgmaps/geo-toolkit/export'
-import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
-import { EmptyHint } from '@/components/ui/result-list'
-import { downloadText } from '@/lib/download'
+import { TableFrame } from '@/components/ui/table-frame'
 import { formatCell, humanizeKey } from '@/lib/bcer/data'
 import type { BcerRecord } from '@/lib/bcer/types'
 
@@ -37,50 +34,44 @@ export function RecordTable({
   fileName?: string
   maxHeight?: string
 }) {
-  if (!rows.length) return <EmptyHint>{empty}</EmptyHint>
   const columns = columnsOf(rows)
   const heading = (key: string) => labels?.[key] ?? humanizeKey(key)
-  const download = () =>
-    downloadText(
-      csvRows([columns.map(heading), ...rows.map((row) => columns.map((key) => row[key] ?? ''))]),
-      `${fileName}.csv`,
-      'text/csv',
-    )
   return (
-    <div className="space-y-1.5">
-      <div className={`${maxHeight} overflow-auto rounded-md border`}>
-        <EngineeringTable aria-label={label} className="[&_td]:whitespace-nowrap">
-          <thead className="sticky top-0 z-[1]">
-            <tr>
+    <TableFrame
+      label={label}
+      maxHeight={maxHeight}
+      count={rows.length}
+      empty={empty}
+      csv={
+        fileName
+          ? {
+              fileName,
+              content: () =>
+                csvRows([columns.map(heading), ...rows.map((row) => columns.map((key) => row[key] ?? ''))]),
+            }
+          : undefined
+      }
+    >
+      <EngineeringTable className="[&_td]:whitespace-nowrap">
+        <thead>
+          <tr>
+            {columns.map((key) => (
+              <ColumnHeader key={key} label={heading(key)} className="whitespace-nowrap text-left" />
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={index}>
               {columns.map((key) => (
-                <ColumnHeader key={key} label={heading(key)} className="whitespace-nowrap text-left" />
+                <td key={key} className={typeof row[key] === 'number' ? 'text-right' : 'text-left'}>
+                  {formatCell(key, row[key])}
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={index}>
-                {columns.map((key) => (
-                  <td key={key} className={typeof row[key] === 'number' ? 'text-right' : 'text-left'}>
-                    {formatCell(key, row[key])}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </EngineeringTable>
-      </div>
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>
-          {rows.length.toLocaleString('en-CA')} {rows.length === 1 ? 'row' : 'rows'}
-        </span>
-        {fileName && (
-          <Button variant="ghost" size="sm" onClick={download}>
-            <Download className="size-3.5" aria-hidden="true" />
-            CSV
-          </Button>
-        )}
-      </div>
-    </div>
+          ))}
+        </tbody>
+      </EngineeringTable>
+    </TableFrame>
   )
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { EmptyHint, ListState } from '@/components/ui/result-list'
+import { EmptyHint, ListState, ResultRow } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { AppSelect } from '@/components/ui/select'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -37,25 +37,18 @@ const ORIENTATION_COLORS = ['#f97316', '#2563eb']
 function WellLinks({ wells, nav, label }: { wells: readonly BcerWell[]; nav: BcerNav; label: string }) {
   if (!wells.length) return <EmptyHint>No wells.</EmptyHint>
   return (
-    <ul aria-label={label} className="divide-y rounded-md border text-sm">
+    <div role="list" aria-label={label}>
       {wells.map((well) => (
-        <li key={well.waNum}>
-          <button
-            type="button"
-            className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left hover:bg-muted/50"
+        <div role="listitem" key={well.waNum}>
+          <ResultRow
+            title={`WA ${well.waNum}`}
+            subtitle={`${wellTitle(well)} · ${cleanText(well.operator)}`}
+            trailing={<span className="text-xs tabular-nums">{formatValue(well.gasProd3Yr, 0)}</span>}
             onClick={() => nav.well(well.waNum)}
-          >
-            <span className="min-w-0">
-              <span className="font-medium text-primary">WA {well.waNum}</span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {wellTitle(well)} · {cleanText(well.operator)}
-              </span>
-            </span>
-            <span className="shrink-0 text-xs tabular-nums">{formatValue(well.gasProd3Yr, 0)}</span>
-          </button>
-        </li>
+          />
+        </div>
       ))}
-    </ul>
+    </div>
   )
 }
 
