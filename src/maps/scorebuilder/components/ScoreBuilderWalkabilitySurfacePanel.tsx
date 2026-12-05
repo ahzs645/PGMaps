@@ -15,7 +15,20 @@ interface ScoreBuilderWalkabilitySurfacePanelProps {
   tuning: WalkabilitySurfaceTuning
   onChange: (next: WalkabilitySurfaceTuning) => void
   metricWeights: ScoreMetricWeightMap
-  isDesktop: boolean
+  /** Placement of the floating panel; unused by the inline variant. */
+  isDesktop?: boolean
+  /**
+   * `floating` (default) hangs a collapsible panel over the map, as Index Lab does.
+   * `inline` renders the same controls in flow, for a sidebar or sheet that already
+   * gives them a heading and a scroll container.
+   */
+  variant?: 'floating' | 'inline'
+}
+
+/** One-line summary of which model the surface follows. */
+export function walkabilitySurfaceModelLabel(tuning: WalkabilitySurfaceTuning): string {
+  if (isReportFidelityTuning(tuning)) return 'Report fidelity model'
+  return tuning.enabled ? 'Direct 44-factor control' : 'Following equation weights'
 }
 
 /**
@@ -32,7 +45,8 @@ export function ScoreBuilderWalkabilitySurfacePanel({
   tuning,
   onChange,
   metricWeights,
-  isDesktop,
+  isDesktop = true,
+  variant = 'floating',
 }: ScoreBuilderWalkabilitySurfacePanelProps) {
   const [collapsed, setCollapsed] = useState(true)
 
@@ -58,6 +72,83 @@ export function ScoreBuilderWalkabilitySurfacePanel({
 
   const heatmapLogic = describeHeatmapLogic(tuning.options)
 
+  const controls = (
+    <>
+      <label className="flex items-start gap-2 rounded border border-border bg-background px-2 py-1.5">
+        <input
+          type="checkbox"
+          checked={tuning.enabled}
+          onChange={(event) => toggleDirect(event.target.checked)}
+          className="mt-0.5 h-3.5 w-3.5 rounded border-border accent-emerald-600"
+        />
+        <span className="min-w-0">
+          <span className="block font-medium leading-4 text-foreground">Direct factor control</span>
+          <span className="block leading-4 text-muted-foreground">
+            Weight all 44 report factors (A0-G5) instead of deriving them from the eight walkability metrics.
+          </span>
+        </span>
+      </label>
+
+      {!tuning.enabled ? (
+        <p className="leading-4 text-muted-foreground">
+          The source surface currently follows your score equation. The eight coarse metrics only reach a subset of
+          report factors, so enable direct control to reproduce or tune the full Mobility Index.
+        </p>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="font-medium text-foreground">Report variant options</div>
+              <div className="text-xs leading-4 text-muted-foreground">
+                Toggle the factors dropped/narrowed for report fidelity.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={loadReportDefaults}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-input px-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              title="Reset all factors to 1 and report-fidelity options"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Report defaults
+            </button>
+          </div>
+
+          <WalkabilityOptionControls options={tuning.options} onChange={setOption} />
+
+          <div>
+            <div className="font-medium text-foreground">Factor weights</div>
+            <div className="text-xs leading-4 text-muted-foreground">
+              0 disables a factor; 1 is report weight; 2 doubles it.
+            </div>
+          </div>
+          <WalkabilityFactorControls
+            options={tuning.options}
+            weights={tuning.factorWeights}
+            onChange={setFactorWeight}
+          />
+
+          <div className="rounded border border-border bg-muted/30 px-2.5 py-2 text-muted-foreground">
+            <div className="font-medium text-foreground">Active rules</div>
+            <ul className="mt-1.5 space-y-1 leading-4">
+              {heatmapLogic.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+    </>
+  )
+
+  if (variant === 'inline') {
+    return (
+      <div className="space-y-3 text-xs" data-score-builder-walkability-surface-panel="inline">
+        {controls}
+      </div>
+    )
+  }
+
   return (
     <div
       data-map-chrome=""
@@ -81,13 +172,7 @@ export function ScoreBuilderWalkabilitySurfacePanel({
           <Footprints className="h-4 w-4 shrink-0 text-emerald-600" />
           <span className="min-w-0">
             <span className="block truncate text-xs font-semibold text-foreground">Walkability MI factors</span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {isReportFidelityTuning(tuning)
-                ? 'Report fidelity model'
-                : tuning.enabled
-                  ? 'Direct 44-factor control'
-                  : 'Following equation weights'}
-            </span>
+            <span className="block truncate text-xs text-muted-foreground">{walkabilitySurfaceModelLabel(tuning)}</span>
           </span>
         </span>
         <ChevronDown
@@ -97,70 +182,7 @@ export function ScoreBuilderWalkabilitySurfacePanel({
 
       {!collapsed && (
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto border-t border-border px-3 py-3 text-xs">
-          <label className="flex items-start gap-2 rounded border border-border bg-background px-2 py-1.5">
-            <input
-              type="checkbox"
-              checked={tuning.enabled}
-              onChange={(event) => toggleDirect(event.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 rounded border-border accent-emerald-600"
-            />
-            <span className="min-w-0">
-              <span className="block font-medium leading-4 text-foreground">Direct factor control</span>
-              <span className="block leading-4 text-muted-foreground">
-                Weight all 44 report factors (A0-G5) instead of deriving them from the eight walkability metrics.
-              </span>
-            </span>
-          </label>
-
-          {!tuning.enabled ? (
-            <p className="leading-4 text-muted-foreground">
-              The source surface currently follows your score equation. The eight coarse metrics only reach a subset of
-              report factors, so enable direct control to reproduce or tune the full Mobility Index.
-            </p>
-          ) : (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-medium text-foreground">Report variant options</div>
-                  <div className="text-xs leading-4 text-muted-foreground">
-                    Toggle the factors dropped/narrowed for report fidelity.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={loadReportDefaults}
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-input px-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                  title="Reset all factors to 1 and report-fidelity options"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  Report defaults
-                </button>
-              </div>
-
-              <WalkabilityOptionControls options={tuning.options} onChange={setOption} />
-
-              <div>
-                <div className="font-medium text-foreground">Factor weights</div>
-                <div className="text-xs leading-4 text-muted-foreground">
-                  0 disables a factor; 1 is report weight; 2 doubles it.
-                </div>
-              </div>
-              <WalkabilityFactorControls
-                options={tuning.options}
-                weights={tuning.factorWeights}
-                onChange={setFactorWeight}
-              />
-
-              <div className="rounded border border-border bg-muted/30 px-2.5 py-2 text-muted-foreground">
-                <div className="font-medium text-foreground">Active rules</div>
-                <ul className="mt-1.5 space-y-1 leading-4">
-                  {heatmapLogic.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            </>
-          )}
+          {controls}
         </div>
       )}
     </div>

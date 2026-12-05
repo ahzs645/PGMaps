@@ -10,6 +10,7 @@ import {
   featureLengthKm,
   featurePoint,
   geometryBounds,
+  facilityHazard,
   hazardWeight,
   type ParkBufferRecord,
 } from '../lib/spatial'
@@ -195,7 +196,7 @@ function useRestaurantRecords(enabledSourceSet: SourceSet, restaurants: ScoreBui
   return useMemo<
     Array<
       PointRecord & {
-        hazard: number
+        hazard: number | null
         inspectionCount: number
         criticalViolations: number
         followUps: number
@@ -211,7 +212,7 @@ function useRestaurantRecords(enabledSourceSet: SourceSet, restaurants: ScoreBui
           lng: r.longitude as number,
           lat: r.latitude as number,
           feature: point([r.longitude as number, r.latitude as number]),
-          hazard: hazardWeight(r.current_hazard_rating || r.hazard_rating),
+          hazard: hazardWeight(facilityHazard(r.current_hazard_rating, r.hazard_rating)),
           inspectionCount: inspections.length,
           criticalViolations: inspections.reduce(
             (sum, inspection) => sum + (inspection.critical_violations_count || 0),

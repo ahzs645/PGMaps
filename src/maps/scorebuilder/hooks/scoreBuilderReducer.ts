@@ -311,7 +311,8 @@ function applyPresetToState(
   next.selectedNetworks = needsAirNetworks ? allNetworks : []
   // If monitors haven't loaded yet, defer the select-all so networksLoaded picks every network.
   next.pendingNetworkSelectAll = needsAirNetworks && allNetworks.length === 0
-  next.showPoints = needsAirNetworks
+  // Monitors and the restaurants behind food risk are the points a recipe is read from.
+  next.showPoints = needsAirNetworks || (preset.weights.foodRiskScore ?? 0) !== 0
   return next
 }
 
@@ -333,6 +334,7 @@ function enableDataForMetric(
     if (allNetworks.length === 0) next = { ...next, pendingNetworkSelectAll: true }
     next = { ...next, showPoints: true }
   }
+  if (metric === 'foodRiskScore') next = { ...next, showPoints: true }
   if (metric === 'crimePerCapita' && !next.enabledDataSources.includes('census')) {
     next = { ...next, enabledDataSources: [...next.enabledDataSources, 'census'] }
   }

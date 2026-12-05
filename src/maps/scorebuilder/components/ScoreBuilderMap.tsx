@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
 import { Map as PgMap, MapClusterLayer, MapScaleBar, type MapRef } from '@/components/ui/map'
-import { MapFillLayer } from '@/components/ui/map-layers'
+import { MapCircleLayer, MapFillLayer } from '@/components/ui/map-layers'
 import { PG_CENTER, PG_DEFAULT_ZOOM } from '@/components/ui/map-styles'
 import { hexToRgbaArray } from '@/lib/color'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
@@ -13,6 +13,8 @@ import {
   WALKABILITY_MI_GRID_FALLBACK_PATH,
 } from '@/maps/pgdata/walkabilityMiBands'
 import type { AirMonitor } from '@/maps/airquality'
+import { HAZARD_HEX_COLORS } from '@/maps/foodmap/hazard'
+import type { FoodRiskPoints } from '../lib/foodRiskPoints'
 import { resolveWalkabilitySurfaceModel, type WalkabilitySurfaceTuning } from '../lib/walkabilitySurface'
 import type { ScoreMetricWeightMap, ScoredBoundaryRegion } from '../types'
 
@@ -36,6 +38,8 @@ interface ScoreBuilderMapProps {
   regionTooltips?: Record<string, string>
   /** The Explore view's table. The Build view and project previews have none. */
   table?: MapTableController
+  /** Restaurants by hazard rating, drawn while the food risk term is in the equation. */
+  foodRiskPoints?: FoodRiskPoints['collection'] | null
 }
 
 interface WalkabilityHeatmapManifest {
@@ -71,6 +75,27 @@ function regionTooltip(properties: Record<string, unknown>): string | null {
   return typeof properties.tooltip === 'string' ? properties.tooltip : null
 }
 
+const FOOD_RISK_POINT_COLOR = [
+  'match',
+  ['get', 'rating'],
+  'Low',
+  HAZARD_HEX_COLORS.light.Low,
+  'Moderate',
+  HAZARD_HEX_COLORS.light.Moderate,
+  'High',
+  HAZARD_HEX_COLORS.light.High,
+  HAZARD_HEX_COLORS.light.Unknown,
+] as const
+
+function foodRiskTooltip(properties: Record<string, unknown>): string {
+  const rating = String(properties.rating ?? 'Unknown')
+  return mapTooltipHtml({
+    title: String(properties.name ?? 'Food facility'),
+    rows: [['Hazard rating', rating]],
+    footer: rating === 'Unknown' ? 'Unrated: left out of food risk' : undefined,
+  })
+}
+
 function unrankedTooltip(properties: Record<string, unknown>): string {
   return mapTooltipHtml({ title: String(properties.name ?? ''), lines: ['Not ranked: too little data'] })
 }
@@ -91,6 +116,7 @@ export function ScoreBuilderMap({
   unrankedRegions = NO_REGIONS,
   regionTooltips,
   table,
+  foodRiskPoints = null,
 }: ScoreBuilderMapProps) {
   const mapRef = useRef<MapRef | null>(null)
   const [mapReady, setMapReady] = useState(false)
@@ -211,6 +237,17 @@ export function ScoreBuilderMap({
           selectedId={selectedRegionId}
           onFeatureClick={onRegionClick}
         />
+
+        {showPoints && foodRiskPoints && foodRiskPoints.features.length > 0 && (
+          <MapCircleLayer
+            data={foodRiskPoints}
+            color={[...FOOD_RISK_POINT_COLOR]}
+            radius={4.5}
+            strokeColor="#ffffff"
+            strokeWidth={1.2}
+            hoverHtml={foodRiskTooltip}
+          />
+        )}
 
         {showPoints && points.features.length > 0 && (
           <MapClusterLayer

@@ -376,7 +376,11 @@ function ProjectCatalogMobileCard({
   const labUrl = buildProjectLabUrl(project)
 
   return (
-    <article data-entry="project" className="overflow-hidden rounded-lg border bg-card shadow-sm">
+    <article
+      data-entry="project"
+      data-project-slug={project.slug}
+      className="overflow-hidden rounded-lg border bg-card shadow-sm"
+    >
       <div className="p-3">
         <div className="flex items-start gap-3">
           <span
@@ -473,6 +477,8 @@ function ProjectCatalogPreview({
   )
 }
 
+const PROJECTS_PER_PAGE = 12
+
 function ProjectCatalogPage({
   projects,
   collection,
@@ -494,6 +500,8 @@ function ProjectCatalogPage({
   onRemoveProject,
   onToggleMoreProjects,
   importError,
+  revealSlug,
+  onRevealed,
 }: {
   projects: ProjectPackage[]
   collection?: ProjectCollection
@@ -515,6 +523,9 @@ function ProjectCatalogPage({
   onRemoveProject: (slug: string) => void
   onToggleMoreProjects: () => void
   importError: string | null
+  /** The project just left: open the catalog on its page and bring its row into view. */
+  revealSlug: string | null
+  onRevealed: () => void
 }) {
   const [expandedSlug, setExpandedSlug] = useState<string | null>(null)
   const desktop = useMediaQuery('(min-width: 1280px)')
@@ -527,13 +538,31 @@ function ProjectCatalogPage({
     ],
     [collections, projects],
   )
-  const pagination = usePagination(entries, 12, JSON.stringify([query, filter, showingMoreProjects, collection?.slug]))
+  const pagination = usePagination(
+    entries,
+    PROJECTS_PER_PAGE,
+    JSON.stringify([query, filter, showingMoreProjects, collection?.slug]),
+  )
   const changePage = (page: number) => {
     pagination.setPage(page)
     setExpandedSlug(null)
     resultsRef.current?.scrollTo({ top: 0 })
     headerRef.current?.scrollIntoView({ block: 'start' })
   }
+  const revealIndex = revealSlug
+    ? entries.findIndex((entry) => entry.type === 'project' && entry.project.slug === revealSlug)
+    : -1
+  const revealPage = revealIndex >= 0 ? Math.floor(revealIndex / PROJECTS_PER_PAGE) : -1
+  const { setPage } = pagination
+  useEffect(() => {
+    if (revealPage < 0 || !revealSlug) return
+    if (pagination.page !== revealPage) {
+      setPage(revealPage)
+      return
+    }
+    document.querySelector(`[data-project-slug="${CSS.escape(revealSlug)}"]`)?.scrollIntoView({ block: 'center' })
+    onRevealed()
+  }, [onRevealed, pagination.page, revealPage, revealSlug, setPage])
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const canToggleMoreProjects = additionalProjectCount > 0 && !query.trim() && filter === 'all'
 
@@ -672,6 +701,7 @@ function ProjectCatalogPage({
                       <tr
                         key={project.slug}
                         data-entry="project"
+                        data-project-slug={project.slug}
                         aria-selected={active}
                         className="align-top transition-colors"
                       >
@@ -919,7 +949,23 @@ export default function Projects() {
     navigate(`/projects/${encodeURIComponent(slug)}`)
   }
 
+  // Back from a project lands on the catalog page that lists it, selected, even
+  // when the project was opened from a link: widen the list until it is in it.
+  const [revealSlug, setRevealSlug] = useState<string | null>(null)
+  const clearReveal = useCallback(() => setRevealSlug(null), [])
+
   function backToCatalog() {
+    if (projectSlug) {
+      if (!matchingProjects.some((project) => project.slug === projectSlug)) {
+        setQuery('')
+        setFilter('all')
+      }
+      if (!getCollectionForProject(projectSlug) && !FEATURED_PROJECT_ORDER.has(projectSlug)) {
+        setShowingMoreProjects(true)
+      }
+      setPreviewProjectSlug(projectSlug)
+      setRevealSlug(projectSlug)
+    }
     navigate(projectCatalogDestination(projectSlug).href)
   }
 
@@ -1000,6 +1046,8 @@ export default function Projects() {
       onRemoveProject={handleRemoveProject}
       onToggleMoreProjects={() => setShowingMoreProjects((current) => !current)}
       importError={importError}
+      revealSlug={revealSlug}
+      onRevealed={clearReveal}
     />
   )
 }

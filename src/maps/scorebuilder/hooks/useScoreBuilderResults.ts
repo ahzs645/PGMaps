@@ -22,6 +22,7 @@ import {
   type ScoreMetricWeightMap,
 } from '../types'
 import type { ScoreBuilderControlState } from './scoreBuilderReducer'
+import { equationTermEffect } from '../lib/termEffect'
 
 /** The Robustness tab lists this many regions; every ranked region is still tested. */
 const ROBUSTNESS_LISTED_REGIONS = 12
@@ -175,9 +176,12 @@ export function useScoreBuilderResults({
     const crimeValues = unfilteredScoredRegions
       .map((entry) => entry.metrics.crimePerCapita)
       .filter((value) => Number.isFinite(value) && value > 0)
+    // Low-rated places score 0, so the median is taken over regions with any rated
+    // restaurant rather than over non-zero values.
     const foodRiskValues = unfilteredScoredRegions
+      .filter((entry) => entry.counts.restaurantRatedCount > 0)
       .map((entry) => entry.metrics.foodRiskScore)
-      .filter((value) => Number.isFinite(value) && value > 0)
+      .filter((value) => Number.isFinite(value))
     return {
       crimePerCapita: crimeValues.length ? computeMedian(crimeValues) : Infinity,
       foodRiskScore: foodRiskValues.length ? computeMedian(foodRiskValues) : Infinity,
@@ -577,6 +581,37 @@ export function useScoreBuilderResults({
     }
     if (methodSettings.aggregation === 'accessThreshold') {
       return `score = access hits >= ${(methodSettings.accessThreshold.minimumAccess * 100).toFixed(0)}%, target ${methodSettings.accessThreshold.minimumHits}`
+    }
+    if (methodSettings.aggregation === 'cumulativeBurden') {
+      const groups = { burden: [] as string[], vulnerability: [] as string[], 'adaptive gap': [] as string[] }
+      const left: string[] = []
+      for (const metric of activeTerms) {
+        const effect = equationTermEffect('cumulativeBurden', metric, weights[metric.key])
+        if (!effect.counted) {
+          left.push(metric.shortLabel)
+          continue
+        }
+        const term = `${Math.abs(weights[metric.key])}×${effect.raises === -1 ? 'low ' : ''}${metric.shortLabel}`
+        if (metric.component === 'sensitivity') groups.vulnerability.push(term)
+        else if (metric.component === 'adaptiveCapacity' || metric.component === 'serviceAccess')
+          groups['adaptive gap'].push(term)
+        else groups.burden.push(term)
+      }
+      const parts = Object.entries(groups).map(
+        ([name, terms]) => `${name} = weighted average(${terms.length ? terms.join(' + ') : 'none'})`,
+      )
+      return `score = √(burden × max(vulnerability, adaptive gap)); ${parts.join('; ')}${
+        left.length ? `; not used: ${left.join(', ')}` : ''
+      }; each metric's own direction applies, not its sign`
+    }
+    if (methodSettings.aggregation === 'geometric') {
+      const total = activeTerms.reduce((sum, metric) => sum + Math.abs(weights[metric.key]), 0)
+      const factors = activeTerms.map((metric) => {
+        const weight = weights[metric.key]
+        const exponent = total > 0 ? (Math.abs(weight) / total).toFixed(2) : '0'
+        return weight < 0 ? `(1 − ${metric.shortLabel})^${exponent}` : `${metric.shortLabel}^${exponent}`
+      })
+      return `score = weighted geometric mean(${factors.join(' × ')})`
     }
     const terms = activeTerms.map((metric) => {
       const weight = weights[metric.key]

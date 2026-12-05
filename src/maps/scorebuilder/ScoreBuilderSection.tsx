@@ -38,6 +38,7 @@ import { useScoreBuilderResults } from './hooks/useScoreBuilderResults'
 import { useScoreBuilderState } from './hooks/useScoreBuilderState'
 import { useUserDatasets } from './hooks/useUserDatasets'
 import { useWalkabilityMiZonal } from './hooks/useWalkabilityMiZonal'
+import { useFoodRiskPoints } from './hooks/useFoodRiskPoints'
 import { useLabSpatialPattern } from './hooks/useLabSpatialPattern'
 import { SpatialPatternPanel } from './components/SpatialPatternPanel'
 import { CollapsibleSection } from '@/components/ui/map-panels'
@@ -590,6 +591,13 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
   )
 
   const studyAreaBounds = useMemo(() => regionsBounds(datasets.regions), [datasets.regions])
+  const foodRisk = useFoodRiskPoints({
+    restaurants: datasets.restaurants,
+    weights: state.weights,
+    aggregation: state.methodSettings.aggregation,
+    scoreMapShown:
+      isIndexLab && state.showPoints && !state.densityMode && !state.correlateMode && !spatial.clusterShown,
+  })
 
   const unrankedRegions = useMemo(() => {
     if (results.scoredRegions.length === results.unfilteredScoredRegions.length) return []
@@ -1016,6 +1024,7 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
                     unrankedRegions={unrankedRegions}
                     regionTooltips={regionTooltips}
                     table={table}
+                    foodRiskPoints={foodRisk?.collection ?? null}
                   />
 
                   {isDesktop && table.button && <div className="absolute left-3 top-3 z-20">{table.button}</div>}
@@ -1127,6 +1136,7 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
                     bcEnviroScreenMapView={bcEnviroScreenMapView}
                     sensorDataDate={sensorDataDate}
                     clusterLegend={spatial.legend}
+                    foodRiskCounts={foodRisk?.counts ?? null}
                   />
                 </div>
               </div>
