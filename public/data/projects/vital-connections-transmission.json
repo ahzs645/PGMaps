@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "slug": "vital-connections-transmission",
+  "title": "Public transmission lines · Fraser Valley pilot",
+  "kind": "map-story",
+  "theme": "cyan",
+  "owner": "PGMaps independent preview",
+  "updated": "December 4, 2026",
+  "region": "Fraser Valley, B.C.",
+  "status": "Public-data preview",
+  "summary": "Explore publicly mapped transmission geometry in a regional window.",
+  "sourceNote": "The published B.C. transmission line layer has no public voltage field. Generator/site inventory and the original PICS input vintages were not recovered. This is not an electrical connectivity or vulnerability model.",
+  "details": [
+    "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+  ],
+  "links": [
+    {
+      "label": "PICS report · PDF page 57",
+      "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=57"
+    },
+    {
+      "label": "B.C. Transmission Lines",
+      "href": "https://catalogue.data.gov.bc.ca/dataset/bc-transmission-lines"
+    },
+    {
+      "label": "Open Government Licence – British Columbia (provincial open data)",
+      "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+    },
+    {
+      "label": "BC Transmission Lines dataset and licence",
+      "href": "https://catalogue.data.gov.bc.ca/dataset/384d551b-dee1-4df8-8148-b3fcf865096a"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Map features",
+      "value": "50"
+    }
+  ],
+  "layers": [
+    {
+      "id": "power",
+      "label": "Public transmission lines",
+      "type": "line",
+      "checked": true
+    }
+  ],
+  "legend": [
+    {
+      "label": "Public transmission lines",
+      "color": "#99621a"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Fraser Valley transmission geometry",
+      "kicker": "01 · Report reconstruction",
+      "title": "Fraser Valley transmission geometry",
+      "text": "Public linework only. Physical overlap does not establish electrical connectivity or capacity.",
+      "focus": "Fraser Valley, B.C.",
+      "visibleLayerIds": [
+        "power"
+      ],
+      "camera": {
+        "center": [
+          -122.16,
+          49.29
+        ],
+        "zoom": 8.8
+      }
+    }
+  ],
+  "files": [
+    {
+      "label": "Public transmission lines",
+      "detail": "GeoBC B.C. Transmission Lines"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "map": {
+      "center": [
+        -122.16,
+        49.29
+      ],
+      "zoom": 8.8,
+      "minZoom": 3,
+      "maxZoom": 14,
+      "basemap": "light"
+    },
+    "accent": "#087789",
+    "options": {
+      "layout": "slides",
+      "chapterNavigation": true,
+      "mapControls": "auto"
+    },
+    "layers": [
+      {
+        "id": "power",
+        "data": "/data/projects/vital-connections-power.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "fillColor": "#99621a",
+        "fillOpacity": 0,
+        "lineColor": "#99621a",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "GeoBC B.C. Transmission Lines"
+      }
+    ],
+    "places": []
+  }
+}

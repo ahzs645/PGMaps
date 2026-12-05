@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "slug": "vital-connections-road-recovery",
+  "title": "Highway disruption recovery · Figure 8 classes",
+  "kind": "map-story",
+  "theme": "amber",
+  "owner": "PGMaps independent transcription",
+  "updated": "December 4, 2026",
+  "region": "British Columbia",
+  "status": "Published categories on current boundaries",
+  "summary": "Explore the five displayed recovery classes by B.C. transportation district.",
+  "sourceNote": "Recovery categories are visually transcribed from Figure 8 and joined by district name to the 11 current provincial transportation districts. Boundaries are simplified and their exact report vintage is unverified. No numeric hazard ratios, cutoffs or reopening durations are inferred.",
+  "details": [
+    "This figure uses the Ministry’s transportation districts, not local-government regional districts. The order of the five swatches is retained. Intermediate labels describe their position, not additional published legend text."
+  ],
+  "links": [
+    {
+      "label": "Original PICS figure",
+      "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=36"
+    },
+    {
+      "label": "Provincial transportation district polygons",
+      "href": "https://open.canada.ca/data/en/dataset/ee6102a7-dd95-4746-aeca-874e717f238a"
+    },
+    {
+      "label": "Rahman and Kim study",
+      "href": "https://doi.org/10.1016/j.trd.2024.104537"
+    },
+    {
+      "label": "Open Government Licence – British Columbia (provincial open data)",
+      "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Joined districts",
+      "value": "11"
+    },
+    {
+      "label": "Published swatches",
+      "value": "5"
+    }
+  ],
+  "layers": [
+    {
+      "id": "district-recovery",
+      "label": "Published Figure 8 recovery classes",
+      "type": "boundary",
+      "checked": true
+    }
+  ],
+  "legend": [
+    {
+      "label": "Slowest recovery",
+      "color": "#98483f"
+    },
+    {
+      "label": "Between slowest and moderate",
+      "color": "#ef9455"
+    },
+    {
+      "label": "Moderate recovery",
+      "color": "#f2c238"
+    },
+    {
+      "label": "Between moderate and fastest",
+      "color": "#bdd361"
+    },
+    {
+      "label": "Fastest recovery",
+      "color": "#8a9e55"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Recovery categories",
+      "kicker": "Figure 8 · Map transcription",
+      "title": "Relative recovery classes, not days",
+      "text": "The report shows Cariboo in the slowest category and Fort George and Peace in the next swatch. The figure does not publish the numeric ratios or the district-level uncertainty.",
+      "focus": "B.C. transportation districts",
+      "visibleLayerIds": [
+        "district-recovery"
+      ],
+      "camera": {
+        "center": [
+          -125,
+          54.5
+        ],
+        "zoom": 4.05
+      }
+    }
+  ],
+  "files": [
+    {
+      "label": "Transportation district GeoJSON",
+      "detail": "Open Government Licence – British Columbia; current polygons simplified 750 m in BC Albers"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "map": {
+      "center": [
+        -125,
+        54.5
+      ],
+      "zoom": 4.05,
+      "minZoom": 3,
+      "maxZoom": 9,
+      "basemap": "light"
+    },
+    "accent": "#986222",
+    "options": {
+      "layout": "slides"
+    },
+    "places": [],
+    "layers": [
+      {
+        "id": "district-recovery",
+        "data": "/data/projects/vital-connections-road-recovery.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "attribution": "Figure 8 categories: PICS; current geometry: Province of British Columbia",
+        "fillColor": "#bdad69",
+        "fillOpacity": 0.85,
+        "lineColor": "#454545",
+        "lineWidth": 1,
+        "lineOpacity": 0.7,
+        "category": {
+          "property": "report_class",
+          "colors": {
+            "Slowest recovery": "#98483f",
+            "Between slowest and moderate": "#ef9455",
+            "Moderate recovery": "#f2c238",
+            "Between moderate and fastest": "#bdd361",
+            "Fastest recovery": "#8a9e55"
+          },
+          "fallback": "#aeb4b6"
+        }
+      }
+    ]
+  }
+}
