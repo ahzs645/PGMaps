@@ -1,6 +1,8 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { DisclosureCard, DisclosureRow } from '@/components/ui/disclosure'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { FormField, StyledSelect } from '@/components/ui/form-field'
+import { TableFrame } from '@/components/ui/table-frame'
 import {
   fspDocumentOf,
   fspPageUrl,
@@ -317,36 +319,36 @@ function StockingTableView({ table }: { table: FspStockingTable }) {
           onValueChange={setVariant}
         />
       </FormField>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-2xs tabular-nums">
+      <TableFrame label={table.title}>
+        <EngineeringTable variant="text" className="text-2xs">
           <thead>
-            <tr className="border-b">
-              <th className="py-1 pr-2">Site series</th>
-              <th className="pr-2">Preferred (min. FG height, m)</th>
-              <th className="pr-2">Acceptable</th>
-              <th className="pr-2">Target</th>
-              <th className="pr-2">Min. p+a</th>
-              <th className="pr-2">Min. p</th>
-              <th className="pr-2">MITD (m)</th>
-              {table.hasHeightOverBrush && <th>Height over brush (%)</th>}
+            <tr>
+              <ColumnHeader label="Site series" />
+              <ColumnHeader label="Preferred" unit="min. FG height, m" />
+              <ColumnHeader label="Acceptable" />
+              <ColumnHeader label="Target" className="text-right" />
+              <ColumnHeader label="Min. p+a" className="text-right" />
+              <ColumnHeader label="Min. p" className="text-right" />
+              <ColumnHeader label="MITD" unit="m" className="text-right" />
+              {table.hasHeightOverBrush && <ColumnHeader label="Height over brush" unit="%" className="text-right" />}
             </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={i} className="border-b align-top">
-                <td className="py-1 pr-2">{r.siteSeries.join(', ')}</td>
-                <td className="pr-2">{species(r.preferred)}</td>
-                <td className="pr-2">{species(r.acceptable) || '–'}</td>
-                <td className="pr-2">{r.tss}</td>
-                <td className="pr-2">{r.mssPa}</td>
-                <td className="pr-2">{r.mssP}</td>
-                <td className="pr-2">{r.mitd}</td>
-                {table.hasHeightOverBrush && <td>{r.htOverBrushPct}</td>}
+              <tr key={i}>
+                <td>{r.siteSeries.join(', ')}</td>
+                <td>{species(r.preferred)}</td>
+                <td>{species(r.acceptable) || '–'}</td>
+                <td className="text-right tabular-nums">{r.tss}</td>
+                <td className="text-right tabular-nums">{r.mssPa}</td>
+                <td className="text-right tabular-nums">{r.mssP}</td>
+                <td className="text-right tabular-nums">{r.mitd}</td>
+                {table.hasHeightOverBrush && <td className="text-right tabular-nums">{r.htOverBrushPct}</td>}
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </EngineeringTable>
+      </TableFrame>
       <p className="text-2xs text-muted-foreground">
         Stocking in well-spaced stems per hectare, as the table prints them (PDF p. {rows[0]?.page ?? table.pages[0]}).
         The site plan chooses the standards unit&apos;s row and the opening&apos;s standards regime records it; these

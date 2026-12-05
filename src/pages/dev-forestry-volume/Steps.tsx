@@ -6,11 +6,13 @@
 import { MapPinned, PenLine, Trash2, X } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { CheckboxField, FormField, NumberField } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/styled-select'
+import { TableFrame } from '@/components/ui/table-frame'
 import { area as albersArea, SQ_M_PER_HA, toAlbers } from '@/lib/geo/albersOverlay'
 import { GEO_FILE_ACCEPT } from '@/lib/geoFileImport'
 import { STATUS_LABELS, type MethodStatus } from '@/lib/forestry/timberVolume/methods'
@@ -552,28 +554,30 @@ function FieldSection({ state }: { state: TimberVolumeState }) {
       {fieldCompiled && fieldCompiled.plots.length > 0 && (
         <details className="text-2xs">
           <summary className="cursor-pointer">Plots compiled</summary>
-          <table className="mt-1 w-full table-fixed" aria-label="Compiled field plots">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                <th className="font-medium">Plot</th>
-                <th className="text-right font-medium">Trees</th>
-                <th className="text-right font-medium">Stems/ha</th>
-                <th className="text-right font-medium">Merch m³/ha</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fieldCompiled.plots.map((p) => (
-                <tr key={p.id} className="border-t">
-                  <td className="truncate" title={p.id}>
-                    {p.id}
-                  </td>
-                  <td className="text-right tabular-nums">{p.trees}</td>
-                  <td className="text-right tabular-nums">{n1(p.stemsHa)}</td>
-                  <td className="text-right tabular-nums">{n1(p.merchM3ha)}</td>
+          <TableFrame className="mt-1">
+            <EngineeringTable compact className="table-fixed" aria-label="Compiled field plots">
+              <thead>
+                <tr>
+                  <ColumnHeader label="Plot" className="text-left" />
+                  <ColumnHeader label="Trees" />
+                  <ColumnHeader label="Stems/ha" />
+                  <ColumnHeader label="Merch m³/ha" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {fieldCompiled.plots.map((p) => (
+                  <tr key={p.id}>
+                    <td className="truncate text-left" title={p.id}>
+                      {p.id}
+                    </td>
+                    <td>{p.trees}</td>
+                    <td>{n1(p.stemsHa)}</td>
+                    <td>{n1(p.merchM3ha)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </EngineeringTable>
+          </TableFrame>
         </details>
       )}
       {state.fieldNotes.map((n) => (

@@ -3,9 +3,11 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { useTheme } from 'next-themes'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { KeyValueRows } from '@/components/ui/map-panels'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { Map as PgMap } from '@/components/ui/map'
+import { TableFrame } from '@/components/ui/table-frame'
 import { useAirQualityData, type AirMonitor } from '@/maps/airquality'
 import { distanceKm, getMonitorAqhiPm25, isFemMonitor } from '@/maps/airquality/lib/monitorPopup'
 import {
@@ -1217,35 +1219,32 @@ function MobileForecastZoneFeatureCard({
       onClose={onClose}
     >
       <div className="space-y-3 text-xs text-foreground">
-        <div className="overflow-x-auto rounded-md border border-border bg-background p-3">
-          <table className="w-full min-w-[18rem] border-collapse text-xs">
+        <TableFrame className="bg-background">
+          <EngineeringTable rowHeaders className="min-w-[18rem] text-xs">
             <thead>
               <tr>
-                <th className="whitespace-nowrap py-1 pr-3 text-left font-medium text-muted-foreground" />
+                <ColumnHeader label="" className="text-left" />
                 {columns.map((column) => (
-                  <th key={column} className="px-2 py-1 text-right font-semibold text-foreground">
-                    {column}
-                  </th>
+                  <ColumnHeader key={column} label={column} className="text-right" />
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={String(row.label)} className="border-t border-border">
-                  <td className="whitespace-nowrap py-1 pr-3 text-muted-foreground">{row.label}</td>
+                <tr key={String(row.label)}>
+                  <th scope="row" className="whitespace-nowrap text-muted-foreground">
+                    {row.label}
+                  </th>
                   {row.values.map((value, index) => (
-                    <td
-                      key={`${String(row.label)}:${columns[index]}`}
-                      className="px-2 py-1 text-right font-medium tabular-nums text-foreground"
-                    >
+                    <td key={`${String(row.label)}:${columns[index]}`} className="font-medium text-foreground">
                       {value}
                     </td>
                   ))}
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </EngineeringTable>
+        </TableFrame>
       </div>
     </MobileFeatureCard>
   )

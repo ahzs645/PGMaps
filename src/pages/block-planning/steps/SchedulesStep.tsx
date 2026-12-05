@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { FORM_INPUT_CLASS, NumberField, SelectField, StyledSelect } from '@/components/ui/form-field'
+import { TableFrame } from '@/components/ui/table-frame'
 import { TextButton } from '@/components/ui/text-button'
 import { ToolSection } from '@/components/ui/tool-section'
 import { cn } from '@/lib/utils'
@@ -175,7 +177,7 @@ function TimingCell({
     edit((p) => setEntry(p, schedule.id, blockId, { year, shape: entry.shape }))
   }
   return (
-    <td className="px-1 py-1 align-top">
+    <td className="align-top">
       <input
         aria-label={`Year ${schedule.name} cuts ${block.name}`}
         inputMode="numeric"
@@ -241,13 +243,17 @@ export function SchedulesStep({ plan, edit, shown, setShown }: StepProps) {
         {plan.blocks.length === 0 ? (
           <p className="text-xs text-muted-foreground">Draw or import blocks in step 2 first.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="text-xs" data-testid="block-planning-timing">
+          <TableFrame className="w-fit max-w-full">
+            <EngineeringTable variant="text" rowHeaders className="w-auto" data-testid="block-planning-timing">
               <thead>
                 <tr>
-                  <th className="px-1 text-left font-medium">Block</th>
+                  <ColumnHeader label="Block" />
                   {plan.schedules.map((s) => (
-                    <th key={s.id} className="px-1 text-left font-medium">
+                    <th
+                      key={s.id}
+                      scope="col"
+                      className="border-y border-r border-border/70 bg-muted px-2 py-1 align-bottom font-medium leading-tight"
+                    >
                       <TextButton
                         className={cn('text-xs', shown.schedule === s.id && 'font-semibold underline')}
                         aria-pressed={shown.schedule === s.id}
@@ -262,8 +268,8 @@ export function SchedulesStep({ plan, edit, shown, setShown }: StepProps) {
               </thead>
               <tbody>
                 {plan.blocks.map((b) => (
-                  <tr key={b.id} className="border-t">
-                    <th scope="row" className="max-w-24 truncate px-1 py-1 text-left align-top font-normal">
+                  <tr key={b.id}>
+                    <th scope="row" className="max-w-24 truncate align-top">
                       {b.name}
                     </th>
                     {plan.schedules.map((s) => (
@@ -272,8 +278,8 @@ export function SchedulesStep({ plan, edit, shown, setShown }: StepProps) {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </EngineeringTable>
+          </TableFrame>
         )}
       </ToolSection>
     </>

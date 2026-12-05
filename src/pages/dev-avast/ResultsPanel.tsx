@@ -2,10 +2,12 @@ import { useState, type ReactNode } from 'react'
 import { ClipboardCopy, Database, FileSpreadsheet, Play, Square } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InlineAlert, KeyValueRows, SelectedItemCard, SidebarSection } from '@/components/ui/map-panels'
 import { ListHeader, ResultRow } from '@/components/ui/result-list'
 import { StatGroup } from '@/components/ui/stat-group'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
+import { TableFrame } from '@/components/ui/table-frame'
 import { COVERAGE_COLORS } from './AvastMap'
 import { FIELD_CLASS } from './InputsPanel'
 import { slopeClassLabel } from './slope'
@@ -174,24 +176,26 @@ export function ResultsPanel(props: {
                 />
               ) : null)}
             {summary.byOperatingArea.length > 0 && (
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-border text-left text-muted-foreground">
-                    <th className="py-1 font-medium">Operating area</th>
-                    <th className="py-1 text-right font-medium">Blocks</th>
-                    <th className="py-1 text-right font-medium">Volume</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.byOperatingArea.map((entry) => (
-                    <tr key={entry.operatingArea} className="border-b border-border/60">
-                      <td className="py-1">{entry.operatingArea || '(blank)'}</td>
-                      <td className="py-1 text-right tabular-nums">{entry.blocks}</td>
-                      <td className="py-1 text-right tabular-nums">{m3(entry.volume)}</td>
+              <TableFrame>
+                <EngineeringTable compact>
+                  <thead>
+                    <tr>
+                      <ColumnHeader label="Operating area" className="text-left" />
+                      <ColumnHeader label="Blocks" className="text-right" />
+                      <ColumnHeader label="Volume" className="text-right" />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {summary.byOperatingArea.map((entry) => (
+                      <tr key={entry.operatingArea}>
+                        <td className="text-left">{entry.operatingArea || '(blank)'}</td>
+                        <td>{entry.blocks}</td>
+                        <td>{m3(entry.volume)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </EngineeringTable>
+              </TableFrame>
             )}
             {summary.qa.length > 0 && (
               <InlineAlert tone="warning" title="QA">

@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Layers } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InlineAlert, KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StatGroup } from '@/components/ui/stat-group'
 import { ToggleRow } from '@/components/ui/toggle-row'
+import { TableFrame } from '@/components/ui/table-frame'
 import { FIELD_CLASS } from './InputsPanel'
 import { coverageClass } from './report'
 import type { VriFillState } from './useVriFill'
@@ -348,24 +350,26 @@ export function VriWhatIfPanel({
               ))}
             </div>
           )}
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="py-1 font-medium">Operating area</th>
-                <th className="py-1 text-right font-medium">AVAST</th>
-                <th className="py-1 text-right font-medium">+ VRI</th>
-              </tr>
-            </thead>
-            <tbody>
-              {byArea.map(([area, entry]) => (
-                <tr key={area} className="border-b border-border/60">
-                  <td className="py-1">{area || '(blank)'}</td>
-                  <td className="py-1 text-right tabular-nums">{m3(entry.before)}</td>
-                  <td className="py-1 text-right tabular-nums">{m3(entry.after)}</td>
+          <TableFrame>
+            <EngineeringTable compact>
+              <thead>
+                <tr>
+                  <ColumnHeader label="Operating area" className="text-left" />
+                  <ColumnHeader label="AVAST" className="text-right" />
+                  <ColumnHeader label="+ VRI" className="text-right" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {byArea.map(([area, entry]) => (
+                  <tr key={area}>
+                    <td className="text-left">{area || '(blank)'}</td>
+                    <td>{m3(entry.before)}</td>
+                    <td>{m3(entry.after)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </EngineeringTable>
+          </TableFrame>
           {selected && (
             <div className="rounded-md border border-border p-3">
               <p className="text-sm font-medium">{selected.id}</p>

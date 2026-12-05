@@ -388,60 +388,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* tables */
-.lw-scroll {
-  overflow-x: auto;
-  min-width: 0;
-}
-.lw-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-  font-size: theme('fontSize.sm');
-}
-.lw-table th,
-.lw-table td {
-  text-align: left;
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--lw-line);
-  vertical-align: middle;
-}
-.lw-table th {
-  font-weight: 600;
-  font-size: theme('fontSize.2xs');
-  line-height: 1.2;
-  font-family: var(--lw-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--lw-muted);
-}
-.lw-table td.n,
-.lw-table th.n {
-  text-align: right;
-  width: 64px;
-}
-.lw-table tr.group td {
-  font-weight: 600;
-  font-size: theme('fontSize.2xs');
-  line-height: 1.4;
-  font-family: var(--lw-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--lw-accent);
-  padding-top: 16px;
-  border-bottom-color: var(--lw-accent);
-}
-.lw-table tr.clickable {
-  cursor: pointer;
-}
-.lw-table tr.clickable:hover td {
-  background: var(--lw-sunken);
-}
-.lw-table .note {
-  font-size: theme('fontSize.xs');
-  color: var(--lw-muted);
-  margin-top: 2px;
-}
 .lw-linkbtn {
   border: 0;
   background: none;
@@ -798,7 +744,7 @@
   color: var(--lw-accent);
 }
 /* Rows take their content's height: with auto rows, a body taller than the dialog shrank every
-   `.lw-scroll` table (a scroll container, minimum height 0) to a sliver instead of scrolling. */
+   scrolling table (a scroll container, minimum height 0) to a sliver instead of scrolling. */
 .lw-dialog .body {
   padding: 14px 20px;
   overflow: auto;
@@ -872,13 +818,6 @@
 }
 .lw-pane h3 {
   font-size: theme('fontSize.sm');
-}
-.lw-pane .lw-table {
-  font-size: theme('fontSize.xs');
-}
-.lw-pane .lw-table th,
-.lw-pane .lw-table td {
-  padding: 5px 8px;
 }
 .lw-pane .lw-pack {
   padding: 12px 14px;

@@ -18,7 +18,9 @@ import {
 } from '@/lib/legal/coverage'
 import { catalogueSource, catalogueSources } from '@/lib/legal/lawLibrary'
 import { downloadText } from '@/lib/download'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { SelectField } from '@/components/ui/form-field'
+import { TableFrame } from '@/components/ui/table-frame'
 import adminAreas from '../../../packages/legal-rules/catalogue/admin-areas.json'
 import topicsFile from '../../../packages/legal-rules/catalogue/topics.json'
 import { ProvisionText } from '@/components/legal/ProvisionPreview'
@@ -117,16 +119,16 @@ function Coverage({ data }: { data: CoverageData }) {
       })
   }
   const sourceRow = (c: SourceCounts) => (
-    <tr key={c.source} className="clickable" onClick={() => choose(c.source, true)}>
+    <tr key={c.source} className="cursor-pointer" onClick={() => choose(c.source, true)}>
       <td>
         <button type="button" className="lw-linkbtn" onClick={() => choose(c.source, true)}>
           {title(c.source)}
         </button>
       </td>
-      <td className="n">{c.sections}</td>
-      <td className="n">{c.rule}</td>
-      <td className="n">{c.screen}</td>
-      <td className="n">{c.gap}</td>
+      <td className="text-right tabular-nums">{c.sections}</td>
+      <td className="text-right tabular-nums">{c.rule}</td>
+      <td className="text-right tabular-nums">{c.screen}</td>
+      <td className="text-right tabular-nums">{c.gap}</td>
       <td>
         <Bar c={c} />
       </td>
@@ -175,30 +177,34 @@ function Coverage({ data }: { data: CoverageData }) {
             Not about a block
           </span>
         </div>
-        <div className="lw-scroll">
-          <table className="lw-table" data-testid="law-sources">
+        <TableFrame>
+          <EngineeringTable variant="text" data-testid="law-sources">
             <thead>
               <tr>
-                <th>Source</th>
-                <th className="n">Sections</th>
-                <th className="n">Rule</th>
-                <th className="n">Screen</th>
-                <th className="n">Gap</th>
-                <th>Share</th>
+                <ColumnHeader label="Source" />
+                <ColumnHeader label="Sections" className="w-16 text-right" />
+                <ColumnHeader label="Rule" className="w-16 text-right" />
+                <ColumnHeader label="Screen" className="w-16 text-right" />
+                <ColumnHeader label="Gap" className="w-16 text-right" />
+                <ColumnHeader label="Share" />
               </tr>
             </thead>
             <tbody>
-              <tr className="group">
-                <td colSpan={6}>Acts and regulations</td>
+              <tr>
+                <td colSpan={6} className="!pt-4 font-mono text-2xs font-semibold uppercase tracking-wide text-primary">
+                  Acts and regulations
+                </td>
               </tr>
               {statutes.map((r) => sourceRow(allCounts.find((c) => c.source === r.source)!))}
-              <tr className="group">
-                <td colSpan={6}>Orders, letters and policy</td>
+              <tr>
+                <td colSpan={6} className="!pt-4 font-mono text-2xs font-semibold uppercase tracking-wide text-primary">
+                  Orders, letters and policy
+                </td>
               </tr>
               {orders.map((r) => sourceRow(allCounts.find((c) => c.source === r.source)!))}
             </tbody>
-          </table>
-        </div>
+          </EngineeringTable>
+        </TableFrame>
       </section>
 
       <section className="lw-section" aria-labelledby="lw-map-h" ref={mapRef}>
@@ -311,13 +317,13 @@ function Coverage({ data }: { data: CoverageData }) {
                 <h3>Every high and medium gap</h3>
                 <span className="lw-muted lw-small">Sections about a block that no rule tests yet</span>
               </div>
-              <div className="lw-scroll">
-                <table className="lw-table">
+              <TableFrame>
+                <EngineeringTable variant="text" aria-label="Every high and medium gap">
                   <tbody>
                     {gapsOf(ordered)
                       .filter((g) => g.entry.gapPriority !== 'low')
                       .map(({ source: src, entry }) => (
-                        <tr key={src + entry.n} className="clickable" onClick={() => pick(src, entry)}>
+                        <tr key={src + entry.n} className="cursor-pointer" onClick={() => pick(src, entry)}>
                           <td style={{ width: 90 }}>
                             <Pill tone={entry.gapPriority === 'high' ? 'high' : 'gap'}>{entry.gapPriority}</Pill>
                           </td>
@@ -325,13 +331,13 @@ function Coverage({ data }: { data: CoverageData }) {
                             <b>
                               {shortName(src)}, {label(src, entry.n)}
                             </b>
-                            <div className="note">{entry.gapNote ?? entry.bearsOn}</div>
+                            <div className="mt-0.5 text-muted-foreground">{entry.gapNote ?? entry.bearsOn}</div>
                           </td>
                         </tr>
                       ))}
                   </tbody>
-                </table>
-              </div>
+                </EngineeringTable>
+              </TableFrame>
             </div>
           ) : (
             <>
@@ -490,17 +496,17 @@ function SectionRows({
       </p>
     )
   return (
-    <div className="lw-scroll">
-      <table className="lw-table">
+    <TableFrame>
+      <EngineeringTable variant="text">
         <tbody>
           {rows.map(({ entry, state }) => (
-            <tr key={entry.n} className="clickable" onClick={() => onPick(src, entry)}>
+            <tr key={entry.n} className="cursor-pointer" onClick={() => onPick(src, entry)}>
               <td style={{ width: 96 }} className="lw-mono">
                 {label(src, entry.n)}
               </td>
               <td>
                 {entry.bearsOn}
-                {entry.gapNote && <div className="note">{entry.gapNote}</div>}
+                {entry.gapNote && <div className="mt-0.5 text-muted-foreground">{entry.gapNote}</div>}
               </td>
               <td style={{ width: 150 }}>
                 <Pill tone={TONE[state]}>{STATE_LABEL[state]}</Pill>
@@ -508,8 +514,8 @@ function SectionRows({
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </EngineeringTable>
+    </TableFrame>
   )
 }
 
@@ -532,12 +538,12 @@ function DistrictView({
       <p className="lw-muted lw-small">
         The district says an order applies somewhere in it; the map layers decide whether one reaches a block.
       </p>
-      <div className="lw-scroll">
-        <table className="lw-table">
+      <TableFrame>
+        <EngineeringTable variant="text">
           <thead>
             <tr>
-              <th>Order</th>
-              <th>Made under</th>
+              <ColumnHeader label="Order" />
+              <ColumnHeader label="Made under" />
             </tr>
           </thead>
           <tbody>
@@ -553,16 +559,16 @@ function DistrictView({
                       {o.title}
                     </a>
                   )}
-                  <div className="note">{o.areas?.basis}</div>
+                  <div className="mt-0.5 text-muted-foreground">{o.areas?.basis}</div>
                 </td>
-                <td className="lw-small" style={{ width: 260 }}>
+                <td style={{ width: 260 }}>
                   {(o.enabling ?? []).map(enablingText).join('; ') || 'No enabling section recorded'}
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </EngineeringTable>
+      </TableFrame>
     </div>
   )
 }

@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 
 import { ToolSection } from '@/components/ui/tool-section'
 import { Button } from '@/components/ui/button'
+import { EngineeringTable } from '@/components/ui/engineering-table'
 import { InlineAlert, KeyValueRows } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { TableFrame } from '@/components/ui/table-frame'
 import { formatPercentValue } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -533,58 +535,69 @@ export function TerrainLandformFinder({
             }))}
             onChange={onFocus}
           />
-          <table className="w-full table-fixed text-2xs" aria-label="Landform readings compared">
-            <thead>
-              <tr className="text-muted-foreground">
-                <th className="w-1/3 py-1 text-left font-normal" scope="col">
-                  <span className="sr-only">Measure</span>
-                </th>
-                {METHODS.map((method) => (
+          <TableFrame>
+            <EngineeringTable
+              variant="text"
+              rowHeaders
+              compact
+              className="table-fixed text-2xs"
+              aria-label="Landform readings compared"
+            >
+              <thead>
+                <tr>
                   <th
-                    key={method}
+                    className="w-1/3 border-y border-r border-border/70 bg-muted px-1 py-1 text-left align-bottom font-normal first:border-l"
                     scope="col"
-                    className={cn(
-                      'py-1 text-left font-medium',
-                      methodOf(candidate) === method ? 'text-foreground' : 'text-muted-foreground',
-                    )}
                   >
-                    <span
-                      className="mr-1 inline-block h-2 w-2 rounded-sm align-middle"
-                      style={{ backgroundColor: LANDFORM_METHOD_COLORS[method] }}
-                    />
-                    {LANDFORM_METHOD_LABELS[method]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {(
-                [
-                  ['Area', (entry) => (entry ? formatHa(entry.areaHectares * 10_000, 0) : 'Not found')],
-                  [
-                    'Seen from',
-                    (entry) =>
-                      entry?.stationCount
-                        ? `${entry.stationsSeeing} of ${entry.stationCount} stations`
-                        : (entry?.vantageName ?? '—'),
-                  ],
-                  ['Ridge layer', (entry) => (entry ? ridgeLayerOf(entry) : '—')],
-                  ['Main edge', edgeSummary],
-                ] as Array<[string, (entry: TerrainCandidate | null) => string]>
-              ).map(([label, read]) => (
-                <tr key={label}>
-                  <th scope="row" className="py-1 pr-2 text-left font-normal text-muted-foreground">
-                    {label}
+                    <span className="sr-only">Measure</span>
                   </th>
                   {METHODS.map((method) => (
-                    <td key={method} className="py-1 pr-1 align-top">
-                      {read(byMethod(method))}
-                    </td>
+                    <th
+                      key={method}
+                      scope="col"
+                      className={cn(
+                        'border-y border-r border-border/70 bg-muted px-1 py-1 text-left align-bottom font-medium leading-tight',
+                        methodOf(candidate) === method ? 'text-foreground' : 'text-muted-foreground',
+                      )}
+                    >
+                      <span
+                        className="mr-1 inline-block h-2 w-2 rounded-sm align-middle"
+                        style={{ backgroundColor: LANDFORM_METHOD_COLORS[method] }}
+                      />
+                      {LANDFORM_METHOD_LABELS[method]}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    ['Area', (entry) => (entry ? formatHa(entry.areaHectares * 10_000, 0) : 'Not found')],
+                    [
+                      'Seen from',
+                      (entry) =>
+                        entry?.stationCount
+                          ? `${entry.stationsSeeing} of ${entry.stationCount} stations`
+                          : (entry?.vantageName ?? '—'),
+                    ],
+                    ['Ridge layer', (entry) => (entry ? ridgeLayerOf(entry) : '—')],
+                    ['Main edge', edgeSummary],
+                  ] as Array<[string, (entry: TerrainCandidate | null) => string]>
+                ).map(([label, read]) => (
+                  <tr key={label}>
+                    <th scope="row" className="text-muted-foreground">
+                      {label}
+                    </th>
+                    {METHODS.map((method) => (
+                      <td key={method} className="align-top">
+                        {read(byMethod(method))}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </EngineeringTable>
+          </TableFrame>
           {bounded.length > 1 && (
             <KeyValueRows
               variant="divided"

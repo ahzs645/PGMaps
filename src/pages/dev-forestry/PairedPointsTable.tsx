@@ -7,7 +7,9 @@
 import { Crosshair, Trash2, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { TableFrame } from '@/components/ui/table-frame'
 import { cn } from '@/lib/utils'
 
 import { pairResiduals, worstCheckPoint } from './pairResiduals'
@@ -76,61 +78,63 @@ export function PairedPointsTable({
         </p>
       )}
       {rows.length ? (
-        <table className="w-full text-xs tabular-nums" aria-label="Paired points">
-          <thead className="text-2xs text-muted-foreground">
-            <tr className="border-b border-border">
-              <th className="py-1 text-left font-medium">#</th>
-              <th className="py-1 text-left font-medium">In solve</th>
-              <th className="py-1 text-right font-medium">Off, px</th>
-              <th className="py-1 text-right font-medium">Off, m</th>
-              <th className="py-1 text-right font-medium">Held out, px</th>
-              <th className="py-1" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="border-b border-border/60">
-                <td className="py-1">
-                  <span
-                    className={cn(
-                      'flex h-5 w-5 items-center justify-center rounded-full text-2xs font-bold',
-                      row.on ? 'bg-primary text-primary-foreground' : 'border border-dashed border-border',
-                    )}
-                  >
-                    {row.n}
-                  </span>
-                </td>
-                <td className="py-1">
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={row.on}
-                      aria-label={`Use point ${row.n} in the solve`}
-                      onChange={(event) => photo.setPairOn(row.id, event.target.checked)}
-                    />
-                    <span className="text-muted-foreground">
-                      {row.on ? (row.stale ? 'not solved yet' : 'yes') : 'check point'}
-                    </span>
-                  </label>
-                </td>
-                <td className="py-1 text-right">{px(row.residualPx)}</td>
-                <td className="py-1 text-right">{metres(row.residualMeters)}</td>
-                <td className="py-1 text-right">{px(row.heldOutPx)}</td>
-                <td className="py-1 text-right">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`Remove point ${row.n}`}
-                    onClick={() => photo.removePair(row.id)}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
-                </td>
+        <TableFrame>
+          <EngineeringTable aria-label="Paired points">
+            <thead>
+              <tr>
+                <ColumnHeader label="#" className="text-left" />
+                <ColumnHeader label="In solve" className="text-left" />
+                <ColumnHeader label="Off" unit="px" />
+                <ColumnHeader label="Off" unit="m" />
+                <ColumnHeader label="Held out" unit="px" />
+                <ColumnHeader label="" />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td className="text-left">
+                    <span
+                      className={cn(
+                        'flex h-5 w-5 items-center justify-center rounded-full text-2xs font-bold',
+                        row.on ? 'bg-primary text-primary-foreground' : 'border border-dashed border-border',
+                      )}
+                    >
+                      {row.n}
+                    </span>
+                  </td>
+                  <td className="text-left">
+                    <label className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={row.on}
+                        aria-label={`Use point ${row.n} in the solve`}
+                        onChange={(event) => photo.setPairOn(row.id, event.target.checked)}
+                      />
+                      <span className="text-muted-foreground">
+                        {row.on ? (row.stale ? 'not solved yet' : 'yes') : 'check point'}
+                      </span>
+                    </label>
+                  </td>
+                  <td>{px(row.residualPx)}</td>
+                  <td>{metres(row.residualMeters)}</td>
+                  <td>{px(row.heldOutPx)}</td>
+                  <td>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Remove point ${row.n}`}
+                      onClick={() => photo.removePair(row.id)}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </EngineeringTable>
+        </TableFrame>
       ) : (
         <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-xs text-muted-foreground">
           No points yet.

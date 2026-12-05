@@ -3,8 +3,10 @@ import { Plus } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { FORM_INPUT_CLASS, FormField, NullableNumberField, StyledSelect } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { TableFrame } from '@/components/ui/table-frame'
 import { cn } from '@/lib/utils'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import {
@@ -308,24 +310,24 @@ export function CrossingsSection({
         )}
       </p>
       {rollup.crossings.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs" data-testid="crossings-table" aria-label="Stream crossings">
+        <TableFrame>
+          <EngineeringTable variant="text" rowHeaders data-testid="crossings-table" aria-label="Stream crossings">
             <thead>
-              <tr className="text-left text-2xs text-muted-foreground">
-                <th className="px-1 font-medium">Crossing · origin, road, structure</th>
-                <th className="px-1 text-right font-medium">To answer</th>
-                <th className="px-1 text-right font-medium">Raised</th>
-                <th className="px-1 font-medium">Standing</th>
+              <tr>
+                <ColumnHeader label="Crossing · origin, road, structure" />
+                <ColumnHeader label="To answer" className="text-right" />
+                <ColumnHeader label="Raised" className="text-right" />
+                <ColumnHeader label="Standing" />
               </tr>
             </thead>
             <tbody>
               {rollup.crossings.map((c) => (
                 <tr
                   key={c.record.key}
-                  className={cn('border-t align-top', c.record.key === openKey && 'bg-muted')}
+                  className={cn('align-top', c.record.key === openKey && '!bg-muted')}
                   data-crossing={c.record.key}
                 >
-                  <th scope="row" className="px-1 py-1 text-left font-normal">
+                  <th scope="row">
                     <button
                       type="button"
                       className="text-left underline-offset-2 hover:underline"
@@ -340,14 +342,14 @@ export function CrossingsSection({
                     </span>
                     {!c.current && <span className="block text-2xs text-muted-foreground">Shape changed</span>}
                   </th>
-                  <td className="px-1 py-1 text-right tabular-nums">{c.openQuestions}</td>
-                  <td className="px-1 py-1 text-right tabular-nums">
+                  <td className="text-right tabular-nums">{c.openQuestions}</td>
+                  <td className="text-right tabular-nums">
                     {c.raised.length}
                     {c.exceptions > 0 && (
                       <span className="block text-2xs text-muted-foreground">{c.exceptions} with exception</span>
                     )}
                   </td>
-                  <td className="px-1 py-1 whitespace-nowrap">
+                  <td className="whitespace-nowrap">
                     <Badge tone={CROSSING_STANDING_TONE[c.standing]} size="sm">
                       {CROSSING_STANDING_WORDS[c.standing]}
                     </Badge>
@@ -355,8 +357,8 @@ export function CrossingsSection({
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </EngineeringTable>
+        </TableFrame>
       )}
       <CrossingReads plan={plan} edit={edit} block={block} schedule={schedule} onAdded={setOpenKey} />
       <form
