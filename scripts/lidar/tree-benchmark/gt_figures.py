@@ -40,7 +40,7 @@ def by_crown(rows, out: Path):
     y = np.arange(len(ms))
     for k, (cc, name) in enumerate(CROWN):
         v = [ps[m]["by_cc"][cc][0] / max(ps[m]["by_cc"][cc][1], 1) for m in ms]
-        ax.scatter(v, y, s=46, color=SLOT[k], edgecolor="white", linewidth=1.5, zorder=3,
+        ax.scatter(v, y + (k - 1.5) * 0.16, s=46, color=SLOT[k], edgecolor="white", linewidth=1.5, zorder=3,
                    label=f"{name} ({ps[ms[0]]['by_cc'][cc][1]:,} trees)")
     for i in y:
         ax.axhline(i, color=GRID, lw=0.8, zorder=1)
