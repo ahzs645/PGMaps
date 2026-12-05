@@ -74,6 +74,13 @@
       "text": "Coastal and Georgia Strait achieved both the annual and 24-hour standards. The zone colours show the management response associated with the annual assessment.",
       "focus": "Air-zone assessment boundaries",
       "visibleLayerIds": ["pm25-air-zones"],
+      "legend": [
+        { "label": "Achieving CAAQS", "color": "#a50026", "layerId": "pm25-air-zones" },
+        { "label": "Preventing exceedance", "color": "#f46d43", "layerId": "pm25-air-zones" },
+        { "label": "Preventing deterioration", "color": "#fee08b", "layerId": "pm25-air-zones" },
+        { "label": "Keeping clean", "color": "#a6d96a", "layerId": "pm25-air-zones" },
+        { "label": "Insufficient data", "color": "#dbdbdb", "layerId": "pm25-air-zones" }
+      ],
       "callout": { "label": "Air-zone result", "value": "2 of 7", "detail": "Coastal and Georgia Strait achieved both standards." },
       "camera": { "center": [-126.5, 54.5], "zoom": 4.25 }
     },
@@ -84,6 +91,12 @@
       "text": "The 57 station markers carry the Province's annual and 24-hour metrics and the corresponding management action. Select a station to inspect its assessment.",
       "focus": "Monitoring stations with valid assessment data",
       "visibleLayerIds": ["pm25-stations"],
+      "legend": [
+        { "label": "Achieving CAAQS", "color": "#a50026", "layerId": "pm25-stations" },
+        { "label": "Preventing exceedance", "color": "#f46d43", "layerId": "pm25-stations" },
+        { "label": "Preventing deterioration", "color": "#fee08b", "layerId": "pm25-stations" },
+        { "label": "Keeping clean", "color": "#a6d96a", "layerId": "pm25-stations" }
+      ],
       "callout": { "label": "Annual standard", "value": "47 of 57 stations", "detail": "82 percent achieved the annual standard." },
       "camera": { "center": [-123.8, 51.7], "zoom": 5.0 }
     },
@@ -94,10 +107,17 @@
       "text": "No monitoring stations in the Northwest air zone had sufficient data for the 2022–2024 assessment, so the zone is shown in grey.",
       "focus": "Northwest air zone",
       "visibleLayerIds": ["pm25-air-zones", "pm25-stations"],
+      "legend": [
+        { "label": "Insufficient data", "color": "#dbdbdb", "layerId": "pm25-air-zones" },
+        { "label": "Achieving CAAQS", "color": "#a50026", "layerId": "pm25-stations" },
+        { "label": "Preventing exceedance", "color": "#f46d43", "layerId": "pm25-stations" },
+        { "label": "Preventing deterioration", "color": "#fee08b", "layerId": "pm25-stations" },
+        { "label": "Keeping clean", "color": "#a6d96a", "layerId": "pm25-stations" }
+      ],
       "highlights": [
         {
           "layerId": "pm25-air-zones",
-          "property": "management_level",
+          "property": "pm25_management_level",
           "values": ["Insufficient Data"],
           "color": "#64748b",
           "dimOpacity": 0.05,

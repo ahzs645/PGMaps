@@ -384,7 +384,7 @@ function normalizeSceneDef(value: unknown): ProjectSceneDef | null {
   if (!isSceneDef(value)) return null
   const camera = value.camera
   const hasCamera = Boolean(camera && isCoordinatePair(camera.center) && isFiniteNumber(camera.zoom))
-  const sceneLegend = asArray((value as { legend?: unknown }).legend, isLegendItem)
+  const sceneLegend = asArray((value as { legend?: unknown }).legend, isLegendItem).map(normalizeSceneLegendItem)
   return {
     label: value.label,
     title: value.title,
@@ -638,6 +638,18 @@ function isStoryClimate(value: unknown): value is ProjectStoryClimateDef {
 function isLegendItem(item: unknown): item is { label: string; color: string } {
   const candidate = item as { label?: unknown; color?: unknown }
   return typeof candidate?.label === 'string' && typeof candidate?.color === 'string'
+}
+
+/** A scene legend entry keeps the layer it names, so the panel can list it under that layer. */
+function normalizeSceneLegendItem(item: { label: string; color: string }): {
+  label: string
+  color: string
+  layerId?: string
+} {
+  const layerId = (item as { layerId?: unknown }).layerId
+  return typeof layerId === 'string' && layerId
+    ? { label: item.label, color: item.color, layerId }
+    : { label: item.label, color: item.color }
 }
 
 function isFileItem(item: unknown): item is { label: string; detail: string } {
