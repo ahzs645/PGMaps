@@ -67,23 +67,25 @@ legacy)
   (cd scatr_its && git checkout -q b58cd5264453ead87ef0508c98097e9b82939660)
   (cd ForestFormer3D && git rev-parse HEAD > ../ForestFormer3D.commit)
   if ! restore ff3d || ! restore scatr; then
-    $MM create -y -q -p "$B" -c nvidia/label/cuda-11.6.2 -c conda-forge python=3.10 cuda-toolkit=11.6 openblas
+    [ -x "$B/bin/python" ] || $MM create -y -q -p "$B" -c nvidia/label/cuda-11.6.2 -c conda-forge python=3.10 cuda-toolkit=11.6 openblas
     export PATH=$B/bin:$PATH CUDA_HOME=$B TORCH_CUDA_ARCH_LIST="$ARCH" FORCE_CUDA=1 MAX_JOBS=12
     export NVCC_PREPEND_FLAGS="-ccbin /usr/bin/g++-11" CC=gcc-11 CXX=g++-11
     P="$B/bin/python -m pip install -q"
     $P typing-extensions==4.13.2 'setuptools<70' wheel
     $P torch==1.13.1+cu116 torchvision==0.14.1+cu116 --extra-index-url https://download.pytorch.org/whl/cu116
-    $P --no-deps mmengine==0.7.3 mmdet==3.0.0 mmsegmentation==1.0.0 \
+    $P --no-deps --no-build-isolation mmengine==0.7.3 mmdet==3.0.0 mmsegmentation==1.0.0 \
       git+https://github.com/open-mmlab/mmdetection3d.git@22aaa47fdb53ce1870ff92cb7e3f96ae38d17f61
     $P mmcv==2.0.0 -f https://download.openmmlab.com/mmcv/dist/cu116/torch1.13.0/index.html --no-deps
     # MinkowskiEngine: pip no longer passes --install-option, so build it with setup.py
     [ -d /content/src/MinkowskiEngine ] || git clone -q https://github.com/NVIDIA/MinkowskiEngine /content/src/MinkowskiEngine
-    (cd /content/src/MinkowskiEngine && git checkout -q 02fc608bea4c0549b0a7b00ca1bf15dee4a0b228 &&
+    "$B/bin/python" -c "import MinkowskiEngine" 2>/dev/null || (cd /content/src/MinkowskiEngine && git checkout -q 02fc608bea4c0549b0a7b00ca1bf15dee4a0b228 &&
       "$B/bin/python" setup.py -q install --force_cuda --blas=openblas \
         --blas_include_dirs="$B/include" --blas_library_dirs="$B/lib")
     [ -d /content/src/pytorch_scatter ] || git clone -q https://github.com/rusty1s/pytorch_scatter /content/src/pytorch_scatter
-    (cd /content/src/pytorch_scatter && git checkout -q tags/2.0.9 && $P --no-build-isolation .)
-    $P pyg-lib torch-sparse -f https://data.pyg.org/whl/torch-1.13.0+cu116.html
+    "$B/bin/python" -c "import torch_scatter" 2>/dev/null || (cd /content/src/pytorch_scatter && git checkout -q tags/2.0.9 && $P --no-build-isolation .)
+    # The newest torch-sparse has no wheel for torch 1.13 (the Dockerfiles resolved this when it did).
+    $P --only-binary :all: --no-deps "torch-sparse==0.6.17+pt113cu116" "pyg-lib==0.4.0+pt113cu116" \
+      -f https://data.pyg.org/whl/torch-1.13.0+cu116.html
     $P torch-geometric==2.3.1
     $P --no-deps spconv-cu116==2.3.6 cumm-cu116==0.4.9 numpy==1.24.1 scipy==1.10.1 numba==0.57.0 \
       llvmlite==0.40.0 pccm==0.4.7 ccimport==0.4.2 pybind11==2.10.4 lark==1.1.5 Shapely==1.8.5 \
@@ -94,7 +96,9 @@ legacy)
       pytz==2025.2 python-dateutil==2.8.2 pyparsing==3.0.9 cycler==0.11.0 kiwisolver==1.4.4 \
       cachetools==5.3.0 click==8.1.7 'laspy[lazrs]==2.5.4' lazrs termcolor markdown-it-py mdurl pygments \
       fonttools pillow six configargparse dash ipywidgets nbformat
-    $P --no-deps --no-binary :all: torch-points-kernels==0.7.0
+    $P ninja  # spconv's pccm/ccimport import it at run time
+    "$B/bin/python" -c "import torch_points_kernels.points_cuda" 2>/dev/null ||
+      $P --no-deps --no-build-isolation --no-binary :all: torch-points-kernels==0.7.0
     $P --no-deps torch-cluster==1.6.1 -f https://data.pyg.org/whl/torch-1.13.1+cu116.html
     # ScanNet superpoint segmentator (ForestFormer3D)
     [ -d /content/src/segmentator ] || git clone -q https://github.com/Karbo123/segmentator /content/src/segmentator
@@ -121,6 +125,12 @@ legacy)
     cp scatr_its/overrides/transforms_3d.py "$S/mmdet3d/datasets/transforms/"
     (cd scatr_its && "$MAMBA_ROOT_PREFIX/envs/scatr/bin/python" -m pip install -q --no-build-isolation ./torch-graph-components)
     rm -rf "$B"
+    # the rest of each Dockerfile's pinned list (open3d needs plotly and dash; mmdet3d imports lyft)
+    for e in ff3d scatr; do
+      "$MAMBA_ROOT_PREFIX/envs/$e/bin/python" -m pip install -q --no-deps -r "/content/tb/reqs-$e.txt"
+      # mmengine's runner opens a tensorboard writer: its own dependencies, numpy held at its pin
+      "$MAMBA_ROOT_PREFIX/envs/$e/bin/python" -m pip install -q future tensorboard==2.14.0 numpy==1.24.1
+    done
     keep ff3d
     keep scatr
   fi

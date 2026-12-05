@@ -23,6 +23,9 @@ R = ["Rscript", str(TB / "lidr_one.R")]
 METHODS = {
     # CHM and point methods from R
     "faib_lmf": lambda p, o: [*R, "faib_lmf", p, o],
+    # FAIB's rule on FAIB's own CHM, raw and 3 x 3 mean (a control, not a method)
+    "faib_chm_raw": lambda p, o: ["python3", str(TB / "faib_chm_tops.py"), p, o, "raw"],
+    "faib_chm_mean": lambda p, o: ["python3", str(TB / "faib_chm_tops.py"), p, o, "mean"],
     "lidr_dalponte2016": lambda p, o: [*R, "dalponte2016", p, o],
     "lidr_silva2016": lambda p, o: [*R, "silva2016", p, o],
     "lidr_li2012": lambda p, o: [*R, "li2012", p, o],

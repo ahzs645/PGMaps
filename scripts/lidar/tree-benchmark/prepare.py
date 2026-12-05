@@ -137,7 +137,7 @@ def main(root: Path) -> None:
             if not inner.contains(proc):
                 continue
             win = {k: v[r0:r0 + 3, c0:c0 + 3].astype(float) for k, v in bands.items()}
-            if nodata is not None and any((w == nodata).any() for w in win.values()):
+            if any(not np.isfinite(w).all() or (nodata is not None and (w == nodata).any()) for w in win.values()):
                 continue
             hits = [(i, polys[i].intersection(core).area / core.area) for i in tree.query(core)]
             if not hits:
