@@ -51,6 +51,9 @@ new rows:
 - `chm-speed-by-library.widget.tsx`: seconds for one tile by library, from `RATES`.
 - `area-returns-by-year.widget.tsx`: billions of returns by year flown, split by FAIB status, from
   `chart_rows.json`. Its title and bottom note name the area; change them with the rows.
+- `lefi-processing-plan.widget.tsx`: the processing diagram (one pass per tile, what is aggregation
+  and what is calculation, external inputs, arrow width as effort). A diagram, not a chart: its
+  boxes and figures are typed, so change them in the file.
 
 ## Checking the browser tool
 
