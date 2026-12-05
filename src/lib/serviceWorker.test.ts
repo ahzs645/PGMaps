@@ -103,6 +103,19 @@ describe('service worker data hosts', () => {
   })
 })
 
+describe('service worker runtime files', () => {
+  it('leaves Word redline scripts and WebAssembly together under browser HTTP caching', () => {
+    const network = vi.fn(async () => new Response('runtime'))
+    const open = vi.fn()
+    for (const asset of ['dotnet.js', 'dotnet.native.wasm']) {
+      const request = { method: 'GET', url: `https://example.com/legalkit/docxodus/_framework/${asset}`, mode: 'cors' }
+      expect(worker(network, open, { request }).response).toBeUndefined()
+    }
+    expect(network).not.toHaveBeenCalled()
+    expect(open).not.toHaveBeenCalled()
+  })
+})
+
 describe('service worker configuration files', () => {
   it('serves the road workspace layouts from the network even when a cached copy exists', async () => {
     const request = { method: 'GET', url: 'https://example.com/workspace-layouts.json', mode: 'cors' }
