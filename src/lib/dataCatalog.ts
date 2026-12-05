@@ -199,6 +199,30 @@ export const DATASETS = {
       'Return_Period_FOR',
     ],
   },
+  enmods: {
+    title: 'Environmental monitoring locations',
+    description:
+      'Every sampling location in the BC Environmental Monitoring Data System (EnMoDS), with the authorizations each belongs to. Locations only: sample results are not included.',
+    source: 'Ministry of Environment and Parks, Environmental Monitoring Data System',
+    coverage: 'British Columbia',
+    license: 'Open Government Licence - British Columbia',
+    formats: ['GeoJSON.GZ', 'JSON.GZ', 'JSON manifest'],
+    downloadUrl: '/data/enmods/manifest.json',
+    apiUrl:
+      'https://catalogue.data.gov.bc.ca/dataset/environmental-monitoring-data-system-enmods-spatial-sampling-locations',
+    fields: [
+      'ID',
+      'NAME',
+      'TYPE',
+      'GROUP_NAMES',
+      'ESTABLISHED_DATE',
+      'CLOSED_DATE',
+      'LATEST_FIELD_VISIT',
+      'OBSERVATION_COUNT',
+      'FIELD_VISIT_COUNT',
+      'WATERSHED_GROUP_CD',
+    ],
+  },
   remediation: {
     title: 'Environmental remediation sites',
     description:

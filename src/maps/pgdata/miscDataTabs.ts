@@ -54,7 +54,7 @@ export const MISC_LEGEND_TITLES: Record<MiscDataTab, string> = {
   heatShade: 'Heat & Shade Layers',
   canue: 'CANUE Layer',
   census: 'Census',
-  network: 'Network Sources',
+  network: 'Network coverage',
   ev: 'EV Chargers',
   icbc: 'ICBC Layer',
   wars: 'WARS Layer',

@@ -10,7 +10,6 @@ import {
   MapPinned,
   MousePointerClick,
   Palette,
-  RadioTower,
   ShieldAlert,
   Table2,
   TreePine,
@@ -235,14 +234,6 @@ const devEntries: DevEntry[] = [
     icon: Clock3,
     color: 'bg-emerald-700',
     label: '/dev/transit',
-  },
-  {
-    title: 'Network Coverage',
-    description: 'deck.gl comparison map for local TELUS MVT snapshots and Bell polygonized PNG coverage layers.',
-    href: '/dev/networks',
-    icon: RadioTower,
-    color: 'bg-blue-600',
-    label: '/dev/networks',
   },
   {
     title: 'Outdoors Planner',

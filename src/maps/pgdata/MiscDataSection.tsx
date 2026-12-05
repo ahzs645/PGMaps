@@ -53,12 +53,6 @@ import {
 } from '@/maps/scorebuilder/hooks/useHeatShadeData'
 import { formatDate, formatNullableNumber, useJsonManifest } from './shared'
 import {
-  NetworkAvailabilitySidebar,
-  networkAvailabilityTooltipHtml,
-  useNetworkAvailabilityLayer,
-  type NetworkAvailabilityManifest,
-} from './networkAvailability'
-import {
   EV_STATION_COLUMNS,
   EvChargingSidebar,
   evStationRowId,
@@ -150,6 +144,7 @@ import { Timeline } from '@/components/ui/timeline'
 import { DroughtSection } from '@/maps/drought'
 import { RemediationSection } from '@/maps/remediation/RemediationSection'
 import { ParcelMapSection } from '@/maps/parcelmap/ParcelMapSection'
+import { NetworkCoverageSection } from '@/maps/networks/NetworkCoverageSection'
 import { CensusSection } from '@/maps/census'
 import { CANUE_V2_ENABLED, type CanueVariableSelection } from './canueV2'
 
@@ -496,13 +491,6 @@ export default function MiscDataSection() {
   const { trees, forests, facilities, loading, error } = useHeatShadeData(activeTab === 'heatShade')
   const heatShadeManifest = useJsonManifest<HeatShadeManifest>(
     activeTab === 'heatShade' ? '/data/heat-shade/manifest.json' : null,
-  )
-  const networkAvailabilityManifest = useJsonManifest<NetworkAvailabilityManifest>(
-    activeTab === 'network' ? '/data/network-availability/manifest.json' : null,
-  )
-  const networkAvailabilityLayer = useNetworkAvailabilityLayer(
-    activeTab === 'network',
-    networkAvailabilityManifest.data?.generatedAt,
   )
   const evChargingManifest = useJsonManifest<EvChargingManifest>(
     activeTab === 'ev' ? '/data/ev-charging/manifest.json' : null,
@@ -960,7 +948,7 @@ export default function MiscDataSection() {
     setSelectedCanueBoundaryId,
     showCanueBoundaries,
   ])
-  // Network has only dissolved polygons, and the tabs with their own layout set up their own table.
+  // The tabs with their own layout set up their own table.
   const tabTables: Partial<Record<MiscDataTab, MiscTabTable>> = {
     heatShade: heatTable,
     canue: canueTable,
@@ -993,13 +981,6 @@ export default function MiscDataSection() {
     <>
       {activeTab === 'heatShade' && <p>Heat/shade updated {formatDate(heatShadeManifest.data?.generatedAt)}.</p>}
       {activeTab === 'canue' && <p>CANUE raw extracts updated {formatDate(canueManifest.data?.generatedAt)}.</p>}
-      {activeTab === 'network' && (
-        <p>Network availability inventory updated {formatDate(networkAvailabilityManifest.data?.generatedAt)}.</p>
-      )}
-      {activeTab === 'network' && !networkAvailabilityLayer.data && !networkAvailabilityLayer.error && (
-        <p>Loading CRTC LTE/5G coverage snapshot...</p>
-      )}
-      {activeTab === 'network' && networkAvailabilityLayer.error && <p>{networkAvailabilityLayer.error}</p>}
       {activeTab === 'ev' && <p>EV charging inventory updated {formatDate(evChargingManifest.data?.generatedAt)}.</p>}
       {activeTab === 'ev' && evChargingStations.error && <p>{evChargingStations.error}</p>}
       {activeTab === 'icbc' && <IcbcSourceNotes icbc={icbc} />}
@@ -1017,27 +998,25 @@ export default function MiscDataSection() {
   const activeMapTitle =
     activeTab === 'canue'
       ? 'CANUE'
-      : activeTab === 'network'
-        ? 'Network'
-        : activeTab === 'ev'
-          ? 'EV Chargers'
-          : activeTab === 'icbc'
-            ? 'ICBC'
-            : activeTab === 'wars'
-              ? 'WARS'
-              : activeTab === 'openLitterMap'
-                ? 'OpenLitterMap'
-                : activeTab === 'walkability'
-                  ? 'Walkability'
-                  : activeTab === 'water'
-                    ? 'Water'
-                    : activeTab === 'flood'
-                      ? 'Flood'
-                      : activeTab === 'drought'
-                        ? 'Drought'
-                        : activeTab === 'bcer'
-                          ? 'BCER'
-                          : 'Heat & Shade'
+      : activeTab === 'ev'
+        ? 'EV Chargers'
+        : activeTab === 'icbc'
+          ? 'ICBC'
+          : activeTab === 'wars'
+            ? 'WARS'
+            : activeTab === 'openLitterMap'
+              ? 'OpenLitterMap'
+              : activeTab === 'walkability'
+                ? 'Walkability'
+                : activeTab === 'water'
+                  ? 'Water'
+                  : activeTab === 'flood'
+                    ? 'Flood'
+                    : activeTab === 'drought'
+                      ? 'Drought'
+                      : activeTab === 'bcer'
+                        ? 'BCER'
+                        : 'Heat & Shade'
   const heatShadeSources = heatShadeManifest.data?.sources ?? []
   const landsatSource = heatShadeSources.find((source) => source.id.includes('landsat'))
   const evMapCenter = useMemo<[number, number]>(
@@ -1075,17 +1054,15 @@ export default function MiscDataSection() {
       ? mapLoadingCanue
       : activeTab === 'heatShade'
         ? loading
-        : activeTab === 'network'
-          ? !networkAvailabilityLayer.data && !networkAvailabilityLayer.error
-          : activeTab === 'ev'
-            ? (!evChargingStations.data && !evChargingStations.error) || (evShowBoundaries && evBoundaryLoading)
-            : activeTab === 'flood'
-              ? flood.loading
-              : activeTab === 'openLitterMap'
-                ? !openLitterMap.points.data && !openLitterMap.points.error
-                : activeTab === 'bcer'
-                  ? bcer.loading
-                  : false
+        : activeTab === 'ev'
+          ? (!evChargingStations.data && !evChargingStations.error) || (evShowBoundaries && evBoundaryLoading)
+          : activeTab === 'flood'
+            ? flood.loading
+            : activeTab === 'openLitterMap'
+              ? !openLitterMap.points.data && !openLitterMap.points.error
+              : activeTab === 'bcer'
+                ? bcer.loading
+                : false
   // A legend explains what is drawn, so it goes once nothing is. Heat & shade,
   // flood, BCER and water stay: their legend rows are the layers' own toggles.
   const showLegendPanel =
@@ -1134,47 +1111,43 @@ export default function MiscDataSection() {
           dataset={{
             ...(activeTab === 'heatShade'
               ? DATASETS.heatShade
-              : activeTab === 'network'
-                ? DATASETS.networkAvailability
-                : activeTab === 'ev'
-                  ? DATASETS.evCharging
-                  : activeTab === 'icbc'
-                    ? DATASETS.icbc
-                    : activeTab === 'wars'
-                      ? DATASETS.wars
-                      : activeTab === 'openLitterMap'
-                        ? DATASETS.openLitterMap
-                        : activeTab === 'walkability'
-                          ? DATASETS.walkability
-                          : activeTab === 'water'
-                            ? DATASETS.water
-                            : activeTab === 'flood'
-                              ? DATASETS.flood
-                              : activeTab === 'bcer'
-                                ? DATASETS.bcer
-                                : DATASETS.canue),
+              : activeTab === 'ev'
+                ? DATASETS.evCharging
+                : activeTab === 'icbc'
+                  ? DATASETS.icbc
+                  : activeTab === 'wars'
+                    ? DATASETS.wars
+                    : activeTab === 'openLitterMap'
+                      ? DATASETS.openLitterMap
+                      : activeTab === 'walkability'
+                        ? DATASETS.walkability
+                        : activeTab === 'water'
+                          ? DATASETS.water
+                          : activeTab === 'flood'
+                            ? DATASETS.flood
+                            : activeTab === 'bcer'
+                              ? DATASETS.bcer
+                              : DATASETS.canue),
             updated:
               activeTab === 'heatShade'
                 ? heatShadeManifest.data?.generatedAt
-                : activeTab === 'network'
-                  ? networkAvailabilityManifest.data?.generatedAt
-                  : activeTab === 'ev'
-                    ? evChargingManifest.data?.generatedAt
-                    : activeTab === 'icbc'
-                      ? icbc.manifest.data?.generatedAt
-                      : activeTab === 'wars'
-                        ? wars.manifest.data?.generatedAt
-                        : activeTab === 'openLitterMap'
-                          ? openLitterMap.manifest.data?.generatedAt
-                          : activeTab === 'walkability'
-                            ? walkability.manifest.data?.generatedAt
-                            : activeTab === 'water'
-                              ? water.manifest.data?.generatedAt
-                              : activeTab === 'flood'
-                                ? undefined
-                                : activeTab === 'bcer'
-                                  ? bcer.meta?.importTimestamp
-                                  : canueManifest.data?.generatedAt,
+                : activeTab === 'ev'
+                  ? evChargingManifest.data?.generatedAt
+                  : activeTab === 'icbc'
+                    ? icbc.manifest.data?.generatedAt
+                    : activeTab === 'wars'
+                      ? wars.manifest.data?.generatedAt
+                      : activeTab === 'openLitterMap'
+                        ? openLitterMap.manifest.data?.generatedAt
+                        : activeTab === 'walkability'
+                          ? walkability.manifest.data?.generatedAt
+                          : activeTab === 'water'
+                            ? (water.manifest.data?.generatedAt ?? water.scrapedAt?.toISOString())
+                            : activeTab === 'flood'
+                              ? undefined
+                              : activeTab === 'bcer'
+                                ? bcer.meta?.importTimestamp
+                                : canueManifest.data?.generatedAt,
           }}
           sourceNotes={sourceNotes}
         />
@@ -1322,10 +1295,6 @@ export default function MiscDataSection() {
         />
       )}
 
-      {activeTab === 'network' && (
-        <NetworkAvailabilitySidebar manifest={networkAvailabilityManifest} layer={networkAvailabilityLayer} />
-      )}
-
       {activeTab === 'ev' && (
         <EvChargingSidebar
           manifest={evChargingManifest}
@@ -1360,7 +1329,13 @@ export default function MiscDataSection() {
 
   const tabsBar = <SectionTabsBar tabs={MISC_TABS} activeTab={activeTab} onTabChange={setActiveTab} />
 
-  if (activeTab === 'drought' || activeTab === 'remediation' || activeTab === 'parcelmap' || activeTab === 'census') {
+  if (
+    activeTab === 'drought' ||
+    activeTab === 'remediation' ||
+    activeTab === 'parcelmap' ||
+    activeTab === 'census' ||
+    activeTab === 'network'
+  ) {
     return (
       <div className="flex h-full min-h-0 flex-col bg-background">
         {tabsBar}
@@ -1371,6 +1346,8 @@ export default function MiscDataSection() {
             <ParcelMapSection />
           ) : activeTab === 'census' ? (
             <CensusSection />
+          ) : activeTab === 'network' ? (
+            <NetworkCoverageSection />
           ) : (
             <DroughtSection yearParam="droughtYear" />
           )}
@@ -1391,50 +1368,46 @@ export default function MiscDataSection() {
                 MISC Data |{' '}
                 {activeTab === 'canue'
                   ? 'CANUE'
-                  : activeTab === 'network'
-                    ? 'Network'
-                    : activeTab === 'ev'
-                      ? 'EV Chargers'
-                      : activeTab === 'icbc'
-                        ? 'ICBC'
-                        : activeTab === 'wars'
-                          ? 'WARS'
-                          : activeTab === 'openLitterMap'
-                            ? 'OpenLitterMap'
-                            : activeTab === 'walkability'
-                              ? 'Walkability'
-                              : activeTab === 'water'
-                                ? 'Water'
-                                : activeTab === 'flood'
-                                  ? 'Flood'
-                                  : activeTab === 'bcer'
-                                    ? 'BCER'
-                                    : 'Heat/shade'}
+                  : activeTab === 'ev'
+                    ? 'EV Chargers'
+                    : activeTab === 'icbc'
+                      ? 'ICBC'
+                      : activeTab === 'wars'
+                        ? 'WARS'
+                        : activeTab === 'openLitterMap'
+                          ? 'OpenLitterMap'
+                          : activeTab === 'walkability'
+                            ? 'Walkability'
+                            : activeTab === 'water'
+                              ? 'Water'
+                              : activeTab === 'flood'
+                                ? 'Flood'
+                                : activeTab === 'bcer'
+                                  ? 'BCER'
+                                  : 'Heat/shade'}
               </div>
               <div className="truncate text-xs text-muted-foreground">
                 {activeTab === 'canue'
                   ? `${selectedCanueDataset?.label || 'Dataset'} | ${canuePeriodLabel}`
-                  : activeTab === 'network'
-                    ? `${networkAvailabilityLayer.data?.features.length ?? 0} coverage features | ${networkAvailabilityManifest.data?.datasets.length ?? 0} sources`
-                    : activeTab === 'ev'
-                      ? `${filteredEvStations.features.length.toLocaleString(DEFAULT_LOCALE)} stations | ${evShowPoints ? 'points' : 'points off'}${evShowHeatmap ? ' + heatmap' : ''}`
-                      : activeTab === 'icbc'
-                        ? `${icbc.selectedDataset?.title || 'Crash locations'} | ${icbc.crashFeatures.length.toLocaleString(DEFAULT_LOCALE)} mapped`
-                        : activeTab === 'wars'
-                          ? `${wars.selectedSpecies === 'all' ? 'All species' : wars.selectedSpecies} | ${wars.filteredFeatures.length.toLocaleString(DEFAULT_LOCALE)} records`
-                          : activeTab === 'openLitterMap'
-                            ? `${openLitterMap.selectedCategory === 'all' ? 'All categories' : formatLitterName(openLitterMap.selectedCategory)}${openLitterMap.selectedObject === 'all' ? '' : ` › ${formatLitterName(openLitterMap.selectedObject)}`} | ${openLitterMap.filteredFeatures.length.toLocaleString(DEFAULT_LOCALE)} records`
-                            : activeTab === 'walkability'
-                              ? walkability.displayMode === 'heatmap'
-                                ? `${walkability.selectedHeatmapVariant?.label || 'Citywide MI grid'}`
-                                : `${walkability.selectedVariant?.label || 'Variant'} | ${walkability.features.length.toLocaleString(DEFAULT_LOCALE)} communities`
-                              : activeTab === 'water'
-                                ? `${water.facilities.length.toLocaleString(DEFAULT_LOCALE)} facilities | ${water.filteredSamples.length.toLocaleString(DEFAULT_LOCALE)} sample rows`
-                                : activeTab === 'flood'
-                                  ? `${flood.filteredStations.length.toLocaleString(DEFAULT_LOCALE)} stations | ${flood.highRiskCount.toLocaleString(DEFAULT_LOCALE)} above 2 year`
-                                  : activeTab === 'bcer'
-                                    ? `${bcer.filteredWells.length.toLocaleString(DEFAULT_LOCALE)} wells | ${bcer.horizontalCount.toLocaleString(DEFAULT_LOCALE)} horizontal`
-                                    : `${trees.length.toLocaleString(DEFAULT_LOCALE)} trees | ${forests.length.toLocaleString(DEFAULT_LOCALE)} forests`}
+                  : activeTab === 'ev'
+                    ? `${filteredEvStations.features.length.toLocaleString(DEFAULT_LOCALE)} stations | ${evShowPoints ? 'points' : 'points off'}${evShowHeatmap ? ' + heatmap' : ''}`
+                    : activeTab === 'icbc'
+                      ? `${icbc.selectedDataset?.title || 'Crash locations'} | ${icbc.crashFeatures.length.toLocaleString(DEFAULT_LOCALE)} mapped`
+                      : activeTab === 'wars'
+                        ? `${wars.selectedSpecies === 'all' ? 'All species' : wars.selectedSpecies} | ${wars.filteredFeatures.length.toLocaleString(DEFAULT_LOCALE)} records`
+                        : activeTab === 'openLitterMap'
+                          ? `${openLitterMap.selectedCategory === 'all' ? 'All categories' : formatLitterName(openLitterMap.selectedCategory)}${openLitterMap.selectedObject === 'all' ? '' : ` › ${formatLitterName(openLitterMap.selectedObject)}`} | ${openLitterMap.filteredFeatures.length.toLocaleString(DEFAULT_LOCALE)} records`
+                          : activeTab === 'walkability'
+                            ? walkability.displayMode === 'heatmap'
+                              ? `${walkability.selectedHeatmapVariant?.label || 'Citywide MI grid'}`
+                              : `${walkability.selectedVariant?.label || 'Variant'} | ${walkability.features.length.toLocaleString(DEFAULT_LOCALE)} communities`
+                            : activeTab === 'water'
+                              ? `${water.facilities.length.toLocaleString(DEFAULT_LOCALE)} facilities | ${water.filteredSamples.length.toLocaleString(DEFAULT_LOCALE)} sample rows`
+                              : activeTab === 'flood'
+                                ? `${flood.filteredStations.length.toLocaleString(DEFAULT_LOCALE)} stations | ${flood.highRiskCount.toLocaleString(DEFAULT_LOCALE)} above 2 year`
+                                : activeTab === 'bcer'
+                                  ? `${bcer.filteredWells.length.toLocaleString(DEFAULT_LOCALE)} wells | ${bcer.horizontalCount.toLocaleString(DEFAULT_LOCALE)} horizontal`
+                                  : `${trees.length.toLocaleString(DEFAULT_LOCALE)} trees | ${forests.length.toLocaleString(DEFAULT_LOCALE)} forests`}
               </div>
             </div>
           }
@@ -1522,18 +1495,6 @@ export default function MiscDataSection() {
                 <MobileCanueBoundaryFeatureCard
                   card={selectedCanueBoundaryCard}
                   onClose={() => setSelectedCanueBoundaryId(null)}
-                />
-              )}
-
-              {activeTab === 'network' && networkAvailabilityLayer.data && (
-                <MapFillLayer
-                  data={networkAvailabilityLayer.data}
-                  fillColor={['match', ['get', 'technology'], '5G', '#0f766e', 'LTE', '#2563eb', '#64748b']}
-                  fillOpacity={0.56}
-                  lineColor="#083344"
-                  lineOpacity={0.18}
-                  lineWidth={0.45}
-                  hoverHtml={networkAvailabilityTooltipHtml}
                 />
               )}
 
@@ -1848,21 +1809,6 @@ export default function MiscDataSection() {
                         value={canueNoValueAreaCount.toLocaleString()}
                       />
                     )}
-                  </div>
-                )}
-                {activeTab === 'network' && (
-                  <div className="w-full space-y-1 text-xs text-muted-foreground">
-                    <div className="flex items-center justify-between gap-2 px-1 py-0.5 text-xs">
-                      <span className="truncate text-foreground">
-                        {networkAvailabilityLayer.data
-                          ? `${networkAvailabilityLayer.data.features.length.toLocaleString(DEFAULT_LOCALE)} coverage features loaded`
-                          : networkAvailabilityLayer.error
-                            ? 'Coverage failed to load'
-                            : 'Loading coverage'}
-                      </span>
-                    </div>
-                    <LegendItem color="#0f766e" label="5G coverage" active swatchShape="square" />
-                    <LegendItem color="#2563eb" label="LTE coverage" active swatchShape="square" />
                   </div>
                 )}
                 {activeTab === 'ev' && (

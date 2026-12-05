@@ -110,6 +110,7 @@ public/data/walkability/
 public/data/story-documents/prague/
 # Generated from the canonical bcdatamapper WARS snapshot. Never force-add.
 public/data/wars/
+public/data/enmods/
 public/data/water/
 
 # Generated CANUE source extracts stay local; commit compressed app-ready outputs instead.

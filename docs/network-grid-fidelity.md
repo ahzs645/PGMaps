@@ -5,7 +5,7 @@ view preserves original RGBA bytes, including partial transparency, unknown
 colours, boundaries and small gaps. Classification affects hover labels only.
 Boxes do not dissolve into larger shapes.
 
-`/dev/networks` exposes every saved band, automatic levels and a fixed-level
+Misc → Network (`/misc?tab=network`) exposes every saved band, automatic levels and a fixed-level
 selector. Source and grid use the same camera and opacity. Source bitmaps use
 nearest filtering and explicitly disable browser alpha premultiplication and
 colour conversion. Grids decode PNG bytes directly with `fast-png`, avoiding

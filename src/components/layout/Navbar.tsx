@@ -5,8 +5,8 @@ import { createPortal } from 'react-dom'
 import { Link, useLocation, useMatch } from 'react-router-dom'
 import { projectCatalogDestination } from '@/lib/projectCollections'
 import {
+  Activity,
   Map,
-  Layers,
   FlaskConical,
   Wind,
   FolderKanban,
@@ -38,7 +38,7 @@ const navLinks = [
   { path: '/airquality', label: 'Air Quality', icon: Wind },
   { path: '/pgdata?tab=parks', label: 'Parks & Trails', icon: Trees },
   { path: '/projects', label: 'Projects', icon: FolderKanban },
-  { path: '/explorer', label: 'Explorer', icon: Layers },
+  { path: '/monitoring', label: 'Monitoring', icon: Activity },
   { path: '/labs', label: 'Labs', icon: FlaskConical },
   { path: '/bc-assessment', label: 'Assessment', icon: Building2 },
   { path: '/pgdata', label: 'PG Data', icon: ShieldAlert },
@@ -82,7 +82,6 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/health/msp': 'MSP',
   '/dev/fallout': 'Fallout',
   '/dev/acknowledgement': 'Acknowledgement',
-  '/dev/networks': 'Networks',
   '/dev/transit': 'Travel Times',
   '/dev/viewshed': 'Viewshed',
   '/dev/illustrated-map': 'Illustrated map',

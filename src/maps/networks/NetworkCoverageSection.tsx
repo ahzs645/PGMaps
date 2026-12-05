@@ -10,7 +10,7 @@ import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map
 import { Map as AppMap, useMap } from '@/components/ui/map'
 import { useDeckOverlay } from '@/components/ui/map-deck'
 import { Button } from '@/components/ui/button'
-import { MapLineLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
+import { MapFillLayer, MapLineLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
 import { MapOverlay, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToggleRow } from '@/components/ui/toggle-row'
@@ -19,10 +19,19 @@ import { createRasterGridLayer, type RasterGridPick } from '@/components/ui/map-
 import { GRID_NO_DATA, GRID_UNCERTAIN } from '@/lib/rasterClassGrid'
 import { networkGridPalette } from '@/maps/pgdata/networkGridPalette'
 import { networkSourceLevels } from '@/maps/pgdata/networkSourceLevels'
+import {
+  CRTC_WIRELESS_COVERAGE_PATH,
+  NETWORK_AVAILABILITY_MANIFEST_URL,
+  NetworkAvailabilitySources,
+  networkAvailabilityTooltipHtml,
+  useNetworkAvailabilityLayer,
+  type NetworkAvailabilityManifest,
+} from '@/maps/pgdata/networkAvailability'
+import { useJsonManifest } from '@/maps/pgdata/shared'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { DATASETS } from '@/lib/dataCatalog'
 import { fetchJson } from '@/lib/fetchJson'
-import { formatBytes, formatNumber } from '@/lib/format'
+import { formatBytes, formatDate, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import {
@@ -40,7 +49,7 @@ import {
   type CellSiteCollection,
   type CellSiteFeature,
   type CellSitesManifest,
-} from './dev-networks/cellSites'
+} from './cellSites'
 
 const DEV_NETWORK_DATA_BASE = '/__dev_network_data'
 
@@ -167,6 +176,9 @@ const ROGERS_LAYERS: NetworkLayerDefinition[] = [
   { id: 'nbiot', label: 'Rogers NB-IoT', color: [34, 34, 34, 150] },
   { id: 'comp_sat', label: 'Rogers All + Satellite', color: [161, 37, 27, 145] },
 ]
+
+// CRTC's current wireless coverage, coloured by technology.
+const CRTC_COVERAGE_COLORS = { '5G': '#0f766e', LTE: '#2563eb', other: '#64748b' }
 
 const DEFAULT_TELUS_VISIBLE = new Set(['telus-lte', 'telus-5g'])
 const DEFAULT_BELL_VISIBLE = new Set(['lte'])
@@ -719,7 +731,8 @@ function layerButtonClass(active: boolean) {
   )
 }
 
-export default function DevNetworks() {
+/** Misc → Network: CRTC coverage, ISED cell sites and the saved carrier tiles. */
+export function NetworkCoverageSection() {
   const [visibleTelusLayerIds, setVisibleTelusLayerIds] = useState<string[]>([...DEFAULT_TELUS_VISIBLE])
   const [visibleBellLayerIds, setVisibleBellLayerIds] = useState<string[]>([...DEFAULT_BELL_VISIBLE])
   const [visibleRogersLayerIds, setVisibleRogersLayerIds] = useState<string[]>([...DEFAULT_ROGERS_VISIBLE])
@@ -728,6 +741,12 @@ export default function DevNetworks() {
   const [cellPixels, setCellPixels] = useState('1')
   const [showGridLines, setShowGridLines] = useState(false)
   const [sourceLevel, setSourceLevel] = useState('auto')
+  const [showCrtcCoverage, setShowCrtcCoverage] = useState(true)
+  const networkAvailabilityManifest = useJsonManifest<NetworkAvailabilityManifest>(NETWORK_AVAILABILITY_MANIFEST_URL)
+  const crtcCoverage = useNetworkAvailabilityLayer(showCrtcCoverage, networkAvailabilityManifest.data?.generatedAt)
+  const crtcCoverageBytes = networkAvailabilityManifest.data?.cartovistaResources?.find(
+    (dataset) => dataset.path === CRTC_WIRELESS_COVERAGE_PATH,
+  )?.gzipBytes
   const [crtcResources, setCrtcResources] = useState<CrtcSnapshot[]>([])
   const [visibleCrtcIds, setVisibleCrtcIds] = useState<string[]>([])
   const [crtcDataById, setCrtcDataById] = useState<
@@ -938,13 +957,54 @@ export default function DevNetworks() {
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
-      title="Network Coverage Dev Map"
-      subtitle="ISED cell sites with TELUS MVT, Bell PNG, and Rogers SpatialBuzz PNG coverage"
+      title="Network coverage"
+      subtitle="CRTC LTE/5G coverage, ISED cell sites, and saved TELUS, Bell and Rogers tiles"
       dataset={DATASETS.networkAvailability}
       icon={RadioTower}
       iconClassName="bg-primary text-primary-foreground"
       titleClassName="text-base"
     >
+      <SidebarSection
+        title="CRTC LTE / 5G coverage"
+        icon={Layers}
+        actions={
+          <span className="text-xs text-muted-foreground">
+            {!showCrtcCoverage ? 'off' : crtcCoverage.data ? 'loaded' : crtcCoverage.error ? 'unavailable' : 'loading'}
+          </span>
+        }
+      >
+        <button
+          type="button"
+          className={layerButtonClass(showCrtcCoverage)}
+          aria-pressed={showCrtcCoverage}
+          onClick={() => setShowCrtcCoverage((value) => !value)}
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            {(['5G', 'LTE'] as const).map((technology) => (
+              <span key={technology} className="flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                  style={{ backgroundColor: CRTC_COVERAGE_COLORS[technology] }}
+                />
+                <span className="font-medium">{technology}</span>
+              </span>
+            ))}
+          </span>
+          {showCrtcCoverage ? <Eye className="h-3.5 w-3.5 shrink-0" /> : <EyeOff className="h-3.5 w-3.5 shrink-0" />}
+        </button>
+        {crtcCoverage.error && (
+          <p role="status" className="mt-2 text-xs text-destructive">
+            {crtcCoverage.error}
+          </p>
+        )}
+        <p className="mt-2 text-xs text-muted-foreground">
+          CRTC&apos;s 2024 wireless coverage snapshot
+          {crtcCoverageBytes ? ` (${formatBytes(crtcCoverageBytes, BYTES_FORMAT)})` : ''}, inventory updated{' '}
+          {formatDate(networkAvailabilityManifest.data?.generatedAt, { fallback: 'unknown' })}. Reported coverage, not
+          measured signal.
+        </p>
+      </SidebarSection>
+
       <SidebarSection
         title="Cell sites (ISED)"
         icon={RadioTower}
@@ -1273,6 +1333,8 @@ export default function DevNetworks() {
         </div>
       </SidebarSection>
 
+      <NetworkAvailabilitySources manifest={networkAvailabilityManifest} />
+
       <SidebarSection title="Source references" icon={RadioTower}>
         <p className="text-xs text-muted-foreground">
           The cell-coverage archive contains source links. Videotron LTE and Freedom nationwide / extended LTE have no
@@ -1353,6 +1415,25 @@ export default function DevNetworks() {
         deferResize={table.deferResize}
       >
         <MapTableBridge table={table} />
+        {showCrtcCoverage && crtcCoverage.data && (
+          <MapFillLayer
+            data={crtcCoverage.data}
+            fillColor={[
+              'match',
+              ['get', 'technology'],
+              '5G',
+              CRTC_COVERAGE_COLORS['5G'],
+              'LTE',
+              CRTC_COVERAGE_COLORS.LTE,
+              CRTC_COVERAGE_COLORS.other,
+            ]}
+            fillOpacity={0.56}
+            lineColor="#083344"
+            lineOpacity={0.18}
+            lineWidth={0.45}
+            hoverHtml={networkAvailabilityTooltipHtml}
+          />
+        )}
         <DevNetworkDeckOverlay
           visibleTelusLayerIds={visibleTelusLayerIds}
           visibleBellLayerIds={visibleBellLayerIds}

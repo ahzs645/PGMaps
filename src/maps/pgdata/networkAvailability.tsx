@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink } from '@/components/ui/text-button'
 import { fetchJson } from '@/lib/fetchJson'
-import { formatBytes, formatNumber } from '@/lib/format'
+import { formatBytes } from '@/lib/format'
 import { formatDate, useJsonManifest } from './shared'
 import { formatVectorStatus } from './miscDataUtils'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
@@ -76,7 +75,9 @@ export type NetworkAvailabilityFeatureCollection = GeoJSON.FeatureCollection<
   NetworkAvailabilityProperties
 >
 
-const CRTC_WIRELESS_COVERAGE_GEOJSON_URL = '/data/network-availability/crtc-wireless-coverage-current.geojson.gz'
+export const NETWORK_AVAILABILITY_MANIFEST_URL = '/data/network-availability/manifest.json'
+export const CRTC_WIRELESS_COVERAGE_PATH = 'crtc-wireless-coverage-current.geojson.gz'
+const CRTC_WIRELESS_COVERAGE_GEOJSON_URL = `/data/network-availability/${CRTC_WIRELESS_COVERAGE_PATH}`
 
 export function networkAvailabilityTooltipHtml(properties: Record<string, unknown>): string {
   const technology = String(properties.technology ?? properties.title ?? 'Network coverage')
@@ -134,19 +135,14 @@ export function useNetworkAvailabilityLayer(enabled: boolean, version?: string |
   return { data, error }
 }
 
-export function NetworkAvailabilitySidebar({
+/** The inventory's recommended use, its map sources and what each carrier's API offers. */
+export function NetworkAvailabilitySources({
   manifest,
-  layer,
 }: {
   manifest: ReturnType<typeof useJsonManifest<NetworkAvailabilityManifest>>
-  layer: ReturnType<typeof useNetworkAvailabilityLayer>
 }) {
   const mapDatasets = manifest.data?.datasets.filter((dataset) => dataset.geometry !== 'table') ?? []
   const carrierFindings = manifest.data?.carrierFindings ?? []
-  const snapshotFeatures = layer.data?.features ?? []
-  const snapshotBytes = manifest.data?.cartovistaResources?.find(
-    (dataset) => dataset.path === 'crtc-wireless-coverage-current.geojson.gz',
-  )?.gzipBytes
 
   return (
     <>
@@ -159,25 +155,6 @@ export function NetworkAvailabilitySidebar({
           )}
         </SidebarSection>
       )}
-      <SidebarSection title="Current Map Layer">
-        {layer.error ? (
-          <InlineAlert tone="error">{layer.error}</InlineAlert>
-        ) : layer.data ? (
-          <StatGroup
-            variant="tiles"
-            size="sm"
-            columns={2}
-            items={[
-              { label: 'Status', value: 'Loaded' },
-              { label: 'Features', value: formatNumber(snapshotFeatures.length) },
-              { label: 'Snapshot', value: formatBytes(snapshotBytes) },
-              { label: 'Year', value: '2024' },
-            ]}
-          />
-        ) : (
-          <InlineAlert loading>Loading CRTC LTE/5G coverage snapshot...</InlineAlert>
-        )}
-      </SidebarSection>
       {manifest.data?.recommendedUse && (
         <SidebarSection title="Recommended Source Strategy">
           <p className="text-xs leading-relaxed text-muted-foreground">{manifest.data.recommendedUse}</p>

@@ -1045,7 +1045,7 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   the same native tile selection as the source image; it does not resample one
   zoom into another. Requests stay within the viewport, with six requests at once
   and a cache cap of four tiles for original pixels, rising to 32 for larger boxes
-  (visible tiles are retained). See `/dev/networks` for every raster band, automatic
+  (visible tiles are retained). See Misc → Network (`/misc?tab=network`) for every raster band, automatic
   levels, fixed-level comparison, native CRTC/TELUS layers and shared tooltips.
 
 - Native road lines: `MapLineLayer` accepts `sourceKey` for map-local source
