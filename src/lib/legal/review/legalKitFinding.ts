@@ -1,5 +1,6 @@
-import { createRuleFinding, type RuleTraceStage } from '@ahzs645/legalkit/rules'
-import type { FactSet, Pack } from '../../../../packages/legal-rules/src/contract'
+import { createRuleFinding, type FindingsReportEntry, type RuleTraceStage } from '@ahzs645/legalkit/rules'
+import type { assess } from '../../../../packages/legal-rules/engine/evaluate'
+import { releaseKey, type FactSet, type Pack } from '../../../../packages/legal-rules/src/contract'
 import type { Finding } from './questions'
 
 type Stage = Extract<Finding, { scope: unknown }>['scope']
@@ -41,6 +42,17 @@ export function legalKitFinding(pack: Pack, finding: Finding, assessmentDate: st
         provision: finding.provision,
         publisherUrl: finding.source.url,
       },
+      ...('exception' in finding && finding.exception
+        ? [
+            {
+              sourceId: finding.exception.source.id,
+              instrument: finding.exception.source.title,
+              provision: finding.exception.provision,
+              publisherUrl: finding.exception.source.url,
+              caveat: 'Source for the claimed exception.',
+            },
+          ]
+        : []),
     ],
     evidence: [...values].map(([factId, value]) => ({
       factId,
@@ -50,4 +62,31 @@ export function legalKitFinding(pack: Pack, finding: Finding, assessmentDate: st
     })),
     trace,
   })
+}
+
+export function assessmentFindingEntries(
+  assessment: ReturnType<typeof assess>,
+  context: { id: string; name: string; scope?: string },
+): FindingsReportEntry[] {
+  return assessment.releases.flatMap(({ pack, facts, findings }) =>
+    findings.map((finding) => ({
+      id: JSON.stringify([context.id, releaseKey(pack), finding.rule]),
+      subject: context.name,
+      details: [
+        ...(context.scope ? [{ label: 'Review scope', value: context.scope }] : []),
+        ...('actions' in finding
+          ? finding.actions.map((action) => ({ label: 'Follow-up', value: action.description }))
+          : []),
+        ...('exception' in finding && finding.exception
+          ? [
+              {
+                label: 'Claimed exception',
+                value: `${finding.exception.label} (${finding.exception.standing})`,
+              },
+            ]
+          : []),
+      ],
+      finding: legalKitFinding(pack, finding, assessment.assessmentDate, facts),
+    })),
+  )
 }

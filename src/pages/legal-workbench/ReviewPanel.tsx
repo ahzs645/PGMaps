@@ -78,6 +78,7 @@ export interface ReviewPanelProps {
   onOpenFile: (e: ChangeEvent<HTMLInputElement>) => void
   onNew: () => void
   onExport: () => void
+  onExportFindings: () => void
   onShowPackages: () => void
 }
 
@@ -95,6 +96,7 @@ export function ReviewPanel({
   onOpenFile,
   onNew,
   onExport,
+  onExportFindings,
   onShowPackages,
 }: ReviewPanelProps) {
   const [show, setShow] = useState<'open' | 'all'>('open')
@@ -359,6 +361,9 @@ export function ReviewPanel({
         <div className="lw-btns">
           <button type="button" className="lw-btn primary" disabled={!report || !packs.length} onClick={onExport}>
             Export reproducible assessment
+          </button>
+          <button type="button" className="lw-btn" disabled={!report || !packs.length} onClick={onExportFindings}>
+            Download assessment findings
           </button>
         </div>
       </section>
