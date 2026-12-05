@@ -707,7 +707,7 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   height (`h-8 min-w-8` beside 32 px controls). Never position it per page.
 - **Table as a view:** where the map is a small panel beside other content (the
   water temperature station browsers), pass `fill: true` and swap map and table
-  with the page's own Map | Table switch (`table.open()` / `table.close()`): the
+  with `MapTableSwitch` (`src/components/map/MapTableSwitch.tsx`): the
   pane fills a container the page sizes in the map's place, with no corner
   button, grip, close button or phone card.
 - **Camera:** rows fly by default. Pass `flyOnSelect: false` when `onSelectRow`

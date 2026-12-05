@@ -30,7 +30,7 @@ import { useWaterTemperature } from './dev-water-temperature/useWaterTemperature
 import { chartDownloads } from './dev-water-temperature/exportChart'
 import { FitStations } from './dev-water-temperature/FitStations'
 import { NechakoOutline, useNechakoBoundary } from './dev-water-temperature/NechakoScope'
-import { MapTableSwitch } from './dev-water-temperature/MapTableSwitch'
+import { MapTableSwitch } from '@/components/map/MapTableSwitch'
 import { UNBC, waterDownload, waterSourceLabel, WATER_ARCHIVE_URL } from './dev-water-temperature/source'
 import { WeatherStations } from './dev-water-temperature/WeatherStations'
 import { TabBar } from '@/components/ui/tab-bar'

@@ -91,6 +91,7 @@ const spaRoutes = [
   'dev/load',
   'dev/outdoors',
   'dev/water-temperature',
+  'dev/bcer',
   'dev/color-palettes',
   'dev/illustrated-map',
   'dev/climate-vulnerability',

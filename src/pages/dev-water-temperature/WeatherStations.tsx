@@ -23,7 +23,7 @@ import { defineTableSource, MapTableBridge, useMapTable, useMapTableState } from
 import { cn } from '@/lib/utils'
 import { FitStations } from './FitStations'
 import { NechakoOutline, type useNechakoBoundary } from './NechakoScope'
-import { MapTableSwitch } from './MapTableSwitch'
+import { MapTableSwitch } from '@/components/map/MapTableSwitch'
 import { WEATHER_EXPLORER_URL } from './source'
 import type { DateRange } from './data'
 import { useSourceResource } from './useSourceResource'
