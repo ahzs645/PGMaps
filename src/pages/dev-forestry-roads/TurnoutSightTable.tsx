@@ -1,4 +1,5 @@
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { formatRoadStation } from './Charts'
 import { TURNOUT_MAX_SPACING_M, type TurnoutLook, type TurnoutSightReview } from './turnoutSight'
 
@@ -32,12 +33,12 @@ export function TurnoutSightTable({
       </p>
     ) : null
   return (
-    <div className="max-h-40 overflow-auto overscroll-none" data-testid="road-turnout-sight">
+    <TableFrame label="Turnout intervisibility" maxHeight="max-h-40" bordered={false} data-testid="road-turnout-sight">
       <EngineeringTable>
         <caption className="text-left text-2xs text-muted-foreground">
           Turnouts intervisible, at most {TURNOUT_MAX_SPACING_M} m apart (BC Engineering Manual §3.5.2.6)
         </caption>
-        <thead className="sticky top-0">
+        <thead>
           <tr>
             <ColumnHeader label="From" />
             <ColumnHeader label="To" />
@@ -88,6 +89,6 @@ export function TurnoutSightTable({
           ))}
         </tbody>
       </EngineeringTable>
-    </div>
+    </TableFrame>
   )
 }

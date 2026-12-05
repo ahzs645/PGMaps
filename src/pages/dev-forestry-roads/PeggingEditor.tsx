@@ -1,10 +1,9 @@
 import { PegMeasurementHelp } from './PegMeasurementHelp'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { insetBox } from '@/components/ui/inset-box'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable, engineeringPinnedColumnClass } from '@/components/ui/engineering-table'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { cn } from '@/lib/utils'
+import { TableFrame } from '@/components/ui/table-frame'
 import { CellNumberField, NumberField } from './Controls'
 import { formatRoadStation } from './Charts'
 import { distance, offsetCoordinate } from './engine'
@@ -267,9 +266,9 @@ export function PeggingEditor({
         </p>
       )}
       {/* Distance, bearing and radius edit in place, like spreadsheet cells; the rest are results. */}
-      <div className={cn(insetBox({ padding: 'none' }), 'min-h-0 min-w-0 flex-1 overflow-auto overscroll-none')}>
+      <TableFrame label="Pegs" fill className="bg-card">
         <EngineeringTable>
-          <thead className="sticky top-0 z-10">
+          <thead>
             <tr>
               {[
                 ['Peg', ''],
@@ -348,7 +347,7 @@ export function PeggingEditor({
             })}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
     </fieldset>
   )
 }

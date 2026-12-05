@@ -5,6 +5,7 @@ import { FramePages } from '@/components/ui/frame-pages'
 import { PdfPages } from '@/components/ui/pdf-pages'
 import { PicturePreview, ZoomablePreview } from '@/components/ui/picture-preview'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { fitGeometry, type ExportPreview } from './exportCatalog'
 import { previewPick, PREVIEW_PICK_SELECTOR, type PickedElement, type PreviewPick } from './previewPick'
 import { insetBox } from '@/components/ui/inset-box'
@@ -186,14 +187,9 @@ export function ExportPreviewView({
     case 'table':
       return (
         <div className="flex h-full min-h-0 flex-col gap-1.5">
-          <div
-            className={cn(
-              insetBox({ padding: 'none', tone: 'background' }),
-              'min-h-0 flex-1 overflow-auto overscroll-none',
-            )}
-          >
+          <TableFrame label={`${title} rows`} fill className="bg-background">
             <EngineeringTable variant="text" className="min-w-full whitespace-nowrap text-2xs tabular-nums">
-              <thead className="sticky top-0 z-10">
+              <thead>
                 <tr>
                   {preview.header.map((cell, index) => (
                     <ColumnHeader key={index} label={cell} className="text-left" />
@@ -212,7 +208,7 @@ export function ExportPreviewView({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           <p className="shrink-0 text-2xs text-muted-foreground">
             {preview.rows.length < preview.total
               ? `First ${preview.rows.length} of ${preview.total} rows`

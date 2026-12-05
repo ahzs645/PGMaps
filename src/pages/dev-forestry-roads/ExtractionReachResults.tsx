@@ -7,6 +7,7 @@
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { TableFrame } from '@/components/ui/table-frame'
 import {
   DISTANCE_CLASS_COLORS,
   type ExtractionComparison,
@@ -73,7 +74,7 @@ export function ExtractionReachResults({
           </>
         )}
       </dl>
-      <div className="overflow-x-auto overscroll-none">
+      <TableFrame bordered={false}>
         <EngineeringTable rowHeaders compact data-testid="extraction-area-table">
           <thead>
             <tr>
@@ -108,8 +109,8 @@ export function ExtractionReachResults({
             ))}
           </tbody>
         </EngineeringTable>
-      </div>
-      <div className="overflow-x-auto overscroll-none">
+      </TableFrame>
+      <TableFrame bordered={false}>
         <EngineeringTable rowHeaders compact data-testid="extraction-class-table">
           <thead>
             <tr>
@@ -136,7 +137,7 @@ export function ExtractionReachResults({
             ))}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
       {s.disconnectedTrails.length > 0 && (
         <InlineAlert tone="warning">
           Not joined to a truck road, so left out: {s.disconnectedTrails.join(', ')}.

@@ -2,6 +2,7 @@ import { Download, Plus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable, engineeringCellInputClass } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { RoadSelect } from './Controls'
 import { formatRoadStation } from './Charts'
 import { downloadText } from '@/lib/download'
@@ -95,26 +96,28 @@ export function QuantitySchedulePanel({
   const nextTask = EQUIPMENT_TASKS.find((t) => !used.has(t)) ?? EQUIPMENT_TASKS[0]
   return (
     <div className="grid gap-3" data-testid="road-quantity-schedule">
-      <EngineeringTable>
-        <thead>
-          <tr>
-            <ColumnHeader label="Item" className="text-left" />
-            <ColumnHeader label="Quantity" />
-            <ColumnHeader label="Unit" className="text-left" />
-            <ColumnHeader label="Measured on" className="text-left" />
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <tr key={l.id}>
-              <td className="text-left">{l.item}</td>
-              <td className="font-mono">{fmt(l.quantity, digitsFor(l.unit))}</td>
-              <td className="text-left">{l.unit}</td>
-              <td className="whitespace-normal text-left text-muted-foreground">{l.basis}</td>
+      <TableFrame bordered={false}>
+        <EngineeringTable>
+          <thead>
+            <tr>
+              <ColumnHeader label="Item" className="text-left" />
+              <ColumnHeader label="Quantity" />
+              <ColumnHeader label="Unit" className="text-left" />
+              <ColumnHeader label="Measured on" className="text-left" />
             </tr>
-          ))}
-        </tbody>
-      </EngineeringTable>
+          </thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.id}>
+                <td className="text-left">{l.item}</td>
+                <td className="font-mono">{fmt(l.quantity, digitsFor(l.unit))}</td>
+                <td className="text-left">{l.unit}</td>
+                <td className="whitespace-normal text-left text-muted-foreground">{l.basis}</td>
+              </tr>
+            ))}
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
       <div className="grid gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-medium">Equipment assumed for moving material</p>
@@ -130,70 +133,72 @@ export function QuantitySchedulePanel({
           </Button>
         </div>
         {equipment.length ? (
-          <EngineeringTable data-testid="road-equipment-table">
-            <thead>
-              <tr>
-                <ColumnHeader label="Task" className="text-left" />
-                <ColumnHeader label="Equipment" className="text-left" />
-                <ColumnHeader label="Works on" />
-                <ColumnHeader label="Notes" className="text-left" />
-                <ColumnHeader label="" />
-              </tr>
-            </thead>
-            <tbody>
-              {equipment.map((e, index) => {
-                const q = taskQuantity(e.task, lines)
-                return (
-                  <tr key={e.id}>
-                    <td className="min-w-44 !p-0.5 text-left">
-                      <RoadSelect
-                        ariaLabel={`Equipment ${index + 1} task`}
-                        className="h-7 w-full text-2xs"
-                        disabled={readOnly}
-                        value={e.task}
-                        onValueChange={(task) => update(e.id, { task: task as EquipmentTask })}
-                      >
-                        {EQUIPMENT_TASKS.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </RoadSelect>
-                    </td>
-                    <td className="min-w-40 !p-0.5">
-                      <TextCell
-                        label={`Equipment ${index + 1} machine`}
-                        value={e.equipment}
-                        disabled={readOnly}
-                        onCommit={(equipment) => update(e.id, { equipment })}
-                      />
-                    </td>
-                    <td className="font-mono">{q ? `${fmt(q.quantity, digitsFor(q.unit))} ${q.unit}` : '—'}</td>
-                    <td className="min-w-40 !p-0.5">
-                      <TextCell
-                        label={`Equipment ${index + 1} notes`}
-                        value={e.notes ?? ''}
-                        disabled={readOnly}
-                        onCommit={(notes) => update(e.id, { notes: notes || undefined })}
-                      />
-                    </td>
-                    <td className="!p-0.5 text-center">
-                      <Button
-                        size="icon-2xs"
-                        variant="ghost"
-                        className="text-muted-foreground hover:text-destructive [&_svg]:size-3.5"
-                        disabled={readOnly}
-                        aria-label={`Remove equipment ${index + 1}`}
-                        onClick={() => onEquipmentChange?.(equipment.filter((x) => x.id !== e.id))}
-                      >
-                        <X aria-hidden="true" />
-                      </Button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </EngineeringTable>
+          <TableFrame bordered={false}>
+            <EngineeringTable data-testid="road-equipment-table">
+              <thead>
+                <tr>
+                  <ColumnHeader label="Task" className="text-left" />
+                  <ColumnHeader label="Equipment" className="text-left" />
+                  <ColumnHeader label="Works on" />
+                  <ColumnHeader label="Notes" className="text-left" />
+                  <ColumnHeader label="" />
+                </tr>
+              </thead>
+              <tbody>
+                {equipment.map((e, index) => {
+                  const q = taskQuantity(e.task, lines)
+                  return (
+                    <tr key={e.id}>
+                      <td className="min-w-44 !p-0.5 text-left">
+                        <RoadSelect
+                          ariaLabel={`Equipment ${index + 1} task`}
+                          className="h-7 w-full text-2xs"
+                          disabled={readOnly}
+                          value={e.task}
+                          onValueChange={(task) => update(e.id, { task: task as EquipmentTask })}
+                        >
+                          {EQUIPMENT_TASKS.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </RoadSelect>
+                      </td>
+                      <td className="min-w-40 !p-0.5">
+                        <TextCell
+                          label={`Equipment ${index + 1} machine`}
+                          value={e.equipment}
+                          disabled={readOnly}
+                          onCommit={(equipment) => update(e.id, { equipment })}
+                        />
+                      </td>
+                      <td className="font-mono">{q ? `${fmt(q.quantity, digitsFor(q.unit))} ${q.unit}` : '—'}</td>
+                      <td className="min-w-40 !p-0.5">
+                        <TextCell
+                          label={`Equipment ${index + 1} notes`}
+                          value={e.notes ?? ''}
+                          disabled={readOnly}
+                          onCommit={(notes) => update(e.id, { notes: notes || undefined })}
+                        />
+                      </td>
+                      <td className="!p-0.5 text-center">
+                        <Button
+                          size="icon-2xs"
+                          variant="ghost"
+                          className="text-muted-foreground hover:text-destructive [&_svg]:size-3.5"
+                          disabled={readOnly}
+                          aria-label={`Remove equipment ${index + 1}`}
+                          onClick={() => onEquipmentChange?.(equipment.filter((x) => x.id !== e.id))}
+                        >
+                          <X aria-hidden="true" />
+                        </Button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </EngineeringTable>
+          </TableFrame>
         ) : (
           <p className="text-2xs text-muted-foreground">
             None entered. The Engineering Manual (§3.5.3) expects a geometric design to state the equipment assumed for
@@ -219,55 +224,53 @@ export function QuantitySchedulePanel({
         </Button>
       </div>
       <div className="grid gap-1.5" data-testid="road-end-haul">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium">End haul</p>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!endHaul.length}
-            onClick={() =>
-              downloadText(endHaulCsv(endHaul, formatRoadStation), `${fileStem}-end-haul.csv`, 'text/csv;charset=utf-8')
-            }
-          >
-            <Download aria-hidden="true" /> CSV
-          </Button>
-        </div>
+        <p className="text-xs font-medium">End haul</p>
         {!analysis.engineering?.haul.enabled ? (
           <p className="text-2xs text-muted-foreground">
             Turn haul allocation on and enter spoil sites to set out end haul.
           </p>
         ) : endHaul.length ? (
-          <EngineeringTable>
-            <thead>
-              <tr>
-                <ColumnHeader label="From" className="text-left" />
-                <ColumnHeader label="To" className="text-left" />
-                <ColumnHeader label="Length" unit="m" />
-                <ColumnHeader label="Bank" unit="m³" />
-                <ColumnHeader label="Mean haul" unit="m" />
-                <ColumnHeader label="To" className="text-left" />
-                <ColumnHeader label="Steepest sidehill" unit="%" />
-              </tr>
-            </thead>
-            <tbody>
-              {endHaul.map((s) => (
-                <tr key={s.start}>
-                  <td className="text-left font-mono">{formatRoadStation(s.start)}</td>
-                  <td className="text-left font-mono">{formatRoadStation(s.end)}</td>
-                  <td
-                    className={s.short ? 'text-warning' : undefined}
-                    title={s.short ? `Shorter than ${END_HAUL_MIN_SECTION_M} m, or trucked under 10 m` : undefined}
-                  >
-                    {fmt(s.lengthM, 1)}
-                  </td>
-                  <td>{fmt(s.bankM3, 0)}</td>
-                  <td>{fmt(s.meanHaulM, 0)}</td>
-                  <td className="text-left">{s.destinations.join(', ')}</td>
-                  <td>{fmt(s.steepestSidehillPercent, 0)}</td>
+          <TableFrame
+            bordered={false}
+            count={endHaul.length}
+            noun={['section', 'sections']}
+            csv={{
+              fileName: `${fileStem}-end-haul.csv`,
+              content: () => endHaulCsv(endHaul, formatRoadStation),
+            }}
+          >
+            <EngineeringTable>
+              <thead>
+                <tr>
+                  <ColumnHeader label="From" className="text-left" />
+                  <ColumnHeader label="To" className="text-left" />
+                  <ColumnHeader label="Length" unit="m" />
+                  <ColumnHeader label="Bank" unit="m³" />
+                  <ColumnHeader label="Mean haul" unit="m" />
+                  <ColumnHeader label="To" className="text-left" />
+                  <ColumnHeader label="Steepest sidehill" unit="%" />
                 </tr>
-              ))}
-            </tbody>
-          </EngineeringTable>
+              </thead>
+              <tbody>
+                {endHaul.map((s) => (
+                  <tr key={s.start}>
+                    <td className="text-left font-mono">{formatRoadStation(s.start)}</td>
+                    <td className="text-left font-mono">{formatRoadStation(s.end)}</td>
+                    <td
+                      className={s.short ? 'text-warning' : undefined}
+                      title={s.short ? `Shorter than ${END_HAUL_MIN_SECTION_M} m, or trucked under 10 m` : undefined}
+                    >
+                      {fmt(s.lengthM, 1)}
+                    </td>
+                    <td>{fmt(s.bankM3, 0)}</td>
+                    <td>{fmt(s.meanHaulM, 0)}</td>
+                    <td className="text-left">{s.destinations.join(', ')}</td>
+                    <td>{fmt(s.steepestSidehillPercent, 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </EngineeringTable>
+          </TableFrame>
         ) : (
           <p className="text-2xs text-muted-foreground">The haul plan trucks no cut off the road.</p>
         )}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InfoTip } from '@/components/ui/info-tip'
+import { TableFrame } from '@/components/ui/table-frame'
 import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { insetBox } from '@/components/ui/inset-box'
@@ -279,9 +280,9 @@ export function RadialDeflectionPanel({
             </p>
           ))}
           <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(130px,0.65fr)_minmax(0,1fr)]">
-            <div className={cn(insetBox({ padding: 'none' }), 'max-h-64 overflow-auto overscroll-none')}>
+            <TableFrame label="Landing spokes" maxHeight="max-h-64" className="bg-card">
               <EngineeringTable className="whitespace-normal" data-testid="radial-spoke-table">
-                <thead className="sticky top-0">
+                <thead>
                   <tr>
                     <ColumnHeader label="Bearing" className="text-left" />
                     <ColumnHeader label="Min. clearance" />
@@ -312,7 +313,7 @@ export function RadialDeflectionPanel({
                   ))}
                 </tbody>
               </EngineeringTable>
-            </div>
+            </TableFrame>
             {selected && (
               <div className="min-w-0">
                 <p className="mb-1 text-2xs font-medium">

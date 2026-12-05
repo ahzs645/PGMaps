@@ -2,6 +2,7 @@ import { Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable, engineeringPinnedColumnClass } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { downloadText } from '@/lib/download'
 import { RoadSelect } from './Controls'
 import { formatRoadStation } from './Charts'
@@ -121,9 +122,9 @@ export function SlopeStakePanel({ alignment, analysis, terrain, station, onStati
         edge), then its distance from the centreline. A guide only: stake from the field survey (Engineering Manual
         §5.6.5).
       </p>
-      <div className="min-h-0 flex-1 overflow-auto overscroll-none">
+      <TableFrame label="Slope stakes" fill bordered={false}>
         <EngineeringTable data-testid="road-slope-stake-table">
-          <thead className="sticky top-0 z-10">
+          <thead>
             <tr>
               <ColumnHeader label="L-Stn" unit="m" className={`${pinned} z-20 text-left`} />
               <ColumnHeader label="Why" className="text-left" />
@@ -175,7 +176,7 @@ export function SlopeStakePanel({ alignment, analysis, terrain, station, onStati
             ))}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
     </div>
   )
 }
@@ -241,9 +242,9 @@ export function ClearingPanel({
           : ' · no clearing limit entered'}
         . Clearing runs to each catch point plus the preparation margins.
       </p>
-      <div className="min-h-0 flex-1 overflow-auto overscroll-none">
+      <TableFrame label="Clearing schedule" fill bordered={false}>
         <EngineeringTable data-testid="road-clearing-table">
-          <thead className="sticky top-0 z-10">
+          <thead>
             <tr>
               <ColumnHeader label="L-Stn" unit="m" className={`${pinned} z-20 text-left`} />
               <ColumnHeader label="Sidehill" unit="%" />
@@ -290,7 +291,7 @@ export function ClearingPanel({
             </tr>
           </tfoot>
         </EngineeringTable>
-      </div>
+      </TableFrame>
     </div>
   )
 }

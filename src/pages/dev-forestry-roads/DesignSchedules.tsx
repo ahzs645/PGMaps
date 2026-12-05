@@ -8,6 +8,7 @@ import {
   engineeringPinnedColumnClass,
 } from '@/components/ui/engineering-table'
 import { TabBar } from '@/components/ui/tab-bar'
+import { TableFrame } from '@/components/ui/table-frame'
 import { NumberField } from './Controls'
 import { nearestStation, verticalCurveSummary } from './engine'
 import { verticalFitNote } from './curveFit'
@@ -194,9 +195,9 @@ export function DesignSchedules({
                   <Plus aria-hidden="true" />
                 </Button>
               </ScheduleToolbar>
-              <div className="min-h-0 flex-1 overflow-auto overscroll-none">
+              <TableFrame label="Vertical controls" fill bordered={false}>
                 <EngineeringTable data-testid="road-vertical-control-table">
-                  <thead className="sticky top-0 z-10">
+                  <thead>
                     <tr>
                       {[
                         ['PVI', ''],
@@ -305,7 +306,7 @@ export function DesignSchedules({
                     })}
                   </tbody>
                 </EngineeringTable>
-              </div>
+              </TableFrame>
             </div>
           )}
         </ScheduleToolbarContext.Provider>

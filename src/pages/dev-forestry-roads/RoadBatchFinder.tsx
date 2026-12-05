@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ScanSearch, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { insetBox } from '@/components/ui/inset-box'
-import { cn } from '@/lib/utils'
 import { Field, NumberField, roadFieldClass, RoadSelect } from './Controls'
 import { runCooperatively } from './cooperative'
 import { parseProject } from './project'
@@ -311,9 +310,9 @@ export function RoadBatchFinder({
         )}
         {current && network && (
           <>
-            <div className={cn(insetBox({ padding: 'none' }), 'max-h-64 overflow-auto overscroll-none')}>
+            <TableFrame label="Roads found on terrain" maxHeight="max-h-64" className="bg-card">
               <EngineeringTable rowHeaders compact data-testid="road-batch-table">
-                <thead className="sticky top-0">
+                <thead>
                   <tr>
                     <ColumnHeader label="Road" className="text-left" />
                     <ColumnHeader label="Result" unit="found · ends joined" className="text-left" />
@@ -358,7 +357,7 @@ export function RoadBatchFinder({
                   })}
                 </tbody>
               </EngineeringTable>
-            </div>
+            </TableFrame>
             {current.rows.some((r) => r.error) && (
               <InlineAlert tone="warning">
                 {current.rows

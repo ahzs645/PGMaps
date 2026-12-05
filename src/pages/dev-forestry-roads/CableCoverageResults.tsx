@@ -4,6 +4,7 @@
  */
 import type { ReactNode } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InfoTip } from '@/components/ui/info-tip'
 import { NumberField } from './Controls'
 import type { CableCoverageResult, CableLineRecord } from './cableCoverage'
@@ -133,7 +134,7 @@ export function CableCoverageResults({
           </p>
         )}
         {chosen.length > 0 && (
-          <div className="overflow-x-auto overscroll-none">
+          <TableFrame bordered={false}>
             <EngineeringTable rowHeaders compact data-testid="cable-line-table">
               <thead>
                 <tr>
@@ -180,7 +181,7 @@ export function CableCoverageResults({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
         )}
         {chosen.length > 0 && onSelect && !detail && (
           <p className="text-2xs text-muted-foreground">Click a line&apos;s number to open it as a profile.</p>
