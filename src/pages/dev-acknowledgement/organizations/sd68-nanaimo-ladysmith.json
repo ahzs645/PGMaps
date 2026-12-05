@@ -4,13 +4,13 @@
   "sector": "school-district",
   "framing": "single_specific",
   "sourceUrl": "https://www.sd68.bc.ca/wp-content/uploads/602.19AP-Anti-racism-and-Cultural-Safety.pdf",
-  "note": "Snuneymuxw, Snaw-naw-as, and Stz’uminus First Nations.",
+  "note": "The district’s gifted acknowledgment names three First Nations.",
   "statement": "With great respect and humility, we acknowledge and honour the lands of the Snuneymuxw, Snaw Naw As and Stz’uiminus people.",
   "statementKind": "exact_excerpt",
   "acknowledges": [
     "Snuneymuxw",
-    "Snaw-naw-as",
-    "Stz'uminus"
+    "Snaw Naw As",
+    "Stz’uminus"
   ],
   "campuses": [
     {
@@ -19,8 +19,8 @@
       "longitude": -123.9401,
       "acknowledges": [
         "Snuneymuxw",
-        "Snaw-naw-as",
-        "Stz'uminus"
+        "Snaw Naw As",
+        "Stz’uminus"
       ]
     }
   ]

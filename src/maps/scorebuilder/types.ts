@@ -292,6 +292,8 @@ export interface RegionDataCounts {
   trailLengthKm: number
   amenityCount: number
   restaurantCount: number
+  /** Restaurants with a Low, Moderate or High hazard rating: the food risk denominator. */
+  restaurantRatedCount: number
   restaurantHazardSum: number
   inspectionCount: number
   criticalViolationCount: number

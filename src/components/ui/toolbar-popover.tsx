@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
  * to the panel's `[data-autofocus]` control, else its first one, and Escape returns it to the button.
  * Mark one when the first control is an (i) help button, whose bubble would open over the panel.
  * Pass `children` as a function to close the panel from a control, such as one that starts work
- * elsewhere on the page.
+ * elsewhere on the page. Pass `open` and `onOpenChange` when the page also opens the panel itself.
  */
 export function ToolbarPopover({
   label,
@@ -21,6 +21,8 @@ export function ToolbarPopover({
   variant = 'outline',
   buttonClassName,
   caption,
+  open: openProp,
+  onOpenChange,
   children,
 }: {
   /** Accessible name and tooltip of the button, and the name of the panel. */
@@ -34,13 +36,20 @@ export function ToolbarPopover({
   buttonClassName?: string
   /** Text beside the icon, where the button has room for its name (a ribbon group); icon only when absent. */
   caption?: ReactNode
+  /** Controlled open state, for a panel the page also opens from elsewhere; uncontrolled when absent. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   children: ReactNode | ((close: () => void) => ReactNode)
 }) {
   const anchor = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = openProp ?? ownOpen
   const [container, setContainer] = useState<Element | null>(null)
-  const close = useCallback(() => setOpen(false), [])
+  const close = useCallback(() => {
+    setOwnOpen(false)
+    onOpenChange?.(false)
+  }, [onOpenChange])
   useEffect(() => {
     if (!open) return
     const frame = requestAnimationFrame(() =>
@@ -66,7 +75,8 @@ export function ToolbarPopover({
         onClick={() => {
           // An expanded panel stacks above the popover's level and keeps Tab inside itself.
           setContainer(anchor.current?.closest('[data-fullscreen]') ?? null)
-          setOpen((value) => !value)
+          setOwnOpen(!open)
+          onOpenChange?.(!open)
         }}
       >
         {icon}

@@ -32,5 +32,7 @@ describe('roof focus and local viewing elevation', () => {
     expect(roofElevation + sceneOffset(localGround)).toBeCloseTo(17.05)
     expect(sceneOffset(null)).toBe(-SOURCE_MIN_ELEVATION)
     expect(sceneOffset(NaN)).toBe(-SOURCE_MIN_ELEVATION)
+    // On 3D terrain the points stand at their own elevations.
+    expect(sceneOffset(localGround, true)).toBe(0)
   })
 })

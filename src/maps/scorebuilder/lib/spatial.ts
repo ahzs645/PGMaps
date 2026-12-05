@@ -186,14 +186,37 @@ export function estimateCanopyAreaSqKm(dbh: number | null, treeAge: number | nul
   return (Math.PI * radiusM * radiusM) / 1_000_000
 }
 
-export function hazardWeight(rating: string | null | undefined): number {
-  switch ((rating || '').toLowerCase()) {
-    case 'moderate':
-      return 0.7
+export type FacilityHazard = 'Low' | 'Moderate' | 'High'
+
+/**
+ * The first of a facility's ratings that is Low, Moderate or High: an "Unknown"
+ * current rating falls back to the listed one, and neither gives `null`.
+ */
+export function facilityHazard(...ratings: Array<string | null | undefined>): FacilityHazard | null {
+  for (const rating of ratings) {
+    const normalized = (rating || '').trim().toLowerCase()
+    if (normalized === 'low') return 'Low'
+    if (normalized === 'moderate') return 'Moderate'
+    if (normalized === 'high') return 'High'
+  }
+  return null
+}
+
+/**
+ * A facility's health-authority hazard rating on a 0–1 scale (Low 0, Moderate 0.5,
+ * High 1). Unknown or missing ratings are `null`: they are left out of the food
+ * risk average, never read as a middling risk.
+ */
+export function hazardWeight(rating: string | null | undefined): number | null {
+  switch ((rating || '').trim().toLowerCase()) {
     case 'low':
-      return 0.3
-    default:
+      return 0
+    case 'moderate':
       return 0.5
+    case 'high':
+      return 1
+    default:
+      return null
   }
 }
 

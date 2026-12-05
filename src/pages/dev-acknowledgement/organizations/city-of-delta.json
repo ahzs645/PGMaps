@@ -3,13 +3,14 @@
   "name": "City of Delta",
   "sector": "municipality",
   "framing": "single_specific",
-  "sourceUrl": "https://www.delta.ca/city-hall/diversity-inclusion/truth-and-reconciliation",
-  "note": "Coast Salish Peoples, including Tsawwassen and Musqueam.",
-  "statement": "The City of Delta recognizes that Delta is located on the shared, traditional, ancestral, and unceded territories of the scəw̓aθən (Tsawwassen)",
+  "sourceUrl": "https://www.delta.ca/community-culture/happening-delta/news/city-delta-begins-making-indigenous-land-acknowledgement",
+  "note": "The City developed its acknowledgment in collaboration with Tsawwassen First Nation and Musqueam.",
+  "statement": "shared, traditional, ancestral, and unceded territories of the scəw̓aθən (Tsawwassen), xʷməθkʷəy̓əm (Musqueam), and other Coast Salish Peoples",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Tsawwassen",
-    "Musqueam"
+    "scəw̓aθən (Tsawwassen)",
+    "xʷməθkʷəy̓əm (Musqueam)",
+    "other Coast Salish Peoples"
   ],
   "campuses": [
     {
@@ -17,8 +18,9 @@
       "latitude": 49.084,
       "longitude": -123.058,
       "acknowledges": [
-        "Tsawwassen",
-        "Musqueam"
+        "scəw̓aθən (Tsawwassen)",
+        "xʷməθkʷəy̓əm (Musqueam)",
+        "other Coast Salish Peoples"
       ]
     }
   ]

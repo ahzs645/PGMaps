@@ -8,8 +8,9 @@
   "statement": "The City is honoured to be located on the kʷikʷəƛ̓əm traditional and ancestral lands",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Kwikwetlem",
-    "Katzie"
+    "kʷikʷəƛ̓əm (Kwikwetlem)",
+    "q̓ic̓əy̓ (Katzie)",
+    "other Coast Salish Peoples"
   ],
   "campuses": [
     {
@@ -17,8 +18,9 @@
       "latitude": 49.284,
       "longitude": -122.793,
       "acknowledges": [
-        "Kwikwetlem",
-        "Katzie"
+        "kʷikʷəƛ̓əm (Kwikwetlem)",
+        "q̓ic̓əy̓ (Katzie)",
+        "other Coast Salish Peoples"
       ]
     }
   ]

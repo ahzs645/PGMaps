@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ACCEPTS_STAND_COMPONENTS,
   ACCEPTS_STAND_FIELDS,
+  ACCEPTS_TREE_TILE_ROUTE,
   LEGACY_TREE_FIELDS,
   SCENE_TREE_FIELDS,
   finalStandForEngine,
@@ -160,6 +161,20 @@ describe('stand components across ordinary and final scenes', () => {
 describe('old-engine compatibility', () => {
   const f = forest({
     inventory: [{ geometry: square(400), species: 'hemlock', heightMeters: 6, crownClosurePercent: 45 }],
+  })
+
+  it('sends the live road corridor only if the engine accepts it', () => {
+    const scene = buildScenePackage(input(f))
+    scene.liveTreeTiles = {
+      generation: 1,
+      size: 256,
+      route: [
+        [0, 0],
+        [100, -30],
+      ],
+    }
+    expect(sceneForEngine(scene, capabilities).liveTreeTiles).toEqual({ generation: 1, size: 256 })
+    expect(sceneForEngine(scene, [...capabilities, ACCEPTS_TREE_TILE_ROUTE])).toBe(scene)
   })
 
   it('keeps modern objects intact, but downgrades only the negotiated legacy payload without mutating it', () => {

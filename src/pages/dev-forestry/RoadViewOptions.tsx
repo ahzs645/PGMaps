@@ -412,10 +412,9 @@ export function RoadViewOptions({
                 label="Renderer"
                 info={
                   <InfoTip label="About the renderer">
-                    Which engine draws the road view. PGMaps is the road view&apos;s own drawing; the others are
-                    separate engines on trial, given the same ground, stems, openings and eye, and following the drive.
-                    They draw only: every figure, saved view and image is still PGMaps&apos; own. Engines differ in how
-                    much of the view a tree covers, so judge screening on PGMaps.
+                    Each renderer follows the road view&apos;s camera and uses its terrain, stands and openings.
+                    SmartImposter draws the live view. PGMaps provides the analysis and saved images. Worldgen and
+                    Nanite can also draw the analysis sheet.
                     {ROAD_RENDERERS.map((entry) => (
                       <span key={entry.id} className="mt-1 block">
                         <b>{entry.label}</b> ({entry.licence}): {entry.summary}

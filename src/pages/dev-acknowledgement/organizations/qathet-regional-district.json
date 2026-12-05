@@ -21,14 +21,8 @@
       "name": "qathet Regional District office",
       "latitude": 49.839,
       "longitude": -124.528,
-      "acknowledges": [
-        "Tla’amin Nation",
-        "shíshálh Nation",
-        "Klahoose First Nation",
-        "Nanoose First Nation",
-        "Homalco First Nation",
-        "K’ómoks First Nation"
-      ]
+      "acknowledges": []
     }
-  ]
+  ],
+  "regionName": "the qathet Regional District"
 }

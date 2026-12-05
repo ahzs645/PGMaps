@@ -161,8 +161,8 @@ export const DATASETS = {
   water: {
     title: 'Drinking water facilities, samples, and combined notices',
     description:
-      'Drinking water facilities with bacteriological sample rows, chemical result rows, and combined active water notices from HealthSpace and WaterToday.',
-    source: 'BC drinking water public data extracts, Northern Health HealthSpace, and WaterToday',
+      'Drinking water facilities with bacteriological sample rows, chemical result rows, and combined active water notices from HealthSpace, WaterToday and Interior Health.',
+    source: 'BC drinking water public data extracts, Northern Health HealthSpace, WaterToday, and Interior Health',
     coverage: 'British Columbia drinking water facilities and active notices, mapped where coordinates are available',
     license: 'Source-dependent open data',
     formats: ['JSON', 'JSON manifest'],
@@ -197,6 +197,30 @@ export const DATASETS = {
       'Return_Period',
       'Forecast_maximum_in_5_days',
       'Return_Period_FOR',
+    ],
+  },
+  enmods: {
+    title: 'Environmental monitoring locations',
+    description:
+      'Every sampling location in the BC Environmental Monitoring Data System (EnMoDS), with the authorizations each belongs to. Locations only: sample results are not included.',
+    source: 'Ministry of Environment and Parks, Environmental Monitoring Data System',
+    coverage: 'British Columbia',
+    license: 'Open Government Licence - British Columbia',
+    formats: ['GeoJSON.GZ', 'JSON.GZ', 'JSON manifest'],
+    downloadUrl: '/data/enmods/manifest.json',
+    apiUrl:
+      'https://catalogue.data.gov.bc.ca/dataset/environmental-monitoring-data-system-enmods-spatial-sampling-locations',
+    fields: [
+      'ID',
+      'NAME',
+      'TYPE',
+      'GROUP_NAMES',
+      'ESTABLISHED_DATE',
+      'CLOSED_DATE',
+      'LATEST_FIELD_VISIT',
+      'OBSERVATION_COUNT',
+      'FIELD_VISIT_COUNT',
+      'WATERSHED_GROUP_CD',
     ],
   },
   remediation: {

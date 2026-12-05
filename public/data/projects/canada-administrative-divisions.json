@@ -118,7 +118,8 @@
       "legend": [
         {
           "label": "Regional government or statistical equivalent",
-          "color": "#7c3aed"
+          "color": "#7c3aed",
+          "layerId": "regional-2025"
         }
       ],
       "callout": {
@@ -146,23 +147,28 @@
       "legend": [
         {
           "label": "Regional districts and municipalities",
-          "color": "#7c3aed"
+          "color": "#7c3aed",
+          "layerId": "regional-2025"
         },
         {
           "label": "Counties and united counties",
-          "color": "#be123c"
+          "color": "#be123c",
+          "layerId": "regional-2025"
         },
         {
           "label": "Quebec MRCs and equivalent territories",
-          "color": "#6366f1"
+          "color": "#6366f1",
+          "layerId": "regional-2025"
         },
         {
           "label": "Regional Service Commissions",
-          "color": "#16a34a"
+          "color": "#16a34a",
+          "layerId": "regional-2025"
         },
         {
           "label": "Statistical divisions, regions, and territories",
-          "color": "#64748b"
+          "color": "#64748b",
+          "layerId": "regional-2025"
         }
       ],
       "camera": {
@@ -185,23 +191,28 @@
       "legend": [
         {
           "label": "Municipal and community forms",
-          "color": "#ea580c"
+          "color": "#ea580c",
+          "layerId": "local-2025"
         },
         {
           "label": "Rural municipal forms",
-          "color": "#b45309"
+          "color": "#b45309",
+          "layerId": "local-2025"
         },
         {
           "label": "Special administrative forms",
-          "color": "#2563eb"
+          "color": "#2563eb",
+          "layerId": "local-2025"
         },
         {
           "label": "Unorganized or statistical forms",
-          "color": "#6b7280"
+          "color": "#6b7280",
+          "layerId": "local-2025"
         },
         {
           "label": "Indigenous, reserve, or treaty-related CSD types",
-          "color": "#eab308"
+          "color": "#eab308",
+          "layerId": "local-2025"
         }
       ],
       "callout": {
@@ -237,19 +248,23 @@
       "legend": [
         {
           "label": "Indian Reserve",
-          "color": "#facc15"
+          "color": "#facc15",
+          "layerId": "indigenous-lands"
         },
         {
           "label": "Inuit Owned Land",
-          "color": "#0d9488"
+          "color": "#0d9488",
+          "layerId": "indigenous-lands"
         },
         {
           "label": "Yukon First Nations Settlement Land",
-          "color": "#db2777"
+          "color": "#db2777",
+          "layerId": "indigenous-lands"
         },
         {
           "label": "Other treaty and settlement-land classes",
-          "color": "#7c3aed"
+          "color": "#7c3aed",
+          "layerId": "indigenous-lands"
         }
       ],
       "callout": {
@@ -311,19 +326,23 @@
       "legend": [
         {
           "label": "Regional district",
-          "color": "#7c3aed"
+          "color": "#7c3aed",
+          "layerId": "regional-2025"
         },
         {
           "label": "Municipality",
-          "color": "#ea580c"
+          "color": "#ea580c",
+          "layerId": "local-2025"
         },
         {
           "label": "Regional-district electoral area",
-          "color": "#2563eb"
+          "color": "#2563eb",
+          "layerId": "local-2025"
         },
         {
           "label": "Indigenous legal or treaty land",
-          "color": "#eab308"
+          "color": "#eab308",
+          "layerId": "indigenous-lands"
         }
       ],
       "camera": {
@@ -360,19 +379,23 @@
       "legend": [
         {
           "label": "Cities, towns, and villages",
-          "color": "#ea580c"
+          "color": "#ea580c",
+          "layerId": "local-2025"
         },
         {
           "label": "Rural and municipal districts",
-          "color": "#b45309"
+          "color": "#b45309",
+          "layerId": "local-2025"
         },
         {
           "label": "Specialized, improvement, and special areas",
-          "color": "#2563eb"
+          "color": "#2563eb",
+          "layerId": "local-2025"
         },
         {
           "label": "Reserve or settlement CSD types",
-          "color": "#eab308"
+          "color": "#eab308",
+          "layerId": "local-2025"
         }
       ],
       "camera": {
@@ -420,23 +443,28 @@
       "legend": [
         {
           "label": "Quebec MRC",
-          "color": "#6366f1"
+          "color": "#6366f1",
+          "layerId": "regional-2025"
         },
         {
           "label": "Quebec equivalent territory",
-          "color": "#4338ca"
+          "color": "#4338ca",
+          "layerId": "regional-2025"
         },
         {
           "label": "Ontario county, district, or regional municipality",
-          "color": "#be123c"
+          "color": "#be123c",
+          "layerId": "regional-2025"
         },
         {
           "label": "Municipality",
-          "color": "#ea580c"
+          "color": "#ea580c",
+          "layerId": "local-2025"
         },
         {
           "label": "Unorganized area",
-          "color": "#6b7280"
+          "color": "#6b7280",
+          "layerId": "local-2025"
         }
       ],
       "camera": {
@@ -491,23 +519,28 @@
       "legend": [
         {
           "label": "County or statistical division",
-          "color": "#be123c"
+          "color": "#be123c",
+          "layerId": "regional-2025"
         },
         {
           "label": "Regional Service Commission",
-          "color": "#16a34a"
+          "color": "#16a34a",
+          "layerId": "regional-2025"
         },
         {
           "label": "Municipality",
-          "color": "#ea580c"
+          "color": "#ea580c",
+          "layerId": "local-2025"
         },
         {
           "label": "Labrador Inuit Lands",
-          "color": "#84a98c"
+          "color": "#84a98c",
+          "layerId": "nl-inuit-lands"
         },
         {
           "label": "Labrador Inuit Settlement Area",
-          "color": "#2a9d8f"
+          "color": "#2a9d8f",
+          "layerId": "nl-inuit-settlement-area"
         }
       ],
       "callout": {
@@ -575,19 +608,23 @@
       "legend": [
         {
           "label": "Statistical territory or region",
-          "color": "#64748b"
+          "color": "#64748b",
+          "layerId": "regional-2025"
         },
         {
           "label": "Organized community",
-          "color": "#ea580c"
+          "color": "#ea580c",
+          "layerId": "local-2025"
         },
         {
           "label": "Unorganized or statistical area",
-          "color": "#6b7280"
+          "color": "#6b7280",
+          "layerId": "local-2025"
         },
         {
           "label": "Settlement, treaty, or Inuit-owned land",
-          "color": "#eab308"
+          "color": "#eab308",
+          "layerId": "indigenous-lands"
         }
       ],
       "camera": {
@@ -645,11 +682,13 @@
       "legend": [
         {
           "label": "2021 county-shaped comparison",
-          "color": "#94a3b8"
+          "color": "#94a3b8",
+          "layerId": "regional-2021"
         },
         {
           "label": "2025 Regional Service Commissions",
-          "color": "#16a34a"
+          "color": "#16a34a",
+          "layerId": "regional-2025"
         }
       ],
       "callout": {
@@ -696,15 +735,18 @@
       "legend": [
         {
           "label": "Regional parent or statistical equivalent",
-          "color": "#7c3aed"
+          "color": "#7c3aed",
+          "layerId": "regional-2025"
         },
         {
           "label": "Municipal or local comparison layer",
-          "color": "#ea580c"
+          "color": "#ea580c",
+          "layerId": "local-2025"
         },
         {
           "label": "Indigenous legal-land layer",
-          "color": "#eab308"
+          "color": "#eab308",
+          "layerId": "indigenous-lands"
         }
       ],
       "camera": {

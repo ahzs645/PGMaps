@@ -17,6 +17,7 @@ const FoodMap = lazy(() => import('@/maps/foodmap').then((m) => ({ default: m.Fo
 const AirQualitySection = lazy(() => import('@/maps/airquality').then((m) => ({ default: m.AirQualitySection })))
 const Labs = lazy(() => import('@/pages/Labs'))
 const ScoreBuilderSection = lazy(() => import('@/maps/scorebuilder').then((m) => ({ default: m.ScoreBuilderSection })))
+const EnmodsSection = lazy(() => import('@/maps/enmods/EnmodsSection'))
 const ExplorerSection = lazy(() => import('@/maps/explorer').then((m) => ({ default: m.ExplorerSection })))
 const PGDataSection = lazy(() => import('@/maps/pgdata').then((m) => ({ default: m.PGDataSection })))
 const MiscDataSection = lazy(() => import('@/maps/pgdata/MiscDataSection'))
@@ -52,7 +53,6 @@ const DevForestryVisuals = lazy(() => import('@/pages/ForestryVisualsWorkspace')
 const DevCcissSuitability = lazy(() => import('@/pages/DevCcissSuitability'))
 const DevAcknowledgement = lazy(() => import('@/pages/DevAcknowledgement'))
 const DevHealthMsp = lazy(() => import('@/pages/DevHealthMsp'))
-const DevNetworks = lazy(() => import('@/pages/DevNetworks'))
 const DevViewshed = lazy(() => import('@/pages/DevViewshed'))
 const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
@@ -126,6 +126,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/explorer" element={<ExplorerSection />} />
+            <Route path="/monitoring" element={<EnmodsSection />} />
             <Route element={<SharedMapLayout />}>
               <Route path="/foodmap" element={<FoodMap />} />
               <Route path="/airquality" element={<AirQualitySection />} />
@@ -194,7 +195,7 @@ function App() {
             <Route path="/dev/forestry/thlb-impact" element={<DevThlbImpact />} />
             <Route path="/dev/acknowledgement" element={<DevAcknowledgement />} />
             <Route path="/dev/health/msp" element={<DevHealthMsp />} />
-            <Route path="/dev/networks" element={<DevNetworks />} />
+            <Route path="/dev/networks" element={<Navigate to="/misc?tab=network" replace />} />
             <Route path="/dev/viewshed" element={<DevViewshed />} />
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
             <Route path="/dev/transit" element={<DevTransit />} />

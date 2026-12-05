@@ -184,6 +184,7 @@ export function useScoreBuilderMetricRows({
         trailLengthKm: 0,
         amenityCount: 0,
         restaurantCount: 0,
+        restaurantRatedCount: 0,
         restaurantHazardSum: 0,
         inspectionCount: 0,
         criticalViolationCount: 0,
@@ -284,7 +285,10 @@ export function useScoreBuilderMetricRows({
       grids.restaurants.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         counts.restaurantCount += 1
-        counts.restaurantHazardSum += rec.hazard
+        if (rec.hazard != null) {
+          counts.restaurantRatedCount += 1
+          counts.restaurantHazardSum += rec.hazard
+        }
         counts.inspectionCount += rec.inspectionCount
         counts.criticalViolationCount += rec.criticalViolations
         counts.followUpInspectionCount += rec.followUps
@@ -437,7 +441,8 @@ export function useScoreBuilderMetricRows({
       metricValues.coolingFacilityDensity = counts.coolingFacilityCount / safeArea
       metricValues.responseFacilityDensity = counts.responseFacilityCount / safeArea
       metricValues.restaurantDensity = counts.restaurantCount / safeArea
-      metricValues.foodRiskScore = counts.restaurantCount > 0 ? counts.restaurantHazardSum / counts.restaurantCount : 0
+      metricValues.foodRiskScore =
+        counts.restaurantRatedCount > 0 ? counts.restaurantHazardSum / counts.restaurantRatedCount : 0
       metricValues.criticalViolationRate =
         counts.inspectionCount > 0 ? counts.criticalViolationCount / counts.inspectionCount : 0
       metricValues.followUpRate =

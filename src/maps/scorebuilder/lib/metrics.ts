@@ -123,6 +123,8 @@ export function monitorIsActive(status: string | null | undefined): boolean | nu
 }
 
 export function metricHasCoverage(metric: ScoreMetricKey, counts: RegionDataCounts): boolean {
+  // Food risk averages rated facilities only; restaurants with no rating measure nothing.
+  if (metric === 'foodRiskScore') return counts.restaurantRatedCount > 0
   const source = DATA_SOURCE_BY_METRIC_KEY.get(metric) ?? null
   if (source === 'airQuality') return counts.monitorCount > 0
   if (source === 'parks') return counts.parkCount + counts.trailCount + counts.amenityCount > 0

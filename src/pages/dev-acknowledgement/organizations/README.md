@@ -32,6 +32,7 @@ wording-specific notes.
   "name": "Full organization name",
   "sector": "university | college | institute | health | crown-agency | municipality",
   "framing": "single_specific | per_campus | regional | mixed",
+  "regionName": "Optional region used when Regional is selected",
   "acknowledges": ["Nation A", "Nation B"], // institution-wide union of Nations named (facts)
   "sourceUrl": "https://…",              // official acknowledgement page
   "note": "Short factual summary for the comparison UI.",
@@ -39,7 +40,7 @@ wording-specific notes.
   "statementKind": "exact_statement",    // exact_statement | exact_excerpt | not_found
   "pattern": "located_on",               // optional: short structural label, see below
   "campuses": [
-    { "name": "Campus / site name", "latitude": 0, "longitude": 0, "acknowledges": ["Nation A"] }
+    { "name": "Campus / site name", "latitude": 0, "longitude": 0, "acknowledges": ["Nation A"], "sourceUrl": "https://…" }
   ]
 }
 ```
@@ -53,6 +54,8 @@ wording-specific notes.
   - `mixed` — broad institution-wide wording **plus** campus specifics (e.g. UNBC, VIU).
 - **`acknowledges`** (org level) — the union of Nations named across sites. Use the names the org uses; common English names are fine (the engine fuzzy-matches).
 - **`campuses[].acknowledges`** — the Nation(s) for that specific site. For `regional` orgs this is usually `[]`.
+- **`campuses[].sourceUrl`** — optional official link for a site-specific acknowledgment. Leave the site's name list empty when the available source applies only to the organization or region as a whole.
+- **`regionName`** — optional label used in a recognition draft for the organization's region. It defaults to British Columbia.
 - **`latitude`/`longitude`** — campus/site or city-hall coordinates (approximate is OK; verify if precision matters). Used to resolve the territory polygon at that point.
 - **`statementKind`** — mark whether `statement` is the complete official wording
   found (`exact_statement`), an exact source excerpt from a longer statement

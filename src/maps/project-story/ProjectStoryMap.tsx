@@ -770,6 +770,15 @@ function StoryMapRuntime({
     return buildLegend(retainingClimate ? undefined : activeScene, legendLayers, listedIds, accent)
   }, [accent, activeScene, legendLayers, visibleLayerIds, displayedClimateLayers, retainingClimate])
 
+  // The layers the panel lists: the scene's own, anything the reader turned on,
+  // and a climate layer still drawn while the next one loads.
+  const listedLegendLayers = legendLayers.filter(
+    (resolved) =>
+      activeScene?.visibleLayerIds.includes(resolved.layer.id) ||
+      visibleLayerIds.has(resolved.layer.id) ||
+      (retainingClimate && resolved.layer.format === 'climate-grid'),
+  )
+
   const activePlaces = useMemo(() => {
     if (!activeScene?.placeIds) return []
     const ids = new Set(activeScene.placeIds)
@@ -1254,76 +1263,87 @@ function StoryMapRuntime({
       >
         {/* One row pitch for every row, single layer or category, with a small gap between layers. */}
         <div className="space-y-1">
-          {legendLayers
-            .filter(
-              (resolved) =>
-                activeScene?.visibleLayerIds.includes(resolved.layer.id) ||
-                visibleLayerIds.has(resolved.layer.id) ||
-                (retainingClimate && resolved.layer.format === 'climate-grid'),
-            )
-            .map((resolved) => {
-              const entries = legendEntries.filter((entry) => entry.layerId === resolved.layer.id)
-              const active =
-                visibleLayerIds.has(resolved.layer.id) || (retainingClimate && resolved.layer.format === 'climate-grid')
-              const locked = retainingClimate && resolved.layer.format === 'climate-grid'
-              // A plain layer's only legend entry is its own name; render it as
-              // one toggleable row (swatch plus name) instead of the name twice.
-              // A single named category keeps the header so its label survives.
-              if (entries.length === 1 && entries[0].label === resolved.label) {
-                return (
-                  <LegendItem
-                    key={resolved.layer.id}
-                    color={entries[0].color}
-                    label={resolved.label}
-                    swatchShape="circle"
-                    active={active}
-                    disabled={locked}
-                    onClick={() => toggleLayer(resolved.layer.id)}
-                    className={cn(LEGEND_ROW, active && LEGEND_ROW_ACTIVE)}
-                  />
-                )
-              }
+          {listedLegendLayers.map((resolved) => {
+            const entries = legendEntries.filter((entry) => entry.layerId === resolved.layer.id)
+            const active =
+              visibleLayerIds.has(resolved.layer.id) || (retainingClimate && resolved.layer.format === 'climate-grid')
+            const locked = retainingClimate && resolved.layer.format === 'climate-grid'
+            // A plain layer's only legend entry is its own name; render it as
+            // one toggleable row (swatch plus name) instead of the name twice.
+            // A single named category keeps the header so its label survives.
+            if (entries.length === 1 && entries[0].label === resolved.label) {
               return (
-                <div key={resolved.layer.id}>
-                  <button
-                    type="button"
-                    aria-pressed={active}
-                    disabled={locked}
-                    onClick={() => toggleLayer(resolved.layer.id)}
-                    className={cn(
-                      'flex w-full items-center rounded px-1 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      LEGEND_ROW,
-                      active ? LEGEND_ROW_ACTIVE : 'text-muted-foreground line-through',
-                    )}
-                  >
-                    <span>{resolved.label}</span>
-                  </button>
-                  <MapLegendSection columns={1} scroll={legendEntries.length > 12}>
-                    {entries.map((entry) => (
-                      <LegendItem
-                        key={entry.key}
-                        color={entry.color}
-                        label={entry.label}
-                        swatchShape="circle"
-                        active={active}
-                        className="min-h-6 px-1 text-xs text-muted-foreground"
-                      />
-                    ))}
-                  </MapLegendSection>
-                </div>
+                <LegendItem
+                  key={resolved.layer.id}
+                  color={entries[0].color}
+                  label={resolved.label}
+                  swatchShape="circle"
+                  active={active}
+                  disabled={locked}
+                  onClick={() => toggleLayer(resolved.layer.id)}
+                  className={cn(LEGEND_ROW, active && LEGEND_ROW_ACTIVE)}
+                />
               )
-            })}
-          {legendEntries
-            .filter((entry) => !entry.layerId)
-            .map((entry) => (
-              <LegendItem
-                key={entry.key}
-                color={entry.color}
-                label={entry.label}
-                swatchShape="circle"
-                className="min-h-6 px-1 text-xs text-muted-foreground"
-              />
-            ))}
+            }
+            // A scene legend that names no entry for this layer still lists the
+            // layer as one toggle row, never a heading over an empty key.
+            if (entries.length === 0) {
+              return (
+                <LegendItem
+                  key={resolved.layer.id}
+                  color={resolved.layer.fillColor}
+                  swatch={categorySwatch(resolved.category?.colors)}
+                  label={resolved.label}
+                  swatchShape="circle"
+                  active={active}
+                  disabled={locked}
+                  onClick={() => toggleLayer(resolved.layer.id)}
+                  className={cn(LEGEND_ROW, active && LEGEND_ROW_ACTIVE)}
+                />
+              )
+            }
+            return (
+              <div key={resolved.layer.id}>
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  disabled={locked}
+                  onClick={() => toggleLayer(resolved.layer.id)}
+                  className={cn(
+                    'flex w-full items-center rounded px-1 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    LEGEND_ROW,
+                    active ? LEGEND_ROW_ACTIVE : 'text-muted-foreground line-through',
+                  )}
+                >
+                  <span>{resolved.label}</span>
+                </button>
+                <MapLegendSection columns={1} scroll={legendEntries.length > 12}>
+                  {entries.map((entry) => (
+                    <LegendItem
+                      key={entry.key}
+                      color={entry.color}
+                      label={entry.label}
+                      swatchShape="circle"
+                      active={active}
+                      className="min-h-6 px-1 text-xs text-muted-foreground"
+                    />
+                  ))}
+                </MapLegendSection>
+              </div>
+            )
+          })}
+          {listedLegendLayers.some((resolved) => visibleLayerIds.has(resolved.layer.id)) &&
+            legendEntries
+              .filter((entry) => !entry.layerId)
+              .map((entry) => (
+                <LegendItem
+                  key={entry.key}
+                  color={entry.color}
+                  label={entry.label}
+                  swatchShape="circle"
+                  className="min-h-6 px-1 text-xs text-muted-foreground"
+                />
+              ))}
         </div>
       </MapLegendPanel>
     </>
@@ -1471,6 +1491,19 @@ function StoryMapRuntime({
  * the ones turned off are muted and struck through. Category entries under a group are muted, their swatches in line with every other row.
  */
 const LEGEND_ROW = 'min-h-6 py-0.5 text-xs touch:min-h-11'
+
+/**
+ * A categorized layer listed without its categories (a scene legend that keys it
+ * elsewhere) shows a split dot of its first colours rather than its fallback fill,
+ * which may be drawn nowhere on the map.
+ */
+function categorySwatch(colors: Record<string, string> | undefined) {
+  const palette = [...new Set(Object.values(colors ?? {}))].slice(0, 4)
+  if (palette.length < 2) return undefined
+  const step = 100 / palette.length
+  const stops = palette.map((color, index) => `${color} ${index * step}% ${(index + 1) * step}%`).join(', ')
+  return <span className="h-2.5 w-2.5 rounded-full" style={{ background: `conic-gradient(${stops})` }} />
+}
 const LEGEND_ROW_ACTIVE = 'font-semibold text-foreground'
 
 export function ProjectStoryMap(props: {

@@ -6,6 +6,8 @@ test.use({ serviceWorkers: 'block' })
 
 const sample = '3333 University Way, Prince George, BC'
 const other = 'Quesnel, BC'
+const fortStJohn = '9820 120 Avenue, Fort St. John, BC'
+const fortStJohnResult = '9820 120 Ave, Fort St. John, BC'
 async function prepare(page: Page) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -33,7 +35,15 @@ async function prepare(page: Page) {
                     ? [-122.49, 52.98]
                     : [-122.814, 53.888],
             },
-            properties: { fullAddress: address, score: 100, matchPrecision: 'CIVIC_NUMBER' },
+            properties: {
+              fullAddress: address.includes('Finnerty')
+                ? '3800 Finnerty Rd, Saanich, BC'
+                : address === fortStJohn
+                  ? fortStJohnResult
+                  : address,
+              score: 100,
+              matchPrecision: 'CIVIC_NUMBER',
+            },
           },
         ],
       },
@@ -66,7 +76,7 @@ async function goWording(page: Page) {
     .click()
 }
 
-test('mobile address-to-draft flow is compact, source-backed, and defers optional data', async ({ page }) => {
+test('mobile address-to-draft flow enables evidence after confirmation and keeps CAD manual', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const dataRequests: string[] = []
   page.on('request', (request) => {
@@ -80,13 +90,24 @@ test('mobile address-to-draft flow is compact, source-backed, and defers optiona
   await expect(
     page.getByRole('link', { name: 'UNBC Traditional Territory Acknowledgement', exact: true }),
   ).toBeVisible()
+  for (const name of [
+    'Documented relationships',
+    'Native Land Digital',
+    'Treaty lands',
+    'Reserve boundaries',
+    'Nearest community',
+  ]) {
+    await expect(page.getByRole('button', { name: new RegExp(`^${name} Loaded`) })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  }
+  await expect(page.getByRole('button', { name: /^BC CAD Manual/ })).toBeDisabled()
   await goWording(page)
   const draft = page.getByRole('textbox', { name: 'Draft acknowledgment', exact: true })
   await expect(draft).toHaveValue(/Lheidli/)
   expect((await draft.boundingBox())!.y).toBeLessThan(500)
-  expect(dataRequests.some((url) => /\/data\/(native-land|fpcc)\/|indian_reserves|community_locations/.test(url))).toBe(
-    false,
-  )
+  expect(dataRequests.some((url) => /\/data\/fpcc\//.test(url))).toBe(false)
   await page.getByRole('button', { name: 'Copy draft', exact: true }).click()
   expect(await page.evaluate(() => (window as unknown as { copiedText: string }).copiedText)).toBe(
     await draft.inputValue(),
@@ -110,6 +131,76 @@ test('organization copy owns its visible draft and transfers generator options',
   await expect(page.getByRole('button', { name: 'Copy wording', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Use this draft in builder', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Draft acknowledgment', exact: true })).toHaveValue(statement)
+  await page.getByRole('button', { name: 'Location', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Your locations (1)', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /3333 University Way/ })).toBeVisible()
+})
+
+test('mobile organization detail returns to the filtered list and restores keyboard focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await prepare(page)
+  await page.getByRole('button', { name: 'Organization examples', exact: true }).click()
+  const search = page.getByRole('textbox', { name: 'Search organizations', exact: true })
+  await search.fill('BC Ferries')
+  const row = page.getByRole('button', { name: /^BC Ferries / })
+  await row.press('Enter')
+  await expect(page.getByRole('heading', { name: 'BC Ferries', exact: true })).toBeFocused()
+  await page.getByRole('button', { name: 'Back to organizations', exact: true }).click()
+  await expect(search).toHaveValue('BC Ferries')
+  await expect(row).toBeVisible()
+  await expect(row).toBeFocused()
+})
+
+test('organization examples display site-specific sources and unsupported entries offer reference material', async ({
+  page,
+}) => {
+  await prepare(page)
+  await page.getByRole('button', { name: 'Organization examples', exact: true }).click()
+  const search = page.getByRole('textbox', { name: 'Search organizations' })
+  await search.fill('BC Cancer')
+  await page.getByRole('button', { name: /^BC Cancer health/ }).click()
+  await expect(page.getByRole('link', { name: 'Surrey source', exact: true })).toHaveAttribute(
+    'href',
+    /bc-cancer-surrey/,
+  )
+  await expect(page.getByRole('link', { name: 'Vancouver source', exact: true })).toHaveAttribute(
+    'href',
+    /Vancouver-Centre/,
+  )
+  await expect(page.getByRole('textbox', { name: 'Organization draft', exact: true })).toHaveValue(/Semiahmoo/)
+  await search.fill('City of Richmond')
+  await page.getByRole('button', { name: /^City of Richmond municipality/ }).click()
+  await expect(page.getByText('No official acknowledgement wording found.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Use this draft in builder', exact: true })).toHaveCount(0)
+})
+
+test('context layers can fail without blocking a documented draft, and toggles survive reload', async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'pgmaps.acknowledgement-draft.v1'
+    if (localStorage.getItem(key)) return
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        version: 1,
+        locations: [],
+        enabledSources: { verified: true, nativeLand: false, cad: false, treaty: false, reserve: false, local: false },
+      }),
+    )
+  })
+  await prepare(page)
+  await page.route('**/data/native-land/territories.geojson', (route) => route.fulfill({ status: 503 }))
+  await addAddress(page)
+  const review = page.getByRole('navigation', { name: 'Builder steps' }).getByRole('button', { name: 'Review Nations' })
+  await review.click()
+  const enabled = page.getByRole('button', { name: /^Native Land Digital Issue/ })
+  await expect(enabled).toHaveAttribute('aria-pressed', 'true')
+  await goWording(page)
+  await expect(page.getByRole('textbox', { name: 'Draft acknowledgment', exact: true })).toHaveValue(/Lheidli/)
+  await review.click()
+  await enabled.click()
+  await page.reload()
+  await review.click()
+  await expect(page.getByRole('button', { name: /^Native Land Digital Off/ })).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('manual wording survives point focus, context changes, and reload', async ({ page }) => {
@@ -284,7 +375,23 @@ test('the last generated draft is recoverable when evidence is unavailable after
   await goWording(page)
   await expect(draft).toHaveValue(previous)
   await expect(page.getByRole('button', { name: 'Copy draft', exact: true })).toBeEnabled()
-  await expect(page.getByText(/Your saved wording is kept with its original context/)).toBeVisible()
+  await expect(page.getByText(/Showing your last generated wording/)).toBeVisible()
+})
+
+test('a restored generated draft updates when changing the wording mode', async ({ page }) => {
+  await prepare(page)
+  await addAddress(page)
+  await goWording(page)
+  const editor = page.getByRole('textbox', { name: 'Draft acknowledgment', exact: true })
+  await expect(editor).toHaveValue(/Lheidli/)
+  const initial = await editor.inputValue()
+  await page.reload()
+  await goWording(page)
+  await page.getByText('Voice, occasion and scope', { exact: true }).click()
+  await page.getByRole('button', { name: 'Short', exact: true }).click()
+  await expect(editor).not.toHaveValue(initial)
+  await expect(editor).toHaveValue(/Lheidli/)
+  await expect(page.getByRole('button', { name: 'Replace with suggestion', exact: true })).toHaveCount(0)
 })
 
 test('UVic deselection is respected in the visible draft', async ({ page }) => {
@@ -306,12 +413,12 @@ test('venue choice and distributed purpose preserve location facts and survive r
   await page.setViewportSize({ width: 390, height: 844 })
   await prepare(page)
   await addAddress(page)
-  await addAddress(page, '9820 120 Avenue, Fort St. John, BC')
+  await addAddress(page, fortStJohn)
   await goWording(page)
   const editor = page.getByRole('textbox', { name: 'Draft acknowledgment', exact: true })
   await expect(editor).toHaveValue(/Lheidli/)
   await expect(editor).not.toHaveValue(/Treaty 8/)
-  await choose(page.getByLabel('Event venue', { exact: true }), { label: '9820 120 Avenue, Fort St. John, BC' })
+  await choose(page.getByLabel('Event venue', { exact: true }), { label: fortStJohnResult })
   await expect(editor).toHaveValue(/Treaty 8/)
   await expect(editor).not.toHaveValue(/Lheidli/)
   await choose(page.getByLabel('Acknowledgment purpose', { exact: true }), 'distributed')
@@ -324,6 +431,13 @@ test('venue choice and distributed purpose preserve location facts and survive r
   await goWording(page)
   await expectSelected(page.getByLabel('Acknowledgment purpose', { exact: true }), 'distributed')
   await expect(editor).toHaveValue(text)
+  await choose(page.getByLabel('Acknowledgment purpose', { exact: true }), 'venue')
+  await expect(editor).toHaveValue(/Treaty 8/)
+  await page.getByRole('button', { name: 'Location', exact: true }).click()
+  await page.getByRole('button', { name: 'Remove location 2', exact: true }).click()
+  await goWording(page)
+  await expect(editor).toHaveValue(/Lheidli/)
+  await expect(editor).not.toHaveValue(/Treaty 8/)
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 844 })
     expect(await page.locator('main').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)

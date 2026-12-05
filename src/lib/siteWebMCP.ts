@@ -63,6 +63,15 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['datasets', 'search', 'layers', 'city', 'explorer'],
   },
   {
+    id: 'monitoring',
+    title: 'Environmental monitoring locations',
+    description:
+      'Map every BC Environmental Monitoring Data System sampling location, filter by kind of site and latest visit, and see its permit holder.',
+    path: '/monitoring',
+    stage: 'primary',
+    tags: ['environment', 'water quality', 'air', 'monitoring', 'enmods', 'ems', 'permits'],
+  },
+  {
     id: 'census',
     title: 'Census explorer',
     description: 'Compare dissemination-area population and socioeconomic measures on a choropleth map.',

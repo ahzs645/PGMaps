@@ -164,9 +164,7 @@ export const ANALYSIS_MODES: { id: AnalysisMode; label: string; basemap: Basemap
   },
   ...SPECIES_VIEWS.map((view) => ({
     ...view,
-    basemap: (view.id === 'species-structure' || view.id === 'species-regeneration'
-      ? 'satellite'
-      : 'vector') as Basemap,
+    basemap: (view.id === 'species-structure' || view.id === 'species-regeneration' ? 'satellite' : 'map') as Basemap,
   })),
   {
     id: 'canopy-height',
@@ -183,7 +181,7 @@ export const ANALYSIS_MODES: { id: AnalysisMode; label: string; basemap: Basemap
   {
     id: 'strata',
     label: 'Vertical layers',
-    basemap: 'vector',
+    basemap: 'map',
     note: 'Orange: dispersion of original return heights. Compare lower and upper layers; returns are not vegetation volume.',
   },
   {
@@ -207,7 +205,7 @@ export const ANALYSIS_MODES: { id: AnalysisMode; label: string; basemap: Basemap
   {
     id: 'plots',
     label: 'Plot statistics',
-    basemap: 'vector',
+    basemap: 'map',
     note: 'Purple: source-grid plot P95 height. Surface-cell metrics include structures; crown candidates are not stems.',
   },
   {

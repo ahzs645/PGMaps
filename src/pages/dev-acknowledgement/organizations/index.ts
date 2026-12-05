@@ -31,6 +31,8 @@ export type OrgCampus = {
   longitude: number
   /** Nations the org names for this campus (from the org's own materials). */
   acknowledges: string[]
+  /** Official source for this site when the organisation-wide link covers a different scope. */
+  sourceUrl?: string
   /**
    * Optional display label for the kind of location (e.g. "Campus", "Office",
    * "Satellite"). When unset, the UI falls back to `inferLocationType(name)`.
@@ -60,6 +62,8 @@ export type OrgRecord = {
   name: string
   sector: OrgSector
   framing: OrgFraming
+  /** Default geographic label for a regional draft. */
+  regionName?: string
   /** Nations the org names institution-wide (union across sites). */
   acknowledges: string[]
   /** Official page where the full wording lives. */
@@ -84,3 +88,13 @@ export const organizations: OrgRecord[] = Object.values(modules)
   .map((mod) => mod.default)
   .filter((org): org is OrgRecord => Boolean(org && org.id && org.name))
   .sort((left, right) => left.name.localeCompare(right.name))
+
+export function organizationSources(org: OrgRecord) {
+  const sources = [{ title: org.name, url: org.sourceUrl }]
+  for (const location of org.campuses) {
+    if (location.sourceUrl && !sources.some(({ url }) => url === location.sourceUrl)) {
+      sources.push({ title: location.name, url: location.sourceUrl })
+    }
+  }
+  return sources
+}

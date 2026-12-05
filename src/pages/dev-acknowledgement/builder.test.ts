@@ -17,12 +17,12 @@ describe('location evidence used by single and combined drafts', () => {
         ],
       },
     }
-    const candidates = locationCandidates(location, null, { ...defaultSources, nativeLand: true })
+    const candidates = locationCandidates(location, null, defaultSources)
     expect(candidates.map((item) => item.name)).toEqual(['Nation A'])
     expect(chosenCandidates(location, candidates)).toEqual([])
     location.selectedIds = [candidates[0].id]
     expect(chosenCandidates(location, candidates).map((item) => item.name)).toEqual(['Nation A'])
-    expect(locationCandidates(location, null, defaultSources)).toEqual([])
+    expect(locationCandidates(location, null, { ...defaultSources, nativeLand: false })).toEqual([])
   })
   it('selects all strong documented relationships and preserves explicit deselection', () => {
     const location = createLocation(result)

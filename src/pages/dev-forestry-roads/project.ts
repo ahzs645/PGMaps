@@ -112,6 +112,7 @@ import { parseReferenceFeatures, referenceGeoJson } from './referenceFeatures'
 import { parsePdfSource, sourceAttributes } from './sourceMetadata'
 import { CUTBLOCK_BUFFER_PATTERNS, keepCutblockBuffers, MAX_CUTBLOCK_BUFFER_M } from './cutblockBuffers'
 import { keepReferenceStyles, parseReferenceStyles } from './referenceStyles'
+import { parsePlanDisplay, planDisplayIsEmpty } from './planDisplay'
 import { gradeRule, gradeRuleText, parseDesignStandards } from './designStandards'
 import { emptyFieldText } from '@/lib/mapSheet/emptyFields'
 import { issueStamp, parseProjectIssue, PLANNING_CAVEAT } from './projectIssue'
@@ -1033,6 +1034,14 @@ export function parseProject(raw: unknown): RoadProject {
     ...(r.issue === undefined ? {} : { issue: parseProjectIssue(r.issue) }),
     ...(r.vehicleLibrary === undefined ? {} : { vehicleLibrary: parseVehicleLibrary(r.vehicleLibrary) }),
     ...(r.reportSettings === undefined ? {} : { reportSettings: parseRoadReportSettings(r.reportSettings) }),
+    ...(() => {
+      if (r.planDisplay === undefined) return {}
+      const planDisplay = parsePlanDisplay(
+        r.planDisplay,
+        alignments.map((a) => a.id),
+      )
+      return planDisplayIsEmpty(planDisplay) ? {} : { planDisplay }
+    })(),
     ...(r.drainage === undefined ? {} : { drainage: parseDrainageProjectState(r.drainage) }),
     ...(r.groundDrainage === undefined ? {} : { groundDrainage: parseGroundDrainage(r.groundDrainage) }),
     ...(r.surveyBooks === undefined ? {} : { surveyBooks: parseSurveyBooks(r.surveyBooks) }),

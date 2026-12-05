@@ -1,6 +1,7 @@
 /** Legend entries derived from the same visible GeoJSON collections used by the plan renderer. */
 import { CLEARING_LINE_COLOR } from './preparationFootprint'
 import { symbolKeyColor, type SheetSymbol } from '@/lib/mapSheet/symbols'
+import { LINE_DASH_UNITS } from '@/lib/mapSheet/symbolStyle'
 import { PLAN_SHEET_SYMBOLS, type PlanSheetKey } from './planSheetSymbols'
 import { shortRoadNames } from './roadNames'
 import { RIPARIAN_MAP_COLORS } from './riparian'
@@ -43,6 +44,8 @@ export interface PlanLegendSources {
   formation: GeoJSON.FeatureCollection
   edges: GeoJSON.FeatureCollection
   ditches: GeoJSON.FeatureCollection
+  /** The plan display's shading, slope stakes and code lines (`planDisplayFeatures.ts`). */
+  display?: GeoJSON.FeatureCollection
   cable: GeoJSON.FeatureCollection
   structures: GeoJSON.FeatureCollection
   draft: GeoJSON.FeatureCollection
@@ -101,6 +104,15 @@ export const GROUND_DRAINAGE_STYLES: Record<string, { label: string; color: stri
   'ground-catchment': { label: 'Catchment above the outlet', color: '#0891b2', shape: 'area' },
   'ground-outlet-requested': { label: 'Outlet as picked', color: '#0891b2', shape: 'circle' },
   'ground-outlet': { label: 'Outlet snapped to flow', color: '#0e7490', shape: 'circle' },
+}
+
+/** A dash key (`displayDashKey`) as the legend's dash and gap; solid is none. */
+function legendDash(key: string): [number, number] | undefined {
+  if (key === 'solid') return undefined
+  const lengths = key.startsWith('custom:')
+    ? key.slice(7).split(',').map(Number)
+    : (LINE_DASH_UNITS[key as keyof typeof LINE_DASH_UNITS] ?? undefined)
+  return lengths && lengths.length >= 2 && lengths.every(Number.isFinite) ? [lengths[0], lengths[1]] : undefined
 }
 
 function geometryShape(feature: GeoJSON.Feature): PlanLegendShape | null {
@@ -325,39 +337,77 @@ export function buildPlanLegend({
   }
   context.finish()
   const earthwork = section('earthwork', 'Earthwork')
+  // Each feature carries its look and name (`styledRoadFeatures`); features drawn before the plan
+  // display (and tests' plain collections) fall back to the plan's old colours and names.
+  const look = (feature: GeoJSON.Feature, color: string) => {
+    const p = feature.properties ?? {}
+    const dashKey = typeof p.dash === 'string' ? p.dash : undefined
+    const dash = dashKey ? legendDash(dashKey) : undefined
+    return { color: typeof p.color === 'string' ? p.color : color, dash }
+  }
+  const lineEntry = (
+    id: string,
+    label: string,
+    feature: GeoJSON.Feature,
+    color: string,
+    fallbackDash?: [number, number],
+  ) => {
+    const { color: drawn, dash } = look(feature, color)
+    const pattern = dash === undefined ? fallbackDash : dash
+    earthwork.add({
+      id: `${id}-${drawn}-${pattern?.join(',') ?? 'solid'}`,
+      label,
+      color: drawn,
+      ...(pattern ? { shape: 'dashed-line' as const, dash: pattern } : { shape: 'line' as const }),
+    })
+  }
   if (showEarthwork && !terrainOnly) {
     for (const feature of sources.corridor.features) {
-      if (feature.properties?.role === 'clearing') {
-        earthwork.add({
-          id: 'clearing',
-          label: 'Clearing limit',
-          color: CLEARING_LINE_COLOR,
-          shape: 'dashed-line',
-          dash: [4, 2],
-        })
+      const p = feature.properties ?? {}
+      if (p.role === 'clearing') {
+        lineEntry('clearing', 'Clearing limit', feature, CLEARING_LINE_COLOR, [4, 2])
         continue
       }
-      const beyond = feature.properties?.beyond === true
-      const color = String(feature.properties?.color)
+      const beyond = p.beyond === true
+      const color = String(p.color)
       earthwork.add({
-        id: beyond ? 'reach' : `corridor-${color}`,
+        id: beyond ? 'reach' : `corridor-${color}-${String(p.legendLabel ?? '')}`,
         color,
         shape: beyond ? 'dashed-line' : 'square',
-        label: beyond ? 'Batter past section reach' : color === '#d97706' ? 'Mostly cut' : 'Mostly fill',
+        label: beyond
+          ? 'Batter past section reach'
+          : typeof p.legendLabel === 'string'
+            ? p.legendLabel
+            : color === '#d97706'
+              ? 'Mostly cut'
+              : 'Mostly fill',
       })
     }
-    if (sources.formation.features.length)
-      earthwork.add({ id: 'formation', label: 'Formation surface', color: '#fef3c7', shape: 'square' })
-    if (sources.edges.features.length)
-      earthwork.add({ id: 'edge', label: 'Formation edge', color: '#78716c', shape: 'line' })
-    if (sources.ditches.features.length)
-      earthwork.add({
-        id: 'ditch',
-        label: 'Ditch bottom',
-        color: '#0f766e',
-        shape: 'dashed-line',
-        dash: PLAN_LINE_DASHES.ditch,
-      })
+    for (const feature of sources.formation.features) {
+      const color = typeof feature.properties?.color === 'string' ? feature.properties.color : '#fef3c7'
+      earthwork.add({ id: `formation-${color}`, label: 'Formation surface', color, shape: 'square' })
+    }
+    for (const feature of sources.edges.features) lineEntry('edge', 'Formation edge', feature, '#78716c')
+    for (const feature of sources.ditches.features)
+      lineEntry('ditch', 'Ditch bottom', feature, '#0f766e', PLAN_LINE_DASHES.ditch)
+    // Attribute ranges in their intervals' order (no value last), not the order they meet the road.
+    const rangeOrder = (f: GeoJSON.Feature) => {
+      const i = f.properties?.interval
+      return typeof i !== 'number' ? -1 : i < 0 ? Number.MAX_SAFE_INTEGER : i
+    }
+    const displayed = [...(sources.display?.features ?? [])].sort((a, b) => rangeOrder(a) - rangeOrder(b))
+    for (const feature of displayed) {
+      const p = feature.properties ?? {}
+      if (typeof p.legendLabel !== 'string' || typeof p.color !== 'string') continue
+      if (p.role === 'line') lineEntry(`display-${p.legendLabel}`, p.legendLabel, feature, p.color)
+      else
+        earthwork.add({
+          id: `display-${p.role}-${p.legendLabel}-${p.color}`,
+          label: p.legendLabel,
+          color: p.color,
+          shape: p.legendShape === 'line' ? 'line' : 'square',
+        })
+    }
   }
   earthwork.finish()
   const structures = section('structures', 'Structures & cables')

@@ -8,6 +8,7 @@ import {
   compareNationSets,
 } from '@/lib/acknowledgement/engine'
 import { cn } from '@/lib/utils'
+import { keepStoragePersistent } from '@/lib/offline/persistentStorage'
 import {
   chosenCandidates,
   createLocation,
@@ -20,11 +21,12 @@ import {
   readSavedBuilder,
   saveBuilder,
   type AuthoredDraft,
+  type GeneratedDraft,
 } from './dev-acknowledgement/draftStorage'
 import { defaultWordingOptions, INDIGENOUS_MANIFEST_DATA, initialLookupState } from './dev-acknowledgement/data'
 import { geocodeAddress, locationFromCoordinates } from './dev-acknowledgement/geocode'
 import { useBuilderLocations } from './dev-acknowledgement/hooks/useBuilderLocations'
-import { organizations } from './dev-acknowledgement/organizations'
+import { organizationSources, organizations } from './dev-acknowledgement/organizations'
 import type { GeocodeResult, IndigenousManifest, MatchType, SourceKey } from './dev-acknowledgement/types'
 import { CandidateNations } from './dev-acknowledgement/components/CandidateNations'
 import { DataProvenancePanel } from './dev-acknowledgement/components/DataProvenancePanel'
@@ -80,15 +82,21 @@ export default function DevAcknowledgement() {
   const [wordingMode, setWordingMode] = useState(saved?.wordingMode ?? 'event')
   const [scope, setScope] = useState<'specific' | 'regional'>(saved?.scope ?? 'specific')
   const [purpose, setPurpose] = useState<AcknowledgementPurpose>(saved?.purpose ?? 'venue')
-  const [venueId, setVenueId] = useState<string | null>(saved?.venueId ?? null)
+  const [venueId, setVenueId] = useState<string | null>(
+    saved && (saved.locations.length > 1 || saved.locations.some((location) => location.id === saved.venueId))
+      ? (saved.venueId ?? null)
+      : null,
+  )
   const [regionName, setRegionName] = useState(saved?.regionName ?? 'British Columbia')
   const [wordingOptions, setWordingOptions] = useState(saved?.wordingOptions ?? defaultWordingOptions)
   const [authored, setAuthored] = useState<AuthoredDraft | null>(saved?.authored ?? null)
-  const lastPreview = useRef<AuthoredDraft | null>(saved?.authored ?? null)
+  const lastPreview = useRef<GeneratedDraft | null>(saved?.preview ?? null)
   const [storageMessage, setStorageMessage] = useState(saved ? 'Restored your saved work from this device.' : '')
   const [manifest, setManifest] = useState<IndigenousManifest | null>(null)
   const [showResearch, setShowResearch] = useState(false)
   const startRef = useRef<HTMLDivElement>(null)
+  const lastOrganizationRow = useRef<HTMLButtonElement | null>(null)
+  const organizationHeadingRef = useRef<HTMLHeadingElement>(null)
 
   const reviews = locations.map((location) => {
     const candidates = locationCandidates(location, graph, enabledSources)
@@ -96,9 +104,10 @@ export default function DevAcknowledgement() {
     return { location, candidates, selected, ready: locationReady(location, selected) }
   })
   const activeReview = reviews.find((item) => item.location.id === active?.id)
-  const draftReviews =
-    purpose === 'venue' ? reviews.filter((item) => item.location.id === (venueId ?? locations[0]?.id)) : reviews
+  const selectedVenueId = venueId ?? locations[0]?.id
+  const draftReviews = purpose === 'venue' ? reviews.filter((item) => item.location.id === selectedVenueId) : reviews
   const completeCount = draftReviews.filter((item) => item.ready).length
+  const reviewedCount = reviews.filter((item) => item.ready).length
   const allReady = draftReviews.length > 0 && completeCount === draftReviews.length
   const nationNames = [...new Set(reviews.flatMap((item) => item.selected.map((candidate) => candidate.preferredName)))]
   const draftNationNames = [
@@ -114,34 +123,34 @@ export default function DevAcknowledgement() {
   const context =
     locationContext +
     (scope === 'specific' && !org ? ` · Nations: ${draftNationNames.join(', ') || 'not selected'}` : '')
-  const currentSources =
-    scope === 'regional'
+  const currentSources = org
+    ? organizationSources(org)
+    : scope === 'regional'
       ? []
-      : org
-        ? [{ title: org.name, url: org.sourceUrl }]
-        : [
-            ...new Map(
-              draftReviews
-                .flatMap((item) => {
-                  const refs = new Set(
-                    item.location.match?.relationships
-                      .filter((relation) =>
-                        relation.nationIds.some((id) => item.selected.some((candidate) => candidate.id === id)),
-                      )
-                      .flatMap((relation) => relation.sourceRefs) ?? [],
-                  )
-                  return (
-                    graph?.sources
-                      .filter((source) => refs.has(source.id))
-                      .map((source) => ({ title: source.title, url: source.url })) ?? []
-                  )
-                })
-                .map((source) => [source.url, source]),
-            ).values(),
-          ]
+      : [
+          ...new Map(
+            draftReviews
+              .flatMap((item) => {
+                const refs = new Set(
+                  item.location.match?.relationships
+                    .filter((relation) =>
+                      relation.nationIds.some((id) => item.selected.some((candidate) => candidate.id === id)),
+                    )
+                    .flatMap((relation) => relation.sourceRefs) ?? [],
+                )
+                return (
+                  graph?.sources
+                    .filter((source) => refs.has(source.id))
+                    .map((source) => ({ title: source.title, url: source.url })) ?? []
+                )
+              })
+              .map((source) => [source.url, source]),
+          ).values(),
+        ]
   const sourcesKey = JSON.stringify(currentSources)
   let suggestion = ''
-  if (scope === 'regional')
+  if (org?.statementKind === 'not_found') suggestion = ''
+  else if (scope === 'regional')
     suggestion = buildRegionalAcknowledgement(wordingMode, { perspective, organizationName, regionName })
   else if (org && org.acknowledges.length)
     suggestion = buildFallbackAcknowledgement(wordingMode, org.acknowledges, { perspective, organizationName })
@@ -157,17 +166,50 @@ export default function DevAcknowledgement() {
       { ...wordingOptions, perspective, organizationName, purpose },
     )
   }
-  const text = authored?.text ?? suggestion
-  const notice =
-    org && scope === 'specific' && !org.acknowledges.length
-      ? 'This organization uses regional wording and does not list specific Nations. Choose Regional in the scope controls.'
-      : !org && scope === 'specific' && !allReady
-        ? `${completeCount} of ${draftReviews.length} locations ready. Review a Nation selection for each location used in this draft.${authored ? ' Your saved wording is kept with its original context.' : ''}`
-        : !org && scope === 'specific' && !suggestion
-          ? 'These selections include context that does not establish a documented relationship for this location. Map overlaps, nearby communities, reserve records, and example templates need further review. Use the sources to write your own draft, or choose a documented location. Your selections are kept.'
-          : authored && authored.context !== context
-            ? `The current context has changed to ${context}. Your edited draft still belongs to ${authored.context}.`
-            : undefined
+  const generationKey = JSON.stringify([
+    orgId,
+    scope,
+    purpose,
+    wordingMode,
+    perspective,
+    organizationName,
+    regionName,
+    wordingOptions,
+    enabledSources,
+    matchTypes,
+    draftReviews.map(({ location }) => [location.id, location.result, location.selectedIds]),
+  ])
+  const [initialGenerationKey] = useState(generationKey)
+  const savedPreview = saved?.preview
+  const recovering =
+    !org &&
+    scope === 'specific' &&
+    enabledSources.verified &&
+    draftReviews.some(({ location }) => location.status !== 'done')
+  const recovered =
+    !suggestion && recovering && savedPreview && (savedPreview.generationKey ?? initialGenerationKey) === generationKey
+      ? savedPreview
+      : null
+  const displayedDraft = authored ?? recovered
+  const text = displayedDraft?.text ?? suggestion
+  let notice: string | undefined
+  if (recovered && !authored) {
+    notice =
+      'Showing your last generated wording with its original sources while the documented evidence is unavailable.'
+  } else if (org?.statementKind === 'not_found') {
+    notice = 'This organization entry provides reference material. Choose a location or write your own sourced wording.'
+  } else if (!org && scope === 'specific' && purpose === 'venue' && locations.length > 1 && !draftReviews.length) {
+    notice = 'The previous venue was removed. Choose an event venue from your remaining locations.'
+  } else if (org && scope === 'specific' && !org.acknowledges.length) {
+    notice = 'This organization uses regional wording. Choose Regional in the scope controls.'
+  } else if (!org && scope === 'specific' && !allReady) {
+    notice = `${completeCount} of ${draftReviews.length} locations ready. Review a Nation selection for each location used in this draft.${authored ? ' Your saved wording is kept with its original context.' : ''}`
+  } else if (!org && scope === 'specific' && !suggestion) {
+    notice =
+      'These selections include context that does not establish a documented relationship for this location. Map overlaps, nearby communities, reserve records, and example templates need further review. Use the sources to write your own draft, or choose a documented location. Your selections are kept.'
+  } else if (authored && authored.context !== context) {
+    notice = `The current context has changed to ${context}. Your edited draft still belongs to ${authored.context}.`
+  }
   const options = {
     wordingMode,
     onWordingModeChange: setWordingMode,
@@ -188,9 +230,11 @@ export default function DevAcknowledgement() {
 
   useEffect(() => {
     try {
-      if (suggestion) lastPreview.current = { text: suggestion, context, sources: JSON.parse(sourcesKey) }
+      if (suggestion)
+        lastPreview.current = { text: suggestion, context, sources: JSON.parse(sourcesKey), generationKey }
+      else if (recovered) lastPreview.current = { ...recovered, generationKey }
       saveBuilder({
-        preview: lastPreview.current,
+        preview: lastPreview.current?.generationKey === generationKey ? lastPreview.current : null,
         locations,
         authored,
         perspective,
@@ -205,6 +249,9 @@ export default function DevAcknowledgement() {
         matchTypes,
         wordingOptions,
       })
+      if ((authored || orgId || locations.length) && navigator.userActivation?.hasBeenActive) {
+        keepStoragePersistent()
+      }
     } catch {
       // Report failure of the external storage write, rather than derive UI state.
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -227,6 +274,8 @@ export default function DevAcknowledgement() {
     suggestion,
     context,
     sourcesKey,
+    generationKey,
+    recovered,
   ])
   useEffect(() => () => searchController.current?.abort(), [])
   useEffect(() => {
@@ -276,6 +325,7 @@ export default function DevAcknowledgement() {
   const acceptLocation = (result: GeocodeResult, replace: boolean) => {
     cancelSearch()
     setOrgId(null)
+    if (org) setScope('specific')
     const next = createLocation(result, replace && active ? active.id : undefined)
     setLocations((items) =>
       replace && active ? items.map((item) => (item.id === active.id ? next : item)) : [...items, next],
@@ -304,11 +354,14 @@ export default function DevAcknowledgement() {
     setWordingMode(values.wordingMode)
     setScope(values.scope)
     setRegionName(values.regionName)
-    const next = selected.campuses.map((campus) =>
-      createLocation(locationFromCoordinates({ ...campus, label: campus.name })),
-    )
-    setLocations(next)
-    setActiveId(next[0]?.id ?? null)
+    if (!locations.length) {
+      const next = selected.campuses.map((campus) =>
+        createLocation(locationFromCoordinates({ ...campus, label: campus.name })),
+      )
+      setLocations(next)
+      setActiveId(next[0]?.id ?? null)
+      setVenueId(null)
+    }
     // Existing authored text remains recoverable; the imported configuration creates a suggestion.
     navigate('wording')
   }
@@ -387,9 +440,13 @@ export default function DevAcknowledgement() {
             <div className={previewOrg ? 'hidden lg:block' : ''}>
               <OrganizationsSidebar
                 selectedId={previewOrg}
-                onSelect={(id) => {
+                onSelect={(id, button) => {
+                  lastOrganizationRow.current = button
                   setPreviewOrg(id)
-                  requestAnimationFrame(() => startRef.current?.scrollIntoView({ block: 'start' }))
+                  requestAnimationFrame(() => {
+                    startRef.current?.scrollIntoView({ block: 'start' })
+                    organizationHeadingRef.current?.focus({ preventScroll: true })
+                  })
                 }}
               />
             </div>
@@ -397,13 +454,21 @@ export default function DevAcknowledgement() {
               {previewOrg && (
                 <button
                   type="button"
-                  onClick={() => setPreviewOrg(null)}
+                  onClick={() => {
+                    setPreviewOrg(null)
+                    requestAnimationFrame(() => lastOrganizationRow.current?.focus())
+                  }}
                   className="mb-3 min-h-11 rounded-lg border bg-card px-3 text-sm lg:hidden"
                 >
                   Back to organizations
                 </button>
               )}
-              <OrganizationPreview key={previewOrg ?? 'none'} orgId={previewOrg} onPreviewOnMap={useOrganization} />
+              <OrganizationPreview
+                key={previewOrg ?? 'none'}
+                orgId={previewOrg}
+                onPreviewOnMap={useOrganization}
+                headingRef={organizationHeadingRef}
+              />
             </div>
           </div>
         ) : (
@@ -532,6 +597,7 @@ export default function DevAcknowledgement() {
                       cancelSearch()
                       setLocations((items) => items.filter((item) => item.id !== id))
                       setOrgId(null)
+                      if (locations.length <= 2) setVenueId(null)
                       if (id === activeId) setActiveId(null)
                     }}
                     onMapConfirm={(point, replace) => acceptLocation(locationFromCoordinates(point), replace)}
@@ -545,7 +611,7 @@ export default function DevAcknowledgement() {
                   <div className="rounded-xl border bg-card p-4">
                     <h2 className="text-lg font-semibold">Review each location</h2>
                     <p role="status" className="mt-1 text-sm text-muted-foreground">
-                      {completeCount} of {locations.length} locations ready.
+                      {reviewedCount} of {locations.length} locations ready.
                     </p>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">
                       Documented place relationships may be selected initially. Map overlaps and nearby communities
@@ -584,7 +650,10 @@ export default function DevAcknowledgement() {
                       </a>
                       <button
                         type="button"
-                        onClick={() => setOrgId(null)}
+                        onClick={() => {
+                          setOrgId(null)
+                          setScope('specific')
+                        }}
                         className="min-h-11 rounded-lg border bg-card px-3 text-sm"
                       >
                         Use individual location selections instead
@@ -717,12 +786,12 @@ export default function DevAcknowledgement() {
                   onChange={(value) =>
                     setAuthored({
                       text: value,
-                      context: authored?.context ?? context,
-                      sources: authored?.sources ?? currentSources,
+                      context: displayedDraft?.context ?? context,
+                      sources: displayedDraft?.sources ?? currentSources,
                     })
                   }
                   suggestion={suggestion}
-                  context={authored?.context ?? context}
+                  context={displayedDraft?.context ?? context}
                   edited={authored !== null}
                   onReplace={() => setAuthored(null)}
                   purposeControls={
@@ -747,7 +816,7 @@ export default function DevAcknowledgement() {
                             Event venue
                             <StyledSelect
                               aria-label="Event venue"
-                              value={venueId ?? locations[0]?.id ?? ''}
+                              value={selectedVenueId ?? ''}
                               onChange={(event) => setVenueId(event.target.value)}
                               className="mt-2 min-h-11 w-full rounded-md border bg-card px-2 text-base"
                             >
@@ -770,7 +839,7 @@ export default function DevAcknowledgement() {
                       </div>
                     )
                   }
-                  canCopy={Boolean(authored || suggestion)}
+                  canCopy={Boolean(displayedDraft || suggestion)}
                   notice={notice}
                 >
                   <WordingOptionsControls {...options} />
@@ -792,12 +861,12 @@ export default function DevAcknowledgement() {
                 <aside className="min-w-0 space-y-4">
                   <details className="rounded-xl border bg-card p-4">
                     <summary className="min-h-11 cursor-pointer font-semibold">Sources for this draft</summary>
-                    {authored ? (
+                    {displayedDraft ? (
                       <div>
                         <p className="text-sm leading-6">
                           Sources saved with this wording. Your additions may need further sources.
                         </p>
-                        {authored.sources?.map((source) => (
+                        {displayedDraft.sources?.map((source) => (
                           <a
                             key={source.url}
                             className="block py-3 text-sm text-teal-800 dark:text-teal-300 underline"
@@ -808,19 +877,23 @@ export default function DevAcknowledgement() {
                             {source.title}
                           </a>
                         ))}
-                        {!authored.sources?.length && (
+                        {!displayedDraft.sources?.length && (
                           <p className="text-sm">No curated source links were saved with this wording.</p>
                         )}
                       </div>
                     ) : org ? (
-                      <a
-                        className="block py-3 text-sm text-teal-800 dark:text-teal-300 underline"
-                        href={org.sourceUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {org.name}: official source
-                      </a>
+                      currentSources.map((source, index) => (
+                        <a
+                          key={source.url}
+                          className="block py-3 text-sm text-teal-800 dark:text-teal-300 underline"
+                          href={source.url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {source.title}
+                          {index === 0 ? ': official source' : ''}
+                        </a>
+                      ))
                     ) : (
                       draftReviews.map((item) => (
                         <div key={item.location.id} className="mt-3 border-t pt-3">

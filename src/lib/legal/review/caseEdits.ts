@@ -28,7 +28,7 @@ export function setFact(
   review: ReviewCase,
   pack: Pack,
   id: string,
-  value: Scalar | undefined,
+  value: Scalar | null | undefined,
   evidence?: string,
   enteredIn: string = DEFAULT_ENTERED_IN,
 ): ReviewCase {

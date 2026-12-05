@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { InfoTip } from '@/components/ui/info-tip'
-import { Map, MapMarker, MarkerContent, type MapViewport } from '@/components/ui/map'
+import { Map, MapControls, MapMarker, MarkerContent, type MapViewport } from '@/components/ui/map'
 import { MapImageLayer } from '@/components/ui/map-layers'
+import { basemapStyles, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
 import { InlineAlert, KeyValueRows, MapSwatch, SidebarSection } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
 import { ExternalLink } from '@/components/ui/text-button'
@@ -18,7 +19,9 @@ import { LIDAR_BC_SAMPLE_LAZ } from '@/lib/lidar/bcLidarIndex'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { cellValue, styleLegend } from '@/lib/rasterSources/style'
 import { crsProjection, windowCellOf, type RasterWindow } from '@/lib/rasterSources/window'
+import { LidarBasemapControl, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
+import { useLidarFrame } from '../lidarFrame'
 import type { AnalysisSummary } from '../types'
 import {
   COMPARED_MAPS,
@@ -134,6 +137,8 @@ function Panel({
   first: boolean
   note?: ReactNode
 }) {
+  // Every panel shows the workspace's basemap; the first carries the picker.
+  const basemap = useLidarFrame()?.basemap ?? 'map'
   // `onHover` is a state setter and `title` fixed, so the map is told once, when it is made.
   const attach = useCallback(
     (map: MapLibreMap) => {
@@ -176,9 +181,18 @@ function Panel({
             viewport={viewport}
             onViewportChange={onViewport}
             onMapCreate={attach}
-            controls={first ? undefined : null}
+            styles={basemapStyles(basemap)}
+            controls={
+              first ? (
+                <MapControls position="top-right" showZoom showCompass>
+                  <LidarBasemapControl />
+                </MapControls>
+              ) : null
+            }
             essentials={first ? { statusBar: false } : false}
           >
+            <SatelliteImagery visible={basemap === 'satellite'} />
+            <LidarTerrain />
             {children}
             {/* Not under the pointer itself: a marker there takes the pointer from the map. */}
             {hover && hover.from !== title && (

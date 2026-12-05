@@ -5,16 +5,11 @@
   "framing": "single_specific",
   "pattern": "located_within_traditional_territory",
   "sourceUrl": "https://www.sidney.ca/discover-sidney/culture-and-heritage/",
-  "note": "Culture and heritage page names W̱SÁNEĆ territory and lists Tsartlip, Pauquachin, Tseycum, Tsawout, and Malahat.",
+  "note": "The Town’s published acknowledgment recognizes W̱SÁNEĆ People collectively.",
   "statement": "located within the traditional territory of the W̱SÁNEĆ People",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "W̱SÁNEĆ People",
-    "Tsartlip",
-    "Pauquachin",
-    "Tseycum",
-    "Tsawout",
-    "Malahat"
+    "W̱SÁNEĆ People"
   ],
   "campuses": [
     {
@@ -22,12 +17,7 @@
       "latitude": 48.6502,
       "longitude": -123.3989,
       "acknowledges": [
-        "W̱SÁNEĆ People",
-        "Tsartlip",
-        "Pauquachin",
-        "Tseycum",
-        "Tsawout",
-        "Malahat"
+        "W̱SÁNEĆ People"
       ]
     }
   ]

@@ -197,7 +197,8 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
     key: 'foodRiskScore',
     label: 'Food Risk Score',
     shortLabel: 'Food risk',
-    description: 'Average hazard level of food facilities (0=Low, 1=High).',
+    description:
+      'Average Northern Health hazard rating of rated food facilities (Low 0, Moderate 0.5, High 1); facilities without a rating are left out.',
     format: 'ratio',
     category: 'foodSafety',
   },
@@ -930,6 +931,8 @@ const METRIC_CAVEATS: Partial<Record<ScoreMetricKey, string>> = {
   treeDensity: 'Tree inventory coverage varies by source and is not a full canopy model.',
   matureTreeDensity: 'Maturity classification depends on source attributes and may be incomplete.',
   forestAreaRatio: 'Forest/open-space proxy is not a remote-sensing canopy or shade-quality layer.',
+  foodRiskScore:
+    'Most facilities are rated Low, so the average rests on the few Moderate- or High-rated ones. A rating reflects the health authority’s assessment, not each inspection’s result: see Critical violation rate for that.',
   coolingFacilityDensity: 'Cooling facility inventory is a proxy until verified public cooling-centre data is loaded.',
   populationDensity:
     'Uses direct census-boundary population for loaded census polygons, including DB records with the DB-to-CHSA crosswalk; non-census boundaries still use DA centroid assignment.',

@@ -1,5 +1,5 @@
 {
-  "base": "bc-forest-permits.json",
+  "base": "bc-forest-permits-v1.4.0.json",
   "historical": true,
   "releases": [
     {

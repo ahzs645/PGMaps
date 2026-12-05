@@ -6,6 +6,7 @@ import { ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { WATER_HAZARD_DOT_COLORS, WATER_POINT_COLORS } from './constants'
 import { hexToRgba } from '@/lib/color'
 import { getWaterPointCategory } from './utils'
+import { mostSevereNoticeKind, noticeKindColor } from './noticeKinds'
 import { MobileWaterFacilityFeatureCard, WaterFacilityPopupCard } from './WaterFacilityCards'
 import type { WaterFacilityFeatureProperties, WaterPointCategory } from './types'
 import type { WaterState } from './useWaterData'
@@ -91,7 +92,7 @@ export function WaterLayer({ water }: { water: WaterState }) {
         pointCollections.map(([category, collection]) => {
           const color = WATER_POINT_COLORS[category]
           const pointColor: string | MapLibreGL.ExpressionSpecification =
-            category === 'facility' ? ['coalesce', ['get', 'pointColor'], color] : color
+            category === 'samples' ? color : ['coalesce', ['get', 'pointColor'], color]
           const clusterColors: [string, string, string] = [hexToRgba(color, 0.65), hexToRgba(color, 0.8), color]
 
           return (
@@ -123,7 +124,11 @@ export function WaterLayer({ water }: { water: WaterState }) {
                     water.layerMode === 'facilities'
                       ? (WATER_HAZARD_DOT_COLORS[water.selectedFacility.hazardRating || 'Unknown'] ??
                         WATER_HAZARD_DOT_COLORS.Unknown)
-                      : WATER_POINT_COLORS[getWaterPointCategory(water.layerMode)],
+                      : water.layerMode === 'notices' && water.selectedFacilityNotices.length > 0
+                        ? noticeKindColor(
+                            mostSevereNoticeKind(water.selectedFacilityNotices.map((notice) => notice.kind)) ?? 'other',
+                          )
+                        : WATER_POINT_COLORS[getWaterPointCategory(water.layerMode)],
                 }}
               />
             </MarkerContent>
@@ -140,6 +145,7 @@ export function WaterLayer({ water }: { water: WaterState }) {
               >
                 <WaterFacilityPopupCard
                   facility={water.selectedFacility}
+                  notices={water.layerMode === 'notices' ? water.selectedFacilityNotices : undefined}
                   onOpenReport={() => water.setShowSelectedFacilityReport(true)}
                 />
               </MapPopup>
@@ -147,6 +153,7 @@ export function WaterLayer({ water }: { water: WaterState }) {
             card={
               <MobileWaterFacilityFeatureCard
                 facility={water.selectedFacility}
+                notices={water.layerMode === 'notices' ? water.selectedFacilityNotices : undefined}
                 onClose={() => water.setSelectedFacilityId(null)}
                 onOpenReport={() => water.setShowSelectedFacilityReport(true)}
               />

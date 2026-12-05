@@ -4,12 +4,12 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.colwood.ca/",
-  "note": "Lekwungen-speaking Songhees and Esquimalt Nations (Teechamista lands).",
+  "note": "The City’s acknowledgment names the ancestral lands of Teechamista and the Lekwungen-speaking peoples of these two Nations.",
   "statement": "The City of Colwood sits on the ancestral lands of Teechamista and the Lekwungen-speaking people of the Songhees and Xwsepsum Nations.",
-  "statementKind": "exact_statement",
+  "statementKind": "exact_excerpt",
   "acknowledges": [
     "Songhees Nation",
-    "Esquimalt Nation"
+    "Xwsepsum Nation"
   ],
   "campuses": [
     {
@@ -18,7 +18,7 @@
       "longitude": -123.4856,
       "acknowledges": [
         "Songhees Nation",
-        "Esquimalt Nation"
+        "Xwsepsum Nation"
       ]
     }
   ]

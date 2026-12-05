@@ -66,4 +66,34 @@ describe('the plan view error boundary', () => {
     expect(JSON.stringify(renderer!.toJSON())).not.toContain('The map style could not be loaded.')
     expect(JSON.stringify(renderer!.toJSON())).not.toContain('WebGL 2 graphics are unavailable')
   })
+
+  it('tells the page when the map fails, offers what still works, and reports the map back on retry or close', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const available: boolean[] = []
+    const boundary = (error: Error | null) =>
+      createElement(PlanViewBoundary, {
+        onAvailableChange: (value: boolean) => available.push(value),
+        actions: createElement('button', { 'data-plan-display': true }, 'Plan display…'),
+        children: createElement(MapView, { error }),
+      })
+    act(() => {
+      renderer = create(boundary(new Error('Failed to initialize WebGL2')))
+    })
+    expect(available).toEqual([false])
+    // The settings panel went with the map; what does not need one is offered beside Retry.
+    expect(renderer!.root.findAllByProps({ 'data-plan-display': true })).toHaveLength(1)
+
+    act(() => renderer!.update(boundary(null)))
+    const retry = renderer!.root.findAllByType('button').find((button) => button.children.includes('Retry map'))!
+    act(() => retry.props.onClick())
+    expect(available).toEqual([false, true])
+    expect(renderer!.root.findAllByProps({ 'data-plan-display': true })).toHaveLength(0)
+
+    // Closing the pane while the map has failed lets the commands try a new map when it opens again.
+    act(() => renderer!.update(boundary(new Error('Failed to initialize WebGL2'))))
+    expect(available).toEqual([false, true, false])
+    act(() => renderer!.unmount())
+    renderer = undefined
+    expect(available).toEqual([false, true, false, true])
+  })
 })

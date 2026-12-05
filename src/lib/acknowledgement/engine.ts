@@ -447,6 +447,31 @@ export function normalizeMatchText(value: string) {
     .trim()
 }
 
+const streetTypes: Record<string, string> = {
+  ave: 'avenue',
+  blvd: 'boulevard',
+  cres: 'crescent',
+  dr: 'drive',
+  hwy: 'highway',
+  ln: 'lane',
+  rd: 'road',
+  st: 'street',
+}
+
+function normalizeCivicAddress(value: string) {
+  const [street, ...locality] = value.split(',')
+  const civic = normalizeMatchText(street)
+  // The geocoder abbreviates street types. Match the suffix on a civic street
+  // line, leaving street and place names such as St. John intact.
+  const expanded = /^\d/.test(civic)
+    ? civic.replace(
+        /\s(ave|blvd|cres|dr|hwy|ln|rd|st)(?=(?: [nsew]| [ns][ew])?$)/,
+        (_, type: string) => ` ${streetTypes[type]}`,
+      )
+    : civic
+  return [expanded, ...locality.map(normalizeMatchText)].join(' ')
+}
+
 export function relationshipPlaceScore(place: PlaceRecord, result: GeocodeLike, _addressInput: string) {
   const region = place.matchRegion
   if (
@@ -458,18 +483,18 @@ export function relationshipPlaceScore(place: PlaceRecord, result: GeocodeLike, 
     return 0
   // Do not concatenate strings: that can manufacture a match across their join.
   // Whole normalized tokens prevent 1499 George Street matching 499 George Street.
-  const haystacks = [result.fullAddress].map((value) => ` ${normalizeMatchText(value)} `)
+  const fullAddress = ` ${normalizeMatchText(result.fullAddress)} `
+  const civicAddress = ` ${normalizeCivicAddress(result.fullAddress)} `
   const contains = (alias: string) => {
     const normalized = normalizeMatchText(alias)
-    return normalized && haystacks.some((text) => text.includes(` ${normalized} `))
+    return normalized && fullAddress.includes(` ${normalized} `)
   }
-  const addressScore = (place.addressAliases ?? []).reduce(
-    (score, alias) =>
-      contains(alias)
-        ? Math.max(score, normalizeMatchText(alias).length + (place.type === 'municipality' ? 0 : 1000))
-        : score,
-    0,
-  )
+  const addressScore = (place.addressAliases ?? []).reduce((score, alias) => {
+    const normalized = normalizeCivicAddress(alias)
+    return normalized && (contains(alias) || civicAddress.includes(` ${normalized} `))
+      ? Math.max(score, normalized.length + (place.type === 'municipality' ? 0 : 1000))
+      : score
+  }, 0)
   return (
     addressScore ||
     [place.name, ...(place.locationNames ?? [])].reduce(

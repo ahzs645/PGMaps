@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { PointGrid, boundsAround, catchmentAccess, distanceKm, gridCatchmentAccess, regionsBounds } from './spatial'
+import {
+  PointGrid,
+  boundsAround,
+  catchmentAccess,
+  distanceKm,
+  gridCatchmentAccess,
+  hazardWeight,
+  regionsBounds,
+} from './spatial'
 
 /** Deterministic points around Prince George, so a failure reproduces. */
 function scatteredPoints(count: number) {
@@ -73,5 +81,20 @@ describe('regionsBounds', () => {
       -124, 53, -122, 55,
     ])
     expect(regionsBounds([])).toBeNull()
+  })
+})
+
+describe('hazardWeight', () => {
+  it('orders Low, Moderate and High on a 0–1 scale', () => {
+    expect(hazardWeight('Low')).toBe(0)
+    expect(hazardWeight('moderate')).toBe(0.5)
+    expect(hazardWeight(' HIGH ')).toBe(1)
+  })
+
+  it('leaves unknown and missing ratings out rather than reading them as a risk', () => {
+    expect(hazardWeight('Unknown')).toBeNull()
+    expect(hazardWeight('')).toBeNull()
+    expect(hazardWeight(null)).toBeNull()
+    expect(hazardWeight(undefined)).toBeNull()
   })
 })

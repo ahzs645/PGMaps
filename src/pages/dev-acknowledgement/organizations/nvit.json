@@ -8,7 +8,7 @@
   "statement": "Our Merritt campus is located on the unceded traditional territories of the Nłeʔkepmx and Syilx people.",
   "statementKind": "exact_statement",
   "acknowledges": [
-    "Nlaka’pamux",
+    "Nłeʔkepmx (Nlaka’pamux)",
     "Syilx"
   ],
   "campuses": [
@@ -17,7 +17,7 @@
       "latitude": 50.112,
       "longitude": -120.79,
       "acknowledges": [
-        "Nlaka’pamux",
+        "Nłeʔkepmx (Nlaka’pamux)",
         "Syilx"
       ]
     }

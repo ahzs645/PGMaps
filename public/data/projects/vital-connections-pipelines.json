@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "slug": "vital-connections-pipelines",
+  "title": "Pipeline permits · Merritt pilot",
+  "kind": "map-story",
+  "theme": "cyan",
+  "owner": "PGMaps independent preview",
+  "updated": "December 4, 2026",
+  "region": "Merritt, B.C.",
+  "status": "Public-data preview",
+  "summary": "Explore public permitted pipeline centreline features within a regional window.",
+  "sourceNote": "BCER permit geometry is not an exact inventory of active, major pipelines. It does not establish commodity, ownership, outage history or operating status. No sensitive or nonpublic assets are added.",
+  "details": [
+    "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+  ],
+  "links": [
+    {
+      "label": "PICS report · PDF page 51",
+      "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=51"
+    },
+    {
+      "label": "BCER pipeline segment permits",
+      "href": "https://open.canada.ca/data/en/dataset/ecf567ea-4901-4f51-a5b0-35959ca96c47"
+    },
+    {
+      "label": "Open Government Licence – British Columbia (provincial open data)",
+      "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Map features",
+      "value": "25"
+    }
+  ],
+  "layers": [
+    {
+      "id": "pipeline",
+      "label": "Public pipeline permit centrelines",
+      "type": "line",
+      "checked": true
+    }
+  ],
+  "legend": [
+    {
+      "label": "Public pipeline permit centrelines",
+      "color": "#b35716"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Public permit geometry",
+      "kicker": "01 · Report reconstruction",
+      "title": "Public permit geometry",
+      "text": "Permit lines may overlap and are not a measure of physical network length.",
+      "focus": "Merritt, B.C.",
+      "visibleLayerIds": [
+        "pipeline"
+      ],
+      "camera": {
+        "center": [
+          -120.79,
+          50.108
+        ],
+        "zoom": 10.8
+      }
+    }
+  ],
+  "files": [
+    {
+      "label": "Public pipeline permit centrelines",
+      "detail": "BC Energy Regulator / B.C. Geographic Warehouse"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "map": {
+      "center": [
+        -120.79,
+        50.108
+      ],
+      "zoom": 10.8,
+      "minZoom": 3,
+      "maxZoom": 14,
+      "basemap": "light"
+    },
+    "accent": "#087789",
+    "options": {
+      "layout": "slides",
+      "chapterNavigation": true,
+      "mapControls": "auto"
+    },
+    "layers": [
+      {
+        "id": "pipeline",
+        "data": "/data/projects/vital-connections-pipeline.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "fillColor": "#b35716",
+        "fillOpacity": 0,
+        "lineColor": "#b35716",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "BC Energy Regulator / B.C. Geographic Warehouse"
+      }
+    ],
+    "places": []
+  }
+}

@@ -50,7 +50,7 @@ describe('native editorial contract', () => {
     const d = fixture()
     d.maps.regions.layers[0].format = 'climate-grid'
     d.views.cariboo.visibleLayerIds = ['missing']
-    expect(validateEditorialDocument(d).join(' ')).toMatch(/geojson or pmtiles/)
+    expect(validateEditorialDocument(d).join(' ')).toMatch(/geojson, pmtiles or raster/)
     expect(validateEditorialDocument(d).join(' ')).toMatch(/unknown layer/)
   })
   it('keeps radial geometry deterministic and selects the ancestor path', () => {

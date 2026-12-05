@@ -3,18 +3,12 @@
   "name": "City of New Westminster",
   "sector": "municipality",
   "framing": "single_specific",
-  "sourceUrl": "https://www.newwestcity.ca/indigenous_reconciliation/land-acknowledgement",
-  "note": "Qayqayt and Coast Salish Peoples (Musqueam, Squamish, Tsleil-Waututh, Kwikwetlem, Kwantlen, Katzie).",
+  "sourceUrl": "https://www.newwestcity.ca/city-hall/indigenous-people-reconciliation/land-acknowledgement",
+  "note": "The City uses Halkomelem-speaking Peoples as an inclusive term in its published acknowledgment.",
   "statement": "New Westminster is on the unceded and unsurrendered land of the Halkomelem speaking peoples",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Qayqayt",
-    "Musqueam",
-    "Squamish",
-    "Tsleil-Waututh",
-    "Kwikwetlem",
-    "Kwantlen",
-    "Katzie"
+    "Halkomelem-speaking Peoples"
   ],
   "campuses": [
     {
@@ -22,13 +16,7 @@
       "latitude": 49.209,
       "longitude": -122.911,
       "acknowledges": [
-        "Qayqayt",
-        "Musqueam",
-        "Squamish",
-        "Tsleil-Waututh",
-        "Kwikwetlem",
-        "Kwantlen",
-        "Katzie"
+        "Halkomelem-speaking Peoples"
       ]
     }
   ]

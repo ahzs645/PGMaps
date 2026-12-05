@@ -43,6 +43,7 @@ function notice(overrides: Partial<WaterNoticeRow>): WaterNoticeRow {
     facilityId: '',
     facilityName: '',
     type: '',
+    kind: 'other',
     status: '',
     date: null,
     latitude: null,

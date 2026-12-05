@@ -96,10 +96,10 @@ export function referenceLineWidth(extra = 0, focusedId?: string | null): Expres
  * GeoJSON properties cannot carry an array to the style, so the dash travels by name: a preset by
  * its id, a custom dash by a key the project's styles map back to its lengths.
  */
-export function referenceLineDash(custom: ReadonlyMap<string, readonly number[]> = new Map()) {
+export function referenceLineDash(custom: ReadonlyMap<string, readonly number[]> = new Map(), property = 'lineDash') {
   return [
     'match',
-    ['get', 'lineDash'],
+    ['get', property],
     ...LINE_DASH_PRESETS.flatMap((dash) => [dash, ['literal', LINE_DASH_UNITS[dash] ?? [1, 0]]]),
     ...[...custom].flatMap(([key, lengths]) => [key, ['literal', lengths]]),
     ['literal', [4, 2.5]],

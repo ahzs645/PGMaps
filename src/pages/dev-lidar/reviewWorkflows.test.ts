@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { LayerSpecification } from 'maplibre-gl'
-import { applyBasemap, SATELLITE_LAYER } from './basemaps'
 import { applyAnalysisLayers, applyPointCloudVisibility } from './mapLayers'
 import { REVIEW_WORKFLOWS } from './reviewWorkflows'
 
@@ -15,7 +13,7 @@ describe('complete workflow layer transitions', () => {
     expect(control.setOpacity).toHaveBeenLastCalledWith(1)
     expect(control.resumeStreaming).toHaveBeenLastCalledWith('existing-cloud')
   })
-  it('replaces a dirty prior view and hides unrelated context and analysis in each workflow', () => {
+  it('replaces a dirty prior view and hides unrelated analysis in each workflow', () => {
     const keys = ['height', 'terrain', 'slope', 'cover', 'crowns', 'support']
     const visibility: Record<string, unknown> = {}
     const map = {
@@ -25,15 +23,11 @@ describe('complete workflow layer transitions', () => {
       setPaintProperty: () => {},
       setFilter: () => {},
     }
-    const context: LayerSpecification[] = [
-      { id: 'vector-road', type: 'line', source: 'vector' },
-      { id: 'vector-label', type: 'symbol', source: 'vector' },
-    ]
     const expectations = [
       ['structure', ['roofs-fill', 'roofs-line']],
-      ['canopy', [SATELLITE_LAYER, 'analysis-height', 'trees']],
-      ['roofs', [SATELLITE_LAYER, 'roofs-fill', 'roofs-line']],
-      ['support', ['vector-road', 'vector-label', 'analysis-support']],
+      ['canopy', ['analysis-height', 'trees']],
+      ['roofs', ['roofs-fill', 'roofs-line']],
+      ['support', ['analysis-support']],
       ['structure', ['roofs-fill', 'roofs-line']],
     ] as const
     for (const [id, expected] of expectations) {
@@ -44,13 +38,9 @@ describe('complete workflow layer transitions', () => {
         'roofs-line',
         'reference-area',
         'reference-trees',
-        'vector-road',
-        'vector-label',
-        SATELLITE_LAYER,
       ])
         visibility[layer] = 'visible'
       const workflow = REVIEW_WORKFLOWS.find((entry) => entry.id === id)!
-      applyBasemap(map as unknown as Parameters<typeof applyBasemap>[0], context, workflow.basemap, workflow.labels)
       applyAnalysisLayers(map as unknown as Parameters<typeof applyAnalysisLayers>[0], keys, {
         ...workflow,
         reference: false,

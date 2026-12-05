@@ -18,3 +18,19 @@ export const KIND_LABELS: Record<ProjectKind, string> = {
 export function iconClass(project: ProjectPackage): string {
   return THEME_ICON[project.theme]
 }
+
+/**
+ * Whether a package's scenes are worth listing beside its Layers tab. In this
+ * workspace a scene only sets which layers are visible, so scenes that between
+ * them vary a single layer (the score packages' Overview/Surface/Recipe, which
+ * only switch the facility points) repeat that layer's own toggle.
+ */
+export function scenesAddToLayers(project: Pick<ProjectPackage, 'scenes'>): boolean {
+  if (project.scenes.length < 2) return false
+  const sets = project.scenes.map((scene) => new Set(scene.visibleLayerIds))
+  const varied = new Set<string>()
+  for (const set of sets) {
+    for (const id of set) if (sets.some((other) => !other.has(id))) varied.add(id)
+  }
+  return varied.size > 1
+}

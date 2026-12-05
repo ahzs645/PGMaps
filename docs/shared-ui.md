@@ -614,7 +614,9 @@ the rule belongs upstream in `@pgmaps/geo-toolkit` for them.
   toolbar stays on one row at any pane width. `ActiveFilterChip` shows one such
   setting beside the closed button and clears it. It sets `container` itself when
   its button is in a `FullscreenPanel`. Pass `children` as a function to get a
-  `close` for a control that starts work elsewhere. The road design station table is the
+  `close` for a control that starts work elsewhere, and `open` with `onOpenChange`
+  when the page also opens the panel itself (the LiDAR toolbar's _Point cloud_,
+  which the sidebar's _Show 3D points_ opens). The road design station table is the
   reference: in a panel it portals both buttons into the panel header
   (`variant="ghost"`, `buttonClassName="size-8"`, `align="end"`) through
   `useChartHeaderControls`, and its chips take a row only while a filter is on.
@@ -1045,7 +1047,7 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   the same native tile selection as the source image; it does not resample one
   zoom into another. Requests stay within the viewport, with six requests at once
   and a cache cap of four tiles for original pixels, rising to 32 for larger boxes
-  (visible tiles are retained). See `/dev/networks` for every raster band, automatic
+  (visible tiles are retained). See Misc → Network (`/misc?tab=network`) for every raster band, automatic
   levels, fixed-level comparison, native CRTC/TELUS layers and shared tooltips.
 
 - Native road lines: `MapLineLayer` accepts `sourceKey` for map-local source
@@ -1060,9 +1062,24 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   visual-quality maps and the road-design plan share. Pass `IMAGERY_BASEMAPS` to
   `MapLayersControl`'s `basemaps` and render `<SatelliteImagery visible />`
   inside the map: Esri World Imagery as a raster layer under the basemap's
-  first label layer, capped at z18, re-added on `style.load`. Never a `styles`
-  swap, which `setStyle`s away every layer a page added.
-  `useStoredImageryBasemap(key)` remembers the choice in this browser.
+  first label layer (or below the page's own `beforeId`), capped at z18,
+  re-added on `style.load`. Never a `styles` swap, which `setStyle`s away every
+  layer a page added. `useStoredImageryBasemap(key)` remembers the choice in
+  this browser. `MapBasemapControl` is the Basemap button for a map's
+  `MapControls`, given its `choices`, the page's `value` and `onChange`, and any
+  `overlays` to list under them: every page that offers a basemap uses it,
+  never its own `MapLayersControl` of basemaps. `BASEMAP_CHOICES` adds None
+  (`PLAIN_BASEMAP`, choice type `BasemapChoice`) to Map and Satellite: a plain
+  background in each theme, given to the map as `styles={basemapStyles(value)}`
+  (`undefined` for Map and Satellite, which keep the app's own map). None
+  replaces the style, so offer it only on a map whose layers come back after a
+  style load: the toolkit's layer components do, and a page's own `addLayer`
+  calls do only when it adds them again, as the LiDAR maps do (`LidarMap`'s
+  `onStyleReady`). A map that cannot take the style change draws None itself,
+  as the road plan covers its basemap with a background layer
+  (`PLANE_BACKGROUND`); otherwise pass `IMAGERY_BASEMAPS`. Users: the LiDAR
+  maps and the LiDAR road restoration map, the road-design plan, and the
+  visual-quality plan (labelled Layers, for its overlays) and road view.
 
 - Drawing and measuring on a map: `src/lib/geo/mapSketch.ts` holds the rules
   (DOM-free, unit-tested) and `map-sketch.tsx` the map side, lifted from
@@ -1436,6 +1453,9 @@ const handoff = useMapLayerHandoff('road-wayback', release ? { key: release.id, 
   style has moved it since. `RegionalReliefLayer` there is the regional hill shading the road
   designer and the outdoors planner both draw: under the basemap's water on the plain map, over
   imagery and under the labels with Satellite on (`src/lib/mapReliefPlace.ts`, DOM-free). Nothing survives `setStyle`, which drops every source.
+  `RegionalTerrain` in the same file is those tiles as 3D ground, capped at
+  `REGIONAL_RELIEF_MAX_ZOOM` (about 20 m cells): the light terrain every LiDAR map offers from its
+  Basemap panel (`LidarTerrain`). Give a map 3D ground through it rather than a source of its own.
 - A changed `tiles` on a plain `MapRasterLayer` reloads in place too (`setTiles`), tile by tile, so
   two versions show side by side until the last arrives. Use that where a patchwork is harmless;
   a timeline or a data layer hands over.

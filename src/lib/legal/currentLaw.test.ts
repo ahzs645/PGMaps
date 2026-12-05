@@ -94,7 +94,7 @@ describe('what a current release rests on', () => {
   it('takes the profile’s current release of each instrument, never a dated one', () => {
     const current = currentReleases(packs, [...PROFILE_RELEASES, RANGE_RELEASE])
     expect(current.every((p) => !p.historical)).toBe(true)
-    expect(current.map((p) => `${p.id}@${p.version}`)).toContain('bc.forest-permits@1.4.0')
+    expect(current.map((p) => `${p.id}@${p.version}`)).toContain('bc.forest-permits@1.5.0')
     expect(current.map((p) => p.id)).not.toContain(undefined)
     expect(new Set(current.map((p) => p.id)).size).toBe(current.length)
   })
@@ -227,6 +227,6 @@ describe('the recorded checks', () => {
     for (const p of currentReleases(packs, [...PROFILE_RELEASES, RANGE_RELEASE]))
       if (p.coverage.through < last.on && last.releases[`${p.id}@${p.version}`]?.confirmed)
         expect(covers(p, last.on), `${p.id}@${p.version}`).toBe(true)
-    expect(releaseWindow(byKey.get('bc.forest-permits@1.4.0')!).through >= '2026-11-27').toBe(true)
+    expect(releaseWindow(byKey.get('bc.forest-permits@1.5.0')!).through >= '2026-11-27').toBe(true)
   })
 })

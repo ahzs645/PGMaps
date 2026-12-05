@@ -1,15 +1,26 @@
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import type { ReactNode } from 'react'
-import { Crosshair, Eye, EyeOff } from 'lucide-react'
+import { Crosshair, Eye, EyeOff, Palette } from 'lucide-react'
+import type { LidarControl } from 'maplibre-gl-lidar'
+import { ToolbarPopover } from '@/components/ui/toolbar-popover'
+import { PointCloudPanel } from './PointCloudPanel'
 import { isHeatmapMode } from './canopyHeatmaps'
 import type { LidarController } from './useLidarWorkspace'
 
 /**
- * Floats over the map's top-left corner, beside GeoLibre's own control, as other map pages'
- * toolbars do. GeoLibre's button opens the native point-cloud tools, so this does not repeat it.
+ * Floats over the map's top-left corner, as other map pages' toolbars do. While the 3D points
+ * show, *Point cloud* opens PGMaps' own panel for them (`PointCloudPanel`) in place of GeoLibre's.
  */
-export function LidarMapToolbar({ controller, children }: { controller: LidarController; children?: ReactNode }) {
+export function LidarMapToolbar({
+  controller,
+  pointControl,
+  children,
+}: {
+  controller: LidarController
+  pointControl: LidarControl | null
+  children?: ReactNode
+}) {
   const {
     summary,
     setSurfaceVisible,
@@ -25,6 +36,12 @@ export function LidarMapToolbar({ controller, children }: { controller: LidarCon
     setFocus,
     displayedSurface,
     toggleDisplayedSurface,
+    color,
+    setColor,
+    pointRamp,
+    setPointRamp,
+    toolsOpen,
+    setToolsOpen,
   } = controller
   if (!summary) return null
   return (
@@ -89,6 +106,25 @@ export function LidarMapToolbar({ controller, children }: { controller: LidarCon
       >
         <Crosshair className="size-4" />
       </Button>
+      {cloud && (
+        <ToolbarPopover
+          label="Point cloud"
+          icon={<Palette className="size-4" />}
+          variant="ghost"
+          buttonClassName="size-8 touch:size-9"
+          width={288}
+          open={toolsOpen}
+          onOpenChange={setToolsOpen}
+        >
+          <PointCloudPanel
+            control={pointControl}
+            color={color}
+            onColor={setColor}
+            ramp={pointRamp}
+            onRamp={setPointRamp}
+          />
+        </ToolbarPopover>
+      )}
       {children}
     </div>
   )

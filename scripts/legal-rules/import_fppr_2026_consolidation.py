@@ -24,7 +24,7 @@ CURRENT_XML_SHA = "7cfc994c0eeceae81021d38ebe1f6a744b67f2f36f2ab02b5ac5601eb2722
 PIT_SHA = "f028f97b10b0d01b247d024257f8e67631766d5e618d3217dfe50582357fc419"
 CURRENCY = "Consolidation current to February 10, 2026"
 AMENDMENT = "Last amended January 1, 2026 by B.C. Reg. 163/2023"
-SECTION_IDS = ("14", "33", "34.2", "34.5")
+SECTION_IDS = ("14", "33", "34.2", "34.5", "34.7", "34.9")
 BASE_SPAN = {"from": "2026-01-01", "through": "2026-02-10"}
 CITED_THROUGH = "2026-11-17"
 

@@ -2,6 +2,14 @@
 
 Reviewed September 5, 2026 at `/dev/acknowledgement`.
 
+## December 2026 follow-up
+
+The matcher recognizes common street-type abbreviations in confirmed addresses. Organization examples preserve existing confirmed locations, and the mobile list restores focus to the selected example when returning from its detail. When one venue remains, it becomes the draft venue. When several remain after deleting the chosen venue, the editor asks for a new choice. A restored generated draft updates when documented evidence is available and offers a labeled saved copy during a source outage.
+
+Documented relationships, Native Land Digital, treaty geography, reserve boundaries and nearby community locations are enabled by default. Lookups start for confirmed locations and imported example sites. Context layers report their own loading or error state while documented wording can be drafted as soon as its evidence is ready. Legacy saves with the previous default settings take the new defaults, while saved custom selections carry forward. B.C. CAD uses the public report workflow.
+
+The organization records were reviewed separately. [Per-organization source audit](acknowledgement-organization-source-audit.md)
+
 The builder has a useful foundation: curated relationships, source comparisons, pronunciation references, organization presets, and editable wording. Its main usability problem is that drafting, geographic exploration, and database comparison share the same flow. Make the draft the center of the experience and disclose research tools as needed.
 
 ## Generator semantics corrected

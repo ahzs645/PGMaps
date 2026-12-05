@@ -9,6 +9,7 @@ import {
   DEFAULT_ENGINE_BROWSER_OPTIONS,
   parseEngineBrowserOptions,
   type EngineBrowserOptions,
+  type RoadRendererId,
 } from './externalRenderers'
 import {
   DEFAULT_ENGINE_RENDER_OPTIONS,
@@ -16,10 +17,14 @@ import {
   type EngineRenderOptions,
 } from './engineRenderOptions'
 
-type StoredOptions = EngineBrowserOptions & { render: Record<'worldgen' | 'nanite', EngineRenderOptions> }
+type StoredOptions = EngineBrowserOptions & { render: Record<Exclude<RoadRendererId, 'pgmaps'>, EngineRenderOptions> }
 const DEFAULT_OPTIONS: StoredOptions = {
   ...DEFAULT_ENGINE_BROWSER_OPTIONS,
-  render: { worldgen: { ...DEFAULT_ENGINE_RENDER_OPTIONS }, nanite: { ...DEFAULT_ENGINE_RENDER_OPTIONS } },
+  render: {
+    worldgen: { ...DEFAULT_ENGINE_RENDER_OPTIONS },
+    nanite: { ...DEFAULT_ENGINE_RENDER_OPTIONS },
+    smartimposter: { ...DEFAULT_ENGINE_RENDER_OPTIONS },
+  },
 }
 
 const STORAGE_KEY = 'pgmaps.forestryVisuals.engineOptions'
@@ -36,6 +41,7 @@ function read(): StoredOptions {
       render: {
         worldgen: parseEngineRenderOptions(raw?.render?.worldgen),
         nanite: parseEngineRenderOptions(raw?.render?.nanite),
+        smartimposter: parseEngineRenderOptions(raw?.render?.smartimposter),
       },
     }
   } catch {

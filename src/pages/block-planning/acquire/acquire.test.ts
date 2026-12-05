@@ -36,7 +36,8 @@ const library: Pack[] = Object.values(
   import.meta.glob('../../../../packages/legal-rules/packs/*.json', { eager: true, import: 'default' }),
 ).map(parsePack)
 const release = (key: string) => library.find((p) => releaseKey(p) === key)!
-const permits = release('bc.forest-permits@1.4.0')
+const permits = release('bc.forest-permits@1.5.0')
+const fppr = release('bc.fppr@1.4.0')
 const water = release('bc.water-crossings@2.0.0')
 const fpprCrossings = release('bc.fppr-crossings@1.0.0')
 const TODAY = '2026-11-27'
@@ -192,6 +193,155 @@ describe('gaps, derived and never stored', () => {
     expect(site(blockGaps(samplePlan(), library, 'block-1', 'proposed'))).toEqual(
       expect.arrayContaining(['holder', 'bcts-business-area']),
     )
+  })
+
+  it('uses the selected permit release when asking for FOM and controlling plan records', () => {
+    const plan = samplePlan()
+    const old = release('bc.forest-permits@1.4.0')
+    let review = setFact(
+      blockReviewOf(plan, 'block-1'),
+      old,
+      'tenure',
+      old.facts.find((f) => f.id === 'tenure')!.choices![0],
+    )
+    review = setFact(review, permits, 'tenure', 'BC Timber Sales, under a timber sale licence')
+    review = setFact(review, permits, 'landscape-area', 'No')
+    review = setFact(review, permits, 'bcts-fom-notice', true)
+    const withReview = { ...plan, reviews: { 'block-1': review } }
+    const gaps = blockGaps(withReview, library, 'block-1', 'proposed')
+    const notices = gaps.find((gap) => gap.kind === 'fom-notice')!
+    const activity = gaps.find((gap) => gap.kind === 'fom-reliance')!
+    expect(notices.facts.map((f) => f.fact)).toContain('bcts-fom-review-days')
+    expect(activity.facts.map((f) => f.fact)).toEqual(['bcts-fom-after-expiry'])
+    expect(activity.channels).toContain('bcts-business-area')
+    expect(activity.channels).not.toContain('holder')
+    const letters = draftLetters(withReview, gaps, TODAY)
+    expect(letters.find((l) => l.channel.id === 'bcts-business-area')?.text).toContain('timber sale advertisement date')
+    expect(letters.find((l) => l.channel.id === 'fom-portal')?.text).toContain('newspaper notices')
+  })
+
+  it('keeps credited retention open for a reported completion and requests the holder’s annual records separately', () => {
+    // Post-FOM RESULTS opening 1809962 supplied a harvest date and a reported reserve. No credited
+    // percentage or complete holder-wide ledger was established by the public records alone.
+    const plan = setRecordIds(samplePlan(), 'block-1', { licence: 'TA2133', opening: '1809962' })
+    let review = blockReviewOf(plan, 'block-1')
+    for (const [id, value] of Object.entries({
+      applicable: true,
+      holder: true,
+      fibre: false,
+      completed: true,
+      'period-ended': true,
+    }))
+      review = setFact(review, fppr, id, value)
+    const withReview = { ...plan, reviews: { 'block-1': review } }
+    const gaps = blockGaps(withReview, library, 'block-1', 'proposed')
+    expect(gaps.find((g) => g.kind === 'block-retention')?.facts.map((f) => f.fact)).toEqual(['retention-block'])
+    expect(gaps.find((g) => g.kind === 'annual-retention')?.facts.map((f) => f.fact)).toEqual(['retention-period'])
+    const letters = draftLetters(withReview, gaps, TODAY)
+    expect(letters.find((l) => l.channel.id === 'results-reserves')?.text).toContain('RESULTS opening id: 1809962')
+    expect(letters.find((l) => l.channel.id === 'results-reserves')?.text).toContain(
+      'reserves reported under another objective',
+    )
+    expect(letters.find((l) => l.channel.id === 'district-stewardship')?.text).toContain(
+      'complete list of cutblocks completed in it',
+    )
+    expect(
+      blockGaps(
+        { ...withReview, reviews: { 'block-1': setFact(review, fppr, 'retention-block', 3.5) } },
+        library,
+        'block-1',
+        'proposed',
+      ).map((g) => g.kind),
+    ).not.toContain('block-retention')
+  })
+
+  it('requests the reported reserves and filing date independently of the annual retention ledger', () => {
+    const plan = setRecordIds(samplePlan(), 'block-1', { opening: '1807321' })
+    let review = blockReviewOf(plan, 'block-1')
+    const reporting = release('bc.fppr-reporting@1.0.0')
+    for (const [id, value] of Object.entries({
+      reporter: 'An agreement holder',
+      'holder-period': true,
+      'report-due': true,
+    }))
+      review = setFact(review, reporting, id, value)
+    const reviewed = { ...plan, reviews: { 'block-1': review } }
+    const gaps = blockGaps(reviewed, library, 'block-1', 'proposed')
+    const reportGap = gaps.find((g) => g.kind === 'annual-reserve-report')
+    expect(reportGap?.facts.map((f) => f.fact)).toEqual(['holder-reserves-reported'])
+    expect(reportGap?.asked).toBe(true)
+    const letters = draftLetters(reviewed, gaps, TODAY)
+    expect(letters.find((l) => l.channel.id === 'district-stewardship')?.text).toContain('dated submission receipt')
+  })
+
+  it('requests woodlot tree assessments after the licence-wide percentage is answered', () => {
+    const woodlot = release('bc.woodlot-practices@1.0.0')
+    const plan = setRecordIds(samplePlan(), 'block-1', { licence: 'W2031' })
+    let review = blockReviewOf(plan, 'block-1')
+    for (const [id, value] of Object.entries({
+      land: 'Crown land',
+      'licence-area': 'A woodlot licence',
+      'woodlot-holder': true,
+      'wtra-lower': false,
+      'wtra-share': 8,
+    }))
+      review = setFact(review, woodlot, id, value)
+    review = setFact(review, permits, 'tenure', 'A woodlot licence')
+    review = setFact(review, fppr, 'applicable', false)
+    const reviewed = { ...plan, reviews: { 'block-1': review } }
+    const gaps = blockGaps(reviewed, library, 'block-1', 'proposed')
+    expect(gaps.map((gap) => gap.kind)).not.toContain('woodlot-retention')
+    expect(gaps.map((gap) => gap.kind)).not.toContain('fsp-amendment')
+    expect(gaps.find((gap) => gap.kind === 'woodlot-tree-strategy')?.facts.map((fact) => fact.fact)).toEqual([
+      'wildlife-trees',
+    ])
+    const holder = draftLetters(reviewed, gaps, TODAY).find((letter) => letter.channel.id === 'holder')?.text
+    expect(holder).toContain('alternatives considered')
+    expect(holder).toContain('W2031')
+  })
+
+  it('requests the approved stand-level plan or an exemption decision when the reviewer claims one', () => {
+    const plan = samplePlan()
+    let review = blockReviewOf(plan, 'block-1')
+    for (const [id, value] of Object.entries({
+      applicable: true,
+      holder: true,
+      fibre: false,
+      completed: true,
+      'retention-block': 3,
+      'wt-harvest': true,
+      mature: false,
+    }))
+      review = setFact(review, fppr, id, value)
+    const gapsOf = (active: typeof review) =>
+      blockGaps({ ...plan, reviews: { 'block-1': active } }, library, 'block-1', 'proposed')
+    expect(gapsOf(review).map((gap) => gap.kind)).not.toContain('stand-retention-plan')
+    expect(gapsOf(review).map((gap) => gap.kind)).not.toContain('stand-retention-exemption')
+    review = setClaim(review, fppr, 'retention-block', { rule: 'retention-block', exception: 'fsp-result' })
+    review = setClaim(review, fppr, 'wt-harvest', { rule: 'wt-harvest', exception: 'equivalent-wtra' })
+    const gaps = gapsOf(review)
+    expect(gaps.find((gap) => gap.kind === 'stand-retention-plan')?.facts.map((fact) => fact.fact)).toEqual([
+      'stand-fsp-activity',
+    ])
+    expect(gaps.find((gap) => gap.kind === 'stand-retention-exemption')?.facts.map((fact) => fact.fact)).toEqual([
+      'wtra-equivalent',
+    ])
+    const letters = draftLetters(plan, gaps, TODAY)
+    const district = letters.find((letter) => letter.channel.id === 'district-stewardship')?.text
+    expect(district).toContain('controlling amendment')
+    expect(district).toContain('dated ministerial decision')
+    review = setFact(review, fppr, 'wtra-equivalent', true)
+    expect(gapsOf(review).find((gap) => gap.kind === 'stand-retention-exemption')).toMatchObject({
+      asked: true,
+      facts: [],
+      statements: ['Decision for Harvest in a wildlife tree retention area (§91(2))'],
+    })
+    review = setClaim(review, fppr, 'wt-harvest', {
+      rule: 'wt-harvest',
+      exception: 'equivalent-wtra',
+      decision: { by: 'Minister', date: '2026-11-17' },
+    })
+    expect(gapsOf(review).map((gap) => gap.kind)).not.toContain('stand-retention-exemption')
   })
 })
 

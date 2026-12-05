@@ -24,6 +24,7 @@ import {
   getBoundaryMetricValue,
   getFacilitySampleTotal,
   getInspectionRows,
+  getNoticeDetailsUrl,
   isRecord,
   normalizeFacility,
   normalizeNotice,
@@ -50,6 +51,23 @@ import type {
   WaterSampleRow,
 } from './types'
 import { buildWaterTableSources, findRowFacility, WATER_FACILITIES_SOURCE } from './waterTable'
+import {
+  latestScrapedAt,
+  mostSevereNoticeKind,
+  noticeKindColor,
+  WATER_NOTICE_KINDS,
+  withUniqueNoticeIds,
+  type WaterNoticeKind,
+} from './noticeKinds'
+import {
+  INTERIOR_HEALTH,
+  INTERIOR_HEALTH_MAP_URL,
+  interiorHealthNotices,
+  mergeInteriorHealthNotices,
+  type InteriorHealthFile,
+} from './noticeMerge'
+
+const noticeSourceKey = (notice: WaterNoticeRow) => getNoticeDetailsUrl(notice.source)
 
 function useWaterJson<T>(active: boolean, filename: string) {
   return useJsonManifest<T>(active ? `${WATER_ROOT}/${filename}` : null)
@@ -64,6 +82,7 @@ export function useWaterData(active: boolean) {
   const [layerMode, setLayerMode] = useState<WaterLayerMode>('facilities')
   const [selectedHazardRatings, setSelectedHazardRatings] = useState<string[] | null>(null)
   const [selectedFacilityTypes, setSelectedFacilityTypes] = useState<string[] | null>(null)
+  const [selectedNoticeKinds, setSelectedNoticeKinds] = useState<WaterNoticeKind[] | null>(null)
   const [sampleKindFilter, setSampleKindFilter] = useState<WaterSampleKindFilter>('all')
   const [sampleParameterFilter, setSampleParameterFilter] = useState('all')
   const [showPoints, setShowPoints] = useState(true)
@@ -92,6 +111,7 @@ export function useWaterData(active: boolean) {
   const chemicalJson = useWaterJson<unknown>(active, 'chemical_samples.json')
   const noticesJson = useWaterJson<unknown>(active, 'active_water_notices.json')
   const combinedNoticesJson = useWaterJson<unknown>(active, 'combined_water_notices.json')
+  const interiorHealthJson = useWaterJson<InteriorHealthFile>(active, 'interior_health_advisories.json')
   const combinedNoticesSummary = useWaterJson<CombinedWaterNoticesSummary>(
     active,
     'combined_water_notices_summary.json',
@@ -173,16 +193,33 @@ export function useWaterData(active: boolean) {
   }, [bacteriologicalJson.data, chemicalJson.data])
 
   const notices = useMemo(
-    () => findArray(combinedNoticesJson.data, ['notices', 'activeNotices', 'records', 'rows']).map(normalizeNotice),
+    () =>
+      withUniqueNoticeIds(
+        findArray(combinedNoticesJson.data, ['notices', 'activeNotices', 'records', 'rows']).map(normalizeNotice),
+        noticeSourceKey,
+      ),
     [combinedNoticesJson.data],
   )
 
   const fallbackNotices = useMemo(
-    () => findArray(noticesJson.data, ['notices', 'activeNotices', 'records', 'rows']).map(normalizeNotice),
+    () =>
+      withUniqueNoticeIds(
+        findArray(noticesJson.data, ['notices', 'activeNotices', 'records', 'rows']).map(normalizeNotice),
+        noticeSourceKey,
+      ),
     [noticesJson.data],
   )
 
-  const activeNotices = notices.length > 0 ? notices : fallbackNotices
+  // Interior Health's advisories, joined to the same notices WaterToday lists (noticeMerge.ts).
+  const interiorHealthMerge = useMemo(
+    () =>
+      mergeInteriorHealthNotices(
+        notices.length > 0 ? notices : fallbackNotices,
+        interiorHealthNotices(interiorHealthJson.data),
+      ),
+    [fallbackNotices, interiorHealthJson.data, notices],
+  )
+  const activeNotices = interiorHealthMerge.notices
 
   const facilities = useMemo(() => {
     const geocodedByIndex = new Map(
@@ -207,6 +244,7 @@ export function useWaterData(active: boolean) {
     const mutableFacilities = baseFacilities.map((facility) => ({
       ...facility,
       noticeIds: facility.noticeIds ? [...facility.noticeIds] : undefined,
+      noticeKinds: facility.noticeKinds ? [...facility.noticeKinds] : undefined,
     }))
     const byId = new Map<string, WaterFacility>()
     const byName = new Map<string, WaterFacility>()
@@ -224,6 +262,7 @@ export function useWaterData(active: boolean) {
         activeNotices: number
         lastSampleDate: Date | null
         noticeIds: string[]
+        noticeKinds: WaterNoticeKind[]
       }
     >()
     const getFacilityUpdate = (facility: WaterFacility) => {
@@ -235,6 +274,7 @@ export function useWaterData(active: boolean) {
         activeNotices: facility.activeNotices,
         lastSampleDate: facility.lastSampleDate,
         noticeIds: [...(facility.noticeIds ?? [])],
+        noticeKinds: [...(facility.noticeKinds ?? [])],
       }
       facilityUpdates.set(facility.id, update)
       return update
@@ -262,6 +302,7 @@ export function useWaterData(active: boolean) {
       const update = getFacilityUpdate(facility)
       update.activeNotices += 1
       update.noticeIds.push(notice.id)
+      update.noticeKinds.push(notice.kind)
       matchedNoticeIds.add(notice.id)
     }
 
@@ -285,6 +326,7 @@ export function useWaterData(active: boolean) {
         lastSampleDate: null,
         noticeOnly: true,
         noticeIds: [notice.id],
+        noticeKinds: [notice.kind],
         primarySource: notice.primarySource,
         mergeBucket: notice.mergeBucket,
         sourceCount: notice.sourceCount,
@@ -333,6 +375,76 @@ export function useWaterData(active: boolean) {
       ),
     [facilityTypeCounts],
   )
+
+  const noticeKindCounts = useMemo(() => {
+    const counts: Partial<Record<WaterNoticeKind, number>> = {}
+    for (const notice of activeNotices) counts[notice.kind] = (counts[notice.kind] ?? 0) + 1
+    return counts
+  }, [activeNotices])
+
+  const noticeKindOptions = useMemo(
+    () => WATER_NOTICE_KINDS.filter((entry) => (noticeKindCounts[entry.kind] ?? 0) > 0).map((entry) => entry.kind),
+    [noticeKindCounts],
+  )
+
+  // The notice type filter belongs to the Notices view; the other views count every notice.
+  const noticeKindFilter = layerMode === 'notices' ? selectedNoticeKinds : null
+
+  const toggleNoticeKind = useCallback(
+    (kind: WaterNoticeKind) => {
+      const current = selectedNoticeKinds ?? noticeKindOptions
+      setSelectedNoticeKinds(current.includes(kind) ? current.filter((value) => value !== kind) : [...current, kind])
+    },
+    [noticeKindOptions, selectedNoticeKinds],
+  )
+
+  const shownNotices = useMemo(
+    () => (noticeKindFilter ? activeNotices.filter((notice) => noticeKindFilter.includes(notice.kind)) : activeNotices),
+    [activeNotices, noticeKindFilter],
+  )
+
+  // When each source's notices were read. Interior Health is fetched on its own, so
+  // its date says nothing about the HealthSpace and WaterToday extracts.
+  const noticeSourceDates = useMemo(() => {
+    const stamps = new Map<string, unknown[]>()
+    for (const notice of activeNotices) {
+      const sources = Array.isArray(notice.source.sources) ? notice.source.sources.filter(isRecord) : []
+      for (const source of sources) {
+        const name = typeof source.source === 'string' ? source.source : ''
+        if (!name || !isRecord(source.raw)) continue
+        stamps.set(name, [...(stamps.get(name) ?? []), source.raw.scraped_at])
+      }
+    }
+    const dates: Array<{ source: string; date: Date }> = []
+    for (const [source, values] of stamps) {
+      const date = latestScrapedAt(values)
+      if (date) dates.push({ source, date })
+    }
+    return dates.sort((left, right) => left.date.getTime() - right.date.getTime())
+  }, [activeNotices])
+
+  /** When the extracts were read: the facilities and the HealthSpace and WaterToday notices. */
+  const scrapedAt = useMemo(() => {
+    const stamps: unknown[] = []
+    for (const record of findArray(facilitiesJson.data, ['facilities', 'records', 'rows']))
+      stamps.push(record.scraped_at)
+    for (const { source, date } of noticeSourceDates) if (source !== INTERIOR_HEALTH) stamps.push(date.toISOString())
+    return latestScrapedAt(stamps)
+  }, [facilitiesJson.data, noticeSourceDates])
+
+  const interiorHealth = useMemo(() => {
+    const file = interiorHealthJson.data
+    if (!file || !Array.isArray(file.advisories)) return null
+    const scraped = latestScrapedAt([file.scraped_at])
+    return {
+      scrapedAt: scraped,
+      mapUrl: file.map_url || INTERIOR_HEALTH_MAP_URL,
+      systemCount: typeof file.system_count === 'number' ? file.system_count : null,
+      advisoryCount: interiorHealthMerge.joined + interiorHealthMerge.added,
+      joined: interiorHealthMerge.joined,
+      added: interiorHealthMerge.added,
+    }
+  }, [interiorHealthJson.data, interiorHealthMerge])
 
   const sampleKindCounts = useMemo(() => {
     const counts: Record<WaterSampleRow['kind'], number> = {
@@ -468,7 +580,20 @@ export function useWaterData(active: boolean) {
         return !facility.noticeOnly && facility.bacteriologicalSamples + facility.chemicalResults > 0
       return !facility.noticeOnly
     })
-    const facetFiltered = modeFiltered.filter((facility) => {
+    const kindFiltered = noticeKindFilter
+      ? modeFiltered.flatMap((facility) => {
+          // A facility shows only the notices of the chosen kinds, and only while it has one.
+          const ids: string[] = []
+          const kinds: WaterNoticeKind[] = []
+          ;(facility.noticeKinds ?? []).forEach((kind, index) => {
+            if (!noticeKindFilter.includes(kind)) return
+            kinds.push(kind)
+            ids.push(facility.noticeIds?.[index] ?? '')
+          })
+          return kinds.length ? [{ ...facility, activeNotices: kinds.length, noticeKinds: kinds, noticeIds: ids }] : []
+        })
+      : modeFiltered
+    const facetFiltered = kindFiltered.filter((facility) => {
       if (facility.noticeOnly) return true
       const matchesHazard = !selectedHazardRatings || selectedHazardRatings.includes(facility.hazardRating || 'Unknown')
       const matchesType = !selectedFacilityTypes || selectedFacilityTypes.includes(facility.type || 'Unknown')
@@ -476,7 +601,7 @@ export function useWaterData(active: boolean) {
     })
     if (!activeFacilityIds) return facetFiltered
     return facetFiltered.filter((facility) => activeFacilityIds.has(facility.id))
-  }, [activeFacilityIds, facilities, layerMode, selectedFacilityTypes, selectedHazardRatings])
+  }, [activeFacilityIds, facilities, layerMode, noticeKindFilter, selectedFacilityTypes, selectedHazardRatings])
 
   const mappedFacilities = useMemo(
     () => visibleFacilities.filter((facility) => facility.latitude != null && facility.longitude != null),
@@ -488,11 +613,11 @@ export function useWaterData(active: boolean) {
       buildWaterTableSources({
         facilities: visibleFacilities,
         samples: filteredSamples,
-        notices: activeNotices,
+        notices: shownNotices,
         lookup: facilityLookup,
         loading: !facilitiesJson.data && !facilitiesJson.error,
       }),
-    [activeNotices, facilitiesJson.data, facilitiesJson.error, facilityLookup, filteredSamples, visibleFacilities],
+    [shownNotices, facilitiesJson.data, facilitiesJson.error, facilityLookup, filteredSamples, visibleFacilities],
   )
   const selectTableRow = useCallback(
     (row: WaterFacility | WaterSampleRow | WaterNoticeRow, source: MapTableSource) => {
@@ -577,6 +702,7 @@ export function useWaterData(active: boolean) {
         if (!facility.noticeOnly) categories.push('facility')
         if (!facility.noticeOnly && getFacilitySampleTotal(facility) > 0) categories.push('samples')
         if (facility.activeNotices > 0) categories.push('notice')
+        const noticeKind = mostSevereNoticeKind(facility.noticeKinds ?? [])
         return categories.map((category) => ({
           type: 'Feature' as const,
           geometry: {
@@ -588,10 +714,13 @@ export function useWaterData(active: boolean) {
             name: facility.name,
             category,
             hazardRating: facility.hazardRating || 'Unknown',
+            noticeKind: noticeKind ?? '',
             pointColor:
               category === 'facility'
                 ? (WATER_HAZARD_DOT_COLORS[facility.hazardRating || 'Unknown'] ?? WATER_HAZARD_DOT_COLORS.Unknown)
-                : WATER_POINT_COLORS[category],
+                : category === 'notice' && noticeKind
+                  ? noticeKindColor(noticeKind)
+                  : WATER_POINT_COLORS[category],
           },
         }))
       }),
@@ -739,6 +868,15 @@ export function useWaterData(active: boolean) {
     facilityTypeCounts,
     selectedFacilityTypes,
     toggleFacilityType,
+    noticeKindOptions,
+    noticeKindCounts,
+    selectedNoticeKinds,
+    toggleNoticeKind,
+    shownNoticeCount: shownNotices.length,
+    scrapedAt,
+    noticeSourceDates,
+    interiorHealth,
+    interiorHealthJson,
     sampleKindFilter,
     setSampleKindFilter,
     sampleKindCounts,

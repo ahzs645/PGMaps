@@ -287,3 +287,30 @@ describe('plan legend with the road coloured by cost', () => {
     expect(roads.entries.map((entry) => entry.color)).toEqual(['#dc2626', '#d97706'])
   })
 })
+
+describe('plan legend with attribute shading', () => {
+  it('lists the ranges in their intervals’ order, no value last, after the other display entries', () => {
+    const band = (interval: number, legendLabel: string, color: string) =>
+      line({ role: 'band', interval, legendLabel, color, legendShape: 'line' })
+    const result = build(
+      sources({
+        display: fc(
+          band(2, '3 to 4.5%', '#555500'),
+          band(-1, 'Grade: unknown', '#9ca3af'),
+          line({ role: 'line', legendLabel: 'Slope stakes', color: '#a16207' }),
+          band(0, '0 to 1.5%', '#8e8e00'),
+          band(1, '1.5 to 3%', '#717100'),
+          band(2, '3 to 4.5%', '#555500'),
+        ),
+      }),
+    )
+    const labels = entries(result).map((entry) => entry.label)
+    expect(labels.slice(labels.indexOf('Slope stakes'))).toEqual([
+      'Slope stakes',
+      '0 to 1.5%',
+      '1.5 to 3%',
+      '3 to 4.5%',
+      'Grade: unknown',
+    ])
+  })
+})

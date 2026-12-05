@@ -1,6 +1,7 @@
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import type { ColorSchemeType, ElevationProfile } from 'maplibre-gl-lidar'
+import { DEFAULT_POINT_RAMP, type PointRampChoice } from './pointCloudRamp'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Basemap } from './basemaps'
 import { useLidarSummary } from './useLidarSummary'
@@ -53,13 +54,15 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   })
   const [sceneGround, setSceneGround] = useState<number | null>(null)
   const [color, setColor] = useState<ColorSchemeType>('elevation')
+  const [pointRamp, setPointRamp] = useState<PointRampChoice>(DEFAULT_POINT_RAMP)
   const [tab, setTab] = useState<PanelTab>('layers')
   /** The desktop sidebar. On phones the controls live in the layout's bottom sheet instead. */
   const [panelOpen, setPanelOpen] = useState(true)
   /** Bumped to fold the phone sheet to its peek, so a choice shows on the map. */
   const [sheetCollapse, setSheetCollapse] = useState(0)
   const [toolsOpen, setToolsOpen] = useState(false)
-  const [basemap, setBasemap] = useState<Basemap>('vector')
+  const [basemap, setBasemap] = useState<Basemap>('map')
+  const [terrain3d, setTerrain3d] = useState(false)
   const [labels, setLabels] = useState(true)
   const [hillshade, setHillshade] = useState(false)
   const [surfaceVisible, setSurfaceVisible] = useState(false)
@@ -398,8 +401,12 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
     closeOnMobile,
     toolsOpen,
     setToolsOpen,
+    pointRamp,
+    setPointRamp,
     basemap,
     setBasemap,
+    terrain3d,
+    setTerrain3d,
     labels,
     setLabels,
     hillshade,

@@ -678,6 +678,11 @@ export interface RoadProject {
   vehicleLibrary?: DesignVehicle[]
   /** Portable drawing settings; report intervals never alter analytical station spacing. */
   reportSettings?: RoadReportSettings
+  /**
+   * How the plan draws the designed roads: display classes, named configurations and the one the plan
+   * draws (`planDisplay.ts`). Drawing only: never read by a calculation, a quantity or a warning.
+   */
+  planDisplay?: import('./planDisplay').PlanDisplaySettings
   /** Optional saved route-search assumptions; older projects retain the current defaults. */
   routeSearch?: RouteSearchOptions
   /** Where the wood goes, the haul speeds and terminal times, and the junction-turn rule. */

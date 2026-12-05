@@ -32,7 +32,17 @@ export function useBuilderLocations(
     const snapshot = locations.filter((item) => item.lookupKey !== lookupKey)
     if (!snapshot.length) return
     const pendingIds = new Set(snapshot.map((item) => item.id))
-    setLocations((items) => items.map((item) => (pendingIds.has(item.id) ? { ...item, status: 'loading' } : item)))
+    const pendingLookups = { ...initialLookupState }
+    for (const source of ['verified', 'nativeLand', 'treaty', 'reserve', 'local'] as const) {
+      if (enabled[source]) pendingLookups[source] = { status: 'loading', matches: [] }
+    }
+    setLocations((items) =>
+      items.map((item) =>
+        pendingIds.has(item.id)
+          ? { ...item, status: enabled.verified ? 'loading' : 'done', lookups: pendingLookups, match: null }
+          : item,
+      ),
+    )
     void (async () => {
       let loadedGraph: RelationshipGraph | null = null
       try {
@@ -44,15 +54,28 @@ export function useBuilderLocations(
       if (!current()) return
       await Promise.allSettled(
         snapshot.map(async (location) => {
-          const lookups = { ...initialLookupState }
           let match: BuilderLocation['match'] = null
           const run = async (source: SourceKey, query: () => Promise<SourceLookupState['matches']>) => {
             if (!enabled[source]) return
+            let result: SourceLookupState
             try {
-              lookups[source] = { status: 'success', matches: await query() }
+              result = { status: 'success', matches: await query() }
             } catch {
-              lookups[source] = { status: 'error', matches: [], message: 'This source could not be loaded. Try again.' }
+              result = { status: 'error', matches: [], message: 'This source could not be loaded. Try again.' }
             }
+            if (!current()) return
+            setLocations((items) =>
+              items.map((item) =>
+                item.id === location.id
+                  ? {
+                      ...item,
+                      lookups: { ...item.lookups, [source]: result },
+                      match: source === 'verified' ? match : item.match,
+                      status: source === 'verified' ? (result.status === 'error' ? 'error' : 'done') : item.status,
+                    }
+                  : item,
+              ),
+            )
           }
           await Promise.allSettled([
             run('verified', async () => {
@@ -70,19 +93,7 @@ export function useBuilderLocations(
             run('local', () => localVerifiedMatches(location.result)),
           ])
           if (!current()) return
-          setLocations((items) =>
-            items.map((item) =>
-              item.id === location.id
-                ? {
-                    ...item,
-                    lookups,
-                    match,
-                    lookupKey,
-                    status: enabled.verified && lookups.verified.status === 'error' ? 'error' : 'done',
-                  }
-                : item,
-            ),
-          )
+          setLocations((items) => items.map((item) => (item.id === location.id ? { ...item, lookupKey } : item)))
         }),
       )
     })()

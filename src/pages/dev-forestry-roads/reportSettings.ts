@@ -55,6 +55,12 @@ export interface ReportChapter {
    * framing clips a switchback. Absent (or empty) draws every sheet as the automatic framing does.
    */
   planSheets?: PlanSheetFraming[]
+  /**
+   * Plan & profile chapters only: the plan display configuration (`project.planDisplay`) the plan is
+   * drawn in. Absent draws the sheet's own linework, exactly as before; an id the project no longer
+   * holds draws PGMaps' default look (`plan-display.md`).
+   */
+  planDisplayId?: string
 }
 /**
  * One plan sheet's framing, set by hand. It applies to the sheet whose station window holds `atM`
@@ -301,6 +307,7 @@ export function parseRoadReportSettings(raw: unknown): RoadReportSettings {
       // Written only when set, so a file saved before chart options existed reads back unchanged.
       ...(c.charts === undefined ? {} : { charts: parseChartsOptions(c.charts) }),
       ...planSheetsField(c.planSheets),
+      ...(c.planDisplayId === undefined ? {} : { planDisplayId: text(c.planDisplayId, 'Plan display configuration') }),
     }
   })
   if (new Set(chapters.map((c) => c.id)).size !== chapters.length) throw Error('Report chapter IDs must be unique.')

@@ -12,6 +12,7 @@ import type {
   ScoreMethodSettings,
 } from '../types'
 import { getUnavailableWeightedMetrics, type MetricAvailability } from '../lib/metrics'
+import { equationTermEffect, type TermEffect } from '../lib/termEffect'
 import { MetricPickerDialog } from './MetricLibrary'
 import { CompactWeightRow } from './WeightRow'
 import { getCategoryTone, getDefaultMetricWeight } from './scoreBuilderPanelUtils'
@@ -61,6 +62,27 @@ export function ScoreBuilderEquationBar({
   const totalAbsoluteWeight = useMemo(
     () => activeTerms.reduce((sum, metric) => sum + Math.abs(weights[metric.key]), 0),
     [activeTerms, weights],
+  )
+  // Every method draws the same chips, but not every method reads a term's sign or
+  // weight; each chip says what its term does under the chosen one.
+  const termEffects = useMemo(
+    () =>
+      new Map(
+        activeTerms.map((metric) => [
+          metric.key,
+          equationTermEffect(methodSettings.aggregation, metric, weights[metric.key]),
+        ]),
+      ),
+    [activeTerms, methodSettings.aggregation, weights],
+  )
+  // A share is of the weight that reaches the score, so it is only shown where size counts.
+  const countedWeight = useMemo(
+    () =>
+      activeTerms.reduce((sum, metric) => {
+        const effect = termEffects.get(metric.key)
+        return effect?.counted && effect.usesWeight ? sum + Math.abs(weights[metric.key]) : sum
+      }, 0),
+    [activeTerms, termEffects, weights],
   )
   const isHealthyPlanMode = methodSettings.aggregation === 'healthyPlanPairwisePriority'
   const healthyPlanDemographicMetric = useMemo(
@@ -119,7 +141,8 @@ export function ScoreBuilderEquationBar({
                   key={metric.key}
                   metric={metric}
                   weight={weights[metric.key]}
-                  share={totalAbsoluteWeight > 0 ? Math.abs(weights[metric.key]) / totalAbsoluteWeight : 0}
+                  effect={termEffects.get(metric.key)!}
+                  share={countedWeight > 0 ? Math.abs(weights[metric.key]) / countedWeight : 0}
                   totalAbsoluteWeight={totalAbsoluteWeight}
                   unavailable={unavailableTerms.get(metric.key) ?? null}
                   leading={index > 0}
@@ -194,6 +217,7 @@ export function ScoreBuilderEquationBar({
 function EquationChip({
   metric,
   weight,
+  effect,
   share,
   totalAbsoluteWeight,
   unavailable,
@@ -207,6 +231,7 @@ function EquationChip({
 }: {
   metric: ScoreMetricDefinition
   weight: number
+  effect: TermEffect
   share: number
   totalAbsoluteWeight: number
   unavailable: MetricAvailability | null
@@ -218,7 +243,12 @@ function EquationChip({
   onRemove: () => void
   onEnableDataSource: (source: ScoreDataSource) => void
 }) {
-  const isNegative = weight < 0
+  // The chip shows the direction the method really applies: the sign where it is
+  // read, the metric's own direction where the method fixes it, nothing otherwise.
+  const isNegative = effect.usesSign ? weight < 0 : effect.raises === -1
+  const signShown = effect.usesSign || effect.raises !== null
+  const showShare = effect.counted && effect.usesWeight
+  const muted = !effect.counted
   const chipRef = useRef<HTMLDivElement>(null)
   const [popoverScope, setPopoverScope] = useState<Record<string, string>>({})
 
@@ -232,31 +262,39 @@ function EquationChip({
         title={
           unavailable
             ? `${metric.label} — ${unavailable.message}`
-            : `${metric.label} — ${(share * 100).toFixed(0)}% of total weight · ${metric.directionLabel}`
+            : showShare
+              ? `${metric.label} — ${(share * 100).toFixed(0)}% of the weight that counts · ${effect.summary}`
+              : `${metric.label} — ${effect.summary}`
         }
         className={cn(
           'inline-flex items-stretch overflow-hidden rounded-lg border bg-background text-xs shadow-sm',
           editing && 'ring-2 ring-cyan-500/60',
+          muted && 'opacity-60',
           unavailable
             ? 'border-dashed border-amber-400 dark:border-amber-800'
-            : isNegative
-              ? 'border-orange-300 dark:border-orange-900/70'
-              : 'border-emerald-300 dark:border-emerald-900/70',
+            : muted || !signShown
+              ? 'border-border'
+              : isNegative
+                ? 'border-orange-300 dark:border-orange-900/70'
+                : 'border-emerald-300 dark:border-emerald-900/70',
         )}
       >
         <button
           type="button"
-          title="Flip direction"
+          title={effect.usesSign ? 'Flip direction' : effect.signReason}
           aria-label={`Flip direction for ${metric.shortLabel}`}
+          disabled={!effect.usesSign}
           onClick={() => onWeightChange(weight === 0 ? getDefaultMetricWeight(metric.key) : -weight)}
           className={cn(
-            'flex w-7 items-center justify-center font-mono text-base font-bold transition-colors',
-            isNegative
-              ? 'bg-orange-100 text-orange-800 hover:bg-orange-200 dark:bg-orange-950/40 dark:text-orange-200'
-              : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200',
+            'flex w-7 items-center justify-center font-mono text-base font-bold transition-colors disabled:cursor-not-allowed',
+            !signShown
+              ? 'bg-muted text-muted-foreground'
+              : isNegative
+                ? 'bg-orange-100 text-orange-800 enabled:hover:bg-orange-200 dark:bg-orange-950/40 dark:text-orange-200'
+                : 'bg-emerald-100 text-emerald-800 enabled:hover:bg-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200',
           )}
         >
-          {isNegative ? '-' : '+'}
+          {!signShown ? '·' : isNegative ? '−' : '+'}
         </button>
         <button
           type="button"
@@ -278,7 +316,7 @@ function EquationChip({
           >
             {metric.shortLabel}
           </span>
-          <span className="tabular-nums text-muted-foreground">{(share * 100).toFixed(0)}%</span>
+          {showShare && <span className="tabular-nums text-muted-foreground">{(share * 100).toFixed(0)}%</span>}
         </button>
         {unavailable?.source ? (
           <button

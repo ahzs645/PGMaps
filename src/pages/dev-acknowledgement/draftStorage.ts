@@ -4,12 +4,21 @@ import { defaultWordingOptions } from './data'
 import type { GeocodeResult, SpeakerPerspective, WordingMode, SourceKey, MatchType, WordingOptions } from './types'
 
 export const DRAFT_STORAGE_KEY = 'pgmaps.acknowledgement-draft.v1'
+const previousDefaultSources: Record<SourceKey, boolean> = {
+  verified: true,
+  nativeLand: false,
+  cad: false,
+  treaty: false,
+  reserve: false,
+  local: false,
+}
 export type DraftSource = { title: string; url: string }
 export type AuthoredDraft = { text: string; context: string; sources?: DraftSource[] }
+export type GeneratedDraft = AuthoredDraft & { generationKey?: string }
 export type SavedBuilder = {
   locations: BuilderLocation[]
   authored: AuthoredDraft | null
-  preview?: AuthoredDraft | null
+  preview?: GeneratedDraft | null
   perspective: SpeakerPerspective
   organizationName: string
   wordingMode: WordingMode
@@ -31,12 +40,33 @@ function flags<T extends string>(raw: unknown, defaults: Record<T, boolean>): Re
     }
   return output
 }
+
+function readDraft(value: unknown): GeneratedDraft | null {
+  const draft = value as Partial<GeneratedDraft> | null | undefined
+  if (typeof draft?.text !== 'string' || typeof draft.context !== 'string') return null
+  return {
+    text: draft.text,
+    context: draft.context,
+    sources: Array.isArray(draft.sources)
+      ? draft.sources.filter(
+          (source) =>
+            typeof source?.title === 'string' && typeof source?.url === 'string' && /^https?:\/\//.test(source.url),
+        )
+      : [],
+    generationKey: typeof draft.generationKey === 'string' ? draft.generationKey : undefined,
+  }
+}
+
 export function readSavedBuilder(): SavedBuilder | null {
   try {
     const raw = JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) ?? 'null')
-    if (!raw || raw.version !== 1 || !Array.isArray(raw.locations)) return null
-    // Retain the last generated text if fresh evidence is unavailable after reload.
-    const draft = raw.authored ?? raw.preview
+    if (!raw || (raw.version !== 1 && raw.version !== 2) || !Array.isArray(raw.locations)) return null
+    const storedSources = flags(raw.enabledSources, raw.version === 1 ? previousDefaultSources : defaultSources)
+    const isPreviousDefault =
+      raw.version === 1 &&
+      (Object.keys(previousDefaultSources) as SourceKey[]).every(
+        (key) => storedSources[key] === previousDefaultSources[key],
+      )
     const locations = raw.locations
       .filter((item: { result?: Partial<GeocodeResult> }) => {
         const result = item?.result
@@ -55,27 +85,14 @@ export function readSavedBuilder(): SavedBuilder | null {
       }))
     return {
       locations,
-      enabledSources: flags(raw.enabledSources, defaultSources),
+      enabledSources: { ...(isPreviousDefault ? defaultSources : storedSources), cad: false },
       matchTypes: flags(raw.matchTypes, { place: true, municipality: true, boundary: true }),
       wordingOptions: flags(raw.wordingOptions, {
         includeTreatyContext: defaultWordingOptions.includeTreatyContext,
         includePeopleGroupContext: defaultWordingOptions.includePeopleGroupContext,
       }),
-      authored:
-        typeof draft?.text === 'string' && typeof draft?.context === 'string'
-          ? {
-              text: draft.text,
-              context: draft.context,
-              sources: Array.isArray(draft.sources)
-                ? draft.sources.filter(
-                    (source: DraftSource) =>
-                      typeof source?.title === 'string' &&
-                      typeof source?.url === 'string' &&
-                      /^https?:\/\//.test(source.url),
-                  )
-                : [],
-            }
-          : null,
+      authored: readDraft(raw.authored),
+      preview: readDraft(raw.preview),
       perspective: ['collective', 'individual', 'organization'].includes(raw.perspective)
         ? raw.perspective
         : 'collective',
@@ -96,7 +113,7 @@ export function saveBuilder(value: SavedBuilder) {
     DRAFT_STORAGE_KEY,
     JSON.stringify({
       ...value,
-      version: 1,
+      version: 2,
       locations: value.locations.map(({ id, result, selectedIds }) => ({ id, result, selectedIds })),
     }),
   )

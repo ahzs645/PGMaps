@@ -1,17 +1,11 @@
 import { LidarMap, pointCloudFrame } from '../LidarMap'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { GeoJSONSource, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl'
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { LidarControl } from 'maplibre-gl-lidar'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import 'maplibre-gl-lidar/style.css'
-import {
-  initialLidarStyle,
-  prepareVectorContext,
-  installVectorContext,
-  applyBasemap,
-  VECTOR_STYLE_URL,
-  type Basemap,
-} from '../basemaps'
+import type { Basemap } from '../basemaps'
+import { useLidarFrame } from '../lidarFrame'
 import { rasterPreview, rasterValue } from './raster'
 import { featureName } from './vector'
 import { hideNativeLoadSection } from './las'
@@ -54,21 +48,67 @@ function mapView(map: MapLibreMap): MapView {
 export function ImportMap(props: Props) {
   const map = useRef<MapLibreMap | null>(null),
     latest = useRef(props),
-    context = useRef<LayerSpecification[]>([]),
     installed = useRef(new Map<string, ImportedLayer>())
   const pointControl = useRef<LidarControl | null>(null)
   const pointId = props.session.point?.id
   const [ready, setReady] = useState(false),
     [error, setError] = useState(''),
-    [contextError, setContextError] = useState('')
+    // Counts style loads: a theme or basemap change drops the layers, and the effects add them again.
+    [styleRevision, setStyleRevision] = useState(0)
+  // On 3D terrain an imported cloud stands at its own elevations; flat, GeoLibre lowers it.
+  const onTerrain = useLidarFrame()?.terrain3d ?? false
+  const terrainRef = useRef(onTerrain)
   useLayoutEffect(() => {
     latest.current = props
+    terrainRef.current = onTerrain
   })
+  useEffect(() => {
+    const control = pointControl.current
+    if (!ready || !control) return
+    if (onTerrain) control.setZOffsetEnabled(false)
+    else if (!control.getState().zOffsetEnabled) {
+      const base = control.getState().zOffsetBase
+      control.setZOffsetEnabled(true)
+      if (base !== undefined) control.setZOffset(-base)
+    }
+  }, [ready, onTerrain, pointId])
+  /** The selection layers, on the first load and again after every style change. */
+  const installLayers = (instance: MapLibreMap) => {
+    const addLayer = (layer: Parameters<MapLibreMap['addLayer']>[0]) => {
+      if (!instance.getLayer(layer.id)) instance.addLayer(layer)
+    }
+    if (!instance.getSource('import-selected')) instance.addSource('import-selected', { type: 'geojson', data: EMPTY })
+    addLayer({
+      id: 'import-selected-fill',
+      type: 'fill',
+      source: 'import-selected',
+      filter: ['==', '$type', 'Polygon'],
+      paint: { 'fill-color': '#ef4444', 'fill-opacity': 0.2 },
+    })
+    addLayer({
+      id: 'import-selected-line',
+      type: 'line',
+      source: 'import-selected',
+      paint: { 'line-color': '#ef4444', 'line-width': 3 },
+    })
+    addLayer({
+      id: 'import-selected-point',
+      type: 'circle',
+      source: 'import-selected',
+      filter: ['==', '$type', 'Point'],
+      paint: {
+        'circle-radius': 8,
+        'circle-color': '#ef4444',
+        'circle-opacity': 0.4,
+        'circle-stroke-color': '#fff',
+        'circle-stroke-width': 2,
+      },
+    })
+    setStyleRevision((count) => count + 1)
+  }
   const createMap = (instance: MapLibreMap) => {
     const installedLayers = installed.current
     let active = true
-    const abort = new AbortController(),
-      timer = setTimeout(() => abort.abort(), 20000)
     map.current = instance
     instance.on('error', (e) => {
       if (active) setError(e.error?.message ?? 'Map resource unavailable')
@@ -79,51 +119,7 @@ export function ImportMap(props: Props) {
     instance.on('load', () => {
       if (!active) return
       latest.current.onView?.(mapView(instance))
-      instance.addLayer({ id: 'analysis-height', type: 'background', paint: { 'background-opacity': 0 } })
-      instance.addSource('import-selected', { type: 'geojson', data: EMPTY })
-      instance.addLayer({
-        id: 'import-selected-fill',
-        type: 'fill',
-        source: 'import-selected',
-        filter: ['==', '$type', 'Polygon'],
-        paint: { 'fill-color': '#ef4444', 'fill-opacity': 0.2 },
-      })
-      instance.addLayer({
-        id: 'import-selected-line',
-        type: 'line',
-        source: 'import-selected',
-        paint: { 'line-color': '#ef4444', 'line-width': 3 },
-      })
-      instance.addLayer({
-        id: 'import-selected-point',
-        type: 'circle',
-        source: 'import-selected',
-        filter: ['==', '$type', 'Point'],
-        paint: {
-          'circle-radius': 8,
-          'circle-color': '#ef4444',
-          'circle-opacity': 0.4,
-          'circle-stroke-color': '#fff',
-          'circle-stroke-width': 2,
-        },
-      })
       setReady(true)
-      fetch(VECTOR_STYLE_URL, { signal: abort.signal })
-        .then(async (r) => {
-          if (!r.ok) throw Error()
-          return r.json()
-        })
-        .then((style) => {
-          if (!active) return
-          const prepared = prepareVectorContext(style)
-          installVectorContext(instance, prepared)
-          context.current = prepared.layers
-          applyBasemap(instance, context.current, latest.current.basemap, true)
-        })
-        .catch(() => {
-          if (active) setContextError('Vector provider unavailable; satellite and imported layers remain available.')
-        })
-        .finally(() => clearTimeout(timer))
     })
     instance.on('click', (event) => {
       const layers = latest.current.session.layers
@@ -144,15 +140,10 @@ export function ImportMap(props: Props) {
     })
     return () => {
       active = false
-      clearTimeout(timer)
-      abort.abort()
       map.current = null
       installedLayers.clear()
     }
   }
-  useEffect(() => {
-    if (ready && map.current) applyBasemap(map.current, context.current, props.basemap, true)
-  }, [ready, props.basemap])
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
@@ -266,7 +257,7 @@ export function ImportMap(props: Props) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- A layer MapLibre rejected; report it rather than throw.
       setError(errorText(e))
     }
-  }, [ready, props.session.layers])
+  }, [ready, styleRevision, props.session.layers])
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
@@ -280,7 +271,7 @@ export function ImportMap(props: Props) {
     const l = props.session.layers.find((l) => l.id === props.selected)
     const f = l?.kind === 'vector' && l.visible && props.feature !== null ? l.data.features[props.feature] : null
     ;(m.getSource('import-selected') as GeoJSONSource).setData(f ? { type: 'FeatureCollection', features: [f] } : EMPTY)
-  }, [ready, props.selected, props.feature, props.session.layers])
+  }, [ready, styleRevision, props.selected, props.feature, props.session.layers])
   useEffect(() => {
     if (ready && map.current) map.current.easeTo({ pitch: props.view3d ? 60 : 0, duration: 0 })
   }, [ready, props.view3d])
@@ -314,6 +305,10 @@ export function ImportMap(props: Props) {
         latest.current.onPointStatus(
           progress.loadedPoints.toLocaleString(DEFAULT_LOCALE) + ' loaded points · streaming budget 750,000',
         )
+    })
+    control.on('load', () => {
+      // GeoLibre lowers each cloud it loads; on terrain it keeps its own elevations.
+      if (active && terrainRef.current) control.setZOffsetEnabled(false)
     })
     control.on('pointclick', (event) => {
       if (active && event.point)
@@ -352,7 +347,8 @@ export function ImportMap(props: Props) {
   return (
     <div className="relative h-full min-h-0" aria-label="Imported data map">
       <LidarMap
-        style={initialLidarStyle(props.basemap)}
+        basemap={props.basemap}
+        onStyleReady={installLayers}
         center={[-122.812, 53.894]}
         zoom={13}
         saveImage
@@ -360,17 +356,14 @@ export function ImportMap(props: Props) {
         onMapCreate={createMap}
         onCreateError={(e) => setError(errorText(e))}
       />
-      {(error || contextError) && (
+      {error && (
         <Notification
           id="lidar-import-map-error"
           tone="error"
           title="Imported data map"
-          message={error || contextError}
+          message={error}
           dismissLabel="Dismiss map error"
-          onDismiss={() => {
-            setError('')
-            setContextError('')
-          }}
+          onDismiss={() => setError('')}
         />
       )}
     </div>

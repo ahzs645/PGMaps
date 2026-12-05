@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "slug": "vital-connections-closures-2021",
+  "title": "November 2021 flood · highway disruption snapshot",
+  "kind": "map-story",
+  "theme": "amber",
+  "owner": "PGMaps independent reconstruction",
+  "updated": "December 4, 2026",
+  "region": "Southern British Columbia",
+  "status": "Historical evidence preview",
+  "summary": "Ten reported disruptions and location references from the November 18, 2021 flood response.",
+  "sourceNote": "The snapshot is 15:00 PST (23:00 UTC). Markers use matched DriveBC archive reference points, not precise event-date road reaches. Neither Figure 3’s selected red lines nor the entire provincial closure set was recovered.",
+  "details": [
+    "Government situation reports determine the displayed status. Historical archive records supply location references and publish times. Unresolved differences are shown as such, and the layer is not for present-day trip planning."
+  ],
+  "links": [
+    {
+      "label": "Ministry status report",
+      "href": "https://docs.openinfo.gov.bc.ca/Response_Package_TRA-2021-15246.pdf#page=59"
+    },
+    {
+      "label": "Emergency coordination report, p. 100",
+      "href": "https://docs.openinfo.gov.bc.ca/Response_Package_AGR-2021-15221.pdf#page=100"
+    },
+    {
+      "label": "Historical DriveBC Events",
+      "href": "https://catalogue.data.gov.bc.ca/dataset/historical-drivebc-events"
+    },
+    {
+      "label": "PICS Figure 3",
+      "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=25"
+    },
+    {
+      "label": "Highway 7: later 15:55 advisory",
+      "href": "https://news.gov.bc.ca/releases/2021TRAN0157-002202"
+    },
+    {
+      "label": "Highway 3: prior DriveBC closure, p. 57",
+      "href": "https://docs.openinfo.gov.bc.ca/Response_Package_AGR-2021-15221.pdf#page=57"
+    },
+    {
+      "label": "Open Government Licence – British Columbia (provincial open data)",
+      "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Matched reports",
+      "value": "10"
+    },
+    {
+      "label": "Snapshot",
+      "value": "15:00 PST"
+    }
+  ],
+  "layers": [
+    {
+      "id": "closed",
+      "label": "Closed",
+      "type": "point",
+      "checked": true
+    },
+    {
+      "id": "restricted",
+      "label": "Restricted",
+      "type": "point",
+      "checked": true
+    },
+    {
+      "id": "conflicting",
+      "label": "Conflicting",
+      "type": "point",
+      "checked": true
+    },
+    {
+      "id": "uncertain",
+      "label": "Uncertain",
+      "type": "point",
+      "checked": true
+    }
+  ],
+  "legend": [
+    {
+      "label": "Closed",
+      "color": "#9d252b"
+    },
+    {
+      "label": "Restricted",
+      "color": "#a45b12"
+    },
+    {
+      "label": "Conflicting",
+      "color": "#8154a2"
+    },
+    {
+      "label": "Uncertain",
+      "color": "#51667e"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "All reports",
+      "kicker": "Historical evidence · 18 November 2021",
+      "title": "All reports",
+      "text": "Six closed, two had restricted access, and two were not clear enough to classify as closed. Each marker represents a report, not a line drawn along a highway.",
+      "focus": "B.C. highway reports, 15:00 PST",
+      "visibleLayerIds": [
+        "closed",
+        "restricted",
+        "conflicting",
+        "uncertain"
+      ],
+      "camera": {
+        "center": [
+          -122.28,
+          49.63
+        ],
+        "zoom": 6.6
+      }
+    },
+    {
+      "label": "Access in dispute",
+      "kicker": "Historical evidence · 18 November 2021",
+      "title": "Access in dispute",
+      "text": "The archived and government reports disagree on Highway 7. The Princeton–Hedley archive record shows cleared a day earlier, so its mention is not mapped as a full closure.",
+      "focus": "B.C. highway reports, 15:00 PST",
+      "visibleLayerIds": [
+        "conflicting",
+        "uncertain"
+      ],
+      "camera": {
+        "center": [
+          -121.12,
+          49.41
+        ],
+        "zoom": 8
+      }
+    },
+    {
+      "label": "Restricted travel",
+      "kicker": "Historical evidence · 18 November 2021",
+      "title": "Restricted travel",
+      "text": "General traffic closures, emergency access, and alternating traffic are different statuses. Malahat and the Fraser Canyon are marked as restricted.",
+      "focus": "B.C. highway reports, 15:00 PST",
+      "visibleLayerIds": [
+        "restricted"
+      ],
+      "camera": {
+        "center": [
+          -122.4,
+          49.08
+        ],
+        "zoom": 7.4
+      }
+    }
+  ],
+  "files": [
+    {
+      "label": "Closed",
+      "detail": "Attributed DriveBC reference-point features"
+    },
+    {
+      "label": "Restricted",
+      "detail": "Attributed DriveBC reference-point features"
+    },
+    {
+      "label": "Conflicting",
+      "detail": "Attributed DriveBC reference-point features"
+    },
+    {
+      "label": "Uncertain",
+      "detail": "Attributed DriveBC reference-point features"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "map": {
+      "center": [
+        -122.28,
+        49.63
+      ],
+      "zoom": 6.6,
+      "minZoom": 3,
+      "maxZoom": 13,
+      "basemap": "light"
+    },
+    "accent": "#986222",
+    "options": {
+      "layout": "slides",
+      "chapterNavigation": true
+    },
+    "layers": [
+      {
+        "id": "closed",
+        "data": "/data/projects/vital-connections-closures-2021-closed.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "selectionDetailProperty": "notes",
+        "geometry": "point",
+        "circleRadius": 7,
+        "fillColor": "#9d252b",
+        "fillOpacity": 0.85,
+        "lineColor": "#9d252b",
+        "lineOpacity": 1,
+        "lineWidth": 1.6,
+        "attribution": "B.C. Transportation, Provincial Emergency Coordination Centre, and Historical DriveBC Events"
+      },
+      {
+        "id": "restricted",
+        "data": "/data/projects/vital-connections-closures-2021-restricted.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "selectionDetailProperty": "notes",
+        "geometry": "point",
+        "circleRadius": 7,
+        "fillColor": "#a45b12",
+        "fillOpacity": 0.85,
+        "lineColor": "#a45b12",
+        "lineOpacity": 1,
+        "lineWidth": 1.6,
+        "attribution": "B.C. Transportation, Provincial Emergency Coordination Centre, and Historical DriveBC Events"
+      },
+      {
+        "id": "conflicting",
+        "data": "/data/projects/vital-connections-closures-2021-conflicting.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "selectionDetailProperty": "notes",
+        "geometry": "point",
+        "circleRadius": 7,
+        "fillColor": "#8154a2",
+        "fillOpacity": 0.85,
+        "lineColor": "#8154a2",
+        "lineOpacity": 1,
+        "lineWidth": 1.6,
+        "attribution": "B.C. Transportation, Provincial Emergency Coordination Centre, and Historical DriveBC Events"
+      },
+      {
+        "id": "uncertain",
+        "data": "/data/projects/vital-connections-closures-2021-uncertain.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "selectionDetailProperty": "notes",
+        "geometry": "point",
+        "circleRadius": 7,
+        "fillColor": "#51667e",
+        "fillOpacity": 0.85,
+        "lineColor": "#51667e",
+        "lineOpacity": 1,
+        "lineWidth": 1.6,
+        "attribution": "B.C. Transportation, Provincial Emergency Coordination Centre, and Historical DriveBC Events"
+      }
+    ],
+    "places": []
+  }
+}

@@ -2,17 +2,15 @@
   "id": "city-of-nelson",
   "name": "City of Nelson",
   "sector": "municipality",
-  "framing": "regional",
-  "sourceUrl": "https://www.nelson.ca/576/Community-Engagement",
-  "note": "Ktunaxa, Sinixt, Syilx, and Secwépemc Nations; home to Métis Chartered Communities.",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.nelson.ca/",
+  "note": "Names in the City’s published acknowledgment of where it resides and operates.",
   "statement": "The City of Nelson acknowledges that it resides and operates within the unceded traditional territories of the Sinixt, the Syilx, and the Ktunaxa peoples.",
   "statementKind": "exact_statement",
   "acknowledges": [
-    "Ktunaxa",
     "Sinixt",
     "Syilx",
-    "Secwépemc",
-    "Métis"
+    "Ktunaxa"
   ],
   "campuses": [
     {
@@ -20,10 +18,9 @@
       "latitude": 49.4928,
       "longitude": -117.2948,
       "acknowledges": [
-        "Ktunaxa",
         "Sinixt",
         "Syilx",
-        "Secwépemc"
+        "Ktunaxa"
       ]
     }
   ]

@@ -421,10 +421,19 @@ describe('story project packages', () => {
 
   it('accepts a scene legend and callout, and drops an incomplete callout', () => {
     const raw = storyPackage()
-    raw.scenes[0].legend = [{ label: 'North', color: '#2563eb' }, { label: 'bad' }]
+    raw.scenes[0].legend = [
+      { label: 'North', color: '#2563eb' },
+      { label: 'bad' },
+      { label: 'Zones', color: '#16a34a', layerId: 'zones' },
+      { label: 'Odd', color: '#000000', layerId: 7 },
+    ]
     raw.scenes[0].callout = { label: 'Zone', value: 'South West' }
     const scene = normalizeProjectPackage(raw)?.scenes[0]
-    expect(scene?.legend).toEqual([{ label: 'North', color: '#2563eb' }])
+    expect(scene?.legend).toEqual([
+      { label: 'North', color: '#2563eb' },
+      { label: 'Zones', color: '#16a34a', layerId: 'zones' },
+      { label: 'Odd', color: '#000000' },
+    ])
     expect(scene?.callout).toEqual({ label: 'Zone', value: 'South West', detail: undefined })
 
     const withoutValue = storyPackage()

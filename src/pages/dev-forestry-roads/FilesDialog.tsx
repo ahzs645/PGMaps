@@ -89,6 +89,7 @@ export function FilesDialog({
   today = '',
   roads,
   baselineRoads,
+  planDisplays,
   roadScope = 'active',
   onRoadScope,
   context,
@@ -126,6 +127,8 @@ export function FilesDialog({
   roads?: { count: number; activeName: string }
   /** The other roads, one of which may hold the issued design for the report's record of changes. */
   baselineRoads?: { id: string; name: string }[]
+  /** The project's plan display configurations, which a plan & profile chapter may be drawn in. */
+  planDisplays?: readonly { id: string; name: string }[]
   /** The road scope each output uses: a report package starts with every road. */
   roadScope?: RoadScope | ((kind: RoadExport) => RoadScope)
   onRoadScope?: (scope: RoadScope, kind: RoadExport) => void
@@ -391,6 +394,7 @@ export function FilesDialog({
           value={reportSettings}
           onChange={onReportSettings}
           initialChapter={setupFocus?.chapter}
+          planDisplays={planDisplays}
         />
       </div>
     ) : null

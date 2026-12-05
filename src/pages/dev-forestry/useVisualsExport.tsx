@@ -57,10 +57,11 @@ import type { ViaAssessment, ViaStepId } from './via'
 import type { RenderJob, RenderJobState } from './BackgroundRenders'
 import {
   ROAD_RENDERERS,
+  isFigureRendererId,
   roadRendererInfo,
   roadRendererUnavailable,
   roadRendererUrl,
-  type RoadRendererId,
+  type FigureRendererId,
 } from './externalRenderers'
 import { formatRemaining, notQueuedMs, type RenderEngineId, type RenderHistory } from './renderEstimate'
 import { pairPictures, simulationPicture, type BeforePicture } from './reportPairs'
@@ -278,7 +279,7 @@ export function useExportOpener() {
   const [initialPackage, setInitialPackage] = useState(false)
   // Who draws the figures of the sheet, the document and the report: PGMaps as saved, or another engine. Held here,
   // made before the panels, so the views panel can say it while the dialog is closed.
-  const [figureRenderer, setFigureRenderer] = useState<RoadRendererId>('pgmaps')
+  const [figureRenderer, setFigureRenderer] = useState<FigureRendererId>('pgmaps')
   // The package's recipe, held here beside the renderer so a project file can keep and restore both.
   const [packageRecipeId, setPackageRecipeId] = useState<string | null>(null)
   const openExport = useCallback((kind: VisualsExport = 'block-note') => {
@@ -2345,14 +2346,16 @@ export function useVisualsExport(input: {
       }
       renderer={{
         value: figureRenderer,
-        options: ROAD_RENDERERS.map((entry) => ({
+        options: ROAD_RENDERERS.filter(({ id }) => isFigureRendererId(id)).map((entry) => ({
           value: entry.id,
           label:
             entry.id === 'pgmaps'
               ? 'PGMaps: as saved, ready now'
               : `${entry.label}: final quality, rendered in the background`,
         })),
-        onChange: (id) => setFigureRenderer(id as RoadRendererId),
+        onChange: (id) => {
+          if (isFigureRendererId(id)) setFigureRenderer(id)
+        },
         unavailable: engineUnavailable,
       }}
       planned={pkg.planned.map((view) => ({ ...view, thumbnail: shownView(view.savedViewId) }))}

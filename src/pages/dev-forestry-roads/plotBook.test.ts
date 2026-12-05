@@ -782,3 +782,53 @@ describe('plan sheet framing', () => {
     expect(() => chapter([{ rightM: 5 }])).toThrow('Plan sheet station')
   })
 })
+
+describe('plot book plan display', () => {
+  const book = (chapterPatch: Record<string, unknown>, planDisplay?: import('./planDisplay').PlanDisplaySettings) => {
+    const settings = createRoadReportSettings()
+    settings.chapters = [{ ...createReportChapter('plan-profile', 'pp'), ...chapterPatch }]
+    return plotBookHtml({
+      projectName: 'Demo',
+      alignment,
+      analysis,
+      terrain,
+      ...exportGrid(terrain, origin),
+      settings: parseRoadReportSettings(settings),
+      planDisplay,
+    })
+  }
+  it('draws the sheet’s own linework when the chapter names no configuration', () => {
+    const html = book({})
+    expect(html).not.toContain('data-role="plan-display"')
+    expect(html).toContain('stroke="#c026d3"')
+  })
+  it('draws the plan in the chapter’s configuration, with a legend of what it drew', () => {
+    const settings = {
+      configurations: [
+        {
+          id: 'c1',
+          name: 'Paper',
+          styles: { selected: { centreline: { color: '#123456', width: 2 }, 'slope-stakes': { visible: true } } },
+          shading: { mode: 'cut-fill' as const },
+        },
+      ],
+    }
+    const html = book({ planDisplayId: 'c1' }, settings)
+    expect(html).toContain('data-role="plan-display" data-configuration="Paper"')
+    expect(html).toContain('stroke="#123456"')
+    expect(html).not.toContain('stroke="#c026d3"')
+    expect(html).toContain('data-role="plan-display-legend"')
+    expect(html).toMatch(/Centreline<\/text>/)
+    expect(html).toMatch(/Slope stakes<\/text>/)
+  })
+  it('reads the chapter’s configuration back from the settings and draws the default look for a missing one', () => {
+    const parsed = parseRoadReportSettings({
+      ...createRoadReportSettings(),
+      chapters: [{ ...createReportChapter('plan-profile', 'pp'), planDisplayId: 'gone' }],
+    })
+    expect(parsed.chapters[0].planDisplayId).toBe('gone')
+    const html = book({ planDisplayId: 'gone' })
+    expect(html).toContain('data-configuration="PGMaps default"')
+    expect(html).toContain('stroke="#d97706"')
+  })
+})

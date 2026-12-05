@@ -71,12 +71,12 @@
       "focus": "2018 adult population estimates",
       "visibleLayerIds": ["grizzly-density"],
       "legend": [
-        { "label": "Fewer than 5", "color": "#d1e5f0" },
-        { "label": "5–9", "color": "#92c5de" },
-        { "label": "10–19", "color": "#4393c3" },
-        { "label": "20–29", "color": "#2166ac" },
-        { "label": "30 or more", "color": "#053061" },
-        { "label": "Extirpated / no estimate", "color": "#6b7280" }
+        { "label": "Fewer than 5", "color": "#d1e5f0", "layerId": "grizzly-density" },
+        { "label": "5–9", "color": "#92c5de", "layerId": "grizzly-density" },
+        { "label": "10–19", "color": "#4393c3", "layerId": "grizzly-density" },
+        { "label": "20–29", "color": "#2166ac", "layerId": "grizzly-density" },
+        { "label": "30 or more", "color": "#053061", "layerId": "grizzly-density" },
+        { "label": "Extirpated / no estimate", "color": "#6b7280", "layerId": "grizzly-density" }
       ],
       "callout": { "label": "Highest density", "value": "48.9 / 1,000 km²", "detail": "North Selkirk Grizzly Bear Population Unit." },
       "camera": { "center": [-122.5, 52.5], "zoom": 4.5 }
@@ -89,12 +89,12 @@
       "focus": "NatureServe threat classification",
       "visibleLayerIds": ["grizzly-threat"],
       "legend": [
-        { "label": "Very high", "color": "#7f0000" },
-        { "label": "High", "color": "#d7301f" },
-        { "label": "Medium", "color": "#fc8d59" },
-        { "label": "Low", "color": "#fdcc8a" },
-        { "label": "Negligible", "color": "#fef0d9" },
-        { "label": "Not ranked", "color": "#6b7280" }
+        { "label": "Very high", "color": "#7f0000", "layerId": "grizzly-threat" },
+        { "label": "High", "color": "#d7301f", "layerId": "grizzly-threat" },
+        { "label": "Medium", "color": "#fc8d59", "layerId": "grizzly-threat" },
+        { "label": "Low", "color": "#fdcc8a", "layerId": "grizzly-threat" },
+        { "label": "Negligible", "color": "#fef0d9", "layerId": "grizzly-threat" },
+        { "label": "Not ranked", "color": "#6b7280", "layerId": "grizzly-threat" }
       ],
       "callout": { "label": "Threat categories", "value": "7 components", "detail": "Select a unit to read its component classifications." },
       "camera": { "center": [-126.5, 54.8], "zoom": 4.25 }
@@ -107,11 +107,11 @@
       "focus": "Mapped mortality history",
       "visibleLayerIds": ["grizzly-mortality"],
       "legend": [
-        { "label": "0", "color": "#f2f0f7" },
-        { "label": "1–49", "color": "#dadaeb" },
-        { "label": "50–99", "color": "#bcbddc" },
-        { "label": "100–249", "color": "#807dba" },
-        { "label": "250 or more", "color": "#54278f" }
+        { "label": "0", "color": "#f2f0f7", "layerId": "grizzly-mortality" },
+        { "label": "1–49", "color": "#dadaeb", "layerId": "grizzly-mortality" },
+        { "label": "50–99", "color": "#bcbddc", "layerId": "grizzly-mortality" },
+        { "label": "100–249", "color": "#807dba", "layerId": "grizzly-mortality" },
+        { "label": "250 or more", "color": "#54278f", "layerId": "grizzly-mortality" }
       ],
       "callout": { "label": "Mapped records", "value": "13,676", "detail": "Historic records joined to the displayed population units." },
       "camera": { "center": [-126.5, 54.8], "zoom": 4.25 }

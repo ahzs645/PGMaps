@@ -526,8 +526,20 @@ are explanatory keys, not individual category filters. Set `legend` on a scene t
 derived one would be noisy:
 
 ```json
-"legend": [{ "label": "Census North", "color": "#2563eb" }]
+"legend": [
+  { "label": "Census North", "color": "#2563eb", "layerId": "census-north-south" },
+  { "label": "Study area", "color": "#0f172a" }
+]
 ```
+
+Give each entry the `layerId` of the scene layer it keys (one of the scene's
+`visibleLayerIds`; the audit checks it). The Map layers panel lists the entry
+under that layer's name, dims it with the layer, and the layer's toggle stays
+beside its key. An entry without `layerId` stands for the scene as a whole: it
+is listed after the layers and hidden once the reader has turned every listed
+layer off. A scene layer that no entry names is still listed, as one toggle row
+with its own colour (a split dot of its first colours when it is categorized),
+never as a heading over an empty key.
 
 ## Source loading and growth
 

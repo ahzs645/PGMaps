@@ -4,20 +4,16 @@
   "sector": "crown-agency",
   "framing": "regional",
   "sourceUrl": "https://icbc.com/about-icbc/reconciliation",
-  "note": "Province-wide acknowledgement; head office near Eslhá7an on Squamish Nation territory.",
+  "note": "The cited acknowledgment describes the province-wide scope of ICBC’s work.",
   "statement": "ICBC respectfully acknowledges that we are privileged to live and work on the traditional and ancestral homelands, both unceded and treatied",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Squamish"
-  ],
+  "acknowledges": [],
   "campuses": [
     {
       "name": "North Vancouver (HQ)",
       "latitude": 49.31,
       "longitude": -123.083,
-      "acknowledges": [
-        "Squamish"
-      ]
+      "acknowledges": []
     }
   ]
 }

@@ -62,6 +62,12 @@ const TOPICS: Record<string, TopicDef[]> = {
       rules: ['fom', 'fom-review', 'fom-window'],
     },
     {
+      id: 'bcts-fom',
+      label: 'BC Timber Sales forest operations map (FRPA §15.2; FPPR §§34.7, 34.9)',
+      sections: [],
+      rules: ['bcts-fom', 'bcts-fom-review', 'bcts-fom-window'],
+    },
+    {
       id: 'permits',
       label: 'Cutting and road permits (Forest Act §52.02, §52.05, §117)',
       sections: [],

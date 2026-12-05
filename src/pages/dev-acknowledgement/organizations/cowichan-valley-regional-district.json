@@ -25,18 +25,8 @@
       "name": "CVRD office",
       "latitude": 48.779,
       "longitude": -123.7077,
-      "acknowledges": [
-        "Quw'utsun First Nation",
-        "Malahat Nation",
-        "Pauquachin First Nation",
-        "Ts'uubaa-asatx Nation",
-        "Halalt First Nation",
-        "Penelakut Tribe",
-        "Stz'uminus First Nation",
-        "Lyackson First Nation",
-        "Ditidaht First Nation",
-        "Pacheedaht First Nation"
-      ]
+      "acknowledges": []
     }
-  ]
+  ],
+  "regionName": "the Cowichan Valley Regional District"
 }

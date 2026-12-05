@@ -2,6 +2,10 @@
 
 Reviewed against the stored whole BC Laws texts on 28 November 2026. The dated specification is `packages/legal-rules/dated/bc-forest-permits.json`; the existing current `1.4.0` release is preserved.
 
+## December 3, 2026 update
+
+Release `1.5.0` separates BC Timber Sales map rules under FRPA §15.2 and FPPR §§34.7 and 34.9 from the FSP holder’s permit rules. The corrected dated releases `1.5.20240715`, `1.5.20260101` and `1.5.20260521` use the existing historical intervals. The February 2026 whole FPPR PDF was checked against the November XML for §§34.7 and 34.9 with the same section comparison used for the earlier permit rules. The `1.4` releases below remain available for saved reviews. The April 1 to July 14, 2024 gap still requires whole texts of the FRPA and Forest Act for that period.
+
 ## Installed coverage
 
 | Release        | Inclusive review dates | Reading of the law                                                                                                                                                                     |

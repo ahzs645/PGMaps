@@ -8,6 +8,7 @@ import {
   FileText,
   FolderKanban,
   FolderOpen,
+  Footprints,
   Layers,
   Map as MapIcon,
   PanelRight,
@@ -57,7 +58,7 @@ const ProjectScoreMapPreview = lazy(() =>
   import('@/maps/scorebuilder/ProjectScoreMapPreview').then((m) => ({ default: m.ProjectScoreMapPreview })),
 )
 
-import { KIND_LABELS, iconClass } from './projectPresentation'
+import { KIND_LABELS, iconClass, scenesAddToLayers } from './projectPresentation'
 import {
   ProjectPortalVectorAnchor,
   ProjectPortalVectorStack,
@@ -66,11 +67,37 @@ import {
   type ProjectVectorPick,
 } from './ProjectPortalVectorLayer'
 import { withBase } from '@/lib/dataUrl'
-type ControllerTab = 'layers' | 'project'
+type ControllerTab = 'layers' | 'project' | 'factors'
 const CONTROLLER_TABS: readonly TabOption<ControllerTab>[] = [
   { value: 'layers', label: 'Layers' },
   { value: 'project', label: 'Project' },
 ]
+const CONTROLLER_TABS_WITH_FACTORS: readonly TabOption<ControllerTab>[] = [
+  ...CONTROLLER_TABS,
+  { value: 'factors', label: 'Factors' },
+]
+
+/** The walkability factor controls a score package's map offers, as the preview reports them. */
+interface ProjectFactors {
+  available: boolean
+  model: string
+}
+
+/** Heading over the factor controls, which the map preview portals in below it. */
+function FactorsSection({ model, hostRef }: { model: string; hostRef: (element: HTMLDivElement | null) => void }) {
+  return (
+    <div>
+      <div className="mb-3 flex items-center gap-2">
+        <Footprints className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-foreground">Walkability MI factors</div>
+          <div className="truncate text-xs text-muted-foreground">{model}</div>
+        </div>
+      </div>
+      <div ref={hostRef} />
+    </div>
+  )
+}
 
 const HEALTH_AUTHORITY_BOUNDARIES_URL = withBase('/data/boundaries/BCMoH/simplified/health_authorities.json')
 const NORTHERN_HEALTH_FILTER = ['==', ['get', 'HLTH_AUTHORITY_NAME'], 'Northern']
@@ -393,11 +420,15 @@ function ProjectWorkspaceMap({
   project,
   visibleLayerIds,
   rasterOpacity,
+  factorsHost,
+  onFactorsChange,
   className,
 }: {
   project: ProjectPackage
   visibleLayerIds: Set<string>
   rasterOpacity: number
+  factorsHost: HTMLElement | null
+  onFactorsChange: (factors: ProjectFactors) => void
   className?: string
 }) {
   if (project.portalMap) {
@@ -420,6 +451,8 @@ function ProjectWorkspaceMap({
         project={project}
         showScoreSurface={showScoreSurface}
         showPoints={showPoints}
+        factorsHost={factorsHost}
+        onFactorsChange={onFactorsChange}
         className={className}
       />
     )
@@ -530,6 +563,8 @@ function ProjectController({
   onLayerToggle,
   rasterOpacity,
   onRasterOpacityChange,
+  factors,
+  factorsHostRef,
   className,
 }: {
   project: ProjectPackage
@@ -539,6 +574,8 @@ function ProjectController({
   onLayerToggle: (layerId: string) => void
   rasterOpacity: number
   onRasterOpacityChange: (value: number) => void
+  factors: ProjectFactors
+  factorsHostRef: (element: HTMLDivElement | null) => void
   className?: string
 }) {
   const recipeBars = projectRecipeBars(project)
@@ -550,7 +587,7 @@ function ProjectController({
           label="Project controls"
           idPrefix="project-controller"
           value={activeTab}
-          options={CONTROLLER_TABS}
+          options={factors.available ? CONTROLLER_TABS_WITH_FACTORS : CONTROLLER_TABS}
           onChange={onTabChange}
           className="[&>[role=tab]]:flex-1 [&>[role=tab]]:justify-center"
         />
@@ -573,6 +610,8 @@ function ProjectController({
             />
           </div>
         )}
+
+        {activeTab === 'factors' && <FactorsSection model={factors.model} hostRef={factorsHostRef} />}
 
         {activeTab === 'project' && (
           <div className="space-y-4">
@@ -629,8 +668,20 @@ function clampPanelWidth(width: number, fallback: number) {
 
 function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; onBack: () => void }) {
   const isMobile = useIsMobile()
-  const [activeTab, setActiveTab] = useState<ControllerTab>('project')
+  const [selectedTab, setActiveTab] = useState<ControllerTab>('project')
   const [activeSceneIndex, setActiveSceneIndex] = useState(0)
+  // The factor controls live in the map preview (lazy, with the score pipeline)
+  // and are portalled into whichever host the layout shows.
+  const [factors, setFactors] = useState<ProjectFactors>({ available: false, model: '' })
+  const [desktopFactorsHost, setDesktopFactorsHost] = useState<HTMLDivElement | null>(null)
+  const [mobileFactorsHost, setMobileFactorsHost] = useState<HTMLDivElement | null>(null)
+  const onFactorsChange = useCallback(
+    (next: ProjectFactors) =>
+      setFactors((current) => (current.available === next.available && current.model === next.model ? current : next)),
+    [],
+  )
+  const activeTab: ControllerTab = selectedTab === 'factors' && !factors.available ? 'project' : selectedTab
+  const showScenes = scenesAddToLayers(project)
   const [rasterOpacity, setRasterOpacity] = useState(() =>
     project.portalMap?.rasterLayers.some((layer) => layer.vectorManifest) ? 100 : 82,
   )
@@ -710,31 +761,33 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
           ]}
         />
 
-        <div className="mb-4">
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <BookOpen className="h-3.5 w-3.5" />
-            Story Scenes
+        {showScenes && (
+          <div className="mb-4">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <BookOpen className="h-3.5 w-3.5" />
+              Story Scenes
+            </div>
+            <div className="space-y-2">
+              {project.scenes.map((scene, index) => (
+                <button
+                  key={scene.label}
+                  type="button"
+                  onClick={() => applyScene(index)}
+                  className={cn(
+                    'w-full rounded-md border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-muted/50',
+                    index === activeSceneIndex && 'border-primary bg-primary/5',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-foreground">{scene.label}</span>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <div className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{scene.text}</div>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="space-y-2">
-            {project.scenes.map((scene, index) => (
-              <button
-                key={scene.label}
-                type="button"
-                onClick={() => applyScene(index)}
-                className={cn(
-                  'w-full rounded-md border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-muted/50',
-                  index === activeSceneIndex && 'border-primary bg-primary/5',
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-foreground">{scene.label}</span>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <div className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{scene.text}</div>
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
 
       {labUrl && (
@@ -759,6 +812,8 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
       onLayerToggle={toggleLayer}
       rasterOpacity={rasterOpacity}
       onRasterOpacityChange={setRasterOpacity}
+      factors={factors}
+      factorsHostRef={setDesktopFactorsHost}
       className="h-full rounded-none border-0 border-l shadow-none"
     />
   )
@@ -777,33 +832,35 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
       )}
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <BookOpen className="h-3.5 w-3.5" />
-            Story Scenes
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {project.scenes.map((scene, index) => (
-              <button
-                key={scene.label}
-                type="button"
-                onClick={() => applyScene(index)}
-                className={cn(
-                  'rounded-md border bg-background px-3 py-2 text-left text-sm font-semibold text-foreground transition-colors',
-                  index === activeSceneIndex ? 'border-primary bg-primary/5' : 'hover:bg-muted/50',
-                )}
-              >
-                {scene.label}
-              </button>
-            ))}
-          </div>
-          {activeScene && (
-            <div className="mt-2 rounded-md border bg-muted/20 p-3">
-              <div className="text-sm font-semibold text-foreground">{activeScene.title}</div>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">{activeScene.text}</p>
+        {showScenes && (
+          <div>
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <BookOpen className="h-3.5 w-3.5" />
+              Story Scenes
             </div>
-          )}
-        </div>
+            <div className="grid grid-cols-2 gap-2">
+              {project.scenes.map((scene, index) => (
+                <button
+                  key={scene.label}
+                  type="button"
+                  onClick={() => applyScene(index)}
+                  className={cn(
+                    'rounded-md border bg-background px-3 py-2 text-left text-sm font-semibold text-foreground transition-colors',
+                    index === activeSceneIndex ? 'border-primary bg-primary/5' : 'hover:bg-muted/50',
+                  )}
+                >
+                  {scene.label}
+                </button>
+              ))}
+            </div>
+            {activeScene && (
+              <div className="mt-2 rounded-md border bg-muted/20 p-3">
+                <div className="text-sm font-semibold text-foreground">{activeScene.title}</div>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{activeScene.text}</p>
+              </div>
+            )}
+          </div>
+        )}
 
         <LayerStackControls
           project={project}
@@ -812,6 +869,8 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
           rasterOpacity={rasterOpacity}
           onRasterOpacityChange={setRasterOpacity}
         />
+
+        {factors.available && <FactorsSection model={factors.model} hostRef={setMobileFactorsHost} />}
       </div>
     </div>
   )
@@ -828,7 +887,9 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
         mobilePeek={
           <div className="min-w-0 text-left">
             <div className="truncate text-xs font-semibold text-foreground">{project.title}</div>
-            <div className="truncate text-xs text-muted-foreground">{activeScene?.title ?? project.region}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {(showScenes && activeScene?.title) || project.region}
+            </div>
           </div>
         }
         showMobilePeek
@@ -843,6 +904,8 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
             project={project}
             visibleLayerIds={visibleLayerIds}
             rasterOpacity={rasterOpacity}
+            factorsHost={isMobile ? mobileFactorsHost : desktopFactorsHost}
+            onFactorsChange={onFactorsChange}
             className="h-full min-h-0"
           />
         </div>

@@ -11,11 +11,11 @@ import type {
 
 export const defaultSources: Record<SourceKey, boolean> = {
   verified: true,
-  nativeLand: false,
+  nativeLand: true,
   cad: false,
-  treaty: false,
-  reserve: false,
-  local: false,
+  treaty: true,
+  reserve: true,
+  local: true,
 }
 export type BuilderLocation = {
   id: string

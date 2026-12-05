@@ -40,7 +40,7 @@ export function LidarLegend({ controller, className }: { controller: LidarContro
     : !forestLegend && analysisOptions.mode
       ? ANALYSIS_MODES.find((item) => item.id === analysisOptions.mode)?.note
       : !surfaceVisible && !forestLegend
-        ? basemap === 'vector'
+        ? basemap === 'map'
           ? 'Vector context only'
           : basemap === 'satellite'
             ? 'Satellite context only'

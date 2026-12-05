@@ -684,6 +684,25 @@ if (project.workspace?.type === 'map-explorer') {
           })
         }
       }
+      if (scene?.legend !== undefined) {
+        if (!Array.isArray(scene.legend)) {
+          errors.push(`${scope}.legend must be an array when provided`)
+        } else {
+          scene.legend.forEach((entry, entryIndex) => {
+            const entryScope = `${scope}.legend[${entryIndex}]`
+            requireString(entry, 'label', entryScope)
+            requireString(entry, 'color', entryScope)
+            // A named layer lists the entry under it in the Map layers panel;
+            // without one the entry stands for the scene as a whole.
+            if (entry?.layerId === undefined) return
+            if (!storyLayerIds.has(entry.layerId)) {
+              errors.push(`${entryScope}.layerId references unknown story layer ${String(entry.layerId)}`)
+            } else if (!scene.visibleLayerIds?.includes(entry.layerId)) {
+              errors.push(`${entryScope}.layerId must also appear in the scene's visibleLayerIds`)
+            }
+          })
+        }
+      }
       if (scene?.layerOverrides !== undefined) {
         if (
           typeof scene.layerOverrides !== 'object' ||

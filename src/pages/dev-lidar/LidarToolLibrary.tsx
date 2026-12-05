@@ -1,91 +1,80 @@
-import { ArrowUpRight, Layers3 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Layers3, Sprout } from 'lucide-react'
+import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { LIDAR_TOOL_ICONS } from './LidarToolLayout'
-import { LIDAR_TOOLS, toolPath } from './workspaceTools'
+import { LIDAR_TOOLS, toolPath, type LidarToolId } from './workspaceTools'
+
+/** Each tool's tile colour: data and coverage slate, forest emerald, terrain cyan, buildings amber. */
+const TOOL_COLORS: Record<LidarToolId, string> = {
+  coverage: 'bg-slate-700',
+  data: 'bg-slate-700',
+  inventory: 'bg-emerald-700',
+  volume: 'bg-green-800',
+  compare: 'bg-teal-700',
+  canopy: 'bg-emerald-700',
+  maps: 'bg-teal-700',
+  tiles: 'bg-emerald-700',
+  trees: 'bg-emerald-700',
+  forestry: 'bg-green-800',
+  species: 'bg-emerald-700',
+  buildings: 'bg-amber-700',
+  transects: 'bg-cyan-700',
+}
+
+const RESTORATION_PATH = '/dev/lidar/restoration'
+
+/** The LiDAR hub: every LiDAR page as a card, on the same frame as /dev and /dev/forestry. */
+const LIDAR_ENTRIES: DevEntry[] = [
+  ...LIDAR_TOOLS.map((tool) => ({
+    title: tool.title,
+    description: tool.description,
+    detail: tool.outputs,
+    href: toolPath(tool.id),
+    icon: LIDAR_TOOL_ICONS[tool.id],
+    color: TOOL_COLORS[tool.id],
+    label: toolPath(tool.id),
+  })),
+  {
+    title: 'LiDAR road restoration',
+    description:
+      'Process local LAS/LAZ tiles in your browser: slope, mean first-return height, vegetation strata and ground-return density.',
+    detail: 'LAS/LAZ · GeoTIFF rasters · mean-height cells',
+    href: RESTORATION_PATH,
+    icon: Sprout,
+    color: 'bg-emerald-700',
+    label: RESTORATION_PATH,
+  },
+]
 
 export function LidarToolLibrary({ valid = true }: { valid?: boolean }) {
   return (
     <div
-      className="theme-tint-emerald min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-8"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-gradient-to-b from-background to-muted/30"
       aria-label="LiDAR tool library"
     >
-      <div className="mx-auto max-w-5xl">
+      <div className="container mx-auto px-4 pb-8 pt-24 sm:px-6 sm:pb-12 sm:pt-28 md:py-12">
         <ToolPageHeader
-          className="mb-0"
+          size="lg"
+          className="mb-8 sm:mb-10"
           back={<DevLibraryBackLink />}
-          eyebrow="BC 093G086 · original LiDAR + processed products"
+          eyebrow="LiDAR"
           eyebrowIcon={Layers3}
-          eyebrowClassName="text-emerald-700 dark:text-emerald-400"
+          eyebrowClassName="text-muted-foreground"
           title="LiDAR tools"
-          description="Explore the completed BC examples, or open Import & data to view your own point clouds and processed layers. Imported data stays in its own workspace; example analyses use the bundled BC tile."
+          description="BC's LiDAR coverage, your own point clouds and the processed BC 093G086 tile: canopy, trees, volume, buildings and terrain. Imported data stays in its own workspace; the examples use the bundled tile, with each method and its limits inside the tool."
         />
         {!valid && (
-          <div role="alert" className="mt-3">
-            <InlineAlert tone="warning">That LiDAR tool was not found. Choose a workspace below.</InlineAlert>
+          <div role="alert" className="-mt-4 mb-6">
+            <InlineAlert tone="warning">That LiDAR tool was not found. Choose a tool below.</InlineAlert>
           </div>
         )}
-        <section
-          className="mt-5 rounded-lg border border-emerald-700/30 bg-emerald-500/5 p-4"
-          aria-label="Completed LiDAR examples"
-        >
-          <h2 className="font-semibold">Start with a completed example</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Open the processed BC canopy and tree results immediately, or inspect BC VRI timber volume with LiDAR
-            context. No upload or setup required to view these results.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(
-              [
-                [toolPath('coverage'), 'Where BC has LiDAR'],
-                [toolPath('inventory'), 'Tree inventory & polygon summaries'],
-                [toolPath('canopy'), 'BC canopy map'],
-                [toolPath('maps'), 'LiDAR canopy vs Meta and ETH'],
-                [toolPath('tiles'), 'Canopy from your own tiles'],
-                [toolPath('compare'), 'Tree model results & 3D'],
-                [toolPath('volume'), 'BC inventory volume & harvest scenarios'],
-                ['/dev/lidar/restoration', 'Local LiDAR road restoration'],
-              ] as const
-            ).map(([to, label]) => (
-              <Link
-                key={to}
-                to={to}
-                className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-muted touch:min-h-10"
-              >
-                {label}
-                <ArrowUpRight className="size-3" aria-hidden="true" />
-              </Link>
-            ))}
-          </div>
-        </section>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {LIDAR_TOOLS.map((tool) => {
-            const Icon = LIDAR_TOOL_ICONS[tool.id]
-            return (
-              <Link
-                key={tool.id}
-                to={toolPath(tool.id)}
-                className="group flex flex-col rounded-lg border bg-card p-5 transition-all duration-200 hover:border-primary/50 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 font-semibold">
-                    <Icon className="size-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                    {tool.title}
-                  </h2>
-                  <ArrowUpRight className="size-4 text-muted-foreground transition-colors group-hover:text-primary" />
-                </div>
-                <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{tool.description}</p>
-                <p className="mt-4 text-xs font-medium text-emerald-800 dark:text-emerald-300">{tool.outputs}</p>
-              </Link>
-            )
-          })}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {LIDAR_ENTRIES.map((entry) => (
+            <DevCard key={entry.href} {...entry} />
+          ))}
         </div>
-        <p className="mt-6 text-xs text-muted-foreground">
-          84.6 million source returns · candidate-based analyses · source methods and limitations are available inside
-          each workspace.
-        </p>
       </div>
     </div>
   )

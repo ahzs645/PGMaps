@@ -576,7 +576,7 @@ describe('semantic generation regressions', () => {
     expect(
       matchRelationshipPlace(
         graph,
-        { fullAddress: '1499 George Street, Prince George, BC', latitude: 53.8939, longitude: -122.8136 },
+        { fullAddress: '1499 George St, Prince George, BC', latitude: 53.8939, longitude: -122.8136 },
         '',
         options,
       ),

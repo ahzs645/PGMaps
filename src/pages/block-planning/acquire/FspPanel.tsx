@@ -7,6 +7,7 @@ import { setRecordIds } from '../edits'
 import type { Block, Plan } from '../plan'
 import { groundFootprint, groundReadCurrent, groundReadOf } from '../ground/record'
 import { bctsPlanOf, CHANNEL_CATALOGUE } from './channels'
+import { reviewedPermitTenure } from './gaps'
 import {
   fspHistory,
   readFspAmendments,
@@ -42,6 +43,7 @@ const fetchOf = (url: string, init?: RequestInit) => fetch(url, init)
  */
 export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Edit; block: Block; schedule: string }) {
   const ids = recordIdsOf(plan, block.id)
+  const tenure = reviewedPermitTenure(plan, block.id)
   const ground = groundReadOf(plan, block.id, schedule)
   const fromGround = ground && groundReadCurrent(plan, ground) ? unitsFromGroundRead(ground) : null
   const [units, setUnits] = useState<Read<FspUnit[]>>({ status: 'idle' })
@@ -154,7 +156,10 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
           {rows.status === 'failed' && <InlineAlert tone="error">Not read: {rows.error}</InlineAlert>}
           {rows.status === 'read' &&
             fspIds.map((id) => {
-              const h = fspHistory(id, rows.value, ids.permitIssued)
+              const timberSale =
+                tenure === 'BC Timber Sales, under a timber sale licence' || (!tenure && Boolean(bctsPlanOf(id)))
+              const permitIssued = timberSale ? undefined : ids.permitIssued
+              const h = fspHistory(id, rows.value, permitIssued)
               return (
                 <div key={id} className="space-y-1 rounded-md border p-2" data-testid={`fsp-history-${id}`}>
                   <p className="font-medium">FSP {id}</p>
@@ -166,7 +171,7 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
                           {a.approved ? ` · approved ${a.approved}` : a.decided ? ` · decided ${a.decided}` : ''}
                           {h.atIssue?.number === a.number && (
                             <Badge tone="info" size="sm" className="ml-1.5">
-                              Latest approved by {ids.permitIssued}
+                              Latest approved by {permitIssued}
                             </Badge>
                           )}
                         </li>
@@ -184,9 +189,11 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
                     <p className="text-warning">The layer skips amendment {h.skipped.join(', ')}.</p>
                   )}
                   <p className="text-2xs text-muted-foreground">
-                    {ids.permitIssued
-                      ? 'The amendment approved by the permit’s issue date is a candidate only: the layer misses amendments, and one approved may not yet have taken effect.'
-                      : 'State when the cutting permit was issued (Records to get → Identifiers) to see which amendment the layer puts before it.'}
+                    {timberSale
+                      ? 'For a timber sale licence, verify the plan and amendment that applied on the advertisement date.'
+                      : permitIssued
+                        ? 'The amendment approved by the permit’s issue date is a candidate. Check its effective date and any permit amendment that added this area.'
+                        : 'State when the cutting permit was issued (Records to get → Identifiers) to see which amendment the layer puts before it.'}
                   </p>
                 </div>
               )
