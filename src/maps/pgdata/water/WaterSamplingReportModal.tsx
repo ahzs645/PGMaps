@@ -5,7 +5,14 @@ import { RecordDialog } from '@/components/ui/record-dialog'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { formatDate } from '../shared'
-import { firstDate, firstString, formatUnknown, getNoticeDetailsUrl, parseSampleLocation } from './utils'
+import {
+  firstDate,
+  firstString,
+  formatUnknown,
+  getNoticeDetailsUrl,
+  noticeSourceNames,
+  parseSampleLocation,
+} from './utils'
 import { EmptyWaterDetail, WaterNoticeCard } from './WaterDetails'
 import type { WaterSampleRow } from './types'
 import type { WaterState } from './useWaterData'
@@ -21,12 +28,8 @@ export function WaterSamplingReportModal({ water, onClose }: { water: WaterState
     (sum, notice) => sum + Math.max(1, notice.sourceCount),
     0,
   )
-  const healthSpaceNoticeCount = water.selectedFacilityNotices.filter(
-    (notice) => notice.primarySource === 'HealthSpace',
-  ).length
-  const waterTodayNoticeCount = water.selectedFacilityNotices.filter(
-    (notice) => notice.primarySource === 'WaterToday',
-  ).length
+  const listedBy = (name: string) =>
+    water.selectedFacilityNotices.filter((notice) => noticeSourceNames(notice.source).includes(name)).length
   const earliestNoticeDate = water.selectedFacilityNotices.reduce<Date | null>((earliest, notice) => {
     if (!notice.date) return earliest
     return !earliest || notice.date < earliest ? notice.date : earliest
@@ -42,8 +45,9 @@ export function WaterSamplingReportModal({ water, onClose }: { water: WaterState
       ? [
           { label: 'Active notices', value: formatNumber(water.selectedFacilityNotices.length) },
           { label: 'Source records', value: formatNumber(sourceRecordCount) },
-          { label: 'HealthSpace', value: formatNumber(healthSpaceNoticeCount) },
-          { label: 'WaterToday', value: formatNumber(waterTodayNoticeCount) },
+          { label: 'HealthSpace', value: formatNumber(listedBy('HealthSpace')) },
+          { label: 'WaterToday', value: formatNumber(listedBy('WaterToday')) },
+          { label: 'Interior Health', value: formatNumber(listedBy('Interior Health')) },
           { label: 'Earliest', value: formatDate(earliestNoticeDate?.toISOString()), compact: true },
         ]
       : water.layerMode === 'samples'
@@ -76,7 +80,7 @@ export function WaterSamplingReportModal({ water, onClose }: { water: WaterState
       closeLabel="Close sampling report"
       source={
         facility.primarySource ||
-        (facility.noticeOnly ? 'WaterToday / HealthSpace combined notices' : 'Northern Health Authority HealthSpace')
+        (facility.noticeOnly ? 'Combined drinking water notices' : 'Northern Health Authority HealthSpace')
       }
       sourceHref={detailsUrl || undefined}
       onClose={onClose}

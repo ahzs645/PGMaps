@@ -161,8 +161,8 @@ export const DATASETS = {
   water: {
     title: 'Drinking water facilities, samples, and combined notices',
     description:
-      'Drinking water facilities with bacteriological sample rows, chemical result rows, and combined active water notices from HealthSpace and WaterToday.',
-    source: 'BC drinking water public data extracts, Northern Health HealthSpace, and WaterToday',
+      'Drinking water facilities with bacteriological sample rows, chemical result rows, and combined active water notices from HealthSpace, WaterToday and Interior Health.',
+    source: 'BC drinking water public data extracts, Northern Health HealthSpace, WaterToday, and Interior Health',
     coverage: 'British Columbia drinking water facilities and active notices, mapped where coordinates are available',
     license: 'Source-dependent open data',
     formats: ['JSON', 'JSON manifest'],

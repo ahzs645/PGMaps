@@ -1,3 +1,5 @@
+import type { WaterNoticeKind } from './noticeKinds'
+
 export type WaterBoundarySource = 'bcHealth' | 'regionalDistrict' | 'census' | 'watershed' | 'nrAdmin'
 export type WaterBoundaryLevel =
   | 'healthAuthority'
@@ -47,6 +49,8 @@ export interface WaterFacility {
   geocodePartialMatch?: boolean
   noticeOnly?: boolean
   noticeIds?: string[]
+  /** One kind for each of the facility's notices, in the same order as `noticeIds`. */
+  noticeKinds?: WaterNoticeKind[]
   primarySource?: string
   mergeBucket?: string
   sourceCount?: number
@@ -69,6 +73,7 @@ export interface WaterNoticeRow {
   facilityId: string
   facilityName: string
   type: string
+  kind: WaterNoticeKind
   status: string
   date: Date | null
   latitude: number | null

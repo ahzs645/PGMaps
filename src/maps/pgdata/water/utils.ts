@@ -12,6 +12,7 @@ import type {
   WaterSampleRow,
 } from './types'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { noticeKindOf } from './noticeKinds'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -254,6 +255,11 @@ export function normalizeNotice(record: Record<string, unknown>, index: number):
   ])
   const validLatitude = latitude != null && Math.abs(latitude) <= 90 ? latitude : null
   const validLongitude = longitude != null && Math.abs(longitude) <= 180 ? longitude : null
+  const type = firstString(
+    record,
+    ['noticeType', 'notice_type', 'type', 'advisoryType', 'advisory_type'],
+    'Active notice',
+  )
 
   return {
     id: firstString(record, ['noticeId', 'notice_id', 'id'], `notice-${index}`),
@@ -274,7 +280,8 @@ export function normalizeNotice(record: Record<string, unknown>, index: number):
       'water_system_name',
       'name',
     ]),
-    type: firstString(record, ['noticeType', 'notice_type', 'type', 'advisoryType', 'advisory_type'], 'Active notice'),
+    type,
+    kind: noticeKindOf(type),
     status: firstString(record, ['status', 'noticeStatus', 'notice_status'], 'Active'),
     date: firstDate(record, [
       'issuedDate',
@@ -392,6 +399,27 @@ function getNoticeSourceRecord(record: Record<string, unknown>, sourceName: stri
     sources.filter(isRecord).find((source) => String(source.source ?? '').toLowerCase() === sourceName.toLowerCase()) ??
     null
   )
+}
+
+/** The sources that list a notice, the one it is read from first. */
+export function noticeSourceNames(record: Record<string, unknown>): string[] {
+  const names: string[] = []
+  const primary = firstString(record, ['primary_source'])
+  if (primary) names.push(primary)
+  if (Array.isArray(record.sources)) {
+    for (const source of record.sources.filter(isRecord)) {
+      const name = typeof source.source === 'string' ? source.source.trim() : ''
+      if (name && !names.includes(name)) names.push(name)
+    }
+  }
+  return names
+}
+
+/** One source's own value for a notice, such as WaterToday's details beside Interior Health's reason. */
+export function getNoticeSourceDetail(notice: WaterNoticeRow, sourceName: string, key: string): string {
+  const source = getNoticeSourceRecord(notice.source, sourceName)
+  const value = source?.[key]
+  return typeof value === 'string' ? value.trim() : ''
 }
 
 export function getNoticeDetail(notice: WaterNoticeRow, key: string): string {

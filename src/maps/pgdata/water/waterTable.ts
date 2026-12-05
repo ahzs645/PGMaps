@@ -1,7 +1,9 @@
 import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource } from '@/components/map/useMapTable'
 import { WATER_POINT_COLORS } from './constants'
+import { noticeKindLabel } from './noticeKinds'
 import type { WaterFacility, WaterNoticeRow, WaterSampleRow } from './types'
+import { noticeSourceNames } from './utils'
 
 export const WATER_FACILITIES_SOURCE = 'water-facilities'
 
@@ -57,10 +59,11 @@ const SAMPLE_COLUMNS = [
 const NOTICE_COLUMNS = [
   textColumn<WaterNoticeRow>('facility', 'Facility', (notice) => notice.facilityName, { width: 240 }),
   textColumn<WaterNoticeRow>('type', 'Notice', (notice) => notice.type),
+  textColumn<WaterNoticeRow>('kind', 'Kind', (notice) => noticeKindLabel(notice.kind), { width: 160 }),
   textColumn<WaterNoticeRow>('status', 'Status', (notice) => notice.status, { width: 110 }),
   dateColumn<WaterNoticeRow>('date', 'Issued', (notice) => notice.date),
   textColumn<WaterNoticeRow>('location', 'Location', (notice) => notice.locationSummary, { width: 220 }),
-  textColumn<WaterNoticeRow>('source', 'Source', (notice) => notice.primarySource),
+  textColumn<WaterNoticeRow>('source', 'Source', (notice) => noticeSourceNames(notice.source).join(' + ')),
 ]
 
 /**
