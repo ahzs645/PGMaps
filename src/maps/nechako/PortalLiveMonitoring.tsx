@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { downloadText } from '@/lib/download'
 import { errorText, portalRead, portalLayerAttributes, PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
 import { csvExport } from './data/monitoring'
@@ -473,7 +474,7 @@ export function PortalLiveMonitoring({
               Chart and report this page
             </Button>
           </div>
-          <div className="max-h-80 overflow-auto">
+          <TableFrame maxHeight="max-h-80" bordered={false} label="Live observations">
             <EngineeringTable variant="text">
               <thead>
                 <tr>
@@ -492,7 +493,7 @@ export function PortalLiveMonitoring({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
         </>
       )}
     </section>

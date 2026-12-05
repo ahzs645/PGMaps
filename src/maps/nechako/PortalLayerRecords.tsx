@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { downloadText } from '@/lib/download'
 import { errorText, portalLayerAttributes, portalRead, PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
 import { nativeId } from './data/monitoringRelations'
@@ -145,7 +146,7 @@ export function PortalLayerRecords({
       {data && (
         <>
           <p className="text-sm">{data.rows.length} returned source records · columns retain their native labels</p>
-          <div className="max-h-80 overflow-auto">
+          <TableFrame maxHeight="max-h-80" bordered={false} label="Source layer attributes">
             <EngineeringTable variant="text">
               <thead>
                 <tr>
@@ -206,7 +207,7 @@ export function PortalLayerRecords({
                 })}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
               Previous attribute page

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InfoTip } from '@/components/ui/info-tip'
 import { EmptyHint } from '@/components/ui/result-list'
 import { RankedBarList } from '@/components/ui/ranked-bar-list'
@@ -24,43 +25,45 @@ function TableCaption({ children, about, label }: { children: ReactNode; about: 
 export function StandTable({ rows, area }: { rows: EstimatedTree[]; area: number }) {
   const groups = standTable(rows, area)
   return (
-    <div className="overflow-x-auto">
+    <div>
       <TableCaption
         label="About the stand table"
         about="Detected candidates by species assumption / reviewed assignment and estimated or entered DBH in 5 cm classes. This is not a free-growing or well-spaced stocking survey. Known-volume sums omit unavailable estimates."
       >
         Candidates by species and 5 cm DBH class · not a stocking survey
       </TableCaption>
-      <EngineeringTable>
-        <thead>
-          <tr>
-            <ColumnHeader label="Species" className="text-left" />
-            <ColumnHeader label="DBH" unit="cm" />
-            <ColumnHeader label="Count" />
-            <ColumnHeader label="Candidates/ha" />
-            <ColumnHeader label="Known BA" unit="m²/ha" />
-            <ColumnHeader label="Total" unit="m³" />
-            <ColumnHeader label="Merchant" unit="m³/ha" />
-            <ColumnHeader label="Volume known" />
-          </tr>
-        </thead>
-        <tbody>
-          {groups.map((g) => (
-            <tr key={g.species + g.diameter}>
-              <td className="text-left">{g.species}</td>
-              <td>{g.diameter}</td>
-              <td>{g.n}</td>
-              <td>{number(g.n_ha)}</td>
-              <td>{number(g.basal_ha, 2)}</td>
-              <td>{g.known ? number(g.total, 2) : 'Unavailable'}</td>
-              <td>{number(g.merchant_ha, 2)}</td>
-              <td>
-                {g.known}/{g.n}
-              </td>
+      <TableFrame bordered={false}>
+        <EngineeringTable>
+          <thead>
+            <tr>
+              <ColumnHeader label="Species" className="text-left" />
+              <ColumnHeader label="DBH" unit="cm" />
+              <ColumnHeader label="Count" />
+              <ColumnHeader label="Candidates/ha" />
+              <ColumnHeader label="Known BA" unit="m²/ha" />
+              <ColumnHeader label="Total" unit="m³" />
+              <ColumnHeader label="Merchant" unit="m³/ha" />
+              <ColumnHeader label="Volume known" />
             </tr>
-          ))}
-        </tbody>
-      </EngineeringTable>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <tr key={g.species + g.diameter}>
+                <td className="text-left">{g.species}</td>
+                <td>{g.diameter}</td>
+                <td>{g.n}</td>
+                <td>{number(g.n_ha)}</td>
+                <td>{number(g.basal_ha, 2)}</td>
+                <td>{g.known ? number(g.total, 2) : 'Unavailable'}</td>
+                <td>{number(g.merchant_ha, 2)}</td>
+                <td>
+                  {g.known}/{g.n}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
       {!groups.length && <EmptyHint className="mt-2">No candidates meet this selection.</EmptyHint>}
     </div>
   )
@@ -80,48 +83,50 @@ export function MethodTable({
 }) {
   const left = inventoryRows(data, method, rules, reviews, polygon).filter((r) => r.review.status !== 'excluded')
   return (
-    <div className="overflow-x-auto">
+    <div>
       <TableCaption
         label="About the method comparison"
         about="Greedy nearest canopy-apex matching within 5 m, one-to-one, within each common core. This is cross-method agreement, not accuracy. ForestTools uses 16 m CHM buffers; neural results use their inference buffers; FORA uses core-only returns. Surface crowns and 3D instances are different objects."
       >
         Nearest-apex matches within 5 m · agreement, not accuracy
       </TableCaption>
-      <EngineeringTable>
-        <thead>
-          <tr>
-            <ColumnHeader label="Method" className="text-left" />
-            <ColumnHeader label="Candidates" />
-            <ColumnHeader label="Matched to selected" />
-            <ColumnHeader label="Unmatched selected / other" />
-            <ColumnHeader label="Mean distance" unit="m" />
-            <ColumnHeader label="Other − selected height" unit="m" />
-          </tr>
-        </thead>
-        <tbody>
-          {data.methods.map((m) => {
-            const right = inventoryRows(data, m.id, rules, reviews, polygon).filter(
-                (r) => r.review.status !== 'excluded',
-              ),
-              match = matchInventories(left, right)
-            return (
-              <tr key={m.id} aria-selected={method === m.id}>
-                <td className="text-left">
-                  {m.name}
-                  {method === m.id ? ' (selected)' : ''}
-                </td>
-                <td>{right.length}</td>
-                <td>{match.matches.length}</td>
-                <td>
-                  {match.unmatched_left} / {match.unmatched_right}
-                </td>
-                <td>{number(match.mean_distance, 2)}</td>
-                <td>{number(match.height_difference, 2)}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </EngineeringTable>
+      <TableFrame bordered={false}>
+        <EngineeringTable>
+          <thead>
+            <tr>
+              <ColumnHeader label="Method" className="text-left" />
+              <ColumnHeader label="Candidates" />
+              <ColumnHeader label="Matched to selected" />
+              <ColumnHeader label="Unmatched selected / other" />
+              <ColumnHeader label="Mean distance" unit="m" />
+              <ColumnHeader label="Other − selected height" unit="m" />
+            </tr>
+          </thead>
+          <tbody>
+            {data.methods.map((m) => {
+              const right = inventoryRows(data, m.id, rules, reviews, polygon).filter(
+                  (r) => r.review.status !== 'excluded',
+                ),
+                match = matchInventories(left, right)
+              return (
+                <tr key={m.id} aria-selected={method === m.id}>
+                  <td className="text-left">
+                    {m.name}
+                    {method === m.id ? ' (selected)' : ''}
+                  </td>
+                  <td>{right.length}</td>
+                  <td>{match.matches.length}</td>
+                  <td>
+                    {match.unmatched_left} / {match.unmatched_right}
+                  </td>
+                  <td>{number(match.mean_distance, 2)}</td>
+                  <td>{number(match.height_difference, 2)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
     </div>
   )
 }

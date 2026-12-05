@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { FORM_INPUT_CLASS, FormField, NumberField, SelectField } from '@/components/ui/form-field'
 import { CollapsibleSection, InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { PaginationControls } from '@/components/ui/pagination-controls'
@@ -269,7 +270,7 @@ export function ShinyReferenceResults({
               browser category transitions. Showing {paged.first}–{paged.last} of {filtered.length} filtered rows.
             </p>
             {paged.visible.length ? (
-              <div className="overflow-x-auto">
+              <TableFrame bordered={false}>
                 <EngineeringTable rowHeaders className="whitespace-normal text-xs [&_td]:py-2 [&_tbody_th]:py-2">
                   <caption className="sr-only">Shiny reference field differences</caption>
                   <thead>
@@ -308,7 +309,7 @@ export function ShinyReferenceResults({
                     ))}
                   </tbody>
                 </EngineeringTable>
-              </div>
+              </TableFrame>
             ) : (
               <p role="status" className="text-sm">
                 No reference rows match these filters.

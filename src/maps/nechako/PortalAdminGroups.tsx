@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { portalRead, errorText } from '@/lib/nechakoPortal'
 type Member = { uid: number; name: string; member: boolean; primary: boolean }
 export function PortalAdminGroups({
@@ -97,7 +98,7 @@ export function PortalAdminGroups({
       </Button>
       {edited.length > 0 && (
         <>
-          <div className="max-h-80 overflow-auto rounded border">
+          <TableFrame maxHeight="max-h-80" label="Group membership">
             <EngineeringTable variant="text" className="text-sm">
               <thead>
                 <tr>
@@ -141,7 +142,7 @@ export function PortalAdminGroups({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           <Button
             variant="outline"
             disabled={!canWrite || busy}

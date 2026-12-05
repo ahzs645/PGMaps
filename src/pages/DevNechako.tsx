@@ -6,6 +6,7 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { ExternalLink } from '@/components/ui/text-button'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { NECHAKO_PORTAL } from '@/lib/nechakoPortal'
 import { PortalLayers } from '@/maps/nechako/PortalLayers'
 import { PortalFormats } from '@/maps/nechako/PortalChecks'
@@ -98,7 +99,7 @@ function Comparison() {
         monitoring extracts and project packages persist through Local workbench. Source mutations remain restricted to
         existing reviewed development adapters or the original portal.
       </InlineAlert>
-      <div className="overflow-x-auto rounded-lg border">
+      <TableFrame>
         <EngineeringTable
           variant="text"
           rowHeaders
@@ -124,9 +125,9 @@ function Comparison() {
             ))}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
       <h3 className="text-lg font-semibold">Data types and conversion</h3>
-      <div className="overflow-x-auto rounded-lg border">
+      <TableFrame>
         <EngineeringTable
           variant="text"
           rowHeaders
@@ -151,7 +152,7 @@ function Comparison() {
             ))}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
       <h3 className="text-lg font-semibold">CORS and maintenance</h3>
       <ul className="list-disc space-y-2 pl-5 text-sm">
         <li>

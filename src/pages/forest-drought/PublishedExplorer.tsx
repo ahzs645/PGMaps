@@ -7,6 +7,7 @@ import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { FormField, StyledSelect, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -385,11 +386,10 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   ))}
                 </div>
               </div>
-              <div
-                className="overflow-x-auto pb-1"
-                tabIndex={0}
-                role="region"
-                aria-label="Species and period comparison table; scroll horizontally for all periods"
+              <TableFrame
+                bordered={false}
+                className="pb-1"
+                label="Species and period comparison table; scroll horizontally for all periods"
               >
                 <EngineeringTable className="text-xs [&_td]:py-3">
                   <caption className="sr-only">
@@ -441,7 +441,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                     ))}
                   </tbody>
                 </EngineeringTable>
-              </div>
+              </TableFrame>
               <p className="px-4 py-3 text-xs text-muted-foreground">
                 Download includes all ten species and original numeric precision, regardless of the species filter.
               </p>

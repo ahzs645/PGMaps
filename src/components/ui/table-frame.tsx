@@ -1,4 +1,4 @@
-import type { HTMLAttributes, Key, ReactNode } from 'react'
+import { forwardRef, type HTMLAttributes, type Key, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import { csvRows } from '@pgmaps/geo-toolkit/export'
 import { Button } from '@/components/ui/button'
@@ -66,23 +66,26 @@ function plural(count: number, noun: readonly [string, string]) {
  * footer with the row count, a CSV button and any other actions. Pages keep their own toolbars
  * (filters, `ScheduleToolbar`) above it; the frame is only the box and what sits under it.
  */
-export function TableFrame({
-  children,
-  label,
-  maxHeight,
-  fill = false,
-  bordered = true,
-  stickyHeader = true,
-  count,
-  total,
-  noun = ['row', 'rows'],
-  csv,
-  actions,
-  empty,
-  className,
-  frameClassName,
-  ...props
-}: TableFrameProps) {
+export const TableFrame = forwardRef<HTMLDivElement, TableFrameProps>(function TableFrame(
+  {
+    children,
+    label,
+    maxHeight,
+    fill = false,
+    bordered = true,
+    stickyHeader = true,
+    count,
+    total,
+    noun = ['row', 'rows'],
+    csv,
+    actions,
+    empty,
+    className,
+    frameClassName,
+    ...props
+  }: TableFrameProps,
+  ref,
+) {
   if (count === 0 && empty !== undefined)
     return <div className={frameClassName}>{typeof empty === 'string' ? <EmptyHint>{empty}</EmptyHint> : empty}</div>
 
@@ -97,6 +100,7 @@ export function TableFrame({
     : undefined
   const box = (
     <div
+      ref={ref}
       role={label ? 'region' : undefined}
       aria-label={label}
       tabIndex={label ? 0 : undefined}
@@ -149,7 +153,7 @@ export function TableFrame({
       )}
     </div>
   )
-}
+})
 
 export interface DataTableColumn<Row> {
   /** Stable id, also the React key. */

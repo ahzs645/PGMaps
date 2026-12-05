@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { RecordDialog } from '@/components/ui/record-dialog'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { formatDate } from '../shared'
 import {
   firstDate,
@@ -223,24 +224,22 @@ function WaterSamplingGrid({ samples }: { samples: WaterSampleRow[] }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-background shadow-sm">
-      <div className="max-h-[58vh] overflow-auto">
-        <EngineeringTable variant="text" className="w-auto min-w-full [&_td]:px-3 [&_td]:py-2">
-          <thead className="sticky top-0 z-10 uppercase tracking-wide text-muted-foreground">
-            <tr>
-              {SAMPLE_COLUMNS.map((label) => (
-                <ColumnHeader key={label} label={label} className="px-3 py-2 font-semibold" />
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {samples.map((sample, index) => (
-              <WaterSamplingGridRow key={`${sample.id}-${index}`} sample={sample} />
+    <TableFrame maxHeight="max-h-[58vh]" className="bg-background shadow-sm" label="Sample rows">
+      <EngineeringTable variant="text" className="w-auto min-w-full [&_td]:px-3 [&_td]:py-2">
+        <thead className="uppercase tracking-wide text-muted-foreground">
+          <tr>
+            {SAMPLE_COLUMNS.map((label) => (
+              <ColumnHeader key={label} label={label} className="px-3 py-2 font-semibold" />
             ))}
-          </tbody>
-        </EngineeringTable>
-      </div>
-    </div>
+          </tr>
+        </thead>
+        <tbody>
+          {samples.map((sample, index) => (
+            <WaterSamplingGridRow key={`${sample.id}-${index}`} sample={sample} />
+          ))}
+        </tbody>
+      </EngineeringTable>
+    </TableFrame>
   )
 }
 

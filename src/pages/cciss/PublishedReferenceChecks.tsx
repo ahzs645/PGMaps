@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { PaginationControls } from '@/components/ui/pagination-controls'
@@ -83,7 +84,7 @@ export function PublishedReferenceChecks({ report, source }: { report: ShinyRepo
               },
             ]}
           />
-          <div className="overflow-x-auto">
+          <TableFrame bordered={false}>
             <EngineeringTable variant="text" className="text-sm">
               <caption className="sr-only">Published period-class comparisons</caption>
               <thead>
@@ -107,7 +108,7 @@ export function PublishedReferenceChecks({ report, source }: { report: ShinyRepo
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           {!rows.length && <p className="text-sm">No rows match this filter.</p>}
           <p className="text-xs text-muted-foreground">
             Showing {paged.first}–{paged.last} of {rows.length} filtered rows.

@@ -1,4 +1,5 @@
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { CheckboxField, StyledSelect } from '@/components/ui/form-field'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
@@ -277,7 +278,7 @@ function ComparisonDetailsDialog({
         </section>
         <section className="space-y-2">
           <h3 className="font-medium">All methods and versions</h3>
-          <div className="overflow-x-auto">
+          <TableFrame bordered={false}>
             <EngineeringTable>
               <thead>
                 <tr>
@@ -300,7 +301,7 @@ function ComparisonDetailsDialog({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           <details>
             <summary className="cursor-pointer font-medium">Processing parameters</summary>
             <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-3xs">

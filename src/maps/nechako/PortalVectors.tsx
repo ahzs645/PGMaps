@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { ColorField } from '@/components/ui/color-field'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { downloadText } from '@/lib/download'
 import { errorText } from '@/lib/nechakoPortal'
 import { csvExport } from './data/monitoring'
@@ -647,7 +648,7 @@ export function PortalVectors({
               Next vector records
             </Button>
           </div>
-          <div className="max-h-64 overflow-auto">
+          <TableFrame maxHeight="max-h-64" bordered={false} label="Vector attributes">
             <EngineeringTable variant="text" className="w-auto">
               <thead>
                 <tr>
@@ -678,7 +679,7 @@ export function PortalVectors({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           <details>
             <summary className="cursor-pointer text-sm">Edit geometry and properties (GeoJSON)</summary>
             <Button size="sm" variant="outline" onClick={() => setEdit(JSON.stringify(selected.data, null, 2))}>

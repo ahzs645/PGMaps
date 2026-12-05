@@ -4,6 +4,7 @@ import { ChartViewport, TimeSeriesChart } from '@pgmaps/geo-toolkit/visualizatio
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { HoverTip } from '@/components/ui/info-tip'
 import { PaginationControls } from '@/components/ui/pagination-controls'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
@@ -552,7 +553,7 @@ function WeatherObservations({
       )}
       {selection.length > 0 && (
         <div className="space-y-2">
-          <div className="overflow-x-auto">
+          <TableFrame bordered={false}>
             <EngineeringTable rowHeaders>
               <caption className="sr-only">Weather observations</caption>
               <thead>
@@ -576,7 +577,7 @@ function WeatherObservations({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           <PaginationControls
             page={page}
             pageCount={pageCount}

@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { PaginationControls } from '@/components/ui/pagination-controls'
@@ -170,7 +171,7 @@ export function ComparisonResults({ left, right }: { left: ComparisonSnapshot; r
           complete source snapshots.
         </p>
         {paged.visible.length ? (
-          <div className="overflow-x-auto">
+          <TableFrame bordered={false}>
             <EngineeringTable rowHeaders className="whitespace-normal text-xs [&_td]:py-2 [&_tbody_th]:py-2">
               <caption className="sr-only">CCISS aligned comparison</caption>
               <thead>
@@ -211,7 +212,7 @@ export function ComparisonResults({ left, right }: { left: ComparisonSnapshot; r
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
         ) : (
           <p role="status" className="text-sm">
             No rows match these filters.
