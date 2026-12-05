@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CheckCircle2, CircleDashed, OctagonAlert, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ToolSubsection } from '@/components/ui/tool-section'
 import { downloadText } from '@/lib/download'
@@ -31,8 +32,6 @@ import {
   useCableLayoutEntry,
 } from './cableLayout/useCableLayout'
 import type { CableLine, TerrainSource } from './types'
-import { insetBox } from '@/components/ui/inset-box'
-import { cn } from '@/lib/utils'
 
 type NumericKey = keyof typeof SUPPORT_LAYOUT_LIMITS
 const SEARCH: NumericKey[] = [
@@ -362,34 +361,36 @@ export function CableSupportsSection({
             {result.ropeLengthM !== null && ` · rope ${n0(result.ropeLengthM)} m between end supports`}
           </p>
           {result.reason !== 'none' && <InlineAlert tone="warning">{layoutReasonText(result)}</InlineAlert>}
-          <EngineeringTable rowHeaders compact data-testid="cable-supports-limits">
-            <thead>
-              <tr>
-                <ColumnHeader label="Check" className="text-left" />
-                <ColumnHeader label="Limit" />
-                <ColumnHeader label="Layout" />
-              </tr>
-            </thead>
-            <tbody>
-              {layoutLimitRows(result, settings, line.rigging!.minClearanceM).map((row) => (
-                <tr key={row.id} data-state={row.state}>
-                  <th scope="row">
-                    <span className="mr-1 inline-block align-middle">
-                      <LimitIcon state={row.state} />
-                    </span>
-                    <LocateRow line={line} rowId={row.id} result={result} settings={settings}>
-                      {row.label}
-                    </LocateRow>
-                  </th>
-                  <td className="whitespace-normal">{row.limit}</td>
-                  <td className="whitespace-normal">{row.value}</td>
+          <TableFrame bordered={false}>
+            <EngineeringTable rowHeaders compact data-testid="cable-supports-limits">
+              <thead>
+                <tr>
+                  <ColumnHeader label="Check" className="text-left" />
+                  <ColumnHeader label="Limit" />
+                  <ColumnHeader label="Layout" />
                 </tr>
-              ))}
-            </tbody>
-          </EngineeringTable>
-          <div className={cn(insetBox({ padding: 'none' }), 'max-h-56 overflow-auto overscroll-none')}>
+              </thead>
+              <tbody>
+                {layoutLimitRows(result, settings, line.rigging!.minClearanceM).map((row) => (
+                  <tr key={row.id} data-state={row.state}>
+                    <th scope="row">
+                      <span className="mr-1 inline-block align-middle">
+                        <LimitIcon state={row.state} />
+                      </span>
+                      <LocateRow line={line} rowId={row.id} result={result} settings={settings}>
+                        {row.label}
+                      </LocateRow>
+                    </th>
+                    <td className="whitespace-normal">{row.limit}</td>
+                    <td className="whitespace-normal">{row.value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </EngineeringTable>
+          </TableFrame>
+          <TableFrame maxHeight="max-h-56" className="bg-card" label="Supports">
             <EngineeringTable data-testid="cable-supports-table">
-              <thead className="sticky top-0">
+              <thead>
                 <tr>
                   <ColumnHeader label="" className="text-left" />
                   <ColumnHeader label="Station" unit="m" />
@@ -417,8 +418,8 @@ export function CableSupportsSection({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
-          <div className={cn(insetBox({ padding: 'none' }), 'max-h-40 overflow-auto overscroll-none')}>
+          </TableFrame>
+          <TableFrame maxHeight="max-h-40" className="bg-card" label="Spans">
             <EngineeringTable compact data-testid="cable-spans-table">
               <SpanColumns />
               <tbody>
@@ -438,7 +439,7 @@ export function CableSupportsSection({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
         </div>
       )}
     </RoadSection>

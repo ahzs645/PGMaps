@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { ExternalLink } from '@/components/ui/text-button'
 import { CollapsibleSection, InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { CheckboxField } from '@/components/ui/form-field'
@@ -801,9 +802,7 @@ export function NetworkPlanningDialog({
             <>
               <p className="text-xs text-muted-foreground">{review.prepared.provenance}</p>
               {review.results.length > 1 && (
-                <div
-                  className={cn(insetBox({ padding: 'none', tone: 'background' }), 'overflow-x-auto overscroll-none')}
-                >
+                <TableFrame className="bg-background">
                   <EngineeringTable rowHeaders>
                     <caption className="whitespace-normal p-2 text-left text-xs font-semibold">
                       Method comparison · relative objective, unique edge lengths
@@ -848,7 +847,7 @@ export function NetworkPlanningDialog({
                       ))}
                     </tbody>
                   </EngineeringTable>
-                </div>
+                </TableFrame>
               )}
               <NetworkResultPreview prepared={review.prepared} result={activeResult} selectedPathId={activePath?.id} />
               <StatGroup
@@ -872,7 +871,7 @@ export function NetworkPlanningDialog({
                   </ul>
                 </InlineAlert>
               )}
-              <div className={cn(insetBox({ padding: 'none', tone: 'background' }), 'overflow-x-auto overscroll-none')}>
+              <TableFrame className="bg-background">
                 <EngineeringTable variant="text" rowHeaders aria-label="Network target outcomes">
                   <thead>
                     <tr>
@@ -895,7 +894,7 @@ export function NetworkPlanningDialog({
                     ))}
                   </tbody>
                 </EngineeringTable>
-              </div>
+              </TableFrame>
               {activeResult.paths.length > 0 && (
                 <Panel title="Use a branch">
                   <Field

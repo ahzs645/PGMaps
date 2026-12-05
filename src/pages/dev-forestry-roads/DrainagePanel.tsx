@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { StatGroup } from '@/components/ui/stat-group'
 import { ReadoutGrid } from '@/components/ui/readout-grid'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -369,44 +370,46 @@ export function DrainagePanel({
           <section aria-label="Stream crossings">
             <h3 className="mb-1 font-medium">Stream crossings</h3>
             {run.crossings.length ? (
-              <EngineeringTable>
-                <thead>
-                  <tr>
-                    <ColumnHeader label="Enters" unit="station" className="text-left" />
-                    <ColumnHeader label="Catchment" unit="ha" />
-                    <ColumnHeader label="Leaves" unit="station" />
-                    <ColumnHeader label="Carried" unit="m" />
-                    <ColumnHeader label="Culvert" className="text-left" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {run.crossings.map((c) => {
-                    const bad = c.redirected && !c.throughCulvertId
-                    return (
-                      <tr key={c.id} data-state={bad ? 'redirected' : 'ok'}>
-                        <td className="text-left">{station(c.chainage)}</td>
-                        <td>{n(c.areaHa, 2)}</td>
-                        <td>{station(c.exitChainage)}</td>
-                        <td className={bad ? 'font-medium text-danger' : undefined}>{n(c.divertedM)}</td>
-                        <td className="text-left">
-                          {c.throughCulvertId
-                            ? 'Passes through'
-                            : c.culvertId
-                              ? 'Nearby, bypassed'
-                              : bad
-                                ? 'None: road redirects it'
-                                : 'None'}
-                          {!c.throughCulvertId && onShowCulverts && (
-                            <button className="ml-2 underline" onClick={() => onShowCulverts(c.chainage)}>
-                              Add culvert
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </EngineeringTable>
+              <TableFrame bordered={false}>
+                <EngineeringTable>
+                  <thead>
+                    <tr>
+                      <ColumnHeader label="Enters" unit="station" className="text-left" />
+                      <ColumnHeader label="Catchment" unit="ha" />
+                      <ColumnHeader label="Leaves" unit="station" />
+                      <ColumnHeader label="Carried" unit="m" />
+                      <ColumnHeader label="Culvert" className="text-left" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {run.crossings.map((c) => {
+                      const bad = c.redirected && !c.throughCulvertId
+                      return (
+                        <tr key={c.id} data-state={bad ? 'redirected' : 'ok'}>
+                          <td className="text-left">{station(c.chainage)}</td>
+                          <td>{n(c.areaHa, 2)}</td>
+                          <td>{station(c.exitChainage)}</td>
+                          <td className={bad ? 'font-medium text-danger' : undefined}>{n(c.divertedM)}</td>
+                          <td className="text-left">
+                            {c.throughCulvertId
+                              ? 'Passes through'
+                              : c.culvertId
+                                ? 'Nearby, bypassed'
+                                : bad
+                                  ? 'None: road redirects it'
+                                  : 'None'}
+                            {!c.throughCulvertId && onShowCulverts && (
+                              <button className="ml-2 underline" onClick={() => onShowCulverts(c.chainage)}>
+                                Add culvert
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </EngineeringTable>
+              </TableFrame>
             ) : (
               <p className="text-muted-foreground">
                 No stream above the threshold crosses the road on existing ground.
@@ -428,52 +431,54 @@ export function DrainagePanel({
               </InlineAlert>
             )}
             {run.lowPoints.length ? (
-              <EngineeringTable>
-                <thead>
-                  <tr>
-                    {batch && <ColumnHeader label="Pick" />}
-                    <ColumnHeader label="Station" className="text-left" />
-                    <ColumnHeader label="Stretch" className="text-left" />
-                    <ColumnHeader label="Side" />
-                    <ColumnHeader label="Kind" />
-                    <ColumnHeader label="Outlets" />
-                    <ColumnHeader label="Draining" unit="ha" />
-                    <ColumnHeader label="Depth" unit="m" />
-                    <ColumnHeader label="Culvert" className="text-left" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {run.lowPoints.map((p) => (
-                    <tr key={p.id}>
-                      {batch && (
-                        <td>
-                          {!p.throughCulvert && (
-                            <input
-                              type="checkbox"
-                              aria-label={`Pick site at ${formatRoadStation(p.chainage)}`}
-                              checked={batch.selected.has(p.id)}
-                              disabled={stale}
-                              onChange={() => batch.toggle(p.id)}
-                            />
-                          )}
-                        </td>
-                      )}
-                      <td className="text-left">{station(p.chainage)}</td>
-                      <td className="text-left">
-                        {p.toChainage > p.fromChainage
-                          ? `${formatRoadStation(p.fromChainage)}–${formatRoadStation(p.toChainage)}`
-                          : '—'}
-                      </td>
-                      <td>{p.sides.length > 1 ? 'both' : p.side}</td>
-                      <td>{p.kind === 'pond' ? 'ponds' : 'leaves road'}</td>
-                      <td>{n(p.outlets)}</td>
-                      <td>{n(p.areaHa, 2)}</td>
-                      <td>{p.depthM > 0 ? n(p.depthM, 2) : '—'}</td>
-                      <td className="text-left">{p.throughCulvert ? 'Through culvert' : 'None'}</td>
+              <TableFrame bordered={false}>
+                <EngineeringTable>
+                  <thead>
+                    <tr>
+                      {batch && <ColumnHeader label="Pick" />}
+                      <ColumnHeader label="Station" className="text-left" />
+                      <ColumnHeader label="Stretch" className="text-left" />
+                      <ColumnHeader label="Side" />
+                      <ColumnHeader label="Kind" />
+                      <ColumnHeader label="Outlets" />
+                      <ColumnHeader label="Draining" unit="ha" />
+                      <ColumnHeader label="Depth" unit="m" />
+                      <ColumnHeader label="Culvert" className="text-left" />
                     </tr>
-                  ))}
-                </tbody>
-              </EngineeringTable>
+                  </thead>
+                  <tbody>
+                    {run.lowPoints.map((p) => (
+                      <tr key={p.id}>
+                        {batch && (
+                          <td>
+                            {!p.throughCulvert && (
+                              <input
+                                type="checkbox"
+                                aria-label={`Pick site at ${formatRoadStation(p.chainage)}`}
+                                checked={batch.selected.has(p.id)}
+                                disabled={stale}
+                                onChange={() => batch.toggle(p.id)}
+                              />
+                            )}
+                          </td>
+                        )}
+                        <td className="text-left">{station(p.chainage)}</td>
+                        <td className="text-left">
+                          {p.toChainage > p.fromChainage
+                            ? `${formatRoadStation(p.fromChainage)}–${formatRoadStation(p.toChainage)}`
+                            : '—'}
+                        </td>
+                        <td>{p.sides.length > 1 ? 'both' : p.side}</td>
+                        <td>{p.kind === 'pond' ? 'ponds' : 'leaves road'}</td>
+                        <td>{n(p.outlets)}</td>
+                        <td>{n(p.areaHa, 2)}</td>
+                        <td>{p.depthM > 0 ? n(p.depthM, 2) : '—'}</td>
+                        <td className="text-left">{p.throughCulvert ? 'Through culvert' : 'None'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </EngineeringTable>
+              </TableFrame>
             ) : (
               <p className="text-muted-foreground">
                 No flow of {n(Math.max(0.05, (LOW_POINT_MIN_CELLS * run.cellM ** 2) / 10_000), 2)} ha or more leaves the
@@ -538,7 +543,7 @@ export function DrainagePanel({
                     </article>
                   ))}
                 </div>
-                <div className="hidden md:block">
+                <TableFrame bordered={false} className="hidden md:block">
                   <EngineeringTable>
                     <thead>
                       <tr>
@@ -583,7 +588,7 @@ export function DrainagePanel({
                       ))}
                     </tbody>
                   </EngineeringTable>
-                </div>
+                </TableFrame>
               </>
             ) : (
               <p className="text-muted-foreground">

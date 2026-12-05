@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { DisclosureCard } from '@/components/ui/disclosure'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { downloadText } from '@/lib/download'
 import { DesignSidebar as SidebarBody, type SidebarProps as BodyProps } from './DesignSidebarBody'
@@ -187,7 +188,7 @@ export function DesignSidebar(props: SidebarProps) {
             </InlineAlert>
           )}
           <CorridorPreview review={review} />
-          <div className="mt-4 overflow-x-auto overscroll-none">
+          <TableFrame bordered={false} className="mt-4">
             <EngineeringTable rowHeaders>
               <caption className="whitespace-normal pb-2 text-left text-sm font-medium">Ground along each line</caption>
               <thead>
@@ -225,7 +226,7 @@ export function DesignSidebar(props: SidebarProps) {
                 })}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           <p className="mt-3 text-xs text-muted-foreground" data-testid="road-optimization-run">
             {review.result.minimumRadiusM === null
               ? 'Straight, no curves'

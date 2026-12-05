@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { NumberField } from './Controls'
 import { formatRoadStation } from './Charts'
@@ -110,9 +111,9 @@ export function RoadGeometryFitPanel({
             the line.
           </p>
           {fit.bends.length > 0 && (
-            <div className="max-h-48 overflow-auto overscroll-none">
+            <TableFrame maxHeight="max-h-48" bordered={false} label="Fitted bends">
               <EngineeringTable>
-                <thead className="sticky top-0">
+                <thead>
                   <tr>
                     <ColumnHeader label="Bend" />
                     <ColumnHeader label="R" unit="m" />
@@ -156,7 +157,7 @@ export function RoadGeometryFitPanel({
                   })}
                 </tbody>
               </EngineeringTable>
-            </div>
+            </TableFrame>
           )}
           <Button
             size="sm"

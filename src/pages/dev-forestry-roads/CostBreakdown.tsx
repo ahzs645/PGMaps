@@ -3,6 +3,7 @@ import { MapPin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InfoTip } from '@/components/ui/info-tip'
 import { CellNumberField, NumberField, RoadSelect } from './Controls'
 import { DEFAULT_ROAD_SETTINGS } from './terrain'
@@ -456,7 +457,7 @@ export function CostBreakdown({
           </div>
         )}
         {attribution && whereOpen.has('total') && <div className={insetBox({ padding: 'md' })}>{where('total')}</div>}
-        <div className="overflow-x-auto overscroll-none">
+        <TableFrame bordered={false}>
           <EngineeringTable
             className="[&_td]:bg-background [&_th]:bg-background max-sm:[&_td]:px-1 max-sm:[&_th]:px-1"
             data-testid="road-cost-calculation"
@@ -605,7 +606,7 @@ export function CostBreakdown({
               </tr>
             </tfoot>
           </EngineeringTable>
-        </div>
+        </TableFrame>
         <RateSources
           lines={sources}
           onRemove={

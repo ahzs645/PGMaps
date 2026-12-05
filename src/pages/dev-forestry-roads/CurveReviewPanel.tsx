@@ -2,6 +2,7 @@ import { ChevronDown, Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { ReadoutGrid, type ReadoutItem } from '@/components/ui/readout-grid'
 import { downloadText } from '@/lib/download'
 import { formatRoadStation } from './Charts'
@@ -18,7 +19,6 @@ import type { Alignment, RoadAnalysis, TerrainMetadata } from './types'
 import { InfoTip } from '@/components/ui/info-tip'
 import { ScheduleToolbar } from './scheduleToolbar'
 import { insetBox } from '@/components/ui/inset-box'
-import { cn } from '@/lib/utils'
 
 const number = (value: number | null | undefined, digits = 2) =>
   value == null || !Number.isFinite(value) ? '—' : value.toLocaleString('en-CA', { maximumFractionDigits: digits })
@@ -141,12 +141,9 @@ export function CurveReviewPanel({
         </Button>
       </ScheduleToolbar>
       {/* The table scrolls in its own box so its sticky header stays visible above the review. */}
-      <div
-        className={cn(insetBox({ padding: 'none' }), 'max-h-48 overflow-auto overscroll-none')}
-        data-testid="road-curve-table-scroll"
-      >
+      <TableFrame maxHeight="max-h-48" className="bg-card" label="Curve elements" data-testid="road-curve-table-scroll">
         <EngineeringTable data-testid="road-horizontal-curve-table">
-          <thead className="sticky top-0 z-10">
+          <thead>
             <tr>
               {[
                 ['Curve', ''],
@@ -222,7 +219,7 @@ export function CurveReviewPanel({
             })}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
       {review.error && (
         <p role="alert" className="text-xs text-destructive">
           {review.error}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InfoTip } from '@/components/ui/info-tip'
 import { insetBox } from '@/components/ui/inset-box'
 import { CollapsibleSection, InlineAlert, SearchInput } from '@/components/ui/map-panels'
@@ -527,7 +528,7 @@ export function WorkedEstimates({ catalogue }: { catalogue: CostEvidenceCatalogu
         <ReferenceLink href={estimate.url}>Source</ReferenceLink> · {estimate.locator}
       </p>
       {estimate.lines.length > 0 && (
-        <div className="overflow-x-auto">
+        <TableFrame bordered={false}>
           <EngineeringTable rowHeaders compact className="[&_td]:bg-background [&_th]:bg-background">
             <thead>
               <tr>
@@ -556,7 +557,7 @@ export function WorkedEstimates({ catalogue }: { catalogue: CostEvidenceCatalogu
               </tr>
             </tbody>
           </EngineeringTable>
-        </div>
+        </TableFrame>
       )}
       <dl className={cn(insetBox({ padding: 'none' }), 'divide-y text-xs')}>
         {estimate.totals.map((total) => (

@@ -1,4 +1,5 @@
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { insetBox } from '@/components/ui/inset-box'
 import { CollapsibleSection } from '@/components/ui/map-panels'
 import { cn } from '@/lib/utils'
@@ -99,7 +100,7 @@ export function AppraisalScopePanel({ method }: { method: 'interior' | 'coast' }
           toggleProps={{ 'data-testid': 'road-appraisal-culverts-toggle' }}
         >
           {interior ? (
-            <div className="overflow-x-auto">
+            <TableFrame bordered={false}>
               <EngineeringTable rowHeaders compact className={tableClass} data-testid="road-appraisal-culverts">
                 <thead>
                   <tr>
@@ -120,9 +121,9 @@ export function AppraisalScopePanel({ method }: { method: 'interior' | 'coast' }
                   ))}
                 </tbody>
               </EngineeringTable>
-            </div>
+            </TableFrame>
           ) : (
-            <div className="overflow-x-auto">
+            <TableFrame bordered={false}>
               <EngineeringTable rowHeaders compact className={tableClass} data-testid="road-appraisal-culverts">
                 <thead>
                   <tr>
@@ -141,7 +142,7 @@ export function AppraisalScopePanel({ method }: { method: 'interior' | 'coast' }
                   ))}
                 </tbody>
               </EngineeringTable>
-            </div>
+            </TableFrame>
           )}
           <p className="text-2xs leading-4 text-muted-foreground">
             {interior
@@ -161,7 +162,7 @@ export function AppraisalScopePanel({ method }: { method: 'interior' | 'coast' }
             contentClassName="space-y-1.5 px-3 pb-3"
             toggleProps={{ 'data-testid': 'road-appraisal-equipment-toggle' }}
           >
-            <div className="overflow-x-auto">
+            <TableFrame bordered={false}>
               <EngineeringTable rowHeaders compact className={tableClass}>
                 <thead>
                   <tr>
@@ -187,8 +188,8 @@ export function AppraisalScopePanel({ method }: { method: 'interior' | 'coast' }
                   ))}
                 </tbody>
               </EngineeringTable>
-            </div>
-            <div className="overflow-x-auto">
+            </TableFrame>
+            <TableFrame bordered={false}>
               <EngineeringTable rowHeaders compact className={tableClass}>
                 <thead>
                   <tr>
@@ -205,7 +206,7 @@ export function AppraisalScopePanel({ method }: { method: 'interior' | 'coast' }
                   ))}
                 </tbody>
               </EngineeringTable>
-            </div>
+            </TableFrame>
             <p className="text-2xs leading-4 text-muted-foreground">
               2024–2025 Blue Book basis; wages effective 15 June 2024. Equipment rates already carry the operator, so a
               wage is not added to them. These are appraisal rates, not a contractor&apos;s current quote.
