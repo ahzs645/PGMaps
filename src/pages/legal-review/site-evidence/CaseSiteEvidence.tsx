@@ -144,7 +144,7 @@ export function CaseSiteEvidence({ legalCase }: { legalCase: LegalCase }) {
           </Button>
         </div>
       )}
-      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
       <p className="text-muted-foreground">
         <CitationSourceLink className="underline" href={CENSUS_LAYER.publisherUrl}>
           Statistics Canada, {MAPPED_AREA.name} ({MAPPED_AREA.id}), {CENSUS_LAYER.asOf}
