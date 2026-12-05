@@ -9159,6 +9159,490 @@
         "layerCount": 2,
         "sceneCount": 7
       }
+    },
+    {
+      "file": "vital-connections-closures-2021.json",
+      "revision": "4bf0726f070c",
+      "catalog": {
+        "slug": "vital-connections-closures-2021",
+        "title": "November 2021 flood · highway disruption snapshot",
+        "kind": "map-story",
+        "theme": "amber",
+        "owner": "PGMaps independent reconstruction",
+        "updated": "December 4, 2026",
+        "region": "Southern British Columbia",
+        "status": "Historical evidence preview",
+        "summary": "Ten reported disruptions and location references from the November 18, 2021 flood response.",
+        "sourceNote": "The snapshot is 15:00 PST (23:00 UTC). Markers use matched DriveBC archive reference points, not precise event-date road reaches. Neither Figure 3’s selected red lines nor the entire provincial closure set was recovered.",
+        "details": [
+          "Government situation reports determine the displayed status. Historical archive records supply location references and publish times. Unresolved differences are shown as such, and the layer is not for present-day trip planning."
+        ],
+        "links": [
+          {
+            "label": "Ministry status report",
+            "href": "https://docs.openinfo.gov.bc.ca/Response_Package_TRA-2021-15246.pdf#page=59"
+          },
+          {
+            "label": "Emergency coordination report, p. 100",
+            "href": "https://docs.openinfo.gov.bc.ca/Response_Package_AGR-2021-15221.pdf#page=100"
+          },
+          {
+            "label": "Historical DriveBC Events",
+            "href": "https://catalogue.data.gov.bc.ca/dataset/historical-drivebc-events"
+          },
+          {
+            "label": "PICS Figure 3",
+            "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=25"
+          },
+          {
+            "label": "Highway 7: later 15:55 advisory",
+            "href": "https://news.gov.bc.ca/releases/2021TRAN0157-002202"
+          },
+          {
+            "label": "Highway 3: prior DriveBC closure, p. 57",
+            "href": "https://docs.openinfo.gov.bc.ca/Response_Package_AGR-2021-15221.pdf#page=57"
+          },
+          {
+            "label": "Open Government Licence – British Columbia (provincial open data)",
+            "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Matched reports",
+            "value": "10"
+          },
+          {
+            "label": "Snapshot",
+            "value": "15:00 PST"
+          }
+        ],
+        "files": [
+          {
+            "label": "Closed",
+            "detail": "Attributed DriveBC reference-point features"
+          },
+          {
+            "label": "Restricted",
+            "detail": "Attributed DriveBC reference-point features"
+          },
+          {
+            "label": "Conflicting",
+            "detail": "Attributed DriveBC reference-point features"
+          },
+          {
+            "label": "Uncertain",
+            "detail": "Attributed DriveBC reference-point features"
+          }
+        ],
+        "layerCount": 4,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "vital-connections-ferry.json",
+      "revision": "6a3bcbd6d6d3",
+      "catalog": {
+        "slug": "vital-connections-ferry",
+        "title": "Ferry route lines · B.C. pilot",
+        "kind": "map-story",
+        "theme": "cyan",
+        "owner": "PGMaps independent preview",
+        "updated": "December 4, 2026",
+        "region": "British Columbia",
+        "status": "Public-data preview",
+        "summary": "Compare historical federally mapped ferry links with separately published provincial terminal points.",
+        "sourceNote": "The 2018 federal B.C. road-network package has 56 ferry line segments. The provincial terminal dataset has 104 points and is a separate source and vintage. The lines do not establish routes, service, schedules, or a terminal match.",
+        "details": [
+          "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+        ],
+        "links": [
+          {
+            "label": "PICS report · PDF page 41",
+            "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=41"
+          },
+          {
+            "label": "B.C. Ferry Terminals",
+            "href": "https://open.canada.ca/data/en/dataset/e2fc326f-847d-48a2-8b41-1b11f9941814"
+          },
+          {
+            "label": "Statistics Canada · National Road Network",
+            "href": "https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f"
+          },
+          {
+            "label": "Open Government Licence – Canada",
+            "href": "https://open.canada.ca/en/open-government-licence-canada"
+          },
+          {
+            "label": "Open Government Licence – British Columbia (provincial open data)",
+            "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Ferry segments",
+            "value": "56"
+          },
+          {
+            "label": "Terminal points",
+            "value": "104"
+          }
+        ],
+        "files": [
+          {
+            "label": "Mapped ferry links",
+            "detail": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+          },
+          {
+            "label": "Public ferry terminals",
+            "detail": "GeoBC Sites Registry"
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 2
+      }
+    },
+    {
+      "file": "vital-connections-flood.json",
+      "revision": "9d4c4ed0d69d",
+      "catalog": {
+        "slug": "vital-connections-flood",
+        "title": "November 2021 flood · mapped extent and infrastructure",
+        "kind": "map-story",
+        "theme": "cyan",
+        "owner": "PGMaps independent preview",
+        "updated": "December 4, 2026",
+        "region": "Merritt, Princeton and Sumas Prairie",
+        "status": "Public-data preview",
+        "summary": "Compare historical flood-footprint estimates with separately sourced infrastructure context.",
+        "sourceNote": "The flood service is a public assessment layer, not the exact PICS flood geometry. The Merritt road layer comes from the 2018 federal package; the permit snapshot is separately dated. Neither represents the full event-date network. No closure or outage is inferred from overlap.",
+        "details": [
+          "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+        ],
+        "links": [
+          {
+            "label": "PICS report · PDF page 25",
+            "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=25"
+          },
+          {
+            "label": "PICS report · PDF page 26",
+            "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=26"
+          },
+          {
+            "label": "B.C. source flood layer",
+            "href": "https://services1.arcgis.com/xeMpV7tU1t4KD3Ei/ArcGIS/rest/services/CSM_2021_Flood_Extent_Boundary/FeatureServer/0"
+          },
+          {
+            "label": "BCER pipeline permits",
+            "href": "https://open.canada.ca/data/en/dataset/ecf567ea-4901-4f51-a5b0-35959ca96c47"
+          },
+          {
+            "label": "Statistics Canada · National Road Network",
+            "href": "https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f"
+          },
+          {
+            "label": "Open Government Licence – Canada",
+            "href": "https://open.canada.ca/en/open-government-licence-canada"
+          },
+          {
+            "label": "Open Government Licence – British Columbia (provincial open data)",
+            "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Published assessment areas",
+            "value": "3"
+          }
+        ],
+        "files": [
+          {
+            "label": "2021 flood-extent estimates",
+            "detail": "B.C. flood contamination assessment; source-hosted SNC Lavalin layer"
+          },
+          {
+            "label": "2018 federal road lines",
+            "detail": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+          },
+          {
+            "label": "Public pipeline permit centrelines",
+            "detail": "BC Energy Regulator / B.C. Geographic Warehouse"
+          }
+        ],
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "vital-connections-pipelines.json",
+      "revision": "6895f9b07043",
+      "catalog": {
+        "slug": "vital-connections-pipelines",
+        "title": "Pipeline permits · Merritt pilot",
+        "kind": "map-story",
+        "theme": "cyan",
+        "owner": "PGMaps independent preview",
+        "updated": "December 4, 2026",
+        "region": "Merritt, B.C.",
+        "status": "Public-data preview",
+        "summary": "Explore public permitted pipeline centreline features within a regional window.",
+        "sourceNote": "BCER permit geometry is not an exact inventory of active, major pipelines. It does not establish commodity, ownership, outage history or operating status. No sensitive or nonpublic assets are added.",
+        "details": [
+          "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+        ],
+        "links": [
+          {
+            "label": "PICS report · PDF page 51",
+            "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=51"
+          },
+          {
+            "label": "BCER pipeline segment permits",
+            "href": "https://open.canada.ca/data/en/dataset/ecf567ea-4901-4f51-a5b0-35959ca96c47"
+          },
+          {
+            "label": "Open Government Licence – British Columbia (provincial open data)",
+            "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Map features",
+            "value": "25"
+          }
+        ],
+        "files": [
+          {
+            "label": "Public pipeline permit centrelines",
+            "detail": "BC Energy Regulator / B.C. Geographic Warehouse"
+          }
+        ],
+        "layerCount": 1,
+        "sceneCount": 1
+      }
+    },
+    {
+      "file": "vital-connections-rail.json",
+      "revision": "a3faf08268a8",
+      "catalog": {
+        "slug": "vital-connections-rail",
+        "title": "Rail lines · Lower Mainland pilot",
+        "kind": "map-story",
+        "theme": "cyan",
+        "owner": "PGMaps independent preview",
+        "updated": "December 4, 2026",
+        "region": "Lower Mainland, B.C.",
+        "status": "Public-data preview",
+        "summary": "Explore provincial rail-track linework in the Lower Mainland.",
+        "sourceNote": "A clipped public GeoBC railway-track export. The report’s exact active-track filter and vintage have not been recovered. Geometry is not an operating-status or carriage claim.",
+        "details": [
+          "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+        ],
+        "links": [
+          {
+            "label": "PICS report · PDF page 38",
+            "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=38"
+          },
+          {
+            "label": "B.C. Railway Track Line",
+            "href": "https://catalogue.data.gov.bc.ca/dataset/4ff93cda-9f58-4055-a372-98c22d04a9f8"
+          },
+          {
+            "label": "B.C. Ports and Terminals",
+            "href": "https://open.canada.ca/data/en/dataset/5f3c273a-7a0d-4b5f-8059-b34cc3f116c7"
+          },
+          {
+            "label": "Open Government Licence – Canada",
+            "href": "https://open.canada.ca/en/open-government-licence-canada"
+          },
+          {
+            "label": "Open Government Licence – British Columbia (provincial open data)",
+            "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+          },
+          {
+            "label": "Railway Track Line dataset and licence",
+            "href": "https://catalogue.data.gov.bc.ca/dataset/4ff93cda-9f58-4055-a372-98c22d04a9f8"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Rail segments",
+            "value": "3943"
+          },
+          {
+            "label": "Port and terminal points",
+            "value": "43"
+          }
+        ],
+        "files": [
+          {
+            "label": "Public railway track",
+            "detail": "GeoBC railway tracks"
+          },
+          {
+            "label": "Public ports and terminals",
+            "detail": "GeoBC Sites Registry"
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 1
+      }
+    },
+    {
+      "file": "vital-connections-road-recovery.json",
+      "revision": "6a3f43101c0a",
+      "catalog": {
+        "slug": "vital-connections-road-recovery",
+        "title": "Highway disruption recovery · Figure 8 classes",
+        "kind": "map-story",
+        "theme": "amber",
+        "owner": "PGMaps independent transcription",
+        "updated": "December 4, 2026",
+        "region": "British Columbia",
+        "status": "Published categories on current boundaries",
+        "summary": "Explore the five displayed recovery classes by B.C. transportation district.",
+        "sourceNote": "Recovery categories are visually transcribed from Figure 8 and joined by district name to the 11 current provincial transportation districts. Boundaries are simplified and their exact report vintage is unverified. No numeric hazard ratios, cutoffs or reopening durations are inferred.",
+        "details": [
+          "This figure uses the Ministry’s transportation districts, not local-government regional districts. The order of the five swatches is retained. Intermediate labels describe their position, not additional published legend text."
+        ],
+        "links": [
+          {
+            "label": "Original PICS figure",
+            "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=36"
+          },
+          {
+            "label": "Provincial transportation district polygons",
+            "href": "https://open.canada.ca/data/en/dataset/ee6102a7-dd95-4746-aeca-874e717f238a"
+          },
+          {
+            "label": "Rahman and Kim study",
+            "href": "https://doi.org/10.1016/j.trd.2024.104537"
+          },
+          {
+            "label": "Open Government Licence – British Columbia (provincial open data)",
+            "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Joined districts",
+            "value": "11"
+          },
+          {
+            "label": "Published swatches",
+            "value": "5"
+          }
+        ],
+        "files": [
+          {
+            "label": "Transportation district GeoJSON",
+            "detail": "Open Government Licence – British Columbia; current polygons simplified 750 m in BC Albers"
+          }
+        ],
+        "layerCount": 1,
+        "sceneCount": 1
+      }
+    },
+    {
+      "file": "vital-connections-roads.json",
+      "revision": "f6c6672b25ba",
+      "catalog": {
+        "slug": "vital-connections-roads",
+        "title": "Road surfaces · Merritt pilot",
+        "kind": "map-story",
+        "theme": "cyan",
+        "owner": "PGMaps independent preview",
+        "updated": "December 4, 2026",
+        "region": "Merritt, B.C.",
+        "status": "Public-data preview",
+        "summary": "Compare paved and unpaved road segments in the 2018 federal network snapshot around Merritt.",
+        "sourceNote": "Statistics Canada National Road Network, B.C. release 14.0 (2018 package), clipped to Merritt. Not the 2021 road inventory or Figure 6’s original provincial linework. No province-wide mileage is inferred.",
+        "details": [
+          "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+        ],
+        "links": [
+          {
+            "label": "PICS report · PDF page 31",
+            "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=31"
+          },
+          {
+            "label": "Statistics Canada · National Road Network",
+            "href": "https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f"
+          },
+          {
+            "label": "Open Government Licence – Canada",
+            "href": "https://open.canada.ca/en/open-government-licence-canada"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Map features",
+            "value": "665"
+          }
+        ],
+        "files": [
+          {
+            "label": "Paved",
+            "detail": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+          },
+          {
+            "label": "Unpaved",
+            "detail": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 1
+      }
+    },
+    {
+      "file": "vital-connections-transmission.json",
+      "revision": "68bd7be6342d",
+      "catalog": {
+        "slug": "vital-connections-transmission",
+        "title": "Public transmission lines · Fraser Valley pilot",
+        "kind": "map-story",
+        "theme": "cyan",
+        "owner": "PGMaps independent preview",
+        "updated": "December 4, 2026",
+        "region": "Fraser Valley, B.C.",
+        "status": "Public-data preview",
+        "summary": "Explore publicly mapped transmission geometry in a regional window.",
+        "sourceNote": "The published B.C. transmission line layer has no public voltage field. Generator/site inventory and the original PICS input vintages were not recovered. This is not an electrical connectivity or vulnerability model.",
+        "details": [
+          "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+        ],
+        "links": [
+          {
+            "label": "PICS report · PDF page 57",
+            "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=57"
+          },
+          {
+            "label": "B.C. Transmission Lines",
+            "href": "https://catalogue.data.gov.bc.ca/dataset/bc-transmission-lines"
+          },
+          {
+            "label": "Open Government Licence – British Columbia (provincial open data)",
+            "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+          },
+          {
+            "label": "BC Transmission Lines dataset and licence",
+            "href": "https://catalogue.data.gov.bc.ca/dataset/384d551b-dee1-4df8-8148-b3fcf865096a"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Map features",
+            "value": "50"
+          }
+        ],
+        "files": [
+          {
+            "label": "Public transmission lines",
+            "detail": "GeoBC B.C. Transmission Lines"
+          }
+        ],
+        "layerCount": 1,
+        "sceneCount": 1
+      }
     }
   ]
 }
