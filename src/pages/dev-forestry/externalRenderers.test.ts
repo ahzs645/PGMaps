@@ -9,6 +9,7 @@ import {
   needsNewPackage,
   readEngineMessage,
   engineKindOf,
+  isFigureRendererId,
   roadRendererInfo,
   roadRendererUnavailable,
   DEFAULT_ENGINE_BROWSER_OPTIONS,
@@ -23,9 +24,9 @@ import { metersPerDegree } from './visibility'
 const origin = { lng: -121.9567, lat: 53.8956, elevationMeters: 780.94 }
 
 describe('other road-view renderers', () => {
-  it('runs both engines as workers from the site’s own engines folder, under its base', () => {
+  it('runs all external engines as workers from the site’s own engines folder, under its base', () => {
     expect(roadRendererUrl('pgmaps', {})).toBeNull()
-    for (const id of ['worldgen', 'nanite'] as const) {
+    for (const id of ['worldgen', 'nanite', 'smartimposter'] as const) {
       const worker = `/engines/${id}/pgmaps-engine.js?embed`
       expect(roadRendererUrl(id, {})).toBe(worker)
       expect(roadRendererUrl(id, { BASE_URL: '/' })).toBe(worker)
@@ -66,6 +67,13 @@ describe('other road-view renderers', () => {
     // worldgen falls back to WebGL2; Nanite cannot.
     expect(roadRendererUnavailable('worldgen', { url: 'x', webGpu: false })).toBeNull()
     expect(roadRendererUnavailable('nanite', { url: 'x', webGpu: false })).toMatch(/WebGPU/)
+    expect(roadRendererUnavailable('smartimposter', { url: 'x', webGpu: false })).toMatch(/WebGPU/)
+  })
+
+  it('keeps SmartImposter as a road preview without claiming analysis capture support', () => {
+    expect(isFigureRendererId('smartimposter')).toBe(false)
+    expect(isFigureRendererId('worldgen')).toBe(true)
+    expect(isFigureRendererId('nanite')).toBe(true)
   })
 
   it('puts the drive camera in the package frame the package itself uses', () => {
