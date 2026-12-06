@@ -3,7 +3,8 @@
 # finished tiles (README, "The GPU trial"), beside a CPU-only run, then compares both outputs with
 # FAIB's rasters. Results in /content/pipe/out/gpu/.
 #   bash gpu_job.sh "2 12"        (thread counts; default: the VM's vCPUs)
-# Needs in /content/pipe: rs_tile/, rs_to_tif.py, compare_basics.py.
+# Needs in /content/pipe: rs_tile/, rs_to_tif.py, and for the FAIB comparison compare_basics.py,
+# basics_gpu.py (../basics/) and engine_gpu.py (../chm-compare/).
 set -e
 THREADS=${1:-"$(nproc)"}
 ROOT=/content/pipe
