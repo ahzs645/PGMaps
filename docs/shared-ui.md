@@ -709,7 +709,8 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   water temperature station browsers), pass `fill: true` and swap map and table
   with `MapTableSwitch` (`src/components/map/MapTableSwitch.tsx`): the
   pane fills a container the page sizes in the map's place, with no corner
-  button, grip, close button or phone card.
+  button, grip, close button or phone card. It has no All/Visible either: the
+  map is hidden, so there is no view to be inside, and it lists every row.
 - **Camera:** rows fly by default. Pass `flyOnSelect: false` when `onSelectRow`
   already moves the camera, so the two do not fight.
 - **URL:** pass `url: false` on a page that writes its URL outside the router
@@ -726,9 +727,17 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
 - Schedules on the forestry tools stay `EngineeringTable`. The table is for rows
   that sit on the map.
 
+- **Sorting and widths:** pressing a header sorts by it (ascending, descending,
+  then off); the chevron beside it opens the column's menu (each direction,
+  reset, column stats). Dragging a header's right edge sets the column's width;
+  arrow keys on the edge step it 16 px, and a double-click or Delete returns
+  the column to its flexible width. Widths and hidden columns are kept per
+  layer while the page is open.
+
 Search matches a prebuilt index and each keystroke is deferred. `tableGridLayout`
 gives the grid a definite width on purpose: sized to its content, every flexible
-track grows to the longest cell in any column.
+track grows to the longest cell in any column. A dragged column is a fixed
+track; the others still share the spare width.
 
 ## Data tables
 
@@ -742,7 +751,11 @@ Two kinds of table, one look:
 `TableFrame` (`src/components/ui/table-frame.tsx`) is the frame every
 `EngineeringTable` sits in, so no page writes its own scroll box:
 
-- **Box:** scrolls both ways, `overscroll-none`, rounded border. The table's own
+- **Box:** scrolls both ways, rounded border. It keeps a sideways swipe from
+  turning into the browser's back gesture (`overscroll-x-none`), and holds a
+  vertical scroll only when it scrolls vertically itself (`maxHeight` or `fill`):
+  a box that only scrolls sideways passes the wheel to the page, or a page under
+  a wide table would not scroll with the pointer over it. The table's own
   outer rules are dropped inside it, so an edge is drawn once. Pass
   `bordered={false}` where a card, dialog or schedule panel already frames it.
 - **Height:** `maxHeight="max-h-80"` caps it; `fill` takes the rest of a flex

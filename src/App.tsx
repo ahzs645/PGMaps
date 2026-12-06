@@ -59,6 +59,7 @@ const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
+const DevInterface = lazy(() => import('@/pages/DevInterface'))
 const DevForestDrought = lazy(() => import('@/pages/DevForestDrought'))
 const DevForestryCastor = lazy(() => import('@/pages/DevForestryCastor'))
 const DevForestryBlockSheets = lazy(() => import('@/pages/DevForestryBlockSheets'))
@@ -156,6 +157,7 @@ function App() {
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/nechako" element={<DevNechako />} />
             <Route path="/dev/nechako/portal" element={<DevNechakoPortal />} />
+            <Route path="/dev/interface" element={<DevInterface />} />
             <Route path="/dev/color-palettes" element={<DevColorPalettes />} />
             <Route path="/dev/illustrated-map" element={<DevIllustratedMap />} />
             <Route path="/dev/boundaries" element={<DevBoundaries />} />

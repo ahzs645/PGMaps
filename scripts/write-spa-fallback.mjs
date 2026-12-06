@@ -46,6 +46,7 @@ const spaRoutes = [
   'dev/legal-rules',
   'dev/contract-review',
   'dev/forestry',
+  'dev/interface',
   ...[
     'block-planning',
     'legal-review',

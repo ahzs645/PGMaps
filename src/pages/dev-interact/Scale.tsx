@@ -151,15 +151,6 @@ export function Scale({
       </div>
 
       <div className="max-w-[min(92vw,680px)] rounded-sm bg-white/80 px-1.5 py-0.5 text-center text-xs leading-4 text-slate-950 shadow-sm backdrop-blur">
-        <a
-          className="pointer-events-auto font-medium underline-offset-2 hover:underline"
-          href="https://felt.com"
-          title="Made with Felt."
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Made with Felt.
-        </a>{' '}
         <span title="Data from">Data from</span>{' '}
         <a
           className="pointer-events-auto font-medium underline-offset-2 hover:underline"

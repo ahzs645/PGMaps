@@ -106,7 +106,11 @@ export const TableFrame = forwardRef<HTMLDivElement, TableFrameProps>(function T
       tabIndex={label ? 0 : undefined}
       data-table-frame=""
       className={cn(
-        'min-w-0 overflow-auto overscroll-none',
+        // A sideways swipe never becomes the browser's back gesture. A vertical scroll is held only by a box
+        // that scrolls vertically itself: Chrome stops the wheel at any scroll box that contains it, so a table
+        // that only overflows sideways would otherwise keep the page from scrolling under the pointer.
+        'min-w-0 overflow-auto overscroll-x-none',
+        (maxHeight || fill) && 'overscroll-y-none',
         bordered && 'rounded-md border',
         bordered && DROP_OUTER_RULES,
         stickyHeader && STICKY_HEADER,

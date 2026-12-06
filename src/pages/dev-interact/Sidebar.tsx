@@ -104,7 +104,7 @@ export function DevInteractSidebar({
     >
       <SidebarSection>
         <p className="text-xs leading-5 text-muted-foreground">
-          Use this map to test the Felt-style presentation against the app's existing MapLibre stack.
+          Use this map to try search, measuring, layer visibility and feature popups on the app's MapLibre stack.
         </p>
         <div className="mt-3 space-y-2">
           {actionRows.map(({ label, icon: Icon }) => (

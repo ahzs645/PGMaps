@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dateColumn, numberColumn, textColumn } from './tableColumns'
 import {
   buildSearchIndex,
+  clampColumnWidth,
   columnText,
   defaultHiddenColumns,
   searchRows,
@@ -9,6 +10,7 @@ import {
   tableColumnStats,
   tableCsvFileName,
   tableCsvText,
+  nextSortDirection,
   tableGridLayout,
   type MapFeatureTableColumn,
 } from './mapTableModel'
@@ -38,6 +40,26 @@ describe('tableGridLayout', () => {
     const layout = tableGridLayout([name], false)
     expect(layout.template).toBe('minmax(170px, 170fr)')
     expect(layout.minWidth).toBe(170)
+  })
+
+  it('holds a dragged column at its width while the others share the spare width', () => {
+    const layout = tableGridLayout([name, area], true, { area: 260 })
+    expect(layout.template).toBe('56px minmax(170px, 170fr) 260px')
+    expect(layout.minWidth).toBe(56 + 170 + 260)
+  })
+
+  it('keeps a dragged width between the narrowest and widest a column may be', () => {
+    expect(clampColumnWidth(10)).toBe(64)
+    expect(clampColumnWidth(212.6)).toBe(213)
+    expect(clampColumnWidth(5000)).toBe(960)
+  })
+})
+
+describe('header clicks', () => {
+  it('step through ascending, descending and unsorted', () => {
+    expect(nextSortDirection(null)).toBe('asc')
+    expect(nextSortDirection('asc')).toBe('desc')
+    expect(nextSortDirection('desc')).toBeNull()
   })
 })
 
