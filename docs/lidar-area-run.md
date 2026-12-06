@@ -113,8 +113,9 @@ rasters on Drive.
 
 The run took 90 minutes, of which the GPU was busy 53. Tiles came from LidarBC's object store three
 at a time (`FETCHERS`, `AHEAD` in `area_job.py`), at 13–26 MB/s a stream early on and 3–8 MB/s late.
-A tile averaged 126 s to download and 26 s to make. More VMs would each fetch their own share; more
-fetchers on one VM have not been tried.
+A tile averaged 126 s to download and 26 s to make. Measured since (`docs/research/lidar-pipeline-speed-2026-12-06.md`):
+the store gives about 85–110 MB/s in all, which one VM reaches with about 24 downloads at once, and
+more VMs only share it (four together got 73 MB/s).
 
 ### Colab CLI
 
@@ -146,10 +147,13 @@ fetchers on one VM have not been tried.
 - **Overlapping canopy keeps the higher return.** 22 ha of Eaglet lay in two tiles' CHMs, differing
   by a median of 1 m and up to 56 m. The highest return of both tiles is the CHM's own definition.
 - **Tile edges are not joined in the ground model.** Each tile's TIN is made from its own returns,
-  so the DEM on either side of a tile edge comes from a different TIN; the step between them has not
-  been measured. FAIB joins edges with a 20 m buffer; doing that
-  here means reading each neighbour's border, about 30 % more time (`EDGE_FACTOR` in
-  `area_estimate.py`).
+  so the DEM on either side of a tile edge comes from a different TIN. Measured since on a 3 × 3 block
+  (`docs/research/lidar-pipeline-speed-2026-12-06.md`): within 1 m of a tile's edge 41 % of cells
+  differ from one TIN of the whole block, by up to 3.6 m, and the joined DEM steps by up to 5 m; with
+  a 20 m border every cell is the same. FAIB joins edges with a 20 m buffer. Reading
+  every neighbour whole for it took 3.65 × as long; neighbours lend 16.5 % of a tile's returns, so
+  handing only their borders over (not built) is closer to the 30 % `area_estimate.py` allows
+  (`EDGE_FACTOR`).
 
 ### Storage
 

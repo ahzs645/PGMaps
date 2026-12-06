@@ -1,0 +1,237 @@
+# Making the LiDAR area run faster: five changes measured (6 December 2026)
+
+What each of five proposed changes to the area run (`scripts/lidar/area-run/`, `docs/lidar-area-run.md`)
+does to its time and its products, measured on Google Colab VMs with `scripts/lidar/speed/` (README
+there). No point cloud left the VMs. Tiles: FAIB's two finished tiles used in the earlier comparisons
+(`092k004_2_1_1`, 86 million returns; `093b097_4_3_3`), Eaglet's median tile (108 million returns)
+and a 3 × 3 block of Eaglet's tiles. FAIB's products were read from its own distribution.
+
+## Short version
+
+- **Downloads: LidarBC's object store gives about 85–110 MB/s in all, however many VMs ask.** One VM
+  reached 85–110 MB/s with 24 streams (today's run uses 3, which gave 21–37 MB/s). Four VMs at once
+  shared 73 MB/s; one VM alone straight after got 85 MB/s again. More VMs do not download faster;
+  more streams on one VM do, up to about 24. At 85 MB/s Eaglet's 96 GB is about 19 minutes of
+  downloading, against the 90-minute run's average of 18 MB/s.
+- **Decompressing only the fields used saves about a third of the decompression** (Rust, 8–12
+  threads: 4.1 s instead of 6.5–6.6 s on the first tile, 6.5 s instead of 10.6 s on the second; laspy
+  on the GPU VM: about a quarter of its reading time). The products are the same.
+- **One read for every product, with the move to BC Albers on the GPU, is 4.5–5.4 times faster than
+  today's two programs** (39 s against 175 s, 43 s against 235 s, on an L4) and gives the same
+  rasters: bare earth and CHM within 0.03 mm in every cell, the 246 metric readings FAIB's bands need
+  within half a millimetre. The closed-form reprojection takes 1.8–2.4 s on the GPU where pyproj took
+  30–45 s, and agrees with PROJ to 0.000015 mm across BC's four UTM zones.
+- **A Rust engine on CPUs alone makes the bare earth and CHM of a tile in 22–38 s on 8 vCPUs** (15–25 s
+  on 12 with Albers interpolated from a 25 m lattice of exact nodes, within 2 µm), and the same source,
+  unchanged, also compiles to WebAssembly, which runs at 1.4–1.7 times its native time with the same products (on a piece: a whole tile does not fit in
+  WebAssembly's 4 GB), and,
+  because it interpolates the ground at each return rather than at the cell, its CHM is
+  identical to FAIB's in 90–91 % of cells against 75–76 % for the GPU's. Bare earth and slope agree as
+  before (96 % of cells identical, 99.95 % within 5 cm; slope classes 99.97–99.99 %).
+- **With a 20 m border from the tiles around it, each tile's products are exactly those of one
+  triangulation over the whole area**, so tiles can be written on one Albers lattice and joined by an
+  index (a GDAL VRT built in 12 ms) with no mosaic and no seam filling. Without the border, cells
+  within 1 m of a tile's edge differ from it in 41 % of cells (up to 3.6 m), and slope classes within
+  10 m of an edge in 1.2 %. Reading every neighbour whole made the runs 3.65 times longer; the border
+  is only 16.5 % of a tile's returns.
+
+## Downloads
+
+`speed_job.py downloads`: N streams at once, each reading its own tile from Eaglet's list to nowhere
+for 30–60 s. MB/s over all streams.
+
+| Streams | L4 VM, 12 vCPU, Asia | High-memory CPU, 8 vCPU, Asia | CPU, 2 vCPU, US |
+|---:|---:|---:|---:|
+| 1 | 7.7 | 11.3 | 15.5 |
+| 3 (today's `FETCHERS`) | 21.5 | 37.0 | 26.3 |
+| 6 | 54.7 | 61.2 | 36.4 |
+| 12 | 68.9 | 79.8 | 28.0 |
+| 24 | 89.7 | 85.3 | 103.4 |
+| 48 | 82.6 (the VM's kernel stopped answering) | 55.9 | 110.0 |
+
+Four VMs (the 8-vCPU one and three 2-vCPU ones, in the US and Asia), started at the same second
+with 24 streams each for 60 s: 13.4 + 20.4 + 17.1 + 21.9 = **72.8 MB/s together**. One of them alone,
+straight after: **85.0 MB/s**. The limit is the store's, or the line in front of it, not the VM's.
+
+The store is `nrs.objectstore.gov.bc.ca`, 142.34.213.132, the Province's own network in Victoria.
+Connecting took 63–175 ms from the VMs. Running next to it is the ministry's question; from Colab,
+what helps is about 24 streams on one VM.
+
+## Reading only the fields used
+
+LidarBC's tiles are LAS 1.4 point format 6, whose LAZ compresses each field in its own layer, so a
+reader can skip the layers it does not need. The products need XY and the return numbers, Z, the
+classification and its flags.
+
+| Decompression, seconds | Used fields | Every field |
+|---|---:|---:|
+| Rust (laz-rs), first FAIB tile, 8 vCPU | 4.1 | 6.5 |
+| Rust, second FAIB tile, 8 vCPU | 6.5 | 10.6 |
+| Rust, Eaglet's median tile, 12 vCPU | 5.5 | 8.7 |
+| laspy (lazrs, parallel) on the L4 VM, reading step of the one-pass program, first / second tile | 8.7 / 12.8 | 11.3 / 16.7 |
+
+laspy alone (`speed_job.py decode`), Eaglet's median tile, 108 million returns, 710 MB, each run its
+own process, seconds:
+
+| | 1 thread | 2 | 4 | 8 | 12 |
+|---|---:|---:|---:|---:|---:|
+| 8-vCPU VM, every field | 46.8 | 24.5 | 13.2 | 9.6 | |
+| 8-vCPU VM, used fields | 29.6 | 15.5 | 8.4 | 6.1 | |
+| L4 VM, every field | 72.1 | 37.7 | 19.8 | 13.0 | 10.9 |
+| L4 VM, used fields | 45.0 | 23.7 | 12.9 | 8.6 | 7.5 |
+
+Today's `tile_products.py` already decompresses in parallel (`LazrsParallel`), so the gain for it is
+the fields, about a third. Turning the decompressed points into NumPy arrays adds 4–6 s at 8–12
+threads whichever fields were read.
+
+## One read, every product
+
+`onepass_gpu.py` reads a tile once (laspy, used fields only), moves the returns to BC Albers on the
+GPU (`reproject.py`) and makes the bare earth, CHM, 11 m slope classes, the metric readings FAIB's
+bands need, the treetops and the treetop bands. Today the same tile goes through `basics_gpu.py`
+and then `metrics_gpu.py`, each reading the LAZ and calling pyproj on the CPU, the metrics program
+computing all 1,279 readings. L4 VM, median of two runs each in its own process, start to end:
+
+| Tile | Today: basics + metrics | One pass | Faster by |
+|---|---:|---:|---:|
+| `092k004_2_1_1` | 66.4 + 108.8 = 175.2 s | 39.1 s | 4.5 × |
+| `093b097_4_3_3` | 80.1 + 155.1 = 235.2 s | 43.4 s | 5.4 × |
+| Eaglet's median (no FAIB grid) | 30.8 s (UTM, no metrics) | 38.2 s (Albers, metrics, treetops) | |
+
+Where the time went on `093b097_4_3_3`: moving to Albers 44.8 s in pyproj, 2.4 s on the GPU; the
+metrics 70.2 s for 1,279 readings, 11.6 s for the 246 FAIB's bands use; reading 19–20 s twice, 12.8 s
+once.
+
+Products against today's: bare earth and CHM differ by at most 0.03 mm (float rounding of the two
+reprojections), with no cell filled in one and empty in the other; the 246 readings are within 10⁻⁴
+in 99.95–100 % of cells. Against FAIB's own files, interior cells:
+
+| | `092k004_2_1_1` | `093b097_4_3_3` |
+|---|---:|---:|
+| Bare earth identical / within 5 cm | 96.5 % / 99.95 % | 95.3 % / 99.98 % |
+| CHM identical / within 5 cm | 74.7 % / 97.1 % | 76.4 % / 96.7 % |
+| Slope class at 11 m | 99.99 % | 99.97 % |
+| Treetops in FAIB's 1 m cell (F1) | 0.964 | 0.966 |
+
+## A Rust tile engine on CPUs
+
+`rs_tile/` (laz-rs 0.12, spade 2, rayon): reads the LAZ whole, decompresses its chunks in parallel
+(used fields), moves every return to Albers in closed form, triangulates the ground in 250 m chunks
+with 20 m buffers and interpolates the TIN at each cell centre (bare earth) and at each return (its
+height, as LAStools' `lasheight` does), keeping the highest return in each 1 m cell. No GPU. On FAIB's
+grid, start to end:
+
+| vCPUs | `092k004_2_1_1` | `093b097_4_3_3` | Eaglet's median |
+|---:|---:|---:|---:|
+| 2 | 58.7 s | 86.2 s | 83.4 s (L4 VM) |
+| 4 | 30.7 s | 52.7 s | 45.1 s (L4 VM) |
+| 8 | 22.5 s | 37.9 s | 29.8 s (L4 VM) |
+| 12 (L4 VM) | 22.9 s | 33.2 s | 26.8 s |
+
+Most of "reading the returns" is the Albers formula on every return: the same tiles in their own UTM
+take 1.1–1.9 s for that step against 9–12 s (8 vCPUs), whole runs 14.6 s, 22.5 s and 16.4 s. Filling the
+arrays in parallel instead of one return at a time saved under a second. What did save it: computing
+Albers exactly on a lattice over the tile (`--albers-lattice M`) and interpolating each return
+bilinearly between the four nodes round it. Across 25–50 m the map from UTM to Albers is all but
+straight, and the returns land within 1.7 µm (25 m) or 6.6 µm (50 m) of the exact formula:
+
+| L4 VM, 12 vCPU | Exact | 50 m lattice | 25 m lattice |
+|---|---:|---:|---:|
+| `092k004_2_1_1`: Albers step / whole run | 8.3 / 21.8 s | 1.8 / 15.3 s | 1.8 / 15.2 s |
+| `093b097_4_3_3` | 12.1 / 31.7 s | 2.6 / 22.4 s | 2.7 / 22.4 s |
+| Eaglet's median | 10.5 / 25.7 s | 2.2 / 17.5 s | 2.2 / 17.3 s |
+| Bare-earth cells more than 1 mm from exact | | 0–4 | 0 |
+| CHM cells more than 1 mm from exact (of 2.3–2.5 million) | | 6–41 | 0–12 |
+
+A CHM cell moves only where a return lies within microns of a cell edge and is that cell's highest;
+those few cells then hold the neighbouring cell's height. At 25 m that is up to five cells in a
+million. The exact formula stays the default.
+
+The 8-vCPU breakdown for `093b097_4_3_3`: decompression 6.5 s, reading the returns and moving them to
+Albers 15.3 s, bucketing 3.5 s, triangulation and heights 12.2 s (17 s and 71 s of CPU time).
+
+Against FAIB, the bare earth and slope agree as the GPU's do (96.5 % and 95.4 % of cells identical);
+the CHM is identical in **91.3 % and 89.6 %** of cells against 74.7 % and 76.4 % for the GPU, which
+interpolates a 0.25 m height grid rather than the TIN at the return. Within 5 cm both agree on 97 %;
+the rest is not the height step.
+
+An area run uses the native build. WebAssembly is an option for the same source, for running the
+engine in a browser or a WASM runtime; nothing in it is written for one target only.
+
+**As WebAssembly** (`wasm32-wasip1`, run by wasmtime 29 on the 8-vCPU VM), on a 10-million-return
+piece of Eaglet's median tile: 9.0 s on one thread against 6.7 s natively (1.34 times as long), the
+bare earth the same bytes and the CHM within 0.002 mm. A whole tile does not fit: WebAssembly's
+32-bit memory stops at 4 GB, and this engine holds the decompressed tile (3.2 GB for 108 million
+returns) beside its parsed returns. To run in a browser or a WASM runtime, it would read the tile a
+chunk at a time, as PGMaps' own large-LAZ reader does (`src/lib/lidar/largeLaz*.ts`).
+With WASI threads (`wasm32-wasip1-threads`, the same runtime):
+
+| Threads | Native | WebAssembly | |
+|---:|---:|---:|---:|
+| 1 | 6.7 s | 9.4 s | 1.4 × |
+| 4 | 2.0 s | 3.1 s | 1.6 × |
+| 8 | 1.6 s | 2.6 s | 1.7 × |
+
+Decompression is where WebAssembly loses most (1.3 s against 0.5 s at 8 threads). wasmtime 48 has
+dropped the WASI threads flag; version 29 still runs it.
+
+The first build had a bug the compiler could not see: a LAZ file with fixed-size chunks lists every
+chunk at the full size, the last one too, and laz-rs passes that on. The engine now takes the last
+chunk's count from the header and checks the total. Writers also differ on whether the first chunk's
+byte count includes the 8-byte offset in front of it (laz-rs's own writer counts it, LidarBC's files do
+not); the engine fits the counts to where the chunk table starts.
+
+## Edge buffers and an index instead of the mosaic
+
+`edge_job.py` on the 8-vCPU VM: a 3 × 3 block of Eaglet's tiles, each run three ways on its own
+extent on whole metres of BC Albers, so all tiles share one 1 m lattice:
+
+- **alone**: from its own returns, as today;
+- **buffered**: with the returns of the tiles next to it in its grid and 20 m round it;
+- **reference**: the centre tile with all eight neighbours and a 200 m buffer.
+
+Centre tile against the reference, by distance inside its own footprint:
+
+| | 0–1 m | 1–5 m | 5–20 m | beyond 20 m | its grid outside its footprint |
+|---|---:|---:|---:|---:|---:|
+| Alone, bare earth same to 1 mm | 59.4 % (95th percentile 9 cm, worst 3.6 m) | 99.4 % | 100 % | 100 % | empty (244,861 cells) |
+| Alone, CHM same | 55.1 % (worst 13.5 m) | 98.8 % | 100 % | 100 % | 2,841 cells, 7 % same |
+| Buffered, bare earth and CHM | 100 % | 100 % | 100 % | 100 % | 100 % |
+
+Joined:
+
+- **Alone tiles** joined (first value for the DEM, the highest for the CHM, as `mosaic.py` does)
+  leave 66 empty cells inside the block and steps of up to 5 m in the DEM; their CHMs overlap on
+  1,200–1,500 cells a pair with a 95th-percentile difference of 7–11 m. Slope classes within 10 m of a
+  tile edge: 98.8 % as the reference's, 0.3 % with no class.
+- **Buffered tiles** overlap their neighbours' grids by 100,000–140,000 cells a side, and every one of
+  those cells has the same value in both (three CHM cells in 141,491 differ in one pair). Written as
+  COGs (2.4 s for the nine) and joined by `gdal.BuildVRT` with NaN as no data (12 ms), the VRT matches
+  the reference in every cell and loses none: the no-data lines the first VRT mosaic showed came from
+  tiles without the border. Slope classes near the edges: 100 %.
+
+Cost: the buffered runs read every neighbour whole, 3.65 times the alone runs' time (831 s against
+228 s for the nine; the centre tile 158 s against 26 s). What a tile needs from its neighbours is
+16.5 % of its own returns (15.3 million against 92.7 million for the centre): a run that keeps each
+tile's 20 m border as it reads it, and hands it to the tiles next to it, would add that many points to
+the triangulation and no reads. That hand-over is not built yet.
+
+## What follows for an area run
+
+From the figures above (arithmetic, not a measured run):
+
+- The download is the floor: about 19 minutes for Eaglet's 96 GB at the store's 85 MB/s, with one VM
+  holding 24 streams.
+- A tile of Eaglet's median size downloads in about 9 s at that rate and takes 30–38 s to make on one
+  L4 (one pass, every product) or one 8-vCPU VM (Rust, bare earth and CHM). About four such workers
+  keep up with the store; more do not help.
+- With 20 m borders handed from tile to tile, the products are those of one triangulation of the
+  whole area, and the area's rasters are the tiles' own COGs and an index: the 51 GB high-memory
+  mosaic step, its seam filling and its memory limit go.
+
+## Files
+
+`scripts/lidar/speed/`: `speed_job.py` (downloads, decode, where), `reproject.py` (closed-form UTM to
+BC Albers, with its check against PROJ), `onepass_gpu.py` and `onepass_job.py` (one read, every product,
+against today's two programs and FAIB), `rs_tile/` and `rs_job.sh` (the Rust engine and its timings,
+`rs_to_tif.py` for its rasters), `edge_job.py` (buffers and the index).
