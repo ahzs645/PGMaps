@@ -48,6 +48,7 @@ const DevFallout = lazy(() => import('@/pages/DevFallout'))
 const BlockPlanning = lazy(() => import('@/pages/BlockPlanningWorkspace'))
 const LegalWorkbench = lazy(() => import('@/pages/legal-workbench/Workspace'))
 const LegalReview = lazy(() => import('@/pages/LegalReviewWorkspace'))
+const ContractReview = lazy(() => import('@/pages/DevContractReview'))
 const TimberVolume = lazy(() => import('@/pages/TimberVolumeWorkspace'))
 const DevForestryVisuals = lazy(() => import('@/pages/ForestryVisualsWorkspace'))
 const DevCcissSuitability = lazy(() => import('@/pages/DevCcissSuitability'))
@@ -183,6 +184,7 @@ function App() {
             <Route path="/dev/forestry/timber-volume" element={<TimberVolume />} />
             <Route path="/dev/forestry/patches" element={<LegacyRedirect to="/dev/forestry/block-planning" />} />
             <Route path="/dev/legal-rules" element={<LegalWorkbench />} />
+            <Route path="/dev/contract-review" element={<ContractReview />} />
             <Route path="/dev/forestry/road-design" element={<DevForestryRoads />} />
             {/* The road designer's help; `/help/*` also takes the old static help's addresses. */}
             <Route path="/help" element={<Help />} />

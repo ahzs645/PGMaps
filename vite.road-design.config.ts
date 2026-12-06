@@ -110,6 +110,7 @@ export default defineConfig(({ mode }) => {
     publicDir: false,
     plugins: [react(), roadDesignStaticFiles({ ...env, ...process.env } as Record<string, string>)],
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: [
         {
           find: /^brandkit\/consumer$/,

@@ -4,6 +4,7 @@ import {
   CircleDot,
   Clock3,
   Compass,
+  FileText,
   Handshake,
   Loader2,
   Landmark,
@@ -264,6 +265,14 @@ const devEntries: DevEntry[] = [
       { label: 'CCISS suitability', href: '/dev/forestry/cciss-suitability' },
       { label: 'LiDAR forestry', href: '/dev/lidar/forestry/' },
     ],
+  },
+  {
+    title: 'Contract review',
+    description: 'Find and annotate contract clauses, look up citations, and compare Word amendments in your browser.',
+    href: '/dev/contract-review',
+    icon: FileText,
+    color: 'bg-sky-700',
+    label: '/dev/contract-review',
   },
   {
     title: 'Fallout Sites',

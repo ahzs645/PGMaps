@@ -176,6 +176,9 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  // The Word redline runtime loads its script and WebAssembly together. Leave that directory to HTTP caching.
+  if (pathname.startsWith('/legalkit/docxodus/')) return
+
   // Everything Vite emits under /assets/ has a content hash in its filename: scripts and styles,
   // and also the MapLibre worker (.mjs), WebAssembly, fonts and bundled data. Matching only .js and
   // .css left the map worker out, so no map could start offline.

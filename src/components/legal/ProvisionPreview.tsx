@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { CitationSourceLink } from '@ahzs645/legalkit/citation-react'
+import { formatCitationLabel } from '@ahzs645/legalkit/citations'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { catalogueIdForUrl, catalogueSource, lawVersionForUrl, loadOrder, loadStatute } from '@/lib/legal/lawLibrary'
@@ -245,9 +247,9 @@ export function ProvisionText({ citation }: { citation: Citation }) {
         ))}
         <InlineAlert tone="info">
           PGMaps keeps no text for this provision.{' '}
-          <a className="underline" href={citation.sourceUrl} target="_blank" rel="noreferrer">
+          <CitationSourceLink className="underline" href={citation.sourceUrl}>
             Open {citation.sourceTitle}
-          </a>
+          </CitationSourceLink>
           .
         </InlineAlert>
       </div>
@@ -272,9 +274,9 @@ export function ProvisionText({ citation }: { citation: Citation }) {
           return (
             <InlineAlert key={part.key} tone="info">
               {part.label} is not in PGMaps’ copy.{' '}
-              <a className="underline" href={part.url} target="_blank" rel="noreferrer">
+              <CitationSourceLink className="underline" href={part.url}>
                 Open it on BC Laws
-              </a>
+              </CitationSourceLink>
               .
             </InlineAlert>
           )
@@ -321,9 +323,9 @@ export function ProvisionText({ citation }: { citation: Citation }) {
       {licence?.kind === 'section' && (
         <p className="text-2xs text-muted-foreground">
           Text retrieved from BC Laws on {licence.source.retrievedAt.slice(0, 10)}.{' '}
-          <a className="underline" href={licence.source.licence.url} target="_blank" rel="noreferrer">
+          <CitationSourceLink className="underline" href={licence.source.licence.url}>
             {licence.source.licence.name}
-          </a>
+          </CitationSourceLink>
           : not an official version and not endorsed by the Province.
         </p>
       )}
@@ -351,9 +353,9 @@ function Heading({
         <span className="text-sm font-medium">{title}</span>
       </p>
       <p className="text-2xs text-muted-foreground">{place}</p>
-      <a className="text-xs underline" href={href} target="_blank" rel="noreferrer">
+      <CitationSourceLink className="text-xs underline" href={href}>
         {linkLabel} ↗
-      </a>
+      </CitationSourceLink>
     </div>
   )
 }
@@ -369,18 +371,23 @@ export function ProvisionLink({
   className?: string
 }) {
   const [open, setOpen] = useState(false)
+  const title = formatCitationLabel({
+    label: `${citation.sourceTitle}, ${citation.provision}`,
+    instrument: citation.sourceTitle,
+    provision: citation.provision,
+  })
   return (
     <DialogShell
       open={open}
       onOpenChange={setOpen}
-      title={`${citation.sourceTitle}, ${citation.provision}`}
+      title={title}
       eyebrow="Provision"
       size="lg"
       expandable
       closeLabel="Close provision"
       trigger={
         <button type="button" className={cn('text-left underline decoration-dotted underline-offset-2', className)}>
-          {children ?? `${citation.sourceTitle}, ${citation.provision}`}
+          {children ?? title}
         </button>
       }
     >
