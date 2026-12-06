@@ -5,6 +5,7 @@ import { Download, Play, RotateCcw, Square, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { FormField, NumberField, SelectField } from '@/components/ui/form-field'
 import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -406,7 +407,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
             the runoff storage threshold (mm), and the infiltration/runoff parameter is in mm/day. Negative values for
             the receiving soils retain the original model’s lateral-water behavior.
           </p>
-          <div className="overflow-x-auto" role="region" tabIndex={0} aria-label="Custom soil parameter table">
+          <TableFrame bordered={false} label="Custom soil parameter table">
             <EngineeringTable className="min-w-[34rem] text-xs [&_td]:py-2">
               <thead>
                 <tr>
@@ -465,7 +466,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           <Button
             variant="outline"
             size="sm"
@@ -491,7 +492,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
                 distinct statistic; neither value is a published forDRAT species risk.
               </p>
             </div>
-            <div className="overflow-x-auto" role="region" tabIndex={0} aria-label="Custom soil water results table">
+            <TableFrame bordered={false} label="Custom soil water results table">
               <EngineeringTable className="text-xs [&_td]:py-3">
                 <thead>
                   <tr>
@@ -518,7 +519,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
                   )}
                 </tbody>
               </EngineeringTable>
-            </div>
+            </TableFrame>
           </section>
           <section
             className="min-w-0 space-y-4 rounded-xl border bg-background p-4 sm:p-5"

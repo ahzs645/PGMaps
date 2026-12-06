@@ -1,6 +1,7 @@
 import { useLiveStation } from './roadStation'
 import { useEffect, useMemo, useState } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { Field, NumberField, OptionalNumberField, roadFieldClass, RoadSelect } from './Controls'
@@ -218,9 +219,9 @@ export function SightDistancePanel({ workspace }: { workspace: RoadWorkspace }) 
       )}
       {stationView && <SightStationLooks view={stationView} />}
       {worst.length > 0 && (
-        <div className="max-h-40 overflow-auto overscroll-none">
+        <TableFrame maxHeight="max-h-40" bordered={false} label="Stations short of sight distance">
           <EngineeringTable>
-            <thead className="sticky top-0">
+            <thead>
               <tr>
                 <ColumnHeader label="Station" />
                 <ColumnHeader label="Look" />
@@ -247,12 +248,17 @@ export function SightDistancePanel({ workspace }: { workspace: RoadWorkspace }) 
               ))}
             </tbody>
           </EngineeringTable>
-        </div>
+        </TableFrame>
       )}
       {clearings.length > 0 && (
-        <div className="max-h-40 overflow-auto overscroll-none" data-testid="road-sight-curve-clearing">
+        <TableFrame
+          maxHeight="max-h-40"
+          bordered={false}
+          label="Clearing inside curves"
+          data-testid="road-sight-curve-clearing"
+        >
           <EngineeringTable>
-            <thead className="sticky top-0">
+            <thead>
               <tr>
                 <ColumnHeader label="Curve" />
                 <ColumnHeader label="R" unit="m" />
@@ -275,7 +281,7 @@ export function SightDistancePanel({ workspace }: { workspace: RoadWorkspace }) 
               ))}
             </tbody>
           </EngineeringTable>
-        </div>
+        </TableFrame>
       )}
       {turnouts && <TurnoutSightTable review={turnouts} station={station} onStation={setStation} />}
     </RoadSection>

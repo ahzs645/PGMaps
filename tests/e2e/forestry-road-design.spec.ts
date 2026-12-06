@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { openRoadPanel } from './road-sidebar'
 import { choose, optionDisabled, optionEntries, optionLabels } from './styled-select'
-import { chooseExport } from './road-files'
+import { chooseExport, replaceSavedProjectWhenAsked } from './road-files'
 import { pressChartToggle, profilePanel } from './road-chart-toggles'
 import { forceCanvasTerrainPreview } from './road-terrain-renderer'
 import { culvertDetails } from './road-culverts'
@@ -111,6 +111,8 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
+  // Reopening a saved file meets the project it was saved from: open the file in its place.
+  await replaceSavedProjectWhenAsked(page)
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
   if ((page.viewportSize()?.width ?? 1512) < 768)
     await expect(page.getByRole('button', { name: 'Main menu', exact: true })).toHaveText('Road design')

@@ -5,6 +5,7 @@
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InfoTip } from '@/components/ui/info-tip'
+import { TableFrame } from '@/components/ui/table-frame'
 import type { HarvestSystemMap } from './harvestSystems'
 
 export function HarvestSystemResults({
@@ -47,7 +48,7 @@ export function HarvestSystemResults({
       {map && stale && <p className="text-2xs text-muted-foreground">The settings changed since these suggestions.</p>}
       {map && (
         <>
-          <div className="overflow-x-auto overscroll-none">
+          <TableFrame bordered={false}>
             <EngineeringTable rowHeaders compact data-testid="harvest-system-table">
               <thead>
                 <tr>
@@ -69,7 +70,7 @@ export function HarvestSystemResults({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           {cableNote && <p className="text-2xs text-muted-foreground">Cable yarder left out: {cableNote}</p>}
         </>
       )}

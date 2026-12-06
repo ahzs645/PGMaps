@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
 import { downloadBlob } from '@/lib/download'
@@ -105,7 +106,7 @@ export function ResultsPanel({
         )}
       </SidebarSection>
       <SidebarSection title="By assessment area">
-        <div className="overflow-x-auto">
+        <TableFrame bordered={false}>
           <EngineeringTable aria-label="THLB by assessment area" data-thlb-results>
             <thead>
               <tr>
@@ -132,7 +133,7 @@ export function ResultsPanel({
               ))}
             </tbody>
           </EngineeringTable>
-        </div>
+        </TableFrame>
         <p className="mt-2 text-xs text-muted-foreground">
           The workbook includes age × deferral × administrative-area breakdowns and the union ledger.
         </p>

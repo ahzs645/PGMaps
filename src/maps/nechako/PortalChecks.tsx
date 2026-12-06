@@ -17,6 +17,7 @@ import { PortalExpressionBuilder } from './PortalExpressionBuilder'
 import { checkedSavedSearches, QUERY_STORAGE_KEY, type SavedSearch } from './data/searchBuilder'
 import { RecordDialog } from '@/components/ui/record-dialog'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 
 export function useReadCheck(read = portalRead) {
   const [state, setState] = useState<{ loading: boolean; data?: unknown; error?: string }>({ loading: false })
@@ -574,7 +575,7 @@ function SubmissionResults({ data, onSelect }: { data: unknown; onSelect: (id: s
           Export submission results
         </Button>
       </div>
-      <div className="overflow-x-auto">
+      <TableFrame bordered={false}>
         <EngineeringTable variant="text" className="min-w-[600px] text-sm">
           <thead>
             <tr>
@@ -601,7 +602,7 @@ function SubmissionResults({ data, onSelect }: { data: unknown; onSelect: (id: s
             ))}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
     </div>
   )
 }

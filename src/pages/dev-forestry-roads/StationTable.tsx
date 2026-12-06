@@ -8,6 +8,7 @@ import { FormField, NumberField } from '@/components/ui/form-field'
 import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { ActiveFilterChip, ToolbarPopover } from '@/components/ui/toolbar-popover'
 import { formatRoadStation, useChartHeaderControls } from './Charts'
 import { nearestStation } from './engine'
@@ -399,9 +400,9 @@ export const StationTable = memo(function StationTable({
           </div>
         </div>
       )}
-      <div ref={scroller} className="min-h-0 flex-1 overflow-auto overscroll-none">
+      <TableFrame ref={scroller} label="Station table" fill bordered={false}>
         <EngineeringTable data-testid="road-station-table">
-          <thead className="sticky top-0 z-10">
+          <thead>
             <tr>
               <ColumnHeader label="L-Stn" unit="m" />
               {columns.map((c) => (
@@ -442,7 +443,7 @@ export const StationTable = memo(function StationTable({
             </tfoot>
           )}
         </EngineeringTable>
-      </div>
+      </TableFrame>
     </div>
   )
 })

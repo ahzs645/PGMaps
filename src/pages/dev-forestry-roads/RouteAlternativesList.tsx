@@ -1,4 +1,5 @@
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InfoTip } from '@/components/ui/info-tip'
 import { hasCompleteCoverage } from './analysisResult'
 import { isUntouchedRouteAlternative } from './routeAlternatives'
@@ -40,7 +41,7 @@ export function RouteAlternativesList({
           is kept.
         </InfoTip>
       </div>
-      <div className="overflow-x-auto overscroll-none text-2xs">
+      <TableFrame bordered={false} className="text-2xs">
         <EngineeringTable>
           <thead>
             <tr>
@@ -96,7 +97,7 @@ export function RouteAlternativesList({
             })}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
     </div>
   )
 }

@@ -2,6 +2,8 @@ import { ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { DisclosureCard } from '@/components/ui/disclosure'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 
 import {
   LEH_DRAW_RECORD_URL,
@@ -44,8 +46,8 @@ function useLehDraws(): DrawState {
 function HuntRow({ hunt }: { hunt: LehHunt }) {
   const tags = [hunt.youth ? 'Youth' : null, hunt.shared ? 'Shared' : null].filter(Boolean).join(' · ')
   return (
-    <tr className="border-t border-border align-top">
-      <td className="py-1 pr-2">
+    <tr className="align-top">
+      <td className="whitespace-normal text-left">
         <div className="font-medium text-foreground">
           {hunt.zone ? `Zone ${hunt.zone}` : 'Whole unit'}
           {hunt.animalClass ? ` · ${hunt.animalClass}` : ''}
@@ -55,8 +57,8 @@ function HuntRow({ hunt }: { hunt: LehHunt }) {
           {tags ? ` · ${tags}` : ''}
         </div>
       </td>
-      <td className="whitespace-nowrap py-1 pr-2 text-right tabular-nums">{hunt.authorizations ?? '–'}</td>
-      <td className="whitespace-nowrap py-1 text-right tabular-nums">{oddsText(hunt)}</td>
+      <td>{hunt.authorizations ?? '–'}</td>
+      <td>{oddsText(hunt)}</td>
     </tr>
   )
 }
@@ -80,13 +82,13 @@ function UnitHunts({ unitId, draws }: { unitId: string; draws: DrawState }) {
   return (
     <div className="space-y-2">
       {groups.map((group) => (
-        <div key={group.species}>
-          <table className="w-full text-2xs leading-4">
+        <TableFrame key={group.species}>
+          <EngineeringTable compact className="leading-4">
             <thead>
-              <tr className="text-left text-muted-foreground">
-                <th className="pb-0.5 pr-2 text-xs font-semibold text-foreground">{group.species}</th>
-                <th className="pb-0.5 pr-2 text-right font-normal">Tags</th>
-                <th className="pb-0.5 text-right font-normal">Odds</th>
+              <tr>
+                <ColumnHeader label={group.species} className="text-left font-semibold" />
+                <ColumnHeader label="Tags" className="text-right" />
+                <ColumnHeader label="Odds" className="text-right" />
               </tr>
             </thead>
             <tbody>
@@ -94,8 +96,8 @@ function UnitHunts({ unitId, draws }: { unitId: string; draws: DrawState }) {
                 <HuntRow key={hunt.huntCode} hunt={hunt} />
               ))}
             </tbody>
-          </table>
-        </div>
+          </EngineeringTable>
+        </TableFrame>
       ))}
     </div>
   )

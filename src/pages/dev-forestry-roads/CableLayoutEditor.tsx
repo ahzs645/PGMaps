@@ -11,6 +11,7 @@ import type { ReactNode } from 'react'
 import { CheckCircle2, CircleDashed, Crosshair, OctagonAlert, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { downloadText } from '@/lib/download'
@@ -124,7 +125,7 @@ export function LocateRow({
 /** The spans table's header: short labels, named in full on hover, so four columns fit the sidebar. */
 export function SpanColumns() {
   return (
-    <thead className="sticky top-0">
+    <thead>
       <tr>
         <ColumnHeader label="Span" unit="m" className="text-left" title="Span, from–to the yarder" />
         <ColumnHeader label="Sag" unit="m" title="Loaded sag" />
@@ -351,53 +352,55 @@ export function CableLayoutEditor({
         hint="The empty skyline's tension at the yarder-side support top, as the search reports it. The allowable tension is checked in the table below."
         onChange={(preTensionKN) => set({ ...edited, preTensionKN })}
       />
-      <EngineeringTable rowHeaders compact data-testid="cable-layout-compare">
-        <thead>
-          <tr>
-            <ColumnHeader label="Check" className="text-left" />
-            <ColumnHeader label="Found" />
-            <ColumnHeader label="Current" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr
-              key={row.id}
-              data-row={row.id}
-              data-changed={row.changed || undefined}
-              aria-selected={row.currentState === 'not-met'}
-            >
-              <th scope="row">
-                {shown ? (
-                  <LocateRow line={line} rowId={row.id} result={shown} settings={settings} edited={edited}>
-                    {row.label}
-                  </LocateRow>
-                ) : (
-                  row.label
-                )}
-                <span className="block text-3xs text-muted-foreground">{row.limit}</span>
-              </th>
-              <td className="whitespace-normal">{row.found}</td>
-              <td className="whitespace-normal">
-                <span className="inline-flex items-center gap-1">
-                  <StateIcon state={row.currentState} />
-                  {row.current}
-                  {row.changed && (
-                    <span
-                      className="text-warning"
-                      role="img"
-                      aria-label="changed"
-                      title="Changed from the found layout"
-                    >
-                      ●
-                    </span>
-                  )}
-                </span>
-              </td>
+      <TableFrame bordered={false}>
+        <EngineeringTable rowHeaders compact data-testid="cable-layout-compare">
+          <thead>
+            <tr>
+              <ColumnHeader label="Check" className="text-left" />
+              <ColumnHeader label="Found" />
+              <ColumnHeader label="Current" />
             </tr>
-          ))}
-        </tbody>
-      </EngineeringTable>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr
+                key={row.id}
+                data-row={row.id}
+                data-changed={row.changed || undefined}
+                aria-selected={row.currentState === 'not-met'}
+              >
+                <th scope="row">
+                  {shown ? (
+                    <LocateRow line={line} rowId={row.id} result={shown} settings={settings} edited={edited}>
+                      {row.label}
+                    </LocateRow>
+                  ) : (
+                    row.label
+                  )}
+                  <span className="block text-3xs text-muted-foreground">{row.limit}</span>
+                </th>
+                <td className="whitespace-normal">{row.found}</td>
+                <td className="whitespace-normal">
+                  <span className="inline-flex items-center gap-1">
+                    <StateIcon state={row.currentState} />
+                    {row.current}
+                    {row.changed && (
+                      <span
+                        className="text-warning"
+                        role="img"
+                        aria-label="changed"
+                        title="Changed from the found layout"
+                      >
+                        ●
+                      </span>
+                    )}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
       <div className="space-y-1" data-testid="cable-edit-supports">
         <div className={cn(insetBox({ padding: 'sm' }), 'space-y-1')} data-testid="cable-edit-start">
           <div className="flex items-center justify-between gap-1 text-xs">
@@ -521,7 +524,7 @@ export function CableLayoutEditor({
         </Button>
       </div>
       {shown && (
-        <div className={cn(insetBox({ padding: 'none' }), 'max-h-40 overflow-auto overscroll-none')}>
+        <TableFrame label="Edited spans" maxHeight="max-h-40" className="bg-card">
           <EngineeringTable compact data-testid="cable-edit-spans">
             <SpanColumns />
             <tbody>
@@ -541,7 +544,7 @@ export function CableLayoutEditor({
               ))}
             </tbody>
           </EngineeringTable>
-        </div>
+        </TableFrame>
       )}
     </div>
   )

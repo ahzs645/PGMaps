@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
 import type { Pack } from '../../../packages/legal-rules/src/contract'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { REVIEW_SCOPES, scopeInstruments, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { SCENARIOS, scenarioById, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import { sourceCounts, useCoverage } from './coverageData'
@@ -142,24 +144,24 @@ export function OverviewPanel({ library, date, activeScenario, onLoad, onShow }:
           The current release of each instrument, and the windows of every release along one axis. The orange line is
           the case’s date ({longDate(date)}).
         </p>
-        <div className="lw-scroll">
-          <table className="lw-table" data-testid="lw-package-table">
+        <TableFrame>
+          <EngineeringTable variant="text" data-testid="lw-package-table">
             <thead>
               <tr>
-                <th>Package</th>
-                <th>Scope</th>
-                <th className="n">Rules</th>
-                <th className="n">Exc.</th>
-                <th className="n">Rel.</th>
-                <th style={{ minWidth: 220 }}>Release windows</th>
+                <ColumnHeader label="Package" />
+                <ColumnHeader label="Scope" />
+                <ColumnHeader label="Rules" className="w-16 text-right" />
+                <ColumnHeader label="Exc." className="w-16 text-right" />
+                <ColumnHeader label="Rel." className="w-16 text-right" />
+                <ColumnHeader label="Release windows" style={{ minWidth: 220 }} />
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="clickable" onClick={() => onShow('packages')}>
+                <tr key={r.id} className="cursor-pointer" onClick={() => onShow('packages')}>
                   <td>
                     <b>{r.title}</b>
-                    <div className="note lw-mono">{r.id}</div>
+                    <div className="lw-mono mt-0.5 text-muted-foreground">{r.id}</div>
                   </td>
                   <td>
                     <span className="lw-btns" style={{ gap: 3 }}>
@@ -174,9 +176,9 @@ export function OverviewPanel({ library, date, activeScenario, onLoad, onShow }:
                       )}
                     </span>
                   </td>
-                  <td className="n">{r.rules}</td>
-                  <td className="n">{r.exceptions}</td>
-                  <td className="n">{r.releases.length}</td>
+                  <td className="text-right tabular-nums">{r.rules}</td>
+                  <td className="text-right tabular-nums">{r.exceptions}</td>
+                  <td className="text-right tabular-nums">{r.releases.length}</td>
                   <td>
                     <Timeline span={span} releases={r.releases} marker={date} label={`${r.title}: release windows`} />
                   </td>
@@ -189,8 +191,8 @@ export function OverviewPanel({ library, date, activeScenario, onLoad, onShow }:
                 </td>
               </tr>
             </tbody>
-          </table>
-        </div>
+          </EngineeringTable>
+        </TableFrame>
       </section>
 
       <section className="lw-section" aria-labelledby="lw-how">

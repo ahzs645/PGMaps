@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InfoTip } from '@/components/ui/info-tip'
 import { Map, MapControls, MapMarker, MarkerContent, type MapViewport } from '@/components/ui/map'
 import { MapImageLayer } from '@/components/ui/map-layers'
 import { basemapStyles, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
 import { InlineAlert, KeyValueRows, MapSwatch, SidebarSection } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
+import { TableFrame } from '@/components/ui/table-frame'
 import { ExternalLink } from '@/components/ui/text-button'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import {
@@ -215,15 +217,13 @@ function Panel({
 function StatsRows({ label, stats }: { label: string; stats: PairStats | null }) {
   if (!stats) return null
   return (
-    <tr className="border-t">
-      <th scope="row" className="py-1 pr-2 text-left font-normal text-muted-foreground">
+    <tr>
+      <th scope="row" className="text-muted-foreground">
         {label}
       </th>
-      <td className="py-1 text-right tabular-nums">{metres(stats.biasM, 2, true)}</td>
-      <td className="py-1 text-right tabular-nums">{metres(stats.maeM, 2)}</td>
-      <td className="py-1 text-right tabular-nums">
-        {stats.r == null ? '—' : stats.r.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 2 })}
-      </td>
+      <td>{metres(stats.biasM, 2, true)}</td>
+      <td>{metres(stats.maeM, 2)}</td>
+      <td>{stats.r == null ? '—' : stats.r.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 2 })}</td>
     </tr>
   )
 }
@@ -240,29 +240,23 @@ function MapFigures({ read }: { read: MapRead }) {
   const { comparison: c, cellM } = read.side
   return (
     <div className="space-y-2">
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-muted-foreground">
-            <th scope="col" className="pb-1 text-left font-medium">
-              Map less LiDAR
-            </th>
-            <th scope="col" className="pb-1 text-right font-medium">
-              Bias
-            </th>
-            <th scope="col" className="pb-1 text-right font-medium">
-              MAE
-            </th>
-            <th scope="col" className="pb-1 text-right font-medium">
-              r
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <StatsRows label="1 m, cell for cell" stats={c.atCell} />
-          <StatsRows label={`${c.blockM} m, LiDAR mean`} stats={c.blockMean} />
-          <StatsRows label={`${c.blockM} m, LiDAR highest`} stats={c.blockMax} />
-        </tbody>
-      </table>
+      <TableFrame>
+        <EngineeringTable rowHeaders compact>
+          <thead>
+            <tr>
+              <ColumnHeader label="Map less LiDAR" className="text-left" />
+              <ColumnHeader label="Bias" />
+              <ColumnHeader label="MAE" />
+              <ColumnHeader label="r" />
+            </tr>
+          </thead>
+          <tbody>
+            <StatsRows label="1 m, cell for cell" stats={c.atCell} />
+            <StatsRows label={`${c.blockM} m, LiDAR mean`} stats={c.blockMean} />
+            <StatsRows label={`${c.blockM} m, LiDAR highest`} stats={c.blockMax} />
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
       <p className="text-xs text-muted-foreground">
         Bias by LiDAR height ({c.blockM} m, against the LiDAR mean):{' '}
         {c.blockMean.byClass.map((k) => `${k.label} ${metres(k.biasM, 1, true)}`).join(' · ') || 'too few blocks'}
@@ -381,32 +375,28 @@ export function ChmMapsWorkspace({
         subtitle="Bias / MAE / r in m, map less LiDAR"
         variant="subsection"
       >
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="text-muted-foreground">
-              <th scope="col" className="pb-1 text-left font-medium">
-                Map, compared at
-              </th>
-              <th scope="col" className="pb-1 text-right font-medium">
-                Albreda 2020
-              </th>
-              <th scope="col" className="pb-1 text-right font-medium">
-                Quesnel 2023
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {COLAB_FIGURES.map((row) => (
-              <tr key={row.map + row.at} className="border-t">
-                <th scope="row" className="py-1 pr-2 text-left font-normal text-muted-foreground">
-                  {row.map}, {row.at}
-                </th>
-                <td className="py-1 text-right tabular-nums">{row.albreda}</td>
-                <td className="py-1 text-right tabular-nums">{row.quesnel}</td>
+        <TableFrame>
+          <EngineeringTable rowHeaders compact>
+            <thead>
+              <tr>
+                <ColumnHeader label="Map, compared at" className="text-left" />
+                <ColumnHeader label="Albreda 2020" />
+                <ColumnHeader label="Quesnel 2023" />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {COLAB_FIGURES.map((row) => (
+                <tr key={row.map + row.at}>
+                  <th scope="row" className="text-muted-foreground">
+                    {row.map}, {row.at}
+                  </th>
+                  <td>{row.albreda}</td>
+                  <td>{row.quesnel}</td>
+                </tr>
+              ))}
+            </tbody>
+          </EngineeringTable>
+        </TableFrame>
         <p className="mt-2 text-xs text-muted-foreground">
           From lidR’s highest return at 1 m on those tiles; method and every figure in {RESEARCH_NOTE}.
         </p>

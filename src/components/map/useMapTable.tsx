@@ -153,6 +153,11 @@ export interface MapTableOptions {
   flyOnSelect?: boolean
   /** The page renders `table.button` in its own map toolbar instead of the standard corner. */
   inlineButton?: boolean
+  /**
+   * The table is a view the page swaps with its map (`table.open()` / `table.close()` from the
+   * page's own switch) and `layout.bottomPane` fills its container rather than docking.
+   */
+  fill?: boolean
   /** Sizes an inline Table button to the toolbar it sits in, e.g. `h-8 min-w-8` beside 32 px controls. */
   buttonClassName?: string
   /** The table's own words, for a page in another language. */
@@ -212,6 +217,7 @@ export function useMapTable({
   state: sharedState,
   flyOnSelect = true,
   inlineButton = false,
+  fill = false,
   buttonClassName,
   labels,
   buttonLabel,
@@ -355,7 +361,8 @@ export function useMapTable({
       exportFileName={activeSource.exportFileName}
       labels={labels}
       viewModeToggle
-      resizable
+      resizable={!fill}
+      fill={fill}
       collapsibleSearch
       sortable
       renderColumnStats={renderColumnStats}
@@ -370,12 +377,12 @@ export function useMapTable({
     follow,
     layout: {
       bottomPane: bottomPane ?? undefined,
-      bottomPaneHeight: activeSource ? height : 0,
+      bottomPaneHeight: activeSource && !fill ? height : 0,
       bottomPaneResizing: resizing,
     },
     deferResize: resizing,
     button:
-      sources.length > 0 && !activeSource ? (
+      sources.length > 0 && !activeSource && !fill ? (
         <MapTableButton label={buttonLabel} text={buttonText} className={buttonClassName} onClick={() => open()} />
       ) : null,
     inlineButton,

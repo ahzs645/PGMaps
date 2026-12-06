@@ -1,6 +1,8 @@
 import { useMemo, useState, type ChangeEvent } from 'react'
 import { authoringSchema, releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import example from '../../../packages/legal-rules/examples/water-monitoring.json'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { downloadText } from '@/lib/download'
 import { instrumentRows, timelineSpan, type InstrumentRow, type ReleaseRow } from './packageIndex'
@@ -219,15 +221,15 @@ function InstrumentCard({
         <Timeline span={span} releases={row.releases} marker={date} label={`${row.title}: release windows`} />
         <TimelineAxis span={span} />
       </div>
-      <div className="lw-scroll">
-        <table className="lw-table">
+      <TableFrame>
+        <EngineeringTable variant="text">
           <thead>
             <tr>
-              <th>{useLabel}</th>
-              <th>Release</th>
-              <th>Assesses</th>
-              <th className="n">Rules</th>
-              <th />
+              <ColumnHeader label={useLabel} />
+              <ColumnHeader label="Release" />
+              <ColumnHeader label="Assesses" />
+              <ColumnHeader label="Rules" className="w-16 text-right" />
+              <ColumnHeader label="" />
             </tr>
           </thead>
           <tbody>
@@ -249,11 +251,13 @@ function InstrumentCard({
                     date >= r.from && date <= r.through && <Pill tone="gap">holds the case date</Pill>
                   )}
                 </td>
-                <td className="lw-small">
+                <td>
                   {r.from} – {r.through}
-                  {r.checkedOn && <div className="note">its sources checked unchanged on {r.checkedOn}</div>}
+                  {r.checkedOn && (
+                    <div className="mt-0.5 text-muted-foreground">its sources checked unchanged on {r.checkedOn}</div>
+                  )}
                 </td>
-                <td className="n">{r.pack.rules.length}</td>
+                <td className="text-right tabular-nums">{r.pack.rules.length}</td>
                 <td style={{ textAlign: 'right' }}>
                   <span className="lw-btns" style={{ justifyContent: 'flex-end', gap: 4 }}>
                     <button type="button" className="lw-btn small" onClick={() => onOpen(r)}>
@@ -272,8 +276,8 @@ function InstrumentCard({
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </EngineeringTable>
+      </TableFrame>
       {row.releases.length > 4 && (
         <button type="button" className="lw-linkbtn lw-small" onClick={() => setAll(!all)}>
           {all ? 'Show the latest four' : `Show all ${row.releases.length} releases`}
@@ -343,8 +347,8 @@ function PackageDialog({
             ))}
           </ul>
           <h3>Rules ({p.rules.length})</h3>
-          <div className="lw-scroll">
-            <table className="lw-table">
+          <TableFrame>
+            <EngineeringTable variant="text" aria-label={`Rules (${p.rules.length})`}>
               <tbody>
                 {p.rules.map((r) => {
                   const source = p.sources.find((s) => s.id === r.source)
@@ -355,9 +359,9 @@ function PackageDialog({
                       </td>
                       <td>
                         <b>{r.title}</b>
-                        <div className="note">{r.finding}</div>
+                        <div className="mt-0.5 text-muted-foreground">{r.finding}</div>
                         {r.exceptions?.length ? (
-                          <div className="note">
+                          <div className="mt-0.5 text-muted-foreground">
                             Exceptions:{' '}
                             {r.exceptions
                               .map(
@@ -367,17 +371,17 @@ function PackageDialog({
                               .join(' · ')}
                           </div>
                         ) : null}
-                        {source && <div className="note">{source.title}</div>}
+                        {source && <div className="mt-0.5 text-muted-foreground">{source.title}</div>}
                       </td>
                     </tr>
                   )
                 })}
               </tbody>
-            </table>
-          </div>
+            </EngineeringTable>
+          </TableFrame>
           <h3>Questions ({p.facts.length})</h3>
-          <div className="lw-scroll">
-            <table className="lw-table">
+          <TableFrame>
+            <EngineeringTable variant="text" aria-label={`Questions (${p.facts.length})`}>
               <tbody>
                 {p.facts.map((f) => (
                   <tr key={f.id}>
@@ -387,13 +391,13 @@ function PackageDialog({
                     <td>
                       {f.label}
                       {f.unit ? ` (${f.unit})` : ''}
-                      {f.choices && <div className="note">{f.choices.join(' · ')}</div>}
+                      {f.choices && <div className="mt-0.5 text-muted-foreground">{f.choices.join(' · ')}</div>}
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </EngineeringTable>
+          </TableFrame>
         </>
       )}
     </LwDialog>

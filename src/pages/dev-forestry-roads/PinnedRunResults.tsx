@@ -5,6 +5,7 @@
 import { Pin, PinOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InfoTip } from '@/components/ui/info-tip'
 import type { ExtractionMachine, ExtractionState } from './extractionReach'
 import type { PinnedRunComparison } from './pinnedRun'
@@ -109,7 +110,7 @@ export function PinnedRunResults({
               </>
             )}
           </dl>
-          <div className="overflow-x-auto overscroll-none">
+          <TableFrame bordered={false}>
             <EngineeringTable rowHeaders compact data-testid="pinned-state-table">
               <thead>
                 <tr>
@@ -142,7 +143,7 @@ export function PinnedRunResults({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
         </div>
       )}
     </div>

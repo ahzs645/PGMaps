@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Flame } from 'lucide-react'
+import { ArrowUpRight, Flame } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource } from '@/components/map/useMapTable'
 import { MapClusterLayer, MapPopup } from '@/components/ui/map'
@@ -18,13 +19,12 @@ import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { StatGroup } from '@/components/ui/stat-group'
 import { fetchJson } from '@/lib/fetchJson'
 import { DEFAULT_LOCALE, MONTH_SHORT_NAMES, formatNumber } from '@/lib/format'
+import { BCER_DATA_BASE } from '@/lib/bcer/data'
 
 // BCER (British Columbia Energy Regulator) oil and gas well data, served as
-// statically exported gzipped JSON from the BCER Data Viewer deploy. The files
-// are plain `.json.gz` (Content-Type: application/gzip, no Content-Encoding),
-// so they have to be decompressed client side rather than relying on the
-// browser's transparent gzip handling. CORS is open (Access-Control-Allow-Origin: *).
-export const BCER_DATA_BASE = 'https://projects.ahmadjalil.com/BCER/data'
+// statically exported gzipped JSON from the BCER Data Viewer deploy (`src/lib/bcer/`).
+// The full viewer (dashboard, well records, operator, area and formation profiles)
+// is `/dev/bcer`; this tab is the map layer and links into it.
 // Wells cluster in north-east BC (Montney / Peace region); centre the map there.
 export const BCER_CENTER: [number, number] = [-121.9, 57.3]
 export const BCER_ZOOM = 5
@@ -387,10 +387,31 @@ export function BcerSidebar({ bcer }: { bcer: BcerState }) {
         {bcer.selectedWell && (
           <SelectedItemCard title={bcer.selectedWell.properties.name} subtitle={bcer.selectedWell.properties.operator}>
             <BcerWellDetailRows well={bcer.selectedWell} className="mt-3" />
+            <BcerWellRecordLink waNum={bcer.selectedWell.properties.waNum} />
           </SelectedItemCard>
         )}
+        <Link
+          to="/dev/bcer"
+          className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs font-medium hover:bg-muted"
+        >
+          Open the BCER well explorer: dashboard, well records, operators, areas and formations
+          <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
+        </Link>
       </div>
     </SidebarSection>
+  )
+}
+
+/** Opens the well's full record (production, completions, gas, drilling) in the explorer. */
+function BcerWellRecordLink({ waNum }: { waNum: number }) {
+  return (
+    <Link
+      to={`/dev/bcer?well=${waNum}`}
+      className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline"
+    >
+      Open well record
+      <ArrowUpRight className="size-3" aria-hidden="true" />
+    </Link>
   )
 }
 
@@ -489,6 +510,7 @@ export function BcerLayer({ bcer, isMobile = false }: { bcer: BcerState; isMobil
             onClose={() => bcer.setSelectedWaNum(null)}
           >
             <BcerWellDetailRows well={bcer.selectedWell} />
+            <BcerWellRecordLink waNum={bcer.selectedWell.properties.waNum} />
           </MapPopupCard>
         </MapPopup>
       )}
@@ -509,6 +531,7 @@ export function MobileBcerFeatureCard({ bcer }: { bcer: BcerState }) {
     >
       <div className="rounded-md border border-border bg-background p-3 text-foreground">
         <BcerWellDetailRows well={well} />
+        <BcerWellRecordLink waNum={well.properties.waNum} />
       </div>
     </MobileFeatureCard>
   )

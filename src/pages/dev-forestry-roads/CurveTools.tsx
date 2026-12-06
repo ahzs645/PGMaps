@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { CURVE_LABELS, type CurveFieldId } from './roadFieldDefinitions'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { NumberField, OptionalNumberField, RoadSelect, roadFieldClass } from './Controls'
 import { evaluateCurveCriteria, MAX_CURVE_WIDENING_M, parseWideningTableCsv } from './roadCriteria'
@@ -424,77 +425,79 @@ function CurveRows({ workspace, design }: { workspace: RoadWorkspace; design: Cu
       }),
     }))
   return (
-    <div className="overflow-x-auto overscroll-none text-2xs" data-testid="road-speed-criteria-review">
-      <EngineeringTable>
-        <thead>
-          <tr>
-            <ColumnHeader label="Curve" />
-            <ColumnHeader label="Radius" />
-            <ColumnHeader label="Speed" />
-            <ColumnHeader label="e" />
-            <ColumnHeader label="Runoff" />
-            <ColumnHeader label="Widening I / O" />
-            <ColumnHeader label="Actual I / O" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => {
-            const own = pointOf(r.pointId)?.curve
-            const c = evaluateCurveCriteria(design, r.radius, r.deflectionDegrees, own)
-            const midpoint = (r.start + r.end) / 2
-            const resolved = templateAt(alignment, midpoint).template
-            const fitted = curveDesignAt(alignment, midpoint)
-            const inside = sectionCrossfall(resolved, r.direction, fitted)
-            const outside = sectionCrossfall(resolved, r.direction === 'left' ? 'right' : 'left', fitted)
-            const isSelected = r.pointId === selected
-            // The table radius a RoadEng curve carries is where its tables are read, not a value set here.
-            const hasOwn = !!own && Object.keys(own).some((key) => key !== 'tableRadiusScale')
-            return (
-              <tr
-                key={r.pointId || i}
-                className={cn(c.warnings.length && 'text-warning', isSelected && 'bg-muted')}
-                data-testid="road-curve-row"
-                title={c.warnings.join(' ') || undefined}
-              >
-                <td>
-                  <button
-                    type="button"
-                    className="underline-offset-2 hover:underline"
-                    aria-pressed={isSelected}
-                    aria-label={`Curve H${i + 1}${hasOwn ? ', own values' : ''}`}
-                    onClick={() => setSelected(isSelected ? null : r.pointId)}
-                  >
-                    H{i + 1}
-                    {hasOwn ? '*' : ''}
-                  </button>
-                </td>
-                <td title={`Full deflection ${r.deflectionDegrees.toFixed(1)}° including spirals`}>
-                  {r.radius.toFixed(1)} m
-                </td>
-                <td>{c.designSpeedKmh.toFixed(0)}</td>
-                <td title={`Required ${pct(c.requiredSuperelevationPercent)}`}>
-                  {pct(c.appliedSuperelevationPercent)} {SUPERELEVATION_FROM[c.superelevationSource]}
-                </td>
-                <td>
-                  {c.runoffInM === c.runoffOutM
-                    ? `${c.runoffInM.toFixed(0)} m`
-                    : `${c.runoffInM.toFixed(0)} / ${c.runoffOutM.toFixed(0)} m`}
-                </td>
-                <td
-                  data-testid="road-curve-widening"
-                  title={`Inside ${WIDENING_FROM[c.wideningSource.inside]}, outside ${WIDENING_FROM[c.wideningSource.outside]}`}
+    <div className="min-w-0 text-2xs" data-testid="road-speed-criteria-review">
+      <TableFrame bordered={false}>
+        <EngineeringTable>
+          <thead>
+            <tr>
+              <ColumnHeader label="Curve" />
+              <ColumnHeader label="Radius" />
+              <ColumnHeader label="Speed" />
+              <ColumnHeader label="e" />
+              <ColumnHeader label="Runoff" />
+              <ColumnHeader label="Widening I / O" />
+              <ColumnHeader label="Actual I / O" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => {
+              const own = pointOf(r.pointId)?.curve
+              const c = evaluateCurveCriteria(design, r.radius, r.deflectionDegrees, own)
+              const midpoint = (r.start + r.end) / 2
+              const resolved = templateAt(alignment, midpoint).template
+              const fitted = curveDesignAt(alignment, midpoint)
+              const inside = sectionCrossfall(resolved, r.direction, fitted)
+              const outside = sectionCrossfall(resolved, r.direction === 'left' ? 'right' : 'left', fitted)
+              const isSelected = r.pointId === selected
+              // The table radius a RoadEng curve carries is where its tables are read, not a value set here.
+              const hasOwn = !!own && Object.keys(own).some((key) => key !== 'tableRadiusScale')
+              return (
+                <tr
+                  key={r.pointId || i}
+                  className={cn(c.warnings.length && 'text-warning', isSelected && 'bg-muted')}
+                  data-testid="road-curve-row"
+                  title={c.warnings.join(' ') || undefined}
                 >
-                  {wideningText(c.insideWideningM, c.wideningSource.inside)} /{' '}
-                  {wideningText(c.outsideWideningM, c.wideningSource.outside)}
-                </td>
-                <td>
-                  {inside.toFixed(2)} / {outside.toFixed(2)}%
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </EngineeringTable>
+                  <td>
+                    <button
+                      type="button"
+                      className="underline-offset-2 hover:underline"
+                      aria-pressed={isSelected}
+                      aria-label={`Curve H${i + 1}${hasOwn ? ', own values' : ''}`}
+                      onClick={() => setSelected(isSelected ? null : r.pointId)}
+                    >
+                      H{i + 1}
+                      {hasOwn ? '*' : ''}
+                    </button>
+                  </td>
+                  <td title={`Full deflection ${r.deflectionDegrees.toFixed(1)}° including spirals`}>
+                    {r.radius.toFixed(1)} m
+                  </td>
+                  <td>{c.designSpeedKmh.toFixed(0)}</td>
+                  <td title={`Required ${pct(c.requiredSuperelevationPercent)}`}>
+                    {pct(c.appliedSuperelevationPercent)} {SUPERELEVATION_FROM[c.superelevationSource]}
+                  </td>
+                  <td>
+                    {c.runoffInM === c.runoffOutM
+                      ? `${c.runoffInM.toFixed(0)} m`
+                      : `${c.runoffInM.toFixed(0)} / ${c.runoffOutM.toFixed(0)} m`}
+                  </td>
+                  <td
+                    data-testid="road-curve-widening"
+                    title={`Inside ${WIDENING_FROM[c.wideningSource.inside]}, outside ${WIDENING_FROM[c.wideningSource.outside]}`}
+                  >
+                    {wideningText(c.insideWideningM, c.wideningSource.inside)} /{' '}
+                    {wideningText(c.outsideWideningM, c.wideningSource.outside)}
+                  </td>
+                  <td>
+                    {inside.toFixed(2)} / {outside.toFixed(2)}%
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
       {chosen && (
         <CurveOwnValues
           key={chosen.pointId}

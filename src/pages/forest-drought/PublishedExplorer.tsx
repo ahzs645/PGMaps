@@ -7,6 +7,7 @@ import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { FormField, StyledSelect, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -385,11 +386,10 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   ))}
                 </div>
               </div>
-              <div
-                className="overflow-x-auto pb-1"
-                tabIndex={0}
-                role="region"
-                aria-label="Species and period comparison table; scroll horizontally for all periods"
+              <TableFrame
+                bordered={false}
+                className="pb-1"
+                label="Species and period comparison table; scroll horizontally for all periods"
               >
                 <EngineeringTable className="text-xs [&_td]:py-3">
                   <caption className="sr-only">
@@ -397,7 +397,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   </caption>
                   <thead>
                     <tr>
-                      <ColumnHeader label="Species" className="sticky left-0 z-10 text-left" />
+                      <ColumnHeader label="Species" className="sticky left-0 z-20 text-left" />
                       {PUBLISHED_PERIODS.map((item) => (
                         <ColumnHeader
                           key={item.id}
@@ -414,7 +414,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   </thead>
                   <tbody>
                     <tr>
-                      <th scope="row" className="sticky left-0 z-10 border-b bg-background px-2 py-3 text-left">
+                      <th scope="row" className="sticky left-0 z-[1] border-b bg-background px-2 py-3 text-left">
                         AET / PET
                       </th>
                       {series.map((row) => (
@@ -427,7 +427,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                       <tr key={tree.code}>
                         <th
                           scope="row"
-                          className="sticky left-0 z-10 border-b bg-background px-2 py-3 text-left font-medium"
+                          className="sticky left-0 z-[1] border-b bg-background px-2 py-3 text-left font-medium"
                         >
                           <span className="block">{tree.code}</span>
                           <span className="block text-2xs font-normal text-muted-foreground">{tree.name}</span>
@@ -441,7 +441,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                     ))}
                   </tbody>
                 </EngineeringTable>
-              </div>
+              </TableFrame>
               <p className="px-4 py-3 text-xs text-muted-foreground">
                 Download includes all ten species and original numeric precision, regardless of the species filter.
               </p>

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { CollapsibleSection } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { insetBox } from '@/components/ui/inset-box'
 import { cn } from '@/lib/utils'
 import { Field, roadFieldClass, RoadSelect } from './Controls'
@@ -220,7 +221,7 @@ export function VerticalAlternativesEditor({
           </svg>
         )}
         {alternatives.length > 0 && (
-          <div className="overflow-x-auto overscroll-none">
+          <TableFrame bordered={false}>
             <EngineeringTable>
               <thead>
                 <tr>
@@ -261,7 +262,7 @@ export function VerticalAlternativesEditor({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
         )}
         {valid.some((entry) => entry.analysis.coveragePercent < 99.99999) && (
           <p className="text-xs text-warning">

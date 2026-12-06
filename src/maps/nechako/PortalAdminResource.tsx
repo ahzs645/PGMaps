@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { PaginationControls } from '@/components/ui/pagination-controls'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { downloadText } from '@/lib/download'
 import { errorText } from '@/lib/nechakoPortal'
 import { CheckState, JsonResults, useReadCheck } from './PortalChecks'
@@ -123,7 +124,7 @@ export function AdminDataTable({
         {Math.max(0, Math.min(filtered.length - current * pageSize, pageSize))} rows on this page
       </p>
       {filtered.length ? (
-        <div className="max-w-full overflow-x-auto rounded border">
+        <TableFrame className="max-w-full">
           <EngineeringTable variant="text" className="text-sm" aria-label={title}>
             <thead>
               <tr>
@@ -155,7 +156,7 @@ export function AdminDataTable({
               ))}
             </tbody>
           </EngineeringTable>
-        </div>
+        </TableFrame>
       ) : (
         <InlineAlert>
           {rows.length ? 'No loaded records match this filter.' : 'The source returned an empty list for this request.'}

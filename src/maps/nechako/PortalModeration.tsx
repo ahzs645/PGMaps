@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { portalRead, errorText } from '@/lib/nechakoPortal'
 export function PortalModeration({
   write,
@@ -43,7 +44,7 @@ export function PortalModeration({
       <Button variant="outline" disabled={busy} onClick={() => void run(load)}>
         Load original shared-layer queue
       </Button>
-      <div className="max-h-80 overflow-auto rounded border">
+      <TableFrame maxHeight="max-h-80" label="Shared-layer queue">
         <EngineeringTable variant="text" className="text-sm">
           <thead>
             <tr>
@@ -84,7 +85,7 @@ export function PortalModeration({
             ))}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
       <label className="grid gap-1 text-sm">
         Review action
         <StyledSelect

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { Field, NumberField, OptionalNumberField, roadFieldClass, RoadSelect } from './Controls'
 import { RoadSection } from './SidebarParts'
@@ -17,8 +18,6 @@ import {
 } from './dline/fieldProfile'
 import { dLineFrame } from './dline/frame'
 import type { CableLine, TerrainSource } from './types'
-import { insetBox } from '@/components/ui/inset-box'
-import { cn } from '@/lib/utils'
 
 type Method = CableFieldProfile['method']
 const n1 = (v: number | null) => (v === null ? '–' : v.toFixed(1))
@@ -247,9 +246,9 @@ export function CableFieldProfileSection({
               line; the terrain is read outside them.
             </p>
           )}
-          <div className={cn(insetBox({ padding: 'none' }), 'max-h-40 overflow-auto overscroll-none')}>
+          <TableFrame label="Field shots against terrain" maxHeight="max-h-40" className="bg-card">
             <EngineeringTable compact data-testid="cable-field-table">
-              <thead className="sticky top-0">
+              <thead>
                 <tr>
                   <ColumnHeader label="Station" unit="m" className="text-left" />
                   <ColumnHeader label="Field" unit="m" />
@@ -268,7 +267,7 @@ export function CableFieldProfileSection({
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
         </div>
       )}
     </RoadSection>

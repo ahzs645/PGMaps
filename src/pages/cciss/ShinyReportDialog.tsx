@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { SelectField } from '@/components/ui/form-field'
 import { CollapsibleSection, InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
@@ -51,7 +52,7 @@ function summarizeRows(rows: ShinyReport['rows'], est: number[], mat: number[], 
 
 function SpeciesSummaryTable({ rows, summaries }: { rows: ShinyReport['rows']; summaries: (Summary | null)[] }) {
   return (
-    <div className="overflow-x-auto">
+    <TableFrame bordered={false}>
       <EngineeringTable className="whitespace-normal text-xs [&_td]:py-2">
         <caption className="mb-2 text-left text-sm font-semibold">Species summary</caption>
         <thead>
@@ -77,7 +78,7 @@ function SpeciesSummaryTable({ rows, summaries }: { rows: ShinyReport['rows']; s
           ))}
         </tbody>
       </EngineeringTable>
-    </div>
+    </TableFrame>
   )
 }
 

@@ -1,0 +1,280 @@
+import type { ReactNode } from 'react'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { formatValue } from '@/lib/bcer/data'
+
+// recharts drawn in the page's text colour, so both themes read without a palette per mode.
+const AXIS_TICK = { fontSize: 11, fill: 'currentColor' }
+const TOOLTIP_STYLE = {
+  background: 'hsl(var(--background))',
+  color: 'hsl(var(--foreground))',
+  border: '1px solid hsl(var(--border))',
+  borderRadius: 8,
+  fontSize: 12,
+}
+
+const compact = (value: number) =>
+  new Intl.NumberFormat('en-CA', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+
+/** A titled card around a chart or table. */
+export function Panel({
+  title,
+  aside,
+  children,
+  className = '',
+}: {
+  title: ReactNode
+  aside?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <section className={`min-w-0 rounded-xl border bg-card p-3 ${className}`}>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {aside && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{aside}</div>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function ChartFrame({ height, label, children }: { height: number; label: string; children: ReactNode }) {
+  return (
+    <div className="w-full min-w-0 text-muted-foreground" style={{ height }} role="img" aria-label={label}>
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        {children as never}
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+export interface ChartPoint {
+  label: string
+  value: number | null
+}
+
+/** Vertical bars over labelled periods (fiscal years, calendar years). */
+export function ColumnChart({
+  data,
+  color,
+  unit,
+  label,
+  height = 240,
+  angle = 0,
+}: {
+  data: readonly ChartPoint[]
+  color: string
+  unit: string
+  label: string
+  height?: number
+  angle?: number
+}) {
+  return (
+    <ChartFrame height={height} label={label}>
+      <BarChart data={data as ChartPoint[]} margin={{ top: 8, right: 8, bottom: angle ? 24 : 4, left: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.15} />
+        <XAxis
+          dataKey="label"
+          tick={AXIS_TICK}
+          angle={-angle}
+          textAnchor={angle ? 'end' : 'middle'}
+          height={angle ? 44 : 24}
+          minTickGap={8}
+        />
+        <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
+        <Tooltip
+          contentStyle={TOOLTIP_STYLE}
+          formatter={(value) => [`${formatValue(Number(value), 1)} ${unit}`, '']}
+          separator=""
+        />
+        <Bar dataKey="value" fill={color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+      </BarChart>
+    </ChartFrame>
+  )
+}
+
+export interface LineSpec {
+  key: string
+  name: string
+  color: string
+}
+
+/** Lines over a numeric or labelled x axis, e.g. months from first production. */
+export function SeriesChart({
+  data,
+  xKey,
+  lines,
+  unit,
+  label,
+  xLabel,
+  formatX = (value) => String(value),
+  height = 240,
+}: {
+  data: ReadonlyArray<Record<string, number | string | null>>
+  xKey: string
+  lines: readonly LineSpec[]
+  unit: string
+  label: string
+  xLabel?: string
+  formatX?: (value: number | string) => string
+  height?: number
+}) {
+  return (
+    <ChartFrame height={height} label={label}>
+      <LineChart
+        data={data as Array<Record<string, number | string | null>>}
+        margin={{ top: 8, right: 12, bottom: xLabel ? 16 : 4, left: 0 }}
+      >
+        <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.15} />
+        <XAxis
+          dataKey={xKey}
+          tick={AXIS_TICK}
+          tickFormatter={formatX}
+          minTickGap={24}
+          label={
+            xLabel
+              ? { value: xLabel, position: 'insideBottom', offset: -8, fontSize: 10, fill: 'currentColor' }
+              : undefined
+          }
+        />
+        <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
+        <Tooltip
+          contentStyle={TOOLTIP_STYLE}
+          labelFormatter={(value) => formatX(value as number | string)}
+          formatter={(value, name) => [`${formatValue(Number(value), 2)} ${unit}`, name]}
+        />
+        {lines.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
+        {lines.map((line) => (
+          <Line
+            key={line.key}
+            type="monotone"
+            dataKey={line.key}
+            name={line.name}
+            stroke={line.color}
+            dot={false}
+            strokeWidth={2}
+            connectNulls
+            isAnimationActive={false}
+          />
+        ))}
+      </LineChart>
+    </ChartFrame>
+  )
+}
+
+/** Side-by-side bars per period, e.g. oil and condensate by fiscal year. */
+export function GroupedColumnChart({
+  data,
+  bars,
+  unit,
+  label,
+  height = 240,
+}: {
+  data: ReadonlyArray<Record<string, number | string | null>>
+  bars: readonly LineSpec[]
+  unit: string
+  label: string
+  height?: number
+}) {
+  return (
+    <ChartFrame height={height} label={label}>
+      <BarChart
+        data={data as Array<Record<string, number | string | null>>}
+        margin={{ top: 8, right: 8, bottom: 4, left: 0 }}
+      >
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.15} />
+        <XAxis dataKey="label" tick={AXIS_TICK} minTickGap={8} />
+        <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
+        <Tooltip
+          contentStyle={TOOLTIP_STYLE}
+          formatter={(value, name) => [`${formatValue(Number(value), 1)} ${unit}`, name]}
+        />
+        <Legend wrapperStyle={{ fontSize: 11 }} />
+        {bars.map((bar) => (
+          <Bar
+            key={bar.key}
+            dataKey={bar.key}
+            name={bar.name}
+            fill={bar.color}
+            radius={[3, 3, 0, 0]}
+            isAnimationActive={false}
+          />
+        ))}
+      </BarChart>
+    </ChartFrame>
+  )
+}
+
+export interface RankedPoint {
+  key: string
+  label: string
+  value: number
+  color?: string
+}
+
+/** Horizontal ranked bars; a bar with `onSelect` opens that row (an area, an operator). */
+export function RankedChart({
+  data,
+  color,
+  label,
+  unit = '',
+  onSelect,
+  percent = false,
+}: {
+  data: readonly RankedPoint[]
+  color: string
+  label: string
+  unit?: string
+  onSelect?: (key: string) => void
+  /** Values are fractions shown as percentages (a gas composition). */
+  percent?: boolean
+}) {
+  const height = Math.max(120, data.length * 26 + 24)
+  return (
+    <ChartFrame height={height} label={label}>
+      <BarChart data={data as RankedPoint[]} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 4 }}>
+        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="currentColor" opacity={0.15} />
+        <XAxis
+          type="number"
+          tick={AXIS_TICK}
+          tickFormatter={(value: number) => (percent ? `${formatValue(value * 100, 0)}%` : compact(value))}
+        />
+        <YAxis dataKey="label" type="category" width={128} tick={{ ...AXIS_TICK, fontSize: 10 }} interval={0} />
+        <Tooltip
+          contentStyle={TOOLTIP_STYLE}
+          cursor={{ fill: 'currentColor', opacity: 0.06 }}
+          formatter={(value) => [
+            percent ? `${formatValue(Number(value) * 100, 3)}%` : `${formatValue(Number(value), 1)} ${unit}`.trim(),
+            '',
+          ]}
+          separator=""
+        />
+        <Bar
+          dataKey="value"
+          radius={[0, 3, 3, 0]}
+          isAnimationActive={false}
+          cursor={onSelect ? 'pointer' : undefined}
+          onClick={
+            onSelect ? (entry: { payload?: RankedPoint }) => entry.payload && onSelect(entry.payload.key) : undefined
+          }
+        >
+          {data.map((item) => (
+            <Cell key={item.key} fill={item.color ?? color} />
+          ))}
+        </Bar>
+      </BarChart>
+    </ChartFrame>
+  )
+}

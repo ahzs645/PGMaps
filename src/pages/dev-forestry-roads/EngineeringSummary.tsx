@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ROAD_TOUR_ANCHORS } from './tours/roadTour'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
 import { TabBar } from '@/components/ui/tab-bar'
@@ -271,22 +272,24 @@ export function EngineeringSummary({
         )}
         {tab === 'cost' && (
           <>
-            <EngineeringTable data-testid="road-cost-breakdown" data-tutorial-id={ROAD_TOUR_ANCHORS.costTable}>
-              <thead>
-                <tr>
-                  <ColumnHeader label="Cost item" className="text-left" />
-                  <ColumnHeader label="CAD" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(([label, value]) => (
-                  <tr key={label} className={label === 'Total' ? '!bg-emerald-600/10 font-semibold' : ''}>
-                    <td className="text-left">{label}</td>
-                    <td className="font-mono">${fmt(value, 2)}</td>
+            <TableFrame bordered={false}>
+              <EngineeringTable data-testid="road-cost-breakdown" data-tutorial-id={ROAD_TOUR_ANCHORS.costTable}>
+                <thead>
+                  <tr>
+                    <ColumnHeader label="Cost item" className="text-left" />
+                    <ColumnHeader label="CAD" />
                   </tr>
-                ))}
-              </tbody>
-            </EngineeringTable>
+                </thead>
+                <tbody>
+                  {rows.map(([label, value]) => (
+                    <tr key={label} className={label === 'Total' ? '!bg-emerald-600/10 font-semibold' : ''}>
+                      <td className="text-left">{label}</td>
+                      <td className="font-mono">${fmt(value, 2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </EngineeringTable>
+            </TableFrame>
             <p className="mt-2 text-2xs text-muted-foreground">
               Entered rates and supported quantities define this estimate. Zero rates are unpriced work. Ground-material
               excavation replaces the default cut rate only where a horizon is assigned.
@@ -322,31 +325,33 @@ export function EngineeringSummary({
                   : []),
               ]}
             />
-            <EngineeringTable className="mt-2">
-              <thead>
-                <tr>
-                  <ColumnHeader label="Material" className="text-left" />
-                  <ColumnHeader label="Bank cut" unit="m³" />
-                  <ColumnHeader label="Usable compacted" unit="m³" />
-                  <ColumnHeader label="Unusable bank" unit="m³" />
-                  <ColumnHeader label="Excavation" unit="CAD" />
-                </tr>
-              </thead>
-              <tbody>
-                {result?.materials.map((m) => (
-                  <tr key={m.materialId}>
-                    <td className="text-left">
-                      <span style={{ background: m.color }} className="mr-1 inline-block size-2 rounded-sm" />
-                      {m.name}
-                      {m.purpose === 'stripping' ? ' · stripping' : ''}
-                    </td>
-                    {[m.bankCutM3, m.usableCompactedM3, m.unusableBankM3, m.excavationCost].map((v, i) => (
-                      <td key={i}>{fmt(v)}</td>
-                    ))}
+            <TableFrame bordered={false}>
+              <EngineeringTable>
+                <thead>
+                  <tr>
+                    <ColumnHeader label="Material" className="text-left" />
+                    <ColumnHeader label="Bank cut" unit="m³" />
+                    <ColumnHeader label="Usable compacted" unit="m³" />
+                    <ColumnHeader label="Unusable bank" unit="m³" />
+                    <ColumnHeader label="Excavation" unit="CAD" />
                   </tr>
-                ))}
-              </tbody>
-            </EngineeringTable>
+                </thead>
+                <tbody>
+                  {result?.materials.map((m) => (
+                    <tr key={m.materialId}>
+                      <td className="text-left">
+                        <span style={{ background: m.color }} className="mr-1 inline-block size-2 rounded-sm" />
+                        {m.name}
+                        {m.purpose === 'stripping' ? ' · stripping' : ''}
+                      </td>
+                      {[m.bankCutM3, m.usableCompactedM3, m.unusableBankM3, m.excavationCost].map((v, i) => (
+                        <td key={i}>{fmt(v)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </EngineeringTable>
+            </TableFrame>
             {!result && (
               <p className="mt-3 text-xs text-muted-foreground">
                 Define ground materials and station/depth horizons in Engineering → Ground to classify excavation.
@@ -418,53 +423,55 @@ export function EngineeringSummary({
                     </Button>
                   </div>
                 </div>
-                <EngineeringTable data-testid="road-haul-transfers">
-                  <thead>
-                    <tr>
-                      <ColumnHeader label="Type" className="text-left" />
-                      <ColumnHeader label="From" />
-                      <ColumnHeader label="To" />
-                      <ColumnHeader label="Distance" unit="m" />
-                      <ColumnHeader label="Volume" unit="m³" />
-                      <ColumnHeader label="Basis" />
-                      <ColumnHeader label="Haul class" />
-                      <ColumnHeader label="Haul" unit="CAD" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {movements.slice(currentPage * 100, (currentPage + 1) * 100).map((m) => (
-                      <tr key={m.id}>
-                        <td className="text-left">
-                          {m.externalUnresolved
-                            ? 'unresolved external'
-                            : m.disposalMethod === 'sidecast'
-                              ? 'sidecast'
-                              : m.kind}
-                          {m.demandLayer ? ` · ${m.demandLayer}` : ''}
-                        </td>
-                        <td>
-                          <button className="underline" onClick={() => onStation(m.fromChainage)}>
-                            {formatRoadStation(m.fromChainage)}
-                          </button>
-                        </td>
-                        <td>
-                          <button className="underline" onClick={() => onStation(m.toChainage)}>
-                            {formatRoadStation(m.toChainage)}
-                          </button>
-                        </td>
-                        {[
-                          fmt(m.distanceM),
-                          fmt(m.transportedVolumeM3),
-                          m.volumeBasis,
-                          m.category,
-                          fmt(m.haulCost, 2),
-                        ].map((v, i) => (
-                          <td key={i}>{v}</td>
-                        ))}
+                <TableFrame bordered={false}>
+                  <EngineeringTable data-testid="road-haul-transfers">
+                    <thead>
+                      <tr>
+                        <ColumnHeader label="Type" className="text-left" />
+                        <ColumnHeader label="From" />
+                        <ColumnHeader label="To" />
+                        <ColumnHeader label="Distance" unit="m" />
+                        <ColumnHeader label="Volume" unit="m³" />
+                        <ColumnHeader label="Basis" />
+                        <ColumnHeader label="Haul class" />
+                        <ColumnHeader label="Haul" unit="CAD" />
                       </tr>
-                    ))}
-                  </tbody>
-                </EngineeringTable>
+                    </thead>
+                    <tbody>
+                      {movements.slice(currentPage * 100, (currentPage + 1) * 100).map((m) => (
+                        <tr key={m.id}>
+                          <td className="text-left">
+                            {m.externalUnresolved
+                              ? 'unresolved external'
+                              : m.disposalMethod === 'sidecast'
+                                ? 'sidecast'
+                                : m.kind}
+                            {m.demandLayer ? ` · ${m.demandLayer}` : ''}
+                          </td>
+                          <td>
+                            <button className="underline" onClick={() => onStation(m.fromChainage)}>
+                              {formatRoadStation(m.fromChainage)}
+                            </button>
+                          </td>
+                          <td>
+                            <button className="underline" onClick={() => onStation(m.toChainage)}>
+                              {formatRoadStation(m.toChainage)}
+                            </button>
+                          </td>
+                          {[
+                            fmt(m.distanceM),
+                            fmt(m.transportedVolumeM3),
+                            m.volumeBasis,
+                            m.category,
+                            fmt(m.haulCost, 2),
+                          ].map((v, i) => (
+                            <td key={i}>{v}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </EngineeringTable>
+                </TableFrame>
               </>
             )}
           </>
@@ -485,41 +492,45 @@ export function EngineeringSummary({
           <>
             {result?.culverts.length ? (
               <>
-                <EngineeringTable>
-                  <thead>
-                    <tr>
-                      <ColumnHeader label="Structure" className="text-left" />
-                      <ColumnHeader label="Station" />
-                      <ColumnHeader label="Grade" unit="%" />
-                      <ColumnHeader label="Cover" unit="m" />
-                      <ColumnHeader label="Required span" unit="m" />
-                      <ColumnHeader label="Inclined barrel" unit="m" />
-                      <ColumnHeader label="Cost" unit="CAD" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.culverts.map((c) => (
-                      <tr key={c.id} aria-selected={c.id === selectedCulvert?.id}>
-                        <td className="text-left">
-                          <button
-                            className="underline"
-                            aria-pressed={selectedCulvert?.id === c.id}
-                            onClick={() => {
-                              onSelectCulvert?.(c.id)
-                              onStation(c.chainage)
-                            }}
-                          >
-                            {c.name}
-                          </button>
-                        </td>
-                        <td>{formatRoadStation(c.chainage)}</td>
-                        {[c.gradePercent, c.coverM, c.requiredLengthM, c.barrelLengthM, c.installedCost].map((v, i) => (
-                          <td key={i}>{fmt(v)}</td>
-                        ))}
+                <TableFrame bordered={false}>
+                  <EngineeringTable>
+                    <thead>
+                      <tr>
+                        <ColumnHeader label="Structure" className="text-left" />
+                        <ColumnHeader label="Station" />
+                        <ColumnHeader label="Grade" unit="%" />
+                        <ColumnHeader label="Cover" unit="m" />
+                        <ColumnHeader label="Required span" unit="m" />
+                        <ColumnHeader label="Inclined barrel" unit="m" />
+                        <ColumnHeader label="Cost" unit="CAD" />
                       </tr>
-                    ))}
-                  </tbody>
-                </EngineeringTable>
+                    </thead>
+                    <tbody>
+                      {result.culverts.map((c) => (
+                        <tr key={c.id} aria-selected={c.id === selectedCulvert?.id}>
+                          <td className="text-left">
+                            <button
+                              className="underline"
+                              aria-pressed={selectedCulvert?.id === c.id}
+                              onClick={() => {
+                                onSelectCulvert?.(c.id)
+                                onStation(c.chainage)
+                              }}
+                            >
+                              {c.name}
+                            </button>
+                          </td>
+                          <td>{formatRoadStation(c.chainage)}</td>
+                          {[c.gradePercent, c.coverM, c.requiredLengthM, c.barrelLengthM, c.installedCost].map(
+                            (v, i) => (
+                              <td key={i}>{fmt(v)}</td>
+                            ),
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </EngineeringTable>
+                </TableFrame>
                 {selectedCulvert && (
                   <div className="mt-2 space-y-2">
                     <CulvertProfile

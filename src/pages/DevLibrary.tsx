@@ -99,6 +99,21 @@ const devEntries: DevEntry[] = [
     ],
   },
   {
+    title: 'BCER oil and gas wells',
+    description:
+      'The BC Energy Regulator well data viewer: map and search every well, open its production, completions, gas analysis and drilling records, and compare operators, areas and formations.',
+    href: '/dev/bcer',
+    icon: CircleDot,
+    color: 'bg-orange-600',
+    label: '/dev/bcer',
+    subpages: [
+      { label: 'Dashboard', href: '/dev/bcer?view=dashboard' },
+      { label: 'Operators', href: '/dev/bcer?view=operators' },
+      { label: 'Areas', href: '/dev/bcer?view=areas' },
+      { label: 'Formations', href: '/dev/bcer?view=formations' },
+    ],
+  },
+  {
     title: 'Flatten',
     description:
       'Walking and cycling routes in Prince George and San Francisco, with live dragging, shortest-to-flattest trade-offs, loops, elevation profiles and GPX export.',

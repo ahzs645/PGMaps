@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { Download, Image as ImageIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { CollapsibleSection, InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { EmptyHint, ListState } from '@/components/ui/result-list'
 import { DEFAULT_LOCALE } from '@/lib/format'
@@ -219,7 +220,7 @@ export function RegionsTab({
           {comparisonRegions.length >= 2 && (
             <>
               <RadarChart regions={comparisonRegions} weights={weights} className="mt-2" />
-              <div className="mt-2 overflow-x-auto">
+              <TableFrame bordered={false} className="mt-2">
                 <EngineeringTable>
                   <thead>
                     <tr className="text-amber-700 dark:text-amber-300">
@@ -242,7 +243,7 @@ export function RegionsTab({
                     ))}
                   </tbody>
                 </EngineeringTable>
-              </div>
+              </TableFrame>
               {weightedMetrics.length > COMPARED_METRIC_LIMIT && (
                 <p className="mt-1 text-2xs text-amber-800 dark:text-amber-200">
                   Showing the first {COMPARED_METRIC_LIMIT} of {weightedMetrics.length} weighted metrics.

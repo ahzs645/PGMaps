@@ -1,4 +1,6 @@
+import { EngineeringTable } from '@/components/ui/engineering-table'
 import { InfoTip } from '@/components/ui/info-tip'
+import { TableFrame } from '@/components/ui/table-frame'
 import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
 import { CASE_COLOURS, CASE_STANDING_WORDS } from './colors'
 import type { CaseSummary } from './reviewFile'
@@ -57,76 +59,85 @@ export function FindingsTable({
       </div>
     )
   return (
-    <div className="lw lw-pane min-h-0 flex-1 overflow-auto p-2" data-testid="legal-review-findings">
-      <table className="lw-table">
-        <thead>
-          <tr>
-            <th>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                Case
-                <InfoTip label="About these counts">
-                  Rules counted across each case’s releases. Raised means a rule asks for review, never that the case
-                  fails. Open rules wait on an answer. Settled means not triggered or not applying on the answers given.
-                  Not assessed means the release in use does not cover the case’s date.
-                </InfoTip>
-              </span>
-            </th>
-            {COLUMNS.map((c) => (
-              <th key={c.key} className="n" title={c.title}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <i className="lw-sw" style={{ background: c.colour, margin: 0 }} />
-                  {c.label}
+    <div className="lw lw-pane flex min-h-0 flex-1 flex-col p-2" data-testid="legal-review-findings">
+      <TableFrame fill label="Rule counts by case">
+        <EngineeringTable variant="text">
+          <thead>
+            <tr>
+              <th
+                scope="col"
+                className="border-y border-r border-border/70 bg-muted px-2 py-1 align-bottom font-medium leading-tight first:border-l"
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  Case
+                  <InfoTip label="About these counts">
+                    Rules counted across each case’s releases. Raised means a rule asks for review, never that the case
+                    fails. Open rules wait on an answer. Settled means not triggered or not applying on the answers
+                    given. Not assessed means the release in use does not cover the case’s date.
+                  </InfoTip>
                 </span>
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {summaries.map((s) => {
-            const standing = caseStanding(s)
-            return (
-              <tr
-                key={s.id}
-                className="clickable"
-                style={s.id === selected ? { background: 'var(--lw-accent-soft)' } : undefined}
-                aria-selected={s.id === selected}
-                onClick={() => onSelect(s.id)}
-                data-case={s.id}
-              >
-                <td style={{ minWidth: 160 }}>
-                  <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                    <span
-                      aria-hidden="true"
-                      className="lw-sw"
-                      style={{
-                        backgroundColor: CASE_COLOURS[standing],
-                        borderRadius: 9999,
-                        width: 9,
-                        height: 9,
-                        flex: 'none',
-                      }}
-                    />
-                    <b>{s.name}</b>
-                    <span className="sr-only">{CASE_STANDING_WORDS[standing]}</span>
+              {COLUMNS.map((c) => (
+                <th
+                  key={c.key}
+                  scope="col"
+                  className="border-y border-r border-border/70 bg-muted px-2 py-1 align-bottom font-medium leading-tight w-16 text-right"
+                  title={c.title}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <i className="lw-sw" style={{ background: c.colour, margin: 0 }} />
+                    {c.label}
                   </span>
-                  <div className="note">
-                    {REVIEW_SCOPES[s.scope].label} · <span className="lw-mono">{s.date}</span>
-                  </div>
-                  {s.error && <div className="note">{s.error}</div>}
-                  <div style={{ marginTop: 5 }}>
-                    <ShareBar s={s} />
-                  </div>
-                </td>
-                {COLUMNS.map((c) => (
-                  <td key={c.key} className="n">
-                    {s[c.key]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {summaries.map((s) => {
+              const standing = caseStanding(s)
+              return (
+                <tr
+                  key={s.id}
+                  className="cursor-pointer"
+                  aria-selected={s.id === selected}
+                  onClick={() => onSelect(s.id)}
+                  data-case={s.id}
+                >
+                  <td style={{ minWidth: 160 }}>
+                    <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                      <span
+                        aria-hidden="true"
+                        className="lw-sw"
+                        style={{
+                          backgroundColor: CASE_COLOURS[standing],
+                          borderRadius: 9999,
+                          width: 9,
+                          height: 9,
+                          flex: 'none',
+                        }}
+                      />
+                      <b>{s.name}</b>
+                      <span className="sr-only">{CASE_STANDING_WORDS[standing]}</span>
+                    </span>
+                    <div className="mt-0.5 text-muted-foreground">
+                      {REVIEW_SCOPES[s.scope].label} · <span className="lw-mono">{s.date}</span>
+                    </div>
+                    {s.error && <div className="mt-0.5 text-muted-foreground">{s.error}</div>}
+                    <div style={{ marginTop: 5 }}>
+                      <ShareBar s={s} />
+                    </div>
                   </td>
-                ))}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                  {COLUMNS.map((c) => (
+                    <td key={c.key} className="text-right tabular-nums">
+                      {s[c.key]}
+                    </td>
+                  ))}
+                </tr>
+              )
+            })}
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
     </div>
   )
 }

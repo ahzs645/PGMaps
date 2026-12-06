@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { downloadBlob, downloadText } from '@/lib/download'
 import { DEFAULT_LOCALE, formatDate } from '@/lib/format'
 import { errorText, portalRead, PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
@@ -399,9 +400,15 @@ export function PortalSubmissionSearch({
             ))}
           </nav>
         )}
-        <div className="min-h-[120px] flex-1 overflow-auto rounded border bg-background" data-nechako-submission-table>
+        <TableFrame
+          fill
+          frameClassName="min-h-[120px]"
+          className="bg-background"
+          label="Submissions"
+          data-nechako-submission-table
+        >
           <EngineeringTable variant="text" className="min-w-[650px] table-fixed">
-            <thead className="sticky top-0 z-10">
+            <thead>
               <tr>
                 {[
                   ['Type', 'w-16'],
@@ -452,7 +459,7 @@ export function PortalSubmissionSearch({
             </tbody>
           </EngineeringTable>
           {snapshot && !rows.length && <p className="p-4 text-sm text-muted-foreground">No matching submissions.</p>}
-        </div>
+        </TableFrame>
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
         <span aria-live="polite">

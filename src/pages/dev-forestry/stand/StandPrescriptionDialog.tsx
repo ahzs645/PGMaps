@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { EngineeringTable, ColumnHeader } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { NullableNumberField, NumberField, SelectField } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -976,7 +977,7 @@ function SnagTimeline({ stand, result, yearsShown }: { stand: Stand; result: Pre
   const rows = SNAG_TABLE_YEARS.map((years) => byYear[years]).filter(Boolean)
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto">
+      <TableFrame bordered={false}>
         <EngineeringTable rowHeaders aria-label="Snags standing by years after harvest">
           <thead>
             <tr>
@@ -1004,7 +1005,7 @@ function SnagTimeline({ stand, result, yearsShown }: { stand: Stand; result: Pre
             </tr>
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
       <ul className="space-y-1 text-2xs text-muted-foreground">
         {used.map((curve) => (
           <li key={curve.id}>
@@ -1033,7 +1034,7 @@ function StandTableTab({
   const { counts } = result
   return (
     <div className="space-y-3 text-xs">
-      <div className="overflow-x-auto">
+      <TableFrame bordered={false}>
         <EngineeringTable rowHeaders aria-label="Stand table">
           <thead>
             <tr>
@@ -1054,7 +1055,7 @@ function StandTableTab({
             ))}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
       <ul className="space-y-1 text-2xs text-muted-foreground">
         <li>
           {stand.diameterSource === 'file'

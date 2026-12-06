@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { portalRead, errorText, NECHAKO_PORTAL } from '@/lib/nechakoPortal'
 import { useReadCheck } from './PortalChecks'
 import {
@@ -278,7 +279,7 @@ function Permissions({ write, canWrite }: { write?: Write; canWrite: boolean }) 
             onChange={setKind}
             options={PERMISSION_KINDS.map((value) => ({ value, label: value.replace(/_/g, ' ') }))}
           />
-          <div className="max-h-80 overflow-auto rounded border">
+          <TableFrame maxHeight="max-h-80" label="User permissions">
             <EngineeringTable variant="text" className="text-sm">
               <thead>
                 <tr>
@@ -317,7 +318,7 @@ function Permissions({ write, canWrite }: { write?: Write; canWrite: boolean }) 
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           <Button
             variant="outline"
             disabled={!canWrite || busy}

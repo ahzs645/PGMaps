@@ -1,6 +1,7 @@
 import { useStationReader } from '../roadStation'
 import { ROAD_TOUR_ANCHORS, roadPviLevelAnchor } from '../tours/roadTour'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { roadLimitReached } from '../roadLimits'
 import { RoadNameField } from '../SharedRoadFields'
 import { useEffect, useMemo, useState } from 'react'
@@ -763,7 +764,7 @@ function HorizontalPoints(p: SidebarProps) {
       )}
       <CurveTools workspace={p.workspace} />
       <ToolSubsection title="Segment distances & ground grades" className="mt-2">
-        <div className="max-h-48 overflow-auto overscroll-none">
+        <TableFrame maxHeight="max-h-48" bordered={false} label="Segment distances and ground grades">
           <EngineeringTable>
             <thead>
               <tr>
@@ -797,7 +798,7 @@ function HorizontalPoints(p: SidebarProps) {
               })}
             </tbody>
           </EngineeringTable>
-        </div>
+        </TableFrame>
       </ToolSubsection>
     </RoadSection>
   )

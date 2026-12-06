@@ -29,7 +29,8 @@ import {
 import { useWaterTemperature } from './dev-water-temperature/useWaterTemperature'
 import { chartDownloads } from './dev-water-temperature/exportChart'
 import { FitStations } from './dev-water-temperature/FitStations'
-import { inNechako, NechakoOutline, NechakoScope, useNechakoBoundary } from './dev-water-temperature/NechakoScope'
+import { NechakoOutline, useNechakoBoundary } from './dev-water-temperature/NechakoScope'
+import { MapTableSwitch } from '@/components/map/MapTableSwitch'
 import { UNBC, waterDownload, waterSourceLabel, WATER_ARCHIVE_URL } from './dev-water-temperature/source'
 import { WeatherStations } from './dev-water-temperature/WeatherStations'
 import { TabBar } from '@/components/ui/tab-bar'
@@ -63,7 +64,6 @@ export default function DevWaterTemperature() {
   const view = views.find((item) => item.value === params.get('view'))?.value ?? 'water'
   const data = useWaterTemperature()
   const boundary = useNechakoBoundary()
-  const [nechakoOnly, setNechakoOnly] = useState(false)
 
   return (
     <div className="flex min-h-full flex-col bg-background pt-20 md:pt-3 lg:h-full lg:min-h-0 lg:overflow-hidden">
@@ -83,7 +83,7 @@ export default function DevWaterTemperature() {
         hidden={view !== 'water'}
         className="min-h-0 flex-1"
       >
-        <WaterStations data={data} boundary={boundary} nechakoOnly={nechakoOnly} setNechakoOnly={setNechakoOnly} />
+        <WaterStations data={data} boundary={boundary} />
       </div>
       <div
         role="tabpanel"
@@ -92,9 +92,7 @@ export default function DevWaterTemperature() {
         hidden={view !== 'weather'}
         className="min-h-0 flex-1 overflow-y-auto"
       >
-        {view === 'weather' && (
-          <WeatherStations boundary={boundary} nechakoOnly={nechakoOnly} setNechakoOnly={setNechakoOnly} />
-        )}
+        {view === 'weather' && <WeatherStations boundary={boundary} />}
       </div>
       <div
         role="tabpanel"
@@ -114,13 +112,9 @@ export default function DevWaterTemperature() {
 function WaterStations({
   data,
   boundary,
-  nechakoOnly,
-  setNechakoOnly,
 }: {
   data: ReturnType<typeof useWaterTemperature>
   boundary: ReturnType<typeof useNechakoBoundary>
-  nechakoOnly: boolean
-  setNechakoOnly: (active: boolean) => void
 }) {
   const {
     ref: dashboardRef,
@@ -149,11 +143,7 @@ function WaterStations({
     const station = data.stations.find((station) => station.station_id === item.id)
     return station ? [{ station, color: SERIES_COLORS[item.slot] }] : []
   })
-  const outline = boundary.boundary
-  const scopedStations = useMemo(
-    () => (nechakoOnly && outline ? data.stations.filter((station) => inNechako(outline, station)) : data.stations),
-    [data.stations, nechakoOnly, outline],
-  )
+  const scopedStations = data.stations
   const filtered = useMemo(
     () =>
       scopedStations
@@ -200,7 +190,7 @@ function WaterStations({
     state: tableState,
     selectedRowId: data.selection.items.at(-1)?.id ?? null,
     onSelectRow: (station: Station) => data.toggle(station.station_id),
-    inlineButton: true,
+    fill: true,
   })
   const visibleSeries = useMemo(
     () => data.series.filter((item) => !hiddenIds.has(item.station.station_id)),
@@ -391,9 +381,14 @@ function WaterStations({
           aria-label="Station browser"
           className={`${collapsed ? 'hidden' : 'flex'} min-h-0 min-w-0 flex-col rounded-xl border bg-card lg:h-full`}
         >
-          <SidebarSection title="Stations" className="flex min-h-0 flex-col p-3 lg:flex-1 [&>div:first-child]:shrink-0">
+          <SidebarSection
+            title="Stations"
+            className="flex min-h-0 flex-col p-3 lg:flex-1 [&>div:first-child]:shrink-0"
+            actions={<MapTableSwitch table={table} label="Show stations as" />}
+          >
             <div
               ref={mapRef}
+              hidden={Boolean(table.activeSource)}
               data-fullscreen={mapFullscreen || undefined}
               className="relative h-[440px] min-h-[180px] lg:h-auto lg:flex-1 lg:basis-0 overflow-hidden rounded-lg border bg-background [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-[1401] [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:rounded-none"
               data-testid="station-map"
@@ -486,10 +481,12 @@ function WaterStations({
               <div className="absolute bottom-8 right-2 rounded-md border bg-background">
                 <FullscreenButton title="Station map" fullscreen={mapFullscreen} onClick={toggleMapFullscreen} />
               </div>
-              {table.button && <div className="absolute left-2 top-2 z-10">{table.button}</div>}
-              {table.layout.bottomPane}
             </div>
-            <NechakoScope {...boundary} active={nechakoOnly} onChange={setNechakoOnly} />
+            {table.activeSource && (
+              <div className="h-[440px] min-h-[180px] overflow-hidden rounded-lg border lg:h-auto lg:flex-1 lg:basis-0">
+                {table.layout.bottomPane}
+              </div>
+            )}
           </SidebarSection>
           <div className="shrink-0 px-3 pt-3">
             <DialogShell

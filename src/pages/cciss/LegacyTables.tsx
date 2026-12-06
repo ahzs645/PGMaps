@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { ratingLabel, type regionalOutlook } from './legacyAnalysis'
 import type { LegacyComparison } from './legacyComparison'
 import { RATING_COLORS } from './palette'
@@ -35,7 +36,7 @@ export function ModelPeriodMatrix({
   rows: { label: string; values: ReactNode[] }[]
 }) {
   return (
-    <div className="overflow-x-auto">
+    <TableFrame bordered={false}>
       <EngineeringTable variant="text" className="text-sm [&_td]:py-3">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -57,7 +58,7 @@ export function ModelPeriodMatrix({
           ))}
         </tbody>
       </EngineeringTable>
-    </div>
+    </TableFrame>
   )
 }
 
@@ -72,7 +73,7 @@ export function LegacySpeciesTable({
   selectedPeriod: string
 }) {
   return (
-    <div className="overflow-x-auto">
+    <TableFrame bordered={false}>
       <EngineeringTable variant="text" className="text-sm">
         <caption className="sr-only">Legacy species suitability</caption>
         <thead>
@@ -112,14 +113,14 @@ export function LegacySpeciesTable({
           ))}
         </tbody>
       </EngineeringTable>
-    </div>
+    </TableFrame>
   )
 }
 
 export function RegionalTrendTable({ trends }: { trends: ReturnType<typeof regionalOutlook> }) {
   return (
     <>
-      <div className="overflow-x-auto">
+      <TableFrame bordered={false}>
         <EngineeringTable className="whitespace-normal text-xs [&_td]:py-2">
           <caption className="sr-only">Regional persistence and expansion</caption>
           <thead>
@@ -141,7 +142,7 @@ export function RegionalTrendTable({ trends }: { trends: ReturnType<typeof regio
             ))}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
       {!trends.length && <p className="text-sm">No regional rows for this selection.</p>}
     </>
   )

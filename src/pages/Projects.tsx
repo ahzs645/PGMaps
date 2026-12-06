@@ -34,6 +34,7 @@ import { Button } from '@/components/ui/button'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { AppSelect } from '@/components/ui/select'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import {
   buildProjectLabUrl,
   downloadProjectPackage,
@@ -675,12 +676,12 @@ function ProjectCatalogPage({
           </header>
 
           {desktop ? (
-            <div ref={resultsRef} className="min-h-0 flex-1 overflow-auto">
+            <TableFrame ref={resultsRef} fill bordered={false} label="Project list">
               <EngineeringTable
                 variant="text"
                 className="table-fixed [&_td:first-child]:px-4 [&_td:last-child]:px-4 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr[aria-selected=true]]:bg-primary/5 [&_tbody_tr[aria-selected=true]]:font-normal"
               >
-                <thead className="sticky top-0 z-10 uppercase tracking-wide text-muted-foreground">
+                <thead className="uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <ColumnHeader label="Project" className="w-[48%] px-4 py-3 font-semibold" />
                     <ColumnHeader label="Type" className="w-[20%] px-3 py-3 font-semibold" />
@@ -779,7 +780,7 @@ function ProjectCatalogPage({
               {entries.length === 0 && (
                 <div className="p-8 text-center text-sm text-muted-foreground">{emptyMessage}</div>
               )}
-            </div>
+            </TableFrame>
           ) : (
             <div ref={resultsRef}>
               <div className="grid gap-3 p-3 md:grid-cols-2">

@@ -3,6 +3,7 @@ import { Crosshair, Download, FileUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { FileButton } from '@/components/ui/file-button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -427,7 +428,7 @@ function CompareTable({
   onStation?: (row: CompareRow) => void
 }) {
   return (
-    <div className="max-h-96 overflow-auto">
+    <TableFrame maxHeight="max-h-96" bordered={false} label={label}>
       <EngineeringTable rowHeaders aria-label={label}>
         <thead>
           <tr>
@@ -480,7 +481,7 @@ function CompareTable({
           })}
         </tbody>
       </EngineeringTable>
-    </div>
+    </TableFrame>
   )
 }
 

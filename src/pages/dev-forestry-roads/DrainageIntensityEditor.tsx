@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { CellNumberField, Field, NumberField, RoadSelect, roadFieldClass } from './Controls'
 import type { DrainageSettings } from './drainageRun'
 import {
@@ -282,65 +284,67 @@ export function DrainageIntensityEditor({
               ) : (
                 idf.table && (
                   <div className="space-y-1">
-                    <table className="w-full max-w-sm text-xs">
-                      <thead>
-                        <tr className="text-muted-foreground">
-                          <th className="text-left font-normal">Duration (min)</th>
-                          <th className="text-left font-normal">Intensity (mm/h)</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {idf.table.map((point, k) => (
-                          <tr key={k}>
-                            <td>
-                              <CellNumberField
-                                label={`Duration ${k + 1} (min)`}
-                                value={point.durationMin}
-                                min={1}
-                                max={10080}
-                                step={1}
-                                precision={1}
-                                fixedDecimals={false}
-                                onChange={(durationMin) => {
-                                  const table = idf.table!.map((p, j) => (j === k ? { ...p, durationMin } : p))
-                                  table.sort((a, b) => a.durationMin - b.durationMin)
-                                  if (table.every((p, j) => !j || p.durationMin > table[j - 1].durationMin))
-                                    setIdf({ table })
-                                }}
-                              />
-                            </td>
-                            <td>
-                              <CellNumberField
-                                label={`Intensity ${k + 1} (mm/h)`}
-                                value={point.intensityMmPerHr}
-                                min={0.01}
-                                max={2000}
-                                step={0.1}
-                                precision={2}
-                                fixedDecimals={false}
-                                onChange={(intensityMmPerHr) =>
-                                  setIdf({
-                                    table: idf.table!.map((p, j) => (j === k ? { ...p, intensityMmPerHr } : p)),
-                                  })
-                                }
-                              />
-                            </td>
-                            <td>
-                              <Button
-                                size="xs"
-                                variant="ghost"
-                                disabled={idf.table!.length <= 2}
-                                aria-label={`Remove duration ${k + 1}`}
-                                onClick={() => setIdf({ table: idf.table!.filter((_, j) => j !== k) })}
-                              >
-                                Remove
-                              </Button>
-                            </td>
+                    <TableFrame className="max-w-sm">
+                      <EngineeringTable aria-label="Rainfall intensity by duration">
+                        <thead>
+                          <tr>
+                            <ColumnHeader label="Duration" unit="min" />
+                            <ColumnHeader label="Intensity" unit="mm/h" />
+                            <ColumnHeader label="" />
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {idf.table.map((point, k) => (
+                            <tr key={k}>
+                              <td className="min-w-20 !p-0.5">
+                                <CellNumberField
+                                  label={`Duration ${k + 1} (min)`}
+                                  value={point.durationMin}
+                                  min={1}
+                                  max={10080}
+                                  step={1}
+                                  precision={1}
+                                  fixedDecimals={false}
+                                  onChange={(durationMin) => {
+                                    const table = idf.table!.map((p, j) => (j === k ? { ...p, durationMin } : p))
+                                    table.sort((a, b) => a.durationMin - b.durationMin)
+                                    if (table.every((p, j) => !j || p.durationMin > table[j - 1].durationMin))
+                                      setIdf({ table })
+                                  }}
+                                />
+                              </td>
+                              <td className="min-w-20 !p-0.5">
+                                <CellNumberField
+                                  label={`Intensity ${k + 1} (mm/h)`}
+                                  value={point.intensityMmPerHr}
+                                  min={0.01}
+                                  max={2000}
+                                  step={0.1}
+                                  precision={2}
+                                  fixedDecimals={false}
+                                  onChange={(intensityMmPerHr) =>
+                                    setIdf({
+                                      table: idf.table!.map((p, j) => (j === k ? { ...p, intensityMmPerHr } : p)),
+                                    })
+                                  }
+                                />
+                              </td>
+                              <td className="!py-0">
+                                <Button
+                                  size="xs"
+                                  variant="ghost"
+                                  disabled={idf.table!.length <= 2}
+                                  aria-label={`Remove duration ${k + 1}`}
+                                  onClick={() => setIdf({ table: idf.table!.filter((_, j) => j !== k) })}
+                                >
+                                  Remove
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </EngineeringTable>
+                    </TableFrame>
                     <Button
                       size="xs"
                       variant="outline"

@@ -7,7 +7,9 @@ import { Fragment, useState } from 'react'
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { TableFrame } from '@/components/ui/table-frame'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { STATUS_LABELS } from '@/lib/forestry/timberVolume/methods'
 import {
@@ -133,70 +135,72 @@ export function EstimatesPane({ state }: { state: TimberVolumeState }) {
         </ul>
       )}
       {state.estimates.length > 0 && (
-        <table className="w-full table-fixed border-collapse" aria-label="Volume estimates">
-          <thead className="text-left text-2xs text-muted-foreground">
-            <tr>
-              <th className="w-[38%] py-1 font-medium">Method</th>
-              <th className="py-1 text-right font-medium">m³</th>
-              <th className="py-1 text-right font-medium">m³/ha</th>
-              <th className="py-1 text-right font-medium">Covers</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.estimates.map((e) => {
-              const key = `${e.methodId}|${e.label}`
-              const density = estimateDensity(e)
-              return (
-                <Fragment key={key}>
-                  <tr className="border-t align-top">
-                    <td className="py-1 pr-1">
-                      <button
-                        type="button"
-                        className="flex w-full items-start gap-1 text-left"
-                        aria-expanded={open === key}
-                        onClick={() => setOpen(open === key ? null : key)}
-                      >
-                        {open === key ? (
-                          <ChevronDown className="mt-0.5 size-3 shrink-0" />
-                        ) : (
-                          <ChevronRight className="mt-0.5 size-3 shrink-0" />
-                        )}
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium">{e.label}</span>
-                          <span className="block truncate text-2xs text-muted-foreground">
-                            {EVIDENCE_WORDS[e.evidence]} · {QUANTITY_LABELS[e.quantity]}
+        <TableFrame>
+          <EngineeringTable variant="text" className="table-fixed" aria-label="Volume estimates">
+            <thead>
+              <tr>
+                <ColumnHeader label="Method" className="w-[38%] text-left" />
+                <ColumnHeader label="m³" className="text-right" />
+                <ColumnHeader label="m³/ha" className="text-right" />
+                <ColumnHeader label="Covers" className="text-right" />
+              </tr>
+            </thead>
+            <tbody>
+              {state.estimates.map((e) => {
+                const key = `${e.methodId}|${e.label}`
+                const density = estimateDensity(e)
+                return (
+                  <Fragment key={key}>
+                    <tr className="align-top">
+                      <td>
+                        <button
+                          type="button"
+                          className="flex w-full items-start gap-1 text-left"
+                          aria-expanded={open === key}
+                          onClick={() => setOpen(open === key ? null : key)}
+                        >
+                          {open === key ? (
+                            <ChevronDown className="mt-0.5 size-3 shrink-0" />
+                          ) : (
+                            <ChevronRight className="mt-0.5 size-3 shrink-0" />
+                          )}
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium">{e.label}</span>
+                            <span className="block truncate text-2xs text-muted-foreground">
+                              {EVIDENCE_WORDS[e.evidence]} · {QUANTITY_LABELS[e.quantity]}
+                            </span>
                           </span>
-                        </span>
-                      </button>
-                    </td>
-                    <td className="py-1 text-right tabular-nums">
-                      {e.totalM3 === null ? 'none' : n0(e.totalM3)}
-                      {e.uncertainty && (
-                        <span className="block text-2xs text-muted-foreground">
-                          ± {n0(e.uncertainty.ci95[1] - e.totalM3!)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-1 text-right tabular-nums">{density === null ? '—' : n0(density)}</td>
-                    <td className="py-1 text-right tabular-nums">
-                      {pct(estimateCoverage(e))}
-                      {e.partial.some((p) => /partial|stopped/.test(p)) && (
-                        <span className="block text-2xs text-warning">partial</span>
-                      )}
-                    </td>
-                  </tr>
-                  {open === key && (
-                    <tr>
-                      <td colSpan={4}>
-                        <EstimateDetails e={e} />
+                        </button>
+                      </td>
+                      <td className="text-right tabular-nums">
+                        {e.totalM3 === null ? 'none' : n0(e.totalM3)}
+                        {e.uncertainty && (
+                          <span className="block text-2xs text-muted-foreground">
+                            ± {n0(e.uncertainty.ci95[1] - e.totalM3!)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="text-right tabular-nums">{density === null ? '—' : n0(density)}</td>
+                      <td className="text-right tabular-nums">
+                        {pct(estimateCoverage(e))}
+                        {e.partial.some((p) => /partial|stopped/.test(p)) && (
+                          <span className="block text-2xs text-warning">partial</span>
+                        )}
                       </td>
                     </tr>
-                  )}
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
+                    {open === key && (
+                      <tr>
+                        <td colSpan={4}>
+                          <EstimateDetails e={e} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                )
+              })}
+            </tbody>
+          </EngineeringTable>
+        </TableFrame>
       )}
       {state.comparisons.length > 0 && (
         <section className="space-y-1" data-testid="timber-volume-common">
@@ -234,23 +238,25 @@ export function EstimatesPane({ state }: { state: TimberVolumeState }) {
 export function MethodsPane({ state }: { state: TimberVolumeState }) {
   return (
     <div className="min-h-0 flex-1 overflow-auto p-2 text-xs" data-testid="timber-volume-methods">
-      <table className="w-full table-fixed border-collapse" aria-label="Volume pathways">
-        <tbody>
-          {state.states.map(({ method, status }) => (
-            <tr key={method.id} className="border-t align-top">
-              <td className="py-1 pr-2">
-                <a className="font-medium hover:underline" href={method.page} target="_blank" rel="noreferrer">
-                  {method.name}
-                </a>
-                <span className="block text-2xs text-muted-foreground">{method.needs}</span>
-              </td>
-              <td className="w-36 py-1 text-right">
-                <Badge tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Badge>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <TableFrame>
+        <EngineeringTable variant="text" className="table-fixed" aria-label="Volume pathways">
+          <tbody>
+            {state.states.map(({ method, status }) => (
+              <tr key={method.id} className="align-top">
+                <td>
+                  <a className="font-medium hover:underline" href={method.page} target="_blank" rel="noreferrer">
+                    {method.name}
+                  </a>
+                  <span className="block text-2xs text-muted-foreground">{method.needs}</span>
+                </td>
+                <td className="w-36 text-right">
+                  <Badge tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Badge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
     </div>
   )
 }

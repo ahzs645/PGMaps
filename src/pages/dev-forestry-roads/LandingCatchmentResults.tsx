@@ -5,6 +5,7 @@
  */
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InfoTip } from '@/components/ui/info-tip'
+import { TableFrame } from '@/components/ui/table-frame'
 import { LANDING_STATUS_LABELS } from './extractionLandings'
 import type { LandingCatchments } from './landingCatchments'
 
@@ -25,7 +26,7 @@ export function LandingCatchmentResults({ catchments }: { catchments: LandingCat
             : 'Without landings set, the counted roads are the catchments.'}
         </InfoTip>
       </div>
-      <div className="overflow-x-auto overscroll-none">
+      <TableFrame bordered={false}>
         <EngineeringTable rowHeaders compact data-testid="landing-catchment-table">
           <thead>
             <tr>
@@ -79,7 +80,7 @@ export function LandingCatchmentResults({ catchments }: { catchments: LandingCat
             )}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
     </div>
   )
 }

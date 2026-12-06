@@ -1,4 +1,5 @@
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { StyledSelect } from '@/components/ui/form-field'
 import { PortalLiveMonitoring, type PortalMonitoringProps } from './PortalLiveMonitoring'
 import { PortalCachedMonitoring } from './PortalCachedMonitoring'
@@ -443,7 +444,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                   </StyledSelect>
                 </label>
               </div>
-              <div className="overflow-x-auto rounded-lg border">
+              <TableFrame>
                 <EngineeringTable className="text-xs [&_td]:py-2">
                   <caption className="whitespace-normal p-2 text-left text-sm">
                     Statistics for {filtered.length} filtered observations; each variable excludes missing values.
@@ -474,7 +475,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                     )}
                   </tbody>
                 </EngineeringTable>
-              </div>
+              </TableFrame>
               {canChart ? (
                 <div className="h-80 min-w-0" aria-label={`${chart} monitoring chart`}>
                   <ResponsiveContainer width="100%" height="100%">
@@ -534,7 +535,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                   Export filtered observations
                 </Button>
               </div>
-              <div className="overflow-x-auto rounded-lg border">
+              <TableFrame label="Filtered observations">
                 <EngineeringTable className="min-w-[600px] text-xs [&_td]:py-2">
                   <thead>
                     <tr>
@@ -557,7 +558,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                     ))}
                   </tbody>
                 </EngineeringTable>
-              </div>
+              </TableFrame>
             </>
           )}
         </>

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { ToolSection, type ToolSectionProps } from '@/components/ui/tool-section'
 import { formatRoadStation } from './Charts'
 import { CheckCard } from './CheckCard'
@@ -356,40 +358,36 @@ function CaseComparison({ table, terrainM, gradeLimit }: { table: CaseTable; ter
     },
   ]
   const row = (label: string, value: (s: CaseSummary) => string) => (
-    <tr className="border-t">
-      <th scope="row" className="py-0.5 pr-2 text-left font-normal text-muted-foreground">
-        {label}
-      </th>
+    <tr>
+      <th scope="row">{label}</th>
       {columns.map(({ name, column }) => (
-        <td key={name} className="py-0.5 pl-2 text-right tabular-nums">
-          {'error' in column ? '—' : value(column.summary)}
-        </td>
+        <td key={name}>{'error' in column ? '—' : value(column.summary)}</td>
       ))}
     </tr>
   )
   const unpriced = columns.some(({ column }) => !('error' in column) && !column.summary.disposalPriced)
   return (
     <div className="space-y-1" data-testid="road-terrain-cases">
-      <table className="w-full text-2xs">
-        <thead>
-          <tr>
-            <th />
-            {columns.map(({ name }) => (
-              <th key={name} scope="col" className="pb-0.5 pl-2 text-right font-medium">
-                {name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {row('Complete', (s) => `${Math.round(s.completePercent)}%`)}
-          {row('Cut m³', (s) => m3(s.cutM3))}
-          {row('Fill m³', (s) => m3(s.fillM3))}
-          {row('Usable cut − fill', (s) => signed(s.balanceM3))}
-          {row('Estimate', (s) => `$${m3(s.estimatedCost)}${s.disposalPriced ? '' : '*'}`)}
-          {row('Max grade', (s) => `${s.maxGradePercent.toFixed(0)}%`)}
-        </tbody>
-      </table>
+      <TableFrame>
+        <EngineeringTable rowHeaders compact aria-label="Terrain cases" className="[&_thead_th]:whitespace-normal">
+          <thead>
+            <tr>
+              <ColumnHeader label="" className="text-left" />
+              {columns.map(({ name }) => (
+                <ColumnHeader key={name} label={name} />
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {row('Complete', (s) => `${Math.round(s.completePercent)}%`)}
+            {row('Cut m³', (s) => m3(s.cutM3))}
+            {row('Fill m³', (s) => m3(s.fillM3))}
+            {row('Usable cut − fill', (s) => signed(s.balanceM3))}
+            {row('Estimate', (s) => `$${m3(s.estimatedCost)}${s.disposalPriced ? '' : '*'}`)}
+            {row('Max grade', (s) => `${s.maxGradePercent.toFixed(0)}%`)}
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
       <p className="text-muted-foreground">
         {columns
           .slice(1)

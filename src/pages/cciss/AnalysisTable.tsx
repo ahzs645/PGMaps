@@ -1,4 +1,5 @@
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import type { CurrentAnalysisTable } from './currentAnalysisExport'
 
 /**
@@ -9,7 +10,7 @@ export function AnalysisTable({ table, textColumns }: { table: CurrentAnalysisTa
   if (!table.rows.length) return <p className="text-sm">No rows are available for this selection.</p>
   const align = (position: number) => (position < textColumns ? 'text-left' : '')
   return (
-    <div className="overflow-x-auto">
+    <TableFrame bordered={false}>
       <EngineeringTable className="whitespace-normal text-xs [&_td]:py-2">
         <caption className="sr-only">{table.title}</caption>
         <thead>
@@ -31,6 +32,6 @@ export function AnalysisTable({ table, textColumns }: { table: CurrentAnalysisTa
           ))}
         </tbody>
       </EngineeringTable>
-    </div>
+    </TableFrame>
   )
 }

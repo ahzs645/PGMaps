@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InfoTip } from '@/components/ui/info-tip'
+import { TableFrame } from '@/components/ui/table-frame'
 import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
 import { downloadText } from '@/lib/download'
 import { CableChart } from './Charts'
@@ -284,9 +285,9 @@ export function MaxReachPanel({
             </p>
           ))}
           <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(170px,0.75fr)_minmax(0,1fr)]">
-            <div className={cn(insetBox({ padding: 'none' }), 'max-h-64 overflow-auto overscroll-none')}>
+            <TableFrame label="Reach by bearing" maxHeight="max-h-64" className="bg-card">
               <EngineeringTable className="whitespace-normal" data-testid="radial-reach-table">
-                <thead className="sticky top-0">
+                <thead>
                   <tr>
                     <ColumnHeader label="Bearing" className="text-left" />
                     <ColumnHeader label="Reach" />
@@ -322,7 +323,7 @@ export function MaxReachPanel({
                   ))}
                 </tbody>
               </EngineeringTable>
-            </div>
+            </TableFrame>
             {selected && analysis && (
               <div className="min-w-0">
                 <p className="mb-1 text-2xs font-medium">
