@@ -19,6 +19,11 @@
 //! - Noise (7, 18) is dropped; withheld returns are never ground and never in the CHM; heights above
 //!   80 m are dropped and below 0 set to 0.
 //!
+//! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
+//!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path and
+//!   reports how many cells agree. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
+//!   metre above the ground, 20 by default) instead of reading a LAZ.
+//!
 //! Writes `bem.f32` and `chm.f32` (row-major from the top-left, NaN where empty) and `rs_tile.json`
 //! (grid, counts, timings by step). `rs_to_tif.py` turns them into FAIB's two-band GeoTIFF.
 
@@ -28,6 +33,9 @@ use rayon::prelude::*;
 use spade::{DelaunayTriangulation, HasPosition, Point2, PositionInTriangulation, Triangulation};
 use std::io::Cursor;
 use std::time::Instant;
+
+#[cfg(feature = "gpu")]
+mod gpu;
 
 const CHUNK: f64 = 250.0;
 const DEFAULT_BUFFER: f64 = 20.0;
@@ -368,6 +376,126 @@ struct ChunkOut {
     heights_s: f64,
 }
 
+#[allow(clippy::too_many_arguments)]
+fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], ncx: usize, x0: f64, y1: f64, w: usize, h: usize, res: f64) -> Vec<ChunkOut> {
+    (0..ground_in.len())
+        .into_par_iter()
+        .map(|k| {
+            let (cx, cy) = (k % ncx, k / ncx);
+            let c0 = (cx as f64 * CHUNK / res) as usize;
+            let r0 = (cy as f64 * CHUNK / res) as usize;
+            let cw = ((CHUNK / res) as usize).min(w - c0);
+            let ch = ((CHUNK / res) as usize).min(h - r0);
+            let mut o = ChunkOut { c0, r0, cw, ch, bem: vec![f32::NAN; cw * ch], chm: vec![f32::NAN; cw * ch], ground: ground_in[k].len(), returns: returns_in[k].len(), triangulate_s: 0.0, heights_s: 0.0 };
+            if ground_in[k].len() < 3 {
+                return o;
+            }
+            // local coordinates round the chunk's corner, so spade works near the origin
+            let (ox, oy) = (x0 + c0 as f64 * res, y1 - r0 as f64 * res);
+            let tt = Instant::now();
+            let verts: Vec<G> = ground_in[k].iter().map(|&i| G { p: Point2::new(r.x[i as usize] - ox, r.y[i as usize] - oy), z: r.z[i as usize] as f64 }).collect();
+            let tri: DelaunayTriangulation<G> = match DelaunayTriangulation::bulk_load(verts) {
+                Ok(t) => t,
+                Err(_) => return o,
+            };
+            o.triangulate_s = tt.elapsed().as_secs_f64();
+            let tt = Instant::now();
+            for row in 0..ch {
+                for col in 0..cw {
+                    let p = Point2::new((col as f64 + 0.5) * res, -(row as f64 + 0.5) * res);
+                    if let Some(v) = height_at(&tri, p) {
+                        o.bem[row * cw + col] = v as f32;
+                    }
+                }
+            }
+            for &i in &returns_in[k] {
+                let i = i as usize;
+                let p = Point2::new(r.x[i] - ox, r.y[i] - oy);
+                if let Some(g) = height_at(&tri, p) {
+                    let hgt = (r.z[i] as f64 - g) as f32;
+                    if hgt > MAX_HEIGHT {
+                        continue;
+                    }
+                    let hgt = hgt.max(0.0);
+                    let col = ((p.x / res).floor() as isize).clamp(0, cw as isize - 1) as usize;
+                    let row = ((-p.y / res).floor() as isize).clamp(0, ch as isize - 1) as usize;
+                    let cell = &mut o.chm[row * cw + col];
+                    if cell.is_nan() || hgt > *cell {
+                        *cell = hgt;
+                    }
+                }
+            }
+            o.heights_s = tt.elapsed().as_secs_f64();
+            o
+        })
+        .collect()
+}
+
+/// How many cells two rasters share, and how closely they agree there.
+fn agreement(a: &[f32], b: &[f32]) -> serde_json::Value {
+    let (mut both, mut only_a, mut only_b, mut same, mut mm, mut cm, mut worst) = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0f64);
+    for (x, y) in a.iter().zip(b) {
+        match (x.is_nan(), y.is_nan()) {
+            (false, false) => {
+                both += 1;
+                let d = (*x as f64 - *y as f64).abs();
+                same += (d == 0.0) as usize;
+                mm += (d <= 0.001) as usize;
+                cm += (d <= 0.01) as usize;
+                worst = worst.max(d);
+            }
+            (false, true) => only_a += 1,
+            (true, false) => only_b += 1,
+            _ => {}
+        }
+    }
+    let share = |n: usize| if both == 0 { 0.0 } else { (n as f64 / both as f64 * 1e4).round() / 100.0 };
+    serde_json::json!({"cells_both": both, "only_cpu": only_a, "only_gpu": only_b, "identical_pct": share(same), "within_1mm_pct": share(mm), "within_1cm_pct": share(cm), "worst_m": worst})
+}
+
+/// A test tile: rolling ground, two ground returns a square metre and `density` returns a square metre
+/// up to 40 m above it, ordered along scan lines 2 m apart as a flight delivers them (a TIN walk from
+/// one return to the next depends on that order).
+fn synthetic(width: f64, height: f64, density: f64) -> Returns {
+    let mut s: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut rnd = || {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        (s >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let (ox, oy) = (1_200_000.0, 900_000.0);
+    let ground = |x: f64, y: f64| 900.0 + 40.0 * (x / 180.0).sin() * (y / 230.0).cos() + 0.08 * x + 3.0 * (x / 7.0).sin();
+    let n_ground = (width * height * 2.0) as usize;
+    let n_veg = (width * height * density) as usize;
+    let mut r = Returns { x: vec![], y: vec![], z: vec![], ground: vec![], held: vec![] };
+    for k in 0..n_ground + n_veg {
+        let (x, y) = (rnd() * width, rnd() * height);
+        let g = ground(x, y);
+        let is_ground = k < n_ground;
+        let z = if is_ground { g + (rnd() - 0.5) * 0.1 } else { g + rnd() * rnd() * 40.0 };
+        r.x.push(ox + x);
+        r.y.push(oy + y);
+        r.z.push(z as f32);
+        r.ground.push(is_ground);
+        r.held.push(false);
+    }
+    let mut order: Vec<u32> = (0..r.x.len() as u32).collect();
+    order.par_sort_unstable_by(|&a, &b| {
+        let key = |i: u32| ((r.y[i as usize] / 2.0).floor() as i64, r.x[i as usize]);
+        let (ka, kb) = (key(a), key(b));
+        ka.0.cmp(&kb.0).then(ka.1.total_cmp(&kb.1))
+    });
+    let pick = |v: &Vec<f64>| order.iter().map(|&i| v[i as usize]).collect::<Vec<f64>>();
+    Returns {
+        x: pick(&r.x),
+        y: pick(&r.y),
+        z: order.iter().map(|&i| r.z[i as usize]).collect(),
+        ground: order.iter().map(|&i| r.ground[i as usize]).collect(),
+        held: vec![false; order.len()],
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let laz = &args[1];
@@ -385,7 +513,15 @@ fn main() {
     let mut t: Vec<(String, f64)> = vec![];
     // `--albers-lattice M`: interpolate Albers from exact nodes every M metres (0, the default: exact)
     let lattice_step: f64 = opt("--albers-lattice").map(|b| b.parse().unwrap()).unwrap_or(0.0);
-    let (mut r, hdr) = read_laz(laz, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, &mut t);
+    let (mut r, hdr) = if let Some(dims) = opt("--synthetic") {
+        let d: Vec<f64> = dims.split('x').map(|v| v.parse().unwrap()).collect();
+        let t0 = Instant::now();
+        let r = synthetic(d[0], d[1], d.get(2).copied().unwrap_or(20.0));
+        t.push(("synthetic_s".into(), t0.elapsed().as_secs_f64()));
+        (r, Header { scale: [0.01; 3], offset: [0.0; 3], zone: 10, lattice_error_m: 0.0 })
+    } else {
+        read_laz(laz, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, &mut t)
+    };
     let own = r.x.len();
 
     // the grid: given (FAIB's), else the tile's own extent on whole metres
@@ -464,58 +600,41 @@ fn main() {
     t.push(("bucket_s".into(), t0.elapsed().as_secs_f64()));
 
     let t0 = Instant::now();
-    let chunks: Vec<ChunkOut> = (0..nchunks)
-        .into_par_iter()
-        .map(|k| {
-            let (cx, cy) = (k % ncx, k / ncx);
-            let c0 = (cx as f64 * CHUNK / res) as usize;
-            let r0 = (cy as f64 * CHUNK / res) as usize;
-            let cw = ((CHUNK / res) as usize).min(w - c0);
-            let ch = ((CHUNK / res) as usize).min(h - r0);
-            let mut o = ChunkOut { c0, r0, cw, ch, bem: vec![f32::NAN; cw * ch], chm: vec![f32::NAN; cw * ch], ground: ground_in[k].len(), returns: returns_in[k].len(), triangulate_s: 0.0, heights_s: 0.0 };
-            if ground_in[k].len() < 3 {
-                return o;
-            }
-            // local coordinates round the chunk's corner, so spade works near the origin
-            let (ox, oy) = (x0 + c0 as f64 * res, y1 - r0 as f64 * res);
-            let tt = Instant::now();
-            let verts: Vec<G> = ground_in[k].iter().map(|&i| G { p: Point2::new(r.x[i as usize] - ox, r.y[i as usize] - oy), z: r.z[i as usize] as f64 }).collect();
-            let tri: DelaunayTriangulation<G> = match DelaunayTriangulation::bulk_load(verts) {
-                Ok(t) => t,
-                Err(_) => return o,
-            };
-            o.triangulate_s = tt.elapsed().as_secs_f64();
-            let tt = Instant::now();
-            for row in 0..ch {
-                for col in 0..cw {
-                    let p = Point2::new((col as f64 + 0.5) * res, -(row as f64 + 0.5) * res);
-                    if let Some(v) = height_at(&tri, p) {
-                        o.bem[row * cw + col] = v as f32;
-                    }
-                }
-            }
-            for &i in &returns_in[k] {
-                let i = i as usize;
-                let p = Point2::new(r.x[i] - ox, r.y[i] - oy);
-                if let Some(g) = height_at(&tri, p) {
-                    let hgt = (r.z[i] as f64 - g) as f32;
-                    if hgt > MAX_HEIGHT {
-                        continue;
-                    }
-                    let hgt = hgt.max(0.0);
-                    let col = ((p.x / res).floor() as isize).clamp(0, cw as isize - 1) as usize;
-                    let row = ((-p.y / res).floor() as isize).clamp(0, ch as isize - 1) as usize;
-                    let cell = &mut o.chm[row * cw + col];
-                    if cell.is_nan() || hgt > *cell {
-                        *cell = hgt;
-                    }
-                }
-            }
-            o.heights_s = tt.elapsed().as_secs_f64();
-            o
-        })
-        .collect();
+    let gpu_on = args.iter().any(|a| a == "--gpu" || a == "--gpu-check");
+    let check = args.iter().any(|a| a == "--gpu-check");
+    #[cfg_attr(not(feature = "gpu"), allow(unused_mut))]
+    let mut gpu_info = serde_json::Value::Null;
+    let chunks: Vec<ChunkOut> = if gpu_on {
+        #[cfg(feature = "gpu")]
+        {
+            let grid = gpu::Grid { x0, y1, w, h, ncx, chunk_cells: (CHUNK / res) as usize };
+            let (c, info) = gpu::run(&r, &ground_in, &returns_in, &grid, &mut t);
+            gpu_info = info;
+            c
+        }
+        #[cfg(not(feature = "gpu"))]
+        panic!("built without the gpu feature: cargo build --release --features gpu")
+    } else {
+        cpu_chunks(&r, &ground_in, &returns_in, ncx, x0, y1, w, h, res)
+    };
     t.push(("ground_and_heights_wall_s".into(), t0.elapsed().as_secs_f64()));
+    let mut check_info = serde_json::Value::Null;
+    if gpu_on && check {
+        let t0 = Instant::now();
+        let cpu = cpu_chunks(&r, &ground_in, &returns_in, ncx, x0, y1, w, h, res);
+        let cpu_s = t0.elapsed().as_secs_f64();
+        let flat = |cs: &[ChunkOut], f: fn(&ChunkOut) -> &Vec<f32>| -> Vec<f32> { cs.iter().flat_map(|c| f(c).iter().copied()).collect() };
+        let (mut by_cpu, mut by_gpu) = (cpu.iter().collect::<Vec<_>>(), chunks.iter().collect::<Vec<_>>());
+        by_cpu.sort_by_key(|c| (c.r0, c.c0));
+        by_gpu.sort_by_key(|c| (c.r0, c.c0));
+        let cpu_sorted: Vec<ChunkOut> = by_cpu.into_iter().map(|c| ChunkOut { bem: c.bem.clone(), chm: c.chm.clone(), ..*c }).collect();
+        let gpu_sorted: Vec<ChunkOut> = by_gpu.into_iter().map(|c| ChunkOut { bem: c.bem.clone(), chm: c.chm.clone(), ..*c }).collect();
+        check_info = serde_json::json!({
+            "cpu_ground_and_heights_wall_s": (cpu_s * 100.0).round() / 100.0,
+            "bem": agreement(&flat(&cpu_sorted, |c| &c.bem), &flat(&gpu_sorted, |c| &c.bem)),
+            "chm": agreement(&flat(&cpu_sorted, |c| &c.chm), &flat(&gpu_sorted, |c| &c.chm)),
+        });
+    }
     let tri_cpu: f64 = chunks.iter().map(|c| c.triangulate_s).sum();
     let hgt_cpu: f64 = chunks.iter().map(|c| c.heights_s).sum();
 
@@ -552,6 +671,8 @@ fn main() {
         "triangulate_cpu_s": (tri_cpu * 100.0).round() / 100.0,
         "heights_cpu_s": (hgt_cpu * 100.0).round() / 100.0,
         "timings_s": timings,
+        "gpu": gpu_info,
+        "gpu_check": check_info,
     });
     std::fs::write(out.join("rs_tile.json"), serde_json::to_string_pretty(&info).unwrap()).unwrap();
     println!("{}", info);
