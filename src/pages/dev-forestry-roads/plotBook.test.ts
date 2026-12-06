@@ -9,6 +9,7 @@ import type { Alignment, Coordinate, RoadStation, TerrainMetadata } from './type
 import type { Culvert } from './engineeringTypes'
 import { chartStats, gradeAxis, intervalStats, valueAxis } from './chartsSheet'
 import { chartsTitle } from './chartsOptions'
+import { sheetDisplaySvg } from './planDisplaySheet'
 
 const origin: Coordinate = [-122.8, 53.9]
 const alignment: Alignment = {
@@ -830,5 +831,115 @@ describe('plot book plan display', () => {
     const html = book({ planDisplayId: 'gone' })
     expect(html).toContain('data-configuration="PGMaps default"')
     expect(html).toContain('stroke="#d97706"')
+  })
+  const otherRoad = (id: string, name: string, from: Coordinate, to: Coordinate): Alignment => ({
+    ...alignment,
+    id,
+    name,
+    points: [
+      { id: `${id}a`, coordinate: from, radiusM: 0 },
+      { id: `${id}b`, coordinate: to, radiusM: 0 },
+    ],
+    vertical: [
+      { id: `${id}s`, chainage: 0, elevation: 800, curveLength: 0 },
+      { id: `${id}e`, chainage: 160, elevation: 800, curveLength: 0 },
+    ],
+  })
+  const drawOthers = (
+    roads: Alignment[],
+    planDisplay: import('./planDisplay').PlanDisplaySettings,
+    chapterPatch: Record<string, unknown> = { planDisplayId: 'c1' },
+  ) => {
+    const settings = createRoadReportSettings()
+    settings.chapters = [{ ...createReportChapter('plan-profile', 'pp'), ...chapterPatch }]
+    return plotBookHtml({
+      projectName: 'Demo',
+      alignment,
+      analysis,
+      terrain,
+      ...exportGrid(terrain, origin),
+      settings: parseRoadReportSettings(settings),
+      planDisplay,
+      otherRoads: roads.map((road, i) => ({
+        alignment: road,
+        analysis: analyzeRoad(road, { elevationAt: () => 800 }, DEFAULT_ROAD_SETTINGS),
+        color: ['#9333ea', '#be185d'][i],
+      })),
+    })
+  }
+  it('draws other roads where they cross the frame, named in the legend, and nothing for a road outside it', () => {
+    const display = { configurations: [{ id: 'c1', name: 'Paper' }] }
+    const cross = otherRoad('x', 'Cross spur', offsetCoordinate(origin, -80, 100), offsetCoordinate(origin, 80, 100))
+    const far = otherRoad('f', 'Far road', offsetCoordinate(origin, 9000, 9000), offsetCoordinate(origin, 9160, 9000))
+    const html = drawOthers([cross, far], display)
+    expect(html).toContain('stroke="#9333ea"')
+    expect(html).toMatch(/Cross spur<\/text>/)
+    expect(html).not.toContain('stroke="#be185d"')
+    expect(html).not.toMatch(/Far road<\/text>/)
+    // A road outside every frame changes nothing on the sheet.
+    expect(drawOthers([far], display)).toBe(drawOthers([], display))
+    // A chapter with no configuration keeps its own linework and never draws another road.
+    const plain = drawOthers([cross], display, {})
+    expect(plain).not.toContain('stroke="#9333ea"')
+    expect(plain).toBe(drawOthers([], display, {}))
+  })
+  it('names another road only where its line enters the frame, though its batters are drawn from the reach', () => {
+    // A flat metre grid round the origin: x east, y south, one unit a metre.
+    const project = (c: Coordinate) =>
+      [(c[0] - origin[0]) * 111320 * Math.cos((origin[1] * Math.PI) / 180), -(c[1] - origin[1]) * 110540] as const
+    // Parallel to the chapter's road (bearing 60°), 70 m to its south-east.
+    const start = offsetCoordinate(origin, 150, 70)
+    const near = otherRoad('n', 'Near road', start, offsetCoordinate(start, 60, 600))
+    const sheet = (frameHeight: number) =>
+      sheetDisplaySvg({
+        settings: { configurations: [{ id: 'c1', name: 'Paper' }] },
+        configurationId: 'c1',
+        alignment,
+        analysis,
+        reachM: 50,
+        path: (points) => `M${points.map((p) => project(p).join(' ')).join(' L')}`,
+        project,
+        unitsPerPt: 1,
+        unitsPerM: 1,
+        idPrefix: 'near',
+        frame: { left: -20, top: -60, width: 100, height: frameHeight },
+        otherRoads: [
+          {
+            alignment: near,
+            analysis: analyzeRoad(near, { elevationAt: () => 800 }, DEFAULT_ROAD_SETTINGS),
+            color: '#9333ea',
+          },
+        ],
+      })
+    // Its line stays some 40 m past the frame, inside the 50 m reach: drawn, not named.
+    const outside = sheet(80)
+    expect(outside.svg).toContain('stroke="#9333ea"')
+    expect(outside.legend.some((e) => e.label === 'Near road')).toBe(false)
+    // In a frame wide enough to show it, it is named.
+    expect(sheet(140).legend.some((e) => e.label === 'Near road')).toBe(true)
+  })
+  it('draws a hatched area, marks along a line and a width on the ground at the sheet’s scale', () => {
+    const look = (centrelineWidthM: number, marks: boolean) => ({
+      configurations: [
+        {
+          id: 'c1',
+          name: 'Paper',
+          styles: {
+            selected: {
+              formation: { pattern: 'diagonal' as const, color: '#445566' },
+              'road-edges': marks ? { marker: 'tick' as const } : {},
+              centreline: { widthM: centrelineWidthM },
+            },
+          },
+        },
+      ],
+    })
+    const html = drawOthers([], look(4, true))
+    // The hatch is clipped to the formation by the sheet's own symbol drawing, its ids the chapter's.
+    expect(html).toMatch(/<clipPath id="pd-pp-plan-0-1-sheet-clip-1">/)
+    const paths = (text: string) => text.match(/<path /g)?.length ?? 0
+    expect(paths(html)).toBeGreaterThan(paths(drawOthers([], look(4, false))))
+    const centreWidth = (text: string) => Number(/data-role="centreline"[^>]*stroke-width="([\d.]+)"/.exec(text)?.[1])
+    expect(centreWidth(drawOthers([], look(8, false)))).toBeCloseTo(2 * centreWidth(drawOthers([], look(4, false))), 1)
   })
 })

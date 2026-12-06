@@ -35,19 +35,19 @@ const OP_WORDS: Record<string, string> = {
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 
-export function formatValue(fact: Fact | undefined, value: Scalar | Scalar[] | null): string {
+export function formatValue(fact: Fact | undefined, value: Scalar | readonly Scalar[] | null): string {
   if (value === null) return 'not answered'
-  if (Array.isArray(value)) return value.map((v) => formatValue(fact, v)).join(', ')
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
   if (typeof value === 'number') return number.format(value) + (fact?.unit ? ` ${fact.unit}` : '')
-  return value
+  if (typeof value === 'string') return value
+  return value.map((v) => formatValue(fact, v)).join(', ')
 }
 
 export interface CheckLine {
   fact: string
   operator: string
-  expected: Scalar | Scalar[]
-  actual: Scalar | null
+  expected: Scalar | readonly Scalar[]
+  actual: Scalar | readonly Scalar[] | null
   result: boolean | null
 }
 

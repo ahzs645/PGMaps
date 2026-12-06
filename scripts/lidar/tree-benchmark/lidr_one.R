@@ -34,6 +34,9 @@ by_crowns <- function(crowns) {  # each return >= 2 m takes the crown of its 1 m
 t1 <- Sys.time()
 if (method == "faib_lmf") {
   tt <- locate_trees(chm_mean, lmf(ws = 3, hmin = 5, shape = "square"))
+  # FAIB's treetops carry the raw CHM height at the top, not the smoothed one
+  xy0 <- sf::st_coordinates(tt)
+  tt$Z <- terra::extract(chm_raw, xy0[, 1:2])[, 1]
   tops <- tt
 } else if (method %in% c("dalponte2016", "silva2016")) {
   tt <- locate_trees(chm_mean, lmf(ws = 3, hmin = 5))

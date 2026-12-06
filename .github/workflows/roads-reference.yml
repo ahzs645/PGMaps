@@ -20,8 +20,8 @@ jobs:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      # These two local npm dependencies must exist, but neither needs building for the pure graph imports.
-      - run: git submodule update --init --depth 1 packages/geo-toolkit vendor/json-url
+      # These local npm dependencies must exist, but need no build for the pure graph imports.
+      - run: git submodule update --init --depth 1 packages/geo-toolkit vendor/json-url vendor/legalkit
       - uses: actions/setup-node@v4
         with:
           node-version: 22

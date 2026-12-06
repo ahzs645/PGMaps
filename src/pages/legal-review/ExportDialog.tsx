@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
+import { encodeFindingsReport, FINDINGS_REPORT_FORMAT, type FindingsReportEntry } from '@ahzs645/legalkit/rules'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { Button } from '@/components/ui/button'
 import { FramePages } from '@/components/ui/frame-pages'
 import { InfoTip } from '@/components/ui/info-tip'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { downloadText } from '@/lib/download'
-import type { Pack } from '../../../packages/legal-rules/src/contract'
+import { assessmentFindingEntries } from '@/lib/legal/review/legalKitFinding'
+import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import { assessCase, reviewRecord, type LegalCase, type ReviewFile } from './reviewFile'
 import { reviewSummaryHtml } from './summaryReport'
 
@@ -38,6 +40,7 @@ export function ExportDialog({
   const json = (data: unknown, name: string) => downloadText(JSON.stringify(data, null, 2), name, 'application/json')
   const one = selected ? assessCase(selected, library) : null
   const [summaryOf, setSummaryOf] = useState<SummaryOf>('case')
+  const [findingsError, setFindingsError] = useState('')
   const of: SummaryOf = selected ? summaryOf : 'all'
   // The day goes in the document's properties, not on its pages; a preview is built only while the dialog is open.
   const day = new Date().toISOString().slice(0, 10)
@@ -48,6 +51,38 @@ export function ExportDialog({
         : '',
     [open, file, library, day, of, selected],
   )
+
+  function exportFindings() {
+    const entries: FindingsReportEntry[] = []
+    const issues: { subject: string; message: string }[] = []
+    for (const c of file.cases) {
+      const result = assessCase(c, library)
+      if ('error' in result) {
+        issues.push({ subject: c.name, message: result.error })
+        continue
+      }
+      const { releases } = result.assessment
+      const assessed = new Set(releases.map(({ pack }) => releaseKey(pack)))
+      const missing = c.review.selected.filter((id) => !assessed.has(id))
+      if (missing.length)
+        issues.push({ subject: c.name, message: `Selected releases outside this assessment: ${missing.join(', ')}` })
+      if (!releases.length && !missing.length) issues.push({ subject: c.name, message: 'No releases were selected.' })
+      for (const entry of assessmentFindingEntries(result.assessment, c)) entries.push(entry)
+    }
+    try {
+      const text = encodeFindingsReport({
+        format: FINDINGS_REPORT_FORMAT,
+        producer: 'pgmaps',
+        title: file.title?.trim() || 'Forestry legal review',
+        entries,
+        issues,
+      })
+      downloadText(text, `${base}.findings.json`, 'application/json')
+      setFindingsError('')
+    } catch (error) {
+      setFindingsError(error instanceof Error ? error.message : String(error))
+    }
+  }
   return (
     <DialogShell open={open} onOpenChange={onOpenChange} title="Save & export" size="lg">
       <div className="space-y-4 text-sm" data-testid="legal-review-export">
@@ -125,6 +160,20 @@ export function ExportDialog({
           >
             Download record
           </Button>
+        </section>
+        <section className="space-y-1">
+          <h3 className="font-medium">LegalKit findings</h3>
+          <p className="text-xs text-muted-foreground">
+            A read-only report of the findings, citations, and evidence for all cases.
+          </p>
+          <Button type="button" size="sm" variant="outline" disabled={!file.cases.length} onClick={exportFindings}>
+            Download case findings
+          </Button>
+          {findingsError && (
+            <p className="text-xs text-danger" role="alert">
+              {findingsError}
+            </p>
+          )}
         </section>
         <section className="space-y-1">
           <h3 className="font-medium">Selected case for the rules workbench</h3>

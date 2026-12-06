@@ -4,6 +4,16 @@ One legal review, shown wherever a tool has something to review against the law.
 
 Every finding is advisory: a raised rule asks for review, never that something is unlawful, and nothing here decides that an exception applies.
 
+PGMaps pins the shared LegalKit package at `vendor/legalkit`. The forestry engine uses its predicate evaluator, and the review adapts the result's citation, release, date and evidence for the shared finding view. PGMaps supplies the law snapshots, spatial measurements and saved case formats. The same package powers `/dev/contract-review`, which opens Word files in the browser and compares two versions. `npm run legalkit:prepare` builds the package and stages the same-origin Word redline engine when preparing the PGMaps app.
+
+## Site evidence pilot
+
+Open a case with a polygon in `/dev/forestry/legal-review`, give the site the same ID as the Societyer decision, and choose **Measure mapped overlap**. **Download GIS evidence** saves the boundary revision, layer edition, BC Albers intersection result and source link. **Review site evidence** opens the shared LegalKit review with the current measurement. The link in the worked culvert example opens that public example. Other links open the workspace where the original browser can reopen its saved case. The portable file has no coordinates.
+
+The pilot uses the Prince George census subdivision (CSDUID `5953023`, DGUID `2026A00055953023`) from Statistics Canada's `lcsd000b26a_e` cartographic boundary shapefile, geographic reference date January 1, 2026. The bundled file `src/pages/legal-review/site-evidence/prince-george-csd-2026.json` extracts that single feature in WGS84 to eight decimal places. The source archive SHA-256 is `456ebeab7a409c2aacbc140421a310330ed4f993a28d1dcf420b390e470b69cb`. PGMaps projects the case and feature to BC Albers (EPSG:3005) before calculating hectares. Boundary contact can intersect at zero hectares. The site revision hashes the geometry type and stored coordinate arrays, so editing the footprint produces a new revision. The cartographic polygon is suitable for this overlap pilot. Use legal boundaries for parcel or jurisdiction determinations. [Reference guide](https://www150.statcan.gc.ca/n1/pub/92-160-g/92-160-g2026001-eng.htm) · [Source shapefile](https://www12.statcan.gc.ca/census-recensement/2026/geo/sip-pis/boundary-limites/files-fichiers/lcsd000b26a_e.zip) · [Statistics Canada Open Licence](https://www.statcan.gc.ca/en/terms-conditions/open-licence)
+
+Adapted from Statistics Canada, 2026 Census Cartographic Boundary Files, geographic reference date January 1, 2026. This does not constitute an endorsement by Statistics Canada of this product.
+
 ## Where it is used
 
 | Tool                                                                    | Scope                            | Releases (forestry profile)                     | What the tool measures                                                                                                              | Where it is kept                                         |

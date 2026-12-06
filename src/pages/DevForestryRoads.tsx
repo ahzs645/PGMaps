@@ -79,6 +79,7 @@ import {
   mappedRoadInBounds,
   nextMappedRoadColor,
 } from './dev-forestry-roads/mappedRoad'
+import { distinctRoadColors } from './dev-forestry-roads/roadColors'
 import { extendAlignment, nearerEnd, sketchPoints, strokeContinuation } from './dev-forestry-roads/sketchRoad'
 import { describeLineOrigin, roadLineFeature } from './dev-forestry-roads/terrainRoadLines'
 import { TraceFeedback } from './dev-forestry-roads/TraceFeedback'
@@ -3873,6 +3874,7 @@ export default function DevForestryRoads({
       contours = undefined
       contourError = error instanceof Error ? error.message : 'unknown error'
     }
+    const roadColors = distinctRoadColors(safe.alignments)
     const html = plotBookHtml({
       branding: selectedExportBrand,
       logo: printLogo,
@@ -3887,6 +3889,13 @@ export default function DevForestryRoads({
       gradeLimits: { rule: gradeRule(project.settings, project.standards) },
       planDisplay: safe.planDisplay,
       sectionReachM: safe.settings.crossSectionHalfWidth,
+      // Other roads cross a sheet drawn in a configuration in their own colours, as on the plan.
+      otherRoads: safe.alignments.flatMap((other) => {
+        const otherAnalysis = other.id === road.id ? undefined : w.analyses.get(other.id)
+        return otherAnalysis
+          ? [{ alignment: other, analysis: otherAnalysis, color: roadColors.get(other.id) ?? other.color }]
+          : []
+      }),
     })
     return { html, contourError }
   }

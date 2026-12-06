@@ -34,7 +34,7 @@ jobs:
         with:
           path: pgmaps
       # Only what the designer builds against; no scraper data.
-      - run: git submodule update --init packages/geo-toolkit vendor/brandkit vendor/json-url vendor/document-kit
+      - run: git submodule update --init packages/geo-toolkit vendor/brandkit vendor/json-url vendor/document-kit vendor/legalkit
         working-directory: pgmaps
       - uses: actions/setup-node@v4
         with:
@@ -43,7 +43,7 @@ jobs:
           cache-dependency-path: pgmaps/package-lock.json
       - run: npm ci --ignore-scripts
         working-directory: pgmaps
-      - run: npm run toolkit:build && node scripts/ensure-tourkit.mjs
+      - run: npm run toolkit:build && node scripts/ensure-tourkit.mjs && npm run legalkit:build
         working-directory: pgmaps
       - run: npm run road-design:check-boundary
         working-directory: pgmaps

@@ -1,5 +1,6 @@
 /** Legend entries derived from the same visible GeoJSON collections used by the plan renderer. */
 import { CLEARING_LINE_COLOR } from './preparationFootprint'
+import { lookSymbol, lookSymbolKey } from './planDisplayLook'
 import { symbolKeyColor, type SheetSymbol } from '@/lib/mapSheet/symbols'
 import { LINE_DASH_UNITS } from '@/lib/mapSheet/symbolStyle'
 import { PLAN_SHEET_SYMBOLS, type PlanSheetKey } from './planSheetSymbols'
@@ -345,6 +346,11 @@ export function buildPlanLegend({
     const dash = dashKey ? legendDash(dashKey) : undefined
     return { color: typeof p.color === 'string' ? p.color : color, dash }
   }
+  // A look with a pattern or marks keys as its own symbol (`planDisplayLook.ts`), as the plan draws it.
+  const patterned = (feature: GeoJSON.Feature) => {
+    const symbol = lookSymbol(feature.properties ?? {})
+    return symbol ? { sheetSymbol: symbol, key: `-${lookSymbolKey(symbol)}` } : null
+  }
   const lineEntry = (
     id: string,
     label: string,
@@ -354,11 +360,13 @@ export function buildPlanLegend({
   ) => {
     const { color: drawn, dash } = look(feature, color)
     const pattern = dash === undefined ? fallbackDash : dash
+    const marked = patterned(feature)
     earthwork.add({
-      id: `${id}-${drawn}-${pattern?.join(',') ?? 'solid'}`,
+      id: `${id}-${drawn}-${pattern?.join(',') ?? 'solid'}${marked?.key ?? ''}`,
       label,
       color: drawn,
       ...(pattern ? { shape: 'dashed-line' as const, dash: pattern } : { shape: 'line' as const }),
+      ...(marked ? { sheetSymbol: marked.sheetSymbol } : {}),
     })
   }
   if (showEarthwork && !terrainOnly) {
@@ -370,8 +378,10 @@ export function buildPlanLegend({
       }
       const beyond = p.beyond === true
       const color = String(p.color)
+      const hatched = patterned(feature)
       earthwork.add({
-        id: beyond ? 'reach' : `corridor-${color}-${String(p.legendLabel ?? '')}`,
+        id: beyond ? 'reach' : `corridor-${color}-${String(p.legendLabel ?? '')}${hatched?.key ?? ''}`,
+        ...(hatched && !beyond ? { sheetSymbol: hatched.sheetSymbol } : {}),
         color,
         shape: beyond ? 'dashed-line' : 'square',
         label: beyond
@@ -385,7 +395,14 @@ export function buildPlanLegend({
     }
     for (const feature of sources.formation.features) {
       const color = typeof feature.properties?.color === 'string' ? feature.properties.color : '#fef3c7'
-      earthwork.add({ id: `formation-${color}`, label: 'Formation surface', color, shape: 'square' })
+      const hatched = patterned(feature)
+      earthwork.add({
+        id: `formation-${color}${hatched?.key ?? ''}`,
+        label: 'Formation surface',
+        color,
+        shape: 'square',
+        ...(hatched ? { sheetSymbol: hatched.sheetSymbol } : {}),
+      })
     }
     for (const feature of sources.edges.features) lineEntry('edge', 'Formation edge', feature, '#78716c')
     for (const feature of sources.ditches.features)
@@ -398,15 +415,18 @@ export function buildPlanLegend({
     const displayed = [...(sources.display?.features ?? [])].sort((a, b) => rangeOrder(a) - rangeOrder(b))
     for (const feature of displayed) {
       const p = feature.properties ?? {}
-      if (typeof p.legendLabel !== 'string' || typeof p.color !== 'string') continue
+      if (typeof p.legendLabel !== 'string' || typeof p.color !== 'string' || p.role === 'marks') continue
       if (p.role === 'line') lineEntry(`display-${p.legendLabel}`, p.legendLabel, feature, p.color)
-      else
+      else {
+        const hatched = patterned(feature)
         earthwork.add({
-          id: `display-${p.role}-${p.legendLabel}-${p.color}`,
+          id: `display-${p.role}-${p.legendLabel}-${p.color}${hatched?.key ?? ''}`,
           label: p.legendLabel,
           color: p.color,
           shape: p.legendShape === 'line' ? 'line' : 'square',
+          ...(hatched ? { sheetSymbol: hatched.sheetSymbol } : {}),
         })
+      }
     }
   }
   earthwork.finish()

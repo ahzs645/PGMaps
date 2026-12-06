@@ -17,10 +17,11 @@ import { caseGroundState, ENTERED_IN, type LegalCase } from '../reviewFile'
 import { CaseGround } from './CaseGround'
 import { CasePlans } from './CasePlans'
 import { CaseScenarioPanel } from './ScenarioSection'
+import { CaseSiteEvidence } from '../site-evidence/CaseSiteEvidence'
 
 /**
- * Step 2: the shared review over the selected case. This tool measures nothing (`measures={[]}`): every fact a release
- * binds to another tool's calculation is asked here, with that tool's figure typed in by the reviewer.
+ * Step 2: the shared review over the selected case. It asks for any figure its forestry rules read
+ * from another tool. The separate site evidence export measures the case for a cross-app review.
  */
 export function CaseReviewStep({
   legalCase,
@@ -83,6 +84,7 @@ export function CaseReviewStep({
           onReplay={(date) => onReplay?.(legalCase.id, date)}
         />
       )}
+      <CaseSiteEvidence key={legalCase.id} legalCase={legalCase} />
       <CaseGround legalCase={legalCase} offers={offers} onRead={onGroundRead} onUse={use} onAddCase={onAddCase} />
       <CasePlans read={ground.kind === 'current' ? ground.read : undefined} />
       <CaseReview

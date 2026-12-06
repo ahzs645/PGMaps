@@ -2,6 +2,7 @@ import { appliesNotice } from '@/lib/legal/review/ruleRoles'
 import { plainQuestion } from '@/lib/legal/review/questionWording'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
+import { CitationSourceLink } from '@ahzs645/legalkit/citation-react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, NullableNumberField, StyledSelect } from '@/components/ui/form-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -21,6 +22,7 @@ import { ExceptionClaim, STANDING_TONE } from './ExceptionClaim'
 import type { SharedQuestion } from '@/lib/legal/review/linkedFacts'
 import type { Finding, Question } from '@/lib/legal/review/questions'
 import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
+import { legalKitFinding } from '@/lib/legal/review/legalKitFinding'
 import { isActive, REVIEW_GROUP_LABEL, type BesideItem } from '@/lib/legal/review/kindGroups'
 import { isCombinedSizeException, MANUAL_SIZE_EXCEPTION_LABEL } from '@/lib/legal/review/sizeExceptionEvidence'
 import { describeCheck, formatValue, STANDING_WORDS, STATUS_WORDS, type Status } from '@/lib/legal/review/wording'
@@ -281,27 +283,29 @@ export function FindingBadge({ pack, finding }: Pick<FindingProps, 'pack' | 'fin
 /** What a finding says: its provision, the finding and what to do, the policy beside it and the exception relied on. */
 export function FindingStatement({ pack, finding, date, signals, onClaim }: Omit<FindingProps, 'facts'>) {
   const rule = pack.rules.find((r) => r.id === finding.rule)!
+  const brief = legalKitFinding(pack, finding, date)
+  const citation = brief.citations[0]
   return (
     <>
       <p>
         <Suspense
           fallback={
-            <a className="underline" href={finding.source.url} target="_blank" rel="noreferrer">
-              {finding.source.title}, {finding.provision}
-            </a>
+            <CitationSourceLink className="underline" href={citation.publisherUrl}>
+              {citation.instrument}, {citation.provision}
+            </CitationSourceLink>
           }
         >
           <ProvisionLink
             citation={{
-              sourceUrl: finding.source.url,
-              sourceTitle: finding.source.title,
-              provision: finding.provision,
-              rule: { pack: pack.id, id: rule.id, version: pack.version },
+              sourceUrl: citation.publisherUrl ?? finding.source.url,
+              sourceTitle: citation.instrument,
+              provision: citation.provision ?? finding.provision,
+              rule: { pack: brief.packId, id: brief.ruleId, version: brief.packVersion },
             }}
           />
         </Suspense>
       </p>
-      {'finding' in finding && <p className="font-medium">{finding.finding}</p>}
+      {brief.summary && <p className="font-medium">{brief.summary}</p>}
       {'actions' in finding &&
         finding.actions.map((a, i) => (
           <p key={i}>
@@ -337,27 +341,28 @@ export function FindingTrace({
   date,
 }: Pick<FindingProps, 'pack' | 'finding' | 'facts' | 'date'>) {
   const rule = pack.rules.find((r) => r.id === finding.rule)!
-  const stages = (
-    [
-      ['Applies when', 'scope' in finding ? finding.scope : undefined],
-      ['Triggers when', 'condition' in finding ? finding.condition : undefined],
-    ] as const
-  ).filter(([, stage]) => stage && stage.trace.length)
+  const brief = legalKitFinding(pack, finding, date, facts)
+  const stages = brief.trace.filter((stage) => stage.phase !== 'exception')
+  const supplied = new Map(brief.evidence.supplied.map((item) => [item.factId, item]))
   return (
     <>
-      {stages.map(([heading, stage]) => (
-        <div key={heading} className="space-y-1">
-          <p className="font-medium">{heading}</p>
-          {stage!.trace.map((group, g) => (
+      {stages.map((stage) => (
+        <div key={stage.phase} className="space-y-1">
+          <p className="font-medium">{stage.phase === 'scope' ? 'Applies when' : 'Triggers when'}</p>
+          {stage.groups.map((group, g) => (
             <ul key={g} className="space-y-0.5 rounded bg-muted p-1.5">
-              {stage!.trace.length > 1 && <li className="text-muted-foreground">Either, case {g + 1}:</li>}
-              {group.map((check, c) => {
-                const line = describeCheck(pack, check)
+              {stage.groups.length > 1 && <li className="text-muted-foreground">Either, case {g + 1}:</li>}
+              {group.map(({ factId, ...check }, c) => {
+                const line = describeCheck(pack, { fact: factId, ...check })
+                const evidence = supplied.get(factId)?.reference
                 return (
                   <li key={c} className="flex justify-between gap-2">
                     <span>
                       {line.asks}
-                      <span className="text-muted-foreground"> · answer {line.answer}</span>
+                      <span className="text-muted-foreground" title={evidence}>
+                        {' '}
+                        · answer {line.answer}
+                      </span>
                     </span>
                     <span
                       className={cn(

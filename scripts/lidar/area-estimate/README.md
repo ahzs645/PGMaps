@@ -1,6 +1,6 @@
 # How long an area's canopy height model takes
 
-The figures and charts in the proposal to FAIB (*Faster LiDAR canopy products for BC*, December 2026),
+The figures and charts in the proposal to FAIB (_Faster LiDAR canopy products for BC_, December 2026),
 made so they can be run again for another area or changed.
 
 ## The estimate
@@ -18,7 +18,7 @@ python3 -I scripts/lidar/area-estimate/area_estimate.py AREA.shp OUT_DIR \
 - **The tiles** are LidarBC's point-cloud files touching any polygon, newest flight per 1:2,500
   sheet. Each file's size and point count come from its length and its LAS header (375 bytes by
   range request), so nothing is downloaded in full.
-- **FAIB's status** comes from its *Provincial Lidar Forest Information Product Index*, which is on
+- **FAIB's status** comes from its _Provincial Lidar Forest Information Product Index_, which is on
   `nrs.objectstore.gov.bc.ca/sihgte/` as a ZIP. Only `map_tile` and `status` are read; the index also
   names staff, and those fields are never read or kept. Without `--faib-index` the status columns and
   `chart_rows.json` are left out.
@@ -29,11 +29,11 @@ python3 -I scripts/lidar/area-estimate/area_estimate.py AREA.shp OUT_DIR \
 
 Outputs, in `OUT_DIR`:
 
-| File | What it holds |
-| --- | --- |
-| `summary.json` | Every figure the proposal quotes: area, sheets, TB, returns, hours by approach and by number of GPUs, by year, by FAIB status |
-| `tiles.csv` | One row per sheet: file, year, URL, bytes, points, share inside the area, FAIB status |
-| `chart_rows.json` | The rows `charts/area-returns-by-year.widget.tsx` draws |
+| File              | What it holds                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `summary.json`    | Every figure the proposal quotes: area, sheets, TB, returns, hours by approach and by number of GPUs, by year, by FAIB status |
+| `tiles.csv`       | One row per sheet: file, year, URL, bytes, points, share inside the area, FAIB status                                         |
+| `chart_rows.json` | The rows `charts/area-returns-by-year.widget.tsx` draws                                                                       |
 
 Keep `OUT_DIR` and the area file outside the repository when the area is someone else's (an
 operating area, a licensee's blocks): only the method lives here.
@@ -51,19 +51,25 @@ new rows:
 - `chm-speed-by-library.widget.tsx`: seconds for one tile by library, from `RATES`.
 - `area-returns-by-year.widget.tsx`: billions of returns by year flown, split by FAIB status, from
   `chart_rows.json`. Its title and bottom note name the area; change them with the rows.
+- `tier-time-per-tile.widget.tsx`: each tier in GPU-minutes a tile and as a multiple of the CHM
+  run, with the time for the area, BC's unfinished tiles and all BC land tiles on 1, 8 and 32 GPUs.
+  New hours, tile counts or GPU counts are new rows.
+- `lefi-processing-plan.widget.tsx`: the processing diagram (one pass per tile, what is aggregation
+  and what is calculation, external inputs, arrow width as effort). A diagram, not a chart: its
+  boxes and figures are typed, so change them in the file.
 
 ## Checking the browser tool
 
-`../tile-chm-check/` holds the scripts that tested *Canopy from your tiles* (`/dev/lidar/tiles/`) in
+`../tile-chm-check/` holds the scripts that tested _Canopy from your tiles_ (`/dev/lidar/tiles/`) in
 headless Chrome against lidR (`docs/lidar-tile-chm.md`, **Speed**):
 
-| Script | What it does |
-| --- | --- |
-| `folder-run.cjs` | Runs the page on a folder through a stand-in folder handle, pulls the outputs back, reloads and checks resume |
-| `memory-run.cjs` | The same with no folder picker (other browsers): file input and downloads |
-| `node-run.mts` | One tile's CHM in Node, alone, for comparison |
-| `compare-tif.mjs` | A page GeoTIFF against lidR's `p2r_1m` and against `node-run.mts` |
-| `seams.mjs` | Cells two tiles share, joined and alone |
+| Script            | What it does                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `folder-run.cjs`  | Runs the page on a folder through a stand-in folder handle, pulls the outputs back, reloads and checks resume |
+| `memory-run.cjs`  | The same with no folder picker (other browsers): file input and downloads                                     |
+| `node-run.mts`    | One tile's CHM in Node, alone, for comparison                                                                 |
+| `compare-tif.mjs` | A page GeoTIFF against lidR's `p2r_1m` and against `node-run.mts`                                             |
+| `seams.mjs`       | Cells two tiles share, joined and alone                                                                       |
 
 Start the dev server (`npm run dev`) and set `PGMAPS_URL` if it is not on port 5173. Tiles stay
 outside the repository.

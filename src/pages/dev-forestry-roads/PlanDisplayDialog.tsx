@@ -4,7 +4,7 @@
  * its labels and its code lines. Every change is handed to the page as one edit of
  * `project.planDisplay`; nothing here changes a road, a section or a figure.
  */
-import { useMemo, useState, type DragEvent } from 'react'
+import { useMemo, useRef, useState, type DragEvent } from 'react'
 import { COLOR_RAMPS, COLOR_RAMP_KIND_LABELS } from '@pgmaps/geo-toolkit/scales/colorRamps'
 import { Button } from '@/components/ui/button'
 import { ColorField } from '@/components/ui/color-field'
@@ -15,6 +15,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { SymbolField } from '@/components/ui/symbol-style-fields'
 import { TabBar } from '@/components/ui/tab-bar'
 import { TextButton } from '@/components/ui/text-button'
+import { downloadText } from '@/lib/download'
 import type { SymbolStyle, SymbolStyleDefaults } from '@/lib/mapSheet/symbolStyle'
 import { Field, NumberField, RoadSelect, roadFieldClass } from './Controls'
 import {
@@ -22,7 +23,6 @@ import {
   BUILT_IN_CONFIGURATION_ID,
   DEFAULT_BAND_WIDTH_MM,
   DEFAULT_PLAN_ATTRIBUTE,
-  DEFAULT_PLAN_LABELS,
   generateIntervals,
   moveClass,
   PLAN_ATTRIBUTE_INFO,
@@ -45,6 +45,8 @@ import {
   withoutClass,
   withoutConfiguration,
   configurationById,
+  resolveLabels,
+  withLabelFormat,
   type PlanAttribute,
   type PlanComponent,
   type PlanComponentStyle,
@@ -57,6 +59,8 @@ import {
   type PlanShading,
   type PlanShadingMode,
 } from './planDisplay'
+import { PLAN_DISPLAY_FILE_MAX_BYTES, planDisplayFile, readPlanDisplayFile } from './planDisplayFile'
+import { drawnLook, type PlanLookKind } from './planDisplayLook'
 import {
   availableCodes,
   CODE_LINE_PALETTE,
@@ -84,19 +88,12 @@ const RAMP_OPTIONS = COLOR_RAMPS.map((ramp) => ({
   group: COLOR_RAMP_KIND_LABELS[ramp.kind],
 }))
 
-/** What the plan draws of a look: its colour, line style, width and opacity. */
-const DRAWN_KEYS = ['color', 'dash', 'dashPattern', 'width', 'opacity'] as const
-const drawnPart = (style: SymbolStyle | undefined): SymbolStyle => {
-  const kept: SymbolStyle = {}
-  for (const key of DRAWN_KEYS) if (style?.[key] !== undefined) Object.assign(kept, { [key]: style[key] })
-  if (kept.dash === 'custom' && !kept.dashPattern) delete kept.dash
-  return kept
-}
-const lookOnly = (style: PlanComponentStyle | undefined): SymbolStyle => {
+/** A look without its on/off switch, as the plan draws it for a kind of component (`drawnLook`). */
+const lookOnly = (style: PlanComponentStyle | undefined, kind: PlanLookKind): SymbolStyle => {
   if (!style) return {}
   const rest = { ...style }
   delete rest.visible
-  return drawnPart(rest)
+  return drawnLook(rest, kind)
 }
 
 const defaultsOf = (label: string, style: SymbolStyle, fallbackColor: string): SymbolStyleDefaults => ({
@@ -167,6 +164,36 @@ export function PlanDisplayDialog({
     setEditingId(id)
   }
 
+  // Configurations move between projects as a file; roads do not, so classes travel by name.
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [fileMessage, setFileMessage] = useState<{ error: boolean; text: string } | null>(null)
+  const importFile = async (file: File) => {
+    try {
+      if (file.size > PLAN_DISPLAY_FILE_MAX_BYTES) throw Error('A plan display file is at most 1 MB.')
+      let data: unknown
+      try {
+        data = JSON.parse(await file.text())
+      } catch {
+        throw Error('This is not a plan display file.')
+      }
+      const read = readPlanDisplayFile(
+        data,
+        settings,
+        project.alignments.map((a) => a.id),
+        newId,
+      )
+      commit(read.settings, 'Import plan display')
+      const first = read.settings.configurations?.find((c) => c.name === read.added[0])
+      if (first) setEditingId(first.id)
+      setFileMessage({
+        error: false,
+        text: [`Added ${read.added.map((n) => `“${n}”`).join(', ')}.`, ...read.notes].join(' '),
+      })
+    } catch (e) {
+      setFileMessage({ error: true, text: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
   const configurationOptions = [
     { value: BUILT_IN_CONFIGURATION_ID, label: 'PGMaps default' },
     ...configurations.map((c) => ({ value: c.id, label: c.name })),
@@ -220,7 +247,51 @@ export function PlanDisplayDialog({
             >
               Delete
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!configurations.length}
+              title="Save this project’s configurations as a file another project can import"
+              onClick={() =>
+                downloadText(
+                  JSON.stringify(planDisplayFile(settings), null, 2),
+                  'plan-display.json',
+                  'application/json',
+                )
+              }
+            >
+              Export
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={configurations.length >= PLAN_DISPLAY_LIMITS.configurations}
+              title="Add the configurations in a plan display file"
+              onClick={() => fileInput.current?.click()}
+            >
+              Import
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              aria-label="Plan display file"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) void importFile(file)
+              }}
+            />
           </div>
+          {fileMessage && (
+            <p
+              role={fileMessage.error ? 'alert' : 'status'}
+              className={fileMessage.error ? 'text-xs text-danger' : 'text-xs text-muted-foreground'}
+            >
+              {fileMessage.text}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-3 text-xs">
             {!builtIn && (
               <label className="flex min-w-48 flex-1 items-center gap-2">
@@ -314,8 +385,9 @@ export function PlanDisplayDialog({
           />
         )}
         <p className="text-2xs text-muted-foreground">
-          The plan draws a look’s colour, line style, width and opacity. A pattern, line marks or a width on the ground
-          chosen in a look are not drawn on the plan and are not kept.
+          Lines draw their colour, line style, width (in points, or metres on the ground) and marks; areas their colour,
+          opacity and pattern, on the plan and on plot-book sheets. An area’s outline, and marks or a width on the
+          ground for station ticks, culverts and the shading switch, are not drawn and not kept.
         </p>
       </div>
     </DialogShell>
@@ -613,12 +685,13 @@ function LineworkTab({
               </span>
               <SymbolField
                 shape={info.shape}
+                groundWidth={info.look === 'line'}
                 label={`Look of ${info.label}, ${PLAN_DISPLAY_STATE_LABELS[state].toLowerCase()}, ${scopeName}`}
-                defaults={defaultsOf(info.label, lookOnly(inherited.style), fallbackColor)}
-                value={lookOnly(mine)}
+                defaults={defaultsOf(info.label, lookOnly(inherited.style, info.look), fallbackColor)}
+                value={lookOnly(mine, info.look)}
                 disabled={disabled}
                 onChange={(style) => {
-                  const look = drawnPart(style)
+                  const look = drawnLook(style, info.look)
                   set(mine?.visible !== undefined ? { ...look, visible: mine.visible } : look)
                 }}
               />
@@ -726,8 +799,8 @@ function ShadingTab({
                     { opacity: 0.45 },
                     MATERIAL_PALETTE[index % MATERIAL_PALETTE.length],
                   )}
-                  value={drawnPart(look?.style)}
-                  onChange={(style) => put({ style: drawnPart(style) })}
+                  value={drawnLook(look?.style, 'area')}
+                  onChange={(style) => put({ style: drawnLook(style, 'area') })}
                 />
               </div>
             )
@@ -769,9 +842,9 @@ function ShadingTab({
                     { opacity: 0.45 },
                     CODE_PAIR_PALETTE[index % CODE_PAIR_PALETTE.length],
                   )}
-                  value={drawnPart(pair.style)}
+                  value={drawnLook(pair.style, 'area')}
                   onChange={(style) => {
-                    const look = drawnPart(style)
+                    const look = drawnLook(style, 'area')
                     replace(Object.keys(look).length ? { ...pair, style: look } : { from: pair.from, to: pair.to })
                   }}
                 />
@@ -988,20 +1061,33 @@ function LabelsTab({
   disabled: boolean
   onChange: (next: PlanDisplayConfiguration) => void
 }) {
-  const labels = configuration.labels ?? {}
-  const shown = { ...DEFAULT_PLAN_LABELS, ...labels }
-  const set = (patch: Partial<PlanLabelSettings>) => {
-    const next = { ...labels, ...patch }
-    for (const key of Object.keys(next) as (keyof PlanLabelSettings)[])
-      if (next[key] === undefined || next[key] === DEFAULT_PLAN_LABELS[key as keyof typeof DEFAULT_PLAN_LABELS])
-        delete next[key]
-    const rest = { ...configuration }
-    delete rest.labels
-    onChange(Object.keys(next).length ? { ...rest, labels: next } : rest)
-  }
+  const [scope, setScope] = useState<string>('')
+  const classId = scope && (classes ?? []).some((c) => c.id === scope) ? scope : null
+  // The format set at this scope, and what it shows: inherited values filled in.
+  const labels = (classId ? configuration.classStyles?.[classId]?.labelFormat : configuration.labels) ?? {}
+  const shown = resolveLabels(configuration, classId ?? undefined)
+  const set = (patch: Partial<PlanLabelSettings>) =>
+    onChange(withLabelFormat(configuration, classId, { ...labels, ...patch }))
   return (
     <div className="grid gap-3">
-      <p className="text-muted-foreground">One label format for the plan; a class can switch its roads’ labels off.</p>
+      {(classes ?? []).length > 0 && (
+        <Field label="Labels for">
+          <RoadSelect
+            ariaLabel="Labels for"
+            value={classId ?? ''}
+            onValueChange={setScope}
+            options={[
+              { value: '', label: 'All roads (the configuration)' },
+              ...(classes ?? []).map((c) => ({ value: c.id, label: `Class: ${c.name}` })),
+            ]}
+          />
+        </Field>
+      )}
+      <p className="text-muted-foreground">
+        {classId
+          ? 'This class’s own label format. A value left as the configuration’s follows it.'
+          : 'The label format for every road; a class can switch its roads’ labels off or give them a format of its own.'}
+      </p>
       <div className="grid gap-1">
         <CheckboxField
           label="Stations"
@@ -1052,9 +1138,9 @@ function LabelsTab({
         Text colour
         <ColorField
           label="Label text colour"
-          value={labels.color ?? null}
+          value={labels.color ?? (classId ? configuration.labels?.color : undefined) ?? null}
           resettable={labels.color !== undefined}
-          unsetTitle="Each label’s own colour"
+          unsetTitle={classId ? 'The configuration’s colour' : 'Each label’s own colour'}
           presetDisplay="picker"
           disabled={disabled}
           onChange={(color) => set({ color: color ?? undefined })}
@@ -1130,10 +1216,11 @@ function CodeLinesTab({
               shape="line"
               label={`Look of code line ${entry.code}`}
               disabled={disabled}
+              groundWidth
               defaults={defaultsOf(entry.code, { width: 1 }, CODE_LINE_PALETTE[index % CODE_LINE_PALETTE.length])}
-              value={drawnPart(entry.style)}
+              value={drawnLook(entry.style, 'line')}
               onChange={(style) => {
-                const look = drawnPart(style)
+                const look = drawnLook(style, 'line')
                 replace(Object.keys(look).length ? { ...entry, style: look } : { code: entry.code })
               }}
             />

@@ -161,7 +161,7 @@ generated.set(
       type: 'module',
       description: 'The forestry road designer, exported from PGMaps.',
       scripts: {
-        prepare: 'npm run toolkit:build && node scripts/ensure-tourkit.mjs',
+        prepare: 'npm run toolkit:build && node scripts/ensure-tourkit.mjs && npm run legalkit:build',
         dev: 'vite --config vite.road-design.config.ts',
         build:
           'vite build --config vite.road-design.config.ts && node standalone/forestry-road-design/verify-build.mjs',
@@ -415,8 +415,8 @@ npm run deploy
 \`\`\`
 
 **From Cloudflare's dashboard** (Workers & Pages → Create → Import a repository): build command
-\`npm run build\`, deploy command \`npx wrangler deploy\`. The build needs the two submodules
-(\`packages/geo-toolkit\`, \`vendor/brandkit\`, both public); if the dashboard build cannot find them, use
+\`npm run build\`, deploy command \`npx wrangler deploy\`. The build needs the submodules
+(\`packages/geo-toolkit\`, \`vendor/brandkit\`, and \`vendor/legalkit\`); if the dashboard build cannot find them, use
 GitHub Actions instead. Set the variables above under the Worker's build variables to change them.
 
 Set \`ROAD_DESIGN_DEPLOY_PAGES\` to \`true\` to deploy to GitHub Pages from \`main\` as well.
@@ -496,8 +496,10 @@ for (const pin of pins) {
 
 // PGMaps' lockfile, pruned by npm to what the exported package.json names: the same tested versions.
 if (options.lock) {
-  if (!fs.existsSync(path.join(out, 'packages/geo-toolkit/package.json')))
-    execFileSync('git', ['submodule', 'update', '--init', 'packages/geo-toolkit'], { cwd: out, stdio: 'inherit' })
+  const missing = ['packages/geo-toolkit', 'vendor/legalkit'].filter(
+    (dir) => !fs.existsSync(path.join(out, dir, 'package.json')),
+  )
+  if (missing.length) execFileSync('git', ['submodule', 'update', '--init', ...missing], { cwd: out, stdio: 'inherit' })
   fs.copyFileSync(path.join(root, 'package-lock.json'), path.join(out, 'package-lock.json'))
   execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], {
     cwd: out,

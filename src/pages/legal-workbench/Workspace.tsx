@@ -3,6 +3,8 @@ import type { ChangeEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { downloadText } from '@/lib/download'
+import { encodeFindingsReport, FINDINGS_REPORT_FORMAT } from '@ahzs645/legalkit/rules'
+import { assessmentFindingEntries } from '@/lib/legal/review/legalKitFinding'
 import { assess, READABLE_ENGINE_VERSIONS } from '../../../packages/legal-rules/engine/evaluate'
 import {
   accepts,
@@ -370,6 +372,26 @@ export default function LegalWorkbench() {
                 setInfo('Started an empty case for the selected releases.')
               }}
               onExport={() => report && save(report, 'legal-assessment.json')}
+              onExportFindings={() => {
+                if (!report) return
+                try {
+                  const name = loaded?.title ?? 'Rules workbench assessment'
+                  const entries = assessmentFindingEntries(report, {
+                    id: loaded?.id ?? 'workbench',
+                    name,
+                    scope: loaded?.scope,
+                  })
+                  const text = encodeFindingsReport({
+                    format: FINDINGS_REPORT_FORMAT,
+                    producer: 'pgmaps',
+                    title: name,
+                    entries,
+                  })
+                  downloadText(text, 'legal-assessment.findings.json', 'application/json')
+                } catch (error) {
+                  setInfo(failure(error))
+                }
+              }}
               onShowPackages={() => showTab('packages')}
             />
           </div>

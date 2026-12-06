@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { evaluatePredicateGroups } from '@ahzs645/legalkit/predicates'
 import { releaseWindow } from '../src/releaseWindow'
 import {
   operand,
@@ -8,49 +9,15 @@ import {
   type Expression,
   type FactSet,
   type Pack,
-  type Predicate,
   type Rule,
-  type Scalar,
 } from '../src/contract'
 
-type Truth = boolean | null
-function compare(actual: Scalar, op: Predicate['op'], expected: Scalar | Scalar[]): boolean {
-  switch (op) {
-    case 'eq':
-      return actual === expected
-    case 'ne':
-      return actual !== expected
-    case 'in':
-      return Array.isArray(expected) && expected.includes(actual)
-    case 'gt':
-      return Number(actual) > Number(expected)
-    case 'gte':
-      return Number(actual) >= Number(expected)
-    case 'lt':
-      return Number(actual) < Number(expected)
-    case 'lte':
-      return Number(actual) <= Number(expected)
-  }
-}
 function test(expression: Expression, p: Pack, facts: FactSet) {
-  const trace = expression.map((group) =>
-    group.map((c) => {
-      const input = facts.facts.find((f) => f.id === c.fact),
-        expected = operand(p, c)
-      return {
-        fact: c.fact,
-        operator: c.op,
-        expected,
-        actual: input?.value ?? null,
-        result: input?.value == null ? null : compare(input.value, c.op, expected),
-      }
-    }),
+  return evaluatePredicateGroups(
+    expression,
+    (id) => facts.facts.find((fact) => fact.id === id)?.value,
+    (predicate) => operand(p, predicate),
   )
-  const groups: Truth[] = trace.map((group) =>
-    group.some((t) => t.result === false) ? false : group.some((t) => t.result === null) ? null : true,
-  )
-  const result = groups.includes(true) ? true : groups.includes(null) ? null : false
-  return { result, trace }
 }
 /** 1.1.1 dates a recorded decision against the assessment; older inputs still import and recalculate. */
 export const ENGINE_VERSION = '1.1.1'

@@ -35,8 +35,17 @@ test('a scenario opened from the workbench becomes a case in the legal review to
   // The review opens on what is left to do: the raised rule first, with its instrument.
   const review = page.getByTestId('legal-review-case')
   const raised = review.locator('[data-worklist="raised"]')
-  await expect(raised.locator('[data-raised="limit-60"]')).toContainText('Cutblock size · 60 ha regions')
-  await expect(raised.locator('[data-raised="limit-60"]')).toContainText('BC Forest Planning and Practices Regulation')
+  const cutblock = raised.locator('[data-raised="limit-60"]')
+  await expect(cutblock).toContainText('Cutblock size · 60 ha regions')
+  await cutblock.getByRole('button', { name: /^How this was reached/ }).click()
+  await expect(cutblock.getByText(/answer 63 ha/)).toBeVisible()
+  await cutblock.getByRole('button', { name: /^BC Forest Planning and Practices Regulation, 64/ }).click()
+  const provision = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Regulation, 64/ }) })
+  await expect(provision.getByRole('link', { name: /Open this section on BC Laws/ }).first()).toHaveAttribute(
+    'href',
+    /bclaws\.gov\.bc\.ca\/civix\/document\/.+#section64$/,
+  )
+  await provision.getByRole('button', { name: 'Close provision' }).click()
   // The complete record, under its kinds of law, is one press away and counts the same release.
   await review.getByRole('button', { name: 'All rules, by law' }).click()
   const fppr = review.locator('[data-release="bc.fppr@1.4.0"]').first()

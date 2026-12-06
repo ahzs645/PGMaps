@@ -4,6 +4,7 @@ node_modules
 # Build output
 dist
 dist-ssr
+/public/legalkit/docxodus/
 
 # Local env files
 .env

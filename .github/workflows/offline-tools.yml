@@ -27,6 +27,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run toolkit:build
       - run: npm --prefix vendor/json-url run build
+      - run: npm run legalkit:prepare
       - name: Build the application, its service worker and the offline file lists
         run: npx vite build
       - name: Install the standard Chromium test browser
