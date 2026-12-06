@@ -3,20 +3,22 @@
 # finished tiles (README, "The GPU trial"), beside a CPU-only run, then compares both outputs with
 # FAIB's rasters. Results in /content/pipe/out/gpu/.
 #   bash gpu_job.sh "2 12"        (thread counts; default: the VM's vCPUs)
-# Needs in /content/pipe: rs_tile/, rs_to_tif.py, compare_basics.py.
+# Needs in /content/pipe: rs_tile/, rs_to_tif.py, and for the FAIB comparison compare_basics.py,
+# basics_gpu.py (../basics/) and engine_gpu.py (../chm-compare/).
 set -e
 THREADS=${1:-"$(nproc)"}
 ROOT=/content/pipe
 OUT=$ROOT/out/gpu
 mkdir -p $OUT
 
-# Colab ships NVIDIA's Vulkan driver (libGLX_nvidia) and the loader but no ICD manifest, so the
-# loader finds no device. The manifest is all that is missing.
-if [ ! -f /etc/vulkan/icd.d/nvidia_icd.json ] && [ -f /usr/lib64-nvidia/libGLX_nvidia.so.0 ]; then
-  cat > /etc/vulkan/icd.d/nvidia_icd.json <<'JSON'
-{"file_format_version": "1.0.0", "ICD": {"library_path": "/usr/lib64-nvidia/libGLX_nvidia.so.0", "api_version": "1.3"}}
-JSON
-fi
+# Colab's NVIDIA driver refuses Vulkan (vkCreateInstance finds no driver, with Colab's libraries
+# and with NVIDIA's own for the same version), but EGL with no display offers OpenGL ES 3.2. So the
+# GPU path runs on wgpu's GL backend through the ES context gpu.rs makes (WGPU_BACKEND=gl). Only
+# the EGL vendor file for glvnd is missing.
+mkdir -p /usr/share/glvnd/egl_vendor.d
+[ -f /usr/share/glvnd/egl_vendor.d/10_nvidia.json ] || echo '{"file_format_version": "1.0.0", "ICD": {"library_path": "libEGL_nvidia.so.0"}}' > /usr/share/glvnd/egl_vendor.d/10_nvidia.json
+export WGPU_BACKEND=${WGPU_BACKEND:-gl}
+command -v eglinfo >/dev/null || apt-get install -y -q libegl1 >/dev/null 2>&1 || true
 
 if ! command -v cargo >/dev/null; then
   curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null 2>&1
@@ -26,8 +28,8 @@ t0=$(date +%s)
 (cd $ROOT/rs_tile && cargo build --release --features gpu 2>&1 | tail -2)
 echo "build_s $(( $(date +%s) - t0 ))"
 BIN=$ROOT/rs_tile/target/release/rs_tile
-pip install -q rasterio >/dev/null 2>&1 || true
-{ nproc; nvidia-smi --query-gpu=name,driver_version --format=csv,noheader; } > $OUT/machine.txt
+pip install -q rasterio laspy >/dev/null 2>&1 || true
+{ nproc; nvidia-smi --query-gpu=name,driver_version --format=csv,noheader; echo "WGPU_BACKEND=$WGPU_BACKEND"; } > $OUT/machine.txt
 
 LIDARBC=https://nrs.objectstore.gov.bc.ca/gdwuts
 FAIB=https://nrs.objectstore.gov.bc.ca/sihgte/FAIB_ProvLidarForestProduct_Distribution

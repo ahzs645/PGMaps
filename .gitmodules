@@ -31,7 +31,7 @@
 [submodule "vendor/smartimposter-webgpu"]
 	path = vendor/smartimposter-webgpu
 	url = https://github.com/ahzs645/SmartImposter-WebGPU.git
-	branch = codex/pgmaps-road-view
+	branch = pgmaps-integration
 	shallow = true
 [submodule "vendor/legalkit"]
 	path = vendor/legalkit

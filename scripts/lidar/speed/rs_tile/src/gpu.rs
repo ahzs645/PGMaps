@@ -1,7 +1,8 @@
 //! `--gpu`: every return's height and the highest return per cell on the GPU through wgpu (Vulkan,
-//! Metal or DX12 natively; the same WGSL runs on WebGPU in a browser). The CPU still decompresses,
-//! reads and buckets the returns and triangulates each chunk's ground with spade, exactly as the CPU
-//! path does; the GPU takes the per-return work (`heights.wgsl`).
+//! Metal, DX12 or, with `WGPU_BACKEND=gl` on Linux, OpenGL ES 3.2 through EGL natively; the same WGSL
+//! runs on WebGPU in a browser). The CPU still decompresses, reads and buckets the returns and
+//! triangulates each chunk's ground with spade, exactly as the CPU path does; the GPU takes the
+//! per-return work (`heights.wgsl`).
 //!
 //! Chunks go to the GPU in batches no larger than the device's storage binding limit. Within a batch
 //! cells are numbered chunk by chunk, the returns counted and written in cell order, and one thread
@@ -38,13 +39,53 @@ struct Gpu {
     adapter: String,
 }
 
+/// `WGPU_BACKEND=gl` on Linux: an OpenGL ES 3.2 context made here and handed to wgpu. wgpu's own GL
+/// path asks EGL for desktop OpenGL 3.3 whenever the driver offers desktop GL, and 3.3 has no compute
+/// shaders. Colab's NVIDIA VMs need this: their Vulkan driver refuses `vkCreateInstance`, while EGL with
+/// no display offers OpenGL 4.6 and ES 3.2. The context is current on this thread only, so every wgpu
+/// call stays on it (as `run` does: rayon only prepares the batches).
+#[cfg(target_os = "linux")]
+fn gles_adapter(instance: &wgpu::Instance) -> Result<wgpu::Adapter, String> {
+    use khronos_egl as egl;
+    let e = unsafe { egl::DynamicInstance::<egl::EGL1_5>::load_required() }.map_err(|x| format!("libEGL: {x}"))?;
+    const PLATFORM_SURFACELESS_MESA: egl::Enum = 0x31DD;
+    let display = unsafe { e.get_platform_display(PLATFORM_SURFACELESS_MESA, egl::DEFAULT_DISPLAY, &[egl::ATTRIB_NONE]) }
+        .map_err(|x| format!("surfaceless display: {x}"))?;
+    e.initialize(display).map_err(|x| format!("eglInitialize: {x}"))?;
+    e.bind_api(egl::OPENGL_ES_API).map_err(|x| format!("eglBindAPI: {x}"))?;
+    let config = e
+        .choose_first_config(display, &[egl::RENDERABLE_TYPE, egl::OPENGL_ES3_BIT, egl::SURFACE_TYPE, 0, egl::NONE])
+        .map_err(|x| format!("eglChooseConfig: {x}"))?
+        .ok_or("no OpenGL ES 3 config")?;
+    let attrs = [egl::CONTEXT_MAJOR_VERSION, 3, egl::CONTEXT_MINOR_VERSION, 2, egl::NONE];
+    let context = e.create_context(display, config, None, &attrs).map_err(|x| format!("OpenGL ES 3.2 context: {x}"))?;
+    e.make_current(display, None, None, Some(context)).map_err(|x| format!("eglMakeCurrent: {x}"))?;
+    let load = |name: &str| e.get_proc_address(name).map_or(std::ptr::null(), |f| f as *const std::ffi::c_void);
+    let exposed = unsafe { wgpu::hal::gles::Adapter::new_external(load, wgpu::GlBackendOptions::default()) }
+        .ok_or("wgpu does not accept the OpenGL ES context")?;
+    // libEGL stays loaded and the context current for the rest of the process
+    std::mem::forget(e);
+    Ok(unsafe { instance.create_adapter_from_hal(exposed) })
+}
+
 fn init() -> Gpu {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-        power_preference: wgpu::PowerPreference::HighPerformance,
-        ..Default::default()
-    }))
-    .expect("no GPU adapter (on Linux: is a Vulkan driver installed?)");
+    #[cfg(target_os = "linux")]
+    let own_gl = std::env::var("WGPU_BACKEND")
+        .is_ok_and(|b| b.eq_ignore_ascii_case("gl"))
+        .then(|| gles_adapter(&instance).inspect_err(|x| eprintln!("OpenGL ES through EGL: {x}; trying wgpu's own")).ok())
+        .flatten();
+    #[cfg(not(target_os = "linux"))]
+    let own_gl: Option<wgpu::Adapter> = None;
+    let adapter = own_gl
+        .or_else(|| {
+            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                ..Default::default()
+            }))
+            .ok()
+        })
+        .expect("no GPU adapter (on Linux: a Vulkan driver, or WGPU_BACKEND=gl for OpenGL ES through EGL)");
     let info = adapter.get_info();
     let limits = adapter.limits();
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {

@@ -4161,7 +4161,9 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   what needs rebuilding). The engine's own
   scene code runs unchanged in its page and its worker through a host
   (`examples/pgmaps/host.ts` in Nanite, `example/pgmaps-host.ts` in
-  worldgen). SmartImposter runs through the fork's `pgmaps/pgmaps-engine.js`.
+  worldgen). SmartImposter runs through the integration's owned `overlay/pgmaps/pgmaps-engine.js`.
+  Its pinned upstream, patch series and overlay compose into a disposable build tree;
+  [maintenance and build instructions](smartimposter-integration.md) describe updates.
 - **As its own page in a frame**, only when `VITE_FORESTRY_WORLDGEN_URL` or
   `VITE_FORESTRY_NANITE_URL` names one: a release, or the engine's dev server,
   to compare against. Nothing of the engine is bundled; the frame is found by
@@ -4179,15 +4181,15 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   built says to run `npm run engines:build`. Nanite and SmartImposter need worker
   WebGPU. SmartImposter's atlases use BC3 and BC5 texture compression. Worldgen
   can use WebGL2.
-- **SmartImposter.** Build with Rust's `wasm32-unknown-unknown` target. The fork
-  uses PGMaps' 16 generated species and form drawings, with close meshes, 144
+- **SmartImposter.** Build with the toolchain in `vendor/smartimposter-webgpu/toolchain.json`
+  and Rust's `wasm32-unknown-unknown` target. The integration uses PGMaps' 16 generated species and form drawings, with close meshes, 144
   baked views per drawing for the depth impostors, far crowns and traced shadows.
   Live resolution and frame limit are in **Trees**. The preview uses the scene's
   terrain, harvest phase, water and crown closure. At water boundaries, DEM posts
   more than 0.5 m above the water surface stay dry. Where the same surface
   extends at least 64 m in all four grid directions, the renderer allows up to
   4 m of disagreement with the DEM to keep lake interiors continuous. The standalone preview opens
-  exported 3D scene files and has a sample forest. [Standalone preview instructions](https://github.com/ahzs645/SmartImposter-WebGPU/blob/codex/pgmaps-road-view/pgmaps/README.md)
+  exported 3D scene files and has a sample forest. [Standalone preview instructions](https://github.com/ahzs645/SmartImposter-WebGPU/blob/pgmaps-integration/README.md)
 - **Saved evidence.** PGMaps supplies saved views, *Image* and the assessment.
   SmartImposter draws the live Road View. Worldgen and Nanite can supply the
   analysis sheet. A change in tree shape moved screening by 10–12 points in the

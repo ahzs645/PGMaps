@@ -1,124 +1,196 @@
-// Builds the road view's other renderers that run as workers PGMaps starts itself (externalRenderers.ts,
-// `worker`), from their submodules, into public/engines/<id>/: generated output, git-ignored, served beside the app so
-// the worker is same-origin. Each engine's own build makes the bundle (its plugins and aliases stay its own business);
-// this only installs its dependencies when they are missing, runs it and copies the result.
-//
-//   node scripts/build-engines.mjs            build every engine whose output is older than its submodule's commit
-//   node scripts/build-engines.mjs --force    build them all again
-//   node scripts/build-engines.mjs --if-ready skip (with a note) an engine whose submodule is not checked out
-//
-// An engine's output records the commit it was built from (engine.json), so an unchanged submodule costs nothing.
+// Build same-origin road-view workers from pinned submodules. SmartImposter composes
+// a pinned upstream with its owned patches/overlay and supplies a verified bundle.
+//   --engine=smartimposter     build only this engine (repeatable)
+//   --require=smartimposter    never skip this engine, including with --if-ready
+//   --if-ready                skip unavailable optional submodules/toolchains
+//   --force                   rebuild even when the validated output is current
+//   --allow-dirty             explicitly allow a local SmartImposter development build
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const args = new Set(process.argv.slice(2))
-const force = args.has('--force')
-const ifReady = args.has('--if-ready')
-
-/** The engines PGMaps runs as workers: their submodule, the script that builds the worker, and where it lands. */
+const projectRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ENGINES = [
-  {
-    id: 'nanite',
-    label: 'Nanite Forest',
-    submodule: 'vendor/threejs-nanites',
-    script: 'build:pgmaps-worker',
-    output: 'dist-pgmaps-worker',
-    entry: 'pgmaps-engine.js',
-  },
-  {
-    id: 'worldgen',
-    label: 'threejs-worldgen',
-    submodule: 'vendor/threejs-worldgen',
-    script: 'build:pgmaps-worker',
-    output: 'dist-pgmaps-worker',
-    entry: 'pgmaps-engine.js',
-  },
+  { id: 'nanite', label: 'Nanite Forest', submodule: 'vendor/threejs-nanites' },
+  { id: 'worldgen', label: 'threejs-worldgen', submodule: 'vendor/threejs-worldgen' },
   {
     id: 'smartimposter',
     label: 'SmartImposter',
     submodule: 'vendor/smartimposter-webgpu',
-    script: 'build:pgmaps-worker',
-    output: 'dist-pgmaps-worker',
-    entry: 'pgmaps-engine.js',
     modelSource: 'scripts/forestry/smartimposter-models.ts',
   },
 ]
+const entry = 'pgmaps-engine.js'
 
-const git = (cwd, ...rest) => execFileSync('git', rest, { cwd, encoding: 'utf8' }).trim()
-
-let failed = false
-for (const engine of ENGINES) {
-  const source = join(root, engine.submodule)
-  const target = join(root, 'public', 'engines', engine.id)
-  if (!existsSync(join(source, 'package.json'))) {
-    const note = `${engine.label}: ${engine.submodule} is not checked out (git submodule update --init ${engine.submodule}).`
-    if (ifReady) {
-      console.log(`${note} Skipped; the road view will say it is not built.`)
-      continue
-    }
-    console.error(note)
-    failed = true
-    continue
+export function parseBuildOptions(args, requiredEnvironment = '') {
+  const options = { force: false, ifReady: false, allowDirty: false, selected: new Set(), required: new Set() }
+  const addEngine = (set, id) => {
+    if (!ENGINES.some((engine) => engine.id === id)) throw new Error(`Unknown engine: ${id}`)
+    set.add(id)
   }
-  const commit = git(source, 'rev-parse', 'HEAD')
-  const dirty = git(source, 'status', '--porcelain', '--untracked-files=no') !== ''
-  const models =
-    engine.modelSource &&
-    execFileSync(process.execPath, ['--import', 'tsx', engine.modelSource], {
-      cwd: root,
-      maxBuffer: 32 * 1024 * 1024,
-    })
-  const modelHash = models && createHash('sha256').update(models).digest('hex')
-  const stamp = join(target, 'engine.json')
-  const built = existsSync(stamp) ? JSON.parse(readFileSync(stamp, 'utf8')) : null
-  if (
-    !force &&
-    !dirty &&
-    built?.commit === commit &&
-    built?.modelHash === modelHash &&
-    existsSync(join(target, engine.entry))
-  ) {
-    console.log(`${engine.label}: up to date (${commit.slice(0, 7)}).`)
-    continue
+  for (const id of requiredEnvironment
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean))
+    addEngine(options.required, id)
+  for (const arg of args) {
+    if (arg === '--force') options.force = true
+    else if (arg === '--if-ready') options.ifReady = true
+    else if (arg === '--allow-dirty') options.allowDirty = true
+    else if (arg.startsWith('--engine=')) addEngine(options.selected, arg.slice('--engine='.length))
+    else if (arg.startsWith('--require=')) addEngine(options.required, arg.slice('--require='.length))
+    else throw new Error(`Unknown engine build option: ${arg}`)
   }
-  let buildArgs = []
-  if (engine.modelSource) {
-    if (ifReady && spawnSync('cargo', ['--version'], { stdio: 'ignore' }).status !== 0) {
-      console.log(
-        `${engine.label}: Rust is unavailable. Install Rust with wasm32-unknown-unknown to build this worker.`,
-      )
-      continue
-    }
-    const modelFile = join(source, 'target', 'pgmaps-models.json')
-    mkdirSync(dirname(modelFile), { recursive: true })
-    writeFileSync(modelFile, models)
-    buildArgs = ['--', `--models=${modelFile}`]
-  } else if (!existsSync(join(source, 'node_modules'))) {
-    console.log(`${engine.label}: installing its dependencies…`)
-    execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: source, stdio: 'inherit' })
+  for (const id of options.required) {
+    if (options.selected.size && !options.selected.has(id))
+      throw new Error(`Required engine ${id} is excluded by --engine`)
   }
-  console.log(
-    `${engine.label}: building its worker (${commit.slice(0, 7)}${dirty ? ', with uncommitted changes' : ''})…`,
-  )
-  execFileSync('npm', ['run', engine.script, ...buildArgs], { cwd: source, stdio: 'inherit' })
-  const output = join(source, engine.output)
-  if (!existsSync(join(output, engine.entry))) {
-    console.error(`${engine.label}: its build made no ${engine.output}/${engine.entry}.`)
-    failed = true
-    continue
-  }
-  rmSync(target, { recursive: true, force: true })
-  mkdirSync(dirname(target), { recursive: true })
-  cpSync(output, target, { recursive: true })
-  if (engine.modelSource) cpSync(join(root, 'LICENSE'), join(target, 'LICENSE-PGMAPS'))
-  writeFileSync(
-    stamp,
-    `${JSON.stringify({ id: engine.id, commit, dirty, modelHash, entry: engine.entry, built: new Date().toISOString() }, null, 2)}\n`,
-  )
-  console.log(`${engine.label}: public/engines/${engine.id}/${engine.entry}`)
+  if (options.allowDirty && options.required.size)
+    throw new Error('Required engine builds must use clean source; remove --allow-dirty')
+  return options
 }
-if (failed) process.exit(1)
+
+function readStamp(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return null
+    throw error
+  }
+}
+
+export async function buildEngines({
+  root = projectRoot,
+  args = process.argv.slice(2),
+  requiredEnvironment = process.env.PGMAPS_REQUIRED_ENGINES ?? '',
+  run = execFileSync,
+  log = console.log,
+} = {}) {
+  const options = parseBuildOptions(args, requiredEnvironment)
+  const git = (cwd, ...rest) => run('git', rest, { cwd, encoding: 'utf8' }).trim()
+  const failures = []
+  for (const engine of ENGINES.filter((engine) => !options.selected.size || options.selected.has(engine.id))) {
+    const source = join(root, engine.submodule)
+    const target = join(root, 'public', 'engines', engine.id)
+    const optional = options.ifReady && !options.required.has(engine.id)
+    try {
+      if (!existsSync(join(source, 'package.json'))) {
+        const note = `${engine.label}: ${engine.submodule} is not checked out (git submodule update --init ${engine.submodule}).`
+        if (optional) {
+          log(`${note} Skipped; the road view will say it is not built.`)
+          continue
+        }
+        throw new Error(note)
+      }
+      const commit = git(source, 'rev-parse', 'HEAD')
+      const dirty = git(source, 'status', '--porcelain', '--untracked-files=normal') !== ''
+      if (engine.modelSource && dirty && !options.allowDirty) {
+        throw new Error(
+          'SmartImposter integration has uncommitted changes. Commit them or use --allow-dirty for a local preview.',
+        )
+      }
+      const models =
+        engine.modelSource &&
+        run(process.execPath, ['--import', 'tsx', engine.modelSource], {
+          cwd: root,
+          maxBuffer: 32 * 1024 * 1024,
+        })
+      const modelHash = models && createHash('sha256').update(models).digest('hex')
+      let artifact, expected
+      if (engine.modelSource) {
+        artifact = await import(pathToFileURL(join(source, 'scripts/worker-artifact.mjs')).href)
+        const lock = JSON.parse(readFileSync(join(source, 'upstream.lock.json'), 'utf8'))
+        run(process.env.SMARTIMPOSTER_PYTHON ?? 'python3', ['scripts/compose.py', 'verify-inputs'], {
+          cwd: source,
+          stdio: 'pipe',
+        })
+        expected = {
+          expectedProfile: 'pgmaps',
+          expectedModelHash: modelHash,
+          expectedIntegrationCommit: commit,
+          expectedInputsSha256: lock.composition.inputsSha256,
+          expectedCompositionTree: lock.composition.expectedTree,
+          expectedUpstreamRevision: lock.upstream.revision,
+          allowDirtySource: options.allowDirty,
+        }
+      }
+      const stamp = join(target, 'engine.json')
+      const built = readStamp(stamp)
+      if (
+        !options.force &&
+        !dirty &&
+        !built?.dirty &&
+        built?.commit === commit &&
+        built?.modelHash === modelHash &&
+        existsSync(join(target, entry))
+      ) {
+        try {
+          if (artifact)
+            await artifact.validateWorkerBundle(target, {
+              ...expected,
+              allowedExtraFiles: ['engine.json', 'LICENSE-PGMAPS'],
+            })
+          log(`${engine.label}: up to date (${commit.slice(0, 7)}${artifact ? ', bundle verified' : ''}).`)
+          continue
+        } catch (error) {
+          log(`${engine.label}: cached bundle failed validation (${error.message}); rebuilding.`)
+        }
+      }
+      let buildArgs = []
+      if (engine.modelSource) {
+        if (optional) {
+          try {
+            run(process.env.SMARTIMPOSTER_CARGO ?? 'cargo', ['--version'], { cwd: source, stdio: 'ignore' })
+          } catch {
+            log(
+              `${engine.label}: Rust is unavailable. Install the toolchain in ${engine.submodule}/toolchain.json. Skipped.`,
+            )
+            continue
+          }
+        }
+        const modelFile = join(source, 'target', 'pgmaps-models.json')
+        mkdirSync(dirname(modelFile), { recursive: true })
+        writeFileSync(modelFile, models)
+        buildArgs = [
+          '--',
+          `--models=${modelFile}`,
+          ...(options.force ? ['--force'] : []),
+          ...(options.allowDirty ? ['--allow-dirty'] : []),
+        ]
+      } else if (!existsSync(join(source, 'node_modules'))) {
+        log(`${engine.label}: installing its dependencies…`)
+        run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: source, stdio: 'inherit' })
+      }
+      log(`${engine.label}: building its worker (${commit.slice(0, 7)}${dirty ? ', with uncommitted changes' : ''})…`)
+      run('npm', ['run', 'build:pgmaps-worker', ...buildArgs], { cwd: source, stdio: 'inherit' })
+      const output = join(source, 'dist-pgmaps-worker')
+      if (!existsSync(join(output, entry)))
+        throw new Error(`${engine.label}: its build made no dist-pgmaps-worker/${entry}.`)
+      if (artifact) {
+        await artifact.stageWorkerBundle(output, target, expected)
+        cpSync(join(root, 'LICENSE'), join(target, 'LICENSE-PGMAPS'))
+      } else {
+        rmSync(target, { recursive: true, force: true })
+        mkdirSync(dirname(target), { recursive: true })
+        cpSync(output, target, { recursive: true })
+      }
+      writeFileSync(
+        stamp,
+        `${JSON.stringify({ id: engine.id, commit, dirty, modelHash, entry, built: new Date().toISOString() }, null, 2)}\n`,
+      )
+      log(`${engine.label}: public/engines/${engine.id}/${entry}`)
+    } catch (error) {
+      failures.push(`${engine.label}: ${error.message}`)
+    }
+  }
+  if (failures.length) throw new Error(failures.join('\n'))
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  buildEngines().catch((error) => {
+    console.error(error.message)
+    process.exitCode = 1
+  })
+}
