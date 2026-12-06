@@ -42,6 +42,9 @@ export function aqTableLabels(locale: AqmapLocale): MapFeatureTableLabels {
     sortAscending: word('sortAscending'),
     sortDescending: word('sortDescending'),
     resetSort: word('resetSort'),
+    sortBy: (column) => `${word('sortBy')} ${column}`,
+    resizeColumn: (column) =>
+      locale === 'fr' ? `${word('resizeColumn')} ${column}` : `${word('resizeColumn')} ${column} column`,
     columnStats: word('columnStats'),
     columnOptions: (column) =>
       locale === 'fr' ? `${word('columnOptions')} ${column}` : `${column} ${word('columnOptions')}`,

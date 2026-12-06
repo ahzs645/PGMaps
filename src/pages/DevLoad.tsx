@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Eye, EyeOff, Loader2, Play, RotateCcw } from 'lucide-react'
 
-import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
+import { InterfaceBackLink } from '@/components/dev/PageBackLink'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { Button } from '@/components/ui/button'
 import { DEFAULT_MAP_LOADER, MapLoader, type MapLoaderVariant } from '@/components/ui/map-loader'
@@ -62,7 +62,7 @@ export default function DevLoad() {
       <div className="container mx-auto px-4 pb-10 pt-24 sm:px-6 sm:pt-28 md:py-12">
         <ToolPageHeader
           className="mb-8"
-          back={<DevLibraryBackLink />}
+          back={<InterfaceBackLink />}
           eyebrow="Dev playground"
           eyebrowIcon={Loader2}
           eyebrowClassName="text-muted-foreground"

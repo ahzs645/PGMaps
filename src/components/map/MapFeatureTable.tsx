@@ -34,13 +34,18 @@ import { cn } from '@/lib/utils'
 import { MOTION_DURATION, MOTION_EASING, useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
 import {
   INDEX_COLUMN_WIDTH,
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
   buildSearchIndex,
+  clampColumnWidth,
   defaultHiddenColumns,
+  nextSortDirection,
   searchRows,
   sortTableRows,
   tableCsvFileName,
   tableCsvText,
   tableGridLayout,
+  type ColumnWidths,
   type MapFeatureTableColumn,
   type MapFeatureTableColumnType,
   type MapFeatureTableSortDirection,
@@ -57,6 +62,9 @@ const PINNED_SELECTED_CLASS =
   'bg-[color-mix(in_srgb,hsl(var(--primary))_10%,hsl(var(--background)))] group-hover/row:bg-[color-mix(in_srgb,hsl(var(--primary))_15%,hsl(var(--background)))]'
 /** Below this row count the grid renders every row, which keeps tests and small tables simple. */
 const VIRTUALIZE_THRESHOLD = 60
+/** One arrow-key press on a column's drag edge. */
+const COLUMN_RESIZE_STEP = 16
+const NO_COLUMN_WIDTHS: ColumnWidths = {}
 
 /**
  * Pane heights are px, not percentages: the docked pane is sized via the layout
@@ -78,6 +86,10 @@ export interface MapFeatureTableLabels {
   sortAscending: string
   sortDescending: string
   resetSort: string
+  /** A sortable header's name: pressing it sorts by that column. */
+  sortBy: (column: string) => string
+  /** The drag edge on a column's right. */
+  resizeColumn: (column: string) => string
   columnStats: string
   columnOptions: (column: string) => string
   close: string
@@ -104,6 +116,8 @@ export const DEFAULT_TABLE_LABELS: MapFeatureTableLabels = {
   sortAscending: 'Sort ascending',
   sortDescending: 'Sort descending',
   resetSort: 'Reset sort',
+  sortBy: (column) => `Sort by ${column}`,
+  resizeColumn: (column) => `Resize ${column} column`,
   columnStats: 'Column stats',
   columnOptions: (column) => `${column} column options`,
   close: 'Close',
@@ -166,7 +180,7 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   /** Notifies the map host so expensive canvas resizes can be deferred during a drag. */
   onResizeStart?: () => void
   onResizeEnd?: () => void
-  /** Adds Sort ascending/descending to each column header's menu, like Felt's table. */
+  /** A header press sorts by its column (ascending, descending, off); its menu also offers each direction. */
   sortable?: boolean
   /**
    * Adds "Column stats" to each column header's menu. Receives the rows as shown
@@ -289,6 +303,20 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
     [hiddenColumns, selectedLayer],
   )
 
+  // Dragged column widths, also per layer; null puts a column back on its flexible track.
+  const [widthsByLayer, setWidthsByLayer] = useState<Partial<Record<TLayerId, ColumnWidths>>>({})
+  const columnWidths = widthsByLayer[selectedLayer] ?? NO_COLUMN_WIDTHS
+  const setColumnWidth = useCallback(
+    (columnId: string, width: number | null) =>
+      setWidthsByLayer((current) => {
+        const next: Record<string, number> = { ...(current[selectedLayer] ?? NO_COLUMN_WIDTHS) }
+        if (width === null) delete next[columnId]
+        else next[columnId] = width
+        return { ...current, [selectedLayer]: next }
+      }),
+    [selectedLayer],
+  )
+
   // The field stays responsive while a long table catches up with the typing.
   const deferredQuery = useDeferredValue(query)
   const searching = deferredQuery.trim().length > 0
@@ -343,6 +371,8 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
       paneActions={paneActions}
       sortable={sortable}
       sort={sort}
+      columnWidths={columnWidths}
+      onColumnWidthChange={setColumnWidth}
       renderColumnStats={renderColumnStats}
       onSortChange={setSort}
       onQueryChange={setQuery}
@@ -613,6 +643,8 @@ function TableBody<TRow, TLayerId extends string>({
   paneActions,
   sortable,
   sort,
+  columnWidths,
+  onColumnWidthChange,
   renderColumnStats,
   onSortChange,
   onQueryChange,
@@ -646,6 +678,8 @@ function TableBody<TRow, TLayerId extends string>({
   paneActions?: TablePaneActions
   sortable: boolean
   sort: TableSort | null
+  columnWidths: ColumnWidths
+  onColumnWidthChange: (columnId: string, width: number | null) => void
   renderColumnStats?: (columnId: string, rows: TRow[]) => ReactNode
   onSortChange: (sort: TableSort | null) => void
   onQueryChange: (query: string) => void
@@ -817,6 +851,8 @@ function TableBody<TRow, TLayerId extends string>({
         sort={sort}
         labels={labels}
         showIndex={Boolean(paneActions)}
+        columnWidths={columnWidths}
+        onColumnWidthChange={onColumnWidthChange}
         renderColumnStats={renderColumnStats}
         onSortChange={onSortChange}
         onSelect={onSelect}
@@ -926,6 +962,8 @@ function TableGrid<TRow>({
   sort,
   labels,
   showIndex,
+  columnWidths,
+  onColumnWidthChange,
   renderColumnStats,
   onSortChange,
   onSelect,
@@ -940,6 +978,8 @@ function TableGrid<TRow>({
   labels: MapFeatureTableLabels
   /** Row numbers. Phones drop them, so a pinned name and one more column fit. */
   showIndex: boolean
+  columnWidths: ColumnWidths
+  onColumnWidthChange: (columnId: string, width: number | null) => void
   renderColumnStats?: (columnId: string, rows: TRow[]) => ReactNode
   onSortChange: (sort: TableSort | null) => void
   onSelect: (row: TRow) => void
@@ -948,7 +988,7 @@ function TableGrid<TRow>({
   const scrollRef = useRef<HTMLDivElement>(null)
   const virtualize = rows.length > VIRTUALIZE_THRESHOLD
 
-  const layout = useMemo(() => tableGridLayout(columns, showIndex), [columns, showIndex])
+  const layout = useMemo(() => tableGridLayout(columns, showIndex, columnWidths), [columnWidths, columns, showIndex])
   const gridStyle = useMemo<CSSProperties>(
     () => ({ display: 'grid', gridTemplateColumns: layout.template }),
     [layout.template],
@@ -986,7 +1026,7 @@ function TableGrid<TRow>({
             <div
               role="row"
               style={gridStyle}
-              className="border-b border-border text-left text-xs text-muted-foreground"
+              className="group/headrow border-b border-border text-left text-xs text-muted-foreground"
             >
               {showIndex && (
                 <div
@@ -1005,14 +1045,14 @@ function TableGrid<TRow>({
                     aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined}
                     style={columnIndex === 0 ? { left: pinnedLeft } : undefined}
                     className={cn(
-                      'flex min-w-0 items-center gap-1.5 px-3 py-2 font-medium',
-                      (sortable || renderColumnStats) && 'px-1.5 py-1',
+                      'group/header relative flex min-w-0 items-center gap-1.5 px-3 py-2 font-medium',
+                      (sortable || renderColumnStats) && 'gap-0.5 px-1.5 py-1',
                       columnIndex === 0 && 'sticky z-[2] border-r border-border bg-background',
                       column.widthClassName,
                     )}
                   >
                     {sortable || renderColumnStats ? (
-                      <ColumnHeaderMenu
+                      <ColumnHeaderControls
                         column={column}
                         rows={rows}
                         direction={direction}
@@ -1029,6 +1069,11 @@ function TableGrid<TRow>({
                         </span>
                       </>
                     )}
+                    <ColumnResizeHandle
+                      label={labels.resizeColumn(column.header)}
+                      width={columnWidths[column.id]}
+                      onWidthChange={(width) => onColumnWidthChange(column.id, width)}
+                    />
                   </div>
                 )
               })}
@@ -1087,8 +1132,11 @@ function TableGrid<TRow>({
   )
 }
 
-/** Header label that opens Felt's column menu: sort, reset sort, column stats. */
-function ColumnHeaderMenu<TRow>({
+/**
+ * A sortable column's header: the label sorts (ascending, descending, off) and the chevron
+ * beside it opens the column's menu (each sort direction, reset, column stats).
+ */
+function ColumnHeaderControls<TRow>({
   column,
   rows,
   direction,
@@ -1107,30 +1155,54 @@ function ColumnHeaderMenu<TRow>({
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const [statsOpen, setStatsOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const closeStats = useCallback(() => setStatsOpen(false), [])
   const SortIcon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : null
+  const labelContent = (
+    <>
+      <ColumnTypeGlyph type={column.type ?? 'text'} />
+      <span className="block truncate" title={column.header}>
+        {column.header}
+      </span>
+      {SortIcon && (
+        <SortIcon
+          className="size-3.5 shrink-0 text-foreground"
+          aria-label={direction === 'asc' ? 'Sorted ascending' : 'Sorted descending'}
+        />
+      )}
+    </>
+  )
+  const labelClass =
+    'flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
   return (
-    <span ref={anchorRef} className="flex min-w-0 flex-1">
+    <span ref={anchorRef} className="flex min-w-0 flex-1 items-center gap-0.5">
+      {sortable ? (
+        <button
+          type="button"
+          className={cn(labelClass, 'hover:bg-muted hover:text-foreground', direction && 'text-foreground')}
+          aria-label={labels.sortBy(column.header)}
+          onClick={() => {
+            const next = nextSortDirection(direction)
+            onSortChange(next ? { columnId: column.id, direction: next } : null)
+          }}
+        >
+          {labelContent}
+        </button>
+      ) : (
+        <span className={labelClass}>{labelContent}</span>
+      )}
       <ActionMenu
         label={labels.columnOptions(column.header)}
-        align="start"
+        align="end"
         width={200}
-        triggerClassName="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 text-left hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        trigger={
-          <>
-            <ColumnTypeGlyph type={column.type ?? 'text'} />
-            <span className="block truncate" title={column.header}>
-              {column.header}
-            </span>
-            {SortIcon && (
-              <SortIcon
-                className="size-3.5 shrink-0 text-foreground"
-                aria-label={direction === 'asc' ? 'Sorted ascending' : 'Sorted descending'}
-              />
-            )}
-          </>
-        }
+        onOpenChange={setMenuOpen}
+        /* Shown on hover and focus with a pointer; always on touch, which has no hover. */
+        triggerClassName={cn(
+          'flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/header:opacity-100 touch:opacity-100',
+          menuOpen ? 'bg-muted text-foreground opacity-100' : 'opacity-0',
+        )}
+        trigger={<ChevronDown className="size-3.5" aria-hidden="true" />}
         items={[
           sortable &&
             direction !== 'asc' && {
@@ -1174,6 +1246,82 @@ function ColumnHeaderMenu<TRow>({
         </AnchoredPopover>
       )}
     </span>
+  )
+}
+
+/**
+ * The drag edge on a header's right. Dragging sets the column's width, arrow keys step it,
+ * and a double-click (or Delete) gives the column back its flexible width. The drag starts
+ * from the width the column is drawn at, which a flexible column may have grown past its own.
+ */
+function ColumnResizeHandle({
+  label,
+  width,
+  onWidthChange,
+}: {
+  label: string
+  /** The width a person set, or undefined while the column is flexible. */
+  width: number | undefined
+  onWidthChange: (width: number | null) => void
+}) {
+  const [dragging, setDragging] = useState(false)
+  const drawnWidth = (handle: HTMLElement) => handle.parentElement?.getBoundingClientRect().width ?? width ?? 0
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuenow={width === undefined ? undefined : Math.round(width)}
+      aria-valuemin={MIN_COLUMN_WIDTH}
+      aria-valuemax={MAX_COLUMN_WIDTH}
+      tabIndex={0}
+      title={label}
+      className={cn(
+        'absolute inset-y-0 -right-1 z-[3] w-2 cursor-col-resize touch-none select-none outline-none',
+        'after:absolute after:inset-y-1.5 after:left-1/2 after:w-px after:-translate-x-1/2 after:bg-transparent after:transition-colors',
+        'group-hover/headrow:after:bg-border hover:after:w-0.5 hover:after:bg-primary/60 focus-visible:after:w-0.5 focus-visible:after:bg-primary',
+        dragging && 'after:w-0.5 after:bg-primary',
+      )}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => {
+        event.stopPropagation()
+        onWidthChange(null)
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        const handle = event.currentTarget
+        const startX = event.clientX
+        const startWidth = drawnWidth(handle)
+        handle.setPointerCapture(event.pointerId)
+        setDragging(true)
+        const move = (moveEvent: PointerEvent) =>
+          onWidthChange(clampColumnWidth(startWidth + moveEvent.clientX - startX))
+        const finish = () => {
+          setDragging(false)
+          handle.removeEventListener('pointermove', move)
+          handle.removeEventListener('pointerup', finish)
+          handle.removeEventListener('pointercancel', finish)
+          handle.removeEventListener('lostpointercapture', finish)
+        }
+        handle.addEventListener('pointermove', move)
+        handle.addEventListener('pointerup', finish)
+        handle.addEventListener('pointercancel', finish)
+        handle.addEventListener('lostpointercapture', finish)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault()
+          const step = event.key === 'ArrowRight' ? COLUMN_RESIZE_STEP : -COLUMN_RESIZE_STEP
+          onWidthChange(clampColumnWidth(drawnWidth(event.currentTarget) + step))
+        } else if (event.key === 'Delete' || event.key === 'Backspace') {
+          event.preventDefault()
+          onWidthChange(null)
+        }
+      }}
+    />
   )
 }
 

@@ -27,6 +27,21 @@ export interface MapFeatureTableColumn<TRow> {
 
 export const INDEX_COLUMN_WIDTH = 56
 export const DEFAULT_COLUMN_WIDTH = 150
+/** Narrowest and widest a person can drag a column. */
+export const MIN_COLUMN_WIDTH = 64
+export const MAX_COLUMN_WIDTH = 960
+
+/** Widths a person dragged, by column id. A column not in it keeps its flexible track. */
+export type ColumnWidths = Readonly<Record<string, number>>
+
+export function clampColumnWidth(width: number): number {
+  return Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width)))
+}
+
+/** A header click steps through ascending, descending and unsorted. */
+export function nextSortDirection(current: MapFeatureTableSortDirection | null): MapFeatureTableSortDirection | null {
+  return current === null ? 'asc' : current === 'asc' ? 'desc' : null
+}
 
 /** Plain text of a cell. Non-text React content has none: give that column a `getSearchValue`. */
 export function columnText<TRow>(column: MapFeatureTableColumn<TRow>, row: TRow): string {
@@ -95,15 +110,19 @@ export function defaultHiddenColumns<TRow>(columns: ReadonlyArray<MapFeatureTabl
 /**
  * Column tracks plus the width the table must take up. The table gets a definite
  * width on purpose: sized to its content, `1fr` tracks all grow to the longest
- * cell in any column, so one GUID made every column 340px wide.
+ * cell in any column, so one GUID made every column 340px wide. A column a person
+ * dragged (`resized`) keeps exactly that width; the others share the spare width.
  */
 export function tableGridLayout<TRow>(
   columns: ReadonlyArray<MapFeatureTableColumn<TRow>>,
   showIndex: boolean,
+  resized: ColumnWidths = {},
 ): { template: string; minWidth: number } {
-  const widths = columns.map((column) => column.width ?? DEFAULT_COLUMN_WIDTH)
+  const widths = columns.map((column) => resized[column.id] ?? column.width ?? DEFAULT_COLUMN_WIDTH)
   // Spare width follows each column's size, so numbers do not grow as wide as text.
-  const tracks = widths.map((width) => `minmax(${width}px, ${width}fr)`)
+  const tracks = columns.map((column, index) =>
+    resized[column.id] !== undefined ? `${widths[index]}px` : `minmax(${widths[index]}px, ${widths[index]}fr)`,
+  )
   return {
     template: [...(showIndex ? [`${INDEX_COLUMN_WIDTH}px`] : []), ...tracks].join(' '),
     minWidth: widths.reduce((total, width) => total + width, showIndex ? INDEX_COLUMN_WIDTH : 0),

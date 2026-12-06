@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Palette } from 'lucide-react'
-import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
+import { InterfaceBackLink } from '@/components/dev/PageBackLink'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { Button } from '@/components/ui/button'
 import { AppSelect } from '@/components/ui/select'
@@ -60,7 +60,7 @@ export default function DevColorPalettes() {
     <div className="mx-auto max-w-[1500px] space-y-7 px-4 pb-12 pt-24 sm:px-6 md:pt-10">
       <ToolPageHeader
         className="mb-0"
-        back={<DevLibraryBackLink />}
+        back={<InterfaceBackLink />}
         eyebrow="Dev playground"
         eyebrowIcon={Palette}
         eyebrowClassName="text-muted-foreground"

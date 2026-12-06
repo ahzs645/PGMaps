@@ -71,7 +71,7 @@ function DevInteractSewage() {
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
       title="Sewage & PFAS sites"
-      subtitle="Felt-style proportional-circle point layer with a graduated-circle legend."
+      subtitle="Proportional-circle point layer with a graduated-circle legend."
       icon={Droplets}
     >
       <SidebarSection title="Size circles by">

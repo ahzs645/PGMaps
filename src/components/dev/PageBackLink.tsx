@@ -19,6 +19,15 @@ export function PageBackLink({ to, children, className }: { to: string; children
   )
 }
 
+/** Back to `/dev/interface`, the hub for the interface prototypes (palettes, loading, the data table, interactions). */
+export function InterfaceBackLink({ className }: { className?: string }) {
+  return (
+    <PageBackLink to="/dev/interface" className={className}>
+      Interface
+    </PageBackLink>
+  )
+}
+
 /** Back to `/dev`, the library every dev tool and hub page is listed in. */
 export function DevLibraryBackLink({ className }: { className?: string }) {
   return (

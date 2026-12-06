@@ -243,10 +243,12 @@ export function useMapTable({
     if (repeats > 0) console.warn(`[map table] ${repeats} repeated row ids in "${activeSource.id}"`)
   }, [activeSource, allRows])
 
+  // A table that replaces its map (`fill`) has no view to be inside, so it always lists every row.
+  const inViewOnly = showOnlyInView && !fill
   const rows = useMemo(() => {
-    if (!activeSource || !showOnlyInView || !bounds) return allRows
+    if (!activeSource || !inViewOnly || !bounds) return allRows
     return allRows.filter((row) => rowInView(activeSource, row, bounds))
-  }, [activeSource, allRows, bounds, showOnlyInView])
+  }, [activeSource, allRows, bounds, inViewOnly])
 
   const onSelectRowRef = useRef(onSelectRow)
   useEffect(() => {
@@ -329,14 +331,14 @@ export function useMapTable({
     [activeSource],
   )
 
-  const inViewAvailable = Boolean(activeSource?.getRowCenter || activeSource?.getRowBounds)
+  const inViewAvailable = !fill && Boolean(activeSource?.getRowCenter || activeSource?.getRowBounds)
   const words = labels ?? DEFAULT_TABLE_LABELS
   const emptyMessage =
     activeSource?.status === 'loading'
       ? words.loading
       : activeSource?.status === 'error'
         ? (activeSource.emptyMessage ?? words.loadFailed)
-        : showOnlyInView
+        : inViewOnly
           ? words.noRowsInView
           : (activeSource?.emptyMessage ?? words.noRows)
 
@@ -349,7 +351,7 @@ export function useMapTable({
       getRowId={activeSource.getRowId}
       selectedRowId={selectedRowId !== undefined ? selectedRowId : rowParam}
       emptyMessage={emptyMessage}
-      showOnlyInView={showOnlyInView}
+      showOnlyInView={inViewOnly}
       height={height}
       onHeightChange={state.setHeight}
       onResizeStart={() => state.setResizing(true)}

@@ -48,6 +48,22 @@ describe('TableFrame', () => {
     expect(html).not.toContain('role="region"')
   })
 
+  it('passes a vertical wheel to the page unless the box scrolls vertically itself', () => {
+    const growing = renderToStaticMarkup(
+      <TableFrame>
+        <table />
+      </TableFrame>,
+    )
+    expect(growing).toContain('overscroll-x-none')
+    expect(growing).not.toContain('overscroll-y-none')
+    const capped = renderToStaticMarkup(
+      <TableFrame maxHeight="max-h-80">
+        <table />
+      </TableFrame>,
+    )
+    expect(capped).toContain('overscroll-y-none')
+  })
+
   it('shows the empty state instead of an empty box', () => {
     const html = renderToStaticMarkup(
       <TableFrame count={0} empty="No casings.">
