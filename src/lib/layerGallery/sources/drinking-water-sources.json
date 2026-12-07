@@ -1,0 +1,41 @@
+{
+  "id": "drinking-water-sources",
+  "label": "Drinking water source areas",
+  "theme": "water",
+  "detail": "Delineated source areas of drinking water systems: capture zones of wells and intakes.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/drinking-water-sources-source-areas",
+  "credit": "Drinking water source areas, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["drinking water", "well", "intake", "capture zone"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WATER_MANAGEMENT.DWS_SOURCE_AREAS_SP",
+    "styles": [
+      {
+        "id": "10608",
+        "label": "By zone"
+      }
+    ],
+    "minZoom": 8,
+    "identify": [
+      {
+        "field": "SOURCE_NAME",
+        "label": "Source"
+      },
+      {
+        "field": "ZONE_TYPE",
+        "label": "Zone"
+      },
+      {
+        "field": "SUBTYPE",
+        "label": "Subtype"
+      },
+      {
+        "field": "DATE_DELINEATED",
+        "label": "Delineated"
+      }
+    ]
+  }
+}

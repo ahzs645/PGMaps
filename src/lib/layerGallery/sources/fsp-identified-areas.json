@@ -1,0 +1,49 @@
+{
+  "id": "fsp-identified-areas",
+  "label": "FSP identified areas",
+  "theme": "planning",
+  "detail": "Areas a forest stewardship plan identifies for its own results or strategies.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/forest-stewardship-plans-identified-areas",
+  "credit": "FSP identified areas, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["fsp", "identified area"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_TENURE.FSP_IDENTIFIED_AREA_POLY_SPG",
+    "styles": [
+      {
+        "id": "4387",
+        "label": "Approved"
+      },
+      {
+        "id": "4388",
+        "label": "Submitted"
+      }
+    ],
+    "minZoom": 8,
+    "identify": [
+      {
+        "field": "IDENTIFIED_AREA_NAME",
+        "label": "Identified area"
+      },
+      {
+        "field": "PLAN_NAME",
+        "label": "Plan"
+      },
+      {
+        "field": "FSP_ID",
+        "label": "FSP id"
+      },
+      {
+        "field": "FSP_LEGISLATION_TYPE_CODE",
+        "label": "Legislation"
+      },
+      {
+        "field": "LIFE_CYCLE_STATUS_CODE",
+        "label": "Status"
+      }
+    ]
+  }
+}

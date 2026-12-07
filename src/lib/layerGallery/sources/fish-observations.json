@@ -1,0 +1,45 @@
+{
+  "id": "fish-observations",
+  "label": "Fish observations",
+  "theme": "water",
+  "detail": "Known fish observations and distributions from the Fisheries Information Summary System.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/known-bc-fish-observations-and-bc-fish-distributions",
+  "credit": "Fish observations, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["fiss", "fish", "salmon", "trout"],
+  "opacity": 1,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FISH.FISS_FISH_OBSRVTN_PNT_SP",
+    "styles": [
+      {
+        "id": "746",
+        "label": "All species"
+      }
+    ],
+    "minZoom": 10,
+    "identify": [
+      {
+        "field": "SPECIES_NAME",
+        "label": "Species"
+      },
+      {
+        "field": "OBSERVATION_DATE",
+        "label": "Observed"
+      },
+      {
+        "field": "LIFE_STAGE",
+        "label": "Life stage"
+      },
+      {
+        "field": "ACTIVITY",
+        "label": "Activity"
+      },
+      {
+        "field": "POINT_TYPE_CODE",
+        "label": "Point type"
+      }
+    ]
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "id": "pest-infestations",
+  "label": "Forest pests, current",
+  "theme": "disturbance",
+  "detail": "Damage mapped by the provincial aerial overview survey: beetles, defoliators and disease, by severity. The current season.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/pest-infestation-polygons-current",
+  "credit": "Forest pests, current, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["beetle", "mpb", "insect", "aerial overview", "forest health"],
+  "opacity": 0.6,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.PEST_INFEST_CURRENT_POLY",
+    "styles": [
+      {
+        "id": "",
+        "label": "All pests by severity"
+      },
+      {
+        "id": "8467",
+        "label": "Mountain pine beetle"
+      },
+      {
+        "id": "8471",
+        "label": "Spruce beetle"
+      },
+      {
+        "id": "8469",
+        "label": "Douglas-fir beetle"
+      },
+      {
+        "id": "8473",
+        "label": "Western balsam bark beetle"
+      },
+      {
+        "id": "8559",
+        "label": "Western spruce budworm"
+      }
+    ],
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "PEST_SPECIES_COMMON_NAME",
+        "label": "Pest"
+      },
+      {
+        "field": "PEST_SEVERITY_DESC",
+        "label": "Severity"
+      },
+      {
+        "field": "TREE_SPECIES_COMMON_NAME",
+        "label": "Host"
+      },
+      {
+        "field": "CAPTURE_YEAR",
+        "label": "Year"
+      },
+      {
+        "field": "AREA_HA",
+        "label": "Area (ha)"
+      }
+    ]
+  }
+}

@@ -109,6 +109,7 @@ import {
   FileInput,
   FolderOpen,
   LibraryBig,
+  Library,
   Mountain,
   PencilLine,
   Route,
@@ -336,6 +337,13 @@ export const workspaceCommands = {
     icon: Sprout,
     description:
       'Biomass, forest loss and land cover over the plan, or a raster of your own, from the shared source catalogue. Evidence only.',
+    investigation: true,
+  },
+  layerGallery: {
+    label: 'Layer gallery',
+    icon: Library,
+    description:
+      'Add reference layers to the plan: BEC zones, tenures, parks, wildlife ranges, streams, CCISS suitability and more, read live from their publishers. Reference only, never a constraint or a search input.',
     investigation: true,
   },
   earthworks: {

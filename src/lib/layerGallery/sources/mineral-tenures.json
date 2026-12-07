@@ -1,0 +1,65 @@
+{
+  "id": "mineral-tenures",
+  "label": "Mineral claims",
+  "theme": "land-status",
+  "detail": "Mineral claims from Mineral Titles Online.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/mta-mineral-placer-and-coal-tenure-spatial-view",
+  "credit": "Mineral claims, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["mto", "mineral", "placer", "claim", "coal"],
+  "opacity": 0.4,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_MINERAL_TENURE.MTA_ACQUIRED_TENURE_SVW",
+    "styles": [
+      {
+        "id": "3643",
+        "label": "Mineral claims"
+      },
+      {
+        "id": "3644",
+        "label": "Mining leases"
+      },
+      {
+        "id": "3641",
+        "label": "Placer claims"
+      },
+      {
+        "id": "3646",
+        "label": "Coal licences"
+      }
+    ],
+    "minZoom": 8,
+    "identify": [
+      {
+        "field": "TENURE_NUMBER_ID",
+        "label": "Tenure"
+      },
+      {
+        "field": "TENURE_TYPE_DESCRIPTION",
+        "label": "Type"
+      },
+      {
+        "field": "TENURE_SUB_TYPE_DESCRIPTION",
+        "label": "Subtype"
+      },
+      {
+        "field": "TITLE_TYPE_DESCRIPTION",
+        "label": "Title"
+      },
+      {
+        "field": "ISSUE_DATE",
+        "label": "Issued"
+      },
+      {
+        "field": "GOOD_TO_DATE",
+        "label": "Good to"
+      },
+      {
+        "field": "AREA_IN_HECTARES",
+        "label": "Area (ha)"
+      }
+    ]
+  }
+}

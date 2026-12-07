@@ -141,7 +141,7 @@
         {
           "label": "View",
           "sections": [
-            { "label": "Map", "rows": 2, "items": ["fitScene", "measure", "table"] },
+            { "label": "Map", "rows": 2, "items": ["fitScene", "measure", "layerGallery", "table"] },
             { "label": "Screen layout", "items": ["presets"] },
             {
               "label": "Workspace",

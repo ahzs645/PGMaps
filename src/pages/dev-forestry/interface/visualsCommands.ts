@@ -1,4 +1,5 @@
 import {
+  Library,
   Archive,
   Binoculars,
   BookOpen,
@@ -198,6 +199,12 @@ export const visualsCommands = {
     description: 'Kept standing in the run; the road view stays open.',
   },
   measure: { label: 'Measure', icon: RulerDimensionLine, description: 'Measure a distance, an area or a circle.' },
+  layerGallery: {
+    label: 'Layer gallery',
+    icon: Library,
+    description:
+      'Add reference layers to the plan: BEC zones, tenures, parks, wildlife ranges, streams, CCISS suitability and more. Reference only, never part of the run.',
+  },
   fitScene: {
     label: 'Zoom to the scene',
     icon: Focus,

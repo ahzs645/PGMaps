@@ -1,0 +1,33 @@
+{
+  "id": "fire-threat",
+  "label": "Fire threat rating (PSTA)",
+  "theme": "disturbance",
+  "detail": "BC Wildfire Service's provincial strategic threat analysis: fire threat class from fuel, weather and spotting.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/bc-wildfire-psta-fire-threat-rating",
+  "credit": "Fire threat rating (PSTA), Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["psta", "wildfire risk", "fuel"],
+  "opacity": 0.55,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_LAND_AND_NATURAL_RESOURCE.PROT_PSTA_FIRE_THREAT_RTG_SP",
+    "styles": [
+      {
+        "id": "7721",
+        "label": "Threat class"
+      }
+    ],
+    "minZoom": 9,
+    "identify": [
+      {
+        "field": "FIRE_THREAT_CLASS",
+        "label": "Class"
+      },
+      {
+        "field": "FIRE_THREAT_CLASS_DESC",
+        "label": "Threat"
+      }
+    ]
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "id": "results-openings",
+  "label": "RESULTS openings",
+  "theme": "disturbance",
+  "detail": "Openings reported to RESULTS: harvested or disturbed areas with their reforestation obligations and status.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/results-openings-svw",
+  "credit": "RESULTS openings, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["results", "opening", "reforestation", "free growing", "silviculture"],
+  "opacity": 0.6,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.RSLT_OPENING_SVW",
+    "styles": [
+      {
+        "id": "2942",
+        "label": "Openings"
+      },
+      {
+        "id": "4397",
+        "label": "Free growing"
+      },
+      {
+        "id": "4398",
+        "label": "Not yet free growing"
+      },
+      {
+        "id": "2941",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 10,
+    "identify": [
+      {
+        "field": "OPENING_ID",
+        "label": "Opening"
+      },
+      {
+        "field": "OPENING_STATUS_CODE",
+        "label": "Status"
+      },
+      {
+        "field": "OPENING_CATEGORY_CODE",
+        "label": "Category"
+      },
+      {
+        "field": "DISTURBANCE_START_DATE",
+        "label": "Disturbance start"
+      },
+      {
+        "field": "DISTURBANCE_END_DATE",
+        "label": "Disturbance end"
+      },
+      {
+        "field": "DENUDATION_1_SILV_SYSTEM_CODE",
+        "label": "Silviculture system"
+      },
+      {
+        "field": "PLANTING_1_COMPLETION_DATE",
+        "label": "Planted"
+      },
+      {
+        "field": "OPENING_GROSS_AREA",
+        "label": "Gross area (ha)"
+      }
+    ]
+  }
+}

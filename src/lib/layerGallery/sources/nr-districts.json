@@ -1,0 +1,41 @@
+{
+  "id": "nr-districts",
+  "label": "Natural resource districts",
+  "theme": "admin",
+  "detail": "Natural resource districts of the Ministry of Forests.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/natural-resource-nr-district",
+  "credit": "Natural resource districts, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["district", "region", "ministry"],
+  "opacity": 0.8,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_ADMIN_BOUNDARIES.ADM_NR_DISTRICTS_SPG",
+    "styles": [
+      {
+        "id": "364",
+        "label": "Outlines"
+      },
+      {
+        "id": "365",
+        "label": "Filled"
+      }
+    ],
+    "minZoom": 3,
+    "identify": [
+      {
+        "field": "DISTRICT_NAME",
+        "label": "District"
+      },
+      {
+        "field": "ORG_UNIT",
+        "label": "Code"
+      },
+      {
+        "field": "REGION_ORG_UNIT_NAME",
+        "label": "Region"
+      }
+    ]
+  }
+}

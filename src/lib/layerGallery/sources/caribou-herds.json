@@ -1,0 +1,49 @@
+{
+  "id": "caribou-herds",
+  "label": "Caribou herds",
+  "theme": "wildlife",
+  "detail": "Caribou herd locations with ecotype, risk status and the latest population estimate.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/caribou-herd-locations-for-bc",
+  "credit": "Caribou herds, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["caribou", "herd"],
+  "opacity": 0.45,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WILDLIFE_INVENTORY.GCPB_CARIBOU_POPULATION_SP",
+    "styles": [
+      {
+        "id": "752",
+        "label": "By ecotype"
+      },
+      {
+        "id": "751",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 4,
+    "identify": [
+      {
+        "field": "HERD_NAME",
+        "label": "Herd"
+      },
+      {
+        "field": "ECOTYPE",
+        "label": "Ecotype"
+      },
+      {
+        "field": "RISK_STATUS",
+        "label": "Risk status"
+      },
+      {
+        "field": "ESTIMATED_CARIBOU_POPULATION",
+        "label": "Estimated population"
+      },
+      {
+        "field": "YEAR_OF_LAST_SURVEY",
+        "label": "Last survey"
+      }
+    ]
+  }
+}

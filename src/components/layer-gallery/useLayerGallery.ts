@@ -1,0 +1,76 @@
+/**
+ * One tool's gallery layers, kept in this browser under `pgmaps-<storage>-layer-gallery`. Never part of
+ * a project, scene or saved file. docs/layer-gallery.md.
+ */
+import { useCallback, useMemo, useState } from 'react'
+import { galleryLayer } from '@/lib/layerGallery/catalogue'
+import {
+  MAX_GALLERY_LAYERS,
+  addChoice,
+  galleryStorageKey,
+  moveChoice,
+  parseGalleryChoices,
+  removeChoice,
+  updateChoice,
+  type GalleryChoice,
+} from '@/lib/layerGallery/selection'
+import type { GalleryLayer } from '@/lib/layerGallery/types'
+
+export interface GalleryEntry {
+  choice: GalleryChoice
+  layer: GalleryLayer
+}
+
+export interface LayerGalleryState {
+  /** Top first: the first is drawn above the others. */
+  entries: GalleryEntry[]
+  has: (id: string) => boolean
+  /** True when the map holds `MAX_GALLERY_LAYERS` and no other can be added. */
+  full: boolean
+  add: (layer: GalleryLayer) => void
+  remove: (id: string) => void
+  update: (id: string, patch: Partial<Omit<GalleryChoice, 'id'>>) => void
+  move: (id: string, delta: -1 | 1) => void
+}
+
+function readStored(key: string): GalleryChoice[] {
+  try {
+    return parseGalleryChoices(JSON.parse(localStorage.getItem(key) ?? '[]'), galleryLayer)
+  } catch {
+    return []
+  }
+}
+
+export function useLayerGallery(storage: string): LayerGalleryState {
+  const key = galleryStorageKey(storage)
+  const [choices, setChoices] = useState(() => readStored(key))
+  const change = useCallback(
+    (next: (current: GalleryChoice[]) => GalleryChoice[]) =>
+      setChoices((current) => {
+        const value = next(current)
+        try {
+          localStorage.setItem(key, JSON.stringify(value))
+        } catch {
+          // A browser that keeps nothing keeps the layers for this visit.
+        }
+        return value
+      }),
+    [key],
+  )
+  const entries = useMemo(
+    () => choices.flatMap((choice) => (galleryLayer(choice.id) ? [{ choice, layer: galleryLayer(choice.id)! }] : [])),
+    [choices],
+  )
+  return {
+    entries,
+    has: useCallback((id: string) => choices.some((c) => c.id === id), [choices]),
+    full: choices.length >= MAX_GALLERY_LAYERS,
+    add: useCallback((layer: GalleryLayer) => change((c) => addChoice(c, layer)), [change]),
+    remove: useCallback((id: string) => change((c) => removeChoice(c, id)), [change]),
+    update: useCallback(
+      (id: string, patch: Partial<Omit<GalleryChoice, 'id'>>) => change((c) => updateChoice(c, id, patch)),
+      [change],
+    ),
+    move: useCallback((id: string, delta: -1 | 1) => change((c) => moveChoice(c, id, delta)), [change]),
+  }
+}

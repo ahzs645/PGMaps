@@ -1,0 +1,45 @@
+{
+  "id": "recreation-trails",
+  "label": "Recreation trails",
+  "theme": "access",
+  "detail": "Recreation trails established under the Forest and Range Practices Act.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/recreation-line",
+  "credit": "Recreation trails, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["trail", "recreation"],
+  "opacity": 0.9,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_TENURE.FTEN_RECREATION_LINES_SVW",
+    "styles": [
+      {
+        "id": "3209",
+        "label": "All"
+      },
+      {
+        "id": "3210",
+        "label": "Active"
+      }
+    ],
+    "minZoom": 9,
+    "identify": [
+      {
+        "field": "PROJECT_NAME",
+        "label": "Name"
+      },
+      {
+        "field": "FOREST_FILE_ID",
+        "label": "File"
+      },
+      {
+        "field": "PROJECT_TYPE",
+        "label": "Type"
+      },
+      {
+        "field": "LIFE_CYCLE_STATUS_CODE",
+        "label": "Life cycle"
+      }
+    ]
+  }
+}

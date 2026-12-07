@@ -1,0 +1,41 @@
+{
+  "id": "lakes",
+  "label": "Lakes (Freshwater Atlas)",
+  "theme": "water",
+  "detail": "Freshwater Atlas lakes.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/freshwater-atlas-lakes",
+  "credit": "Lakes (Freshwater Atlas), Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["fwa", "lake"],
+  "opacity": 0.7,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_BASEMAPPING.FWA_LAKES_POLY",
+    "styles": [
+      {
+        "id": "707",
+        "label": "Lakes"
+      },
+      {
+        "id": "705_706_707",
+        "label": "Lakes and names"
+      }
+    ],
+    "minZoom": 8,
+    "identify": [
+      {
+        "field": "GNIS_NAME_1",
+        "label": "Lake"
+      },
+      {
+        "field": "AREA_HA",
+        "label": "Area (ha)"
+      },
+      {
+        "field": "WATERBODY_KEY",
+        "label": "Waterbody key"
+      }
+    ]
+  }
+}

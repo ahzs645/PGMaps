@@ -1,0 +1,57 @@
+{
+  "id": "forest-development-units",
+  "label": "Forest development units (FSP)",
+  "theme": "planning",
+  "detail": "Forest development units of forest stewardship plans: where each plan says its holders may operate.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/forest-development-units",
+  "credit": "Forest development units (FSP), Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["fsp", "fdu", "stewardship plan"],
+  "opacity": 0.4,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG",
+    "styles": [
+      {
+        "id": "1417",
+        "label": "Approved"
+      },
+      {
+        "id": "1420",
+        "label": "Submitted"
+      },
+      {
+        "id": "1418",
+        "label": "Previous"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "PLAN_NAME",
+        "label": "Plan"
+      },
+      {
+        "field": "FDU_NAME",
+        "label": "FDU"
+      },
+      {
+        "field": "FSP_ID",
+        "label": "FSP id"
+      },
+      {
+        "field": "LIFE_CYCLE_STATUS_CODE",
+        "label": "Status"
+      },
+      {
+        "field": "PLAN_START_DATE",
+        "label": "Plan start"
+      },
+      {
+        "field": "PLAN_END_DATE",
+        "label": "Plan end"
+      }
+    ]
+  }
+}

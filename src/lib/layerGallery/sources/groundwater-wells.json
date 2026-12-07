@@ -1,0 +1,57 @@
+{
+  "id": "groundwater-wells",
+  "label": "Groundwater wells",
+  "theme": "water",
+  "detail": "Wells in the provincial groundwater wells database, with class, depth and yield.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/groundwater-wells",
+  "credit": "Groundwater wells, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["well", "groundwater"],
+  "opacity": 1,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WATER_MANAGEMENT.GW_WATER_WELLS_WRBC_SVW",
+    "styles": [
+      {
+        "id": "1833",
+        "label": "All wells"
+      },
+      {
+        "id": "7701",
+        "label": "By class"
+      }
+    ],
+    "minZoom": 11,
+    "identify": [
+      {
+        "field": "WELL_TAG_NUMBER",
+        "label": "Well tag"
+      },
+      {
+        "field": "WELL_CLASS",
+        "label": "Class"
+      },
+      {
+        "field": "INTENDED_WATER_USE",
+        "label": "Intended use"
+      },
+      {
+        "field": "WELL_STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "FINISHED_WELL_DEPTH",
+        "label": "Depth (ft)"
+      },
+      {
+        "field": "YIELD",
+        "label": "Yield (US gpm)"
+      },
+      {
+        "field": "AQUIFER_ID",
+        "label": "Aquifer"
+      }
+    ]
+  }
+}

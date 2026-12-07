@@ -91,6 +91,7 @@ import { roadSelectionRange } from './dev-forestry-roads/roadSelection'
 import { InfoTip } from '@/components/ui/info-tip'
 import { RoadNotifications } from './dev-forestry-roads/RoadNotifications'
 import { OpenSampleDialog, ProjectFileConflictDialog, RoadRemovedNotice } from './dev-forestry-roads/LifecycleNotices'
+import { LayerGalleryDialog } from '@/components/layer-gallery/LayerGalleryDialog'
 import { distinctProjectName, removeRoad, restoreRoad, type RemovedRoad } from './dev-forestry-roads/roadLifecycle'
 import type { LibraryEntry } from './dev-forestry-roads/projectLibrary'
 import {
@@ -5821,6 +5822,7 @@ export default function DevForestryRoads({
     sentinel2: () => togglePlanOption(planDisplay.setShowSentinel),
     canopyHeight: () => togglePlanOption(planDisplay.setShowCanopy),
     forestData: () => togglePlanOption(planDisplay.setShowForestData),
+    layerGallery: () => planDisplay.openGallery(),
     earthworks: () => togglePlanOption(planDisplay.setShowEarthwork),
     lidar: () => requestTerrain('lidar'),
     regional: () => loadTerrain('regional'),
@@ -6101,6 +6103,11 @@ export default function DevForestryRoads({
       disabled: imageryOffMap,
       reason: imageryOffMap ? flatPlaneImageryReason : undefined,
       pressed: planDisplay.showForestData,
+    },
+    layerGallery: {
+      disabled: imageryOffMap,
+      reason: imageryOffMap ? flatPlaneImageryReason : undefined,
+      pressed: planDisplay.galleryOpen,
     },
     earthworks: { hidden: !!terrainProfile, disabled: false, pressed: planDisplay.showEarthwork },
     drawBlock: { pressed: mode === 'avoid' && polygonKind === 'harvest' },
@@ -7087,6 +7094,13 @@ export default function DevForestryRoads({
           if (removedHere) w.update((p) => parseProject(restoreRoad(p, removedHere)))
           setRemovedRoad(null)
         }}
+      />
+      <LayerGalleryDialog
+        open={planDisplay.galleryOpen}
+        onOpenChange={planDisplay.setGalleryOpen}
+        gallery={planDisplay.gallery}
+        portalContainer={ref.current}
+        note="They are drawn under the road and its labels, for reference only."
       />
       <OpenSampleDialog
         sample={sampleRequest}

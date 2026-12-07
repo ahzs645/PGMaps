@@ -1,0 +1,45 @@
+{
+  "id": "legal-objectives",
+  "label": "Legal land use objectives",
+  "theme": "planning",
+  "detail": "Objectives made legal under land use orders (scenic areas, moose and caribou habitat, biodiversity, riparian, and many more), with each plan.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/legal-planning-objectives-current-polygon",
+  "credit": "Legal land use objectives, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["lrmp", "srmp", "land use order", "objective"],
+  "opacity": 0.45,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_LAND_USE_PLANNING.RMP_PLAN_LEGAL_POLY_SVW",
+    "styles": [
+      {
+        "id": "",
+        "label": "All objectives"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "STRGC_LAND_RSRCE_PLAN_NAME",
+        "label": "Plan"
+      },
+      {
+        "field": "LEGAL_FEAT_OBJECTIVE",
+        "label": "Objective"
+      },
+      {
+        "field": "LEGALIZATION_DATE",
+        "label": "Made legal"
+      },
+      {
+        "field": "LAST_AMENDMENT_DATE",
+        "label": "Last amended"
+      },
+      {
+        "field": "ENABLING_DOCUMENT_TITLE",
+        "label": "Order"
+      }
+    ]
+  }
+}

@@ -1,4 +1,5 @@
 import { useStoredImageryBasemap } from '@/components/ui/map-satellite-imagery'
+import { useLayerGallery } from '@/components/layer-gallery/useLayerGallery'
 import { useCallback, useState } from 'react'
 import type { MapRef } from '@/components/ui/map'
 import type { TerrainLayer } from './TerrainLayerSelect'
@@ -93,6 +94,15 @@ export function usePlanDisplay() {
   // A part-transparent overlay, so it can sit over either imagery layer.
   const [showCanopy, setShowCanopy] = useState(false)
   const [showForestData, setShowForestData] = useState(false)
+  // Reference layers from the layer gallery (docs/layer-gallery.md): kept in this browser, never in the project.
+  const gallery = useLayerGallery('road')
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  // Closing the card keeps the layers drawn; opening the gallery shows it again.
+  const [galleryCardClosed, setGalleryCardClosed] = useState(false)
+  const openGallery = useCallback(() => {
+    setGalleryCardClosed(false)
+    setGalleryOpen(true)
+  }, [])
   const [fitRequest, setFitRequest] = useState<FitRequest>({ revision: 0, target: 'roads' })
   const fit = (target: FitRequest['target']) =>
     setFitRequest((previous) => ({ revision: previous.revision + 1, target }))
@@ -132,6 +142,12 @@ export function usePlanDisplay() {
     setShowCanopy,
     showForestData,
     setShowForestData,
+    gallery,
+    galleryOpen,
+    setGalleryOpen,
+    openGallery,
+    galleryCardClosed,
+    setGalleryCardClosed,
     fitRequest,
     fit,
   }

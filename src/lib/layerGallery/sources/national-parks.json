@@ -1,0 +1,33 @@
+{
+  "id": "national-parks",
+  "label": "National parks",
+  "theme": "land-status",
+  "detail": "National parks of Canada in British Columbia.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/national-parks-of-canada-within-british-columbia",
+  "credit": "National parks, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["national park", "parks canada", "federal"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_ADMIN_BOUNDARIES.CLAB_NATIONAL_PARKS",
+    "styles": [
+      {
+        "id": "413",
+        "label": "Filled"
+      },
+      {
+        "id": "412",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 3,
+    "identify": [
+      {
+        "field": "ENGLISH_NAME",
+        "label": "Park"
+      }
+    ]
+  }
+}

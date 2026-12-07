@@ -10,7 +10,7 @@ import { LegendItem, MapLegendNote, MapLegendPanel, MapMarkerDot, MapSwatch } fr
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
 import { ccissTileUrl, type CcissLayerSelection } from './layers'
 import { NativeSuitabilityLayer } from './NativeSuitabilityLayer'
-import { SUITABILITY_LEGEND, suitabilityColor, TRACE_UNCERTAIN_LEGEND, traceColor } from './palette'
+import { SUITABILITY_LEGEND, suitabilityColor, TRACE_UNCERTAIN_LEGEND, traceColor } from '@/lib/cciss/palette'
 import type { GeoTIFFImage } from './raster'
 
 /** What the map draws for the current selection and source; `null` draws nothing. */

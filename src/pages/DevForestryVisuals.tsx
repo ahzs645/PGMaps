@@ -48,6 +48,7 @@ import {
   Minimize,
   PanelLeftClose,
   PanelLeftOpen,
+  Library,
   Ruler,
 } from 'lucide-react'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -78,6 +79,13 @@ import { movedReference, referenceMoveLine, referenceMoveOffer } from './dev-for
 import { assessmentAlterationClipper } from './dev-forestry/assessmentMaskGeometry'
 import { ToolSourcesPanel, TOOL_SOURCES_TITLE, toolSourcesSummary } from './dev-forestry/ToolSourcesPanel'
 import { MapToolToggle } from '@/components/ui/map-tool-toggle'
+import { GalleryMapLayers, type GalleryAnchor } from '@/components/layer-gallery/GalleryMapLayers'
+import { GalleryIdentifyClicks } from '@/components/layer-gallery/GalleryIdentifyClicks'
+import { LayerGalleryDialog } from '@/components/layer-gallery/LayerGalleryDialog'
+import { LayerGalleryPanel } from '@/components/layer-gallery/LayerGalleryPanel'
+import { useGalleryIdentify } from '@/components/layer-gallery/useGalleryIdentify'
+import { useLayerGallery } from '@/components/layer-gallery/useLayerGallery'
+import { firstSymbolLayerId } from '@/lib/layerGallery/order'
 import { MapControlOverflow, type MapControlOverflowItem } from '@/components/ui/map-control-overflow'
 import { BELOW_MAP_TOOLBAR, MapToolbar, MapToolbarGroup } from '@/components/ui/map-toolbar'
 import { WildlifeTreePatchPanel } from './dev-forestry/WildlifeTreePatchPanel'
@@ -876,6 +884,9 @@ function loadInitialScene(): ForestryScene {
     : createSampleScene()
 }
 
+/** Gallery layers sit under the plan's first label, over the imagery and under the scene's own layers. */
+const planGalleryAnchor: GalleryAnchor = firstSymbolLayerId
+
 function DevForestryVisuals({
   layouts,
   initialInterface,
@@ -932,6 +943,17 @@ function DevForestryVisuals({
   const measure = useMapSketch()
   const measuring = measure.state.mode !== 'idle'
   const { clear: clearMeasure, start: startMeasure } = measure
+  // Reference layers from the layer gallery (docs/layer-gallery.md): on the plan only, never in the scene or the run.
+  const gallery = useLayerGallery('visuals')
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const [galleryCardClosed, setGalleryCardClosed] = useState(false)
+  const openGallery = () => {
+    setGalleryCardClosed(false)
+    setGalleryOpen(true)
+  }
+  const galleryIdentify = useGalleryIdentify(gallery.entries)
+  // *What's here?* holds the plan's clicks the way the measure tool does.
+  const planReading = measuring || galleryIdentify.active
   const [draftCoordinates, setDraftCoordinates] = useState<Array<[number, number]>>([])
   // Nothing is selected until the reviewer selects it: a selection made for them (the plan's first block) would outrank
   // the block the views face in `reviewerBlockId`, and the header named the plan's first block after every reload.
@@ -1720,6 +1742,13 @@ function DevForestryVisuals({
     startMeasure('line')
   }
   useMeasureKeys(measure, { active: measuring, onClose: clearMeasure })
+  const { active: galleryIdentifying, setActive: setGalleryIdentifying } = galleryIdentify
+  // A drawing, a pick, the measure tool or the road view takes the plan's clicks back from *What's here?*.
+  const galleryReadBlocked =
+    drive.active || drawMode !== 'none' || !!mapPick || measuring || galleryCardClosed || !gallery.entries.length
+  useEffect(() => {
+    if (galleryIdentifying && galleryReadBlocked) setGalleryIdentifying(false)
+  }, [galleryIdentifying, galleryReadBlocked, setGalleryIdentifying])
   /** Puts the plan tool's drawing or placement down (its card's Cancel, or Escape). */
   const cancelPlanDraw = useCallback(() => {
     assessOnPlaceRef.current = false
@@ -9225,6 +9254,8 @@ function DevForestryVisuals({
         return toggleRoutePreview(!routePreviewOpen)
       case 'measure':
         return toggleMeasure()
+      case 'layerGallery':
+        return openGallery()
       case 'fitScene':
         return fitBounds(sceneBounds(scene))
       case 'customizeRibbon':
@@ -9268,6 +9299,7 @@ function DevForestryVisuals({
     },
     routePreview: { pressed: routePreviewOpen || routeViewshed.enabled },
     measure: { pressed: measuring, disabled: drawMode !== 'none', reason: 'Finish or cancel the drawing first.' },
+    layerGallery: { pressed: galleryOpen },
     customizeRibbon: { hidden: !toolbar },
     chooseInterface: { hidden: layouts.length < 2 },
     fullscreen: { label: workspaceRoot.fullscreen ? 'Exit full screen' : undefined, pressed: workspaceRoot.fullscreen },
@@ -9532,6 +9564,25 @@ function DevForestryVisuals({
         onSelect: () => setSourcesOpen((open) => !open),
       },
     },
+    {
+      id: 'gallery',
+      priority: 4,
+      node: (
+        <MapToolToggle
+          icon={Library}
+          label="Layer gallery"
+          title={
+            gallery.entries.length
+              ? `Layer gallery · ${gallery.entries.length} on the plan`
+              : 'Layer gallery · add reference layers'
+          }
+          active={galleryOpen}
+          on={gallery.entries.length > 0}
+          onToggle={openGallery}
+        />
+      ),
+      menu: { icon: Library, label: 'Layer gallery', pressed: galleryOpen, onSelect: openGallery },
+    },
   ]
   const planLayersItem: MapControlOverflowItem = {
     // Never folded: it opens its own panel, which a menu row cannot hold.
@@ -9565,6 +9616,14 @@ function DevForestryVisuals({
             checked: planShow.evqo,
             onCheckedChange: (checked) => setPlanShow((current) => ({ ...current, evqo: checked })),
           },
+          // The layer gallery's layers, each shown or hidden here as on its card.
+          ...gallery.entries.map(({ layer, choice }) => ({
+            id: `gallery-${layer.id}`,
+            label: layer.label,
+            description: 'Layer gallery · reference only',
+            checked: choice.visible,
+            onCheckedChange: (checked: boolean) => gallery.update(layer.id, { visible: checked }),
+          })),
         ]}
       />
     ),
@@ -9572,7 +9631,7 @@ function DevForestryVisuals({
   const planToolGroups: { label: string; ids: string[] }[] = [
     { label: 'View from the road', ids: ['look', 'route-preview'] },
     { label: 'Draw', ids: ['block', 'road', 'view', 'patch'] },
-    { label: 'Map tools', ids: ['measure', 'sources'] },
+    { label: 'Map tools', ids: ['measure', 'sources', 'gallery'] },
   ]
   const workspaceBody = (
     <MapSectionLayout
@@ -9658,6 +9717,12 @@ function DevForestryVisuals({
             </p>
           )}
         </PanelDialog>
+        <LayerGalleryDialog
+          open={galleryOpen}
+          onOpenChange={setGalleryOpen}
+          gallery={gallery}
+          note="They are drawn on the plan under its labels, for reference only, and never reach the run."
+        />
         <ProjectAttachmentsDialog
           open={filesDialog === 'attachments'}
           onOpenChange={(open) => setFilesDialog(open ? 'attachments' : null)}
@@ -9786,6 +9851,13 @@ function DevForestryVisuals({
                             hillshade={planLook.hillshade}
                             hillshadeIntensity={0.45}
                           />
+                          <GalleryMapLayers
+                            entries={gallery.entries}
+                            prefix="visuals-gallery-"
+                            anchor={planGalleryAnchor}
+                            onPick={galleryIdentify.takePick}
+                          />
+                          {galleryIdentify.active && <GalleryIdentifyClicks identify={galleryIdentify} />}
                           <VisualQualityLayers mode="plan" data={layerData} />
                           <PlanBlockFocus
                             targets={scene.targets}
@@ -9793,9 +9865,11 @@ function DevForestryVisuals({
                             unavailable={
                               drawMode !== 'none' || measuring
                                 ? 'Finish the drawing on the plan first'
-                                : mapPick
-                                  ? 'Finish picking a point on the plan first'
-                                  : null
+                                : galleryIdentify.active
+                                  ? "Stop reading the map (What's here?) first"
+                                  : mapPick
+                                    ? 'Finish picking a point on the plan first'
+                                    : null
                             }
                           />
                           <MapViewerCone viewer={planViewer} />
@@ -9817,7 +9891,7 @@ function DevForestryVisuals({
                             reference={planReference}
                             hidden={planLook.hidden}
                             onOpen={
-                              !drive.active && drawMode === 'none' && !mapPick && !measuring
+                              !drive.active && drawMode === 'none' && !mapPick && !planReading
                                 ? (id) => {
                                     fieldPhoto.selectOwnPhoto(id)
                                     fieldPhoto.openOwnDialog()
@@ -9871,10 +9945,10 @@ function DevForestryVisuals({
                             hidden={planLook.hidden}
                             visible
                             onSelect={
-                              !drive.active && drawMode === 'none' && !mapPick && !measuring ? setOpenViewId : null
+                              !drive.active && drawMode === 'none' && !mapPick && !planReading ? setOpenViewId : null
                             }
                             onMove={
-                              !drive.active && drawMode === 'none' && !mapPick && !measuring
+                              !drive.active && drawMode === 'none' && !mapPick && !planReading
                                 ? (id, point) =>
                                     setViewsOfInterest((views) =>
                                       views.map((view) =>
@@ -9884,7 +9958,7 @@ function DevForestryVisuals({
                                 : null
                             }
                             onTurn={
-                              drawMode === 'none' && !mapPick && !measuring
+                              drawMode === 'none' && !mapPick && !planReading
                                 ? (id, bearing) =>
                                     setViewsOfInterest((views) =>
                                       views.map((view) =>
@@ -9896,7 +9970,7 @@ function DevForestryVisuals({
                                 : null
                             }
                             onStand={
-                              drawMode === 'none' && !mapPick && !measuring && !captureRunning
+                              drawMode === 'none' && !mapPick && !planReading && !captureRunning
                                 ? (id) => viewCapture.standAt(id)
                                 : null
                             }
@@ -9988,9 +10062,30 @@ function DevForestryVisuals({
                               />
                             </MapOverlay>
                           )}
+                          {!sourcesOpen && gallery.entries.length > 0 && !galleryCardClosed && (
+                            <MapOverlay
+                              position="top-right"
+                              clearChrome
+                              className="right-16 max-h-[calc(100%_-_1rem_-_var(--map-mobile-sheet-visible-height,0px))] w-64 max-w-[calc(100%-5rem)] border-0 bg-transparent shadow-none backdrop-blur-none workspace-desktop:right-14"
+                            >
+                              <LayerGalleryPanel
+                                gallery={gallery}
+                                identify={galleryIdentify}
+                                onBrowse={openGallery}
+                                onClose={() => setGalleryCardClosed(true)}
+                                identifyDisabled={
+                                  drive.active
+                                    ? 'The road view holds the plan’s clicks.'
+                                    : drawMode !== 'none' || mapPick || measuring
+                                      ? 'Finish the drawing, pick or measure on the plan first.'
+                                      : undefined
+                                }
+                              />
+                            </MapOverlay>
+                          )}
                           <PlanClickToMove
                             onMove={
-                              drive.active && seekFromPlan && drawMode === 'none' && !mapPick && !measuring
+                              drive.active && seekFromPlan && drawMode === 'none' && !mapPick && !planReading
                                 ? (point) => seekFromPlan([point.lng, point.lat])
                                 : null
                             }

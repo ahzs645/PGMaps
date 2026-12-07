@@ -125,6 +125,12 @@ import {
 import { WAYBACK_FEED } from '@/lib/imageryFeeds/waybackFeed'
 import { waybackTimelineAvailable } from './WaybackTimeline'
 import { SENTINEL_ANCHOR_LAYER_ID } from './sentinel/planOrder'
+import { GalleryMapLayers, type GalleryAnchor } from '@/components/layer-gallery/GalleryMapLayers'
+import { GalleryIdentifyClicks } from '@/components/layer-gallery/GalleryIdentifyClicks'
+import { LayerGalleryPanel } from '@/components/layer-gallery/LayerGalleryPanel'
+import { useGalleryIdentify } from '@/components/layer-gallery/useGalleryIdentify'
+import { useGalleryLegends } from '@/components/layer-gallery/useGalleryLegend'
+import { galleryLegendSections, ROAD_GALLERY_PREFIX } from './galleryLegend'
 import { usePlanImageryOrder } from './usePlanImageryOrder'
 import { Sentinel2Layer } from './sentinel/Sentinel2Layer'
 import { Sentinel2Panel } from './sentinel/Sentinel2Panel'
@@ -339,6 +345,10 @@ export interface PlanCostColours {
   onWholeEstimate?: () => void
 }
 const ROAD_HISTORY_LAYER_IDS = Object.keys(ROAD_HISTORY_STYLES).map((key) => `road-history-${key}`)
+/** Gallery layers sit together under the road's first engineering layer, over the imagery and the plan's overlays. */
+const roadGalleryAnchor: GalleryAnchor = (layers) =>
+  layers.some((layer) => layer.id === SENTINEL_ANCHOR_LAYER_ID) ? SENTINEL_ANCHOR_LAYER_ID : undefined
+
 /** What the plan's context draws with (Map settings, *Legend and map symbols*), kept in this browser. */
 type PlanSymbolStyle = 'road-plan' | 'block-sheet' | 'saved-styles'
 const planSymbolStyle = (value: string | null): PlanSymbolStyle =>
@@ -3346,7 +3356,16 @@ export function PlanView(input: PlanProps) {
     setShowCanopy,
     showForestData,
     setShowForestData,
+    gallery,
+    openGallery,
+    galleryCardClosed,
+    setGalleryCardClosed,
   } = props.display
+  // Reference layers from the layer gallery: drawn for reference only, read under a click by *What's here?*.
+  const galleryIdentify = useGalleryIdentify(gallery.entries)
+  const galleryLegends = useGalleryLegends(gallery.entries)
+  const galleryShown = gallery.entries.length > 0
+  const { active: galleryIdentifying, setActive: setGalleryIdentifying } = galleryIdentify
   const sentinelView = useSentinelViewWindow(props.display.navigationMap, showSentinel)
   const sentinel = useSentinel2({
     visible: showSentinel && !sentinelView.paused,
@@ -3534,6 +3553,10 @@ export function PlanView(input: PlanProps) {
   // A project on the flat plane has no place on Earth: no basemap, online relief or imagery, and
   // a grid at round file coordinates instead.
   const plane = isLocalPlane(props.project.terrain) ? (props.project.terrain.localPlane ?? null) : null
+  // With no layer left or the card closed, *What's here?* gives the plan its clicks back.
+  useEffect(() => {
+    if (galleryIdentifying && (!galleryShown || galleryCardClosed || plane)) setGalleryIdentifying(false)
+  }, [galleryIdentifying, galleryShown, galleryCardClosed, plane, setGalleryIdentifying])
   const waybackAvailable = waybackTimelineAvailable(props.project.terrain)
   const waybackActive = waybackAvailable && props.display.showWayback
   const timeline = useImageryTimeline(WAYBACK_FEED, waybackActive, props.display.navigationMap)
@@ -3736,6 +3759,15 @@ export function PlanView(input: PlanProps) {
             </>
           )}
           {showSentinel && !plane && <Sentinel2Layer image={sentinel.image} credit={sentinel.credit} />}
+          {galleryShown && !plane && (
+            <GalleryMapLayers
+              entries={gallery.entries}
+              prefix={ROAD_GALLERY_PREFIX}
+              anchor={roadGalleryAnchor}
+              onPick={galleryIdentify.takePick}
+            />
+          )}
+          {galleryIdentify.active && !plane && <GalleryIdentifyClicks identify={galleryIdentify} />}
           {showForestData && !plane && (
             <RasterViewLayer
               idPrefix="road-forest-data"
@@ -3875,6 +3907,15 @@ export function PlanView(input: PlanProps) {
                     }),
                   ]
                 : []),
+              ...(!plane
+                ? galleryLegendSections(
+                    gallery.entries
+                      .filter((e) => e.choice.visible)
+                      .map((e) => ({ layer: e.layer, opacity: e.choice.opacity })),
+                    galleryLegends,
+                    galleryCardClosed ? { label: 'Details', onClick: () => setGalleryCardClosed(false) } : undefined,
+                  )
+                : []),
             ]}
             visibleBufferData={bufferData.data}
             bufferSymbols={bufferData.symbols}
@@ -3882,7 +3923,7 @@ export function PlanView(input: PlanProps) {
             referenceStyles={props.project.referenceStyles}
             referenceSymbols={referenceSymbols}
             noteTool={noteTool}
-            planToolActive={!!tools.tool || !!areaSketch.draft}
+            planToolActive={!!tools.tool || !!areaSketch.draft || galleryIdentify.active}
             roadColouring={tools.roadColouring}
             refusedEdit={!!previewRefusal}
           />
@@ -4077,6 +4118,17 @@ export function PlanView(input: PlanProps) {
                   ['Sentinel-2 imagery', showSentinel, setShowSentinel],
                   ['Canopy height', showCanopy, setShowCanopy],
                   ['Forest data', showForestData, setShowForestData],
+                  ...(galleryShown
+                    ? [
+                        [
+                          'Gallery layers',
+                          gallery.entries.some((e) => e.choice.visible),
+                          (visible: boolean) => {
+                            for (const e of gallery.entries) gallery.update(e.layer.id, { visible })
+                          },
+                        ] as const,
+                      ]
+                    : []),
                   ...(waybackAvailable
                     ? [[commandDef('waybackTimeline').label, waybackActive, props.display.setShowWayback] as const]
                     : []),
@@ -4106,6 +4158,20 @@ export function PlanView(input: PlanProps) {
                   <input type="checkbox" checked={checked} onChange={(event) => set(event.target.checked)} />
                 </label>
               ))}
+              <Button
+                size="sm"
+                variant="outline"
+                className="my-1 w-full"
+                disabled={!!plane}
+                title={plane ? 'A project on the flat plane has no place on the map yet.' : undefined}
+                onClick={() => {
+                  openGallery()
+                  setSettingsOpen(false)
+                }}
+                data-testid="road-open-layer-gallery"
+              >
+                Layer gallery…
+              </Button>
               {tools.setRoadColouring && (
                 <div className="py-2">
                   <RoadColouringFields value={tools.roadColouring} onChange={tools.setRoadColouring} />
@@ -4228,7 +4294,11 @@ export function PlanView(input: PlanProps) {
             />
           </div>
         )}
-        {(showSentinel || showCanopy || showForestData || props.cornerPanel) && (
+        {(showSentinel ||
+          showCanopy ||
+          showForestData ||
+          (galleryShown && !galleryCardClosed) ||
+          props.cornerPanel) && (
           <div className="road-plan-corner absolute right-12 z-30 flex max-w-[calc(100%-4rem)] flex-col items-end gap-2 overflow-hidden">
             {props.cornerPanel && (
               <div className="flex min-h-0 max-w-full shrink" style={{ maxHeight: 'inherit' }}>
@@ -4286,6 +4356,21 @@ export function PlanView(input: PlanProps) {
                 drawing={forestDrawing}
                 drawnArea={forestDrawn}
                 onFit={fitPlanTo}
+              />
+            )}
+            {galleryShown && !galleryCardClosed && !plane && (
+              <LayerGalleryPanel
+                gallery={gallery}
+                identify={galleryIdentify}
+                map={props.display.navigationMap}
+                onBrowse={openGallery}
+                onClose={() => {
+                  galleryIdentify.setActive(false)
+                  setGalleryCardClosed(true)
+                }}
+                identifyDisabled={
+                  tools.tool || areaSketch.draft ? 'Put down the tool in hand to read the map.' : undefined
+                }
               />
             )}
           </div>

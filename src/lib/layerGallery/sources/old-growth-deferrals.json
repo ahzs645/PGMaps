@@ -1,0 +1,45 @@
+{
+  "id": "old-growth-deferrals",
+  "label": "Old growth priority deferral areas (TAP)",
+  "theme": "planning",
+  "detail": "The Technical Advisory Panel's 2021 priority deferral areas: big-treed, ancient and remnant old forest.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/old-growth-technical-advisory-panel-tap-priority-deferral-areas",
+  "credit": "Old growth priority deferral areas (TAP), Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["old growth", "deferral", "tap"],
+  "opacity": 0.55,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.OGSR_TAP_PRIORITY_DEF_AREA_SP",
+    "styles": [
+      {
+        "id": "9565",
+        "label": "By classification"
+      },
+      {
+        "id": "9564",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "TAP_CLASSIFICATION_LABEL",
+        "label": "Classification"
+      },
+      {
+        "field": "LANDSCAPE_UNIT_NAME",
+        "label": "Landscape unit"
+      },
+      {
+        "field": "BGC_LABEL",
+        "label": "BEC unit"
+      },
+      {
+        "field": "DISTRICT_NAME",
+        "label": "District"
+      }
+    ]
+  }
+}

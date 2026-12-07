@@ -1,0 +1,41 @@
+{
+  "id": "railways",
+  "label": "Railways",
+  "theme": "access",
+  "detail": "Railway tracks.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/railway-track-line",
+  "credit": "Railways, through the Province of British Columbia. Contains information licensed under the Open Government Licence – Canada.",
+  "licence": "Open Government Licence – Canada",
+  "checked": "2026-12-07",
+  "keywords": ["rail", "railway", "cn", "cp"],
+  "opacity": 0.9,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_BASEMAPPING.GBA_RAILWAY_TRACKS_SP",
+    "styles": [
+      {
+        "id": "4790",
+        "label": "Tracks"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "TRACK_NAME",
+        "label": "Track"
+      },
+      {
+        "field": "TRACK_CLASSIFICATION",
+        "label": "Class"
+      },
+      {
+        "field": "STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "USE_TYPE",
+        "label": "Use"
+      }
+    ]
+  }
+}
