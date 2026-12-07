@@ -1304,10 +1304,14 @@ function matrixBlock(f: Flow, block: Block<'matrix'>) {
   note(f, block.note)
 }
 
+/** A form section's title bar: PGMaps' grey, or the look's head fill. */
+const formBar = () => (theme.look ? theme.head : hex('#d9dee4'))
+
 function matrixForm(f: Flow, block: Block<'matrix'>) {
   const marked = new Set(block.marks.map((m) => `${m.row}:${m.column}`))
   const n = block.columns.length + 1
-  const headFill = hex('#e2e8f0')
+  // A look's head fill in place of PGMaps' greys; the class strips, tints and marked cells stay the form's.
+  const headFill = theme.look ? theme.head : hex('#e2e8f0')
   const head: Cell[][] = []
   if (block.columns.length > 1 && block.columnHeader)
     head.push([
@@ -1316,7 +1320,7 @@ function matrixForm(f: Flow, block: Block<'matrix'>) {
         text: block.columnHeader,
         style: 'italic',
         align: 'center',
-        fill: hex('#eef2f6'),
+        fill: theme.look ? mix(theme.head, 0.6) : hex('#eef2f6'),
         span: block.columns.length,
         role: 'head',
       },
@@ -1801,7 +1805,7 @@ function form(f: Flow, block: Block<'form'>) {
       ensure(f, h)
       const top = f.y
       for (const c of cells) {
-        rect(f, { x: c.x, y: top, w: c.w, h: barH }, { fill: hex('#d9dee4'), stroke: INK, width: 0.75 })
+        rect(f, { x: c.x, y: top, w: c.w, h: barH }, { fill: formBar(), stroke: INK, width: 0.75 })
         c.title.forEach((l, i) =>
           put(f, l, c.x + 4.5, baseline(top + 1.5 + i * titleLh, titleLh, titleSize), {
             size: titleSize,
@@ -1822,7 +1826,7 @@ function form(f: Flow, block: Block<'form'>) {
         const lines = wrap(pdf, c.cell.title, f.w - 9, titleSize, 'bold')
         const bh = lines.length * titleLh + 3
         ensure(f, bh + 30)
-        rect(f, { x: f.x, y: f.y, w: f.w, h: bh }, { fill: hex('#d9dee4'), stroke: INK, width: 0.75 })
+        rect(f, { x: f.x, y: f.y, w: f.w, h: bh }, { fill: formBar(), stroke: INK, width: 0.75 })
         lines.forEach((l, i) =>
           put(f, l, f.x + 4.5, baseline(f.y + 1.5 + i * titleLh, titleLh, titleSize), {
             size: titleSize,
@@ -3013,12 +3017,18 @@ function drawReport(
     const leftH = titleLines.length * 21 + 3 + subLines.length * 13
     const h = Math.max(leftH, logoH)
     const top = doc.y
-    titleLines.forEach((l, i) => put(doc, l, doc.x, baseline(top + i * 21, 21, 18), { size: 18, style: 'bold' }))
+    // In a look's heading and muted colours, over a rule in its heading colour; PGMaps' ink and grey without one.
+    titleLines.forEach((l, i) =>
+      put(doc, l, doc.x, baseline(top + i * 21, 21, 18), { size: 18, style: 'bold', color: theme.heading }),
+    )
     subLines.forEach((l, i) =>
-      put(doc, l, doc.x, baseline(top + titleLines.length * 21 + 3 + i * 13, 13, 9.75), { size: 9.75, color: MUTED }),
+      put(doc, l, doc.x, baseline(top + titleLines.length * 21 + 3 + i * 13, 13, 9.75), {
+        size: 9.75,
+        color: theme.look ? theme.caption : MUTED,
+      }),
     )
     logoBox(doc, logo, { x: doc.x + doc.w - logoW, y: top, w: logoW, h: logoH }, 'right')
-    line(doc, doc.x, top + h + 9, doc.x + doc.w, top + h + 9, INK, 1.5)
+    line(doc, doc.x, top + h + 9, doc.x + doc.w, top + h + 9, theme.heading, 1.5)
     doc.y = top + h + 9 + 12
   }
 

@@ -32,6 +32,7 @@ export async function visualsSheetFile(
 }> {
   const { signal } = run
   const format = run.settings.output.format
+  const { configurePdfBrand } = await import('@/branding/pdf')
   const written = await writeVisualsSheet(
     run,
     {
@@ -48,7 +49,10 @@ export async function visualsSheetFile(
       drive: (steps) => runCooperatively(steps, { signal }, CANCELLED),
       captureImagery: async (projection) =>
         (await import('@/lib/mapSheet/printCapture')).captureBasemap(IMAGERY_BASEMAP, projection, signal),
-      files: await browserSheetFileDeps(format),
+      files: await browserSheetFileDeps(format, {
+        // The brand's faces on a PDF sheet's text, with its PDF fonts on, as the road design's sheets set them.
+        configurePdf: (pdf) => (run.branding ? configurePdfBrand(pdf, run.branding) : undefined),
+      }),
     },
     options,
   )

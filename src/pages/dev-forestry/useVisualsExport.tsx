@@ -3,6 +3,7 @@ import { savedViewPitch } from './viewCamera'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { standFileSummary, standTreeCsv, standTreeGeoJson, type PrescribedStandFile } from './stand/standExport'
+import type { ExportBrand } from '@/branding/model'
 import { PrintedPreparer } from '@/branding/PreparerProfile'
 import { logoDataUrl } from '@/branding/model'
 import { brandedHtml } from '@/branding/presentation'
@@ -241,7 +242,7 @@ export type EvidenceExports = {
   loaded: boolean
   gaps: string[]
   counts: { views: number; runs: number; fields: number }
-  pdf: () => Promise<Blob>
+  pdf: (brand?: ExportBrand) => Promise<Blob>
   html: () => string
   workspaceJson: () => string
 }
@@ -1926,7 +1927,13 @@ export function useVisualsExport(input: {
         const view = resolved.view
         if (!view) throw new Error('No view in the package has a screenshot to draw the sheet from.')
         const timber = view && !view.image?.figure?.illustration ? ((await timberFor([view]))[view.id] ?? null) : null
-        return analysisSheetFile(resolved, format === 'png' ? 'png' : 'pdf', await printedLogoRaster(branding), timber)
+        return analysisSheetFile(
+          resolved,
+          format === 'png' ? 'png' : 'pdf',
+          await printedLogoRaster(branding),
+          timber,
+          exportBrand(branding),
+        )
       }
       case 'via-report': {
         // Written whether or not its views have their analysis sheets: what it lacks is on its to-complete list.
@@ -1997,7 +2004,7 @@ export function useVisualsExport(input: {
         })
         const jspdf = await import('jspdf')
         return {
-          blob: new Blob([fieldBriefPdf(brief, jspdf)], { type: 'application/pdf' }),
+          blob: new Blob([fieldBriefPdf(brief, jspdf, exportBrand(branding))], { type: 'application/pdf' }),
           fileName: fieldBriefFileName(brief),
         }
       }
@@ -2023,6 +2030,7 @@ export function useVisualsExport(input: {
               revision: '',
             },
             logo: (await printedLogoRaster(branding)) ?? undefined,
+            branding: exportBrand(branding),
             signal,
           },
           { preview: writing?.preview, onProgress: writing?.onProgress },
@@ -2036,7 +2044,7 @@ export function useVisualsExport(input: {
       case 'evidence':
         return format === 'html'
           ? textFile(brandedHtml(evidence.html(), exportBrand(branding)), 'forestry-via-evidence.html', 'text/html')
-          : { blob: await evidence.pdf(), fileName: 'forestry-via-evidence.pdf' }
+          : { blob: await evidence.pdf(exportBrand(branding)), fileName: 'forestry-via-evidence.pdf' }
       case 'project':
         return input.project.build()
       case 'scene':

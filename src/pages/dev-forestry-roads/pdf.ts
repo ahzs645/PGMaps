@@ -313,8 +313,16 @@ export async function reportPdfBlob(
   branding?: ExportBrand,
   /** The user's own logo (`printedLogo`), printed in place of the brand's. */
   logo?: UploadedLogo | null,
+  options: {
+    /**
+     * Open with the look's cover (true by default). A part of the report package sets false: the package's own cover
+     * opens the file, so the part starts on its title, with the look's running head from its first page.
+     */
+    cover?: boolean
+  } = {},
 ): Promise<Blob> {
   const { jsPDF } = await import('jspdf')
+  const cover = options.cover ?? true
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
   const fonts = configurePdfBrand(pdf, branding)
   const document = new DOMParser().parseFromString(html, 'text/html')
@@ -336,16 +344,19 @@ export async function reportPdfBlob(
   const onCover = new Set<Element>()
   let sectionNumber = 0
   const headTitle: string[] = []
-  if (look) {
+  if (look)
+    headTitle.push(
+      text(document.querySelector('h1')?.textContent?.trim() ?? 'Report'),
+      text(document.querySelector('.eyebrow')?.textContent?.split('·').pop()?.trim() ?? 'Report'),
+    )
+  if (look && cover) {
     const h1 = document.querySelector('h1')
     const eyebrow = document.querySelector('.eyebrow')
     const next = h1?.nextElementSibling
     const subtitle = next?.tagName.toLowerCase() === 'p' ? next : null
     const issue = document.querySelector('dl.issue')
-    const title = text(h1?.textContent?.trim() ?? 'Report')
-    const kicker = text(eyebrow?.textContent?.split('·').pop()?.trim() ?? 'Report')
+    const [title, kicker] = headTitle as [string, string]
     for (const e of [h1, eyebrow, subtitle, issue]) if (e) onCover.add(e)
-    headTitle.push(title, kicker)
     y = drawLookCover(
       pdf,
       look,
@@ -384,7 +395,8 @@ export async function reportPdfBlob(
     }
     pdf.addPage()
     y = top
-  } else if (await drawPdfPrintedLogo(pdf, branding, logo, margin, y, 70, 28)) y += 32
+  } else if (look) y = top
+  else if (await drawPdfPrintedLogo(pdf, branding, logo, margin, y, 70, 28)) y += 32
   if (branding) {
     pdf.setProperties({
       subject: branding.brand.profile.provenance.status,
@@ -624,8 +636,9 @@ export async function reportPdfBlob(
   for (const child of document.body.children) await render(child)
   const count = pdf.getNumberOfPages()
   if (look) {
-    // The cover carries no head; every other page the brand's head and foot, the planning status in its title.
-    for (let n = 2; n <= count; n++) {
+    // The cover carries no head; every other page the brand's head and foot, the planning status in its title. A
+    // package part has no cover of its own: its pages are headed from the first.
+    for (let n = cover ? 2 : 1; n <= count; n++) {
       pdf.setPage(n)
       drawLookRunning(
         pdf,

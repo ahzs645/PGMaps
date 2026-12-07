@@ -17,6 +17,8 @@
  * the tests write a real file in Node. Text goes through `pdfText`, because
  * jsPDF's standard fonts are WinAnsi.
  */
+import type { ExportBrand } from '@/branding/model'
+import { brandHelvetica, configurePdfBrand } from '@/branding/pdf'
 import { pdfText as foldText } from '@/lib/mapSheet/renderPdf'
 
 import type { NoteImage } from './blockNote'
@@ -485,8 +487,14 @@ function tickBox(pdf: Pdf, x: number, y: number, label: string, ticked: boolean)
   return x + size + 1.2 + pdf.getTextWidth(pdfText(label)) + 3
 }
 
-export function fieldBriefPdf(brief: FieldBrief, { jsPDF }: PdfModule): ArrayBuffer {
+export function fieldBriefPdf(
+  brief: FieldBrief,
+  { jsPDF }: PdfModule,
+  /** The export brand: its faces on the brief's text, with its PDF fonts on. */
+  brand?: ExportBrand,
+): ArrayBuffer {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
+  if (brand) brandHelvetica(pdf, configurePdfBrand(pdf, brand))
   // When the brief was made goes in the file's properties; its face carries the date in the title line.
   pdf.setProperties({
     title: pdfText(`${brief.blockName} - Field brief`),

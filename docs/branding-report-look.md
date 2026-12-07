@@ -98,6 +98,21 @@ or later (`embedsFonts` checks the kit; on an older one the files stay in Arial,
 pinned at 3be55fa until it is moved on deliberately. The VIA PDF also takes the brand's faces with **Report
 look** off (`reportPdf`'s `brand`).
 
+## Other PDFs
+
+- **Road report package** (`DevForestryRoads.tsx`): with a look, each file's cover is the brand's: `packageCoverHtml`
+  (`reportPackage.ts`) sets the package cover as a report page and `reportPdfBlob` draws it with its contents in the
+  table design, as it draws the summary front. A road report inside the package starts on its title
+  (`reportPdfBlob(..., { cover: false })`), headed by the look from its first page, so the file has one cover.
+  Without a look the package keeps its drawn cover (`assemblePackageFile`). The brand's provenance line
+  (`data-brand-notice`) closes the HTML page only; the PDF's foot names the brand.
+- **VIA report PDF**: with a look, the title block of a report without a cover, the matrices' heads and the forms'
+  section bars take the look's colours.
+- **Brand faces**: with **Use brand fonts in PDF and Word** on, the VIA analysis sheet and block sheet set their text in
+  the brand's faces (`configurePdfBrand`, as the road design's sheets do), and the field brief, block note and evidence
+  package through `brandHelvetica` (`branding/pdf.ts`), which sets a writer's Helvetica in the brand's body face and its
+  bold in the heading face.
+
 ## Drawing it
 
 `prepareReportLook` (`reportLookRaster.ts`, browser) draws the artwork, the cover's logo (the user's own logo when

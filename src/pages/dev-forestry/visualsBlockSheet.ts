@@ -12,6 +12,7 @@
  * or network access: the terrain tiles, the slice runner, the imagery capture, jsPDF and the PNG
  * rasteriser are passed in.
  */
+import type { ExportBrand } from '@/branding/model'
 import { buildSheet, type BuiltSheet, type SheetBuildDeps } from '@/lib/forestry/blockSheet/buildSheet'
 import {
   DEFAULT_SHEET_OUTPUT,
@@ -700,6 +701,8 @@ export interface VisualsSheetRun {
   office: SheetFields
   issue: SheetIssue
   logo?: RasterImage
+  /** The export brand: its faces on a PDF's text, with its PDF fonts on (`visualsSheetFile`). */
+  branding?: ExportBrand
   signal?: AbortSignal
 }
 

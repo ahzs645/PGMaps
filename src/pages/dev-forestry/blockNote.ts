@@ -30,6 +30,8 @@
  * URLs with their pixel size, and
  * exceljs and jsPDF are passed in, so the tests write real files in Node.
  */
+import type { ExportBrand } from '@/branding/model'
+import { brandHelvetica, configurePdfBrand } from '@/branding/pdf'
 import type { NarrativeSentence } from './visualsNarrative'
 
 export type NoteImage = {
@@ -409,8 +411,14 @@ function drawImage(pdf: Pdf, image: NoteImage, x: number, y: number, maxWidth: n
   return y + size.height + 10
 }
 
-export function blockNotePdf(note: BlockNote, { jsPDF }: PdfModule): ArrayBuffer {
+export function blockNotePdf(
+  note: BlockNote,
+  { jsPDF }: PdfModule,
+  /** The export brand: its faces on the note's text, with its PDF fonts on. */
+  brand?: ExportBrand,
+): ArrayBuffer {
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' })
+  if (brand) brandHelvetica(pdf, configurePdfBrand(pdf, brand))
   const { width, height, margin } = PAGE
   // What the note is and when it was made: in the file's properties, never on its face.
   pdf.setProperties({

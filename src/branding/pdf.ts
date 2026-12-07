@@ -77,3 +77,18 @@ export async function drawPdfPrintedLogo(
   await drawPdfBrandLogo(pdf, selected, x, y, width, height)
   return !!selected
 }
+
+/**
+ * Sets a writer that names jsPDF's standard Helvetica (`setFont('helvetica', style)`) in the brand's faces instead:
+ * regular and italic text in the body face, bold in the heading face (each registered face has one style), as the
+ * report look sets them. With the brand's PDF fonts off, nothing changes. Other faces a writer names are untouched.
+ */
+export function brandHelvetica(pdf: jsPDF, fonts: PdfBrandFonts) {
+  if (!fonts.custom) return
+  const set = pdf.setFont.bind(pdf)
+  pdf.setFont = ((name: string, style?: string, weight?: string | number) =>
+    name.toLowerCase() === 'helvetica'
+      ? set(style?.toLowerCase().includes('bold') ? fonts.heading : fonts.body, 'normal')
+      : set(name, style, weight)) as typeof pdf.setFont
+  pdf.setFont('helvetica', 'normal')
+}

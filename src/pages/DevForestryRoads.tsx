@@ -4449,7 +4449,7 @@ export default function DevForestryRoads({
    */
   const buildReportPackage = async (safe: RoadProject, basename: string, signal: AbortSignal) => {
     const [
-      { packagePlan, describeFile, isEmptyFile, omittedFor, packageReportNotice, packageFront },
+      { packagePlan, describeFile, isEmptyFile, omittedFor, packageReportNotice, packageFront, packageCoverHtml },
       { assemblePackageFile, mergePackageFile, entryStarts, pdfPageCount },
       { reportPdfBlob },
       { plotBookPdf },
@@ -4524,7 +4524,8 @@ export default function DevForestryRoads({
           )
           entries.push({
             label: `${road.name} · report`,
-            pdf: await bytes(await reportPdfBlob(html, selectedExportBrand, printLogo)),
+            // The package's cover opens the file: the report part starts on its title, without a cover of its own.
+            pdf: await bytes(await reportPdfBlob(html, selectedExportBrand, printLogo, { cover: false })),
           })
         }
         if (file.plotbook.length) {
@@ -4557,13 +4558,29 @@ export default function DevForestryRoads({
       if (!entries.length && !(isMain && summaryFront)) continue
       const stampLines = [stamp, PLANNING_CAVEAT, ...(invalid ? [`NOT CURRENT: ${invalidInputNotice(invalid)}`] : [])]
       const meta = { title: `${safe.name} · ${isMain ? 'report package' : file.title}`, subject: PLANNING_CAVEAT }
-      if (isMain && summaryFront) {
-        // The summary opens the file in place of the cover; its contents list needs its own length first.
+      const packageCover = {
+        eyebrow: 'PGMaps forest road design · report package',
+        title: `${safe.name} · ${isMain ? 'report package' : file.title}`,
+        subtitle: roadNames.length === 1 ? roadNames[0] : `${roadNames.length} roads: ${roadNames.join(', ')}`,
+        stamp: stampLines,
+        holds: describeFile(file),
+        appendices: isMain
+          ? plan.appendices.filter((a) => !isEmptyFile(a)).map((a) => ({ filename: a.filename, title: a.title }))
+          : [{ filename: plan.main.filename, title: 'Report package (the main file)' }],
+        omitted: plan.omitted.map((part) => part.label),
+      }
+      // With a brand's report look the cover is the brand's: drawn by the report writer as a report's, with the
+      // contents in its table design. The summary front is drawn the same way.
+      const lookCover = !!selectedExportBrand && selectedExportBrand.reportLook !== false
+      if ((isMain && summaryFront) || lookCover) {
+        // The front opens the file in place of the drawn cover; its contents list needs its own length first.
         const summaryPdf = async (contents: { label: string; page: number | null }[]) =>
           bytes(
             await reportPdfBlob(
               brandedHtml(
-                packageSummaryHtml(packageSummaryInput(safe, plan, stampLines, contents)),
+                isMain && summaryFront
+                  ? packageSummaryHtml(packageSummaryInput(safe, plan, stampLines, contents))
+                  : packageCoverHtml(packageCover, contents),
                 selectedExportBrand,
                 printLogo,
               ),
@@ -4578,21 +4595,7 @@ export default function DevForestryRoads({
         written.push({ filename: file.filename, bytes: merged.bytes, pages: merged.pages })
         continue
       }
-      const assembled = await assemblePackageFile(
-        {
-          eyebrow: 'PGMaps forest road design · report package',
-          title: `${safe.name} · ${isMain ? 'report package' : file.title}`,
-          subtitle: roadNames.length === 1 ? roadNames[0] : `${roadNames.length} roads: ${roadNames.join(', ')}`,
-          stamp: stampLines,
-          holds: describeFile(file),
-          appendices: isMain
-            ? plan.appendices.filter((a) => !isEmptyFile(a)).map((a) => ({ filename: a.filename, title: a.title }))
-            : [{ filename: plan.main.filename, title: 'Report package (the main file)' }],
-          omitted: plan.omitted.map((part) => part.label),
-        },
-        entries,
-        meta,
-      )
+      const assembled = await assemblePackageFile(packageCover, entries, meta)
       written.push({ filename: file.filename, bytes: assembled.bytes, pages: assembled.pages })
     }
     if (!written.length) throw Error('The report package came out empty: no road has calculated results.')
