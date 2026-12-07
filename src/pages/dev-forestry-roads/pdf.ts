@@ -473,7 +473,8 @@ export async function reportPdfBlob(
         else pdf.setFillColor(238, 242, 245)
         pdf.rect(margin, y, width, height, 'F')
       } else if (!design && kind === 'strong') {
-        pdf.setFillColor(...(look ? rgb(look.look.colours.fill) : ([238, 242, 245] as const)))
+        if (look) pdf.setFillColor(...rgb(look.look.colours.fill))
+        else pdf.setFillColor(238, 242, 245)
         pdf.rect(margin, y, width, height, 'F')
       }
       for (let i = 0; i < columns; i++) {

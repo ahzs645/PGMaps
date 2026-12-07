@@ -362,6 +362,8 @@ export async function recipeReportDocument(kit: RecipeKit, input: RecipeRouteInp
   // The report's blocks in the order the engine rendered its parts: a code part's from the assembled report, a JSON
   // part's read back from what the engine rendered, with the reviewer's edits applied as the page applies them.
   const blocks: ReportBlock[] = [report.blocks[0]]
+  /** A JSON part's blanks the reviewer filled by hand, by part: no longer to complete, as on the page. */
+  const filled = new Map<string, string[]>()
   for (const part of rendered.parts) {
     const compiledPart = compiled.sections[part.section].parts.find((entry) => entry.part.id === part.id)
     if (!compiledPart || !isReportPart(compiledPart)) continue
@@ -374,7 +376,9 @@ export async function recipeReportDocument(kit: RecipeKit, input: RecipeRouteInp
         }
     } else {
       const reportPart = findReportPart(compiledPart.part.component)!
-      blocks.push(...editPartBlocks(reportPart, readPart(own, reportPart.id).blocks, edits).blocks)
+      const edited = editPartBlocks(reportPart, readPart(own, reportPart.id).blocks, edits)
+      blocks.push(...edited.blocks)
+      filled.set(part.id, edited.filled)
     }
   }
   // What the page adds after the parts (the views left out) follows them.
@@ -405,7 +409,22 @@ export async function recipeReportDocument(kit: RecipeKit, input: RecipeRouteInp
     ...(rendered.document.theme ? { theme: rendered.document.theme } : {}),
     sections: layoutReport(laid, pics, furniture),
   }
-  return { document, report: laid, parts: assembled.parts, edits: assembled.edits, furniture, compiled, rendered }
+  // The engine lists a JSON part's blanks from its data; one filled by hand is dropped, as the page drops it.
+  const settled = {
+    ...rendered,
+    toComplete: rendered.toComplete.filter(
+      (entry) => !(entry.kind === 'pending' && entry.partId !== null && filled.get(entry.partId)?.includes(entry.what)),
+    ),
+  }
+  return {
+    document,
+    report: laid,
+    parts: assembled.parts,
+    edits: assembled.edits,
+    furniture,
+    compiled,
+    rendered: settled,
+  }
 }
 
 /** The Word file's bytes through the recipe engine, a blank value printed as a rule (as `reportDocx`). */

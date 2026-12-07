@@ -142,6 +142,17 @@ export const VISIBILITY_TERMS = [
 
 /** Level of impact (the 2001 form's ocular terms; 22, 23 Table 5). */
 export const IMPACT_TERMS = ['Not visible', 'Not visually evident', 'Subordinate', 'Dominant', 'Out of scale'] as const
+/**
+ * What each level of impact means, in the words the consultant reports (22, 23) define the visual quality classes it
+ * corresponds to, Preservation to Maximum Modification.
+ */
+export const IMPACT_MEANINGS: Record<(typeof IMPACT_TERMS)[number], string> = {
+  'Not visible': 'No human-caused alteration can be seen (Preservation).',
+  'Not visually evident': 'Alterations can be seen but are not evident (Retention).',
+  Subordinate: 'Alterations are evident but subordinate, and so not dominant (Partial Retention).',
+  Dominant: 'Alterations dominate the view but have natural-appearing characteristics (Modification).',
+  'Out of scale': 'Alterations dominate the view and are out of scale (Maximum Modification).',
+}
 
 /** Design sub-element ratings (22, 23 Table 5; the 2022 form's G / M / P). */
 export const DESIGN_RATINGS = ['Good', 'Moderate', 'Poor'] as const
