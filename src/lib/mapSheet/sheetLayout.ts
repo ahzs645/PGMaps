@@ -14,17 +14,18 @@ export const NORTH_ARROW_STYLES = [
 ] as const
 export type NorthArrowStyle = (typeof NORTH_ARROW_STYLES)[number]['value']
 
-export const SCALE_BAR_STYLES = [
+export type ScaleBarStyle = 'alternating' | 'line' | 'solid' | 'none'
+/** The block sheet's scale bars; `none` leaves the ratio in its footer. */
+export const SCALE_BAR_STYLES: readonly { value: ScaleBarStyle; label: string }[] = [
   { value: 'alternating', label: 'Alternating bar' },
   { value: 'line', label: 'Line with ticks' },
   { value: 'none', label: 'Ratio only' },
-] as const
-export type ScaleBarStyle = (typeof SCALE_BAR_STYLES)[number]['value']
+]
 
 /** A point as fractions of the map frame, from its top-left corner. */
 export type FramePoint = [number, number]
 
-export interface SheetLayout {
+export interface SheetLayout<Id extends string = PanelId> {
   /** `at`: the arrow's centre; absent keeps the sheet's spot, bottom left in the map. */
   north?: { at?: FramePoint; style?: NorthArrowStyle }
   /** `at`: the bar's top-left corner on the map; absent keeps it in the sheet's footer. */
@@ -33,7 +34,7 @@ export interface SheetLayout {
    * The panels' order along the column or row they share, and each one's share of its length. `fit`: a panel whose
    * contents need more room than its share takes it from panels with room to spare (`fitPanelShares`).
    */
-  panels?: { order?: PanelId[]; sizes?: Partial<Record<PanelId, number>>; fit?: boolean }
+  panels?: { order?: Id[]; sizes?: Partial<Record<Id, number>>; fit?: boolean }
 }
 
 /** What a panel is called where its template gives it no title. */
@@ -50,8 +51,8 @@ export const PANEL_NAMES: Record<PanelId, string> = {
 }
 
 /** A panel's room on a composed sheet: its share of the run, the share its contents need, and whether it hides some. */
-export interface PanelFit {
-  id: PanelId
+export interface PanelFit<Id extends string = PanelId> {
+  id: Id
   name: string
   share: number
   needed: number
@@ -107,27 +108,35 @@ function point(raw: unknown): FramePoint | undefined {
 const oneOf = <T extends string>(choices: readonly { value: T }[], raw: unknown): T | undefined =>
   choices.find((choice) => choice.value === raw)?.value
 
-/** Reads a layout back from storage or a setup file; anything unknown is left out. */
-export function parseSheetLayout(raw: unknown): SheetLayout {
+/**
+ * Reads a layout back from storage or a setup file; anything unknown is left out. A sheet other than the block sheet
+ * names its own panels and scale bars.
+ */
+export function parseSheetLayout<Id extends string = PanelId>(
+  raw: unknown,
+  sheet: { panels: readonly Id[]; scaleStyles?: readonly { value: ScaleBarStyle }[] } = {
+    panels: PANELS as unknown as readonly Id[],
+  },
+): SheetLayout<Id> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const ids = sheet.panels
   const r = raw as Record<string, Record<string, unknown> | undefined>
-  const layout: SheetLayout = {}
+  const layout: SheetLayout<Id> = {}
   const north = { at: point(r.north?.at), style: oneOf(NORTH_ARROW_STYLES, r.north?.style) }
   if (north.at || north.style)
     layout.north = { ...(north.at ? { at: north.at } : {}), ...(north.style ? { style: north.style } : {}) }
-  const scale = { at: point(r.scale?.at), style: oneOf(SCALE_BAR_STYLES, r.scale?.style) }
+  const scale = { at: point(r.scale?.at), style: oneOf(sheet.scaleStyles ?? SCALE_BAR_STYLES, r.scale?.style) }
   if (scale.at || scale.style)
     layout.scale = { ...(scale.at ? { at: scale.at } : {}), ...(scale.style ? { style: scale.style } : {}) }
   const panels = r.panels
   if (panels && typeof panels === 'object') {
     const order = Array.isArray(panels.order)
-      ? [...new Set(panels.order.filter((id): id is PanelId => PANELS.includes(id as PanelId)))]
+      ? [...new Set(panels.order.filter((id): id is Id => ids.includes(id as Id)))]
       : []
-    const sizes: Partial<Record<PanelId, number>> = {}
+    const sizes: Partial<Record<Id, number>> = {}
     if (panels.sizes && typeof panels.sizes === 'object')
       for (const [id, value] of Object.entries(panels.sizes as Record<string, unknown>))
-        if (PANELS.includes(id as PanelId) && typeof value === 'number' && value > 0 && value <= 1)
-          sizes[id as PanelId] = value
+        if (ids.includes(id as Id) && typeof value === 'number' && value > 0 && value <= 1) sizes[id as Id] = value
     const fit = panels.fit === true
     if (order.length || Object.keys(sizes).length || fit)
       layout.panels = {
@@ -139,7 +148,7 @@ export function parseSheetLayout(raw: unknown): SheetLayout {
   return layout
 }
 
-export const isDefaultLayout = (layout: SheetLayout | undefined) =>
+export const isDefaultLayout = (layout: SheetLayout<string> | undefined) =>
   !layout || (!layout.north && !layout.scale && !layout.panels)
 
 /** The axis a template's panels run along: a column (one x range) or a row (one y range); null when neither. */
@@ -154,7 +163,7 @@ export function panelAxis(panels: readonly { rect: Rect }[]): 'column' | 'row' |
 }
 
 /** Each panel's share of the panels' run as the template sets it. */
-export function templateShares(panels: readonly { id: PanelId; rect: Rect }[]): Record<string, number> {
+export function templateShares(panels: readonly { id: string; rect: Rect }[]): Record<string, number> {
   const axis = panelAxis(panels)
   const length = (r: Rect) => (axis === 'row' ? r.w : r.h)
   const total = panels.reduce((sum, p) => sum + length(p.rect), 0)
@@ -162,7 +171,10 @@ export function templateShares(panels: readonly { id: PanelId; rect: Rect }[]): 
 }
 
 /** The panels' ids in the layout's order: its own first, then any it does not name, in the template's order. */
-export function panelOrder(panels: readonly { id: PanelId; rect: Rect }[], layout?: SheetLayout['panels']): PanelId[] {
+export function panelOrder<Id extends string>(
+  panels: readonly { id: Id; rect: Rect }[],
+  layout?: SheetLayout<Id>['panels'],
+): Id[] {
   const axis = panelAxis(panels)
   const start = (r: Rect) => (axis === 'row' ? r.x : r.y)
   const ids = [...panels].sort((a, b) => start(a.rect) - start(b.rect)).map((p) => p.id)
@@ -171,9 +183,9 @@ export function panelOrder(panels: readonly { id: PanelId; rect: Rect }[], layou
 }
 
 /** Each panel's share under the layout: its own size, else the template's, never below `MIN_PANEL_SHARE`, summing to 1. */
-export function panelShares(
-  panels: readonly { id: PanelId; rect: Rect }[],
-  layout?: SheetLayout['panels'],
+export function panelShares<Id extends string>(
+  panels: readonly { id: Id; rect: Rect }[],
+  layout?: SheetLayout<Id>['panels'],
 ): Record<string, number> {
   const base = templateShares(panels)
   const raw = Object.fromEntries(
@@ -187,9 +199,9 @@ export function panelShares(
  * The panels re-laid along their column or row in the layout's order and shares, the gaps between them kept where
  * they were; the run starts and ends where the template's does. Panels on neither one column nor one row stay put.
  */
-export function arrangePanels<P extends { id: PanelId; rect: Rect }>(
+export function arrangePanels<Id extends string, P extends { id: Id; rect: Rect }>(
   panels: readonly P[],
-  layout?: SheetLayout['panels'],
+  layout?: SheetLayout<Id>['panels'],
 ): P[] {
   const axis = panelAxis(panels)
   if (!axis || !layout || (!layout.order?.length && !layout.sizes)) return [...panels]
@@ -213,28 +225,28 @@ export function arrangePanels<P extends { id: PanelId; rect: Rect }>(
  * The layout with the boundary after the `index`-th panel (in layout order) moved by `delta`, a share of the run:
  * the panel before it grows and the one after shrinks, neither below `MIN_PANEL_SHARE`.
  */
-export function movePanelBoundary(
-  panels: readonly { id: PanelId; rect: Rect }[],
-  layout: SheetLayout['panels'] | undefined,
+export function movePanelBoundary<Id extends string>(
+  panels: readonly { id: Id; rect: Rect }[],
+  layout: SheetLayout<Id>['panels'] | undefined,
   index: number,
   delta: number,
-): SheetLayout['panels'] {
+): SheetLayout<Id>['panels'] {
   const order = panelOrder(panels, layout)
   const shares = panelShares(panels, layout)
   const [a, b] = [order[index], order[index + 1]]
   if (!a || !b) return layout
   const pair = shares[a] + shares[b]
   const next = Math.min(pair - MIN_PANEL_SHARE, Math.max(MIN_PANEL_SHARE, shares[a] + delta))
-  return { ...layout, order, sizes: { ...(shares as Record<PanelId, number>), [a]: next, [b]: pair - next } }
+  return { ...layout, order, sizes: { ...(shares as Record<Id, number>), [a]: next, [b]: pair - next } }
 }
 
 /** The layout with `id` moved `step` places along the run (−1 earlier, +1 later). */
-export function movePanel(
-  panels: readonly { id: PanelId; rect: Rect }[],
-  layout: SheetLayout['panels'] | undefined,
-  id: PanelId,
+export function movePanel<Id extends string>(
+  panels: readonly { id: Id; rect: Rect }[],
+  layout: SheetLayout<Id>['panels'] | undefined,
+  id: Id,
   step: -1 | 1,
-): SheetLayout['panels'] {
+): SheetLayout<Id>['panels'] {
   const order = panelOrder(panels, layout)
   const from = order.indexOf(id),
     to = from + step
@@ -254,7 +266,7 @@ export interface NorthArrowBox {
 }
 
 /** Where the north arrow is drawn: the layout's spot, else bottom left inside the map. `arrowPt` is the sheet's size. */
-export function northArrowBox(frame: Rect, k: number, arrowPt: number, layout?: SheetLayout): NorthArrowBox {
+export function northArrowBox(frame: Rect, k: number, arrowPt: number, layout?: SheetLayout<string>): NorthArrowBox {
   const height = Math.min(arrowPt * k, frame.h * 0.14)
   const style = layout?.north?.style ?? 'needle'
   const width = height * (style === 'compass' ? 0.62 : style === 'arrow' ? 0.42 : 0.32)
@@ -273,7 +285,7 @@ export function northArrowBox(frame: Rect, k: number, arrowPt: number, layout?: 
 export const MAP_SCALE_BAR_PT = 150
 
 /** A scale bar box on the map: its top-left corner and size, or null when the bar is in the footer. */
-export function mapScaleBarBox(frame: Rect, k: number, layout?: SheetLayout): Rect | null {
+export function mapScaleBarBox(frame: Rect, k: number, layout?: SheetLayout<string>): Rect | null {
   const at = layout?.scale?.at
   if (!at || layout?.scale?.style === 'none') return null
   const w = (MAP_SCALE_BAR_PT + 44) * k,
@@ -286,10 +298,10 @@ export function mapScaleBarBox(frame: Rect, k: number, layout?: SheetLayout): Re
   }
 }
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
+export const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
 
 /** A sentence naming the panels that hide part of their contents, or null when none does. */
-export function hiddenPanelsNotice(fit: readonly PanelFit[] | null | undefined): string | null {
+export function hiddenPanelsNotice(fit: readonly PanelFit<string>[] | null | undefined): string | null {
   const hidden = (fit ?? []).filter((panel) => panel.hidden)
   if (!hidden.length) return null
   const names = hidden.map((panel) => panel.name)

@@ -297,6 +297,24 @@ function roadParts(
 }
 
 /** One row of the drawn entries as swatches with their names. */
+/** How many of `entries` the one-row legend prints in `maxWidth` (`sheetDisplayLegendSvg`); the rest are left out. */
+export function sheetDisplayLegendShown(
+  entries: readonly SheetDisplayEntry[],
+  maxWidth: number,
+  title: string,
+): number {
+  const size = 10
+  let used = textWidth(title, size) + 8
+  let shown = 0
+  for (const entry of entries) {
+    const w = 18 + 4 + textWidth(entry.label, size) + 12
+    if (used + w > maxWidth) break
+    used += w
+    shown++
+  }
+  return shown
+}
+
 export function sheetDisplayLegendSvg(
   entries: readonly SheetDisplayEntry[],
   x: number,

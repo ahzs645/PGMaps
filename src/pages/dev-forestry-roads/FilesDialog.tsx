@@ -30,6 +30,7 @@ import { IssueStampEditor } from './IssueStampEditor'
 import { EMPTY_PROJECT_ISSUE, issueLine, issueStamp, type ProjectIssue } from './projectIssue'
 import type { RoadReportSettings } from './reportSettings'
 import { ReportSettingsEditor } from './ReportSettingsEditor'
+import type { PlotBookFit } from './plotSheetLayout'
 import type { BlockSheetSettings } from './blockSheet'
 import type { PreviewPick } from './previewPick'
 import { reportPartHeadings, type ReportSectionsUnavailable } from './reportContents'
@@ -90,6 +91,7 @@ export function FilesDialog({
   roads,
   baselineRoads,
   planDisplays,
+  plotBookFits,
   roadScope = 'active',
   onRoadScope,
   context,
@@ -129,6 +131,8 @@ export function FilesDialog({
   baselineRoads?: { id: string; name: string }[]
   /** The project's plan display configurations, which a plan & profile chapter may be drawn in. */
   planDisplays?: readonly { id: string; name: string }[]
+  /** What the plot book's last preview left out, for its chapters' layouts (`plotBook`). */
+  plotBookFits?: readonly PlotBookFit[] | null
   /** The road scope each output uses: a report package starts with every road. */
   roadScope?: RoadScope | ((kind: RoadExport) => RoadScope)
   onRoadScope?: (scope: RoadScope, kind: RoadExport) => void
@@ -395,6 +399,7 @@ export function FilesDialog({
           onChange={onReportSettings}
           initialChapter={setupFocus?.chapter}
           planDisplays={planDisplays}
+          fits={plotBookFits}
         />
       </div>
     ) : null

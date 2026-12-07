@@ -1,4 +1,5 @@
 import { ribbonFields } from './dev-forestry-roads/SharedRoadFields'
+import type { PlotBookFit } from './dev-forestry-roads/plotSheetLayout'
 import { groundAlong } from './dev-forestry-roads/roadSummaryMetrics'
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
 import { MAX_PROJECT_ROADS, roadCount } from './dev-forestry-roads/roadLimits'
@@ -624,6 +625,8 @@ export default function DevForestryRoads({
   const [choosingInterface, setChoosingInterface] = useState(false)
   const [brandingOpen, setBrandingOpen] = useState(false)
   const [planDisplayOpen, setPlanDisplayOpen] = useState(false)
+  // What the plot book's last preview left out, chapter by chapter, for the chapters' layouts (`plotBook`).
+  const [plotBookFits, setPlotBookFits] = useState<PlotBookFit[] | null>(null)
   // False while the plan map has failed to start (`PlanViewBoundary`); its settings and legend went with it.
   const [planMapAvailable, setPlanMapAvailable] = useState(true)
   // Bumped when the browser's style library changes, so a styled export's preview is rebuilt.
@@ -3885,7 +3888,7 @@ export default function DevForestryRoads({
     roadAnalysis: RoadAnalysis,
     settings: RoadProject['reportSettings'],
   ) => {
-    const [{ plotBookHtml }, { buildTerrainDisplay }] = await Promise.all([
+    const [{ plotBook }, { buildTerrainDisplay }] = await Promise.all([
       import('./dev-forestry-roads/plotBook'),
       import('./dev-forestry-roads/terrainDisplay'),
     ])
@@ -3905,7 +3908,7 @@ export default function DevForestryRoads({
       contourError = error instanceof Error ? error.message : 'unknown error'
     }
     const roadColors = distinctRoadColors(safe.alignments)
-    const html = plotBookHtml({
+    const { html, fits } = plotBook({
       branding: selectedExportBrand,
       logo: printLogo,
       projectName: safe.name,
@@ -3927,7 +3930,7 @@ export default function DevForestryRoads({
           : []
       }),
     })
-    return { html, contourError }
+    return { html, fits, contourError }
   }
   /** The files of a styled GIS export, from the same shapefile layers the Shapefile output writes. */
   const styledBundle = async (kind: StyledExportKind, safe: RoadProject) => {
@@ -5056,7 +5059,18 @@ export default function DevForestryRoads({
       }
     }
     // The PDF draws the same sheets, so it previews the plot book page.
-    if (kind === 'plotbook-pdf') return { type: 'html', html: (await exportFile('plotbook')).content as string }
+    if (kind === 'plotbook' || kind === 'plotbook-pdf') {
+      // Previewed from the same sheets the files draw; what they leave out is named under the preview and in the
+      // chapters' layouts, with a fix there.
+      if (terrainProfile) throw Error('Return to the road before plotting design sheets.')
+      const book = await plotBookFor(safe, alignment, analysis, safe.reportSettings)
+      setPlotBookFits(book.fits)
+      const { plotBookFitNotice } = await import('./dev-forestry-roads/plotSheetLayout')
+      const caption = [plotBookFitNotice(book.fits), book.contourError && `Contours left out: ${book.contourError}.`]
+        .filter(Boolean)
+        .join(' ')
+      return { type: 'html', html: book.html, ...(caption ? { caption } : {}) }
+    }
     if (kind === 'dline-sheet-pdf') {
       const { dLineSheetPreview } = await import('./dev-forestry-roads/dline/sheetExport')
       const preview = await dLineSheetPreview({
@@ -6759,6 +6773,7 @@ export default function DevForestryRoads({
           .filter((road) => road.id !== alignment.id && road.id !== project.designPlaceholderId)
           .map((road) => ({ id: road.id, name: road.name }))}
         planDisplays={project.planDisplay?.configurations?.map((c) => ({ id: c.id, name: c.name }))}
+        plotBookFits={plotBookFits}
         roadScope={scopeFor}
         onRoadScope={(scope, kind) =>
           (kind === 'report-package' || kind === 'estimate-pdf' ? setPackageScope : setRoadScope)(scope)

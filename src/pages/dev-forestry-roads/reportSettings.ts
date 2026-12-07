@@ -2,6 +2,8 @@
 import { parseEmptyFields, type EmptyFields } from '@/lib/mapSheet/emptyFields'
 import { parseOmittedSections, parseSectionOrder, type ReportOrderId, type ReportSectionId } from './reportContents'
 import { DEFAULT_CHARTS_OPTIONS, parseChartsOptions, type ChartsOptions } from './chartsOptions'
+import { isDefaultLayout } from '@/lib/mapSheet/sheetLayout'
+import { parsePlotSheetLayout, parseSectionGrid, type PlotSheetLayout, type SectionGrid } from './plotSheetLayout'
 import {
   isDefaultPackage,
   parseEstimateSettings,
@@ -61,6 +63,13 @@ export interface ReportChapter {
    * holds draws PGMaps' default look (`plan-display.md`).
    */
   planDisplayId?: string
+  /**
+   * Plan & profile chapters only: the sheet's own layout (`plotSheetLayout.ts`), where the plan's north arrow and
+   * scale bar sit and how they look, and the order and heights of the views. Absent draws the plot book's layout.
+   */
+  layout?: PlotSheetLayout
+  /** Cross-section chapters only: how many sections a sheet holds. Absent is 4 across and 3 down. */
+  sectionGrid?: SectionGrid
 }
 /**
  * One plan sheet's framing, set by hand. It applies to the sheet whose station window holds `atM`
@@ -269,6 +278,16 @@ function planSheetsField(raw: unknown): { planSheets?: PlanSheetFraming[] } {
   })
   return framings.length ? { planSheets: framings } : {}
 }
+/** A chapter's layout, written only when it changes something, so older files read back unchanged. */
+function layoutField(raw: unknown): { layout?: PlotSheetLayout } {
+  const layout = parsePlotSheetLayout(raw)
+  return isDefaultLayout(layout) ? {} : { layout }
+}
+function sectionGridField(raw: unknown): { sectionGrid?: SectionGrid } {
+  const grid = parseSectionGrid(raw)
+  return grid ? { sectionGrid: grid } : {}
+}
+
 export function parseRoadReportSettings(raw: unknown): RoadReportSettings {
   if (raw === undefined) return createRoadReportSettings()
   const r = record(raw, 'Report settings')
@@ -308,6 +327,8 @@ export function parseRoadReportSettings(raw: unknown): RoadReportSettings {
       ...(c.charts === undefined ? {} : { charts: parseChartsOptions(c.charts) }),
       ...planSheetsField(c.planSheets),
       ...(c.planDisplayId === undefined ? {} : { planDisplayId: text(c.planDisplayId, 'Plan display configuration') }),
+      ...layoutField(c.layout),
+      ...sectionGridField(c.sectionGrid),
     }
   })
   if (new Set(chapters.map((c) => c.id)).size !== chapters.length) throw Error('Report chapter IDs must be unique.')

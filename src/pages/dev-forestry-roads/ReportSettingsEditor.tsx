@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { PlotSheetLayoutFields, SectionGridFields } from './PlotSheetLayoutFields'
+import type { PlotBookFit } from './plotSheetLayout'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DocumentContents } from '@/components/ui/document-contents'
@@ -73,9 +75,15 @@ export function ReportSettingsEditor({
   onChange,
   initialChapter,
   planDisplays = [],
+  fits,
 }: {
   value?: RoadReportSettings
   onChange: (settings: RoadReportSettings) => void
+  /**
+   * What the last preview's sheets left out, chapter by chapter (`plotBook`): a view cut at its frame, sections cut
+   * at their cell. Absent until a preview has been drawn.
+   */
+  fits?: readonly PlotBookFit[] | null
   /** The project's plan display configurations (`planDisplay.ts`), for a plan & profile chapter. */
   planDisplays?: readonly { id: string; name: string }[]
   /** The chapter to open and bring into view, e.g. the one whose sheet was clicked in the preview. */
@@ -177,6 +185,7 @@ export function ReportSettingsEditor({
                 chapter={open}
                 settings={settings}
                 planDisplays={planDisplays}
+                fit={fits?.find((fit) => fit.chapter === open.id) ?? null}
                 onPatch={(changes) => patch(open.id, changes)}
                 onSubviews={(subviews) => update({ ...settings, subviews })}
               />
@@ -229,12 +238,14 @@ function ChapterFields({
   chapter,
   settings,
   planDisplays,
+  fit,
   onPatch,
   onSubviews,
 }: {
   chapter: ReportChapter
   settings: RoadReportSettings
   planDisplays: readonly { id: string; name: string }[]
+  fit: PlotBookFit | null
   onPatch: (changes: Partial<ReportChapter>) => void
   onSubviews: (subviews: RoadReportSettings['subviews']) => void
 }) {
@@ -352,6 +363,17 @@ function ChapterFields({
         </Field>
       )}
       {chapter.kind === 'plan-profile' && <PlanSheetFramingFields chapter={chapter} onPatch={onPatch} />}
+      {chapter.kind === 'plan-profile' && (
+        <PlotSheetLayoutFields
+          chapter={chapter}
+          settings={settings}
+          fit={fit?.kind === 'plan-profile' ? fit : null}
+          onPatch={onPatch}
+        />
+      )}
+      {chapter.kind === 'sections' && (
+        <SectionGridFields chapter={chapter} fit={fit?.kind === 'sections' ? fit : null} onPatch={onPatch} />
+      )}
       {chapter.kind === 'schedule' && (
         <CheckboxGrid
           legend="Schedule columns"

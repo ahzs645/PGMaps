@@ -473,6 +473,10 @@ paper. Every format (PDF, SVG, PNG, a series' ZIP) prints it. Another sheet type
 On the road designer a saved sheet setup keeps the layout with the sheet, paper and scale, so saving one keeps
 the layout as a preset, and its file carries it to another browser.
 
+The editor takes any sheet described as a `LayoutSheet` (`blockLayoutSheet` for a block sheet template): the road
+designer's plot book uses it for its plan & profile sheets, with the plan as the frame and the plan, profile and
+mass haul as the panels (`docs/forestry-road-design/drawings-and-vertical-alternatives.md`).
+
 ## Formats
 
 `sheetFile(sheet, format, deps)` (`src/lib/mapSheet/sheetFormats.ts`) writes a composed sheet as

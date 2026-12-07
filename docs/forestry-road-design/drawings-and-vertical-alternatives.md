@@ -111,6 +111,38 @@ plan's heading says "framing set by hand" with the values. The profile and mass 
 sheet are not moved. The first framing listed for a sheet wins. A field put back to 0 is not
 stored, and with no framing every sheet is drawn exactly as before.
 
+### Editing a sheet's layout
+
+**Layout** under a plan & profile chapter edits that chapter's sheets with the same editor the
+block map sheet has (`plotSheetLayout.ts`, saved with the chapter as `layout`):
+
+- Drag the plan's north arrow or scale bar on the drawing of the sheet, or click the plan to put
+  the one chosen there. **Back to its own spot** puts it back. The arrow can be a needle (the
+  sheet's own), an arrow, a compass star or none; the bar a solid bar (the sheet's own), an
+  alternating bar, a line with ticks or none. The arrow still turns with the plan.
+- Reorder the plan, profile and mass haul down the sheet, or share their room differently: drag
+  the blue line between two views, type a view's percent, or use its arrows. The profile keeps its
+  station labels and value bands under it. The station grid runs on through the mass haul only
+  where the mass haul follows the profile directly.
+
+At a fixed horizontal scale a view is as tall as its ground and its exaggeration make it, and a
+box shorter than that cuts it at the frame. The preview then says so above the sheets, and the
+layout names the view, what it needs and what it has. **Make room** gives it that room from the
+views with room to spare; **Make room automatically** does so whenever the sheets are drawn, so
+no view is cut. When not even the whole sheet holds a view, the note says to choose a larger 1:N
+or automatic. Auto-fit scales each view to its box, so nothing is cut. A legend drawn from a plan
+display configuration prints one row; entries that do not fit are left out with an ellipsis, and
+the layout says how many.
+
+**Layout** under a cross-section chapter sets how many sections a sheet holds: **Sections
+across** (1–6) and **Sections down** (1–4), saved as `sectionGrid`; 4 across and 3 down is the
+default and is not stored. At a fixed scale a section wider or taller than its cell is cut at the
+cell's edge: the preview and the layout say how many, and **Make room** picks the grid with the
+most sections a sheet that draws every one whole.
+
+A layout is saved with the chapter, so a saved sheet setup keeps it as a preset, and the HTML and
+the PDF print it alike. With no layout every sheet is drawn exactly as before.
+
 Curve tables can also be added as a chapter automatically, or inset at the top right of each
 plan. An inset shows the first eight curves in that window with an explicit count note; use the
 full curve-table chapter for the complete schedule.
