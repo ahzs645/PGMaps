@@ -154,10 +154,9 @@ test('Layers lists the layer drawn on top first, and a grip moves a layer in the
     .getByRole('dialog', { name: 'Import layers', exact: true })
     .getByRole('button', { name: 'Import layers', exact: true })
     .click()
-  // Lines read as roads offer their 1 m DEM boxes on import; that dialog is not this test's.
-  const dem = page.getByRole('dialog', { name: 'Load 1 m DEM', exact: true })
-  await expect(dem).toBeVisible()
-  await dem.getByRole('button', { name: 'Close', exact: true }).first().click()
+  // Reference lines get no 1 m DEM boxes, so no DEM dialog follows the import.
+  await expect(page.getByRole('dialog', { name: 'Import layers', exact: true })).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Load 1 m DEM', exact: true })).toBeHidden()
   const order = () =>
     layers
       .locator('[data-layer-source]')

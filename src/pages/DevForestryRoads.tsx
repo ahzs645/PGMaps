@@ -3652,11 +3652,13 @@ export default function DevForestryRoads({
           .filter((f) => ('role' in f && f.role === 'proposed-road') || ('kind' in f && f.kind === 'harvest'))
           .map((f) => f.id),
       )
-      setImportedDetailAreas(
-        projectDetailAreas(result.project).filter((a) => ids.has(a.id.slice(a.id.indexOf(':') + 1))),
-      )
-      setDetailView([])
-      setDetailOpen(true)
+      const areas = projectDetailAreas(result.project).filter((a) => ids.has(a.id.slice(a.id.indexOf(':') + 1)))
+      // Nothing designed came in (every layer reference): no boxes to prepare, and no empty dialog.
+      if (areas.length) {
+        setImportedDetailAreas(areas)
+        setDetailView([])
+        setDetailOpen(true)
+      }
     }
     const keys = choices.map(({ file }) => file.fileName)
     const buffers = (result.project.cutblockBuffers ?? []).filter(({ layer }) => keys.includes(layer))

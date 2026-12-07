@@ -136,7 +136,15 @@ test('import prepares separate boxes without downloading; chosen 1 m terrain and
     ),
   })
   const imports = page.getByRole('dialog', { name: 'Import layers', exact: true })
-  await expect(imports.getByLabel('Prepare 1 m DEM download boxes after import')).toBeChecked()
+  // A mixed file comes in as two reference layers, which get no boxes until one is a design layer.
+  const prepare = imports.getByLabel('Prepare 1 m DEM download boxes after import')
+  await expect(prepare).toBeDisabled()
+  await expect(imports.getByTestId('layer-import-dem-note')).toBeVisible()
+  const role = (shapes: string) =>
+    imports.getByRole('combobox', { name: `Import role for blocks-and-roads.geojson/${shapes}`, exact: true })
+  await choose(role('Polygons'), 'planned-block')
+  await choose(role('Lines'), 'proposed-road')
+  await expect(prepare).toBeChecked()
   await imports.getByRole('button', { name: 'Import layers', exact: true }).click()
   await expect(page.getByTestId('road-save-state')).toHaveAttribute('data-save', 'saved')
   expect(new URL(page.url()).searchParams.has('example')).toBe(false)

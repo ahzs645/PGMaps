@@ -13,7 +13,9 @@ kept distinct, never assigned to the enclosing folder's block.
 
 **Prepare 1 m DEM download boxes after import** opens an area review, without reading elevation.
 It makes boxes for the proposed roads and planned blocks being imported, never their reference
-layers, and starts off when the import also chooses a terrain (a sheet's contours).
+layers, and starts off when the import also chooses a terrain (a sheet's contours). With no
+layer chosen as a proposed road or planned block (a file's layers start as reference unless their
+names say otherwise) the option is off and says so, and no area review opens after the import.
 It makes buffered rectangles per feature rather than a huge envelope between distant blocks. Feature envelopes above the per-box budget split into native tiles at most 2,048 m a side (`HRDEM_BOX_SIDE`); all their cells are retained. Envelopes above the total download budget still require a smaller selection.
 When the boxes are more than one download takes (`HRDEM_MAX_DOWNLOAD_BOXES`,
 `HRDEM_MAX_DOWNLOAD_CELLS`), they are cut into batches in order (`demDownloadBatches`) and the
