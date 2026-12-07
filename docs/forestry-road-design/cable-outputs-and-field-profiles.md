@@ -18,7 +18,14 @@ cable-layout worker when no result is current, and renders the sheet with jsPDF.
 - **D-line detail pane** (Profile → D-line): **D-line CSV** and **D-line report** carry the supports;
   **Stake-out CSV** appears once the line has a saved layout or an open edit.
 - **Files → Save & export → Documents → D-line sheet:** the D-line on screen as a one-page PDF, with
-  a preview and the **Issue stamp** tab.
+  a preview and the **Issue stamp** tab. Its **Layout** tab edits the sheet with the block sheet's
+  layout editor (`dline/sheetLayout.ts`, saved with the project as `reportSettings.dLineLayout`):
+  drag the plan strip's north arrow (needle, arrow, compass star or none) and its scale bar (solid,
+  alternating, a line with ticks, or the ratio only) onto the strip, and reorder or resize the
+  profile, the plan strip and the assumptions down the left column. A panel too short for its
+  contents (the profile's axes, the strip's map, every assumption line) is named with **Make room**
+  and **Make room automatically**; the preview also says how many rows the stake-out and forces
+  tables leave out. With no edits the sheet is drawn as before.
 - **Review → D-line / cable geometry** → a D-line on _Rope and load_: **Rigging set** under the
   rigging, and **Field-measured ground** under the intermediate supports (on every D-line).
 - **Design → Extraction reach → Cable yarder:** after a run, click a line's number in **Suggested

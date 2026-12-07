@@ -17,12 +17,14 @@ import {
   SHEET_FRAME,
   TITLE_BLOCK,
   type PlotBookFit,
-  type PlotPanelId,
+  type SheetViewId,
 } from './plotSheetLayout'
+import { chartPanels, chartsBandReserve } from './chartsSheet'
+import { chartsOptions } from './reportSettings'
 import { FORM_INPUT_CLASS } from '@/components/ui/form-field'
 
 /** A plan-and-profile sheet as the layout editor draws it (`plotBook.ts`, `plotSheetLayout.ts`). */
-export function plotLayoutSheet(settings: RoadReportSettings): LayoutSheet<PlotPanelId> {
+export function plotLayoutSheet(settings: RoadReportSettings): LayoutSheet<SheetViewId> {
   const W = REPORT_PAPERS[settings.paper].viewWidth,
     H = PLOT_SHEET_HEIGHT
   const bands = !!settings.subviews.bands && settings.subviews.profile
@@ -69,7 +71,7 @@ export function PlotSheetLayoutFields({
 }: {
   chapter: ReportChapter
   settings: RoadReportSettings
-  fit?: Extract<PlotBookFit, { kind: 'plan-profile' }> | null
+  fit?: Extract<PlotBookFit, { kind: 'plan-profile' | 'charts' }> | null
   onPatch: (changes: Partial<ReportChapter>) => void
 }) {
   return (
@@ -91,6 +93,50 @@ export function PlotSheetLayoutFields({
           across the sheet. Fewer road components in the plan display, or a wider paper, make room.
         </p>
       )}
+    </div>
+  )
+}
+
+/** A charts sheet as the layout editor draws it: its charts down the sheet, and no plan to place things on. */
+export function chartsLayoutSheet(settings: RoadReportSettings, chapter: ReportChapter): LayoutSheet<SheetViewId> {
+  const sheet = plotLayoutSheet(settings)
+  const options = chartsOptions(chapter)
+  const boxes = chartPanels(sheet.width, options.panels, chartsBandReserve(options))
+  return {
+    ...sheet,
+    panels: options.panels.map((id) => ({
+      id,
+      rect: { x: boxes[id]!.left, y: boxes[id]!.top, w: boxes[id]!.width, h: boxes[id]!.height },
+    })),
+    framePanel: undefined,
+    frame: () => ({ x: 0, y: 0, w: 1, h: 1 }),
+    furniture: false,
+  }
+}
+
+/** A charts chapter's layout: the charts' order and heights down the sheet. */
+export function ChartsLayoutFields({
+  chapter,
+  settings,
+  fit,
+  onPatch,
+}: {
+  chapter: ReportChapter
+  settings: RoadReportSettings
+  fit?: Extract<PlotBookFit, { kind: 'charts' }> | null
+  onPatch: (changes: Partial<ReportChapter>) => void
+}) {
+  const options = chartsOptions(chapter)
+  return (
+    <div className="grid gap-2" data-testid="charts-sheet-layout">
+      <SheetLayoutEditor
+        sheet={chartsLayoutSheet(settings, chapter)}
+        value={chapter.layout ?? {}}
+        onChange={(layout) => onPatch({ layout: isDefaultLayout(layout) ? undefined : layout })}
+        // A chart the chapter no longer shows says nothing about these.
+        fit={fit?.panels.filter((panel) => options.panels.includes(panel.id as never))}
+        hint="Drag the blue lines between charts, type a chart's percent or move it up or down; every sheet of this chapter prints this layout. Save the setup above to keep it as a preset."
+      />
     </div>
   )
 }

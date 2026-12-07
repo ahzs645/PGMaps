@@ -61,6 +61,8 @@ export interface LayoutSheet<Id extends string> {
   scaleDefault: ScaleBarStyle
   /** The scale bar's reset: "Back in the footer". */
   scaleResetLabel: string
+  /** False for a sheet with no north arrow or scale bar to place (a charts sheet): only its panels are edited. */
+  furniture?: boolean
 }
 
 /** A block sheet template on its paper, as the layout editor draws it. */
@@ -165,6 +167,7 @@ export function SheetLayoutEditor<Id extends string>({
     })
   const northStyle = value.north?.style ?? sheet.northDefault
   const scaleStyle = value.scale?.style ?? sheet.scaleDefault
+  const furniture = sheet.furniture !== false
   const arrow = sheet.north(frame, value)
   const bar = scaleStyle === 'none' ? null : sheet.scale(frame, value)
   const home = sheet.scaleHome?.(panels) ?? null
@@ -267,16 +270,18 @@ export function SheetLayoutEditor<Id extends string>({
           Reset layout
         </Button>
       </div>
-      <SegmentedControl<Placing>
-        label="Click the map to place"
-        size="sm"
-        value={placing}
-        onChange={setPlacing}
-        options={[
-          { value: 'north', label: 'Place north arrow' },
-          { value: 'scale', label: 'Place scale bar' },
-        ]}
-      />
+      {furniture && (
+        <SegmentedControl<Placing>
+          label="Click the map to place"
+          size="sm"
+          value={placing}
+          onChange={setPlacing}
+          options={[
+            { value: 'north', label: 'Place north arrow' },
+            { value: 'scale', label: 'Place scale bar' },
+          ]}
+        />
+      )}
       <svg
         ref={svg}
         viewBox={`0 0 ${sheet.width} ${sheet.height}`}
@@ -298,137 +303,152 @@ export function SheetLayoutEditor<Id extends string>({
               {label(panel.rect, panel.title ?? sheet.names[panel.id])}
             </g>
           ))}
-        <rect
-          {...rectProps(frame)}
-          fill="#f1f5f9"
-          stroke="#0f172a"
-          strokeWidth={1 * k}
-          className="cursor-crosshair"
-          onClick={onMapClick}
-          data-testid="sheet-layout-map"
-        />
-        {label(
-          frame,
-          `${sheet.frameName[0].toUpperCase()}${sheet.frameName.slice(1)}: click to place the ${placing === 'north' ? 'north arrow' : 'scale bar'}`,
-        )}
-        {boundaries.map((boundary) => (
-          <rect
-            key={boundary.index}
-            x={boundary.x}
-            y={boundary.y}
-            width={boundary.w}
-            height={boundary.h}
-            fill="#2563eb"
-            fillOpacity={drag?.kind === 'boundary' && drag.index === boundary.index ? 0.6 : 0.25}
-            className={axis === 'row' ? 'cursor-ew-resize' : 'cursor-ns-resize'}
-            onPointerDown={(event) =>
-              startDrag(event, { kind: 'boundary', index: boundary.index, start: boundary.at, layout: value.panels })
-            }
-            data-testid={`sheet-layout-boundary-${boundary.index}`}
-          />
-        ))}
-        {northStyle !== 'none' && (
-          <g
-            className="cursor-move"
-            onPointerDown={(event) => {
-              const at = toSheet(event)
-              if (at)
-                startDrag(event, { kind: 'north', dx: at[0] - arrow.cx, dy: at[1] - (arrow.top + arrow.bottom) / 2 })
-            }}
-            data-testid="sheet-layout-north"
-          >
+        {furniture && (
+          <>
             <rect
-              x={arrow.cx - arrow.width / 2 - 3 * k}
-              y={arrow.top - 3 * k}
-              width={arrow.width + 6 * k}
-              height={arrow.height + 6 * k}
-              fill="#ffffff"
-              fillOpacity={0.6}
-              stroke="#dc2626"
-              strokeDasharray={`${3 * k} ${2 * k}`}
-              strokeWidth={0.8 * k}
+              {...rectProps(frame)}
+              fill="#f1f5f9"
+              stroke="#0f172a"
+              strokeWidth={1 * k}
+              className="cursor-crosshair"
+              onClick={onMapClick}
+              data-testid="sheet-layout-map"
             />
-            <ArrowGlyph box={arrow} style={northStyle} />
-          </g>
-        )}
-        {bar ? (
-          <g
-            className="cursor-move"
-            onPointerDown={(event) => {
-              const at = toSheet(event)
-              if (at) startDrag(event, { kind: 'scale', dx: at[0] - bar.x, dy: at[1] - bar.y })
-            }}
-            data-testid="sheet-layout-scale"
-          >
-            <rect
-              {...rectProps(bar)}
-              fill="#ffffff"
-              stroke="#2563eb"
-              strokeDasharray={`${3 * k} ${2 * k}`}
-              strokeWidth={0.8 * k}
-            />
-            <ScaleGlyph rect={bar} k={k} style={scaleStyle} />
-          </g>
-        ) : (
-          home && scaleStyle !== 'none' && <ScaleGlyph rect={home} k={k} style={scaleStyle} />
+            {label(
+              frame,
+              `${sheet.frameName[0].toUpperCase()}${sheet.frameName.slice(1)}: click to place the ${placing === 'north' ? 'north arrow' : 'scale bar'}`,
+            )}
+            {boundaries.map((boundary) => (
+              <rect
+                key={boundary.index}
+                x={boundary.x}
+                y={boundary.y}
+                width={boundary.w}
+                height={boundary.h}
+                fill="#2563eb"
+                fillOpacity={drag?.kind === 'boundary' && drag.index === boundary.index ? 0.6 : 0.25}
+                className={axis === 'row' ? 'cursor-ew-resize' : 'cursor-ns-resize'}
+                onPointerDown={(event) =>
+                  startDrag(event, {
+                    kind: 'boundary',
+                    index: boundary.index,
+                    start: boundary.at,
+                    layout: value.panels,
+                  })
+                }
+                data-testid={`sheet-layout-boundary-${boundary.index}`}
+              />
+            ))}
+            {northStyle !== 'none' && (
+              <g
+                className="cursor-move"
+                onPointerDown={(event) => {
+                  const at = toSheet(event)
+                  if (at)
+                    startDrag(event, {
+                      kind: 'north',
+                      dx: at[0] - arrow.cx,
+                      dy: at[1] - (arrow.top + arrow.bottom) / 2,
+                    })
+                }}
+                data-testid="sheet-layout-north"
+              >
+                <rect
+                  x={arrow.cx - arrow.width / 2 - 3 * k}
+                  y={arrow.top - 3 * k}
+                  width={arrow.width + 6 * k}
+                  height={arrow.height + 6 * k}
+                  fill="#ffffff"
+                  fillOpacity={0.6}
+                  stroke="#dc2626"
+                  strokeDasharray={`${3 * k} ${2 * k}`}
+                  strokeWidth={0.8 * k}
+                />
+                <ArrowGlyph box={arrow} style={northStyle} />
+              </g>
+            )}
+            {bar ? (
+              <g
+                className="cursor-move"
+                onPointerDown={(event) => {
+                  const at = toSheet(event)
+                  if (at) startDrag(event, { kind: 'scale', dx: at[0] - bar.x, dy: at[1] - bar.y })
+                }}
+                data-testid="sheet-layout-scale"
+              >
+                <rect
+                  {...rectProps(bar)}
+                  fill="#ffffff"
+                  stroke="#2563eb"
+                  strokeDasharray={`${3 * k} ${2 * k}`}
+                  strokeWidth={0.8 * k}
+                />
+                <ScaleGlyph rect={bar} k={k} style={scaleStyle} />
+              </g>
+            ) : (
+              home && scaleStyle !== 'none' && <ScaleGlyph rect={home} k={k} style={scaleStyle} />
+            )}
+          </>
         )}
       </svg>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="grid gap-1">
-          <FormField label="North arrow" htmlFor="sheet-layout-north-style">
-            <StyledSelect
-              id="sheet-layout-north-style"
-              className={FORM_INPUT_CLASS}
-              value={northStyle}
-              onChange={(event) => set({ north: { ...value.north, style: event.target.value as NorthArrowStyle } })}
+      {furniture && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-1">
+            <FormField label="North arrow" htmlFor="sheet-layout-north-style">
+              <StyledSelect
+                id="sheet-layout-north-style"
+                className={FORM_INPUT_CLASS}
+                value={northStyle}
+                onChange={(event) => set({ north: { ...value.north, style: event.target.value as NorthArrowStyle } })}
+              >
+                {sheet.northStyles.map((style) => (
+                  <option key={style.value} value={style.value}>
+                    {style.label}
+                  </option>
+                ))}
+              </StyledSelect>
+            </FormField>
+            <Button
+              type="button"
+              variant="outline"
+              size="2xs"
+              className="justify-self-start"
+              disabled={!value.north?.at}
+              onClick={() => set({ north: value.north?.style ? { style: value.north.style } : undefined })}
+              data-testid="sheet-layout-north-reset"
             >
-              {sheet.northStyles.map((style) => (
-                <option key={style.value} value={style.value}>
-                  {style.label}
-                </option>
-              ))}
-            </StyledSelect>
-          </FormField>
-          <Button
-            type="button"
-            variant="outline"
-            size="2xs"
-            className="justify-self-start"
-            disabled={!value.north?.at}
-            onClick={() => set({ north: value.north?.style ? { style: value.north.style } : undefined })}
-            data-testid="sheet-layout-north-reset"
-          >
-            Back to its own spot
-          </Button>
-        </div>
-        <div className="grid gap-1">
-          <FormField label="Scale bar" htmlFor="sheet-layout-scale-style">
-            <StyledSelect
-              id="sheet-layout-scale-style"
-              className={FORM_INPUT_CLASS}
-              value={scaleStyle}
-              onChange={(event) => set({ scale: { ...value.scale, style: event.target.value as ScaleBarStyle } })}
+              Back to its own spot
+            </Button>
+          </div>
+          <div className="grid gap-1">
+            <FormField label="Scale bar" htmlFor="sheet-layout-scale-style">
+              <StyledSelect
+                id="sheet-layout-scale-style"
+                className={FORM_INPUT_CLASS}
+                value={scaleStyle}
+                onChange={(event) => set({ scale: { ...value.scale, style: event.target.value as ScaleBarStyle } })}
+              >
+                {sheet.scaleStyles.map((style) => (
+                  <option key={style.value} value={style.value}>
+                    {style.label}
+                  </option>
+                ))}
+              </StyledSelect>
+            </FormField>
+            <Button
+              type="button"
+              variant="outline"
+              size="2xs"
+              className="justify-self-start"
+              disabled={!value.scale?.at}
+              onClick={() => set({ scale: value.scale?.style ? { style: value.scale.style } : undefined })}
+              data-testid="sheet-layout-scale-reset"
             >
-              {sheet.scaleStyles.map((style) => (
-                <option key={style.value} value={style.value}>
-                  {style.label}
-                </option>
-              ))}
-            </StyledSelect>
-          </FormField>
-          <Button
-            type="button"
-            variant="outline"
-            size="2xs"
-            className="justify-self-start"
-            disabled={!value.scale?.at}
-            onClick={() => set({ scale: value.scale?.style ? { style: value.scale.style } : undefined })}
-            data-testid="sheet-layout-scale-reset"
-          >
-            {sheet.scaleResetLabel}
-          </Button>
+              {sheet.scaleResetLabel}
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
       {hidden.length > 0 && !value.panels?.fit && (
         <div
           role="status"

@@ -134,6 +134,12 @@ or automatic. Auto-fit scales each view to its box, so nothing is cut. A legend 
 display configuration prints one row; entries that do not fit are left out with an ellipsis, and
 the layout says how many.
 
+**Layout** under a profile, grade & mass haul chapter reorders its charts down the sheet and shares
+their room the same way (`chartsSheet.ts` `chartPanels`; the sheet has no plan, so no arrow or bar).
+A chart needs room for its value axis to read: the profile its value bands as well, the grade its
+fitted range. A chart shorter than that is named in the preview and the layout, and **Make room**
+and **Make room automatically** work as above.
+
 **Layout** under a cross-section chapter sets how many sections a sheet holds: **Sections
 across** (1–6) and **Sections down** (1–4), saved as `sectionGrid`; 4 across and 3 down is the
 default and is not stored. At a fixed scale a section wider or taller than its cell is cut at the

@@ -1,5 +1,8 @@
 import { ribbonFields } from './dev-forestry-roads/SharedRoadFields'
 import type { PlotBookFit } from './dev-forestry-roads/plotSheetLayout'
+import { DLineSheetLayoutFields } from './dev-forestry-roads/DLineSheetLayoutFields'
+import type { DLinePanelId } from './dev-forestry-roads/dline/sheetLayout'
+import type { PanelFit } from '@/lib/mapSheet/sheetLayout'
 import { groundAlong } from './dev-forestry-roads/roadSummaryMetrics'
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
 import { MAX_PROJECT_ROADS, roadCount } from './dev-forestry-roads/roadLimits'
@@ -209,7 +212,7 @@ import { RoadSummary, RoadSummarySettings } from './dev-forestry-roads/RoadSumma
 import { formatRoadNumber as number } from './dev-forestry-roads/roadFormat'
 import { formatNumber } from '@/lib/format'
 import { roadSummaryMetrics } from './dev-forestry-roads/roadSummaryMetrics'
-import { parseRoadReportSettings } from './dev-forestry-roads/reportSettings'
+import { createRoadReportSettings, parseRoadReportSettings } from './dev-forestry-roads/reportSettings'
 import { useSummaryPreferences } from './dev-forestry-roads/summaryPreferences'
 import { MetricSummaryLayout, metricLevel } from '@/components/ui/metric-summary'
 import { TilePaneClose } from '@/components/ui/tiled-workspace'
@@ -627,6 +630,11 @@ export default function DevForestryRoads({
   const [planDisplayOpen, setPlanDisplayOpen] = useState(false)
   // What the plot book's last preview left out, chapter by chapter, for the chapters' layouts (`plotBook`).
   const [plotBookFits, setPlotBookFits] = useState<PlotBookFit[] | null>(null)
+  // The D-line sheet's last preview: its left column's room and the table rows it left out.
+  const [dLineFit, setDLineFit] = useState<{
+    panels: PanelFit<DLinePanelId>[]
+    truncated: { stakeout: number; forces: number }
+  } | null>(null)
   // False while the plan map has failed to start (`PlanViewBoundary`); its settings and legend went with it.
   const [planMapAvailable, setPlanMapAvailable] = useState(true)
   // Bumped when the browser's style library changes, so a styled export's preview is rebuilt.
@@ -5079,11 +5087,16 @@ export default function DevForestryRoads({
         branding: selectedExportBrand,
         logo: printLogo,
       })
+      setDLineFit({ panels: preview.panels, truncated: preview.truncated })
+      const { hiddenPanelsNotice } = await import('@/lib/mapSheet/sheetLayout')
+      const { tableRowsNotice } = await import('./dev-forestry-roads/DLineSheetLayoutFields')
+      const caption = [hiddenPanelsNotice(preview.panels), tableRowsNotice(preview.truncated)].filter(Boolean).join(' ')
       return {
         type: 'image',
         src: preview.src,
         width: preview.width,
         height: preview.height,
+        ...(caption ? { caption } : {}),
         // The preview already holds the whole sheet; the PNG is drawn from it at print resolution.
         copy: { label: 'Copy image', png: preview.png },
       }
@@ -6787,6 +6800,21 @@ export default function DevForestryRoads({
         previewCacheable={(kind) => kind !== 'map-pdf' || mapPdfSettings.frame !== 'view'}
         setupViews={{
           'block-sheet-pdf': blockSheet.setup,
+          'dline-sheet-pdf': (
+            <DLineSheetLayoutFields
+              value={project.reportSettings?.dLineLayout}
+              onChange={(dLineLayout) =>
+                update((p) => {
+                  const settings = { ...(p.reportSettings ?? createRoadReportSettings()) }
+                  if (dLineLayout) settings.dLineLayout = dLineLayout
+                  else delete settings.dLineLayout
+                  return { ...p, reportSettings: settings }
+                })
+              }
+              fit={dLineFit?.panels}
+              truncated={dLineFit?.truncated}
+            />
+          ),
           'map-pdf': (
             <MapPdfOptions
               value={mapPdfSettings}
@@ -6817,6 +6845,7 @@ export default function DevForestryRoads({
           ...Object.fromEntries(STYLE_LIBRARY_EXPORTS.map((kind) => [kind, 'Styles'])),
           'softree-location-ascii': 'Options',
           'map-pdf': 'Options',
+          'dline-sheet-pdf': 'Layout',
         }}
         outputOptions={{
           'design-model': (

@@ -17,6 +17,7 @@ import type { ExportBrand, UploadedLogo } from '@/branding/model'
 import { configurePdfBrand, drawPdfPrintedLogo, setPdfBrandFont } from '@/branding/pdf'
 import { addMapViewports, WEB_MERCATOR_WKT, type MapViewport } from '@/lib/geoPdf/writeViewport'
 import { formatScale, scaleBar } from '@/lib/mapSheet/scale'
+import type { ScaleBarStyle } from '@/lib/mapSheet/sheetLayout'
 import {
   asShownRegistrable,
   captureCamera,
@@ -29,6 +30,9 @@ import {
   MM_PER_PT,
   zoomReached,
   type MapPdfPlan,
+  mapPdfBarMaxMm,
+  mapPdfLayoutBoxes,
+  northArrowOutline,
 } from './mapPdfFrame'
 import { cropCapture, withNorthUpPlan, type Corners } from './planCapture'
 import { mapImage, pdfPlainText as text } from './pdf'
@@ -142,7 +146,14 @@ async function registered(
 }
 
 /** An alternating scale bar ending at `right`, with its labels under it (`scaleBar`, the sheets' own). */
-function drawScaleBar(pdf: JsPdf, scale: number, right: number, top: number, maxWidthMm: number) {
+function drawScaleBar(
+  pdf: JsPdf,
+  scale: number,
+  right: number,
+  top: number,
+  maxWidthMm: number,
+  style: ScaleBarStyle = 'alternating',
+) {
   const bar = scaleBar(scale, maxWidthMm / MM_PER_PT)
   const segment = bar.segmentPt * MM_PER_PT
   const left = right - bar.widthPt * MM_PER_PT
@@ -150,11 +161,19 @@ function drawScaleBar(pdf: JsPdf, scale: number, right: number, top: number, max
   const stops = [0, segment / 2, ...Array.from({ length: bar.rightSegments + 1 }, (_, i) => segment * (i + 1))]
   pdf.setLineWidth(0.15)
   pdf.setDrawColor(40)
-  for (let i = 0; i + 1 < stops.length; i++) {
-    const grey = i % 2 ? 255 : 40
-    pdf.setFillColor(grey, grey, grey)
-    pdf.rect(left + stops[i], top, stops[i + 1] - stops[i], 1.4, 'FD')
-  }
+  if (style === 'line') {
+    // A line with a tick at every stop, the ends taller.
+    pdf.setLineWidth(0.3)
+    pdf.line(left, top + 1.4, left + stops[stops.length - 1], top + 1.4)
+    stops.forEach((stop, i) =>
+      pdf.line(left + stop, top + 1.4, left + stop, i === 0 || i === stops.length - 1 ? top - 0.4 : top + 0.4),
+    )
+  } else
+    for (let i = 0; i + 1 < stops.length; i++) {
+      const grey = i % 2 ? 255 : 40
+      pdf.setFillColor(grey, grey, grey)
+      pdf.rect(left + stops[i], top, stops[i + 1] - stops[i], 1.4, 'FD')
+    }
   pdf.setFontSize(6)
   pdf.setTextColor(40)
   bar.labels.forEach((label, i) => {
@@ -272,7 +291,32 @@ export async function mapPdf(map: MapLibreMap, request: MapPdfRequest): Promise<
   pdf.addImage(framed.image, 'PNG', box.x, box.y, box.w, box.h)
   pdf.setDrawColor(60)
   pdf.rect(box.x, box.y, box.w, box.h)
-  const barLeft = drawScaleBar(pdf, scale, width - 12, height - 27, Math.min(80, box.w / 2))
+  // The north arrow and the scale bar where the layout has them (`mapPdfLayoutBoxes`); with none, the bar in the
+  // footer and no arrow, as the Map PDF always printed.
+  const barMax = mapPdfBarMaxMm(box)
+  const placed = mapPdfLayoutBoxes(box, plan.layout, scaleBar(scale, barMax / MM_PER_PT).widthPt * MM_PER_PT)
+  if (placed.north) {
+    const outline = northArrowOutline(placed.north)
+    const [first, ...rest] = outline.points
+    pdf.setFillColor(17, 24, 39)
+    pdf.lines(
+      rest.map((p, i) => [p[0] - (i ? rest[i - 1][0] : first[0]), p[1] - (i ? rest[i - 1][1] : first[1])]),
+      first[0],
+      first[1],
+      [1, 1],
+      'F',
+      true,
+    )
+    pdf.setFontSize(9)
+    pdf.text('N', outline.n.x, outline.n.y, { align: 'center' })
+  }
+  const barStyle = plan.layout?.scale?.style ?? 'alternating'
+  let barLeft = width - 12
+  if (placed.scale) {
+    pdf.setFillColor(255, 255, 255)
+    pdf.rect(placed.scale.x, placed.scale.y, placed.scale.w, placed.scale.h, 'F')
+    drawScaleBar(pdf, scale, placed.scale.x + placed.scale.w - 11, placed.scale.y + 2, barMax, barStyle)
+  } else if (barStyle !== 'none') barLeft = drawScaleBar(pdf, scale, width - 12, height - 27, barMax, barStyle)
   pdf.setFontSize(7)
   pdf.text(text(framedScaleLine(scale, plan.center[1], plan.paper)), 12, height - 25.6, {
     maxWidth: Math.max(40, barLeft - 18),

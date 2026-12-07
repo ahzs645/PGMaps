@@ -475,7 +475,10 @@ the layout as a preset, and its file carries it to another browser.
 
 The editor takes any sheet described as a `LayoutSheet` (`blockLayoutSheet` for a block sheet template): the road
 designer's plot book uses it for its plan & profile sheets, with the plan as the frame and the plan, profile and
-mass haul as the panels (`docs/forestry-road-design/drawings-and-vertical-alternatives.md`).
+mass haul as the panels, and for its chart sheets, with the charts as the panels and no arrow or bar (`furniture:
+false`) (`docs/forestry-road-design/drawings-and-vertical-alternatives.md`). The D-line sheet uses it with the plan
+strip as the frame (`docs/forestry-road-design/cable-outputs-and-field-profiles.md`), and a framed Map PDF with the
+map box as the frame and no panels (`docs/forestry-road-design/exports-and-project-files.md`).
 
 ## Formats
 

@@ -21,9 +21,10 @@ import { culvertRiseM, culvertShapeOf, culvertSpanM, CULVERT_SHAPES } from './cu
 import type { Culvert, CulvertAnalysis } from './engineeringTypes'
 import { refuseInvalidResults } from './inputErrors'
 import { unknownEarthworkSpans } from './massHaul'
-import { chartsSheetBody } from './chartsSheet'
+import { chartPanels, chartsBandReserve, chartsSheetBody } from './chartsSheet'
 import {
   chartsOptions,
+  type ChartPanel,
   createRoadReportSettings,
   formatDrawingLabel,
   MAX_REPORT_SHEETS,
@@ -60,6 +61,7 @@ import {
   SECTION_CELL_MARGIN,
   sectionCells,
   sectionGridFor,
+  viewFit,
   type PlotBookFit,
   type PlotNeeds,
   type PlotPanelId,
@@ -996,27 +998,62 @@ function plotBookHtmlInChainage({
       const window = Math.max(50, chapter.sheetLengthM)
       if (Math.ceil((rangeEnd - rangeStart) / window) > MAX_REPORT_SHEETS - sheets.length)
         throw Error(`The report exceeds ${MAX_REPORT_SHEETS} sheets; shorten ranges or increase intervals.`)
-      for (let start = rangeStart; start < rangeEnd - 1e-6; start += window) {
-        const end = Math.min(rangeEnd, start + window)
-        const body = chartsSheetBody({
-          analysis,
-          alignment,
-          start,
-          end,
-          W,
-          limits: gradeLimits,
-          // Curve-point labels are sized for 250 m sheets; across a whole road they pile into white boxes.
-          profileLabels: false,
-          options: chartsOptions(chapter),
-          strip: chartsStrip(W),
-        })
-        if (body)
-          add({
-            title: `${chapter.title} ${formatRoadStation(start)}–${formatRoadStation(end)}`,
-            body,
-            scale: 'Fitted to the sheet',
+      const options = chartsOptions(chapter)
+      const drawCharts = (layout: ReportChapter['layout']) => {
+        const needs: Partial<Record<ChartPanel, number>>[] = []
+        const pages: Sheet[] = []
+        for (let start = rangeStart; start < rangeEnd - 1e-6; start += window) {
+          const end = Math.min(rangeEnd, start + window)
+          const body = chartsSheetBody({
+            analysis,
+            alignment,
+            start,
+            end,
+            W,
+            limits: gradeLimits,
+            // Curve-point labels are sized for 250 m sheets; across a whole road they pile into white boxes.
+            profileLabels: false,
+            options,
+            strip: chartsStrip(W),
+            layout,
+            report: (need) => needs.push(need),
           })
+          if (body)
+            pages.push({
+              title: `${chapter.title} ${formatRoadStation(start)}–${formatRoadStation(end)}`,
+              body,
+              scale: 'Fitted to the sheet',
+            })
+        }
+        return { needs, pages }
       }
+      // The charts' slots as the sheet lays them out, for their shares; the band's reserve is the same on every sheet.
+      const own = Object.entries(chartPanels(W, options.panels, chartsBandReserve(options))).map(([id, box]) => ({
+        id: id as ChartPanel,
+        rect: { x: box!.left, y: box!.top, w: box!.width, h: box!.height },
+      }))
+      let layout = chapter.layout
+      let pass = drawCharts(layout)
+      // *Make room automatically*: a chart too short for its axis takes room from charts with some to spare.
+      if (layout?.panels?.fit) {
+        const fit = viewFit(own, layout, pass.needs)
+        if (fit.some((panel) => panel.hidden)) {
+          const sizes = fitPanelShares(
+            panelShares(own, layout.panels),
+            Object.fromEntries(fit.map((panel) => [panel.id, panel.needed])),
+          )
+          layout = { ...layout, panels: { ...layout.panels, order: panelOrder(own, layout.panels), sizes } }
+          pass = drawCharts(layout)
+        }
+      }
+      add(...pass.pages)
+      fits.push({
+        kind: 'charts',
+        chapter: chapter.id,
+        title: chapter.title,
+        panels: viewFit(own, layout, pass.needs),
+        legendLeftOut: 0,
+      })
     } else if (chapter.kind === 'sections' || chapter.kind === 'schedule') {
       const inRange = (s: RoadStation) => s.chainage >= rangeStart - 1e-6 && s.chainage <= rangeEnd + 1e-6
       if (chapter.kind === 'sections') {

@@ -3,6 +3,7 @@ import { parseEmptyFields, type EmptyFields } from '@/lib/mapSheet/emptyFields'
 import { parseOmittedSections, parseSectionOrder, type ReportOrderId, type ReportSectionId } from './reportContents'
 import { DEFAULT_CHARTS_OPTIONS, parseChartsOptions, type ChartsOptions } from './chartsOptions'
 import { isDefaultLayout } from '@/lib/mapSheet/sheetLayout'
+import { parseDLineSheetLayout, type DLineSheetLayout } from './dline/sheetLayout'
 import { parsePlotSheetLayout, parseSectionGrid, type PlotSheetLayout, type SectionGrid } from './plotSheetLayout'
 import {
   isDefaultPackage,
@@ -172,6 +173,8 @@ export interface RoadReportSettings {
    * Absent is blank; `stated` prints each product's earlier wording, such as "Not recorded".
    */
   emptyFields?: EmptyFields
+  /** The D-line sheet's own layout (`dline/sheetLayout.ts`); absent draws the sheet's. */
+  dLineLayout?: DLineSheetLayout
 }
 export const MAX_REPORT_CHAPTERS = 16
 export const MAX_REPORT_SHEETS = 500
@@ -377,5 +380,11 @@ export function parseRoadReportSettings(raw: unknown): RoadReportSettings {
       : {}),
     // Written only when it is not the default (blank), so older files read back unchanged.
     ...(emptyFields ? { emptyFields } : {}),
+    ...dLineLayoutField(r.dLineLayout),
   }
+}
+
+function dLineLayoutField(raw: unknown): { dLineLayout?: DLineSheetLayout } {
+  const layout = parseDLineSheetLayout(raw)
+  return isDefaultLayout(layout) ? {} : { dLineLayout: layout }
 }

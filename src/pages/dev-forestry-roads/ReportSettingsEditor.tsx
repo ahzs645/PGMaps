@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PlotSheetLayoutFields, SectionGridFields } from './PlotSheetLayoutFields'
+import { ChartsLayoutFields, PlotSheetLayoutFields, SectionGridFields } from './PlotSheetLayoutFields'
 import type { PlotBookFit } from './plotSheetLayout'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -323,6 +323,14 @@ function ChapterFields({
         )}
       </div>
       {chapter.kind === 'charts' && <ChartsFields chapter={chapter} onPatch={onPatch} />}
+      {chapter.kind === 'charts' && (
+        <ChartsLayoutFields
+          chapter={chapter}
+          settings={settings}
+          fit={fit?.kind === 'charts' ? fit : null}
+          onPatch={onPatch}
+        />
+      )}
       {chapter.kind === 'materials' && (
         <p className="text-muted-foreground">
           Material totals use the selected range and supported section intervals, including site preparation.

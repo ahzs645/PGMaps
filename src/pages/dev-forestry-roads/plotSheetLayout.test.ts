@@ -181,4 +181,24 @@ describe('plot sheet layout', () => {
     const count = (html: string) => html.match(/<section class="sheet">/g)!.length
     expect(count(roomy.html)).toBeGreaterThanOrEqual(count(cut.html))
   })
+
+  it('reorders and resizes the charts, and says when one is too short for its axis', () => {
+    const settings = createRoadReportSettings()
+    settings.chapters = [createReportChapter('charts', 'charts')]
+    const own = plotBook({ ...base, settings })
+    expect(own.fits[0]).toMatchObject({ kind: 'charts' })
+    expect(plotBookFitNotice(own.fits)).toBeNull()
+    settings.chapters[0].layout = {
+      panels: { order: ['mass', 'grade', 'profile'], sizes: { mass: 0.05, grade: 0.15, profile: 0.8 } },
+    }
+    const squeezed = plotBook({ ...base, settings })
+    const mass = /<text x="100" y="([\d.]+)" font-size="14" font-weight="600">Mass haul/.exec(squeezed.html)
+    const profile = /<text x="100" y="([\d.]+)" font-size="14" font-weight="600">Profile/.exec(squeezed.html)
+    expect(Number(mass![1])).toBeLessThan(Number(profile![1]))
+    const fit = squeezed.fits[0]
+    expect(fit.kind === 'charts' && fit.panels.find((p) => p.id === 'mass')!.hidden).toBe(true)
+    expect(plotBookFitNotice(squeezed.fits)).toMatch(/the mass haul is too short for its axis to read/)
+    settings.chapters[0].layout = { panels: { ...settings.chapters[0].layout.panels, fit: true } }
+    expect(plotBookFitNotice(plotBook({ ...base, settings }).fits)).toBeNull()
+  })
 })

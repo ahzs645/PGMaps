@@ -22,8 +22,17 @@ import { SHEET_BANDS_HEIGHT } from './plotBookProfile'
 
 export const PLOT_PANELS = ['plan', 'profile', 'mass'] as const
 export type PlotPanelId = (typeof PLOT_PANELS)[number]
-export type PlotSheetLayout = SheetLayout<PlotPanelId>
-export const PLOT_PANEL_NAMES: Record<PlotPanelId, string> = { plan: 'Plan', profile: 'Profile', mass: 'Mass haul' }
+/** Every view a plot book chapter lays out: a plan & profile sheet's, and a charts sheet's grade chart. */
+export const SHEET_VIEWS = ['plan', 'profile', 'grade', 'mass'] as const
+export type SheetViewId = (typeof SHEET_VIEWS)[number]
+/** A chapter's layout (`ReportChapter.layout`); a charts chapter keeps only its charts' order and heights. */
+export type PlotSheetLayout = SheetLayout<SheetViewId>
+export const PLOT_PANEL_NAMES: Record<SheetViewId, string> = {
+  plan: 'Plan',
+  profile: 'Profile',
+  grade: 'Grade',
+  mass: 'Mass haul',
+}
 
 /** The plan's scale bars: the sheet's own solid bar first. */
 export const PLOT_SCALE_BAR_STYLES: readonly { value: ScaleBarStyle; label: string }[] = [
@@ -34,7 +43,7 @@ export const PLOT_SCALE_BAR_STYLES: readonly { value: ScaleBarStyle; label: stri
 ]
 
 export const parsePlotSheetLayout = (raw: unknown): PlotSheetLayout =>
-  parseSheetLayout<PlotPanelId>(raw, { panels: PLOT_PANELS, scaleStyles: PLOT_SCALE_BAR_STYLES })
+  parseSheetLayout<SheetViewId>(raw, { panels: SHEET_VIEWS, scaleStyles: PLOT_SCALE_BAR_STYLES })
 
 /** The sheet's height in drawing units (`plotBook.ts`). */
 const H = 1123
@@ -73,7 +82,7 @@ export function plotBoxes(
   shown: Readonly<Record<PlotPanelId, boolean>>,
   layout?: PlotSheetLayout,
 ): Partial<Record<PlotPanelId, { top: number; height: number }>> {
-  const panels = arrangePanels<PlotPanelId, { id: PlotPanelId; rect: Rect }>(
+  const panels = arrangePanels<SheetViewId, { id: PlotPanelId; rect: Rect }>(
     plotPanels(W, bands, shown),
     layout?.panels,
   )
@@ -182,14 +191,28 @@ export function plotPanelFit(
   shown: Readonly<Record<PlotPanelId, boolean>>,
   layout: PlotSheetLayout | undefined,
   needs: readonly PlotNeeds[],
-): PanelFit<PlotPanelId>[] {
-  const own = plotPanels(W, bands, shown)
-  const arranged = arrangePanels<PlotPanelId, { id: PlotPanelId; rect: Rect }>(own, layout?.panels)
+): PanelFit<SheetViewId>[] {
+  return viewFit(plotPanels(W, bands, shown), layout, needs, (id) => {
+    const { head, foot } = plotHeadFoot(id as PlotPanelId, bands)
+    return head + foot
+  })
+}
+
+/**
+ * The views' room down a sheet, from their slots as the sheet lays them out (`own`): each view's share of the run and
+ * the share the neediest sheet needs, its box's need (at least `LEAST_BOX`) and what it draws around the box (`around`).
+ */
+export function viewFit<Id extends SheetViewId>(
+  own: readonly { id: Id; rect: Rect }[],
+  layout: PlotSheetLayout | undefined,
+  needs: readonly Partial<Record<Id, number>>[],
+  around: (id: Id) => number = () => 0,
+): PanelFit<SheetViewId>[] {
+  const arranged = arrangePanels<SheetViewId, { id: Id; rect: Rect }>(own, layout?.panels)
   const run = own.reduce((sum, panel) => sum + panel.rect.h, 0)
   return arranged.map((panel) => {
-    const { head, foot } = plotHeadFoot(panel.id, bands)
     const box = Math.max(LEAST_BOX, ...needs.map((need) => need[panel.id] ?? 0))
-    const needed = (head + foot + box) / run
+    const needed = (around(panel.id) + box) / run
     const share = panel.rect.h / run
     return {
       id: panel.id,
@@ -247,15 +270,20 @@ export function sectionGridFor(W: number, width: number, height: number): Sectio
 }
 
 /** What a chapter's sheets leave out (`plotBook`), for the layout's warnings and the preview's caption. */
+/** What a chapter of views down the sheet leaves out: a view cut at its frame, a chart too short to read. */
+export interface ViewsFit<Kind extends 'plan-profile' | 'charts'> {
+  kind: Kind
+  chapter: string
+  title: string
+  panels: PanelFit<SheetViewId>[]
+  /** Legend entries the widest sheet's one-row legend leaves out. */
+  legendLeftOut: number
+}
+
+/** What a chapter's sheets leave out (`plotBook`), for the layout's warnings and the preview's caption. */
 export type PlotBookFit =
-  | {
-      kind: 'plan-profile'
-      chapter: string
-      title: string
-      panels: PanelFit<PlotPanelId>[]
-      /** Legend entries the widest sheet's one-row legend leaves out. */
-      legendLeftOut: number
-    }
+  | ViewsFit<'plan-profile'>
+  | ViewsFit<'charts'>
   | {
       kind: 'sections'
       chapter: string
@@ -272,8 +300,10 @@ export type PlotBookFit =
 export function plotBookFitNotice(fits: readonly PlotBookFit[] | null | undefined): string | null {
   const lines: string[] = []
   for (const fit of fits ?? []) {
-    if (fit.kind === 'plan-profile') {
+    if (fit.kind === 'plan-profile' || fit.kind === 'charts') {
       const hidden = fit.panels.filter((panel) => panel.hidden)
+      const short = fit.kind === 'charts' ? 'too short for its axis to read' : 'cut at the frame'
+      const shorts = fit.kind === 'charts' ? 'too short for their axes to read' : 'cut at the frame'
       const names = (panels: typeof hidden) => panels.map((panel) => panel.name.toLowerCase()).join(' and the ')
       const cannot = hidden.filter((panel) => panel.cannot)
       if (cannot.length)
@@ -282,7 +312,7 @@ export function plotBookFitNotice(fits: readonly PlotBookFit[] | null | undefine
         )
       else if (hidden.length)
         lines.push(
-          `${fit.title}: the ${names(hidden)} ${hidden.length === 1 ? 'is' : 'are'} cut at the frame; make room under Layout.`,
+          `${fit.title}: the ${names(hidden)} ${hidden.length === 1 ? `is ${short}` : `are ${shorts}`}; make room under Layout.`,
         )
       if (fit.legendLeftOut)
         lines.push(
