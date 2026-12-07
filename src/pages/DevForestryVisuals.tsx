@@ -2541,8 +2541,13 @@ function DevForestryVisuals({
       const missing = missingScreenshotsNotice(views.filter((view) => !viewImages[view.id]).map((view) => view.name))
       const told = missing ? { notes: missing } : {}
       if (format === 'xlsx') {
-        const ExcelJS = await import('exceljs')
-        const buffer = await blockNoteWorkbook(note, ExcelJS)
+        const [ExcelJS, { brandForExport }, { excelLook }] = await Promise.all([
+          import('exceljs'),
+          import('@/branding/store'),
+          import('@/branding/reportLookExcel'),
+        ])
+        // The export brand's look on the workbook's own sheets; the planner's sheets keep their layout and look.
+        const buffer = await blockNoteWorkbook(note, ExcelJS, excelLook((await brandForExport()).brand))
         return {
           blob: new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
           fileName: blockNoteFileName(note, 'xlsx'),
@@ -4647,10 +4652,13 @@ function DevForestryVisuals({
           fileName: `${base}.docx`,
         }
       }
-      const [{ routeCardWorkbook }, ExcelJS] = await Promise.all([
+      const [{ routeCardWorkbook }, ExcelJS, { brandForExport }, { excelColour, excelLook }] = await Promise.all([
         import('@/lib/forestry/routeCard/excel'),
         import('exceljs'),
+        import('@/branding/store'),
+        import('@/branding/reportLookExcel'),
       ])
+      const { brand } = await brandForExport()
       const bytes = await routeCardWorkbook(
         {
           preset: routeCardPreset,
@@ -4658,6 +4666,10 @@ function DevForestryVisuals({
           considerations: assembled.report.considerations,
           notes: assembled.notes,
           figures: [...maps, ...views],
+          titleColour: (() => {
+            const look = excelLook(brand)
+            return look ? excelColour(look.look.colours.heading) : null
+          })(),
         },
         ExcelJS,
       )

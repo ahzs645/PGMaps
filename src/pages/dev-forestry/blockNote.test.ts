@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import * as ExcelJS from 'exceljs'
 import * as jspdf from 'jspdf'
+import { coloursLook, lookTable } from '@/branding/reportLook'
+import { excelLook } from '@/branding/reportLookExcel'
 
 import {
   blockNoteFileName,
@@ -46,6 +48,24 @@ const note = (extra: Partial<BlockNote> = {}): BlockNote => ({
 })
 
 describe('block note export', () => {
+  it('sets the brand on its own sheets and leaves the planner’s sheet as the planner has it', async () => {
+    const colours = { ink: '#111111', primary: '#0B5FFF', muted: '#555555', light: '#EEEEEE', line: '#CCCCCC' }
+    const look = excelLook({
+      brand: {
+        look: {
+          ...coloursLook({ colours } as never),
+          table: lookTable({ documentation: { tables: { style: 'ruled' } } }, { colours } as never),
+        },
+        profile: { colours } as never,
+      },
+    })
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.load(await blockNoteWorkbook(note(), ExcelJS, look))
+    expect(workbook.getWorksheet('Basis')!.getCell('A1').value).toBe('DRAFTED SENTENCE')
+    expect(workbook.getWorksheet('Other Considerations')!.getCell('B2').value).toBe('Visuals')
+    expect(workbook.getWorksheet('Other Considerations')!.getCell('B2').font?.color).toBeUndefined()
+  })
+
   it('writes the Visuals row where the planner keeps it, with the screenshots under it', async () => {
     const buffer = await blockNoteWorkbook(note(), ExcelJS)
     const workbook = new ExcelJS.Workbook()

@@ -112,6 +112,17 @@ look** off (`reportPdf`'s `brand`).
   the brand's faces (`configurePdfBrand`, as the road design's sheets do), and the field brief, block note and evidence
   package through `brandHelvetica` (`branding/pdf.ts`), which sets a writer's Helvetica in the brand's body face and its
   bold in the heading face.
+- **Logos**: the field brief and the block note print the printed logo (the user's own, else the brand's) at the right
+  of their title line (`printedPdfLogo` in `branding/raster.ts`, drawn by `drawPdfLogoRight`).
+
+## Excel files
+
+`reportLookExcel.ts` sets a look on a workbook a writer built with exceljs: `excelTable` gives a table's head and rows
+the table design (fills, rules, the head's colour and capitals; Excel has no letter spacing), `excelTitle` and
+`excelMuted` colour titles and notes. Excel carries no faces, so the brand's fonts stay out. Only PGMaps' own sheets
+take it: the block note's Block, Viewpoints, land status and Basis sheets, and the route card's Notes title. A sheet
+laid out as someone else's template (the planner's Other Considerations and Visual measures, the route card tool's
+two sheets) keeps that template's look, so a row still pastes into it.
 
 ## Choosing it
 
