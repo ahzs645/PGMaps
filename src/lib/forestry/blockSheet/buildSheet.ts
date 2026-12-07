@@ -8,6 +8,7 @@
 import type { RasterImage } from '@/lib/mapSheet/drawOps'
 import type { FrameProjection } from '@/lib/mapSheet/scale'
 import type { EmptyFields } from '@/lib/mapSheet/emptyFields'
+import type { SheetLayout } from '@/lib/mapSheet/sheetLayout'
 import { blockFacts, type BlockFacts } from './blockFacts'
 import {
   composeSheet,
@@ -48,6 +49,8 @@ export interface SheetBuild {
   maskOutsideBlock?: boolean
   /** What a field the person left empty prints (`ComposeInput.emptyFields`). */
   emptyFields?: EmptyFields
+  /** The sheet's own layout edits (`ComposeInput.layout`). */
+  layout?: SheetLayout
 }
 
 export interface SheetBuildDeps {
@@ -136,6 +139,7 @@ export async function buildSheet(run: SheetBuild, deps: SheetBuildDeps): Promise
     caveat: run.caveat,
     maskOutsideBlock: run.maskOutsideBlock,
     emptyFields: run.emptyFields,
+    layout: run.layout,
   })
   return { sheet, facts, missing: products.missing }
 }

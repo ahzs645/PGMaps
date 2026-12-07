@@ -30,6 +30,14 @@ import {
 import { areaSymbolOps, lineSymbolOps, pointSymbolOps, scaleStroke, swatchOps } from '@/lib/mapSheet/symbols'
 import { fitLabel, fitText, LABEL_LINE_HEIGHT, textWidth, wrapText } from '@/lib/mapSheet/textMetrics'
 import { emptyFieldText, type EmptyFields } from '@/lib/mapSheet/emptyFields'
+import {
+  arrangePanels,
+  mapScaleBarBox,
+  MAP_SCALE_BAR_PT,
+  northArrowBox,
+  type ScaleBarStyle,
+  type SheetLayout,
+} from '@/lib/mapSheet/sheetLayout'
 import { blockBounds, type BlockFacts, type BlockGeometry } from './blockFacts'
 import { operatingPlanBrand, operatingPlanLocator, operatingPlanTitle } from './operatingPlanPanels'
 import {
@@ -230,6 +238,11 @@ export interface ComposeInput {
    * Missing block facts (centre, area, elevations) are a data condition and always print "not recorded".
    */
   emptyFields?: EmptyFields
+  /**
+   * The sheet's own layout edits (`sheetLayout.ts`): the north arrow's spot and style, the scale bar's, and the
+   * panels' order and sizes. Absent prints the template as it is.
+   */
+  layout?: SheetLayout
 }
 
 export interface LegendItem {
@@ -706,53 +719,30 @@ export function composeSheet(input: ComposeInput): ComposedSheet {
     ops.push({ op: 'path', parts: along, closed: false, stroke: tick })
   }
 
-  // North arrow, bottom left inside the frame. The frame is north-up Web Mercator, so it points up.
-  {
-    const height = Math.min(preset.northArrowPt * k, frame.h * 0.14)
-    const width = height * 0.32
-    const cx = frame.x + Math.max(24 * k, frame.w * 0.035),
-      bottom = frame.y + frame.h - 14 * k
-    const top = bottom - height
-    const notch = bottom - height * 0.18
-    const outline: StrokeStyle = { color: '#ffffff', width: 3 * k, join: 'round' }
-    const red = SHEET_CHROME.northArrow
-    const needle: Point[] = [
-      [cx, top + height * 0.2],
-      [cx + width / 2, bottom],
-      [cx, notch],
-      [cx - width / 2, bottom],
-    ]
-    ops.push({ op: 'path', parts: [needle], closed: true, stroke: outline })
+  // North arrow, bottom left inside the frame unless the layout moves it. The frame is north-up Web Mercator, so it
+  // points up.
+  northArrow(ops, northArrowBox(frame, k, preset.northArrowPt, input.layout), input.layout?.north?.style ?? 'needle', k)
+  // A scale bar the layout puts on the map, on a white ground; otherwise it stays in the footer.
+  const mapBar = mapScaleBarBox(frame, k, input.layout)
+  if (mapBar) {
+    // The white ground fits the bar the scale draws, from the layout's corner.
+    const width = scaleBar(projection.scale, MAP_SCALE_BAR_PT * k).widthPt + 44 * k
     ops.push({
-      op: 'path',
-      parts: [
-        [
-          [cx, top + height * 0.2],
-          [cx, notch],
-          [cx - width / 2, bottom],
-        ],
-      ],
-      closed: true,
-      fill: red,
+      op: 'rect',
+      ...mapBar,
+      w: Math.min(mapBar.w, width),
+      fill: '#ffffff',
+      stroke: { color: SHEET_CHROME.line, width: 0.6 * k },
     })
-    ops.push({
-      op: 'path',
-      parts: [needle],
-      closed: true,
-      fill: undefined,
-      stroke: { color: red, width: 0.8 * k, join: 'round' },
-    })
-    ops.push({
-      op: 'text',
-      x: cx,
-      y: top + height * 0.15,
-      text: 'N',
-      size: Math.max(8, height * 0.2),
-      style: 'bold',
-      color: red,
-      align: 'center',
-      halo: { color: '#ffffff', width: 2 * k },
-    })
+    drawScaleBar(
+      ops,
+      sheet,
+      projection.scale,
+      mapBar.x + 6 * k,
+      mapBar.y + 4 * k,
+      MAP_SCALE_BAR_PT * k,
+      input.layout?.scale?.style ?? 'alternating',
+    )
   }
 
   if (input.base?.attribution)
@@ -809,7 +799,13 @@ export function composeSheet(input: ComposeInput): ComposedSheet {
   // A masked sheet says so once: in the source bar, where the sheet states its sources, or, on a
   // sheet without one, in the footer's map note.
   const maskInFooter = masked && !sheet.panels.some((panel) => panel.id === 'source')
-  for (const panel of sheet.panels) {
+  const edited = !!input.layout?.panels
+  for (const panel of arrangePanels(sheet.panels, input.layout?.panels)) {
+    // A panel the layout made smaller keeps its contents inside it rather than running into the next.
+    if (edited) {
+      const r = panel.rect
+      ops.push({ op: 'clip', parts: [rectRing(r.x - k, r.y - k, r.w + 2 * k, r.h + 2 * k)] })
+    }
     const body = panel.bare ? panel.rect : sectionBox(ops, sheet, panel.rect, panel.title ?? '', preset)
     switch (panel.id) {
       case 'blockInfo':
@@ -840,6 +836,7 @@ export function composeSheet(input: ComposeInput): ComposedSheet {
         operatingPlanLocator(ops, sheet, body, input)
         break
     }
+    if (edited) ops.push({ op: 'restore' })
   }
   return { width: sheet.width, height: sheet.height, ops, legend, classLegend, scale: projection.scale }
 }
@@ -1363,47 +1360,13 @@ function footer(
       color: '#000000',
     }),
   )
-  // Alternating bar: black and white segments, the left one halved.
-  const bar = scaleBar(projection.scale, body.w * 0.62)
-  const barX = body.x + pad + 4 * k,
-    labelSize = fontSize(sheet, 5)
-  const barY = row + labelSize + 5 * k,
-    barH = 2.2 * k
-  const segments: { x: number; w: number }[] = [
-    { x: barX, w: bar.segmentPt / 2 },
-    { x: barX + bar.segmentPt / 2, w: bar.segmentPt / 2 },
-    ...Array.from({ length: bar.rightSegments }, (_, i) => ({ x: barX + bar.segmentPt * (i + 1), w: bar.segmentPt })),
-  ]
-  segments.forEach((segment, i) =>
-    ops.push({
-      op: 'rect',
-      x: segment.x,
-      y: barY,
-      w: segment.w,
-      h: barH,
-      fill: i % 2 === 0 ? '#000000' : '#ffffff',
-      stroke: { color: '#000000', width: 0.6 * k },
-    }),
-  )
-  for (const label of bar.labels)
-    ops.push({
-      op: 'text',
-      x: barX + label.offsetPt,
-      y: barY - 2 * k,
-      text: label.value.toLocaleString('en-US'),
-      size: labelSize,
-      color: '#000000',
-      align: 'center',
-    })
-  ops.push({
-    op: 'text',
-    x: barX + bar.widthPt + 6 * k,
-    y: barY + barH,
-    text: 'Metres',
-    size: labelSize,
-    color: '#000000',
-  })
-  const divider = barY + barH + 5 * k
+  // The scale bar, unless the layout moved it onto the map or leaves only the ratio.
+  const style = input.layout?.scale?.style ?? 'alternating'
+  const inFooter = !input.layout?.scale?.at && style !== 'none'
+  const barBottom = inFooter
+    ? drawScaleBar(ops, sheet, projection.scale, body.x + pad + 4 * k, row, body.w * 0.62, style)
+    : row
+  const divider = barBottom + 5 * k
   ops.push({
     op: 'path',
     parts: [
@@ -1495,3 +1458,198 @@ function notesPanel(ops: DrawOp[], sheet: ResolvedSheet, body: Rect) {
     ])
   ops.push({ op: 'path', parts: rules, closed: false, stroke: { color: SHEET_CHROME.noteRule, width: 0.1 * k + 0.15 } })
 }
+
+/**
+ * A scale bar from (`x`, `top`): its labels over the bar, the bar, and "Metres" after it, at most `maxWidth` long.
+ * `alternating` is black and white segments, the left one halved; `line` a rule with ticks. Returns the bar's bottom.
+ */
+function drawScaleBar(
+  ops: DrawOp[],
+  sheet: ResolvedSheet,
+  scale: number,
+  x: number,
+  top: number,
+  maxWidth: number,
+  style: ScaleBarStyle,
+): number {
+  const k = sheet.k
+  const bar = scaleBar(scale, maxWidth)
+  const labelSize = fontSize(sheet, 5)
+  const barY = top + labelSize + 5 * k,
+    barH = 2.2 * k
+  if (style === 'line') {
+    const base = barY + barH
+    ops.push({
+      op: 'path',
+      parts: [
+        [
+          [x, base],
+          [x + bar.widthPt, base],
+        ],
+        ...bar.labels.map((label): Point[] => [
+          [x + label.offsetPt, base],
+          [x + label.offsetPt, barY - 0.5 * k],
+        ]),
+      ],
+      closed: false,
+      stroke: { color: '#000000', width: 0.8 * k },
+    })
+  } else {
+    const segments: { x: number; w: number }[] = [
+      { x, w: bar.segmentPt / 2 },
+      { x: x + bar.segmentPt / 2, w: bar.segmentPt / 2 },
+      ...Array.from({ length: bar.rightSegments }, (_, i) => ({ x: x + bar.segmentPt * (i + 1), w: bar.segmentPt })),
+    ]
+    segments.forEach((segment, i) =>
+      ops.push({
+        op: 'rect',
+        x: segment.x,
+        y: barY,
+        w: segment.w,
+        h: barH,
+        fill: i % 2 === 0 ? '#000000' : '#ffffff',
+        stroke: { color: '#000000', width: 0.6 * k },
+      }),
+    )
+  }
+  for (const label of bar.labels)
+    ops.push({
+      op: 'text',
+      x: x + label.offsetPt,
+      y: barY - 2 * k,
+      text: label.value.toLocaleString('en-US'),
+      size: labelSize,
+      color: '#000000',
+      align: 'center',
+    })
+  ops.push({
+    op: 'text',
+    x: x + bar.widthPt + 6 * k,
+    y: barY + barH,
+    text: 'Metres',
+    size: labelSize,
+    color: '#000000',
+  })
+  return barY + barH
+}
+
+/** The north arrow in `box`: PGMaps' red needle, a plain black arrow, a compass star, or nothing. */
+function northArrow(ops: DrawOp[], box: NorthArrowBoxOf, style: NorthArrowStyleOf, k: number) {
+  if (style === 'none') return
+  const { cx, top, bottom, width, height } = box
+  const outline: StrokeStyle = { color: '#ffffff', width: 3 * k, join: 'round' }
+  const letter = (y: number, color: string) =>
+    ops.push({
+      op: 'text',
+      x: cx,
+      y,
+      text: 'N',
+      size: Math.max(8, height * 0.2),
+      style: 'bold',
+      color,
+      align: 'center',
+      halo: { color: '#ffffff', width: 2 * k },
+    })
+  if (style === 'arrow') {
+    const headTop = top + height * 0.24,
+      headBottom = top + height * 0.52,
+      shaft = width * 0.16
+    const arrow: Point[] = [
+      [cx, headTop],
+      [cx + width / 2, headBottom],
+      [cx + shaft, headBottom],
+      [cx + shaft, bottom],
+      [cx - shaft, bottom],
+      [cx - shaft, headBottom],
+      [cx - width / 2, headBottom],
+    ]
+    ops.push({ op: 'path', parts: [arrow], closed: true, stroke: outline })
+    ops.push({ op: 'path', parts: [arrow], closed: true, fill: '#000000' })
+    letter(top + height * 0.17, '#000000')
+    return
+  }
+  if (style === 'compass') {
+    const cy = top + height * 0.6,
+      r = Math.min(width / 2, (bottom - top) * 0.4),
+      w = r * 0.28
+    const star: Point[] = [
+      [cx, cy - r],
+      [cx + w, cy - w],
+      [cx + r, cy],
+      [cx + w, cy + w],
+      [cx, cy + r],
+      [cx - w, cy + w],
+      [cx - r, cy],
+      [cx - w, cy - w],
+    ]
+    ops.push({ op: 'path', parts: [star], closed: true, stroke: outline })
+    ops.push({
+      op: 'path',
+      parts: [star],
+      closed: true,
+      fill: '#ffffff',
+      stroke: { color: '#000000', width: 0.8 * k, join: 'round' },
+    })
+    // The north and east halves of each point dark, as a compass rose shades them.
+    ops.push({
+      op: 'path',
+      parts: [
+        [
+          [cx, cy - r],
+          [cx + w, cy - w],
+          [cx, cy],
+        ],
+        [
+          [cx + r, cy],
+          [cx + w, cy + w],
+          [cx, cy],
+        ],
+        [
+          [cx, cy + r],
+          [cx - w, cy + w],
+          [cx, cy],
+        ],
+        [
+          [cx - r, cy],
+          [cx - w, cy - w],
+          [cx, cy],
+        ],
+      ],
+      closed: true,
+      fill: '#000000',
+    })
+    letter(cy - r - height * 0.06, '#000000')
+    return
+  }
+  const notch = bottom - height * 0.18
+  const red = SHEET_CHROME.northArrow
+  const needle: Point[] = [
+    [cx, top + height * 0.2],
+    [cx + width / 2, bottom],
+    [cx, notch],
+    [cx - width / 2, bottom],
+  ]
+  ops.push({ op: 'path', parts: [needle], closed: true, stroke: outline })
+  ops.push({
+    op: 'path',
+    parts: [
+      [
+        [cx, top + height * 0.2],
+        [cx, notch],
+        [cx - width / 2, bottom],
+      ],
+    ],
+    closed: true,
+    fill: red,
+  })
+  ops.push({
+    op: 'path',
+    parts: [needle],
+    closed: true,
+    fill: undefined,
+    stroke: { color: red, width: 0.8 * k, join: 'round' },
+  })
+  letter(top + height * 0.15, red)
+}
+type NorthArrowBoxOf = ReturnType<typeof northArrowBox>
+type NorthArrowStyleOf = NonNullable<NonNullable<SheetLayout['north']>['style']>

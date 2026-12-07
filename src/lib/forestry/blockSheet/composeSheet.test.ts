@@ -244,4 +244,34 @@ describe('composeSheet', () => {
     const roadsOnly = compose({ roads: sampleLayers.roads }, { maskOutsideBlock: true })
     expect(texts(roadsOnly.ops).some((t) => note.test(t.text))).toBe(false)
   })
+
+  it('draws the layout’s arrow, scale bar and panel order', () => {
+    const plain = compose({ block })
+    const edited = compose(
+      { block },
+      {
+        layout: {
+          north: { at: [0.9, 0.1], style: 'compass' },
+          scale: { at: [0.05, 0.9], style: 'line' },
+          panels: { order: ['legend', 'blockInfo', 'roadTable', 'footer'] },
+        },
+      },
+    )
+    const n = (ops: DrawOp[]) => texts(ops).find((op) => op.text === 'N')!
+    expect(n(edited.ops).x).toBeGreaterThan(n(plain.ops).x + 300)
+    // Both sheets print the bar once, with its "Metres".
+    expect(texts(edited.ops).filter((op) => op.text === 'Metres')).toHaveLength(1)
+    const metres = (ops: DrawOp[]) => texts(ops).find((op) => op.text === 'Metres')!
+    expect(metres(edited.ops).x).toBeLessThan(metres(plain.ops).x)
+    const heading = (ops: DrawOp[], text: string) => texts(ops).find((op) => op.text === text)!.y
+    expect(heading(edited.ops, 'Legend')).toBeLessThan(heading(edited.ops, 'Block Information'))
+    expect(heading(plain.ops, 'Legend')).toBeGreaterThan(heading(plain.ops, 'Block Information'))
+  })
+
+  it('leaves the arrow off and the ratio alone with those styles', () => {
+    const sheet = compose({ block }, { layout: { north: { style: 'none' }, scale: { style: 'none' } } })
+    expect(texts(sheet.ops).some((op) => op.text === 'N')).toBe(false)
+    expect(texts(sheet.ops).some((op) => op.text === 'Metres')).toBe(false)
+    expect(texts(sheet.ops).some((op) => op.text.startsWith('Scale = 1:10,000'))).toBe(true)
+  })
 })

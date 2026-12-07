@@ -445,6 +445,26 @@ road design guide's
   setup or the project.
 - **Copy image** on the preview builds the sheet in full and copies it as a PNG at `SHEET_PNG_DPI`.
 
+## Editing the layout
+
+Under **Layout** in a block sheet's setup, on the road designer and the visual quality page alike
+(`map-sheet-layout-editor.tsx`), a drawing of the sheet takes the sheet's own edits over its template
+(`src/lib/mapSheet/sheetLayout.ts`, applied by `composeSheet`):
+
+- **North arrow**: drag it on the map, or choose *Place north arrow* and click where it goes. Its style is the
+  red needle, a plain black arrow, a compass star or none. *Back to its own spot* returns it bottom left.
+- **Scale bar**: drag it, or choose *Place scale bar* and click; it then sits on the map on a white ground and
+  leaves the footer, which keeps the ratio. Its style is the alternating bar, a line with ticks, or the ratio
+  only. *Back in the footer* returns it.
+- **Panels**: drag the blue line between two panels to share their room differently, set a panel's share in
+  percent, or move it up or down (left or right on sheets with panels under the map). The panels stay in the
+  template's column or row; a panel made smaller keeps its contents inside it.
+
+Positions are fractions of the map and sizes shares of the panels' run, so a layout prints the same on any
+paper. Every format (PDF, SVG, PNG, a series' ZIP) prints it. Another sheet type starts from its own template.
+On the road designer a saved sheet setup keeps the layout with the sheet, paper and scale, so saving one keeps
+the layout as a preset, and its file carries it to another browser.
+
 ## Formats
 
 `sheetFile(sheet, format, deps)` (`src/lib/mapSheet/sheetFormats.ts`) writes a composed sheet as

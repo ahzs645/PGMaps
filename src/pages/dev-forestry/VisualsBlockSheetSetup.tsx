@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { PrintedPreparer } from '@/branding/PreparerProfile'
 import { MapSheetOutput } from '@/components/ui/map-sheet-output'
 import { MapSheetSetup } from '@/components/ui/map-sheet-setup'
+import { MapSheetLayoutEditor } from '@/components/ui/map-sheet-layout-editor'
 import { blockFacts } from '@/lib/forestry/blockSheet/blockFacts'
 import { sheetSetupFields } from '@/lib/forestry/blockSheet/setupFields'
 import {
@@ -109,6 +110,7 @@ export function VisualsBlockSheetForm({
                 block: settings.block,
                 style: settings.style,
                 output: settings.output,
+                layout: settings.layout,
               }),
             ),
           )
@@ -133,6 +135,13 @@ export function VisualsBlockSheetForm({
         }
         commentsLabel={preset.comments ? 'Block access comments' : undefined}
         commentsMaxLength={MAX_SHEET_COMMENTS_LENGTH}
+      />
+      <MapSheetLayoutEditor
+        template={preset.template}
+        paper={settings.paper}
+        arrowPt={preset.northArrowPt}
+        value={settings.layout}
+        onChange={(layout) => onChange({ ...settings, layout })}
       />
       <div className="grid gap-1.5" data-testid="visuals-block-sheet-output">
         <h5 className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">File</h5>
