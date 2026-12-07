@@ -1,39 +1,29 @@
 import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
+import { CheckboxField, FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { resolveSheet, type PanelId, type PaperId, type Rect, type SheetTemplate } from '@/lib/mapSheet/layout'
 import {
   arrangePanels,
+  fitPanelShares,
   isDefaultLayout,
   mapScaleBarBox,
   movePanel,
   movePanelBoundary,
   NORTH_ARROW_STYLES,
   northArrowBox,
+  PANEL_NAMES,
   panelAxis,
   panelOrder,
   panelShares,
   SCALE_BAR_STYLES,
   type FramePoint,
   type NorthArrowStyle,
+  type PanelFit,
   type ScaleBarStyle,
   type SheetLayout,
 } from '@/lib/mapSheet/sheetLayout'
-
-/** What a panel is called where its template gives it no title. */
-const PANEL_NAMES: Record<PanelId, string> = {
-  blockInfo: 'Block Information',
-  source: 'Source line',
-  legend: 'Legend',
-  roadTable: 'Road Information',
-  footer: 'Scale, date and logo',
-  comments: 'Block Access Comments',
-  notes: 'Notes',
-  branding: 'Branding',
-  locator: 'Project Location',
-}
 
 type Placing = 'north' | 'scale'
 type Drag =
@@ -54,6 +44,7 @@ export function MapSheetLayoutEditor({
   arrowPt,
   value,
   onChange,
+  fit,
 }: {
   template: SheetTemplate
   paper: PaperId
@@ -61,16 +52,38 @@ export function MapSheetLayoutEditor({
   arrowPt: number
   value: SheetLayout
   onChange: (next: SheetLayout) => void
+  /**
+   * The panels' room as the last preview printed them (`ComposedSheet.panels`): which hide part of their contents,
+   * and what each needs. Absent until a preview has been drawn.
+   */
+  fit?: readonly PanelFit[] | null
 }) {
   const sheet = resolveSheet(template, paper)
   const { frame, k } = sheet
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [placing, setPlacing] = useState<Placing>('north')
-  const panels = arrangePanels(sheet.panels, value.panels)
   const axis = panelAxis(sheet.panels)
   const order = panelOrder(sheet.panels, value.panels)
-  const shares = panelShares(sheet.panels, value.panels)
+  const own = panelShares(sheet.panels, value.panels)
+  const needed = fit ? Object.fromEntries(fit.map((panel) => [panel.id, panel.needed])) : null
+  // With *Make room automatically* the sheet prints the fitted shares, so the drawing and the numbers show them.
+  const shares = value.panels?.fit && needed ? fitPanelShares(own, needed) : own
+  const panels = arrangePanels(sheet.panels, {
+    ...value.panels,
+    order,
+    sizes: shares as Partial<Record<PanelId, number>>,
+  })
+  const hidden = (fit ?? []).filter((panel) => panel.hidden && order.includes(panel.id))
+  const makeRoom = () =>
+    needed &&
+    set({
+      panels: {
+        ...value.panels,
+        order,
+        sizes: fitPanelShares(own, needed) as Partial<Record<PanelId, number>>,
+      },
+    })
   const northStyle = value.north?.style ?? 'needle'
   const scaleStyle = value.scale?.style ?? 'alternating'
   const arrow = northArrowBox(frame, k, arrowPt, value)
@@ -345,6 +358,49 @@ export function MapSheetLayoutEditor({
           </Button>
         </div>
       </div>
+      {hidden.length > 0 && !value.panels?.fit && (
+        <div
+          role="status"
+          className="grid gap-1.5 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+          data-testid="sheet-layout-hidden"
+        >
+          <p className="flex gap-1.5">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              {hidden.map((panel) => panel.name).join(', ')} {hidden.length === 1 ? 'is' : 'are'} too small to print all
+              of {hidden.length === 1 ? 'its' : 'their'} contents
+              {hidden.length === 1
+                ? `: it needs about ${Math.ceil(hidden[0].needed * 100)} % and has ${Math.round(hidden[0].share * 100)} %.`
+                : '.'}
+              {hidden.some((panel) => panel.cannot) ? ' Even the whole column would not hold everything.' : ''}
+            </span>
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="2xs"
+            className="justify-self-start bg-background"
+            onClick={makeRoom}
+            data-testid="sheet-layout-make-room"
+          >
+            Make room
+          </Button>
+        </div>
+      )}
+      {axis && (
+        <CheckboxField
+          label="Make room automatically"
+          description="A panel whose contents need more room takes it from panels with room to spare, so nothing is hidden."
+          checked={!!value.panels?.fit}
+          onCheckedChange={(checked) => {
+            const next = { ...value.panels }
+            if (checked) next.fit = true
+            else delete next.fit
+            set({ panels: Object.keys(next).length ? next : undefined })
+          }}
+          data-testid="sheet-layout-fit"
+        />
+      )}
       {axis && (
         <div className="grid gap-1" data-testid="sheet-layout-panels">
           <div className="flex items-center justify-between gap-2">
@@ -365,8 +421,14 @@ export function MapSheetLayoutEditor({
               const name = panel.title ?? PANEL_NAMES[id]
               return (
                 <li key={id} className="flex items-center gap-1.5 text-xs" data-testid={`sheet-layout-panel-${id}`}>
-                  <span className="min-w-0 flex-1 truncate" title={name}>
-                    {name}
+                  <span className="flex min-w-0 flex-1 items-center gap-1" title={name}>
+                    <span className="truncate">{name}</span>
+                    {hidden.some((panel) => panel.id === id) && (
+                      <AlertTriangle
+                        className="size-3 shrink-0 text-amber-600"
+                        aria-label="Too small to print all of it"
+                      />
+                    )}
                   </span>
                   <input
                     aria-label={`${name} size, percent of the panels`}
@@ -376,6 +438,7 @@ export function MapSheetLayoutEditor({
                     step={1}
                     className={`${FORM_INPUT_CLASS} h-7 !w-16 shrink-0 py-0.5 tabular-nums`}
                     value={Math.round(shares[id] * 100)}
+                    disabled={!!value.panels?.fit}
                     onChange={(event) => {
                       const percent = Number(event.target.value)
                       if (!Number.isFinite(percent) || percent < 5 || percent > 90) return

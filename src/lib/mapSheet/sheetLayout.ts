@@ -29,8 +29,58 @@ export interface SheetLayout {
   north?: { at?: FramePoint; style?: NorthArrowStyle }
   /** `at`: the bar's top-left corner on the map; absent keeps it in the sheet's footer. */
   scale?: { at?: FramePoint; style?: ScaleBarStyle }
-  /** The panels' order along the column or row they share, and each one's share of its length. */
-  panels?: { order?: PanelId[]; sizes?: Partial<Record<PanelId, number>> }
+  /**
+   * The panels' order along the column or row they share, and each one's share of its length. `fit`: a panel whose
+   * contents need more room than its share takes it from panels with room to spare (`fitPanelShares`).
+   */
+  panels?: { order?: PanelId[]; sizes?: Partial<Record<PanelId, number>>; fit?: boolean }
+}
+
+/** What a panel is called where its template gives it no title. */
+export const PANEL_NAMES: Record<PanelId, string> = {
+  blockInfo: 'Block Information',
+  source: 'Source line',
+  legend: 'Legend',
+  roadTable: 'Road Information',
+  footer: 'Scale, date and logo',
+  comments: 'Block Access Comments',
+  notes: 'Notes',
+  branding: 'Branding',
+  locator: 'Project Location',
+}
+
+/** A panel's room on a composed sheet: its share of the run, the share its contents need, and whether it hides some. */
+export interface PanelFit {
+  id: PanelId
+  name: string
+  share: number
+  needed: number
+  /** Shorter than its contents need: part of them is not printed. */
+  hidden: boolean
+  /** Even the whole run would not hold them. */
+  cannot?: boolean
+}
+
+/**
+ * Shares in which every panel has at least the room its contents need (`needed`), taken from panels with room to
+ * spare, in proportion to what each spares. When the panels together need more than the run, each keeps its need
+ * scaled down alike. Shares sum to 1.
+ */
+export function fitPanelShares(
+  shares: Readonly<Record<string, number>>,
+  needed: Readonly<Record<string, number>>,
+): Record<string, number> {
+  const ids = Object.keys(shares)
+  const need = (id: string) => Math.max(MIN_PANEL_SHARE, needed[id] ?? 0)
+  const short = ids.filter((id) => need(id) > shares[id])
+  if (!short.length) return { ...shares }
+  const deficit = short.reduce((sum, id) => sum + need(id) - shares[id], 0)
+  const spare = Object.fromEntries(ids.map((id) => [id, short.includes(id) ? 0 : Math.max(0, shares[id] - need(id))]))
+  const total = Object.values(spare).reduce((a, b) => a + b, 0)
+  const take = Math.min(1, total > 0 ? deficit / total : 0)
+  const next = Object.fromEntries(ids.map((id) => [id, short.includes(id) ? need(id) : shares[id] - spare[id] * take]))
+  const sum = Object.values(next).reduce((a, b) => a + b, 0)
+  return Object.fromEntries(ids.map((id) => [id, next[id] / sum]))
 }
 
 /** The smallest share of the panels' run a panel keeps, so none can be dragged away. */
@@ -78,8 +128,13 @@ export function parseSheetLayout(raw: unknown): SheetLayout {
       for (const [id, value] of Object.entries(panels.sizes as Record<string, unknown>))
         if (PANELS.includes(id as PanelId) && typeof value === 'number' && value > 0 && value <= 1)
           sizes[id as PanelId] = value
-    if (order.length || Object.keys(sizes).length)
-      layout.panels = { ...(order.length ? { order } : {}), ...(Object.keys(sizes).length ? { sizes } : {}) }
+    const fit = panels.fit === true
+    if (order.length || Object.keys(sizes).length || fit)
+      layout.panels = {
+        ...(order.length ? { order } : {}),
+        ...(Object.keys(sizes).length ? { sizes } : {}),
+        ...(fit ? { fit } : {}),
+      }
   }
   return layout
 }
@@ -232,3 +287,12 @@ export function mapScaleBarBox(frame: Rect, k: number, layout?: SheetLayout): Re
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
+
+/** A sentence naming the panels that hide part of their contents, or null when none does. */
+export function hiddenPanelsNotice(fit: readonly PanelFit[] | null | undefined): string | null {
+  const hidden = (fit ?? []).filter((panel) => panel.hidden)
+  if (!hidden.length) return null
+  const names = hidden.map((panel) => panel.name)
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
+  return `${list} ${hidden.length === 1 ? 'is' : 'are'} too small to print everything: make room under Layout.`
+}

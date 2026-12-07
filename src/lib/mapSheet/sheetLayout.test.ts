@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { FIELD_SIDE_PANEL, IMAGERY_PORTRAIT, resolveSheet } from './layout'
 import {
   arrangePanels,
+  fitPanelShares,
   mapScaleBarBox,
   movePanel,
   movePanelBoundary,
@@ -72,5 +73,16 @@ describe('sheet layout', () => {
     const bar = mapScaleBarBox(field.frame, 1, { scale: { at: [1, 1] } })!
     expect(bar.x + bar.w).toBeCloseTo(field.frame.x + field.frame.w)
     expect(mapScaleBarBox(field.frame, 1, { scale: { at: [0.5, 0.5], style: 'none' } })).toBeNull()
+  })
+
+  it('fits shares to what each panel needs, from the room others spare', () => {
+    const fitted = fitPanelShares({ a: 0.2, b: 0.1, c: 0.7 }, { a: 0.1, b: 0.3, c: 0.2 })
+    expect(fitted.b).toBeCloseTo(0.3)
+    expect(fitted.a + fitted.b + fitted.c).toBeCloseTo(1)
+    expect(fitted.a).toBeGreaterThanOrEqual(0.1 - 1e-9)
+    // Asking for more than the run: each keeps its need, scaled alike.
+    const over = fitPanelShares({ a: 0.5, b: 0.5 }, { a: 0.9, b: 0.6 })
+    expect(over.a / over.b).toBeCloseTo(0.9 / 0.6)
+    expect(parseSheetLayout({ panels: { fit: true } })).toEqual({ panels: { fit: true } })
   })
 })

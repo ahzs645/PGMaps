@@ -459,6 +459,14 @@ Under **Layout** in a block sheet's setup, on the road designer and the visual q
 - **Panels**: drag the blue line between two panels to share their room differently, set a panel's share in
   percent, or move it up or down (left or right on sheets with panels under the map). The panels stay in the
   template's column or row; a panel made smaller keeps its contents inside it.
+- **Panels that hide something**: each preview measures how much room every panel's contents need
+  (`src/lib/mapSheet/panelFit.ts`: the panel is drawn at trial lengths off the sheet, and the shortest length at
+  which it prints everything, inside its box, is its need). A panel shorter than that and shorter than its
+  template is named over the preview and in the Layout section, with its need and its share. *Make room* sets it to
+  its need, taking the room from panels with some to spare; *Make room automatically* does that on every sheet,
+  a series' pages included, so a longer road list or legend never hides rows. The template's own sizes are never
+  flagged, since the template itself cuts a long block note short. Road table rows keep at least their text's
+  height, so a squeezed table runs past its box and is reported rather than overlapping.
 
 Positions are fractions of the map and sizes shares of the panels' run, so a layout prints the same on any
 paper. Every format (PDF, SVG, PNG, a series' ZIP) prints it. Another sheet type starts from its own template.

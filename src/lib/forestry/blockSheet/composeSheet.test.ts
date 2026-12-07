@@ -274,4 +274,18 @@ describe('composeSheet', () => {
     expect(texts(sheet.ops).some((op) => op.text === 'Metres')).toBe(false)
     expect(texts(sheet.ops).some((op) => op.text.startsWith('Scale = 1:10,000'))).toBe(true)
   })
+
+  it('says which panel hides part of its contents, and makes room when asked', () => {
+    const roads = sampleLayers.roads!
+    expect(compose({ block, roads }).panels.some((panel) => panel.hidden)).toBe(false)
+    const squeezed = { panels: { sizes: { roadTable: 0.06 } } }
+    const tight = compose({ block, roads }, { layout: squeezed })
+    expect(tight.panels.filter((panel) => panel.hidden).map((panel) => panel.id)).toEqual(['roadTable'])
+    const table = tight.panels.find((panel) => panel.id === 'roadTable')!
+    expect(table.name).toBe('Road Information')
+    expect(table.needed).toBeGreaterThan(table.share)
+    const fitted = compose({ block, roads }, { layout: { panels: { ...squeezed.panels, fit: true } } })
+    expect(fitted.panels.some((panel) => panel.hidden)).toBe(false)
+    expect(fitted.panels.find((panel) => panel.id === 'roadTable')!.share).toBeGreaterThanOrEqual(table.needed - 0.01)
+  })
 })

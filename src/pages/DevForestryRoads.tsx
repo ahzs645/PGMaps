@@ -5095,6 +5095,11 @@ export default function DevForestryRoads({
         }`
       }
       const preview = await sheets.blockSheetPreview(run)
+      // A panel too small for its contents is named under the preview and in the Layout section, with a fix there.
+      const panels = preview.built.sheet.panels
+      blockSheet.reportPanelFit(panels)
+      const hidden = (await import('@/lib/mapSheet/sheetLayout')).hiddenPanelsNotice(panels)
+      if (hidden) caption = caption ? `${caption} ${hidden}` : hidden
       // The copy builds the sheet in full on its own click: imagery and terrain at print resolution.
       const full = { ...run, signal: undefined }
       return {

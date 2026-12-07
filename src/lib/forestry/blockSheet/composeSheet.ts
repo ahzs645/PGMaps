@@ -30,9 +30,15 @@ import {
 import { areaSymbolOps, lineSymbolOps, pointSymbolOps, scaleStroke, swatchOps } from '@/lib/mapSheet/symbols'
 import { fitLabel, fitText, LABEL_LINE_HEIGHT, textWidth, wrapText } from '@/lib/mapSheet/textMetrics'
 import { emptyFieldText, type EmptyFields } from '@/lib/mapSheet/emptyFields'
+import { panelNeed } from '@/lib/mapSheet/panelFit'
 import {
   arrangePanels,
+  fitPanelShares,
   mapScaleBarBox,
+  PANEL_NAMES,
+  panelAxis,
+  panelShares,
+  type PanelFit,
   MAP_SCALE_BAR_PT,
   northArrowBox,
   type ScaleBarStyle,
@@ -258,6 +264,11 @@ export interface ComposedSheet {
   legend: LegendItem[]
   classLegend: ClassSymbol[]
   scale: number
+  /**
+   * Each panel's room along the column or row the panels share, and whether it hides part of its contents
+   * (`panelNeed`); empty when the panels share neither.
+   */
+  panels: PanelFit[]
 }
 
 const NOT_RECORDED = 'not recorded'
@@ -799,46 +810,99 @@ export function composeSheet(input: ComposeInput): ComposedSheet {
   // A masked sheet says so once: in the source bar, where the sheet states its sources, or, on a
   // sheet without one, in the footer's map note.
   const maskInFooter = masked && !sheet.panels.some((panel) => panel.id === 'source')
+  const drawPanel = (target: DrawOp[], panel: ResolvedSheet['panels'][number]) => {
+    const body = panel.bare ? panel.rect : sectionBox(target, sheet, panel.rect, panel.title ?? '', preset)
+    switch (panel.id) {
+      case 'blockInfo':
+        blockInfo(target, sheet, preset, body, input, projection, maskInFooter)
+        break
+      case 'source':
+        sourceBar(target, sheet, body, input, masked)
+        break
+      case 'legend':
+        legendPanel(target, sheet, preset, body, legend, classLegend)
+        break
+      case 'roadTable':
+        roadTable(target, sheet, body, roads, input.issue, emptyTyped(input))
+        break
+      case 'footer':
+        footer(target, sheet, body, input, projection, maskInFooter)
+        break
+      case 'comments':
+        commentsPanel(target, sheet, body, input.comments ?? '')
+        break
+      case 'notes':
+        notesPanel(target, sheet, body)
+        break
+      case 'branding':
+        operatingPlanBrand(target, sheet, body, input)
+        break
+      case 'locator':
+        operatingPlanLocator(target, sheet, body, input)
+        break
+    }
+  }
+  // What each panel's contents need along the run the panels share, drawn at trial lengths off the sheet.
+  const axis = panelAxis(sheet.panels)
+  const length = (r: Rect) => (axis === 'row' ? r.w : r.h)
+  const run = sheet.panels.reduce((sum, panel) => sum + length(panel.rect), 0)
+  const needs = axis
+    ? Object.fromEntries(
+        sheet.panels.map((panel) => {
+          const need = panelNeed(
+            (rect) => {
+              const scratch: DrawOp[] = []
+              drawPanel(scratch, { ...panel, rect })
+              return scratch
+            },
+            panel.rect,
+            axis,
+            run,
+            1.5 * k,
+          )
+          return [panel.id, { share: Math.min(1, (need.length + 2 * k) / run), cannot: need.cannot }]
+        }),
+      )
+    : {}
+  let layoutPanels = input.layout?.panels
+  if (axis && layoutPanels?.fit) {
+    // The layout asks for room for every panel's contents: shares come from panels with room to spare.
+    const sizes = fitPanelShares(
+      panelShares(sheet.panels, layoutPanels),
+      Object.fromEntries(Object.entries(needs).map(([id, need]) => [id, need.share])),
+    )
+    layoutPanels = { ...layoutPanels, sizes }
+  }
+  const arranged = arrangePanels(sheet.panels, layoutPanels)
   const edited = !!input.layout?.panels
-  for (const panel of arrangePanels(sheet.panels, input.layout?.panels)) {
+  for (const panel of arranged) {
     // A panel the layout made smaller keeps its contents inside it rather than running into the next.
     if (edited) {
       const r = panel.rect
       ops.push({ op: 'clip', parts: [rectRing(r.x - k, r.y - k, r.w + 2 * k, r.h + 2 * k)] })
     }
-    const body = panel.bare ? panel.rect : sectionBox(ops, sheet, panel.rect, panel.title ?? '', preset)
-    switch (panel.id) {
-      case 'blockInfo':
-        blockInfo(ops, sheet, preset, body, input, projection, maskInFooter)
-        break
-      case 'source':
-        sourceBar(ops, sheet, body, input, masked)
-        break
-      case 'legend':
-        legendPanel(ops, sheet, preset, body, legend, classLegend)
-        break
-      case 'roadTable':
-        roadTable(ops, sheet, body, roads, input.issue, emptyTyped(input))
-        break
-      case 'footer':
-        footer(ops, sheet, body, input, projection, maskInFooter)
-        break
-      case 'comments':
-        commentsPanel(ops, sheet, body, input.comments ?? '')
-        break
-      case 'notes':
-        notesPanel(ops, sheet, body)
-        break
-      case 'branding':
-        operatingPlanBrand(ops, sheet, body, input)
-        break
-      case 'locator':
-        operatingPlanLocator(ops, sheet, body, input)
-        break
-    }
+    drawPanel(ops, panel)
     if (edited) ops.push({ op: 'restore' })
   }
-  return { width: sheet.width, height: sheet.height, ops, legend, classLegend, scale: projection.scale }
+  // A panel hides something when it is shorter than its contents need; one at its template's length or longer is
+  // never flagged, since the template itself cuts a long note short.
+  const template = Object.fromEntries(sheet.panels.map((panel) => [panel.id, length(panel.rect) / run]))
+  const slack = (2 * k) / run
+  const panels: PanelFit[] = axis
+    ? arranged.map((panel) => {
+        const share = length(panel.rect) / run
+        const need = needs[panel.id]
+        return {
+          id: panel.id,
+          name: panel.title ?? PANEL_NAMES[panel.id],
+          share,
+          needed: need.share,
+          hidden: share + 1e-6 < Math.min(need.share - slack, template[panel.id]),
+          ...(need.cannot ? { cannot: true } : {}),
+        }
+      })
+    : []
+  return { width: sheet.width, height: sheet.height, ops, legend, classLegend, scale: projection.scale, panels }
 }
 
 /** A white panel with a #ffd37f header bar; returns the space under the bar. */
@@ -1229,7 +1293,9 @@ function roadTable(
   })
   const top = body.y + summaryHeight
   const headerHeight = 11.1 * k
-  const rowHeight = (body.y + body.h - top - headerHeight) / ROAD_TABLE_ROWS
+  // Rows share the room under the header, never shorter than their text: a table squeezed below that runs past its
+  // panel, which the sheet reports as hiding rows (`panelNeed`).
+  const rowHeight = Math.max(fontSize(sheet, 6) * 1.3, (body.y + body.h - top - headerHeight) / ROAD_TABLE_ROWS)
   // Column fractions of the table width, from the reference sheet.
   const fractions = [0.1, 0.175, 0.225]
   const half = body.w / 2
