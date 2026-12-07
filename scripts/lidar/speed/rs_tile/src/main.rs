@@ -20,8 +20,8 @@
 //!   80 m are dropped and below 0 set to 0.
 //!
 //! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
-//!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path and
-//!   reports how many cells agree. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
+//!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path,
+//!   reports how many cells agree, and traces the CHM cells more than 1 cm apart return by return. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
 //!   metre above the ground, 20 by default) instead of reading a LAZ.
 //!
 //! Writes `bem.f32` and `chm.f32` (row-major from the top-left, NaN where empty) and `rs_tile.json`
@@ -629,10 +629,29 @@ fn main() {
         by_gpu.sort_by_key(|c| (c.r0, c.c0));
         let cpu_sorted: Vec<ChunkOut> = by_cpu.into_iter().map(|c| ChunkOut { bem: c.bem.clone(), chm: c.chm.clone(), ..*c }).collect();
         let gpu_sorted: Vec<ChunkOut> = by_gpu.into_iter().map(|c| ChunkOut { bem: c.bem.clone(), chm: c.chm.clone(), ..*c }).collect();
+        // the CHM cells that differ by more than a centimetre (or are filled in one only), worst first
+        let mut differ: Vec<(usize, usize, f32, f32)> = vec![];
+        for (a, b) in cpu_sorted.iter().zip(&gpu_sorted) {
+            for (j, (x, y)) in a.chm.iter().zip(&b.chm).enumerate() {
+                if x.is_nan() != y.is_nan() || (x - y).abs() > 0.01 {
+                    differ.push((a.c0 + j % a.cw, a.r0 + j / a.cw, *x, *y));
+                }
+            }
+        }
+        let gap = |d: &(usize, usize, f32, f32)| if d.2.is_nan() || d.3.is_nan() { f32::INFINITY } else { (d.2 - d.3).abs() };
+        differ.sort_by(|a, b| gap(b).total_cmp(&gap(a)));
+        let ndiffer = differ.len();
+        differ.truncate(10);
+        #[cfg(feature = "gpu")]
+        let traced = gpu::trace(&r, &ground_in, &returns_in, &gpu::Grid { x0, y1, w, h, ncx, chunk_cells: (CHUNK / res) as usize }, &differ);
+        #[cfg(not(feature = "gpu"))]
+        let traced = serde_json::Value::Null;
         check_info = serde_json::json!({
             "cpu_ground_and_heights_wall_s": (cpu_s * 100.0).round() / 100.0,
             "bem": agreement(&flat(&cpu_sorted, |c| &c.bem), &flat(&gpu_sorted, |c| &c.bem)),
             "chm": agreement(&flat(&cpu_sorted, |c| &c.chm), &flat(&gpu_sorted, |c| &c.chm)),
+            "chm_cells_over_1cm": ndiffer,
+            "traced": traced,
         });
     }
     let tri_cpu: f64 = chunks.iter().map(|c| c.triangulate_s).sum();

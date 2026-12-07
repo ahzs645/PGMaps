@@ -1,8 +1,8 @@
 # Making the LiDAR area run faster: five changes measured (6 December 2026)
 
 What each of five proposed changes to the area run (`scripts/lidar/area-run/`, `docs/lidar-area-run.md`)
-does to its time and its products, measured on Google Colab VMs with `scripts/lidar/speed/` (README
-there). No point cloud left the VMs. Tiles: FAIB's two finished tiles used in the earlier comparisons
+does to its time and its products, measured on cloud VMs with a T4 or an L4 GPU with `scripts/lidar/speed/`
+(README there). No point cloud left the VMs. Tiles: FAIB's two finished tiles used in the earlier comparisons
 (`092k004_2_1_1`, 86 million returns; `093b097_4_3_3`), Eaglet's median tile (108 million returns)
 and a 3 × 3 block of Eaglet's tiles. FAIB's products were read from its own distribution.
 
@@ -28,6 +28,11 @@ and a 3 × 3 block of Eaglet's tiles. FAIB's products were read from its own dis
   because it interpolates the ground at each return rather than at the cell, its CHM is
   identical to FAIB's in 90–91 % of cells against 75–76 % for the GPU's. Bare earth and slope agree as
   before (96 % of cells identical, 99.95 % within 5 cm; slope classes 99.97–99.99 %).
+- **The Rust engine with its heights on the GPU makes the bare earth and CHM of the proposal's chart
+  tile in 16.9 s on a T4 GPU with 2 vCPUs** (23.7 s on the CPUs alone), against 28.4 s for the CuPy
+  GPU code and 105.7 s for lidR on the same VM type: 6.3 times as fast as lidR. Its products agree
+  with the CPU path within 0.3 mm (bare earth) and 7 mm (CHM) in every cell, and with FAIB exactly as
+  the CPU path does. On 2 vCPUs what is left is the CPU's triangulation.
 - **With a 20 m border from the tiles around it, each tile's products are exactly those of one
   triangulation over the whole area**, so tiles can be written on one Albers lattice and joined by an
   index (a GDAL VRT built in 12 ms) with no mosaic and no seam filling. Without the border, cells
@@ -54,7 +59,7 @@ with 24 streams each for 60 s: 13.4 + 20.4 + 17.1 + 21.9 = **72.8 MB/s together*
 straight after: **85.0 MB/s**. The limit is the store's, or the line in front of it, not the VM's.
 
 The store is `nrs.objectstore.gov.bc.ca`, 142.34.213.132, the Province's own network in Victoria.
-Connecting took 63–175 ms from the VMs. Running next to it is the ministry's question; from Colab,
+Connecting took 63–175 ms from the VMs. Running next to it is the ministry's question; from these VMs,
 what helps is about 24 streams on one VM.
 
 ## Reading only the fields used
@@ -181,6 +186,65 @@ chunk's count from the header and checks the total. Writers also differ on wheth
 byte count includes the 8-byte offset in front of it (laz-rs's own writer counts it, LidarBC's files do
 not); the engine fits the counts to where the chunk table starts.
 
+## The GPU path
+
+`rs_tile --gpu` (wgpu 30 through OpenGL ES 3.2 with no display; `gpu.rs`, `heights.wgsl`) keeps the
+Rust engine's reading, its Albers step and its TIN, triangulated by spade on the CPU, and moves the
+heights to the GPU: each ground triangle is rasterised over the cells and returns under it, the bare
+earth read at each cell centre and each return's height above the ground, the highest kept per 1 m
+cell. `--gpu-check` runs the CPU path too and compares every cell. Run with `gpu_job.sh` on a T4 GPU
+(2 vCPUs of a 2.0 GHz Xeon) and an L4 GPU (12 vCPUs), on FAIB's two tiles and their grid.
+
+**One cell 0.15 m out, traced.** The first build put one CHM cell of `093b097_4_3_3` 0.15 m from the
+CPU path's. Traced return by return, its highest return (21.25 m) lay in a ground triangle of 0.003 m²
+whose corners were 8.3 m apart in height, a sliver on a near-vertical step. The shader held positions
+as f32 metres from the chunk's corner, good to about 0.015 mm at 250 m; across a sliver a few
+millimetres wide that moved the ground under the return by 0.15–0.18 m. Positions now reach the GPU
+as whole metres and an f32 fraction, and each triangle is tested relative to one of its corners,
+where whole metres subtract exactly.
+
+**The CPU work round the kernels.** Batches are planned before triangulating (a TIN of n points has
+at most 2n − 5 triangles); each batch's chunks are triangulated in parallel on a thread of their own
+while the GPU runs the batch before; the prefix sum that places each triangle's cells runs on the GPU,
+so a batch is one submission and one read-back.
+
+Against the CPU path, every cell: bare earth within 0.07 mm (`092k004_2_1_1`) and 0.3 mm
+(`093b097_4_3_3`), CHM within 5.0 mm and 7.0 mm, no cell more than 1 cm apart. Against FAIB the two
+paths score the same to the figure: bare earth mean error 2.6 mm; CHM identical in 91.3 % and 89.6 %
+of interior cells, within 10 cm in 97.7 % and 97.3 %; 1 m slope class the same in 99.8 % and 99.5 %.
+
+Ground and heights, wall seconds, CPU path / GPU path (the first build's GPU figure in brackets):
+
+| GPU, vCPUs | `092k004_2_1_1` | `093b097_4_3_3` |
+|---|---:|---:|
+| T4, 2 | 37.1 / 15.1 (18.8) | 54.8 / 19.3 (25.6) |
+| L4, 2 | 23.2 / 8.9 (12.0) | 36.4 / 11.6 (15.9) |
+| L4, 12 | 6.3 / 4.0 (6.1) | 9.2 / 5.3 (8.3) |
+
+On the T4, `093b097_4_3_3`'s 19.3 s is 14.3 s of waiting for the CPU to triangulate and prepare the
+first batch (28.2 and 5.5 CPU-seconds on 2 vCPUs), 2.8 s of upload, 1.8 s of kernels and read-back and
+0.2 s of start-up. A tile is two batches, so only the second batch's triangulation overlaps the GPU.
+Whole tiles on the T4, start to end: the CPU path 71 s and 107 s, the GPU path about 49 s and 71 s, of
+which decompression is 26 s and 39 s.
+
+**The proposal's chart tile.** `chart_job.sh` on LidarBC 083D047 2.3.4 (28.06 million returns), raw
+LAZ to bare earth and CHM on the tile's own UTM grid, three runs of each path, each its own process:
+
+| GPU, vCPUs | CPU path, runs (median) | GPU path, runs (median) |
+|---|---:|---:|
+| T4, 2 | 24.5 / 23.7 / 23.2 s (23.7 s) | 18.6 / 16.7 / 16.9 s (16.9 s) |
+| L4, 12 | 5.6 / 5.2 / 5.5 s (5.5 s) | 5.0 / 4.9 / 4.8 s (4.9 s) |
+
+On the T4 that is 6.3 times as fast as lidR (105.7 s) and 1.7 times as fast as the CuPy GPU code
+(28.4 s), both timed on the same VM type (`lidar-chm-methods-and-sources-2026-12-03.md`). These are
+`rs_tile`'s own clock, from the start of the process to the rasters written as raw f32; the other
+tools were timed from outside the process. With 12 vCPUs the triangulation is no longer the wait, and
+the GPU saves under a second.
+
+What is left on a small VM is spade's triangulation on the CPU. A GPU Delaunay, as the CuPy code uses,
+would take it off; reading the next tile while this one triangulates would hide decompression on a
+VM with cores to spare.
+
 ## Edge buffers and an index instead of the mosaic
 
 `edge_job.py` on the 8-vCPU VM: a 3 × 3 block of Eaglet's tiles, each run three ways on its own
@@ -234,4 +298,5 @@ From the figures above (arithmetic, not a measured run):
 `scripts/lidar/speed/`: `speed_job.py` (downloads, decode, where), `reproject.py` (closed-form UTM to
 BC Albers, with its check against PROJ), `onepass_gpu.py` and `onepass_job.py` (one read, every product,
 against today's two programs and FAIB), `rs_tile/` and `rs_job.sh` (the Rust engine and its timings,
-`rs_to_tif.py` for its rasters), `edge_job.py` (buffers and the index).
+`rs_to_tif.py` for its rasters), `gpu_job.sh` (its GPU path against the CPU path and FAIB),
+`chart_job.sh` (both paths on the proposal's chart tile), `edge_job.py` (buffers and the index).

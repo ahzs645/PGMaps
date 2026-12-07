@@ -4,19 +4,20 @@ The tests behind `docs/research/lidar-pipeline-speed-2026-12-06.md`. Every one r
 Colab VM; point clouds and results stay on the VM. Nothing here is part of the area run itself
 (`../area-run/`); it measures what changing it would do.
 
-| File                                                                 | What it measures                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `speed_job.py downloads URLS OUT --streams 1,3,6,12,24,48 --secs 45` | MB/s from LidarBC's object store with N downloads at once, each stream reading its own tile to nowhere. Start it on several VMs at the same second to see whether the store or the VM sets the limit.                                                                                                                                                                                                                                                                          |
-| `speed_job.py decode LAZ OUT --threads 2,4,8 --repeat 2`             | laspy/lazrs decompression, one thread or several, every field or only the used ones (LAS 1.4's layered compression), each run its own process                                                                                                                                                                                                                                                                                                                                  |
-| `speed_job.py where OUT`                                             | The store's address and the time to connect to it                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `reproject.py`                                                       | NAD83(CSRS) UTM to BC Albers (EPSG:3153) in closed form, on NumPy or CuPy; `python reproject.py` checks it against PROJ across the four UTM zones                                                                                                                                                                                                                                                                                                                              |
-| `onepass_gpu.py LAZ OUT --grid bem_chm.tif --cells csm.tif`          | One read of a tile for every product (bare earth, CHM, slope classes, FAIB's metric readings, treetops, treetop bands), reprojected on the GPU. Needs `../basics/` beside it.                                                                                                                                                                                                                                                                                                  |
-| `onepass_job.py [--runs 2] [--extra ID URL]`                         | Times today's two programs (`../basics/basics_gpu.py`, `metrics_gpu.py`) against the one-pass program on FAIB's two finished tiles, and compares its products with FAIB's. All files flat in `/content/pipe`.                                                                                                                                                                                                                                                                  |
-| `rs_tile/`                                                           | The Rust tile engine: bare earth and CHM by FAIB's method on CPUs alone (`cargo build --release`; `rs_tile LAZ OUT --albers [--albers-lattice 25] [--grid x0,y1,w,h] [--neighbours a.laz,b.laz] [--buffer 20] [--threads N] [--fields used\|all]`). Builds for `wasm32-wasip1` and `wasm32-wasip1-threads` as it is.                                                                                                                                                           |
-| `rs_tile` with `--features gpu`                                      | `--gpu` moves every return's height and the highest return per cell to the GPU through wgpu (Vulkan, Metal, DX12, or OpenGL ES with `WGPU_BACKEND=gl`; the same WGSL runs on WebGPU), from the same chunk TINs (`src/gpu.rs`, `src/heights.wgsl`). `--gpu-check` also runs the CPU path and reports how many cells agree; `--synthetic WxH[xD]` makes a test tile in scan-line order instead of reading a LAZ. A trial, checked on FAIB's two tiles on a T4 and an L4 (below). |
-| `rs_job.sh "2 4 8 12"`                                               | Builds `rs_tile`, times it by thread count on FAIB's tiles (and `EXTRA_ID`/`EXTRA_URL`), and on a GPU VM compares its rasters with FAIB's (`rs_to_tif.py`, `../basics/compare_basics.py`)                                                                                                                                                                                                                                                                                      |
-| `gpu_job.sh "2 12"`                                                  | Builds `rs_tile --features gpu` and runs a CPU run and `--gpu-check` on FAIB's two tiles, then compares both with FAIB's rasters (the GPU trial, below)                                                                                                                                                                                                                                                                                                                        |
-| `edge_job.py URLS CENTRE NEIGHBOURS OUT`                             | A tile and the tiles round it, each alone, with a 20 m border from its neighbours, and against a 200 m reference; the step at each seam; the tiles as COGs joined by a VRT                                                                                                                                                                                                                                                                                                     |
+| File                                                                 | What it measures                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `speed_job.py downloads URLS OUT --streams 1,3,6,12,24,48 --secs 45` | MB/s from LidarBC's object store with N downloads at once, each stream reading its own tile to nowhere. Start it on several VMs at the same second to see whether the store or the VM sets the limit.                                                                                                                                                                                                                                                                                                            |
+| `speed_job.py decode LAZ OUT --threads 2,4,8 --repeat 2`             | laspy/lazrs decompression, one thread or several, every field or only the used ones (LAS 1.4's layered compression), each run its own process                                                                                                                                                                                                                                                                                                                                                                    |
+| `speed_job.py where OUT`                                             | The store's address and the time to connect to it                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `reproject.py`                                                       | NAD83(CSRS) UTM to BC Albers (EPSG:3153) in closed form, on NumPy or CuPy; `python reproject.py` checks it against PROJ across the four UTM zones                                                                                                                                                                                                                                                                                                                                                                |
+| `onepass_gpu.py LAZ OUT --grid bem_chm.tif --cells csm.tif`          | One read of a tile for every product (bare earth, CHM, slope classes, FAIB's metric readings, treetops, treetop bands), reprojected on the GPU. Needs `../basics/` beside it.                                                                                                                                                                                                                                                                                                                                    |
+| `onepass_job.py [--runs 2] [--extra ID URL]`                         | Times today's two programs (`../basics/basics_gpu.py`, `metrics_gpu.py`) against the one-pass program on FAIB's two finished tiles, and compares its products with FAIB's. All files flat in `/content/pipe`.                                                                                                                                                                                                                                                                                                    |
+| `rs_tile/`                                                           | The Rust tile engine: bare earth and CHM by FAIB's method on CPUs alone (`cargo build --release`; `rs_tile LAZ OUT --albers [--albers-lattice 25] [--grid x0,y1,w,h] [--neighbours a.laz,b.laz] [--buffer 20] [--threads N] [--fields used\|all]`). Builds for `wasm32-wasip1` and `wasm32-wasip1-threads` as it is.                                                                                                                                                                                             |
+| `rs_tile` with `--features gpu`                                      | `--gpu` moves every return's height and the highest return per cell to the GPU through wgpu (Vulkan, Metal, DX12, or OpenGL ES with `WGPU_BACKEND=gl`; the same WGSL runs on WebGPU), from the same chunk TINs (`src/gpu.rs`, `src/heights.wgsl`). `--gpu-check` also runs the CPU path, reports how many cells agree and traces the CHM cells more than 1 cm apart; `--synthetic WxH[xD]` makes a test tile in scan-line order instead of reading a LAZ. Checked on FAIB's two tiles on a T4 and an L4 (below). |
+| `rs_job.sh "2 4 8 12"`                                               | Builds `rs_tile`, times it by thread count on FAIB's tiles (and `EXTRA_ID`/`EXTRA_URL`), and on a GPU VM compares its rasters with FAIB's (`rs_to_tif.py`, `../basics/compare_basics.py`)                                                                                                                                                                                                                                                                                                                        |
+| `gpu_job.sh "2 12"`                                                  | Builds `rs_tile --features gpu` and runs a CPU run and `--gpu-check` on FAIB's two tiles, then compares both with FAIB's rasters and traces any CHM cell the two paths make more than 1 cm apart (the GPU trial, below)                                                                                                                                                                                                                                                                                          |
+| `chart_job.sh [RUNS]`                                                | After `gpu_job.sh`: `rs_tile`'s CPU and GPU paths, RUNS runs each, on LidarBC 083D047 2.3.4, the tile of the proposal's speed chart                                                                                                                                                                                                                                                                                                                                                                              |
+| `edge_job.py URLS CENTRE NEIGHBOURS OUT`                             | A tile and the tiles round it, each alone, with a 20 m border from its neighbours, and against a 200 m reference; the step at each seam; the tiles as COGs joined by a VRT                                                                                                                                                                                                                                                                                                                                       |
 
 An area's own tiles (a licensee's or BCTS's block list) are passed in as arguments or a URL file,
 never written into these scripts.
@@ -75,16 +76,75 @@ backend through OpenGL ES 3.2 (`WGPU_BACKEND=gl`); the same `heights.wgsl` ran a
 So on the 2-vCPU VMs the area figures were measured on, the GPU halves ground and heights; with 12
 vCPUs the CPU keeps up and the GPU gains nothing.
 
-Still to do, in order:
+### Step 2: the CPU work round the kernels (7 December 2026)
 
-1. ~~Run `--gpu-check` on FAIB's two tiles on a T4 and an L4~~ (done, above).
-2. Move the CPU work round the kernels onto the GPU: compute the cells there, do the prefix sum there
-   instead of reading the counts back, and overlap one batch's triangulation with the previous
-   batch's kernels. On the T4 that work is about 10 s of `093b097`'s 25.6 s. Decompression (27–41 s a
-   tile on the T4) is then the largest step, and the GPU does not touch it: more vCPUs, not the
-   GPU, shorten it.
-3. Write the figures into `docs/research/lidar-pipeline-speed-2026-12-06.md` (or a dated successor)
-   and the proposal's speed chart.
+What changed in `gpu.rs` and `heights.wgsl`, run again with `gpu_job.sh` on a T4 (2 vCPUs) and an L4
+(12 vCPUs), same driver, same flags:
+
+- **The 0.15 m cell, traced** (`--gpu-check` now traces every CHM cell more than 1 cm apart, return
+  by return, and redoes the shader's test in f32 on the CPU). On `093b097` the cell's highest return
+  (21.25 m) lay in a ground triangle 0.003 m² in area whose corners were 8.3 m apart in height: a
+  sliver on a near-vertical step. The shader held positions as f32 metres from the chunk's corner,
+  good to about 1.5e-5 m at 250 m; across a sliver a few millimetres wide that moved the ground under
+  the return by 0.15–0.18 m. Positions now go to the GPU as whole metres and an f32 fraction (a vertex
+  its whole metres packed in its fourth word, a return its place within its cell), and each triangle
+  is tested relative to one of its corners, where whole metres subtract exactly.
+- **Batches planned before triangulating** (a TIN of n points has at most 2n − 5 triangles), and each
+  chunk's TIN and returns made in one rayon task, the chunks of a batch in parallel, on a thread of
+  their own: batch n + 1 is triangulated while the main thread uploads, runs and reads back batch n.
+  The arrays go into mapped buffers chunk by chunk, with no concatenated copy; a vertex's chunk offset
+  is added on the GPU.
+- **The prefix sum on the GPU** (`scan_local`, `scan_sums`, `scan_add`), so the counts are never read
+  back: one submission and one read-back a batch.
+
+Against the CPU path, on every cell: the bare earth within 0.07 mm (`092k004`) and 0.3 mm (`093b097`),
+was 1.4 and 2.1 mm; the CHM within 5.0 mm and 7.0 mm, with no cell more than 1 cm apart (was 0.15 m).
+Against FAIB, GPU and CPU still score the same to the figure: bare earth mean error 2.6 mm; CHM
+identical on 91.3 % and 89.6 % of interior cells, within 10 cm on 97.7 % and 97.3 %; 1 m slope class
+the same on 99.8 % and 99.5 %.
+
+Ground and heights, wall seconds (CPU path / GPU path), step 1's GPU figure in brackets:
+
+| VM  | Threads | `092k004`          | `093b097`          |
+| --- | ------- | ------------------ | ------------------ |
+| T4  | 2       | 37.1 / 15.1 (18.8) | 54.8 / 19.3 (25.6) |
+| L4  | 2       | 23.2 / 8.9 (12.0)  | 36.4 / 11.6 (15.9) |
+| L4  | 12      | 6.3 / 4.0 (6.1)    | 9.2 / 5.3 (8.3)    |
+
+- On the T4, `093b097`'s 19.3 s is 14.3 s of waiting for the CPU to triangulate and prepare the first
+  batch (28.2 and 5.5 CPU-seconds on 2 vCPUs), then 2.8 s of upload, 1.8 s of kernels and the read-back,
+  and 0.2 s of start-up. A tile is two batches, so only the second batch's CPU work overlaps the
+  GPU's. What is left is spade's triangulation on the CPU.
+- With 12 vCPUs the GPU path now gains too (4.0 s against 6.3 s, 5.3 s against 9.2 s), where step 1's
+  did not.
+- Whole tiles on the T4: the CPU path 71 s and 107 s, the GPU path about 49 s and 71 s (`total_s` of a
+  `--gpu-check` run less the CPU check). Decompression is 26 s and 39 s of each, and the GPU does not
+  touch it.
+
+**The proposal's tile.** `chart_job.sh` times `rs_tile` on LidarBC 083D047 2.3.4 (28.06 million
+returns), raw LAZ to bare earth and CHM on its own UTM grid, three runs of each path, each its own
+process, as every tool in the proposal's speed chart was timed
+(`../area-estimate/charts/chm-speed-by-library.widget.tsx`):
+
+| VM, threads | CPU path, runs (median)       | GPU path, runs (median)       |
+| ----------- | ----------------------------- | ----------------------------- |
+| T4, 2       | 24.5 / 23.7 / 23.2 s (23.7 s) | 18.6 / 16.7 / 16.9 s (16.9 s) |
+| L4, 12      | 5.6 / 5.2 / 5.5 s (5.5 s)     | 5.0 / 4.9 / 4.8 s (4.9 s)     |
+
+On the T4 that is 6.3 times as fast as lidR's 105.7 s and 1.7 times as fast as the CuPy GPU code's
+28.4 s on the same VM type. Times are `rs_tile`'s own clock (`total_s`), from the start of the
+process to the rasters written as raw f32; the chart's tools were timed from outside the process.
+
+Still to do:
+
+1. ~~Run `--gpu-check` on FAIB's two tiles on a T4 and an L4~~ (done).
+2. ~~Trace the 0.15 m cell, move the prefix sum to the GPU, overlap triangulation with the kernels~~
+   (done, above).
+3. ~~Write the figures into the research note and the proposal's speed chart~~ (done:
+   `docs/research/lidar-pipeline-speed-2026-12-06.md`, **The GPU path**, and the chart's rows).
+4. Next, if wanted: the triangulation itself is now the GPU path's cost on a small VM. A GPU Delaunay
+   (as the CuPy code uses) would take it off the CPU; reading the next tile while this one
+   triangulates would hide decompression on a VM with spare cores.
 
 ## Traps
 

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Runs on a Colab GPU VM: builds rs_tile with --features gpu and runs --gpu-check on FAIB's two
 # finished tiles (README, "The GPU trial"), beside a CPU-only run, then compares both outputs with
-# FAIB's rasters. Results in /content/pipe/out/gpu/.
+# FAIB's rasters. Results in /content/pipe/out/gpu/; the CHM cells the two paths make more than 1 cm
+# apart are traced return by return (`gpu_check.traced` in each GPU run's rs_tile.json).
 #   bash gpu_job.sh "2 12"        (thread counts; default: the VM's vCPUs)
 # Needs in /content/pipe: rs_tile/, rs_to_tif.py, and for the FAIB comparison compare_basics.py,
 # basics_gpu.py (../basics/) and engine_gpu.py (../chm-compare/).
@@ -44,7 +45,11 @@ declare -A ZIP=(
 summary() { python - "$1" <<'PY'
 import json, sys
 j = json.load(open(sys.argv[1]))
-print(json.dumps({"timings_s": j["timings_s"], "triangulate_cpu_s": j["triangulate_cpu_s"], "heights_cpu_s": j["heights_cpu_s"], "gpu": j.get("gpu"), "gpu_check": j.get("gpu_check")}))
+check = dict(j.get("gpu_check") or {})
+traced = check.pop("traced", None)
+print(json.dumps({"timings_s": j["timings_s"], "triangulate_cpu_s": j["triangulate_cpu_s"], "heights_cpu_s": j["heights_cpu_s"], "gpu": j.get("gpu"), "gpu_check": check}))
+if traced:
+    print("traced " + json.dumps(traced))
 PY
 }
 for id in ${TILES:-092k004_2_1_1 093b097_4_3_3}; do

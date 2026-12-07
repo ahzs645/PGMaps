@@ -4,9 +4,14 @@
 //! triangulates each chunk's ground with spade, exactly as the CPU path does; the GPU takes the
 //! per-return work (`heights.wgsl`).
 //!
-//! Chunks go to the GPU in batches no larger than the device's storage binding limit. Within a batch
-//! cells are numbered chunk by chunk, the returns counted and written in cell order, and one thread
-//! per triangle tests the returns of the cells its box touches.
+//! Chunks go to the GPU in batches no larger than the device's storage binding limit, planned before
+//! any chunk is triangulated (a TIN of n points has at most 2n - 5 triangles). Each chunk's TIN and its
+//! returns' batch-local records are made in one rayon task, a batch's chunks in parallel, on a thread of
+//! their own while the main thread (which holds the GPU context) uploads, runs and reads back the batch
+//! before: the CPU work of batch n + 1 overlaps the GPU's of batch n. On the GPU, within a batch, cells
+//! are numbered chunk by chunk, the returns counted, the counts turned into starts by a prefix sum, the
+//! returns written in cell order, and one thread per triangle tests the returns of the cells its box
+//! touches. One submission and one read-back a batch.
 
 use crate::{ChunkOut, Returns, G, MAX_HEIGHT};
 use rayon::prelude::*;
@@ -23,16 +28,25 @@ pub struct Grid {
     pub chunk_cells: usize,
 }
 
-/// One chunk's ground TIN in chunk metres (rows downwards), z from the tile's reference.
-struct Tin {
-    verts: Vec<[f32; 4]>,
-    tris: Vec<[u32; 3]>,
+/// One chunk, ready for its batch: its ground TIN's vertices in chunk metres (rows downwards, z from
+/// the tile's reference; `vertex`), its triangles (vertex indices within the chunk, then the chunk's
+/// slot in the batch) and its returns (x and y within their cell, z, as f32 bits, then the cell within
+/// the batch), with the CPU seconds each took.
+struct Prepared {
+    verts: Vec<[u32; 4]>,
+    tris: Vec<[u32; 4]>,
+    rets: Vec<[u32; 4]>,
+    triangulate_s: f64,
+    prepare_s: f64,
 }
 
 struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     hist: wgpu::ComputePipeline,
+    scan_local: wgpu::ComputePipeline,
+    scan_sums: wgpu::ComputePipeline,
+    scan_add: wgpu::ComputePipeline,
     scatter: wgpu::ComputePipeline,
     heights: wgpu::ComputePipeline,
     limit: u64,
@@ -112,33 +126,36 @@ fn init() -> Gpu {
         })
     };
     let (hist, scatter, heights) = (pipe("hist"), pipe("scatter"), pipe("heights"));
+    let (scan_local, scan_sums, scan_add) = (pipe("scan_local"), pipe("scan_sums"), pipe("scan_add"));
     // a batch's largest array stays within one storage binding and one buffer, and under 1 GiB
     let limit = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size).min(1 << 30);
-    Gpu { device, queue, hist, scatter, heights, limit, adapter: format!("{} ({:?})", info.name, info.backend) }
+    Gpu { device, queue, hist, scan_local, scan_sums, scan_add, scatter, heights, limit, adapter: format!("{} ({:?})", info.name, info.backend) }
 }
 
-fn dispatch(pass: &mut wgpu::ComputePass, n: usize) {
-    let groups = n.div_ceil(64).max(1) as u32;
+fn dispatch_groups(pass: &mut wgpu::ComputePass, groups: usize) {
+    let groups = groups.max(1) as u32;
     let x = groups.min(65_535);
     pass.dispatch_workgroups(x, groups.div_ceil(x), 1);
 }
 
-fn read_back(g: &Gpu, src: &wgpu::Buffer, bytes: u64) -> Vec<u32> {
-    let staging = g.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("staging"),
-        size: bytes,
-        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    let mut enc = g.device.create_command_encoder(&Default::default());
-    enc.copy_buffer_to_buffer(src, 0, &staging, 0, bytes);
-    g.queue.submit([enc.finish()]);
-    let slice = staging.slice(..);
-    slice.map_async(wgpu::MapMode::Read, |r| r.expect("map"));
-    g.device.poll(wgpu::PollType::wait_indefinitely()).expect("poll");
-    let out = bytemuck::cast_slice::<u8, u32>(&slice.get_mapped_range().expect("mapped")).to_vec();
-    staging.unmap();
-    out
+/// A storage buffer filled from pieces laid end to end, with no copy of their concatenation.
+fn filled<'a>(g: &Gpu, label: &str, bytes: u64, pieces: impl Iterator<Item = &'a [u8]>) -> wgpu::Buffer {
+    // a binding may not be empty
+    let buf = g.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: bytes.max(16), usage: wgpu::BufferUsages::STORAGE, mapped_at_creation: true });
+    {
+        let mut view = buf.slice(..).get_mapped_range_mut().expect("mapped");
+        let mut at = 0;
+        for p in pieces {
+            view.slice(at..at + p.len()).copy_from_slice(p);
+            at += p.len();
+        }
+    }
+    buf.unmap();
+    buf
+}
+
+fn empty(g: &Gpu, label: &str, bytes: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
+    g.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: bytes.max(16), usage, mapped_at_creation: false })
 }
 
 fn storage(g: &Gpu, label: &str, data: &[u8], extra: wgpu::BufferUsages) -> wgpu::Buffer {
@@ -156,51 +173,65 @@ fn bind(g: &Gpu, pipe: &wgpu::ComputePipeline, entries: &[(u32, &wgpu::Buffer)])
     g.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &pipe.get_bind_group_layout(0), entries: &e })
 }
 
+
+/// z from the lowest ground return, so f32 holds heights to a few micrometres
+fn z_reference(r: &Returns, ground_in: &[Vec<u32>]) -> f64 {
+    let zref = ground_in.par_iter().flat_map(|v| v.par_iter()).map(|&i| r.z[i as usize] as f64).reduce(|| f64::MAX, f64::min);
+    if zref == f64::MAX {
+        0.0
+    } else {
+        zref.floor()
+    }
+}
+
+/// A chunk's corner and size in cells.
+fn corner(grid: &Grid, k: usize) -> (usize, usize, usize, usize) {
+    let (cx, cy) = (k % grid.ncx, k / grid.ncx);
+    let (c0, r0) = (cx * grid.chunk_cells, cy * grid.chunk_cells);
+    (c0, r0, grid.chunk_cells.min(grid.w - c0), grid.chunk_cells.min(grid.h - r0))
+}
+
+/// A chunk coordinate as whole metres and an f32 fraction in [0, 1).
+fn split(v: f64) -> (i32, f32) {
+    let w = v.floor();
+    let f = (v - w) as f32;
+    // a fraction within half an f32 step of 1 rounds up to it
+    if f >= 1.0 {
+        (w as i32 + 1, 0.0)
+    } else {
+        (w as i32, f)
+    }
+}
+
+/// A vertex as the shader takes it: x and y fractions, z from the reference, whole metres packed.
+fn vertex(x: f64, y: f64, z: f32) -> [u32; 4] {
+    let ((ix, fx), (iy, fy)) = (split(x), split(y));
+    assert!((-32768..32768).contains(&ix) && (-32768..32768).contains(&iy), "vertex outside the packed range");
+    [fx.to_bits(), fy.to_bits(), z.to_bits(), (ix + 32768) as u32 | ((iy + 32768) as u32) << 16]
+}
+
+/// A chunk's ground TIN, as the CPU path makes it, and the same vertices as the GPU takes them.
+fn chunk_tin(r: &Returns, ground: &[u32], ox: f64, oy: f64, zref: f64) -> Option<(DelaunayTriangulation<G>, Vec<[u32; 4]>)> {
+    let pts: Vec<G> = ground.iter().map(|&i| G { p: Point2::new(r.x[i as usize] - ox, r.y[i as usize] - oy), z: r.z[i as usize] as f64 }).collect();
+    let tri: DelaunayTriangulation<G> = DelaunayTriangulation::bulk_load(pts).ok()?;
+    let verts = tri.vertices().map(|v| vertex(v.position().x, -v.position().y, (v.data().z - zref) as f32)).collect();
+    Some((tri, verts))
+}
+
 pub fn run(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid: &Grid, t: &mut Vec<(String, f64)>) -> (Vec<ChunkOut>, serde_json::Value) {
     let t0 = Instant::now();
     let g = init();
     t.push(("gpu_init_s".into(), t0.elapsed().as_secs_f64()));
 
     let nchunks = ground_in.len();
-    let cells = grid.chunk_cells;
-    let corner = |k: usize| {
-        let (cx, cy) = (k % grid.ncx, k / grid.ncx);
-        let (c0, r0) = (cx * cells, cy * cells);
-        (c0, r0, cells.min(grid.w - c0), cells.min(grid.h - r0))
-    };
-    // z from the lowest ground return, so f32 holds heights to a few micrometres
-    let zref = ground_in.par_iter().flat_map(|v| v.par_iter()).map(|&i| r.z[i as usize] as f64).reduce(|| f64::MAX, f64::min);
-    let zref = if zref == f64::MAX { 0.0 } else { zref.floor() };
+    let zref = z_reference(r, ground_in);
 
-    // the ground TINs, as the CPU path makes them
-    let t0 = Instant::now();
-    let tins: Vec<Option<Tin>> = (0..nchunks)
-        .into_par_iter()
-        .map(|k| {
-            if ground_in[k].len() < 3 {
-                return None;
-            }
-            let (c0, r0, _, _) = corner(k);
-            let (ox, oy) = (grid.x0 + c0 as f64, grid.y1 - r0 as f64);
-            let verts: Vec<G> = ground_in[k].iter().map(|&i| G { p: Point2::new(r.x[i as usize] - ox, r.y[i as usize] - oy), z: r.z[i as usize] as f64 }).collect();
-            let tri: DelaunayTriangulation<G> = DelaunayTriangulation::bulk_load(verts).ok()?;
-            let verts = tri.vertices().map(|v| [v.position().x as f32, -v.position().y as f32, (v.data().z - zref) as f32, 0.0]).collect();
-            let tris = tri
-                .inner_faces()
-                .map(|f| {
-                    let [a, b, c] = f.vertices();
-                    [a.fix().index() as u32, b.fix().index() as u32, c.fix().index() as u32]
-                })
-                .collect();
-            Some(Tin { verts, tris })
-        })
-        .collect();
-    t.push(("triangulate_s".into(), t0.elapsed().as_secs_f64()));
-
-    // batches of consecutive chunks, each array within the limit
+    // batches of consecutive chunks, each array within the limit, planned before triangulating: a
+    // chunk's TIN has at most as many vertices as ground returns and 2n - 5 triangles
     let per = |k: usize| -> [u64; 3] {
-        let (nv, nt) = tins[k].as_ref().map_or((0, 0), |x| (x.verts.len(), x.tris.len()));
-        [returns_in[k].len() as u64 * 16, nv as u64 * 16, nt as u64 * 16]
+        let ng = ground_in[k].len() as u64;
+        let nt = if ng < 3 { 0 } else { 2 * ng - 5 };
+        [returns_in[k].len() as u64 * 16, ng * 16, nt * 16]
     };
     let mut batches: Vec<Vec<usize>> = vec![];
     let mut sum = [0u64; 3];
@@ -215,135 +246,185 @@ pub fn run(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid: &
         (0..3).for_each(|i| sum[i] += p[i]);
     }
 
-    let (mut prep, mut upload, mut count, mut heights, mut unpack) = (0.0, 0.0, 0.0, 0.0, 0.0);
-    let mut triangles = 0usize;
-    let mut out: Vec<ChunkOut> = Vec::with_capacity(nchunks);
-    for batch in &batches {
-        // the batch's arrays
-        let t0 = Instant::now();
-        let mut table: Vec<[u32; 4]> = vec![];
+    // the CPU's part of a batch: each chunk's TIN and its returns, the chunks in parallel
+    let prepare = |batch: &Vec<usize>| -> Vec<Prepared> {
+        let mut bases = Vec::with_capacity(batch.len());
         let mut base = 0u32;
         for &k in batch {
-            let (_, _, cw, ch) = corner(k);
-            table.push([cw as u32, ch as u32, base, 0]);
+            let (_, _, cw, ch) = corner(grid, k);
+            bases.push(base);
             base += (cw * ch) as u32;
         }
-        let ncells = base as usize;
-        let mut verts: Vec<[f32; 4]> = vec![];
-        let mut tris: Vec<[u32; 4]> = vec![];
-        for (slot, &k) in batch.iter().enumerate() {
-            if let Some(tin) = &tins[k] {
-                let off = verts.len() as u32;
-                verts.extend_from_slice(&tin.verts);
-                tris.extend(tin.tris.iter().map(|[a, b, c]| [a + off, b + off, c + off, slot as u32]));
-            }
-        }
-        triangles += tris.len();
-        let rets: Vec<[u32; 4]> = batch
+        batch
             .par_iter()
             .enumerate()
-            .flat_map_iter(|(slot, &k)| {
-                let (c0, r0, cw, ch) = corner(k);
+            .map(|(slot, &k)| {
+                let mut p = Prepared { verts: vec![], tris: vec![], rets: vec![], triangulate_s: 0.0, prepare_s: 0.0 };
+                if ground_in[k].len() < 3 {
+                    return p;
+                }
+                let (c0, r0, cw, ch) = corner(grid, k);
                 let (ox, oy) = (grid.x0 + c0 as f64, grid.y1 - r0 as f64);
-                let b = table[slot][2];
-                let keep = tins[k].is_some();
-                returns_in[k].iter().filter(move |_| keep).map(move |&i| {
-                    let i = i as usize;
-                    let (lx, ly) = (r.x[i] - ox, oy - r.y[i]);
-                    // the cell as the CPU path takes it, in f64
-                    let col = (lx.floor() as isize).clamp(0, cw as isize - 1) as u32;
-                    let row = (ly.floor() as isize).clamp(0, ch as isize - 1) as u32;
-                    [(lx as f32).to_bits(), (ly as f32).to_bits(), ((r.z[i] as f64 - zref) as f32).to_bits(), b + row * cw as u32 + col]
-                })
+                let tt = Instant::now();
+                let Some((tri, verts)) = chunk_tin(r, &ground_in[k], ox, oy, zref) else { return p };
+                p.verts = verts;
+                p.tris = tri
+                    .inner_faces()
+                    .map(|f| {
+                        let [a, b, c] = f.vertices();
+                        [a.fix().index() as u32, b.fix().index() as u32, c.fix().index() as u32, slot as u32]
+                    })
+                    .collect();
+                drop(tri);
+                p.triangulate_s = tt.elapsed().as_secs_f64();
+                let tt = Instant::now();
+                let b = bases[slot];
+                p.rets = returns_in[k]
+                    .iter()
+                    .map(|&i| {
+                        let i = i as usize;
+                        let (lx, ly) = (r.x[i] - ox, oy - r.y[i]);
+                        // the cell as the CPU path takes it, in f64
+                        let col = (lx.floor() as isize).clamp(0, cw as isize - 1) as u32;
+                        let row = (ly.floor() as isize).clamp(0, ch as isize - 1) as u32;
+                        [((lx - col as f64) as f32).to_bits(), ((ly - row as f64) as f32).to_bits(), ((r.z[i] as f64 - zref) as f32).to_bits(), b + row * cw as u32 + col]
+                    })
+                    .collect();
+                p.prepare_s = tt.elapsed().as_secs_f64();
+                p
             })
-            .collect();
-        prep += t0.elapsed().as_secs_f64();
+            .collect()
+    };
 
-        let t0 = Instant::now();
-        let params = |n: usize| {
-            let p: [u32; 4] = [n as u32, MAX_HEIGHT.to_bits(), 0, 0];
-            g.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("params"), contents: bytemuck::cast_slice(&p), usage: wgpu::BufferUsages::UNIFORM })
-        };
-        let (pr, pt) = (params(rets.len()), params(tris.len()));
-        let none = wgpu::BufferUsages::empty();
-        let b_table = storage(&g, "chunks", bytemuck::cast_slice(&table), none);
-        let b_rets = storage(&g, "rets", bytemuck::cast_slice(&rets), none);
-        let b_sorted = g.device.create_buffer(&wgpu::BufferDescriptor { label: Some("sorted"), size: (rets.len().max(1) * 16) as u64, usage: wgpu::BufferUsages::STORAGE, mapped_at_creation: false });
-        let cells_bytes = ((ncells + 1) * 4) as u64;
-        let b_counts = g.device.create_buffer(&wgpu::BufferDescriptor { label: Some("counts"), size: cells_bytes, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
-        let b_starts = g.device.create_buffer(&wgpu::BufferDescriptor { label: Some("starts"), size: cells_bytes, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
-        let b_verts = storage(&g, "verts", bytemuck::cast_slice(&verts), none);
-        let b_tris = storage(&g, "tris", bytemuck::cast_slice(&tris), none);
-        let nan = vec![f32::NAN.to_bits(); ncells];
-        let b_bem = storage(&g, "bem", bytemuck::cast_slice(&nan), wgpu::BufferUsages::COPY_SRC);
-        let b_chm = g.device.create_buffer(&wgpu::BufferDescriptor { label: Some("chm"), size: (ncells * 4) as u64, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC, mapped_at_creation: false });
-        upload += t0.elapsed().as_secs_f64();
-        let nrets = rets.len();
-        drop(rets);
+    let none = wgpu::BufferUsages::empty();
+    let params = |n: usize, m: usize| {
+        let p: [u32; 4] = [n as u32, MAX_HEIGHT.to_bits(), m as u32, 0];
+        g.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("params"), contents: bytemuck::cast_slice(&p), usage: wgpu::BufferUsages::UNIFORM })
+    };
+    let (mut wait, mut upload, mut kernels, mut unpack, mut tri_cpu, mut prep_cpu) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let mut triangles = 0usize;
+    let mut out: Vec<ChunkOut> = Vec::with_capacity(nchunks);
+    let t_loop = Instant::now();
+    std::thread::scope(|s| {
+        // batch n + 1 is triangulated while the GPU works on batch n; a rendezvous channel keeps at
+        // most two batches in memory
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<Prepared>>(0);
+        let (batches, prepare) = (&batches, &prepare);
+        s.spawn(move || {
+            for b in batches {
+                if tx.send(prepare(b)).is_err() {
+                    break;
+                }
+            }
+        });
+        for batch in batches {
+            let tw = Instant::now();
+            let prepared = rx.recv().expect("a prepared batch");
+            wait += tw.elapsed().as_secs_f64();
 
-        // count the returns in each cell; the starts on the CPU
-        let t0 = Instant::now();
-        let bg_hist = bind(&g, &g.hist, &[(0, &pr), (2, &b_rets), (4, &b_counts)]);
-        let mut enc = g.device.create_command_encoder(&Default::default());
-        {
-            let mut pass = enc.begin_compute_pass(&Default::default());
-            pass.set_pipeline(&g.hist);
-            pass.set_bind_group(0, &bg_hist, &[]);
-            dispatch(&mut pass, nrets);
-        }
-        g.queue.submit([enc.finish()]);
-        let counts = read_back(&g, &b_counts, cells_bytes);
-        let mut starts = vec![0u32; ncells + 1];
-        for c in 0..ncells {
-            starts[c + 1] = starts[c] + counts[c];
-        }
-        g.queue.write_buffer(&b_starts, 0, bytemuck::cast_slice(&starts));
-        g.queue.write_buffer(&b_counts, 0, bytemuck::cast_slice(&starts));
-        count += t0.elapsed().as_secs_f64();
+            let t0 = Instant::now();
+            let mut table: Vec<[u32; 4]> = Vec::with_capacity(batch.len());
+            let (mut base, mut vbase) = (0u32, 0u32);
+            for (slot, &k) in batch.iter().enumerate() {
+                let (_, _, cw, ch) = corner(grid, k);
+                table.push([cw as u32, ch as u32, base, vbase]);
+                base += (cw * ch) as u32;
+                vbase += prepared[slot].verts.len() as u32;
+            }
+            let ncells = base as usize;
+            let nrets: usize = prepared.iter().map(|p| p.rets.len()).sum();
+            let ntris: usize = prepared.iter().map(|p| p.tris.len()).sum();
+            triangles += ntris;
+            tri_cpu += prepared.iter().map(|p| p.triangulate_s).sum::<f64>();
+            prep_cpu += prepared.iter().map(|p| p.prepare_s).sum::<f64>();
+            let b_rets = filled(&g, "rets", nrets as u64 * 16, prepared.iter().map(|p| bytemuck::cast_slice(&p.rets)));
+            let b_verts = filled(&g, "verts", vbase as u64 * 16, prepared.iter().map(|p| bytemuck::cast_slice(&p.verts)));
+            let b_tris = filled(&g, "tris", ntris as u64 * 16, prepared.iter().map(|p| bytemuck::cast_slice(&p.tris)));
+            drop(prepared);
+            let b_table = storage(&g, "chunks", bytemuck::cast_slice(&table), none);
+            let b_sorted = empty(&g, "sorted", nrets as u64 * 16, wgpu::BufferUsages::STORAGE);
+            // starts has one entry past the last cell: the batch's total
+            let n = ncells + 1;
+            let nblocks = n.div_ceil(256);
+            let b_counts = empty(&g, "counts", n as u64 * 4, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST);
+            let b_starts = empty(&g, "starts", n as u64 * 4, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
+            let b_sums = empty(&g, "block sums", nblocks as u64 * 4, wgpu::BufferUsages::STORAGE);
+            let nan = vec![f32::NAN.to_bits(); ncells];
+            let b_bem = storage(&g, "bem", bytemuck::cast_slice(&nan), wgpu::BufferUsages::COPY_SRC);
+            let b_chm = empty(&g, "chm", ncells as u64 * 4, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
+            let cells_bytes = ncells as u64 * 4;
+            let b_out = empty(&g, "read back", cells_bytes * 2, wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST);
+            let (pr, pt, ps) = (params(nrets, 0), params(ntris, 0), params(n, nblocks));
+            upload += t0.elapsed().as_secs_f64();
 
-        // the returns in cell order, then one thread per triangle
-        let t0 = Instant::now();
-        let bg_scatter = bind(&g, &g.scatter, &[(0, &pr), (2, &b_rets), (3, &b_sorted), (4, &b_counts)]);
-        let bg_heights = bind(&g, &g.heights, &[(0, &pt), (1, &b_table), (3, &b_sorted), (5, &b_starts), (6, &b_verts), (7, &b_tris), (8, &b_bem), (9, &b_chm)]);
-        let mut enc = g.device.create_command_encoder(&Default::default());
-        {
-            let mut pass = enc.begin_compute_pass(&Default::default());
-            pass.set_pipeline(&g.scatter);
-            pass.set_bind_group(0, &bg_scatter, &[]);
-            dispatch(&mut pass, nrets);
-        }
-        {
-            let mut pass = enc.begin_compute_pass(&Default::default());
-            pass.set_pipeline(&g.heights);
-            pass.set_bind_group(0, &bg_heights, &[]);
-            dispatch(&mut pass, tris.len());
-        }
-        g.queue.submit([enc.finish()]);
-        let bem = read_back(&g, &b_bem, (ncells * 4) as u64);
-        let chm = read_back(&g, &b_chm, (ncells * 4) as u64);
-        heights += t0.elapsed().as_secs_f64();
+            // count, prefix sum, sort into cells, heights: one submission
+            let t0 = Instant::now();
+            let steps: [(&wgpu::ComputePipeline, wgpu::BindGroup, usize); 4] = [
+                (&g.hist, bind(&g, &g.hist, &[(0, &pr), (2, &b_rets), (4, &b_counts)]), nrets.div_ceil(64)),
+                (&g.scan_local, bind(&g, &g.scan_local, &[(0, &ps), (4, &b_counts), (10, &b_starts), (11, &b_sums)]), nblocks),
+                (&g.scan_sums, bind(&g, &g.scan_sums, &[(0, &ps), (11, &b_sums)]), 1),
+                (&g.scan_add, bind(&g, &g.scan_add, &[(0, &ps), (10, &b_starts), (11, &b_sums)]), nblocks),
+            ];
+            let then: [(&wgpu::ComputePipeline, wgpu::BindGroup, usize); 2] = [
+                (&g.scatter, bind(&g, &g.scatter, &[(0, &pr), (2, &b_rets), (3, &b_sorted), (4, &b_counts)]), nrets.div_ceil(64)),
+                (
+                    &g.heights,
+                    bind(&g, &g.heights, &[(0, &pt), (1, &b_table), (3, &b_sorted), (5, &b_starts), (6, &b_verts), (7, &b_tris), (8, &b_bem), (9, &b_chm)]),
+                    ntris.div_ceil(64),
+                ),
+            ];
+            let mut enc = g.device.create_command_encoder(&Default::default());
+            let run_pass = |enc: &mut wgpu::CommandEncoder, (pipe, bg, groups): &(&wgpu::ComputePipeline, wgpu::BindGroup, usize)| {
+                let mut pass = enc.begin_compute_pass(&Default::default());
+                pass.set_pipeline(pipe);
+                pass.set_bind_group(0, bg, &[]);
+                dispatch_groups(&mut pass, *groups);
+            };
+            steps.iter().for_each(|st| run_pass(&mut enc, st));
+            // the starts become each cell's running write position for scatter
+            enc.copy_buffer_to_buffer(&b_starts, 0, &b_counts, 0, n as u64 * 4);
+            then.iter().for_each(|st| run_pass(&mut enc, st));
+            enc.copy_buffer_to_buffer(&b_bem, 0, &b_out, 0, cells_bytes);
+            enc.copy_buffer_to_buffer(&b_chm, 0, &b_out, cells_bytes, cells_bytes);
+            g.queue.submit([enc.finish()]);
+            let slice = b_out.slice(..);
+            slice.map_async(wgpu::MapMode::Read, |r| r.expect("map"));
+            g.device.poll(wgpu::PollType::wait_indefinitely()).expect("poll");
+            let both = bytemuck::cast_slice::<u8, u32>(&slice.get_mapped_range().expect("mapped")).to_vec();
+            b_out.unmap();
+            kernels += t0.elapsed().as_secs_f64();
 
-        let t0 = Instant::now();
-        for (slot, &k) in batch.iter().enumerate() {
-            let (c0, r0, cw, ch) = corner(k);
-            let b = table[slot][2] as usize;
-            let n = cw * ch;
-            out.push(ChunkOut {
-                c0,
-                r0,
-                cw,
-                ch,
-                bem: bem[b..b + n].iter().map(|&v| (f32::from_bits(v) as f64 + zref) as f32).collect(),
-                chm: chm[b..b + n].iter().map(|&v| if v == 0 { f32::NAN } else { f32::from_bits(v - 1) }).collect(),
-                ground: ground_in[k].len(),
-                returns: returns_in[k].len(),
-                triangulate_s: 0.0,
-                heights_s: 0.0,
-            });
+            let t0 = Instant::now();
+            let (bem, chm) = both.split_at(ncells);
+            for (slot, &k) in batch.iter().enumerate() {
+                let (c0, r0, cw, ch) = corner(grid, k);
+                let b = table[slot][2] as usize;
+                let n = cw * ch;
+                out.push(ChunkOut {
+                    c0,
+                    r0,
+                    cw,
+                    ch,
+                    bem: bem[b..b + n].iter().map(|&v| (f32::from_bits(v) as f64 + zref) as f32).collect(),
+                    chm: chm[b..b + n].iter().map(|&v| if v == 0 { f32::NAN } else { f32::from_bits(v - 1) }).collect(),
+                    ground: ground_in[k].len(),
+                    returns: returns_in[k].len(),
+                    triangulate_s: 0.0,
+                    heights_s: 0.0,
+                });
+            }
+            unpack += t0.elapsed().as_secs_f64();
         }
-        unpack += t0.elapsed().as_secs_f64();
-    }
-    for (k, v) in [("gpu_prepare_s", prep), ("gpu_upload_s", upload), ("gpu_count_s", count), ("gpu_heights_s", heights), ("gpu_unpack_s", unpack)] {
+    });
+    t.push(("gpu_batches_wall_s".into(), t_loop.elapsed().as_secs_f64()));
+    for (k, v) in [
+        ("gpu_wait_for_cpu_s", wait),
+        ("gpu_upload_s", upload),
+        ("gpu_kernels_s", kernels),
+        ("gpu_unpack_s", unpack),
+        ("triangulate_cpu_s", tri_cpu),
+        ("prepare_cpu_s", prep_cpu),
+    ] {
         t.push((k.into(), v));
     }
     let info = serde_json::json!({
@@ -354,4 +435,110 @@ pub fn run(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid: &
         "z_reference_m": zref,
     });
     (out, info)
+}
+
+/// Why a cell differs between the CPU and GPU paths: for each return in the cell, its height as the CPU
+/// path takes it (spade's locate, in f64) and the shader's test of it against every triangle of the
+/// chunk's TIN whose box covers the cell, redone in f32 on the CPU. `cells` are (column, row, CPU value,
+/// GPU value) on the grid.
+pub fn trace(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid: &Grid, cells: &[(usize, usize, f32, f32)]) -> serde_json::Value {
+    const EDGE: f32 = -1e-6;
+    let zref = z_reference(r, ground_in);
+    let n = grid.chunk_cells;
+    // the shader's arithmetic: whole metres and fractions, relative to corner c
+    let whole = |v: [u32; 4]| [(v[3] & 0xffff) as i32 - 32768, (v[3] >> 16) as i32 - 32768];
+    let frac = |v: [u32; 4]| [f32::from_bits(v[0]), f32::from_bits(v[1]), f32::from_bits(v[2])];
+    let rel = |v: [u32; 4], c: [u32; 4]| {
+        let (iv, ic, fv, fc) = (whole(v), whole(c), frac(v), frac(c));
+        [(iv[0] - ic[0]) as f32 + (fv[0] - fc[0]), (iv[1] - ic[1]) as f32 + (fv[1] - fc[1])]
+    };
+    let weights = |p: [f32; 2], a: [f32; 2], b: [f32; 2], inv: f32| {
+        let w0 = (b[1] * p[0] - b[0] * p[1]) * inv;
+        let w1 = (a[0] * p[1] - a[1] * p[0]) * inv;
+        [w0, w1, 1.0 - w0 - w1]
+    };
+    let rows: Vec<serde_json::Value> = cells
+        .iter()
+        .map(|&(gc, gr, cpu, gpu)| {
+            let k = (gr / n) * grid.ncx + gc / n;
+            let (c0, r0, cw, ch) = corner(grid, k);
+            let (col, row) = (gc - c0, gr - r0);
+            let (ox, oy) = (grid.x0 + c0 as f64, grid.y1 - r0 as f64);
+            let Some((tri, verts)) = chunk_tin(r, &ground_in[k], ox, oy, zref) else {
+                return serde_json::json!({"col": gc, "row": gr, "cpu": cpu, "gpu": gpu, "tin": "none"});
+            };
+            let faces: Vec<[usize; 3]> = tri
+                .inner_faces()
+                .map(|f| {
+                    let [a, b, c] = f.vertices();
+                    [a.fix().index(), b.fix().index(), c.fix().index()]
+                })
+                .filter(|f| {
+                    let (lo_x, hi_x) = f.iter().map(|&v| whole(verts[v])[0]).fold((i32::MAX, i32::MIN), |(l, h), x| (l.min(x), h.max(x)));
+                    let (lo_y, hi_y) = f.iter().map(|&v| whole(verts[v])[1]).fold((i32::MAX, i32::MIN), |(l, h), y| (l.min(y), h.max(y)));
+                    let cl = |v: i32, m: usize| v.clamp(0, m as i32 - 1) as usize;
+                    cl(lo_x, cw) <= col && col <= cl(hi_x, cw) && cl(lo_y, ch) <= row && row <= cl(hi_y, ch)
+                })
+                .collect();
+            let mut emulated: Option<f32> = None;
+            let mut rets: Vec<(f32, serde_json::Value)> = vec![];
+            for &i in &returns_in[k] {
+                let i = i as usize;
+                let (lx, ly) = (r.x[i] - ox, oy - r.y[i]);
+                let c = (lx.floor() as isize).clamp(0, cw as isize - 1) as usize;
+                let rr = (ly.floor() as isize).clamp(0, ch as isize - 1) as usize;
+                if (c, rr) != (col, row) {
+                    continue;
+                }
+                let p = Point2::new(r.x[i] - ox, r.y[i] - oy);
+                let located = match tri.locate(p) {
+                    spade::PositionInTriangulation::OnVertex(_) => "vertex",
+                    spade::PositionInTriangulation::OnEdge(_) => "edge",
+                    spade::PositionInTriangulation::OnFace(_) => "face",
+                    _ => "outside",
+                };
+                let cpu_h = crate::height_at(&tri, p).map(|gz| (r.z[i] as f64 - gz) as f32);
+                let q = [(lx - c as f64) as f32, (ly - rr as f64) as f32, (r.z[i] as f64 - zref) as f32];
+                let mut best = f32::NEG_INFINITY;
+                let mut hits = vec![];
+                for f in &faces {
+                    let (va, vb, vc) = (verts[f[0]], verts[f[1]], verts[f[2]]);
+                    let (a, b) = (rel(va, vc), rel(vb, vc));
+                    let det = b[1] * a[0] - b[0] * a[1];
+                    if det == 0.0 {
+                        continue;
+                    }
+                    let ic = whole(vc);
+                    let fc = frac(vc);
+                    let corner = [(col as i32 - ic[0]) as f32 - fc[0], (row as i32 - ic[1]) as f32 - fc[1]];
+                    let w = weights([corner[0] + q[0], corner[1] + q[1]], a, b, 1.0 / det);
+                    let m = w[0].min(w[1]).min(w[2]);
+                    best = best.max(m);
+                    let (a, b, c) = (frac(va), frac(vb), fc);
+                    if m >= EDGE {
+                        let h = q[2] - (w[0] * a[2] + w[1] * b[2] + w[2] * c[2]);
+                        if h <= MAX_HEIGHT {
+                            let h = if h <= 0.0 { 0.0 } else { h };
+                            emulated = Some(emulated.map_or(h, |e: f32| e.max(h)));
+                        }
+                        let span = [a, b, c].iter().map(|v| v[2]).fold(f32::MIN, f32::max) - [a, b, c].iter().map(|v| v[2]).fold(f32::MAX, f32::min);
+                        hits.push(serde_json::json!({"height": h, "det": det, "min_weight": m, "triangle_z_span_m": span}));
+                    }
+                }
+                let key = cpu_h.unwrap_or(f32::MIN);
+                rets.push((key, serde_json::json!({"x": lx, "y": ly, "cpu_height": cpu_h, "cpu_locate": located, "gpu_hits": hits, "best_min_weight": best})));
+            }
+            let in_cell = rets.len();
+            rets.sort_by(|a, b| b.0.total_cmp(&a.0));
+            // the returns that decide either value: the highest few, and any the shader treats differently
+            let decide = |v: &serde_json::Value| {
+                let cpu = v["cpu_height"].as_f64();
+                let hits = v["gpu_hits"].as_array().unwrap();
+                hits.is_empty() != cpu.is_none() || hits.iter().any(|h| cpu.is_some_and(|c| (h["height"].as_f64().unwrap() - c.max(0.0)).abs() > 0.01))
+            };
+            let kept: Vec<serde_json::Value> = rets.iter().enumerate().filter(|(j, (_, v))| *j < 3 || decide(v)).take(12).map(|(_, (_, v))| v.clone()).collect();
+            serde_json::json!({"col": gc, "row": gr, "chunk": k, "cpu": cpu, "gpu": gpu, "gpu_emulated": emulated, "returns_in_cell": in_cell, "triangles_over_cell": faces.len(), "returns": kept})
+        })
+        .collect();
+    serde_json::Value::Array(rows)
 }

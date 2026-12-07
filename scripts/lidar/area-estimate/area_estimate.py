@@ -47,6 +47,11 @@ RATES = {
     "WhiteboxTools, 2 CPUs": 88.8 / 28.06,
     "lidR, 2 CPUs, CHM only": 105.7 / 28.06,
     "PDAL, 2 CPUs": 265.1 / 28.06,
+    # The Rust engine (scripts/lidar/speed/rs_tile, chart_job.sh, 7 December 2026) on the same tile and
+    # the same T4 VM type, bare earth and CHM on the tile's own UTM grid, medians of 3 runs by its own
+    # clock (docs/research/lidar-pipeline-speed-2026-12-06.md, The GPU path).
+    "PGMaps Rust engine, one T4 GPU": 16.88 / 28.06,
+    "PGMaps Rust engine, 2 CPUs": 23.66 / 28.06,
     # Chrome, one worker, 4 vCPUs of a 2.1 GHz Xeon: three 083D047 tiles, 107.37 million returns,
     # 237.15 s by the tiles' own records (65 + 58 + 114 s), after a 70 s edge pass.
     "PGMaps in Chrome, one 4-core machine": 237.15 / 107.37,
