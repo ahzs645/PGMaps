@@ -1,41 +1,44 @@
-import { Fragment, useId, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
 import {
-  ChevronRight,
   Eye,
   EyeOff,
   Folder,
   FolderOpen,
   GripVertical,
   Layers3,
-  Library,
   LocateFixed,
-  Map as MapIcon,
   Mountain,
   Pencil,
-  Plus,
   Route,
   Trash2,
 } from 'lucide-react'
 import { CommandButton } from '@/components/interfaces/CommandButton'
 import { RibbonTaskPane } from '@/components/interfaces/RibbonTaskPane'
 import type { CommandState, WorkspaceCommand } from '@/pages/dev-forestry-roads/interface/workspaceCommands'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import type { PickedFile } from '@/components/ui/picked-files'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { cn } from '@/lib/utils'
-import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
-  GalleryAboutTip,
-  GalleryIdentifyControl,
-  GalleryLayerSettings,
-  galleryDrawnFrom,
-  useWholeZoom,
-} from '@/components/layer-gallery/LayerGalleryPanel'
-import type { GalleryIdentify } from '@/components/layer-gallery/useGalleryIdentify'
-import type { LayerGalleryState } from '@/components/layer-gallery/useLayerGallery'
+  GalleryLayerGroup,
+  galleryLayerSwitches,
+  type GalleryLayersEntry,
+} from '@/components/layer-gallery/GalleryLayerGroup'
+import {
+  BaseMapGroup,
+  LayerBranch,
+  LayerEye,
+  LayerSwitchRow,
+  LayersHideAllButton,
+  baseMapSwitch,
+  layerQuietActionClass,
+  layerRowActionClass,
+  setLayersShown,
+  type BasemapChoice,
+  type MapLayerSwitch,
+} from '@/components/map-layers/LayerTree'
 import {
   compactReferenceFolder,
   designRoadLayerKey,
@@ -110,301 +113,6 @@ function ReferenceName({
   )
 }
 
-/** Row actions share one quiet look and one column, so the icons line up down the tree. */
-const rowActionClass = 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground [&_svg]:size-3.5'
-
-/** Rename and remove wait for the pointer, the keyboard or an open row; a touch screen always shows them. */
-const quietActionClass =
-  'opacity-0 focus-visible:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 touch:opacity-100'
-
-/** The eye on a row: shows or hides what the row names (a layer, a road, a whole group). */
-function VisibilityButton({
-  visible,
-  label,
-  onToggle,
-  disabled,
-  title,
-}: {
-  visible: boolean
-  /** What it shows or hides, for its name: "all design roads" gives "Hide all design roads". */
-  label: string
-  onToggle: () => void
-  disabled?: boolean
-  title?: string
-}) {
-  return (
-    <Button
-      size="icon-xs"
-      variant="ghost"
-      className={rowActionClass}
-      aria-label={`${visible ? 'Hide' : 'Show'} ${label}`}
-      title={title ?? (visible ? 'Hide' : 'Show')}
-      disabled={disabled}
-      onClick={onToggle}
-    >
-      {visible ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
-    </Button>
-  )
-}
-
-/**
- * A disclosure row with its actions beside the toggle so each action has its own focus target.
- * A row with nothing under it has no chevron, and `editor` stands in for the name while it is edited.
- */
-function Branch({
-  name,
-  detail,
-  icon,
-  open,
-  toggle,
-  actions,
-  children,
-  muted,
-  guide = true,
-  editor,
-  tag,
-  title = name,
-  lead,
-  rowProps,
-  dropAt,
-}: {
-  name: string
-  detail?: string
-  icon: ReactNode
-  open: boolean
-  toggle: () => void
-  actions?: ReactNode
-  children: ReactNode
-  muted?: boolean
-  /** False sets the body under the row's name with no rule: a row's own details, not more rows. */
-  guide?: boolean
-  editor?: ReactNode
-  /** What the row is, at its right end: a layer's role while it is folded. */
-  tag?: string
-  title?: string
-  /** Before the row's toggle: the grip that moves it. */
-  lead?: ReactNode
-  /** On the row itself: where a dragged row is dropped. */
-  rowProps?: HTMLAttributes<HTMLDivElement>
-  /** A dragged row would land here: a line over or under this one. */
-  dropAt?: 'above' | 'below' | null
-}) {
-  const id = useId()
-  const expandable = children != null && children !== false
-  const chevron = expandable ? (
-    <ChevronRight aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground', open && 'rotate-90')} />
-  ) : (
-    <span className="size-3.5 shrink-0" aria-hidden="true" />
-  )
-  const label = (
-    <>
-      <span className={cn('flex min-w-0 items-center gap-1.5', muted && 'text-muted-foreground')}>
-        {icon}
-        <span className="truncate">{name}</span>
-      </span>
-      {detail && <span className="shrink-0 text-2xs text-muted-foreground">{detail}</span>}
-      {tag && <span className="ml-auto shrink-0 pl-1 pr-0.5 text-2xs text-muted-foreground">{tag}</span>}
-    </>
-  )
-  const rowClass = 'flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-1 text-left text-xs touch:min-h-11'
-  return (
-    <>
-      <div className="group/row relative flex min-w-0 items-center rounded-sm hover:bg-accent" {...rowProps}>
-        {dropAt && (
-          <span
-            className={cn(
-              'pointer-events-none absolute inset-x-0 h-0.5 rounded-full bg-primary',
-              dropAt === 'above' ? 'top-0' : 'bottom-0',
-            )}
-            aria-hidden="true"
-          />
-        )}
-        {lead}
-        {editor ? (
-          <div className={cn(rowClass, 'py-0.5')}>
-            {chevron}
-            {editor}
-          </div>
-        ) : expandable ? (
-          <button
-            type="button"
-            className={cn(rowClass, 'py-1.5 focus-visible:outline focus-visible:outline-primary')}
-            aria-expanded={open}
-            aria-controls={id}
-            onClick={toggle}
-            title={title}
-          >
-            {chevron}
-            {label}
-          </button>
-        ) : (
-          <div className={cn(rowClass, 'py-1.5')} title={title}>
-            {chevron}
-            {label}
-          </div>
-        )}
-        {actions && <div className="flex shrink-0">{actions}</div>}
-      </div>
-      {expandable && (
-        <div id={id} hidden={!open} className={guide ? 'ml-2.5 border-l border-border pl-2' : 'pl-6'}>
-          {open && children}
-        </div>
-      )}
-    </>
-  )
-}
-
-/** A background the plan draws for context, shown and hidden from the Layers list. */
-export type BaseMapLayer = {
-  key: string
-  name: string
-  /** What it is, as the row's tooltip. */
-  description: string
-  visible: boolean
-  /** Why it cannot be shown now, when it cannot. */
-  unavailable?: string
-  onVisibleChange: (visible: boolean) => void
-  /**
-   * Shown only by its own eye: a group's eye or *Hide all* hides it, but nothing turns it on for it. For layers that
-   * read imagery from the network (Sentinel-2, canopy height, the Wayback timeline), which stay the person's choice.
-   */
-  alone?: boolean
-}
-
-/** Hides or shows a list of layers as one switch: showing passes over the layers that are shown only by their own eye. */
-function setLayersShown(layers: readonly BaseMapLayer[], visible: boolean) {
-  for (const layer of layers) {
-    if (layer.unavailable || (visible && layer.alone) || layer.visible === visible) continue
-    layer.onVisibleChange(visible)
-  }
-}
-
-/** A plan display layer as one row: its name, and its eye. */
-function DisplayLayerRow({ layer }: { layer: BaseMapLayer }) {
-  return (
-    <li data-base-layer={layer.key}>
-      <Branch
-        name={layer.name}
-        title={layer.unavailable ?? layer.description}
-        icon={null}
-        muted={!layer.visible || !!layer.unavailable}
-        open={false}
-        toggle={() => {}}
-        actions={
-          <VisibilityButton
-            visible={layer.visible}
-            label={layer.name}
-            title={layer.unavailable ?? (layer.visible ? 'Hide layer' : 'Show layer')}
-            disabled={!!layer.unavailable}
-            onToggle={() => layer.onVisibleChange(!layer.visible)}
-          />
-        }
-      >
-        {null}
-      </Branch>
-    </li>
-  )
-}
-
-/**
- * The basemap as the first row of Base map: what the plan is drawn on, and *Change* to pick another from the same
- * pictures the plan's Basemap button shows.
- */
-function BasemapRow({ choice, disabled }: { choice: BaseMapChoice; disabled?: boolean }) {
-  const [open, setOpen] = useState(false)
-  const current = choice.options.find((option) => option.value === choice.value) ?? choice.options[0]
-  const name = (option: (typeof choice.options)[number]) =>
-    typeof option.label === 'string' ? option.label : option.value[0].toUpperCase() + option.value.slice(1)
-  return (
-    <li data-base-layer="basemap" className="group/row flex min-w-0 items-center rounded-sm hover:bg-accent">
-      <div
-        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-1 py-1.5 text-left text-xs touch:min-h-11"
-        title={choice.unavailable ?? current?.description}
-      >
-        <span className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className={cn('min-w-0 truncate', (choice.unavailable || !choice.shown) && 'text-muted-foreground')}>
-          Basemap: {current ? name(current) : choice.value}
-          {!choice.shown && ' (hidden)'}
-        </span>
-      </div>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            size="2xs"
-            variant="ghost"
-            className="mr-0.5 shrink-0 text-muted-foreground hover:text-foreground"
-            disabled={disabled || !!choice.unavailable}
-            title={choice.unavailable ?? 'Change the basemap'}
-            aria-label="Change the basemap"
-          >
-            Change
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-56 p-1.5" aria-label="Basemap">
-          <ul className="grid gap-1" role="list">
-            {choice.options.map((option) => (
-              <li key={option.value}>
-                <button
-                  type="button"
-                  aria-pressed={option.value === choice.value}
-                  className="flex w-full items-center gap-2 rounded-md p-1.5 text-left text-xs hover:bg-accent aria-[pressed=true]:bg-primary/10 aria-[pressed=true]:font-medium"
-                  onClick={() => {
-                    // Choosing a basemap shows it, as choosing it in the plan's Basemap button does.
-                    choice.onChange(option.value)
-                    choice.onShownChange(true)
-                    setOpen(false)
-                  }}
-                >
-                  <span className="min-w-0 flex-1">{option.label}</span>
-                  {option.description && (
-                    <span className="shrink-0 text-2xs text-muted-foreground">{option.description}</span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </PopoverContent>
-      </Popover>
-      <VisibilityButton
-        visible={choice.shown}
-        label="the basemap"
-        title={choice.unavailable ?? (choice.shown ? 'Hide the basemap: a plain background' : 'Show the basemap')}
-        disabled={disabled || !!choice.unavailable}
-        onToggle={() => choice.onShownChange(!choice.shown)}
-      />
-    </li>
-  )
-}
-
-/** The plan's basemap, the same choice as its Basemap button (`usePlanDisplay`), changed from the Base map group. */
-export type BaseMapChoice = {
-  value: string
-  options: ReadonlyArray<{ value: string; label: ReactNode; description?: string }>
-  onChange: (value: string) => void
-  /** Whether it is drawn; hidden, the plan is drawn on a plain background (*None* in the plan's Basemap button). */
-  shown: boolean
-  onShownChange: (shown: boolean) => void
-  /** Why it cannot be changed now (a project on the flat plane has no basemap). */
-  unavailable?: string
-}
-
-/**
- * The layer gallery's layers on the plan (docs/layer-gallery.md), listed as their own group between the terrain and
- * the base map, in the order they draw: each with its eye, its settings under its row, and *What's here?*.
- */
-export type GalleryLayersEntry = {
-  state: LayerGalleryState
-  identify: GalleryIdentify
-  /** Why *What's here?* cannot take the plan's clicks now (a plan tool in hand). */
-  identifyDisabled?: string
-  /** The plan, to say when a shown layer is drawn only nearer in. */
-  map?: MapLibreMap | null
-  /** Opens the gallery to add layers. */
-  onBrowse: () => void
-  /** Why the gallery cannot draw now (a project on the flat plane). */
-  unavailable?: string
-}
-
 /** The terrain under the project, listed as its own group with the commands that bring in another. */
 export type TerrainEntry = {
   name: string
@@ -415,7 +123,7 @@ export type TerrainEntry = {
   states?: Partial<Record<WorkspaceCommand, CommandState>>
   onCommand: (id: WorkspaceCommand) => void
   /** What the plan draws from the terrain (contours), each with its eye. */
-  layers?: readonly BaseMapLayer[]
+  layers?: readonly MapLayerSwitch[]
 }
 
 export function ReferencePanel({
@@ -466,11 +174,11 @@ export function ReferencePanel({
   onPegAt?: (at: Coordinate, name: string) => void
   onRoadEndAt?: (at: Coordinate, name: string, end: 'start' | 'end') => void
   /** The plan's own backgrounds, listed after the project's layers. */
-  baseLayers?: readonly BaseMapLayer[]
+  baseLayers?: readonly MapLayerSwitch[]
   /** What the plan draws along the design roads (station labels, earthworks), listed under the roads. */
-  roadLayers?: readonly BaseMapLayer[]
+  roadLayers?: readonly MapLayerSwitch[]
   /** The basemap, listed first under Base map with a way to change it. */
-  basemap?: BaseMapChoice
+  basemap?: BasemapChoice
   /** The project's terrain, listed with the commands that load another (Load 1 m DEM). */
   terrain?: TerrainEntry
   /** The layer gallery's layers, listed after the terrain with a way to add more. */
@@ -511,34 +219,16 @@ export function ReferencePanel({
   const roadsShown = groupShown(roadKeys, hiddenKeys)
   const layerKeys = layers.map((layer) => layer.key)
   const everyKey = [...roadKeys, ...layerKeys]
-  const switchableBase = baseLayers.filter((layer) => !layer.unavailable)
-  const basemapSwitchable = !!basemap && !basemap.unavailable
-  const baseShown = switchableBase.some((layer) => layer.visible) || (basemapSwitchable && basemap.shown)
-  const setBase = (visible: boolean) => {
-    setLayersShown(baseLayers, visible)
-    if (basemapSwitchable) basemap.onShownChange(visible)
-  }
-  const galleryZoom = useWholeZoom(gallery?.map)
-  // Gallery layers read from the network, like the imagery: hidden by *Hide all*, shown again only by their own eye.
-  const galleryRows: BaseMapLayer[] = (gallery && !gallery.unavailable ? gallery.state.entries : []).map(
-    ({ layer, choice }) => ({
-      key: `gallery:${layer.id}`,
-      name: layer.label,
-      description: layer.detail,
-      visible: choice.visible,
-      alone: true,
-      onVisibleChange: (visible) => gallery?.state.update(layer.id, { visible }),
-    }),
-  )
-  const galleryShown = galleryRows.some((row) => row.visible)
+  const base = baseMapSwitch(basemap, baseLayers)
+  const galleryRows = galleryLayerSwitches(gallery)
   // What the plan draws over the roads and the terrain: hidden and shown with everything else.
   const overlays = [...(roads.length ? roadLayers : []), ...(terrain?.layers ?? []), ...galleryRows]
   const switchableOverlays = overlays.filter((layer) => !layer.unavailable)
-  const anyShown = groupShown(everyKey, hiddenKeys) || baseShown || switchableOverlays.some((layer) => layer.visible)
+  const anyShown = groupShown(everyKey, hiddenKeys) || base.shown || switchableOverlays.some((layer) => layer.visible)
   const setAll = (visible: boolean) => {
     if (everyKey.length) onVisibilityChange(everyKey, visible)
     setLayersShown(overlays, visible)
-    setBase(visible)
+    base.set(visible)
   }
   /**
    * The grip and drop handling of one row in its sibling list (`group`: its folder, and whether the row is a layer or a
@@ -572,7 +262,7 @@ export function ReferencePanel({
         }
         className={cn(
           'flex h-6 w-3.5 shrink-0 cursor-grab items-center justify-center text-muted-foreground hover:text-foreground disabled:cursor-default disabled:opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-primary',
-          quietActionClass,
+          layerQuietActionClass,
         )}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = 'move'
@@ -659,7 +349,7 @@ export function ReferencePanel({
       ('metres' in buffer ? `${buffer.metres.toLocaleString()} m buffer` : (bufferSource?.name ?? 'Imported buffer'))
     return (
       <li key={key} data-layer-source={key}>
-        <Branch
+        <LayerBranch
           {...order}
           name={name}
           title={key}
@@ -693,7 +383,7 @@ export function ReferencePanel({
               <Button
                 size="icon-xs"
                 variant="ghost"
-                className={rowActionClass}
+                className={layerRowActionClass}
                 aria-label={`${visible ? 'Hide' : 'Show'} layer ${name}`}
                 title={visible ? 'Hide layer' : 'Show layer'}
                 onClick={() => onVisibilityChange([key], !visible)}
@@ -703,7 +393,7 @@ export function ReferencePanel({
               <Button
                 size="icon-xs"
                 variant="ghost"
-                className={rowActionClass}
+                className={layerRowActionClass}
                 aria-label={`Fit layer ${name}`}
                 title="Fit layer on plan"
                 onClick={() => onLocate(features)}
@@ -750,7 +440,7 @@ export function ReferencePanel({
                   <Button
                     size="icon-xs"
                     variant="ghost"
-                    className={rowActionClass}
+                    className={layerRowActionClass}
                     aria-label={`${bufferVisible ? 'Hide' : 'Show'} buffer for ${name}`}
                     onClick={() =>
                       onVisibilityChange(
@@ -764,7 +454,7 @@ export function ReferencePanel({
                   <Button
                     size="icon-xs"
                     variant="ghost"
-                    className={rowActionClass}
+                    className={layerRowActionClass}
                     aria-label={`Fit buffer for ${name}`}
                     onClick={() => onFitBuffer(buffer)}
                   >
@@ -792,13 +482,13 @@ export function ReferencePanel({
                 const designRoad = feature.role === 'proposed-road' ? designRoadForProposedLine(feature, roads) : null
                 const hasActions = feature.role === 'proposed-road' || !!(at && (onPegAt || onRoadEndAt))
                 const hasDetails = hasActions || !!(feature.classGrid || feature.pdfSource || feature.attributes)
-                const quiet = detailsOpen ? undefined : quietActionClass
+                const quiet = detailsOpen ? undefined : layerQuietActionClass
                 return (
                   <div
                     className={cn('min-w-0', feature.id === focusedId && 'bg-primary/5')}
                     data-reference-row={feature.id}
                   >
-                    <Branch
+                    <LayerBranch
                       name={feature.name}
                       detail={
                         designRoad
@@ -853,7 +543,7 @@ export function ReferencePanel({
                               <Button
                                 size="icon-xs"
                                 variant="ghost"
-                                className={cn(rowActionClass, quiet)}
+                                className={cn(layerRowActionClass, quiet)}
                                 aria-label={`Rename ${feature.name}`}
                                 title="Rename"
                                 disabled={disabled}
@@ -864,7 +554,7 @@ export function ReferencePanel({
                               <Button
                                 size="icon-xs"
                                 variant="ghost"
-                                className={cn(rowActionClass, 'hover:text-danger', quiet)}
+                                className={cn(layerRowActionClass, 'hover:text-danger', quiet)}
                                 aria-label={`Remove ${feature.name}`}
                                 title="Remove feature"
                                 disabled={disabled}
@@ -892,7 +582,7 @@ export function ReferencePanel({
                           <Button
                             size="icon-xs"
                             variant="ghost"
-                            className={rowActionClass}
+                            className={layerRowActionClass}
                             aria-label={`Show ${feature.name} on the plan`}
                             title="Show on plan"
                             onClick={() => onLocate([feature], feature.id)}
@@ -1010,13 +700,13 @@ export function ReferencePanel({
                           )}
                         </div>
                       )}
-                    </Branch>
+                    </LayerBranch>
                   </div>
                 )
               }}
             </VirtualResultList>
           </div>
-        </Branch>
+        </LayerBranch>
       </li>
     )
   }
@@ -1038,7 +728,7 @@ export function ReferencePanel({
     const Icon = expanded ? FolderOpen : Folder
     return (
       <li key={folder.path} data-layer-folder={folder.path}>
-        <Branch
+        <LayerBranch
           {...order}
           name={label}
           icon={<Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
@@ -1046,7 +736,7 @@ export function ReferencePanel({
           toggle={() => toggle(key, expanded)}
           muted={!groupShown(folderLayerKeys(folder), hiddenKeys)}
           actions={
-            <VisibilityButton
+            <LayerEye
               visible={groupShown(folderLayerKeys(folder), hiddenKeys)}
               label={`every layer in ${label}`}
               title={groupShown(folderLayerKeys(folder), hiddenKeys) ? 'Hide the folder' : 'Show the folder'}
@@ -1060,7 +750,7 @@ export function ReferencePanel({
             {[...folder.folders.values()].map(renderFolder)}
             {folder.layers.map(renderLayer)}
           </ul>
-        </Branch>
+        </LayerBranch>
       </li>
     )
   }
@@ -1088,32 +778,19 @@ export function ReferencePanel({
                   Fit all layers
                 </Button>
               )}
-              {everyKey.length + switchableOverlays.length + switchableBase.length + (basemapSwitchable ? 1 : 0) >
-                0 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label={anyShown ? 'Hide all layers' : 'Show all layers'}
-                  title={
-                    anyShown
-                      ? 'Hide every layer, design road, overlay and base layer on the plan, the basemap too; the terrain stays'
-                      : 'Show every layer, design road, overlay, base layer and the basemap again; imagery and gallery layers you turned on yourself stay off'
-                  }
-                  onClick={() => setAll(!anyShown)}
-                >
-                  {anyShown ? (
-                    <EyeOff className="mr-1.5 size-3.5" aria-hidden="true" />
-                  ) : (
-                    <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
-                  )}
-                  {anyShown ? 'Hide all' : 'Show all'}
-                </Button>
+              {everyKey.length + switchableOverlays.length + base.count > 0 && (
+                <LayersHideAllButton
+                  shown={anyShown}
+                  onToggle={setAll}
+                  hideTitle="Hide every layer, design road, overlay and base layer on the plan, the basemap too; the terrain stays"
+                  showTitle="Show every layer, design road, overlay, base layer and the basemap again; imagery and gallery layers you turned on yourself stay off"
+                />
               )}
             </div>
             <ul aria-label="Project layers" className="rounded-md border p-1">
               {roads.length > 0 && (
                 <li>
-                  <Branch
+                  <LayerBranch
                     name="Design roads"
                     detail={String(roads.length)}
                     icon={<Route className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
@@ -1121,7 +798,7 @@ export function ReferencePanel({
                     toggle={() => toggle('roads', disclosures.roads ?? true)}
                     muted={!roadsShown}
                     actions={
-                      <VisibilityButton
+                      <LayerEye
                         visible={roadsShown}
                         label="all design roads"
                         title={roadsShown ? 'Hide every design road on the plan' : 'Show every design road'}
@@ -1149,7 +826,7 @@ export function ReferencePanel({
                             </button>
                             {/* The same column as a layer row's actions: the eye, then the fit. */}
                             <div className="flex shrink-0">
-                              <VisibilityButton
+                              <LayerEye
                                 visible={shown}
                                 label={`road ${road.name}`}
                                 title={shown ? 'Hide road on the plan' : 'Show road on the plan'}
@@ -1158,7 +835,7 @@ export function ReferencePanel({
                               <Button
                                 size="icon-xs"
                                 variant="ghost"
-                                className={rowActionClass}
+                                className={layerRowActionClass}
                                 aria-label={`Fit road ${road.name}`}
                                 title="Select and fit road on the plan"
                                 disabled={disabled}
@@ -1172,17 +849,17 @@ export function ReferencePanel({
                       })}
                       {roadLayers.length > 0 && <li aria-hidden="true" className="mx-1 my-1 border-t border-border" />}
                       {roadLayers.map((layer) => (
-                        <DisplayLayerRow key={layer.key} layer={layer} />
+                        <LayerSwitchRow key={layer.key} layer={layer} />
                       ))}
                     </ul>
-                  </Branch>
+                  </LayerBranch>
                 </li>
               )}
               {[...tree.folders.values()].map(renderFolder)}
               {tree.layers.map(renderLayer)}
               {terrain && (
                 <li data-terrain-group="">
-                  <Branch
+                  <LayerBranch
                     name="Terrain"
                     icon={<Mountain className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                     open={disclosures.terrain ?? true}
@@ -1212,168 +889,22 @@ export function ReferencePanel({
                     {terrain.layers && terrain.layers.length > 0 && (
                       <ul>
                         {terrain.layers.map((layer) => (
-                          <DisplayLayerRow key={layer.key} layer={layer} />
+                          <LayerSwitchRow key={layer.key} layer={layer} />
                         ))}
                       </ul>
                     )}
-                  </Branch>
+                  </LayerBranch>
                 </li>
               )}
               {gallery && (
-                <li data-gallery-group="" data-testid="road-gallery-layers">
-                  <Branch
-                    name="Layer gallery"
-                    detail={gallery.state.entries.length ? String(gallery.state.entries.length) : undefined}
-                    title={gallery.unavailable ?? 'Reference layers from the layer gallery, drawn under the road'}
-                    icon={<Library className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                    open={disclosures.gallery ?? true}
-                    toggle={() => toggle('gallery', disclosures.gallery ?? true)}
-                    muted={!galleryShown}
-                    actions={
-                      <>
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          className={rowActionClass}
-                          aria-label="Add layers from the layer gallery"
-                          title={gallery.unavailable ?? 'Add BEC zones, tenures, wildlife ranges and more'}
-                          disabled={!!gallery.unavailable || gallery.state.full}
-                          onClick={gallery.onBrowse}
-                          data-testid="road-gallery-add"
-                        >
-                          <Plus aria-hidden="true" />
-                        </Button>
-                        {galleryRows.length > 0 && (
-                          <VisibilityButton
-                            visible={galleryShown}
-                            label="every gallery layer"
-                            title={galleryShown ? 'Hide every gallery layer' : 'Show every gallery layer'}
-                            onToggle={() => {
-                              for (const row of galleryRows)
-                                if (row.visible === galleryShown) row.onVisibleChange(!galleryShown)
-                            }}
-                          />
-                        )}
-                      </>
-                    }
-                  >
-                    {gallery.unavailable ? (
-                      <p className="py-1 pl-1 text-xs text-muted-foreground">{gallery.unavailable}</p>
-                    ) : gallery.state.entries.length === 0 ? (
-                      <p className="flex items-start gap-1 py-1 pl-1 text-xs text-muted-foreground">
-                        <span>
-                          <button
-                            type="button"
-                            className="text-link hover:text-link-hover hover:underline"
-                            onClick={gallery.onBrowse}
-                          >
-                            Add from the gallery
-                          </button>
-                          : BEC zones, tenures, parks, wildlife ranges, mines and more, read live for reference.
-                        </span>
-                        <GalleryAboutTip />
-                      </p>
-                    ) : (
-                      <>
-                        {galleryShown && (
-                          <div className="flex items-start gap-1 py-1 pl-1">
-                            <GalleryIdentifyControl
-                              identify={gallery.identify}
-                              entries={gallery.state.entries}
-                              disabled={gallery.identifyDisabled}
-                            />
-                            <span className="ml-auto pt-1">
-                              <GalleryAboutTip />
-                            </span>
-                          </div>
-                        )}
-                        <ul>
-                          {gallery.state.entries.map((entry, index) => {
-                            const { layer, choice } = entry
-                            const key = `gallery:${layer.id}`
-                            const expanded = disclosures[key] ?? false
-                            const drawnFrom = galleryDrawnFrom(entry, galleryZoom)
-                            return (
-                              <li key={layer.id} data-gallery-layer={layer.id}>
-                                <Branch
-                                  name={layer.label}
-                                  title={layer.detail}
-                                  icon={null}
-                                  guide={false}
-                                  open={expanded}
-                                  toggle={() => toggle(key, expanded)}
-                                  muted={!choice.visible}
-                                  tag={drawnFrom !== null ? `from zoom ${drawnFrom}` : undefined}
-                                  actions={
-                                    <>
-                                      <VisibilityButton
-                                        visible={choice.visible}
-                                        label={layer.label}
-                                        title={choice.visible ? 'Hide layer' : 'Show layer'}
-                                        onToggle={() => gallery.state.update(layer.id, { visible: !choice.visible })}
-                                      />
-                                      <Button
-                                        size="icon-xs"
-                                        variant="ghost"
-                                        className={cn(rowActionClass, quietActionClass)}
-                                        aria-label={`Take ${layer.label} off the map`}
-                                        title="Take off the map (it stays in the gallery)"
-                                        onClick={() => gallery.state.remove(layer.id)}
-                                      >
-                                        <Trash2 aria-hidden="true" />
-                                      </Button>
-                                    </>
-                                  }
-                                >
-                                  <GalleryLayerSettings
-                                    entry={entry}
-                                    index={index}
-                                    count={gallery.state.entries.length}
-                                    gallery={gallery.state}
-                                  />
-                                </Branch>
-                              </li>
-                            )
-                          })}
-                        </ul>
-                        {gallery.state.full && (
-                          <p className="py-1 pl-1 text-2xs text-muted-foreground">
-                            The plan holds as many gallery layers as it can: take one off to add another.
-                          </p>
-                        )}
-                      </>
-                    )}
-                  </Branch>
-                </li>
+                <GalleryLayerGroup
+                  gallery={gallery}
+                  title="Reference layers from the layer gallery, drawn under the road"
+                  testId="road-gallery-layers"
+                  addTestId="road-gallery-add"
+                />
               )}
-              {(baseLayers.length > 0 || basemap) && (
-                <li>
-                  <Branch
-                    name="Base map"
-                    icon={<MapIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                    open={disclosures.baseMap ?? true}
-                    toggle={() => toggle('baseMap', disclosures.baseMap ?? true)}
-                    muted={!baseShown}
-                    actions={
-                      (switchableBase.length > 0 || basemapSwitchable) && (
-                        <VisibilityButton
-                          visible={baseShown}
-                          label="the base map"
-                          title={baseShown ? 'Hide the basemap and its layers' : 'Show the basemap and its layers'}
-                          onToggle={() => setBase(!baseShown)}
-                        />
-                      )
-                    }
-                  >
-                    <ul>
-                      {basemap && <BasemapRow choice={basemap} disabled={disabled} />}
-                      {baseLayers.map((layer) => (
-                        <DisplayLayerRow key={layer.key} layer={layer} />
-                      ))}
-                    </ul>
-                  </Branch>
-                </li>
-              )}
+              <BaseMapGroup basemap={basemap} layers={baseLayers} disabled={disabled} />
             </ul>
           </>
         )}
@@ -1381,3 +912,7 @@ export function ReferencePanel({
     </RibbonTaskPane>
   )
 }
+
+/** The plan's own backgrounds, as the shared Layers list takes them. */
+export type BaseMapLayer = MapLayerSwitch
+export type { GalleryLayersEntry }

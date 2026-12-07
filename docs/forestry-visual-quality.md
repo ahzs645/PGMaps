@@ -1514,13 +1514,16 @@ hook's `build` together, never as a download button in the sidebar.
   units not adopted, samples not inspected and the road view does not move.
   Measure is off while a shape is being drawn, starting a drawing puts it down,
   and a sidebar pick on the plan takes the click from it.
-- **Basemap and overlays: each map's Layers button.** Both maps carry a
-  `MapLayersControl` under their zoom buttons: Map or Satellite (imagery under
-  the labels, `SatelliteImagery` in `src/components/ui/map-satellite-imagery.tsx`,
-  shared with the road-design plan, never a `styles` swap). The plan's adds
-  Hillshade and the established VQO polygons, read from the inventory only once
-  ticked. The road view's satellite choice is `drive.imagery`, so the note
-  screenshot look still switches it on.
+- **Basemap and overlays: each map's Layers.** Map or Satellite is imagery under
+  the labels (`SatelliteImagery` in `src/components/ui/map-satellite-imagery.tsx`,
+  shared with the road-design plan, never a `styles` swap). The plan's Layers
+  button (and the ribbon's *Layers*) opens the shared Layers pane
+  (`MapLayersPane`, `src/components/map-layers/`; `docs/shared-ui.md`, **Layers
+  lists**), the road designer's: *Reference* holds the established VQO polygons,
+  read from the inventory only once shown; *Layer gallery* the gallery's layers
+  with their settings and *What's here?*; *Base map* the basemap and Hillshade.
+  The road view keeps a `MapLayersControl` under its zoom buttons; its satellite
+  choice is `drive.imagery`, so the note screenshot look still switches it on.
 - **The plan legend hides what it lists.** Every legend row is a button
   (`PlanMapLegend` `hidden`/`onToggle`, keys in `planLayers.ts`): a struck-through
   row is off the plan map. Rows that share one layer (visible / hidden / unknown
@@ -6712,14 +6715,14 @@ landform, existing openings and masks; the road and, after a run, the ground
 classes, the assessment viewpoint and the exposure ramp; terrain candidates,
 other ridge layers and landform clues; sensitivity units, VLI viewpoints,
 viewing directions, rec sites and screenings; tree-free areas and, while the
-Layers button has them on, the established VQO classes. **Every row is a
+Layers pane has them on, the established VQO classes. **Every row is a
 button** that hides what it lists (struck through while hidden): rows sharing
 one layer filter its features through `withoutHiddenFeatures` (`planLayers.ts`),
 which returns the same collection while nothing is hidden, so a layer only
 re-uploads when a row changes. A new plan layer needs a `PlanLegendKey` and a
 row, or it cannot be hidden. The basemap and reference overlays (Satellite,
-Hillshade, established VQO) are not legend rows: they are chosen from the map's
-Layers button (`MapLayersControl`). Layers and rows read one set of
+Hillshade, established VQO, the layer gallery's) are not legend rows: they are
+chosen in the plan's Layers pane (`MapLayersPane`). Layers and rows read one set of
 colours, `planMapStyle.ts`; sensitivity units are drawn in their objective's
 colour, the colour their sidebar rows show. Map hovers are `mapTooltipHtml`
 cards. The road view keeps its own status panel and has no legend; the plan

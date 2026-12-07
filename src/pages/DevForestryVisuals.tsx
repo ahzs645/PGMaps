@@ -48,7 +48,7 @@ import {
   Minimize,
   PanelLeftClose,
   PanelLeftOpen,
-  Library,
+  Layers3,
   Ruler,
 } from 'lucide-react'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -82,7 +82,18 @@ import { MapToolToggle } from '@/components/ui/map-tool-toggle'
 import { GalleryMapLayers, type GalleryAnchor } from '@/components/layer-gallery/GalleryMapLayers'
 import { GalleryIdentifyClicks } from '@/components/layer-gallery/GalleryIdentifyClicks'
 import { LayerGalleryDialog } from '@/components/layer-gallery/LayerGalleryDialog'
-import { LayerGalleryPanel } from '@/components/layer-gallery/LayerGalleryPanel'
+import {
+  GalleryLayerGroup,
+  galleryLayerSwitches,
+  type GalleryLayersEntry,
+} from '@/components/layer-gallery/GalleryLayerGroup'
+import {
+  BaseMapGroup,
+  LayerSwitchGroup,
+  type BasemapChoice,
+  type MapLayerSwitch,
+} from '@/components/map-layers/LayerTree'
+import { MapLayersPane } from '@/components/map-layers/MapLayersPane'
 import { useGalleryIdentify } from '@/components/layer-gallery/useGalleryIdentify'
 import { useLayerGallery } from '@/components/layer-gallery/useLayerGallery'
 import { firstSymbolLayerId } from '@/lib/layerGallery/order'
@@ -908,6 +919,8 @@ function DevForestryVisuals({
   // map, and starts here rather than at Prince George. Counted too, for the effects that bind to the map.
   const planCameraRef = useRef<{ center: [number, number]; zoom: number; bearing: number; pitch: number } | null>(null)
   const [planMapCount, setPlanMapCount] = useState(0)
+  // The plan map itself, for what sits outside it and follows its zoom (the Layers pane's gallery rows).
+  const [planMap, setPlanMap] = useState<MapRef | null>(null)
   // The engine drawing the road view, while one is chosen and listening (`ExternalRoadRenderer`).
   const engineCaptureRef = useRef<EngineCaptureHandle | null>(null)
   const {
@@ -946,17 +959,12 @@ function DevForestryVisuals({
   // Reference layers from the layer gallery (docs/layer-gallery.md): on the plan only, never in the scene or the run.
   const gallery = useLayerGallery('visuals')
   const [galleryOpen, setGalleryOpen] = useState(false)
-  // The gallery's card: its layers' styles, legends and *What's here?*, opened from Map tools like Tool sources (their
-  // eyes are also rows in the plan's Layers control).
-  const [galleryPanelOpen, setGalleryPanelOpen] = useState(false)
+  // The plan's Layers pane (the shared `MapLayersPane`): the basemap, the reference overlays and the gallery's layers
+  // with their styles, legends and *What's here?*.
+  const [layersOpen, setLayersOpen] = useState(false)
   const openGallery = () => {
-    setSourcesOpen(false)
-    setGalleryPanelOpen(true)
+    setLayersOpen(true)
     setGalleryOpen(true)
-  }
-  const toggleGalleryPanel = () => {
-    if (!galleryPanelOpen) setSourcesOpen(false)
-    setGalleryPanelOpen(!galleryPanelOpen)
   }
   const galleryIdentify = useGalleryIdentify(gallery.entries)
   // *What's here?* holds the plan's clicks the way the measure tool does.
@@ -1752,13 +1760,7 @@ function DevForestryVisuals({
   const { active: galleryIdentifying, setActive: setGalleryIdentifying } = galleryIdentify
   // A drawing, a pick, the measure tool or the road view takes the plan's clicks back from *What's here?*.
   const galleryReadBlocked =
-    drive.active ||
-    drawMode !== 'none' ||
-    !!mapPick ||
-    measuring ||
-    !galleryPanelOpen ||
-    sourcesOpen ||
-    !gallery.entries.length
+    drive.active || drawMode !== 'none' || !!mapPick || measuring || !layersOpen || !gallery.entries.length
   useEffect(() => {
     if (galleryIdentifying && galleryReadBlocked) setGalleryIdentifying(false)
   }, [galleryIdentifying, galleryReadBlocked, setGalleryIdentifying])
@@ -9267,6 +9269,8 @@ function DevForestryVisuals({
         return toggleRoutePreview(!routePreviewOpen)
       case 'measure':
         return toggleMeasure()
+      case 'mapLayers':
+        return setLayersOpen((open) => !open)
       case 'layerGallery':
         return openGallery()
       case 'fitScene':
@@ -9312,6 +9316,7 @@ function DevForestryVisuals({
     },
     routePreview: { pressed: routePreviewOpen || routeViewshed.enabled },
     measure: { pressed: measuring, disabled: drawMode !== 'none', reason: 'Finish or cancel the drawing first.' },
+    mapLayers: { pressed: layersOpen },
     layerGallery: { pressed: galleryOpen },
     customizeRibbon: { hidden: !toolbar },
     chooseInterface: { hidden: layouts.length < 2 },
@@ -9567,85 +9572,77 @@ function DevForestryVisuals({
           title={`${TOOL_SOURCES_TITLE} · ${toolSourcesSummary(scene)}`}
           active={sourcesOpen}
           on={!!(scene.masks?.length || scene.localRasters?.length)}
-          onToggle={() => {
-            setGalleryPanelOpen(false)
-            setSourcesOpen((open) => !open)
-          }}
+          onToggle={() => setSourcesOpen((open) => !open)}
         />
       ),
       menu: {
         icon: FileUp,
         label: TOOL_SOURCES_TITLE,
         pressed: sourcesOpen,
-        onSelect: () => {
-          setGalleryPanelOpen(false)
-          setSourcesOpen((open) => !open)
-        },
+        onSelect: () => setSourcesOpen((open) => !open),
       },
-    },
-    {
-      id: 'gallery',
-      priority: 4,
-      node: (
-        <MapToolToggle
-          icon={Library}
-          label="Layer gallery"
-          title={
-            gallery.entries.length
-              ? `Layer gallery · ${gallery.entries.length} on the plan`
-              : 'Layer gallery · add reference layers'
-          }
-          active={galleryPanelOpen}
-          on={gallery.entries.length > 0}
-          onToggle={toggleGalleryPanel}
-        />
-      ),
-      menu: { icon: Library, label: 'Layer gallery', pressed: galleryPanelOpen, onSelect: toggleGalleryPanel },
     },
   ]
   const planLayersItem: MapControlOverflowItem = {
-    // Never folded: it opens its own panel, which a menu row cannot hold.
+    // Never folded: it opens the Layers pane, which a phone reaches from the stack.
     id: 'layers',
     priority: 10,
     node: (
-      <MapBasemapControl
+      <MapToolToggle
+        icon={Layers3}
         label="Layers"
-        choices={IMAGERY_BASEMAPS}
-        value={planShow.basemap}
-        onChange={(value: PlanBasemap) => setPlanShow((current) => ({ ...current, basemap: value }))}
-        overlays={[
-          {
-            id: 'hillshade',
-            label: 'Hillshade',
-            checked: planShow.hillshade,
-            onCheckedChange: (checked) => setPlanShow((current) => ({ ...current, hillshade: checked })),
-          },
-          {
-            id: 'evqo',
-            label: 'Established VQO polygons',
-            description: !planShow.evqo
-              ? 'BC visual landscape inventory'
-              : !evqoCurrent
-                ? 'Loading…'
-                : evqoCurrent.error
-                  ? `Unavailable: ${evqoCurrent.error}`
-                  : evqoCurrent.collection.features.length
-                    ? `${evqoCurrent.collection.features.length} polygons around the scene`
-                    : 'None established around the scene',
-            checked: planShow.evqo,
-            onCheckedChange: (checked) => setPlanShow((current) => ({ ...current, evqo: checked })),
-          },
-          // The layer gallery's layers, each shown or hidden here as on its card.
-          ...gallery.entries.map(({ layer, choice }) => ({
-            id: `gallery-${layer.id}`,
-            label: layer.label,
-            description: 'Layer gallery · reference only',
-            checked: choice.visible,
-            onCheckedChange: (checked: boolean) => gallery.update(layer.id, { visible: checked }),
-          })),
-        ]}
+        title="Layers · the basemap, reference overlays and the layer gallery"
+        active={layersOpen}
+        on={gallery.entries.some(({ choice }) => choice.visible) || planShow.evqo}
+        onToggle={() => setLayersOpen((open) => !open)}
       />
     ),
+  }
+  const evqoStatus = !planShow.evqo
+    ? undefined
+    : !evqoCurrent
+      ? 'Loading…'
+      : evqoCurrent.error
+        ? 'Unavailable'
+        : evqoCurrent.collection.features.length
+          ? `${evqoCurrent.collection.features.length} near`
+          : 'None near'
+  const planOverlaySwitches: MapLayerSwitch[] = [
+    {
+      key: 'evqo',
+      name: 'Established VQO polygons',
+      description: evqoCurrent?.error
+        ? `BC visual landscape inventory. Unavailable: ${evqoCurrent.error}`
+        : 'BC visual landscape inventory: established visual quality objectives round the scene',
+      status: evqoStatus,
+      visible: planShow.evqo,
+      onVisibleChange: (visible) => setPlanShow((current) => ({ ...current, evqo: visible })),
+    },
+  ]
+  const planBaseSwitches: MapLayerSwitch[] = [
+    {
+      key: 'hillshade',
+      name: 'Hillshade',
+      description: 'Relief shading under the plan',
+      visible: planShow.hillshade,
+      onVisibleChange: (visible) => setPlanShow((current) => ({ ...current, hillshade: visible })),
+    },
+  ]
+  const planBasemapChoice: BasemapChoice = {
+    value: planShow.basemap,
+    options: IMAGERY_BASEMAPS,
+    onChange: (value) => setPlanShow((current) => ({ ...current, basemap: value as PlanBasemap })),
+  }
+  const galleryLayers: GalleryLayersEntry = {
+    state: gallery,
+    identify: galleryIdentify,
+    identifyDisabled: drive.active
+      ? 'The road view holds the plan’s clicks.'
+      : drawMode !== 'none' || mapPick || measuring
+        ? 'Finish the drawing, pick or measure on the plan first.'
+        : undefined,
+    map: planMap,
+    onBrowse: () => setGalleryOpen(true),
   }
   const planToolGroups: { label: string; ids: string[] }[] = [
     { label: 'View from the road', ids: ['look', 'route-preview'] },
@@ -9848,7 +9845,10 @@ function DevForestryVisuals({
                           onMoveEnd={({ center, zoom, bearing, pitch }) => {
                             planCameraRef.current = { center, zoom, bearing, pitch }
                           }}
-                          onMapCreate={() => setPlanMapCount((count) => count + 1)}
+                          onMapCreate={(map) => {
+                            setPlanMapCount((count) => count + 1)
+                            setPlanMap(map)
+                          }}
                           maxPitch={85}
                           controls={
                             // `items-end`: a stack folded into two columns does not stretch the zoom buttons.
@@ -10078,27 +10078,6 @@ function DevForestryVisuals({
                                 onChange={setScene}
                                 selectedTargetId={selectedTargetId}
                                 onClose={() => setSourcesOpen(false)}
-                              />
-                            </MapOverlay>
-                          )}
-                          {!sourcesOpen && galleryPanelOpen && (
-                            <MapOverlay
-                              position="top-right"
-                              clearChrome
-                              className="right-16 max-h-[calc(100%_-_1rem_-_var(--map-mobile-sheet-visible-height,0px))] w-64 max-w-[calc(100%-5rem)] border-0 bg-transparent shadow-none backdrop-blur-none workspace-desktop:right-14"
-                            >
-                              <LayerGalleryPanel
-                                gallery={gallery}
-                                identify={galleryIdentify}
-                                onBrowse={openGallery}
-                                onClose={() => setGalleryPanelOpen(false)}
-                                identifyDisabled={
-                                  drive.active
-                                    ? 'The road view holds the plan’s clicks.'
-                                    : drawMode !== 'none' || mapPick || measuring
-                                      ? 'Finish the drawing, pick or measure on the plan first.'
-                                      : undefined
-                                }
                               />
                             </MapOverlay>
                           )}
@@ -10872,6 +10851,30 @@ function DevForestryVisuals({
           </RibbonPaneColumns>
         </div>
         {createPortal(sidebar, editorHost)}
+        {layersOpen && (
+          <MapLayersPane
+            onClose={() => setLayersOpen(false)}
+            label="Plan layers"
+            overlays={[...planOverlaySwitches, ...galleryLayerSwitches(galleryLayers)]}
+            basemap={planBasemapChoice}
+            baseLayers={planBaseSwitches}
+            testId="visuals-plan-layers"
+          >
+            <LayerSwitchGroup
+              name="Reference"
+              title="Inventory drawn over the plan for reference"
+              icon={<Layers3 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+              layers={planOverlaySwitches}
+            />
+            <GalleryLayerGroup
+              gallery={galleryLayers}
+              title="Reference layers from the layer gallery, drawn under the plan’s labels and the scene"
+              testId="visuals-gallery-layers"
+              addTestId="visuals-gallery-add"
+            />
+            <BaseMapGroup basemap={planBasemapChoice} layers={planBaseSwitches} />
+          </MapLayersPane>
+        )}
         {pageDrop.overlay}
       </div>
     </RibbonPaneHost.Provider>

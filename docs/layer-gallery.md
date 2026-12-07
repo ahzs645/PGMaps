@@ -91,24 +91,26 @@ fails on a refused field, so a file cannot slip one in.
     under the scene's own layers.
 - **Where they are listed.** Each layer has its eye, its style, opacity, legend (the service's JSON
   `GetLegendGraphic`), order, credit and catalogue page (`GalleryLayerSettings`), and _What's here?_
-  sits over them (`GalleryIdentifyControl`):
-  - the road plan: the **Layer gallery** group of the Layers list (`ReferencePanel`'s `gallery`),
-    between the terrain and the base map, the order they draw in. Its **+** and the ribbon's _Layer
-    gallery_ open the gallery, and the ribbon's opens Layers beside it. _Hide all_ hides them; _Show
-    all_ leaves them as the person set them, as it does the imagery. Never a card beside the list;
-  - the visual quality plan, which has no layers list of its own: each layer's eye is a row of the
-    map's Layers control, and the rest is the card (`LayerGalleryPanel`), opened from Map tools →
-    _Layer gallery_ like Tool sources (one of the two at a time). An access investigation, whose road
-    plan has no Layers list either, shows the same card.
+  sits over them (`GalleryIdentifyControl`), all in the **Layer gallery** group of the map's shared
+  Layers pane (`GalleryLayerGroup`, `docs/shared-ui.md`, **Layers lists**). Its **+** opens the
+  gallery, and the ribbon's _Layer gallery_ opens Layers beside it. _Hide all_ hides them; _Show all_
+  leaves them as the person set them, as it does the imagery. Never a card beside the list:
+  - the road plan: between the terrain and the base map, the order they draw in
+    (`ReferencePanel`'s `gallery`);
+  - the visual quality plan: between *Reference* (the established VQO polygons) and *Base map*, in
+    the pane its Layers button and the ribbon's _Layers_ open.
+
+  An access investigation, whose road plan has no Layers list, shows the same settings as a card
+  (`LayerGalleryPanel`).
 - **What's here?** Holds the map's clicks while on, as a plan tool does: the road plan stands aside
   through `planToolActive`, the visual quality plan through `planReading` (with the measure tool's
   standing). A drawing, a pick, the measure tool, a road plan tool in hand (`galleryReadBlocked`) or
-  the road view turns it off. Each WMS layer is
+  the road view turns it off, and so does closing the Layers pane. Each WMS layer is
   asked with `GetFeatureInfo` (JSON, its listed fields only); CCISS answers from its own pick at the
   click. A new click aborts the last click's reads.
 - **Legends.** The road plan lists each shown layer in its legend (`galleryLegendSections`), whose
-  _Layers_ opens the list. On the visual quality plan the gallery's layers are reference overlays, so they are rows in the map's
-  Layers control, not the plan legend.
+  _Layers_ opens the list. On the visual quality plan the gallery's layers are reference overlays,
+  listed in the Layers pane, not the plan legend.
 
 ## Not offered
 

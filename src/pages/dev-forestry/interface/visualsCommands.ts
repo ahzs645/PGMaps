@@ -1,4 +1,5 @@
 import {
+  Layers3,
   Library,
   Archive,
   Binoculars,
@@ -199,6 +200,12 @@ export const visualsCommands = {
     description: 'Kept standing in the run; the road view stays open.',
   },
   measure: { label: 'Measure', icon: RulerDimensionLine, description: 'Measure a distance, an area or a circle.' },
+  mapLayers: {
+    label: 'Layers',
+    icon: Layers3,
+    kind: 'pane',
+    description: 'The plan’s layers: the basemap, hillshade, established VQO polygons and the layer gallery’s layers.',
+  },
   layerGallery: {
     label: 'Layer gallery',
     icon: Library,
