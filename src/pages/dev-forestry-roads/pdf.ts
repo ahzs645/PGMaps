@@ -555,6 +555,8 @@ export async function reportPdfBlob(
   const figures = new Map<Element, Awaited<ReturnType<typeof svgImage>>>()
   const render = async (element: Element): Promise<void> => {
     if ((branding || logo) && element.hasAttribute('data-brand-header')) return
+    // The brand's provenance line closes the HTML page; the PDF's foot names the brand on every page instead.
+    if (branding && element.hasAttribute('data-brand-notice')) return
     if (onCover.has(element)) return
     const tag = element.tagName.toLowerCase()
     if (NON_CONTENT.test(tag)) return
