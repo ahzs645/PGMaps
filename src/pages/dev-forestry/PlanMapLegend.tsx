@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 
 import { LegendItem, MapGradientLegendItem, MapLegendPanel, MapLegendSection } from '@/components/ui/map-panels'
 
@@ -139,6 +140,11 @@ export type PlanMapLegendProps = {
    * fold them into More. `wide` clears two columns, which a short plan's stack can take.
    */
   besideTools?: 'one' | 'wide'
+  /**
+   * Keeps an open legend below the plan's top tool row: on a plan too short for the legend's usual least height (a
+   * phone on its side), it shrinks and scrolls rather than rise over the tools.
+   */
+  belowTopTools?: boolean
   /** Blocks drawn; `customColors` when any carries its own colour. */
   blocks: { count: number; customColors: boolean }
   landform: boolean
@@ -227,7 +233,12 @@ export function PlanMapLegend(props: PlanMapLegendProps) {
         collapsed={props.collapsed}
         onCollapsedChange={props.onCollapsedChange}
         width="sm"
-        className={props.besideTools === 'wide' ? 'right-28' : props.besideTools === 'one' ? 'right-14' : undefined}
+        className={cn(
+          props.besideTools === 'wide' ? 'right-28' : props.besideTools === 'one' ? 'right-14' : undefined,
+          // The top row is 2.75rem of tools at 0.5rem from the edge; the legend stands on the attribution, 0.625rem up.
+          props.belowTopTools &&
+            'max-h-[calc(100%_-_var(--map-bottom-right-controls-height,0px)_-_0.625rem_-_3.75rem)]',
+        )}
         data-testid="visual-quality-legend"
         contentClassName="max-h-72 overflow-y-auto overscroll-contain"
       >

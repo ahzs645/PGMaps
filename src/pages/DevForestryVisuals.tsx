@@ -10183,8 +10183,21 @@ function DevForestryVisuals({
                         {
                           <PlanMapLegend
                             // The legend keeps left of the tool stack only where the tools are in it (a phone), or
-                            // where a short plan could bring it up to the compass, zoom and Layers.
-                            besideTools={phone ? (planShort ? 'wide' : 'one') : planShort ? 'one' : undefined}
+                            // where a short plan could bring it up to the compass, zoom and Layers, whose More then
+                            // takes a second column (a phone on its side) that only the open legend reaches.
+                            besideTools={
+                              phone
+                                ? planShort
+                                  ? 'wide'
+                                  : 'one'
+                                : planShort
+                                  ? legendCollapsed
+                                    ? 'one'
+                                    : 'wide'
+                                  : undefined
+                            }
+                            // Off a phone the plan's tools are a row along its top, which a short plan's legend reached.
+                            belowTopTools={!phone && planShort}
                             collapsed={legendCollapsed}
                             onCollapsedChange={(collapsed) => setLegendChoice({ shared: legendFolds, collapsed })}
                             blocks={{
