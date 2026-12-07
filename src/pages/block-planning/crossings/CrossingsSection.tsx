@@ -1,3 +1,4 @@
+import { hashKey } from '@/lib/geo/shapeSignature'
 import { useState, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
@@ -238,6 +239,7 @@ function CrossingDetail({
         }}
         onChange={(review) => edit((p) => keepPacks(setCrossingReview(p, record.key, review)))}
         caseLabel="This crossing"
+        approvalFootprint={hashKey(JSON.stringify([record.key, record.at, record.structure]))}
         testId={`crossing-review-${record.key}`}
       />
     </div>

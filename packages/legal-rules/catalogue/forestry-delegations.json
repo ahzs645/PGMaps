@@ -1,0 +1,18 @@
+{
+  "from": "2026-07-01",
+  "checkedThrough": "2026-12-07",
+  "forestAct": {
+    "label": "Forest Act delegation matrix, July 2026",
+    "url": "https://www2.gov.bc.ca/assets/gov/environment/natural-resource-policy-legislation/transfer-of-authority-matrices/fa_delegation_matrix.pdf",
+    "roadPermit": ["District Manager", "Regional Executive Director"],
+    "governmentRoad": ["Director, Engineering Branch", "District Manager", "Timber Sales Manager"],
+    "roadUse": ["Director, Engineering Branch", "District Manager", "Regional Executive Director"]
+  },
+  "frpa": {
+    "label": "FRPA and regulations delegation matrix, July 2026",
+    "url": "https://www2.gov.bc.ca/assets/gov/environment/natural-resource-policy-legislation/transfer-of-authority-matrices/frpa_delegation_matrix.pdf",
+    "mapExemption": ["District Manager"],
+    "practiceExemption": ["District Manager"],
+    "roadUseExemption": ["District Manager", "Regional Executive Director"]
+  }
+}

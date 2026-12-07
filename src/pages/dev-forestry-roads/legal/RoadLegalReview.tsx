@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CaseReview, useLibrary } from '@/components/legal/CaseReview'
 import { OfferHint } from '@/components/legal/OfferHint'
 import { StyledSelect } from '@/components/ui/form-field'
+import { hashKey } from '@/lib/hashKey'
 import { defaults } from '@/lib/legal/library'
 import { setFact } from '@/lib/legal/review/caseEdits'
 import { releaseKey } from '../../../../packages/legal-rules/src/contract'
@@ -34,6 +35,7 @@ export default function RoadLegalReview({
   const { project, alignment, analysis, updateAlignment } = workspace
   const library = useLibrary(defaults)
   const record = alignment.legal
+  const footprint = hashKey(JSON.stringify([alignment.points, alignment.curveDesign, alignment.mappedRoad]))
   const road = roadCase(record, undefined, library)
   const measurements = roadLegalMeasurements({
     analysis,
@@ -63,6 +65,7 @@ export default function RoadLegalReview({
           measures={ROAD_MEASURES}
           enteredIn={ENTERED_IN}
           caseLabel="Whole road"
+          approvalFootprint={footprint}
           hints={Object.fromEntries(
             offers.map((offer) => [
               offer.fact,
@@ -108,6 +111,7 @@ export default function RoadLegalReview({
                 measures={[]}
                 enteredIn={ENTERED_IN}
                 caseLabel="Whole crossing"
+                approvalFootprint={`${footprint}:${current.id}:${current.chainage}`}
                 testId="road-legal-crossing"
               />
             )}

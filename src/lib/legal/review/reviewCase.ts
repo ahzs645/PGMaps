@@ -9,6 +9,7 @@
  * DOM- and network-free.
  */
 import type { FactSet } from '../../../../packages/legal-rules/src/contract'
+import { parseApprovalCase, type ApprovalCase } from './approvalCase'
 
 /** One legal review case: the releases chosen, the assessment date and the facts entered per release. */
 export interface ReviewCase {
@@ -16,6 +17,7 @@ export interface ReviewCase {
   date: string
   /** Checked against their packs when the review opens (`parseFacts`). */
   sets: Record<string, FactSet>
+  approval?: ApprovalCase
 }
 
 /** A public record bearing on an exception a release lists: what it says, and its date when it has one. */
@@ -67,5 +69,6 @@ export function parseReviewCase(raw: unknown): ReviewCase | undefined {
     if (!Array.isArray(s.facts)) continue
     sets[key] = s as FactSet
   }
-  return { selected, date: value.date, sets }
+  const approval = parseApprovalCase(value.approval)
+  return { selected, date: value.date, sets, ...(approval ? { approval } : {}) }
 }
