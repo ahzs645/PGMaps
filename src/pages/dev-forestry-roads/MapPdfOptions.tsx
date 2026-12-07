@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { PAPER_SIZES, type PaperId } from '@/lib/mapSheet/layout'
 import { formatScale, MAX_SHEET_SCALE } from '@/lib/mapSheet/scale'
 import { Field, NumberField, roadFieldClass, RoadSelect } from './Controls'
+import { SheetLayoutEditor, type LayoutSheet } from '@/components/ui/map-sheet-layout-editor'
+import { isDefaultLayout, SCALE_BAR_STYLES } from '@/lib/mapSheet/sheetLayout'
 import {
   DEFAULT_MAP_PDF,
   isAsShown,
@@ -11,6 +13,15 @@ import {
   MAP_PDF_SCALE_PRESETS,
   MIN_MAP_PDF_SCALE,
   parseMapPdfSettings,
+  framedMapBox,
+  MAP_PDF_NORTH_STYLES,
+  MAP_PDF_SIDE_MM,
+  MAP_PDF_SKETCH_TOP_MM,
+  mapPdfBarMaxMm,
+  mapPdfLayoutBoxes,
+  mapPdfPageMm,
+  MM_PER_PT,
+  type MapPdfLayout,
   type MapPdfFrame,
   type MapPdfOrientation,
   type MapPdfSettings,
@@ -26,6 +37,49 @@ function stored(): MapPdfSettings {
     return text ? parseMapPdfSettings(JSON.parse(text)) : DEFAULT_MAP_PDF
   } catch {
     return DEFAULT_MAP_PDF
+  }
+}
+
+/** A framed Map PDF page as the layout editor draws it: its header, the map, and the footer the bar sits in. */
+function mapPdfLayoutSheet(settings: MapPdfSettings): LayoutSheet<never> {
+  const page = mapPdfPageMm(settings.paper, settings.orientation === 'portrait' ? 'portrait' : 'landscape')
+  const box = framedMapBox(page, MAP_PDF_SKETCH_TOP_MM)
+  const shown = (layout: MapPdfLayout): MapPdfLayout => ({
+    ...layout,
+    // The box of an arrow not printed yet, for the drawing: where one would go.
+    north: {
+      ...layout.north,
+      style: !layout.north?.style || layout.north.style === 'none' ? 'needle' : layout.north.style,
+    },
+  })
+  return {
+    width: page.width,
+    height: page.height,
+    k: MM_PER_PT,
+    neatline: {
+      x: MAP_PDF_SIDE_MM / 2,
+      y: MAP_PDF_SIDE_MM / 2,
+      w: page.width - MAP_PDF_SIDE_MM,
+      h: page.height - MAP_PDF_SIDE_MM,
+    },
+    title: { x: MAP_PDF_SIDE_MM, y: 10, w: box.w * 0.6, h: MAP_PDF_SKETCH_TOP_MM - 16 },
+    panels: [],
+    names: {} as Record<never, string>,
+    frame: () => box,
+    frameName: 'map',
+    north: (frame, layout) => mapPdfLayoutBoxes(frame, shown(layout)).north!,
+    scale: (frame, layout) => mapPdfLayoutBoxes(frame, layout).scale,
+    scaleHome: () => ({
+      x: page.width - 12 - mapPdfBarMaxMm(box) * 0.8 - 6,
+      y: page.height - 30,
+      w: mapPdfBarMaxMm(box) * 0.8 + 6,
+      h: 6,
+    }),
+    northStyles: MAP_PDF_NORTH_STYLES,
+    scaleStyles: SCALE_BAR_STYLES,
+    northDefault: 'none',
+    scaleDefault: 'alternating',
+    scaleResetLabel: 'Back in the footer',
   }
 }
 
@@ -162,6 +216,23 @@ export function MapPdfOptions({
           </Field>
         )}
       </div>
+      {!asShown && (
+        <SheetLayoutEditor
+          sheet={mapPdfLayoutSheet(value)}
+          value={value.layout ?? {}}
+          onChange={(layout) => {
+            const next = { ...value }
+            if (isDefaultLayout(layout)) delete next.layout
+            else
+              next.layout = {
+                ...(layout.north ? { north: layout.north } : {}),
+                ...(layout.scale ? { scale: layout.scale } : {}),
+              }
+            onChange(next)
+          }}
+          hint="Choose a north arrow and drag it, or drag the scale bar onto the map; the preview sketches the page. Kept in this browser with the other options."
+        />
+      )}
       {roadColouring && (
         <fieldset className="grid gap-2 border-t pt-3" data-testid="road-map-pdf-road-colours">
           <legend className="sr-only">Road colours</legend>

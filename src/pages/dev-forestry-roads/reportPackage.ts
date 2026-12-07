@@ -565,3 +565,26 @@ export function packagePreviewHtml(plan: PackagePlan, roads: readonly string[], 
       : ''
   }</body></html>`
 }
+
+/**
+ * A package file's cover as a report page, for a brand's report look: the road report writer (`reportPdfBlob`) prints
+ * its eyebrow, title, subtitle and issue lines as the brand's cover, and the contents after it in the brand's table
+ * design, as the report it opens. `contents` gives each part's page; a page of null prints a dash.
+ */
+export function packageCoverHtml(
+  cover: import('./reportPackagePdf').PackageCover,
+  contents: readonly { label: string; page: number | null }[],
+): string {
+  const e = escapeHtml
+  const list = (items: readonly string[]) => `<ul>${items.map((item) => `<li>${e(item)}</li>`).join('')}</ul>`
+  const [issue, ...notes] = cover.stamp
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${e(cover.title)}</title></head><body><div class="eyebrow">${e(cover.eyebrow)}</div><h1>${e(cover.title)}</h1><p>${e(cover.subtitle)}</p><dl class="issue">${issue ? `<dt>Issue</dt><dd>${e(issue)}</dd>` : ''}${notes.map((note) => `<dt>Note</dt><dd>${e(note)}</dd>`).join('')}</dl>${
+    cover.holds.length ? `<h2>This file holds</h2>${list(cover.holds)}` : ''
+  }<h2>Contents</h2><table><thead><tr><th>Part</th><th>Page</th></tr></thead><tbody>${contents
+    .map((entry) => `<tr><td>${e(entry.label)}</td><td>${entry.page ?? '—'}</td></tr>`)
+    .join('')}</tbody></table>${
+    cover.appendices.length
+      ? `<h2>Appendices (separate PDFs)</h2>${list(cover.appendices.map((a) => `${a.filename}: ${a.title}`))}`
+      : ''
+  }${cover.omitted.length ? `<h2>Left out of this package</h2><p>${e(cover.omitted.join(', '))}</p>` : ''}</body></html>`
+}

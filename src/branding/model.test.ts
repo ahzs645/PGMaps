@@ -13,7 +13,7 @@ import {
   type BrandRecord,
 } from './model'
 import { brandHeader, brandLogoSvg, brandedHtml, brandVariables, fontCss } from './presentation'
-import { configurePdfBrand, setPdfBrandFont } from './pdf'
+import { brandHelvetica, configurePdfBrand, setPdfBrandFont } from './pdf'
 
 const logo = (paint = '#0069A2') => ({
   svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><g fill="${paint}"><path d="M0 0H120V40H0Z"/></g></svg>`,
@@ -172,6 +172,30 @@ describe('Brandkit handoff', () => {
     pdf.text('Test brand report', 10, 10)
     expect(pdf.getFont().fontName).toBe('pgmaps-brand-body')
     expect(pdf.output('arraybuffer').byteLength).toBeGreaterThan(10000)
+  })
+  it('sets a writer’s Helvetica in the brand’s faces, and leaves it with the fonts off', () => {
+    const brand = record()
+    const data = readFileSync(new URL('../../vendor/brandkit/library/fonts/desktop/Inter-Regular.ttf', import.meta.url))
+    brand.fonts = [
+      {
+        family: 'Test font',
+        weight: 400,
+        style: 'normal',
+        file: 'font.ttf',
+        dataUrl: 'data:font/ttf;base64,' + data.toString('base64'),
+      },
+    ]
+    const pdf = new jsPDF()
+    brandHelvetica(pdf, configurePdfBrand(pdf, { brand, typography: true, pdfFonts: true }))
+    expect(pdf.getFont().fontName).toBe('pgmaps-brand-body')
+    pdf.setFont('helvetica', 'bold')
+    expect(pdf.getFont().fontName).toBe('pgmaps-brand-heading')
+    pdf.setFont('times', 'italic')
+    expect(pdf.getFont().fontName).toBe('times')
+    const plain = new jsPDF()
+    brandHelvetica(plain, configurePdfBrand(plain, { brand, typography: true, pdfFonts: false }))
+    plain.setFont('helvetica', 'bold')
+    expect(plain.getFont()).toMatchObject({ fontName: 'helvetica', fontStyle: 'bold' })
   })
 })
 

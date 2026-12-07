@@ -1588,6 +1588,12 @@ preview follows it.
   the title, the map box with the roads and blocks that fall in it, and the scale line, at the scale
   the PDF will print (the header is measured on a scratch page, `mapPdfHeaderTop`). The plan is moved
   only when the PDF is made, not for every setting. The plan as shown previews the capture itself.
+- **A framed page's north arrow and scale bar can be placed** under **Options** with the block
+  sheet's layout editor (`mapPdfLayoutBoxes`, kept as `layout` with the other options): a needle,
+  an arrow or a compass star dragged onto the map (none by default, as the page always printed),
+  and the scale bar as an alternating bar, a line with ticks or the ratio only, kept in the footer
+  or dragged onto the map on a white ground. The sketch and the PDF draw both where the editor
+  puts them. The plan as shown has no frame and no editor.
 - **What is refused, with the reason:** a frame with nothing in it ("There is no road on screen to
   frame"), a frame too large for 1:250,000 on the paper, a scale the plan cannot zoom to, the plan on
   the globe ("Switch the plan to the flat map before printing a framed Map PDF"), and a header that

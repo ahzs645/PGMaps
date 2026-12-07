@@ -17,6 +17,8 @@
  * the tests write a real file in Node. Text goes through `pdfText`, because
  * jsPDF's standard fonts are WinAnsi.
  */
+import type { ExportBrand } from '@/branding/model'
+import { brandHelvetica, configurePdfBrand, drawPdfLogoRight, type PdfLogo } from '@/branding/pdf'
 import { pdfText as foldText } from '@/lib/mapSheet/renderPdf'
 
 import type { NoteImage } from './blockNote'
@@ -485,8 +487,16 @@ function tickBox(pdf: Pdf, x: number, y: number, label: string, ticked: boolean)
   return x + size + 1.2 + pdf.getTextWidth(pdfText(label)) + 3
 }
 
-export function fieldBriefPdf(brief: FieldBrief, { jsPDF }: PdfModule): ArrayBuffer {
+export function fieldBriefPdf(
+  brief: FieldBrief,
+  { jsPDF }: PdfModule,
+  /** The export brand: its faces on the brief's text, with its PDF fonts on. */
+  brand?: ExportBrand,
+  /** The printed logo (the user's own, else the brand's), at the title line's right. */
+  logo?: PdfLogo | null,
+): ArrayBuffer {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
+  if (brand) brandHelvetica(pdf, configurePdfBrand(pdf, brand))
   // When the brief was made goes in the file's properties; its face carries the date in the title line.
   pdf.setProperties({
     title: pdfText(`${brief.blockName} - Field brief`),
@@ -531,9 +541,15 @@ export function fieldBriefPdf(brief: FieldBrief, { jsPDF }: PdfModule): ArrayBuf
   }
 
   footer()
-  // Title
-  setText(15, 'bold')
-  pdf.text(pdfText(`${brief.blockName} · Field brief`), margin, y + 5)
+  // Title, with the printed logo at the line's right.
+  const logoWidth = drawPdfLogoRight(pdf, logo, width - margin, y, 40, 10)
+  const title = pdfText(`${brief.blockName} · Field brief`)
+  const room = inner - (logoWidth ? logoWidth + 4 : 0)
+  // A long block name steps the title down rather than running under the logo.
+  let titleSize = 15
+  setText(titleSize, 'bold')
+  while (titleSize > 10 && pdf.getTextWidth(title) > room) setText((titleSize -= 0.5), 'bold')
+  pdf.text(title, margin, y + 5)
   setText(9, 'normal', MUTED)
   pdf.text(
     pdfText(`${layoutStageLabel(brief.stage)} VIA · for the layout crew · ${localIsoDate(brief.generatedAt)}`),

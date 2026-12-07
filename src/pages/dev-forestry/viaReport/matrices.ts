@@ -5,7 +5,7 @@
  * Table 3 matrix marks each element's rating. With no reading, nothing is marked. No DOM or network access.
  */
 import { CLASS_NAMES, DISTANCE_SCALES, PERCENT_SCALES, type ClassCode, type DistanceScale } from '../viaDocument/scales'
-import { DESIGN_RATINGS, EXTENT_TERMS, IMPACT_TERMS } from '../viaDocument/wording'
+import { DESIGN_RATINGS, EXTENT_TERMS, IMPACT_MEANINGS, IMPACT_TERMS } from '../viaDocument/wording'
 import {
   DESIGN_ELEMENTS,
   table2Class,
@@ -428,15 +428,16 @@ export function vocabularyTables(): ReportBlock[] {
     {
       kind: 'table',
       title: 'Level of impact',
-      columns: ['Term'],
-      rows: IMPACT_TERMS.map((term) => [term]),
+      columns: ['Term', 'Meaning'],
+      rows: IMPACT_TERMS.map((term) => [term, IMPACT_MEANINGS[term]]),
       source: 'table',
     },
     {
       kind: 'table',
       title: 'Extent the objective is met',
-      columns: ['Term'],
-      rows: EXTENT_TERMS.map((term) => [term]),
+      columns: ['Term', 'Meaning'],
+      // The handbook's Table 7 meanings, in the same order as the consultants' five terms.
+      rows: EXTENT_TERMS.map((term, index) => [term, VIA_RATINGS[RATING_ORDER[index]].meaning]),
       source: 'table',
     },
   ]

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { PrintedPreparer } from '@/branding/PreparerProfile'
 import { MapSheetOutput } from '@/components/ui/map-sheet-output'
 import { MapSheetSetup } from '@/components/ui/map-sheet-setup'
+import { MapSheetLayoutEditor } from '@/components/ui/map-sheet-layout-editor'
+import type { PanelFit } from '@/lib/mapSheet/sheetLayout'
 import { blockFacts } from '@/lib/forestry/blockSheet/blockFacts'
 import { sheetSetupFields } from '@/lib/forestry/blockSheet/setupFields'
 import {
@@ -68,12 +70,15 @@ export function VisualsBlockSheetForm({
   settings,
   onChange,
   portalContainer,
+  fit,
 }: {
   scene: VisualsSheetScene
   office: SheetFields
   settings: VisualsSheetSettings
   onChange: (settings: VisualsSheetSettings) => void
   portalContainer?: HTMLElement | null
+  /** The panels' room as the last preview printed them, for the Layout section's warning. */
+  fit?: readonly PanelFit[] | null
 }) {
   const blocks = useMemo(() => visualsSheetBlocks(scene), [scene])
   const seriesBlocks = useMemo(() => visualsSeriesBlocks(scene), [scene])
@@ -109,6 +114,7 @@ export function VisualsBlockSheetForm({
                 block: settings.block,
                 style: settings.style,
                 output: settings.output,
+                layout: settings.layout,
               }),
             ),
           )
@@ -133,6 +139,14 @@ export function VisualsBlockSheetForm({
         }
         commentsLabel={preset.comments ? 'Block access comments' : undefined}
         commentsMaxLength={MAX_SHEET_COMMENTS_LENGTH}
+      />
+      <MapSheetLayoutEditor
+        template={preset.template}
+        paper={settings.paper}
+        arrowPt={preset.northArrowPt}
+        value={settings.layout}
+        onChange={(layout) => onChange({ ...settings, layout })}
+        fit={fit}
       />
       <div className="grid gap-1.5" data-testid="visuals-block-sheet-output">
         <h5 className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">File</h5>

@@ -1,5 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom'
 import { bool, int, list, object, oneOf, text } from '../lib/jsonGuards'
+import { parseReportLook, type ReportLook } from './reportLook'
 
 export type BrandSurface = 'workspace' | 'help' | 'exports'
 export type BrandFace = {
@@ -30,7 +31,14 @@ export type BrandProfile = {
   affiliation?: Record<string, unknown> | null
 }
 export type BrandFont = { family: string; weight: number; style: string; dataUrl: string; file: string }
-export type BrandRecord = { key: string; profile: BrandProfile; fonts: BrandFont[]; notices: string[] }
+export type BrandRecord = {
+  key: string
+  profile: BrandProfile
+  fonts: BrandFont[]
+  notices: string[]
+  /** How the brand dresses a report, read from its pack's templates at import (`reportLook.ts`). */
+  look?: ReportLook
+}
 export type BrandSettings = {
   selected: string | null
   workspace: boolean
@@ -38,6 +46,8 @@ export type BrandSettings = {
   exports: boolean
   typography: boolean
   pdfFonts: boolean
+  /** Reports take the brand's report look (`reportLook.ts`): its cover, running head and foot and section style. */
+  reportLook: boolean
 }
 export const defaultBrandSettings: BrandSettings = {
   selected: null,
@@ -46,8 +56,9 @@ export const defaultBrandSettings: BrandSettings = {
   exports: true,
   typography: true,
   pdfFonts: false,
+  reportLook: true,
 }
-export type ExportBrand = { brand: BrandRecord; typography: boolean; pdfFonts: boolean }
+export type ExportBrand = { brand: BrandRecord; typography: boolean; pdfFonts: boolean; reportLook?: boolean }
 export const MAX_BRAND_BYTES = 8 * 1024 * 1024
 
 /** A passive geometry subset shared by browser images, offline HTML and the PDF renderer. */
@@ -239,6 +250,7 @@ export function parseBrandRecord(input: unknown): BrandRecord {
       }
     }),
     notices: list(r.notices, 'font notices', 30).map((n) => text(n, 'notice', 100000)),
+    ...(r.look === undefined ? {} : { look: parseReportLook(r.look) }),
   }
 }
 
@@ -247,6 +259,8 @@ export function parseBrandSettings(input: unknown): BrandSettings {
     result = { ...defaultBrandSettings }
   result.selected = s.selected === null ? null : text(s.selected, 'selected brand', 200)
   for (const key of ['workspace', 'help', 'exports', 'typography', 'pdfFonts'] as const) result[key] = bool(s[key], key)
+  // Added later: choices saved before it keep the default.
+  if (s.reportLook !== undefined) result.reportLook = bool(s.reportLook, 'reportLook')
   return result
 }
 

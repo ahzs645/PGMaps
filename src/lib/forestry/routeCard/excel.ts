@@ -60,6 +60,11 @@ export type RouteCardWorkbookInput = {
   notes: readonly string[]
   /** Pictures under each consideration's paragraph, in its own row. */
   figures?: readonly RouteCardFigure[]
+  /**
+   * The Notes sheet's title colour (exceljs ARGB), the export brand's heading colour on PGMaps' own sheet; the tool's
+   * two sheets keep the tool's look, so a row still pastes into the tool's workbook.
+   */
+  titleColour?: string | null
 }
 
 export async function routeCardWorkbook(input: RouteCardWorkbookInput, ExcelJS: ExcelModule): Promise<ArrayBuffer> {
@@ -153,7 +158,11 @@ export async function routeCardWorkbook(input: RouteCardWorkbookInput, ExcelJS: 
   const notes = workbook.addWorksheet('Notes')
   notes.columns = [{ width: 3 }, { width: 140 }]
   notes.getCell('B2').value = `${input.sheet.title} — ${input.preset.name}`
-  notes.getCell('B2').font = { ...font, bold: true }
+  notes.getCell('B2').font = {
+    ...font,
+    bold: true,
+    ...(input.titleColour ? { color: { argb: input.titleColour } } : {}),
+  }
   input.notes.forEach((line, index) => {
     const cell = notes.getCell(`B${index + 4}`)
     cell.value = line

@@ -61,6 +61,7 @@ import { mergeRiparianZones } from './riparianDisplay'
 import { distinctRoadColors } from './roadColors'
 import type { RoadAnalysis, RoadProject, TerrainSource } from './types'
 import type { ExportBrand } from '@/branding/model'
+import { parseSheetLayout, type SheetLayout } from '@/lib/mapSheet/sheetLayout'
 
 export interface BlockSheetSettings {
   kind: SheetKind
@@ -94,6 +95,11 @@ export interface BlockSheetSettings {
   contoursBeyond: ContoursBeyondChoice
   /** Map layers left off the sheet and its legend (`layerChoice.ts`); every layer prints by default. */
   hiddenLayers: SheetLayerId[]
+  /**
+   * The sheet's own layout edits (`sheetLayout.ts`): the north arrow's and scale bar's spots and styles, and the
+   * panels' order and sizes. Empty prints the sheet's template; another sheet starts from its own.
+   */
+  layout: SheetLayout
 }
 
 export type ContoursBeyondChoice = 'stop' | 'regional'
@@ -120,6 +126,7 @@ export const DEFAULT_BLOCK_SHEET: BlockSheetSettings = {
   raster: 'auto',
   contoursBeyond: 'stop',
   hiddenLayers: [],
+  layout: {},
 }
 
 /** Validates settings read back from browser storage; anything unknown falls back to the default. */
@@ -144,6 +151,7 @@ export function parseBlockSheetSettings(raw: unknown): BlockSheetSettings {
     raster: SHEET_RASTER_CHOICES.includes(r.raster as SheetRasterChoice) ? (r.raster as SheetRasterChoice) : 'auto',
     contoursBeyond: r.contoursBeyond === 'regional' ? 'regional' : 'stop',
     hiddenLayers: parseHiddenLayers(r.hiddenLayers),
+    layout: parseSheetLayout(r.layout),
   }
 }
 
@@ -151,7 +159,8 @@ export function parseBlockSheetSettings(raw: unknown): BlockSheetSettings {
 export function changeBlockSheetSettings(current: BlockSheetSettings, next: BlockSheetSettings): BlockSheetSettings {
   if (next.kind === current.kind) return next
   const preset = SHEET_PRESETS[next.kind]
-  return { ...next, scale: preset.defaultScale, paper: preset.defaultPaper ?? next.paper }
+  // Another sheet has its own panels, so its layout starts from its template.
+  return { ...next, scale: preset.defaultScale, paper: preset.defaultPaper ?? next.paper, layout: {} }
 }
 
 /** Polygons that can be the sheet's block: harvest areas and imported reference areas. */
@@ -469,6 +478,7 @@ export async function buildBlockSheet(run: BlockSheetRun): Promise<BuiltBlockShe
       maskOutsideBlock: run.maskOutsideBlock,
       // Every printed file of the project follows its report settings' choice; absent is blank.
       emptyFields: emptyFieldsMode(run.project.reportSettings),
+      layout: settings.layout,
     },
     {
       drive: (steps) => runCooperatively(steps, { signal: run.signal }, 'Block sheet cancelled.'),

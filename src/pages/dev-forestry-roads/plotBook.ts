@@ -3,6 +3,7 @@ import { STAKE_REASON_TEXT, stationExtras } from './stationExtras'
 import { labelStation, withStationing } from './roadStationing'
 import type { ExportBrand, BrandRecord, UploadedLogo } from '@/branding/model'
 import { printedLogoSvg } from '@/branding/presentation'
+import { exportLook, tableDesign, type TableDesign, type TableRule } from '@/branding/reportLook'
 /**
  * A printable plot book in the RoadEng multi-plot shape: chapter 1 is plan-and-profile sheets
  * with a mass-haul strip, one sheet per window of road; chapter 2 is cross-section sheets at a
@@ -10,6 +11,7 @@ import { printedLogoSvg } from '@/branding/presentation'
  * block. Pure: strings only.
  */
 import { sectionStations, type ToGrid } from './designExports'
+import { fitPanelShares, panelOrder, panelShares } from '@/lib/mapSheet/sheetLayout'
 import { textWidth } from '@/lib/mapSheet/textMetrics'
 import { emptyFieldText, type EmptyFields } from '@/lib/mapSheet/emptyFields'
 import { horizontalCurveSummary, nearestStation } from './engine'
@@ -19,9 +21,10 @@ import { culvertRiseM, culvertShapeOf, culvertSpanM, CULVERT_SHAPES } from './cu
 import type { Culvert, CulvertAnalysis } from './engineeringTypes'
 import { refuseInvalidResults } from './inputErrors'
 import { unknownEarthworkSpans } from './massHaul'
-import { chartsSheetBody } from './chartsSheet'
+import { chartPanels, chartsBandReserve, chartsSheetBody } from './chartsSheet'
 import {
   chartsOptions,
+  type ChartPanel,
   createRoadReportSettings,
   formatDrawingLabel,
   MAX_REPORT_SHEETS,
@@ -38,14 +41,35 @@ import { issueStamp, PLANNING_CAVEAT, type IssueStamp, type ProjectIssue } from 
 import type { ProfileGradeLimits } from './profileAnnotations'
 import { SHEET_BANDS_HEIGHT, sheetBandsSvg, sheetProfileLabelsSvg } from './plotBookProfile'
 import type { PlanDisplaySettings } from './planDisplay'
-import { sheetDisplayLegendSvg, sheetDisplaySvg, type SheetOtherRoad } from './planDisplaySheet'
+import {
+  sheetDisplayLegendShown,
+  sheetDisplayLegendSvg,
+  sheetDisplaySvg,
+  type SheetDisplayEntry,
+  type SheetOtherRoad,
+} from './planDisplaySheet'
+import {
+  planFrame,
+  plotBoxes,
+  plotNorthSvg,
+  plotPanelFit,
+  plotPanels,
+  plotScaleSvg,
+  SHEET_FRAME,
+  TITLE_BLOCK,
+  DEFAULT_SECTION_GRID,
+  SECTION_CELL_MARGIN,
+  sectionCells,
+  sectionGridFor,
+  viewFit,
+  type PlotBookFit,
+  type PlotNeeds,
+  type PlotPanelId,
+} from './plotSheetLayout'
 
 /** A station label under the road's stationing (`roadStationing.ts`). */
 const formatRoadStation = (value: number) => labelStation(value)
-/** The sheet border's inset from the paper edge and its line weight, in drawing units. */
-export const SHEET_FRAME = { x: 20, y: 16, stroke: 1.5 } as const
-/** The title block's size; it sits in the border's bottom-right corner. */
-export const TITLE_BLOCK = { width: 620, height: 114 } as const
+export { SHEET_FRAME, TITLE_BLOCK } from './plotSheetLayout'
 /** The charts sheet's legend and statistics strip: inside the frame, left of the title block. */
 const chartsStrip = (W: number) => ({
   left: SHEET_FRAME.x + 14,
@@ -169,7 +193,7 @@ function planProfileSheet(
   const bandsOn = !!settings.subviews.bands && settings.subviews.profile
   const W = REPORT_PAPERS[settings.paper].viewWidth
   const inWindow = analysis.stations.filter((s) => s.chainage >= start - 1e-6 && s.chainage <= end + 1e-6)
-  if (inWindow.length < 2) return ''
+  if (inWindow.length < 2) return null
   // Plan: projected metres, rotated so the window runs left to right.
   const grid = inWindow.map((s) => toGrid(s.coordinate))
   const [x0, y0] = grid[0],
@@ -205,7 +229,12 @@ function planProfileSheet(
     maxX = Math.max(...local.map((p) => p[0]))
   const minY = Math.min(...local.map((p) => p[1])) - reach,
     maxY = Math.max(...local.map((p) => p[1])) + reach
-  const plan = { left: 60, top: 40, width: W - 120, height: bandsOn ? 320 : 380 }
+  // The views' boxes down the sheet: the plot book's own, or the chapter's layout (`plotSheetLayout.ts`).
+  const shown = { plan: settings.subviews.plan, profile: settings.subviews.profile, mass: settings.subviews.mass }
+  const boxes = plotBoxes(W, bandsOn, shown, chapter.layout)
+  const box = (id: PlotPanelId, fallback: { top: number; height: number }) => boxes[id] ?? fallback
+  const planBox = box('plan', { top: 40, height: bandsOn ? 320 : 380 })
+  const plan = { left: 60, top: planBox.top, width: W - 120, height: planBox.height }
   const physicalScale =
     chapter.horizontalScale === null ? null : (1000 / chapter.horizontalScale) * unitsPerMm(settings)
   const scale = physicalScale ?? Math.min(plan.width / Math.max(1, maxX - minX), plan.height / Math.max(1, maxY - minY))
@@ -279,6 +308,7 @@ function planProfileSheet(
     .join('')
   const north = (-angle * 180) / Math.PI
   const bar = niceStep((plan.width / scale) * 0.25, 1)
+  const frame = planFrame(W, planBox)
   // A chapter drawn in a plan display configuration takes the live plan's linework and shading
   // (`planDisplaySheet.ts`); without one the sheet keeps its own, exactly as before.
   const displayed =
@@ -302,14 +332,22 @@ function planProfileSheet(
   const roadLinework = displayed
     ? displayed.svg
     : `<path d="${side('daylight', -1)}" fill="none" stroke="#a16207" stroke-dasharray="6 4"/><path d="${side('daylight', 1)}" fill="none" stroke="#a16207" stroke-dasharray="6 4"/><path d="${side('width', -1)}" fill="none" stroke="#4b5563"/><path d="${side('width', 1)}" fill="none" stroke="#4b5563"/><path d="${line(grid)}" fill="none" stroke="#c026d3" stroke-width="2"/>`
-  const planSvg = `<clipPath id="${clipId}"><rect x="${plan.left}" y="${plan.top}" width="${plan.width}" height="${plan.height}"/></clipPath><rect x="${plan.left}" y="${plan.top}" width="${plan.width}" height="${plan.height}" fill="none" stroke="#111827"/><g clip-path="url(#${clipId})">${contourPaths}${roadLinework}${ticks}</g><g transform="translate(${plan.left + 40} ${plan.top + 50}) rotate(${north.toFixed(1)})"><path d="M0,-22 L7,8 L0,3 L-7,8 Z" fill="#111827"/><text y="-26" font-size="12" text-anchor="middle">N</text></g><g transform="translate(${plan.left + 20} ${plan.top + plan.height - 20})"><rect width="${(bar * scale).toFixed(1)}" height="6" fill="#111827"/><text y="-4" font-size="11">${bar} m</text></g><text x="${plan.left}" y="${plan.top - 10}" font-size="14" font-weight="600">Plan · ${formatRoadStation(start)} to ${formatRoadStation(end)}${framingNote(framing)}</text>${noteSvg}`
+  const planSvg = `<clipPath id="${clipId}"><rect x="${plan.left}" y="${plan.top}" width="${plan.width}" height="${plan.height}"/></clipPath><rect x="${plan.left}" y="${plan.top}" width="${plan.width}" height="${plan.height}" fill="none" stroke="#111827"/><g clip-path="url(#${clipId})">${contourPaths}${roadLinework}${ticks}</g>${plotNorthSvg(frame, north, chapter.layout)}${plotScaleSvg(frame, bar, bar * scale, chapter.layout)}<text x="${plan.left}" y="${plan.top - 10}" font-size="14" font-weight="600">Plan · ${formatRoadStation(start)} to ${formatRoadStation(end)}${framingNote(framing)}</text>${noteSvg}`
 
   // Profile with a mass-haul strip, sharing the station scale.
-  const profile = bandsOn
-    ? { left: 90, top: 410, width: W - 150, height: 798 - 410 - 24 - SHEET_BANDS_HEIGHT }
-    : { left: 90, top: 470, width: W - 150, height: 330 }
+  const profileBox = box(
+    'profile',
+    bandsOn ? { top: 410, height: 798 - 410 - 24 - SHEET_BANDS_HEIGHT } : { top: 470, height: 330 },
+  )
+  const profile = { left: 90, top: profileBox.top, width: W - 150, height: profileBox.height }
   // The strip's title sits under the profile's station labels (profile bottom + 16), not on them.
-  const mass = { left: 90, top: 850, width: W - 150, height: 110 }
+  const massBox = box('mass', { top: 850, height: 110 })
+  const mass = { left: 90, top: massBox.top, width: W - 150, height: massBox.height }
+  // The station grid runs on down through the mass haul where it follows the profile directly.
+  const gridThroughMass =
+    settings.subviews.mass &&
+    mass.top > profile.top &&
+    !(settings.subviews.plan && plan.top > profile.top && plan.top < mass.top)
   const prepared = inWindow.map((s) => s.section.find((p) => Math.abs(p.offset) < 1e-7)?.preparedGround ?? null)
   const zs = inWindow
     .flatMap((s, i) => [s.groundElevation, s.designElevation, prepared[i]])
@@ -355,7 +393,7 @@ function planProfileSheet(
     .filter((c) => c <= end + 1e-6)
     .map(
       (c) =>
-        `<line x1="${sx(c).toFixed(1)}" x2="${sx(c).toFixed(1)}" y1="${profile.top}" y2="${settings.subviews.mass ? mass.top + mass.height : profile.top + profile.height}" stroke="#e5e7eb"/><text x="${sx(c).toFixed(1)}" y="${profile.top + profile.height + 16}" font-size="11" text-anchor="middle">${formatRoadStation(c).replace(/\.0$/, '')}</text>`,
+        `<line x1="${sx(c).toFixed(1)}" x2="${sx(c).toFixed(1)}" y1="${profile.top}" y2="${gridThroughMass ? mass.top + mass.height : profile.top + profile.height}" stroke="#e5e7eb"/><text x="${sx(c).toFixed(1)}" y="${profile.top + profile.height + 16}" font-size="11" text-anchor="middle">${formatRoadStation(c).replace(/\.0$/, '')}</text>`,
     )
     .join('')
   const masses = inWindow.map((s) => s.massM3)
@@ -408,26 +446,32 @@ function planProfileSheet(
     : ''
   const massOnly = profileSvg.slice(massStart)
   const curves =
-    settings.curveTablePosition === 'plan-sheet' && settings.subviews.plan ? curveInset(alignment, start, end, W) : ''
+    settings.curveTablePosition === 'plan-sheet' && settings.subviews.plan
+      ? curveInset(alignment, start, end, W, plan.top + 25)
+      : ''
+  const legendEntries: SheetDisplayEntry[] = displayed
+    ? [
+        ...(settings.subviews.plan ? displayed.legend : []),
+        { label: 'Ground', color: '#a07845', shape: 'line', dash: null },
+        { label: 'Design', color: '#0d9488', shape: 'line', dash: null },
+        { label: 'Mass', color: '#7c3aed', shape: 'line', dash: null },
+      ]
+    : []
   const legend = !settings.subviews.legend
     ? ''
     : displayed
-      ? sheetDisplayLegendSvg(
-          [
-            ...(settings.subviews.plan ? displayed.legend : []),
-            { label: 'Ground', color: '#a07845', shape: 'line', dash: null },
-            { label: 'Design', color: '#0d9488', shape: 'line', dash: null },
-            { label: 'Mass', color: '#7c3aed', shape: 'line', dash: null },
-          ],
-          60,
-          982,
-          W - 120,
-          'Legend:',
-          `pdl-${chapter.id}-${clipId}`,
-        )
+      ? sheetDisplayLegendSvg(legendEntries, 60, 982, W - 120, 'Legend:', `pdl-${chapter.id}-${clipId}`)
       : '<text x="60" y="982" font-size="11" fill="#4b5563">Legend: centreline magenta · formation grey · catch lines dashed brown · ground brown · design teal · mass purple</text>'
   const scaleNote = chapter.horizontalScale === null ? 'Auto-fit' : `Horizontal 1:${chapter.horizontalScale}`
-  return `${settings.subviews.plan ? planSvg + curves : ''}<clipPath id="profile-${clipId}"><rect x="0" y="${profile.top - 32}" width="${W}" height="${profile.height + 58}"/></clipPath>${settings.subviews.profile ? `<g clip-path="url(#profile-${clipId})">${profileOnly}</g>${bandsSvg}` : ''}${settings.subviews.mass ? massOnly : ''}${legend}<text x="60" y="1000" font-size="10">${html(scaleNote)} · profile vertical exaggeration ${physicalScale === null ? `${drawnExaggeration.toFixed(1)}× on this sheet` : `${chapter.verticalExaggeration}×`}${chapter.horizontalScale !== null || chapter.verticalExaggeration !== 1 ? ' · plots clipped to their frames' : ''}</text>`
+  // What each view needs to draw all of itself: at a fixed scale the plan and the profile are as tall as they are.
+  const needs: PlotNeeds =
+    physicalScale === null ? {} : { plan: (maxY - minY) * scale, profile: (zHigh - zLow) * verticalScale }
+  const legendLeftOut =
+    settings.subviews.legend && displayed
+      ? legendEntries.length - sheetDisplayLegendShown(legendEntries, W - 120, 'Legend:')
+      : 0
+  const svg = `${settings.subviews.plan ? planSvg + curves : ''}<clipPath id="profile-${clipId}"><rect x="0" y="${profile.top - 32}" width="${W}" height="${profile.height + 58}"/></clipPath>${settings.subviews.profile ? `<g clip-path="url(#profile-${clipId})">${profileOnly}</g>${bandsSvg}` : ''}${settings.subviews.mass ? massOnly : ''}${legend}<text x="60" y="1000" font-size="10">${html(scaleNote)} · profile vertical exaggeration ${physicalScale === null ? `${drawnExaggeration.toFixed(1)}× on this sheet` : `${chapter.verticalExaggeration}×`}${chapter.horizontalScale !== null || chapter.verticalExaggeration !== 1 ? ' · plots clipped to their frames' : ''}</text>`
+  return { svg, needs, legendLeftOut }
 }
 
 /** What a plan's heading says about a framing set by hand, or nothing for the automatic one. */
@@ -539,11 +583,13 @@ function sectionSheet(
   culverts?: Map<number, SectionCulvert[]>,
 ) {
   const W = REPORT_PAPERS[settings.paper].viewWidth
-  const columns = 4,
-    rows = 3,
-    cellW = (W - 120) / columns,
-    cellH = (H - 200) / rows
-  return stations
+  const { columns } = chapter.sectionGrid ?? DEFAULT_SECTION_GRID
+  const { cellW, cellH } = sectionCells(W, chapter.sectionGrid ?? DEFAULT_SECTION_GRID)
+  // The sections' drawn sizes at a fixed scale, and how many are cut at their cell's clip.
+  let cut = 0,
+    widest = 0,
+    tallest = 0
+  const svg = stations
     .map((s, index) => {
       const ox = 60 + (index % columns) * cellW,
         oy = 40 + Math.floor(index / columns) * cellH
@@ -559,6 +605,15 @@ function sectionSheet(
         chapter.horizontalScale === null
           ? Math.min((cellW - 30) / (2 * half), (cellH - 60) / Math.max(1, high - low))
           : (1000 / chapter.horizontalScale) * unitsPerMm(settings)
+      if (chapter.horizontalScale !== null) {
+        widest = Math.max(widest, 2 * half * scale)
+        tallest = Math.max(tallest, (high - low) * scale)
+        if (
+          2 * half * scale > cellW - SECTION_CELL_MARGIN.w + 1 ||
+          (high - low) * scale > cellH - SECTION_CELL_MARGIN.h + 1
+        )
+          cut++
+      }
       const x = (o: number) => ox + cellW / 2 + o * scale,
         y = (z: number) => oy + cellH - 30 - (z - low) * scale
       const pathOf = (key: 'ground' | 'design' | 'preparedGround') => {
@@ -590,7 +645,7 @@ function sectionSheet(
         ? `<rect x="${(ox + cellW / 2 - labelWidth / 2).toFixed(1)}" y="${oy + 28}" width="${labelWidth.toFixed(1)}" height="${(labelSize + 5).toFixed(1)}" fill="#fff"/><text x="${ox + cellW / 2}" y="${(oy + 28 + labelSize + 1).toFixed(1)}" font-size="${Number(labelSize.toFixed(2))}" font-weight="600" text-anchor="middle" fill="#1d4ed8" data-role="culvert-section">${html(labelText)}</text>`
         : ''
       const barrels = here.map((c) => culvertBarrelSvg(s, c.analysis, x, y)).join('')
-      return `<g${here.length ? ' data-culvert="true"' : ''}><rect x="${ox + 4}" y="${oy + 4}" width="${cellW - 8}" height="${cellH - 8}" fill="none" stroke="${here.length ? '#1d4ed8' : '#d1d5db'}"/><text x="${ox + cellW / 2}" y="${oy + 22}" font-size="13" font-weight="600" text-anchor="middle">${html(formatDrawingLabel(settings.stationLabel, { station: formatRoadStation(s.chainage), grade: s.gradePercent, ground: s.groundElevation, design: s.designElevation, radius: s.curveRadiusM, road: roadName, project: projectName }))}</text><clipPath id="section-${index}"><rect x="${ox + 8}" y="${oy + 28}" width="${cellW - 16}" height="${cellH - 54}"/></clipPath><g clip-path="url(#section-${index})"><line x1="${x(0)}" x2="${x(0)}" y1="${oy + 28}" y2="${oy + cellH - 26}" stroke="#e11d48" stroke-dasharray="4 3"/><path d="${pathOf('ground')}" fill="none" stroke="#6b7280" stroke-width="1.3"/><path d="${pathOf('design')}" fill="none" stroke="#0d9488" stroke-width="2"/>${s.section.some((p) => p.preparedGround !== undefined) ? `<path d="${pathOf('preparedGround')}" fill="none" stroke="#d97706" stroke-dasharray="4 3" stroke-width="1.3" data-role="prepared-ground"/>` : ''}${(
+      return `<g${here.length ? ' data-culvert="true"' : ''}><rect x="${ox + 4}" y="${oy + 4}" width="${cellW - 8}" height="${cellH - 8}" fill="none" stroke="${here.length ? '#1d4ed8' : '#d1d5db'}"/><text x="${ox + cellW / 2}" y="${oy + 22}" font-size="13" font-weight="600" text-anchor="middle">${html(formatDrawingLabel(settings.stationLabel, { station: formatRoadStation(s.chainage), grade: s.gradePercent, ground: s.groundElevation, design: s.designElevation, radius: s.curveRadiusM, road: roadName, project: projectName }))}</text><clipPath id="section-${chapter.id}-${index}"><rect x="${ox + 8}" y="${oy + 28}" width="${cellW - 16}" height="${cellH - 54}"/></clipPath><g clip-path="url(#section-${chapter.id}-${index})"><line x1="${x(0)}" x2="${x(0)}" y1="${oy + 28}" y2="${oy + cellH - 26}" stroke="#e11d48" stroke-dasharray="4 3"/><path d="${pathOf('ground')}" fill="none" stroke="#6b7280" stroke-width="1.3"/><path d="${pathOf('design')}" fill="none" stroke="#0d9488" stroke-width="2"/>${s.section.some((p) => p.preparedGround !== undefined) ? `<path d="${pathOf('preparedGround')}" fill="none" stroke="#d97706" stroke-dasharray="4 3" stroke-width="1.3" data-role="prepared-ground"/>` : ''}${(
         s.structures ?? []
       )
         .filter((st) => st.outline.every(([o, z]) => Number.isFinite(o) && Number.isFinite(z)))
@@ -603,6 +658,7 @@ function sectionSheet(
         )}${barrels}</g>${culvertLabel}<text x="${ox + 12}" y="${oy + cellH - 12}" font-size="10">L · cut ${fmt(s.cutAreaM2)} m² · fill ${fmt(s.fillAreaM2)} m² · CL ${fmt(s.designElevation, 2)}</text><text x="${ox + cellW - 12}" y="${oy + cellH - 12}" font-size="10" text-anchor="end">R</text></g>`
     })
     .join('')
+  return { svg, cut, widest, tallest }
 }
 
 function curveRows(alignment: Alignment, start = 0, end = Infinity): string[][] {
@@ -616,16 +672,21 @@ function curveRows(alignment: Alignment, start = 0, end = Infinity): string[][] 
       fmt(c.length, 2),
     ])
 }
-function curveInset(alignment: Alignment, start: number, end: number, W: number) {
+function curveInset(alignment: Alignment, start: number, end: number, W: number, y = 65) {
   const rows = curveRows(alignment, start, end)
   if (!rows.length) return ''
   const x = W - 530,
-    y = 65,
     width = 450,
     height = 50 + Math.min(8, rows.length) * 22
   const headers = ['Curve', 'BC', 'EC', 'R (m)', 'L (m)']
   return `<g><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#fff" fill-opacity="0.95" stroke="#9ca3af"/><text x="${x + 8}" y="${y + 18}" font-size="12" font-weight="600">Horizontal curves${rows.length > 8 ? ' · first 8 in this window' : ''}</text>${[headers, ...rows.slice(0, 8)].map((row, i) => row.map((cell, j) => `<text x="${x + 8 + j * 88}" y="${y + 38 + i * 22}" font-size="10">${html(cell)}</text>`).join('')).join('')}</g>`
 }
+/** The table design the book being drawn sets its tables in (`plotBookHtml` sets it); null keeps PGMaps' grid. */
+let SHEET_TABLE: TableDesign | null = null
+/** A rule across a tabulated sheet's table, `pt` thick on a sheet drawn about 1.33 units a point. */
+const sheetRule = (r: TableRule | undefined, x1: number, x2: number, y: number) =>
+  r ? `<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="${r.colour}" stroke-width="${r.pt * 1.33}"/>` : ''
+
 function tableSheets(title: string, headers: string[], rows: string[][], note: string, W: number): Sheet[] {
   const result: Sheet[] = []
   const width = (W - 120) / headers.length
@@ -639,8 +700,29 @@ function tableSheets(title: string, headers: string[], rows: string[][], note: s
   }
   const headerLines = headers.map(wrap)
   const rowHeight = (cells: string[][]) => Math.max(...cells.map((c) => c.length), 1) * 13 + 10
+  const d = SHEET_TABLE
+  // In the brand's design: its head (labels in tracked capitals), banding, rules under each row and frame.
+  const designedRow = (
+    d: TableDesign,
+    cells: string[][],
+    top: number,
+    height: number,
+    heading: boolean,
+    rowIndex: number,
+  ) => {
+    const fill = heading ? d.header.fill : d.body.band && rowIndex % 2 ? d.body.band : d.body.fill
+    const text = (lines: string[], j: number) => {
+      const spec = heading ? d.header : j === 0 && d.first ? d.first : null
+      const label = !!spec?.label
+      const size = label ? fontSize * 0.85 : fontSize
+      return `<text x="${68 + j * width}" y="${top + 17}" font-size="${size}"${spec ? ` fill="${spec.colour}"` : ''}${spec?.bold ? ' font-weight="600"' : ''}${label ? ` letter-spacing="${d.tracking}em"` : ''}>${lines.map((line, k) => `<tspan x="${68 + j * width}" dy="${k ? 13 : 0}">${html(label ? line.toUpperCase() : line)}</tspan>`).join('')}</text>`
+    }
+    return `<g>${fill ? `<rect x="60" y="${top}" width="${W - 120}" height="${height}" fill="${fill}"/>` : ''}${heading ? sheetRule(d.frame.top ?? d.frame.outer, 60, W - 60, top) : ''}${sheetRule(heading ? (d.header.rule ?? d.body.rule) : d.body.rule, 60, W - 60, top + height)}${cells.map(text).join('')}</g>`
+  }
   const drawRow = (cells: string[][], top: number, height: number, heading: boolean, rowIndex: number) =>
-    `<g><rect x="60" y="${top}" width="${W - 120}" height="${height}" fill="${heading ? '#e5e7eb' : rowIndex % 2 ? '#fff' : '#f9fafb'}" stroke="#d1d5db"/>${cells.map((lines, j) => `<text x="${68 + j * width}" y="${top + 17}" font-size="${fontSize}"${heading ? ' font-weight="600"' : ''}>${lines.map((line, k) => `<tspan x="${68 + j * width}" dy="${k ? 13 : 0}">${html(line)}</tspan>`).join('')}</text>`).join('')}</g>`
+    d
+      ? designedRow(d, cells, top, height, heading, rowIndex)
+      : `<g><rect x="60" y="${top}" width="${W - 120}" height="${height}" fill="${heading ? '#e5e7eb' : rowIndex % 2 ? '#fff' : '#f9fafb'}" stroke="#d1d5db"/>${cells.map((lines, j) => `<text x="${68 + j * width}" y="${top + 17}" font-size="${fontSize}"${heading ? ' font-weight="600"' : ''}>${lines.map((line, k) => `<tspan x="${68 + j * width}" dy="${k ? 13 : 0}">${html(line)}</tspan>`).join('')}</text>`).join('')}</g>`
   const headingHeight = rowHeight(headerLines)
   let y = 120 + headingHeight
   let table = drawRow(headerLines, 120, headingHeight, true, 0)
@@ -734,8 +816,24 @@ export function rangedMaterialQuantities(analysis: RoadAnalysis, startM: number,
 }
 
 export function plotBookHtml(...args: Parameters<typeof plotBookHtmlInChainage>): string {
-  // Stations are named by the road's own start station and equations (`roadStationing.ts`).
-  return withStationing(args[0].alignment.stationing, () => plotBookHtmlInChainage(...args))
+  return plotBook(...args).html
+}
+
+/**
+ * The plot book and, for each plan-and-profile or cross-section chapter, what its sheets leave out
+ * (`PlotBookFit`): a view cut at its frame at a fixed scale, legend entries, sections cut at their cell.
+ */
+export function plotBook(...args: Parameters<typeof plotBookHtmlInChainage>): { html: string; fits: PlotBookFit[] } {
+  // The export brand's table design over the book's tabulated sheets, for this call (`tableSheets`).
+  const before = SHEET_TABLE
+  const look = exportLook(args[0].branding)
+  SHEET_TABLE = look?.table ? tableDesign(look.table) : null
+  try {
+    // Stations are named by the road's own start station and equations (`roadStationing.ts`).
+    return withStationing(args[0].alignment.stationing, () => plotBookHtmlInChainage(...args))
+  } finally {
+    SHEET_TABLE = before
+  }
 }
 
 function plotBookHtmlInChainage({
@@ -788,7 +886,7 @@ function plotBookHtmlInChainage({
   today?: Date
   /** The project's grade limits, for the over-limit tangents the curve-labels subview draws. */
   gradeLimits?: ProfileGradeLimits
-}): string {
+}): { html: string; fits: PlotBookFit[] } {
   // Drawing sheets go to the people who build the road: they are not printed from results that
   // leave an input out. The report is, with a stamp (`INVALID_INPUT_RULES`, `exportCatalog.ts`).
   refuseInvalidResults('Plot book', analysis)
@@ -803,6 +901,7 @@ function plotBookHtmlInChainage({
   parseRoadReportSettings(settings)
   const W = REPORT_PAPERS[settings.paper].viewWidth
   const sheets: Sheet[] = []
+  const fits: PlotBookFit[] = []
   let chapterId = ''
   const add = (...next: Sheet[]) => {
     if (sheets.length + next.length > MAX_REPORT_SHEETS)
@@ -831,60 +930,130 @@ function plotBookHtmlInChainage({
       const window = Math.min(chapter.sheetLengthM, physicalWindow)
       if (Math.ceil((rangeEnd - rangeStart) / window) > MAX_REPORT_SHEETS - sheets.length)
         throw Error(`The report exceeds ${MAX_REPORT_SHEETS} sheets; shorten ranges or increase intervals.`)
-      for (let start = rangeStart; start < rangeEnd - 1e-6; start += window) {
-        const end = Math.min(rangeEnd, start + window)
-        const body = planProfileSheet(
-          analysis,
-          start,
-          end,
-          toGrid,
-          contours,
-          settings,
-          chapter,
-          projectName,
-          alignment,
-          gradeLimits,
-          // A RoadEng TIN by its point spacing, not the grid kept over its box.
-          terrainResolution(terrain).spacingM,
-          planSheetFraming(chapter, start, end, end >= rangeEnd - 1e-6),
-          { settings: planDisplay, reachM: sectionReachM ?? 60, otherRoads },
-        )
-        if (body)
-          add({
-            title: `${chapter.title} ${formatRoadStation(start)}–${formatRoadStation(end)}`,
-            body,
+      const bands = !!settings.subviews.bands && settings.subviews.profile
+      const shown = { plan: settings.subviews.plan, profile: settings.subviews.profile, mass: settings.subviews.mass }
+      const drawChapter = (drawn: ReportChapter) => {
+        const needs: PlotNeeds[] = []
+        const pages: Sheet[] = []
+        let legendLeftOut = 0
+        for (let start = rangeStart; start < rangeEnd - 1e-6; start += window) {
+          const end = Math.min(rangeEnd, start + window)
+          const sheet = planProfileSheet(
+            analysis,
+            start,
+            end,
+            toGrid,
+            contours,
+            settings,
+            drawn,
+            projectName,
+            alignment,
+            gradeLimits,
+            // A RoadEng TIN by its point spacing, not the grid kept over its box.
+            terrainResolution(terrain).spacingM,
+            planSheetFraming(drawn, start, end, end >= rangeEnd - 1e-6),
+            { settings: planDisplay, reachM: sectionReachM ?? 60, otherRoads },
+          )
+          if (!sheet) continue
+          needs.push(sheet.needs)
+          legendLeftOut = Math.max(legendLeftOut, sheet.legendLeftOut)
+          pages.push({
+            title: `${drawn.title} ${formatRoadStation(start)}–${formatRoadStation(end)}`,
+            body: sheet.svg,
             scale:
-              chapter.horizontalScale === null
+              drawn.horizontalScale === null
                 ? `${Number(window.toFixed(1))} m per sheet`
-                : `H 1:${chapter.horizontalScale}, V×${chapter.verticalExaggeration}`,
+                : `H 1:${drawn.horizontalScale}, V×${drawn.verticalExaggeration}`,
           })
+        }
+        return { needs, pages, legendLeftOut }
       }
+      let drawn = chapter
+      let pass = drawChapter(chapter)
+      // *Make room automatically*: a view its sheets need taller takes room from views with room to spare. A view's
+      // need at a fixed scale does not depend on its box, so the sheets are drawn again once at the fitted heights.
+      if (chapter.layout?.panels?.fit) {
+        const panels = plotPanels(W, bands, shown)
+        const fit = plotPanelFit(W, bands, shown, chapter.layout, pass.needs)
+        if (fit.some((panel) => panel.hidden)) {
+          const sizes = fitPanelShares(
+            panelShares(panels, chapter.layout.panels),
+            Object.fromEntries(fit.map((panel) => [panel.id, panel.needed])),
+          ) as Partial<Record<PlotPanelId, number>>
+          const order = panelOrder(panels, chapter.layout.panels)
+          drawn = { ...chapter, layout: { ...chapter.layout, panels: { ...chapter.layout.panels, order, sizes } } }
+          pass = drawChapter(drawn)
+        }
+      }
+      add(...pass.pages)
+      fits.push({
+        kind: 'plan-profile',
+        chapter: chapter.id,
+        title: chapter.title,
+        panels: plotPanelFit(W, bands, shown, drawn.layout, pass.needs),
+        legendLeftOut: pass.legendLeftOut,
+      })
     } else if (chapter.kind === 'charts') {
       // The whole range (or sheet-length windows of it) as profile, grade and mass-haul charts.
       const window = Math.max(50, chapter.sheetLengthM)
       if (Math.ceil((rangeEnd - rangeStart) / window) > MAX_REPORT_SHEETS - sheets.length)
         throw Error(`The report exceeds ${MAX_REPORT_SHEETS} sheets; shorten ranges or increase intervals.`)
-      for (let start = rangeStart; start < rangeEnd - 1e-6; start += window) {
-        const end = Math.min(rangeEnd, start + window)
-        const body = chartsSheetBody({
-          analysis,
-          alignment,
-          start,
-          end,
-          W,
-          limits: gradeLimits,
-          // Curve-point labels are sized for 250 m sheets; across a whole road they pile into white boxes.
-          profileLabels: false,
-          options: chartsOptions(chapter),
-          strip: chartsStrip(W),
-        })
-        if (body)
-          add({
-            title: `${chapter.title} ${formatRoadStation(start)}–${formatRoadStation(end)}`,
-            body,
-            scale: 'Fitted to the sheet',
+      const options = chartsOptions(chapter)
+      const drawCharts = (layout: ReportChapter['layout']) => {
+        const needs: Partial<Record<ChartPanel, number>>[] = []
+        const pages: Sheet[] = []
+        for (let start = rangeStart; start < rangeEnd - 1e-6; start += window) {
+          const end = Math.min(rangeEnd, start + window)
+          const body = chartsSheetBody({
+            analysis,
+            alignment,
+            start,
+            end,
+            W,
+            limits: gradeLimits,
+            // Curve-point labels are sized for 250 m sheets; across a whole road they pile into white boxes.
+            profileLabels: false,
+            options,
+            strip: chartsStrip(W),
+            layout,
+            report: (need) => needs.push(need),
           })
+          if (body)
+            pages.push({
+              title: `${chapter.title} ${formatRoadStation(start)}–${formatRoadStation(end)}`,
+              body,
+              scale: 'Fitted to the sheet',
+            })
+        }
+        return { needs, pages }
       }
+      // The charts' slots as the sheet lays them out, for their shares; the band's reserve is the same on every sheet.
+      const own = Object.entries(chartPanels(W, options.panels, chartsBandReserve(options))).map(([id, box]) => ({
+        id: id as ChartPanel,
+        rect: { x: box!.left, y: box!.top, w: box!.width, h: box!.height },
+      }))
+      let layout = chapter.layout
+      let pass = drawCharts(layout)
+      // *Make room automatically*: a chart too short for its axis takes room from charts with some to spare.
+      if (layout?.panels?.fit) {
+        const fit = viewFit(own, layout, pass.needs)
+        if (fit.some((panel) => panel.hidden)) {
+          const sizes = fitPanelShares(
+            panelShares(own, layout.panels),
+            Object.fromEntries(fit.map((panel) => [panel.id, panel.needed])),
+          )
+          layout = { ...layout, panels: { ...layout.panels, order: panelOrder(own, layout.panels), sizes } }
+          pass = drawCharts(layout)
+        }
+      }
+      add(...pass.pages)
+      fits.push({
+        kind: 'charts',
+        chapter: chapter.id,
+        title: chapter.title,
+        panels: viewFit(own, layout, pass.needs),
+        legendLeftOut: 0,
+      })
     } else if (chapter.kind === 'sections' || chapter.kind === 'schedule') {
       const inRange = (s: RoadStation) => s.chainage >= rangeStart - 1e-6 && s.chainage <= rangeEnd + 1e-6
       if (chapter.kind === 'sections') {
@@ -897,12 +1066,38 @@ function plotBookHtmlInChainage({
         )
         for (const index of culverts.keys()) picked.set(index, analysis.stations[index])
         const sections = [...picked.values()].sort((a, b) => a.chainage - b.chainage)
-        for (let i = 0; i < sections.length; i += 12)
+        const grid = chapter.sectionGrid ?? DEFAULT_SECTION_GRID
+        const perSheet = grid.columns * grid.rows
+        let cut = 0,
+          widest = 0,
+          tallest = 0
+        for (let i = 0; i < sections.length; i += perSheet) {
+          const drawn = sectionSheet(
+            sections.slice(i, i + perSheet),
+            settings,
+            chapter,
+            projectName,
+            alignment.name,
+            culverts,
+          )
+          cut += drawn.cut
+          widest = Math.max(widest, drawn.widest)
+          tallest = Math.max(tallest, drawn.tallest)
           add({
-            title: `${chapter.title} ${formatRoadStation(sections[i].chainage)}–${formatRoadStation(sections[Math.min(sections.length, i + 12) - 1].chainage)}`,
-            body: sectionSheet(sections.slice(i, i + 12), settings, chapter, projectName, alignment.name, culverts),
+            title: `${chapter.title} ${formatRoadStation(sections[i].chainage)}–${formatRoadStation(sections[Math.min(sections.length, i + perSheet) - 1].chainage)}`,
+            body: drawn.svg,
             scale: `Sections @ ${chapter.sectionIntervalM} m${culverts.size ? ' and culverts' : ''}, ${chapter.horizontalScale === null ? '1:1 axes' : `1:${chapter.horizontalScale}`}`,
           })
+        }
+        fits.push({
+          kind: 'sections',
+          chapter: chapter.id,
+          title: chapter.title,
+          cut,
+          total: sections.length,
+          grid,
+          room: cut ? sectionGridFor(W, widest, tallest) : grid,
+        })
       } else {
         // The station table's rows (`reportingRows`): the same stations `sectionStations` picks, each
         // volume summed over the whole interval since the previous row.
@@ -1050,5 +1245,8 @@ function plotBookHtmlInChainage({
     )
     .join('')
   const paper = REPORT_PAPERS[settings.paper]
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${html(projectName)} · plot book</title><style>@page{size:${paper.cssSize};margin:0}body{margin:0;background:#e5e7eb}.sheet{width:${paper.widthMm}mm;height:${paper.heightMm}mm;margin:12px auto;background:#fff;break-after:page}.sheet svg{width:100%;height:100%;display:block}@media print{body{background:none}.sheet{margin:0}}</style></head><body>${pages}</body></html>`
+  return {
+    fits,
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${html(projectName)} · plot book</title><style>@page{size:${paper.cssSize};margin:0}body{margin:0;background:#e5e7eb}.sheet{width:${paper.widthMm}mm;height:${paper.heightMm}mm;margin:12px auto;background:#fff;break-after:page}.sheet svg{width:100%;height:100%;display:block}@media print{body{background:none}.sheet{margin:0}}</style></head><body>${pages}</body></html>`,
+  }
 }

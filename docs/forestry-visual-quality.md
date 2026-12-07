@@ -6258,7 +6258,9 @@ scene or project file; without one, the brand selected in Branding supplies its
 logo (`printedLogo`, `printedLogoRaster`). The analysis sheet's title block, the
 report's title block and the road designer's block sheets all read it, and a
 report is written through `brandedHtml` so a selected brand's colours and fonts
-apply. With no logo the slot keeps its place and draws nothing: no file (Preview,
+apply. The PDF takes the brand's report look as well (its cover, running head and foot,
+numbered sections and table colours, read from the brand's own report templates): see
+`docs/branding-report-look.md`. With no logo the slot keeps its place and draws nothing: no file (Preview,
 Download, Save as or Copy image, in any format) draws a stand-in for something
 the person did not give. Only the report's *Draft*, an editing surface, marks the
 empty slot as theirs.

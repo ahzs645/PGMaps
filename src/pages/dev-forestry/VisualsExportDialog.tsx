@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronUp, Circle, Download, Loader2, Save, Square } from 'lucide-react'
 
+import { BrandRow } from '@/branding/BrandRow'
 import { PreparerProfileHostProvider, PreparerProfilePane, PreparerProfileRow } from '@/branding/PreparerProfile'
 import { Button } from '@/components/ui/button'
 import { CopyImageButton } from '@/components/ui/copy-image-button'
@@ -1811,6 +1812,7 @@ export function VisualsExportDialog({
             className="border-b border-border py-1 sm:min-h-0 sm:overflow-y-auto overscroll-none sm:border-b-0 sm:border-r"
           >
             <PreparerProfileRow accent={themed ? 'theme' : 'teal'} portalContainer={portalContainer} />
+            <BrandRow accent={themed ? 'theme' : 'teal'} portalContainer={portalContainer} />
             {(packagePane || viewsPane) && (
               <div>
                 <h3 className="px-3 pb-1 pt-3 text-3xs font-semibold uppercase tracking-wide text-muted-foreground">

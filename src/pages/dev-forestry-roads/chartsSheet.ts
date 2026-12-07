@@ -16,6 +16,7 @@ import { sheetProfileLabelsSvg } from './plotBookProfile'
 import type { ProfileGradeLimits } from './profileAnnotations'
 import { DEFAULT_CHARTS_OPTIONS, type ChartPanel, type ChartsOptions } from './chartsOptions'
 import { textWidth } from '@/lib/mapSheet/textMetrics'
+import { arrangePanels, type SheetLayout } from '@/lib/mapSheet/sheetLayout'
 import type { Alignment, RoadAnalysis, RoadStation } from './types'
 import { gradeSide, sustainedLimit, type GradeRule } from './designStandards'
 
@@ -59,13 +60,46 @@ const BAND_ROW = 14
 const BAND_GAP = 10
 const PANEL_WEIGHT: Record<ChartPanel, number> = { profile: 2, grade: 1, mass: 1 }
 
-/** Panel boxes on a sheet `W` units wide, stacked in `CHART_PANELS` order and sharing the height. */
+/**
+ * Panel boxes on a sheet `W` units wide, stacked in `CHART_PANELS` order and sharing the height; a chapter's layout
+ * (`ReportChapter.layout`) reorders them and shares the height its own way, the gaps between them kept.
+ */
 export function chartPanels(
   W: number,
   panels: readonly ChartPanel[] = DEFAULT_CHARTS_OPTIONS.panels,
   /** Height kept under the lowest chart for the interval band. */
   reserve = 0,
-) {
+  layout?: SheetLayout<string>,
+): Partial<Record<ChartPanel, Box>> {
+  const own = chartPanelsOwn(W, panels, reserve)
+  if (!layout?.panels) return own
+  const arranged = arrangePanels<string, { id: ChartPanel; rect: { x: number; y: number; w: number; h: number } }>(
+    panels.map((id) => ({ id, rect: { x: own[id]!.left, y: own[id]!.top, w: own[id]!.width, h: own[id]!.height } })),
+    layout.panels,
+  )
+  return Object.fromEntries(
+    arranged.map((p) => [p.id, { left: p.rect.x, width: p.rect.w, top: p.rect.y, height: p.rect.h }]),
+  )
+}
+
+/**
+ * The least height a chart's box needs for its value axis to read: at least five steps, each a label's height
+ * apart, and the room the interval figures keep at its top or bottom.
+ */
+export function chartAxisNeed(low: number, high: number, reserve = 0) {
+  return (valueAxis(low, high, 0).ticks.length - 1) * CHART_LABEL_PITCH + reserve
+}
+/** A value label's height on the chart axis, with a little space. */
+const CHART_LABEL_PITCH = 13
+
+/** The height the interval band keeps under the lowest chart, or 0 where the options print none there. */
+export function chartsBandReserve(options: ChartsOptions) {
+  const interval = options.intervalM ?? null
+  const onProfile = !!interval && (options.intervalStyle ?? 'band') !== 'band' && options.panels.includes('profile')
+  return interval && !onProfile ? BAND_ROWS.length * BAND_ROW + BAND_GAP : 0
+}
+
+function chartPanelsOwn(W: number, panels: readonly ChartPanel[], reserve: number) {
   const left = 100,
     width = W - 160
   const total = panels.reduce((sum, p) => sum + PANEL_WEIGHT[p], 0)
@@ -386,6 +420,8 @@ function chartsSheetBodyInChainage({
   profileLabels = true,
   options = DEFAULT_CHARTS_OPTIONS,
   strip,
+  layout,
+  report,
 }: {
   analysis: RoadAnalysis
   alignment: Alignment
@@ -397,6 +433,10 @@ function chartsSheetBodyInChainage({
   options?: ChartsOptions
   /** The free strip left of the title block, for the legend and the statistics. */
   strip?: Box
+  /** The chapter's layout: the charts' order and heights. */
+  layout?: SheetLayout<string>
+  /** Told each chart's least readable height (`chartAxisNeed`). */
+  report?: (needs: Partial<Record<ChartPanel, number>>) => void
 }): string {
   const stations = analysis.stations.filter((s) => s.chainage >= start - 1e-6 && s.chainage <= end + 1e-6)
   if (stations.length < 2) return ''
@@ -405,8 +445,9 @@ function chartsSheetBodyInChainage({
   const onProfile = !!interval && (options.intervalStyle ?? 'band') !== 'band' && options.panels.includes('profile')
   const band = !!interval && !onProfile
   const bandHeight = band ? BAND_ROWS.length * BAND_ROW : 0
-  const boxes = chartPanels(W, options.panels, band ? bandHeight + BAND_GAP : 0)
+  const boxes = chartPanels(W, options.panels, chartsBandReserve(options), layout)
   const any = Object.values(boxes)[0]!
+  const needs: Partial<Record<ChartPanel, number>> = {}
   const sx = (c: number) => any.left + ((c - start) / Math.max(1, end - start)) * any.width
   const path = (values: (number | null)[], y: (v: number) => number) => {
     let pen = false
@@ -433,7 +474,8 @@ function chartsSheetBodyInChainage({
   // Label every tick that leaves room for "10+000"; a dense axis labels every second or fifth tick.
   const spacing = (any.width * tickEvery) / Math.max(1, end - start)
   const labelEvery = [1, 2, 5, 10, 20].find((k) => spacing * k >= 46) ?? 50
-  const lowest = options.panels[options.panels.length - 1]
+  // The lowest chart down the sheet, which the station labels and the band go under.
+  const lowest = (Object.keys(boxes) as ChartPanel[]).reduce((a, b) => (boxes[b]!.top > boxes[a]!.top ? b : a))
   // With the interval band, the station labels move under it.
   const labelled = (panel: ChartPanel) => lowest === panel && !band
   const stationGrid = (box: Box, labels: boolean) =>
@@ -489,6 +531,7 @@ function chartsSheetBodyInChainage({
     const reservePx = boxStyle ? intervalBoxPx(options.intervalLines === 'both' ? 3 : 2) : 0
     const zMin = Math.min(...zs),
       zMax = Math.max(...zs)
+    needs.profile = chartAxisNeed(zMin, zMax, reservePx)
     const extra = reservePx ? ((zMax - zMin) * reservePx) / Math.max(1, profile.height - reservePx) : 0
     const zAxis = valueAxis(
       options.intervalStyle === 'bottom' ? zMin - extra : zMin,
@@ -594,6 +637,7 @@ function chartsSheetBodyInChainage({
       (v): v is number => v !== null && Number.isFinite(v),
     )
     const fitted = gradeAxis(values, options.gradeRangePercent)
+    needs.grade = chartAxisNeed(fitted.low, fitted.high)
     // A fixed range keeps its own ends; a fitted one ends on its outer ticks.
     const snapped = valueAxis(fitted.low, fitted.high, grade.height)
     const gAxis =
@@ -655,6 +699,7 @@ function chartsSheetBodyInChainage({
     const masses = stations.map((s) => s.massM3)
     const known = masses.filter((v): v is number => v !== null && Number.isFinite(v))
     const mAxis = valueAxis(Math.min(0, ...known), Math.max(0, ...known), mass.height)
+    needs.mass = chartAxisNeed(Math.min(0, ...known), Math.max(0, ...known))
     const my = (m: number) =>
       mass.top + mass.height - ((m - mAxis.low) / Math.max(1, mAxis.high - mAxis.low)) * mass.height
     const unknown = unknownEarthworkSpans(stations)
@@ -736,6 +781,7 @@ function chartsSheetBodyInChainage({
     )
   }
 
+  report?.(needs)
   return panelsSvg.join('') + (strip ? stripSvg(strip, options, legend, chartStats(stations, rule)) : '')
 }
 

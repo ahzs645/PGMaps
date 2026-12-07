@@ -1,3 +1,4 @@
+import type { ExportBrand } from '@/branding/model'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { adoptViewLandform } from './viewLandform'
 import { DEFAULT_VISUAL_QUALITY_CLASS_ID } from './vqo'
@@ -963,7 +964,8 @@ export function useAssessmentTools({
     loaded,
     gaps: evidenceGaps(viewsDocument),
     counts: { views: viewsDocument.views.length, runs: d.runs.length, fields: d.fields.length },
-    pdf: () => evidencePdfBlob(withPlannedViews(parseTools(documentRef.current), plannedRef.current)),
+    pdf: (brand?: ExportBrand) =>
+      evidencePdfBlob(withPlannedViews(parseTools(documentRef.current), plannedRef.current), brand),
     html: () => buildEvidenceHtml(withPlannedViews(parseTools(documentRef.current), plannedRef.current)),
     // The views of interest go in with the rest, so a run or photo filed under one reads back under its name.
     workspaceJson: () =>

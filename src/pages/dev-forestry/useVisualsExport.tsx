@@ -3,6 +3,7 @@ import { savedViewPitch } from './viewCamera'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { standFileSummary, standTreeCsv, standTreeGeoJson, type PrescribedStandFile } from './stand/standExport'
+import type { ExportBrand } from '@/branding/model'
 import { PrintedPreparer } from '@/branding/PreparerProfile'
 import { logoDataUrl } from '@/branding/model'
 import { brandedHtml } from '@/branding/presentation'
@@ -124,6 +125,7 @@ import type { RoadVideoApi, RoadVideoTake } from './useRoadVideo'
 import { captureAsNeeded, type ViewCaptureApi, type ViewCaptureReport } from './useViewCapture'
 import { isIncluded, viewCaptureKey, type ViewOfInterest } from './viewsOfInterest'
 import { useVisualsSheetSettings, VisualsBlockSheetForm } from './VisualsBlockSheetSetup'
+import type { PanelFit } from '@/lib/mapSheet/sheetLayout'
 import {
   DEFAULT_OPENINGS_MAP_OPTIONS,
   isDefaultOpeningsOptions,
@@ -241,7 +243,7 @@ export type EvidenceExports = {
   loaded: boolean
   gaps: string[]
   counts: { views: number; runs: number; fields: number }
-  pdf: () => Promise<Blob>
+  pdf: (brand?: ExportBrand) => Promise<Blob>
   html: () => string
   workspaceJson: () => string
 }
@@ -543,6 +545,8 @@ export function useVisualsExport(input: {
   const branding = useBranding()
   // The block map sheet's sheet type, paper, scale, typed fields and map style, kept in this browser.
   const [sheetSettings, setSheetSettings] = useVisualsSheetSettings()
+  // The panels' room as the block sheet's last preview printed them (`ComposedSheet.panels`).
+  const [sheetPanelFit, setSheetPanelFit] = useState<readonly PanelFit[] | null>(null)
   // The road view video's choices (what it records, speed, stretch, views, hold, caption), kept in this browser.
   const [videoSettings, setVideoSettings] = useRoadVideoSettings()
   // The package's saved views left out by hand, read by every output that draws views; and the block note's land
@@ -1806,7 +1810,16 @@ export function useVisualsExport(input: {
       import('@/branding/raster'),
       import('./viaReport/pdf'),
     ])
-    return reportPdf(report, await printedReportLogo(printedLogoRaster), jspdf, anchors ? { anchors } : {})
+    // A brand chosen for reports dresses the report in its report look: cover, running head and foot, sections.
+    const brand = exportBrand(branding)
+    const look = brand?.reportLook
+      ? await (await import('@/branding/reportLookRaster')).prepareReportLook(brand, { uploaded: branding.logo })
+      : null
+    return reportPdf(report, await printedReportLogo(printedLogoRaster), jspdf, {
+      ...(anchors ? { anchors } : {}),
+      look,
+      brand,
+    })
   }
   /** The logo as a printed file takes it: a PNG or JPEG, a brand's SVG logo rasterised. */
   const printedReportLogo = async (raster: (typeof import('@/branding/raster'))['printedLogoRaster']) => {
@@ -1825,7 +1838,19 @@ export function useVisualsExport(input: {
       import('./viaReportWord'),
     ])
     const day = `${new Date().toISOString().slice(0, 10)}T00:00:00Z`
-    return viaReportDocx({ ...source, logo: await printedReportLogo(printedLogoRaster) }, day)
+    // The brand chosen for reports: its colours over the file's theme, its table design over the tables and, with
+    // its fonts on, its faces embedded.
+    const [{ exportLook }, { wordFonts }] = await Promise.all([
+      import('@/branding/reportLook'),
+      import('@/branding/reportLookWord'),
+    ])
+    const brand = exportBrand(branding)
+    return viaReportDocx(
+      { ...source, logo: await printedReportLogo(printedLogoRaster) },
+      day,
+      exportLook(brand),
+      wordFonts(brand),
+    )
   }
   /**
    * The draft on the pages the PDF prints (`ReportDraftView`'s *Pages*): the file's own writer run on the draft's
@@ -1905,7 +1930,13 @@ export function useVisualsExport(input: {
         const view = resolved.view
         if (!view) throw new Error('No view in the package has a screenshot to draw the sheet from.')
         const timber = view && !view.image?.figure?.illustration ? ((await timberFor([view]))[view.id] ?? null) : null
-        return analysisSheetFile(resolved, format === 'png' ? 'png' : 'pdf', await printedLogoRaster(branding), timber)
+        return analysisSheetFile(
+          resolved,
+          format === 'png' ? 'png' : 'pdf',
+          await printedLogoRaster(branding),
+          timber,
+          exportBrand(branding),
+        )
       }
       case 'via-report': {
         // Written whether or not its views have their analysis sheets: what it lacks is on its to-complete list.
@@ -1974,9 +2005,10 @@ export function useVisualsExport(input: {
           ],
           generatedAt: new Date(),
         })
-        const jspdf = await import('jspdf')
+        const [jspdf, { printedPdfLogo }] = await Promise.all([import('jspdf'), import('@/branding/raster')])
+        const logo = await printedPdfLogo(branding)
         return {
-          blob: new Blob([fieldBriefPdf(brief, jspdf)], { type: 'application/pdf' }),
+          blob: new Blob([fieldBriefPdf(brief, jspdf, exportBrand(branding), logo)], { type: 'application/pdf' }),
           fileName: fieldBriefFileName(brief),
         }
       }
@@ -1987,7 +2019,7 @@ export function useVisualsExport(input: {
         ])
         const metadata = scene.reportMetadata ?? {}
         // The format is the dialog's chips, which write `sheet.output.format` (`formatControls`): the two agree.
-        return visualsSheetFile(
+        const file = await visualsSheetFile(
           {
             settings: { ...sheet, output: { ...sheet.output, format: isSheetFormat(format) ? format : 'pdf' } },
             scene: sheetScene,
@@ -2002,10 +2034,13 @@ export function useVisualsExport(input: {
               revision: '',
             },
             logo: (await printedLogoRaster(branding)) ?? undefined,
+            branding: exportBrand(branding),
             signal,
           },
           { preview: writing?.preview, onProgress: writing?.onProgress },
         )
+        if (file.panels) setSheetPanelFit(file.panels)
+        return file
       }
       case 'worksheet': {
         const file = input.worksheet()
@@ -2014,8 +2049,8 @@ export function useVisualsExport(input: {
       }
       case 'evidence':
         return format === 'html'
-          ? textFile(evidence.html(), 'forestry-via-evidence.html', 'text/html')
-          : { blob: await evidence.pdf(), fileName: 'forestry-via-evidence.pdf' }
+          ? textFile(brandedHtml(evidence.html(), exportBrand(branding)), 'forestry-via-evidence.html', 'text/html')
+          : { blob: await evidence.pdf(exportBrand(branding)), fileName: 'forestry-via-evidence.pdf' }
       case 'project':
         return input.project.build()
       case 'scene':
@@ -2259,6 +2294,7 @@ export function useVisualsExport(input: {
               settings={sheet}
               onChange={setSheetSettings}
               portalContainer={input.portalContainer}
+              fit={sheetPanelFit}
             />
           ),
         }

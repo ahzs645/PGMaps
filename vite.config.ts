@@ -135,6 +135,7 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
     alias: [
       { find: /^brandkit\/consumer$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/engine/consumer.js') },
+      { find: /^brandkit\/artwork$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/engine/artwork.js') },
       { find: /^brandkit\/fonts$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/fonts/provider.js') },
       { find: /^brandkit\/pack\/host$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/pack/host.js') },
       { find: '@', replacement: path.resolve(__dirname, './src') },

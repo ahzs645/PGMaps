@@ -13,6 +13,7 @@ import { SHEET_PRESETS } from '@/lib/forestry/blockSheet/sheets'
 import { PAPER_SIZES } from '@/lib/mapSheet/layout'
 import { formatScale } from '@/lib/mapSheet/scale'
 import { SHEET_FORMAT_INFO } from '@/lib/mapSheet/sheetFormats'
+import { isDefaultLayout, type SheetLayout } from '@/lib/mapSheet/sheetLayout'
 import { parseBlockSheetSettings, type BlockSheetSettings } from './blockSheet'
 import { parseRoadReportSettings, REPORT_PAPERS, type RoadReportSettings } from './reportSettings'
 
@@ -35,9 +36,11 @@ export type SheetSetupOutput = Omit<SheetOutputSettings, 'blocks'>
  */
 export type BlockSheetSetup = Omit<
   BlockSheetSettings,
-  'block' | 'comments' | 'symbols' | 'output' | 'raster' | 'contoursBeyond' | 'hiddenLayers'
+  'block' | 'comments' | 'symbols' | 'output' | 'raster' | 'contoursBeyond' | 'hiddenLayers' | 'layout'
 > & {
   output?: SheetSetupOutput
+  /** The sheet's layout edits; a setup saved before layouts were kept has none and applies the template's. */
+  layout?: SheetLayout
 }
 
 /** The output a setup keeps: the settings without the blocks chosen. */
@@ -79,6 +82,7 @@ function blockSheetPart(raw: unknown): BlockSheetSetup {
     scale: parsed.scale,
     fields: parsed.fields,
     ...(hasOutput ? { output: setupOutput(parsed.output) } : {}),
+    ...(isDefaultLayout(parsed.layout) ? {} : { layout: parsed.layout }),
   }
 }
 
@@ -244,6 +248,7 @@ export function describeSheetSetup(setup: SheetSetup): string[] {
           output.mask ? 'dimmed outside the block' : '',
         ].filter(Boolean)
       : []
+    if (!isDefaultLayout(setup.blockSheet.layout)) writes.push('its own layout')
     lines.push(
       `Block sheet: ${SHEET_PRESETS[setup.blockSheet.kind].label}, ${PAPER_SIZES[setup.blockSheet.paper].label}, ${
         setup.blockSheet.scale === 'fit' ? 'fit the block' : formatScale(setup.blockSheet.scale)

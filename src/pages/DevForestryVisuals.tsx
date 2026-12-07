@@ -2586,17 +2586,28 @@ function DevForestryVisuals({
       const missing = missingScreenshotsNotice(views.filter((view) => !viewImages[view.id]).map((view) => view.name))
       const told = missing ? { notes: missing } : {}
       if (format === 'xlsx') {
-        const ExcelJS = await import('exceljs')
-        const buffer = await blockNoteWorkbook(note, ExcelJS)
+        const [ExcelJS, { brandForExport }, { excelLook }] = await Promise.all([
+          import('exceljs'),
+          import('@/branding/store'),
+          import('@/branding/reportLookExcel'),
+        ])
+        // The export brand's look on the workbook's own sheets; the planner's sheets keep their layout and look.
+        const buffer = await blockNoteWorkbook(note, ExcelJS, excelLook((await brandForExport()).brand))
         return {
           blob: new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
           fileName: blockNoteFileName(note, 'xlsx'),
           ...told,
         }
       }
-      const jspdf = await import('jspdf')
+      const [jspdf, { brandForExport }, { printedPdfLogo }] = await Promise.all([
+        import('jspdf'),
+        import('@/branding/store'),
+        import('@/branding/raster'),
+      ])
+      const [{ brand }, logo] = await Promise.all([brandForExport(), printedPdfLogo()])
       return {
-        blob: new Blob([blockNotePdf(note, jspdf)], { type: 'application/pdf' }),
+        // The export brand's faces on the note's text, with its PDF fonts on, and the printed logo by its title.
+        blob: new Blob([blockNotePdf(note, jspdf, brand, logo)], { type: 'application/pdf' }),
         fileName: blockNoteFileName(note, 'pdf'),
         ...told,
       }
@@ -4661,17 +4672,38 @@ function DevForestryVisuals({
       const assembled = assembleRouteCard(kit, { ...input, figures: [...maps, ...views] })
       const base = `${routeCardBlock.name.replace(/[^\w.-]+/g, '_')}_Report`
       if (format === 'docx') {
-        const { writeDocx } = await import('document-kit/docx')
-        const bytes = await writeDocx(assembled.report.document)
+        const [
+          docx,
+          { brandForExport },
+          { exportLook },
+          { brandedDocument, embedding, embedsFonts, fontTheme, wordFonts },
+        ] = await Promise.all([
+          import('document-kit/docx'),
+          import('@/branding/store'),
+          import('@/branding/reportLook'),
+          import('@/branding/reportLookWord'),
+        ])
+        // The brand chosen for reports: its colours over the report's theme and its table design over its tables.
+        const { brand } = await brandForExport()
+        // Its faces only where the kit embeds them: a Word file naming a face it does not carry prints in another.
+        const fonts = embedsFonts(docx) ? wordFonts(brand) : null
+        const document = brandedDocument(assembled.report.document, exportLook(brand))
+        const bytes = await docx.writeDocx(
+          { ...document, theme: fontTheme(document.theme ?? {}, fonts) },
+          { ...embedding(fonts) },
+        )
         return {
           blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: ROUTE_CARD_DOCX_TYPE }),
           fileName: `${base}.docx`,
         }
       }
-      const [{ routeCardWorkbook }, ExcelJS] = await Promise.all([
+      const [{ routeCardWorkbook }, ExcelJS, { brandForExport }, { excelColour, excelLook }] = await Promise.all([
         import('@/lib/forestry/routeCard/excel'),
         import('exceljs'),
+        import('@/branding/store'),
+        import('@/branding/reportLookExcel'),
       ])
+      const { brand } = await brandForExport()
       const bytes = await routeCardWorkbook(
         {
           preset: routeCardPreset,
@@ -4679,6 +4711,10 @@ function DevForestryVisuals({
           considerations: assembled.report.considerations,
           notes: assembled.notes,
           figures: [...maps, ...views],
+          titleColour: (() => {
+            const look = excelLook(brand)
+            return look ? excelColour(look.look.colours.heading) : null
+          })(),
         },
         ExcelJS,
       )

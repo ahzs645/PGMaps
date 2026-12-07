@@ -10,6 +10,8 @@ import type { Culvert } from './engineeringTypes'
 import { chartStats, gradeAxis, intervalStats, valueAxis } from './chartsSheet'
 import { chartsTitle } from './chartsOptions'
 import { sheetDisplaySvg } from './planDisplaySheet'
+import type { BrandRecord, ExportBrand } from '@/branding/model'
+import { coloursLook, lookTable } from '@/branding/reportLook'
 
 const origin: Coordinate = [-122.8, 53.9]
 const alignment: Alignment = {
@@ -171,6 +173,61 @@ describe('plot book', () => {
     expect(book).toContain('Contours hidden')
     expect(book).not.toContain('<script>')
     expect(JSON.stringify(analysis)).toBe(before)
+  })
+
+  it('sets its tabulated sheets in the export brand’s table design', () => {
+    const settings = createRoadReportSettings()
+    settings.chapters = [{ ...createReportChapter('schedule', 'table'), columns: ['station', 'grade'] }]
+    const colours = {
+      ink: '#111111',
+      paper: '#FFFFFF',
+      primary: '#0B5FFF',
+      muted: '#555555',
+      light: '#EEEEEE',
+      reverse: '#FFFFFF',
+      line: '#CCCCCC',
+      rule: '#DDDDDD',
+    }
+    const brand = {
+      key: 'b',
+      profile: {
+        colours,
+        name: 'B',
+        id: 'b',
+        typography: {},
+        logos: Object.fromEntries(
+          ['primary', 'black', 'reverse'].map((k) => [
+            k,
+            {
+              svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0H10V10Z"/></svg>',
+              viewBox: [0, 0, 10, 10],
+            },
+          ]),
+        ),
+        provenance: { source: 's', status: 's' },
+      },
+      fonts: [],
+      notices: [],
+      look: {
+        ...coloursLook({ colours }),
+        table: lookTable({ documentation: { tables: { style: 'ruled' } } }, { colours }),
+      },
+    } as unknown as BrandRecord
+    const book = (branding?: ExportBrand) =>
+      plotBookHtml({
+        projectName: 'P',
+        alignment,
+        analysis,
+        terrain,
+        settings,
+        branding,
+        ...exportGrid(terrain, origin),
+      })
+    expect(book()).toContain('fill="#e5e7eb" stroke="#d1d5db"')
+    const ruled = book({ brand, typography: false, pdfFonts: false, reportLook: true })
+    expect(ruled).not.toContain('fill="#e5e7eb" stroke="#d1d5db"')
+    expect(ruled).toMatch(/fill="#555555" letter-spacing="0.06em"><tspan[^>]*>STATION/)
+    expect(ruled).toContain('stroke="#111111" stroke-width="1.33"')
   })
 
   it('uses physical print scale to shorten windows and refuses excessive sheet counts before rendering', () => {

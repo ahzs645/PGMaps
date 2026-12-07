@@ -18,6 +18,18 @@ import type { CableAnalysis, CableLine, Coordinate, TerrainSource } from '../typ
 import { dLineFrame } from './frame'
 import { STAKEOUT_NOTE, type DLineExtras } from './outputs'
 import { SHOWN_LAYOUT_TEXT } from './supports'
+import { fitPanelShares, panelOrder, panelShares, type PanelFit } from '@/lib/mapSheet/sheetLayout'
+import {
+  assumptionsRoom,
+  dLineColumns,
+  dLineNorthBox,
+  dLinePanelFit,
+  dLinePanels,
+  dLinePlanInner,
+  dLineScaleBox,
+  type DLinePanelId,
+  type DLineSheetLayout,
+} from './sheetLayout'
 
 /** Samples across the plan strip's width for its contours. */
 export const PLAN_STRIP_SAMPLES = 160
@@ -70,6 +82,8 @@ export interface DLineSheetInput {
   stamp?: string
   caveat: string
   paper?: PaperId
+  /** The sheet's own layout (`sheetLayout.ts`); absent draws the sheet's. */
+  layout?: DLineSheetLayout
 }
 
 export interface DLineSheet {
@@ -78,6 +92,8 @@ export interface DLineSheet {
   ops: DrawOp[]
   /** Rows a table could not fit, by table. */
   truncated: { stakeout: number; forces: number }
+  /** The left column's panels: their room, and which leave part of their contents out. */
+  panels: PanelFit<DLinePanelId>[]
 }
 
 type Box = { x: number; y: number; w: number; h: number }
@@ -305,7 +321,7 @@ function profilePanel(ops: DrawOp[], box: Box, input: DLineSheetInput) {
   }
 }
 
-function planStrip(ops: DrawOp[], box: Box, input: DLineSheetInput) {
+function planStrip(ops: DrawOp[], box: Box, input: DLineSheetInput, layout?: DLineSheetLayout) {
   ops.push({ op: 'rect', x: box.x, y: box.y, w: box.w, h: box.h, stroke: { color: COLORS.rule, width: 0.6 } })
   text(ops, box.x + 6, box.y + 11, 'PLAN', 7, { style: 'bold' })
   const frame = dLineFrame(input.line)
@@ -328,7 +344,7 @@ function planStrip(ops: DrawOp[], box: Box, input: DLineSheetInput) {
   const local = points.map(toLocal)
   const spanX = Math.max(1, ...local.map((p) => Math.abs(p[0]) * 2)),
     spanY = Math.max(1, ...local.map((p) => Math.abs(p[1]) * 2))
-  const inner: Box = { x: box.x + 6, y: box.y + 16, w: box.w - 12, h: box.h - 34 }
+  const inner: Box = dLinePlanInner(box)
   const scale =
     PLAN_STRIP_SCALES.find((s) => {
       const mpp = s / POINTS_PER_METRE_OF_PAPER
@@ -418,37 +434,107 @@ function planStrip(ops: DrawOp[], box: Box, input: DLineSheetInput) {
       halo: { color: '#ffffff', width: 2 },
     })
   }
-  // North arrow and scale bar.
-  const nx = inner.x + inner.w - 12,
-    ny = inner.y + 6
-  ops.push({
-    op: 'path',
-    parts: [
-      [
-        [nx, ny],
-        [nx - 4, ny + 12],
-        [nx, ny + 9],
-        [nx + 4, ny + 12],
-      ],
-    ],
-    closed: true,
-    fill: COLORS.ink,
-  })
-  text(ops, nx, ny + 20, 'N', 6.5, { align: 'center', style: 'bold' })
+  // North arrow and scale bar, where and as the layout has them (`sheetLayout.ts`).
+  northArrow(ops, dLineNorthBox(inner, layout), layout?.north?.style ?? 'needle')
   const barM = niceBelow(inner.w * 0.25 * mpp)
   const barPt = barM / mpp
+  const style = layout?.scale?.style ?? 'solid'
+  const onMap = dLineScaleBox(inner, layout, barPt)
+  const ratio = `1:${scale.toLocaleString('en-US')} at this paper size`
   const bx = inner.x + 4,
     by = box.y + box.h - 12
-  ops.push({ op: 'rect', x: bx, y: by, w: barPt, h: 3, fill: COLORS.ink })
-  text(
-    ops,
-    bx + barPt + 4,
-    by + 3,
-    `${barM.toLocaleString('en-US')} m · 1:${scale.toLocaleString('en-US')} at this paper size`,
-    6,
-    { color: COLORS.muted },
-  )
+  if (onMap) {
+    // On the map, on a white ground with its length; the ratio stays in the strip's foot.
+    ops.push({ op: 'rect', x: onMap.x, y: onMap.y, w: onMap.w, h: onMap.h, fill: '#ffffff' })
+    scaleBar(ops, onMap.x + 6, onMap.y + 10, barPt, barM, style)
+    text(ops, bx, by + 3, ratio, 6, { color: COLORS.muted })
+  } else if (style === 'none') text(ops, bx, by + 3, ratio, 6, { color: COLORS.muted })
+  else {
+    scaleBar(ops, bx, by, barPt, barM, style, false)
+    text(ops, bx + barPt + 4, by + 3, `${barM.toLocaleString('en-US')} m · ${ratio}`, 6, { color: COLORS.muted })
+  }
   text(ops, box.x + box.w - 6, by + 3, fitText(contourText, 6, box.w / 2), 6, { align: 'right', color: COLORS.muted })
+}
+
+/** The strip's north arrow in its box, in a layout's style. */
+function northArrow(ops: DrawOp[], box: ReturnType<typeof dLineNorthBox>, style: string) {
+  if (style === 'none') return
+  const nx = box.cx,
+    ny = box.top
+  const glyph: Point[] =
+    style === 'arrow'
+      ? [
+          [nx, ny],
+          [nx + 4.5, ny + 6],
+          [nx + 1.5, ny + 6],
+          [nx + 1.5, ny + 13],
+          [nx - 1.5, ny + 13],
+          [nx - 1.5, ny + 6],
+          [nx - 4.5, ny + 6],
+        ]
+      : style === 'compass'
+        ? [
+            [nx, ny],
+            [nx + 1.6, ny + 4.9],
+            [nx + 6.5, ny + 6.5],
+            [nx + 1.6, ny + 8.1],
+            [nx, ny + 13],
+            [nx - 1.6, ny + 8.1],
+            [nx - 6.5, ny + 6.5],
+            [nx - 1.6, ny + 4.9],
+          ]
+        : [
+            [nx, ny],
+            [nx - 4, ny + 12],
+            [nx, ny + 9],
+            [nx + 4, ny + 12],
+          ]
+  ops.push({ op: 'path', parts: [glyph], closed: true, fill: COLORS.ink })
+  text(ops, nx, ny + 20, 'N', 6.5, { align: 'center', style: 'bold' })
+}
+
+/** A scale bar `barPt` long for `barM` metres, its top at `y`; `labelled` puts 0 and its length over it. */
+function scaleBar(ops: DrawOp[], x: number, y: number, barPt: number, barM: number, style: string, labelled = true) {
+  if (style === 'alternating')
+    for (let i = 0; i < 4; i++)
+      ops.push({
+        op: 'rect',
+        x: x + (i * barPt) / 4,
+        y,
+        w: barPt / 4,
+        h: 3,
+        fill: i % 2 ? '#ffffff' : COLORS.ink,
+        stroke: { color: COLORS.ink, width: 0.4 },
+      })
+  else if (style === 'line')
+    ops.push({
+      op: 'path',
+      parts: [
+        [
+          [x, y + 3],
+          [x + barPt, y + 3],
+        ],
+        [
+          [x, y + 3],
+          [x, y],
+        ],
+        [
+          [x + barPt / 2, y + 3],
+          [x + barPt / 2, y + 1],
+        ],
+        [
+          [x + barPt, y + 3],
+          [x + barPt, y],
+        ],
+      ],
+      closed: false,
+      stroke: { color: COLORS.ink, width: 0.7 },
+    })
+  else ops.push({ op: 'rect', x, y, w: barPt, h: 3, fill: COLORS.ink })
+  if (labelled) {
+    text(ops, x, y - 2, '0', 6, { align: 'center' })
+    text(ops, x + barPt, y - 2, `${barM.toLocaleString('en-US')} m`, 6, { align: 'center' })
+  }
 }
 
 interface Column {
@@ -583,14 +669,8 @@ export function buildDLineSheet(input: DLineSheetInput): DLineSheet {
     closed: false,
     stroke: { color: COLORS.ink, width: 0.8 },
   })
-  // Left column: profile, plan, assumptions.
+  // Left column: profile, plan, assumptions, as the sheet or its layout has them (`sheetLayout.ts`).
   const top = m + 52
-  const assumptionsH = 92
-  const avail = height - m - top - assumptionsH - 16
-  const profileBox: Box = { x: m, y: top, w: leftW, h: avail * 0.58 }
-  const planBox: Box = { x: m, y: top + avail * 0.58 + 8, w: leftW, h: avail * 0.42 - 8 }
-  profilePanel(ops, profileBox, input)
-  planStrip(ops, planBox, input)
   const assumptions = [
     line.sagModel === 'mechanics' ? CABLE_MECHANICS_ASSUMPTIONS : CABLE_GEOMETRY_ASSUMPTIONS,
     extras.supports?.layout === 'edited'
@@ -609,10 +689,31 @@ export function buildDLineSheet(input: DLineSheetInput): DLineSheet {
   ]
     .filter(Boolean)
     .join(' ')
-  const ay = height - m - assumptionsH
+  const assumptionLines = wrapText(assumptions, 6.3, leftW)
+  let layout = input.layout
+  // *Make room automatically*: the assumptions' need does not depend on their box, so the sizes are fitted once.
+  if (layout?.panels?.fit) {
+    const fit = dLinePanelFit(paperId, layout, assumptionLines.length)
+    if (fit.some((panel) => panel.hidden)) {
+      const own = dLineColumns(paperId).panels
+      const sizes = fitPanelShares(
+        panelShares(own, layout.panels),
+        Object.fromEntries(fit.map((panel) => [panel.id, panel.needed])),
+      )
+      layout = { ...layout, panels: { ...layout.panels, order: panelOrder(own, layout.panels), sizes } }
+    }
+  }
+  const boxes = Object.fromEntries(dLinePanels(paperId, layout).map((panel) => [panel.id, panel.rect])) as Record<
+    DLinePanelId,
+    Box
+  >
+  profilePanel(ops, boxes.profile, input)
+  planStrip(ops, boxes.plan, input, layout)
+  const assumptionsBox = boxes.assumptions
+  const ay = assumptionsBox.y
   text(ops, m, ay + 8, 'ASSUMPTIONS', 7, { style: 'bold' })
-  wrapText(assumptions, 6.3, leftW)
-    .slice(0, Math.floor((assumptionsH - 12) / 8))
+  assumptionLines
+    .slice(0, assumptionsRoom(assumptionsBox.h))
     .forEach((l, i) => text(ops, m, ay + 18 + i * 8, l, 6.3, { color: COLORS.ink }))
   // Right column: tables.
   const rx = width - m - right
@@ -748,5 +849,11 @@ export function buildDLineSheet(input: DLineSheetInput): DLineSheet {
   const rigTop = Math.min(y, bottom - 20 - 8 * shown.length)
   rigLines.forEach((l, i) => text(ops, rx, rigTop + 8 + i * 9, fitText(l, 6.5, right), 6.5))
   shown.forEach((l, i) => text(ops, rx, rigTop + 8 + rigLines.length * 9 + i * 8, l, 6, { color: COLORS.muted }))
-  return { width, height, ops, truncated: { stakeout: truncatedStake, forces: truncatedForces } }
+  return {
+    width,
+    height,
+    ops,
+    truncated: { stakeout: truncatedStake, forces: truncatedForces },
+    panels: dLinePanelFit(paperId, layout, assumptionLines.length),
+  }
 }

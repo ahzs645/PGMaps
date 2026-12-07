@@ -1,4 +1,8 @@
 import { ribbonFields } from './dev-forestry-roads/SharedRoadFields'
+import type { PlotBookFit } from './dev-forestry-roads/plotSheetLayout'
+import { DLineSheetLayoutFields } from './dev-forestry-roads/DLineSheetLayoutFields'
+import type { DLinePanelId } from './dev-forestry-roads/dline/sheetLayout'
+import type { PanelFit } from '@/lib/mapSheet/sheetLayout'
 import { groundAlong } from './dev-forestry-roads/roadSummaryMetrics'
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
 import { MAX_PROJECT_ROADS, roadCount } from './dev-forestry-roads/roadLimits'
@@ -209,7 +213,7 @@ import { RoadSummary, RoadSummarySettings } from './dev-forestry-roads/RoadSumma
 import { formatRoadNumber as number } from './dev-forestry-roads/roadFormat'
 import { formatNumber } from '@/lib/format'
 import { roadSummaryMetrics } from './dev-forestry-roads/roadSummaryMetrics'
-import { parseRoadReportSettings } from './dev-forestry-roads/reportSettings'
+import { createRoadReportSettings, parseRoadReportSettings } from './dev-forestry-roads/reportSettings'
 import { useSummaryPreferences } from './dev-forestry-roads/summaryPreferences'
 import { MetricSummaryLayout, metricLevel } from '@/components/ui/metric-summary'
 import { TilePaneClose } from '@/components/ui/tiled-workspace'
@@ -625,6 +629,13 @@ export default function DevForestryRoads({
   const [choosingInterface, setChoosingInterface] = useState(false)
   const [brandingOpen, setBrandingOpen] = useState(false)
   const [planDisplayOpen, setPlanDisplayOpen] = useState(false)
+  // What the plot book's last preview left out, chapter by chapter, for the chapters' layouts (`plotBook`).
+  const [plotBookFits, setPlotBookFits] = useState<PlotBookFit[] | null>(null)
+  // The D-line sheet's last preview: its left column's room and the table rows it left out.
+  const [dLineFit, setDLineFit] = useState<{
+    panels: PanelFit<DLinePanelId>[]
+    truncated: { stakeout: number; forces: number }
+  } | null>(null)
   // False while the plan map has failed to start (`PlanViewBoundary`); its settings and legend went with it.
   const [planMapAvailable, setPlanMapAvailable] = useState(true)
   // Bumped when the browser's style library changes, so a styled export's preview is rebuilt.
@@ -3887,7 +3898,7 @@ export default function DevForestryRoads({
     roadAnalysis: RoadAnalysis,
     settings: RoadProject['reportSettings'],
   ) => {
-    const [{ plotBookHtml }, { buildTerrainDisplay }] = await Promise.all([
+    const [{ plotBook }, { buildTerrainDisplay }] = await Promise.all([
       import('./dev-forestry-roads/plotBook'),
       import('./dev-forestry-roads/terrainDisplay'),
     ])
@@ -3907,7 +3918,7 @@ export default function DevForestryRoads({
       contourError = error instanceof Error ? error.message : 'unknown error'
     }
     const roadColors = distinctRoadColors(safe.alignments)
-    const html = plotBookHtml({
+    const { html, fits } = plotBook({
       branding: selectedExportBrand,
       logo: printLogo,
       projectName: safe.name,
@@ -3929,7 +3940,7 @@ export default function DevForestryRoads({
           : []
       }),
     })
-    return { html, contourError }
+    return { html, fits, contourError }
   }
   /** The files of a styled GIS export, from the same shapefile layers the Shapefile output writes. */
   const styledBundle = async (kind: StyledExportKind, safe: RoadProject) => {
@@ -4481,7 +4492,7 @@ export default function DevForestryRoads({
    */
   const buildReportPackage = async (safe: RoadProject, basename: string, signal: AbortSignal) => {
     const [
-      { packagePlan, describeFile, isEmptyFile, omittedFor, packageReportNotice, packageFront },
+      { packagePlan, describeFile, isEmptyFile, omittedFor, packageReportNotice, packageFront, packageCoverHtml },
       { assemblePackageFile, mergePackageFile, entryStarts, pdfPageCount },
       { reportPdfBlob },
       { plotBookPdf },
@@ -4556,7 +4567,8 @@ export default function DevForestryRoads({
           )
           entries.push({
             label: `${road.name} · report`,
-            pdf: await bytes(await reportPdfBlob(html, selectedExportBrand, printLogo)),
+            // The package's cover opens the file: the report part starts on its title, without a cover of its own.
+            pdf: await bytes(await reportPdfBlob(html, selectedExportBrand, printLogo, { cover: false })),
           })
         }
         if (file.plotbook.length) {
@@ -4589,13 +4601,29 @@ export default function DevForestryRoads({
       if (!entries.length && !(isMain && summaryFront)) continue
       const stampLines = [stamp, PLANNING_CAVEAT, ...(invalid ? [`NOT CURRENT: ${invalidInputNotice(invalid)}`] : [])]
       const meta = { title: `${safe.name} · ${isMain ? 'report package' : file.title}`, subject: PLANNING_CAVEAT }
-      if (isMain && summaryFront) {
-        // The summary opens the file in place of the cover; its contents list needs its own length first.
+      const packageCover = {
+        eyebrow: 'PGMaps forest road design · report package',
+        title: `${safe.name} · ${isMain ? 'report package' : file.title}`,
+        subtitle: roadNames.length === 1 ? roadNames[0] : `${roadNames.length} roads: ${roadNames.join(', ')}`,
+        stamp: stampLines,
+        holds: describeFile(file),
+        appendices: isMain
+          ? plan.appendices.filter((a) => !isEmptyFile(a)).map((a) => ({ filename: a.filename, title: a.title }))
+          : [{ filename: plan.main.filename, title: 'Report package (the main file)' }],
+        omitted: plan.omitted.map((part) => part.label),
+      }
+      // With a brand's report look the cover is the brand's: drawn by the report writer as a report's, with the
+      // contents in its table design. The summary front is drawn the same way.
+      const lookCover = !!selectedExportBrand && selectedExportBrand.reportLook !== false
+      if ((isMain && summaryFront) || lookCover) {
+        // The front opens the file in place of the drawn cover; its contents list needs its own length first.
         const summaryPdf = async (contents: { label: string; page: number | null }[]) =>
           bytes(
             await reportPdfBlob(
               brandedHtml(
-                packageSummaryHtml(packageSummaryInput(safe, plan, stampLines, contents)),
+                isMain && summaryFront
+                  ? packageSummaryHtml(packageSummaryInput(safe, plan, stampLines, contents))
+                  : packageCoverHtml(packageCover, contents),
                 selectedExportBrand,
                 printLogo,
               ),
@@ -4610,21 +4638,7 @@ export default function DevForestryRoads({
         written.push({ filename: file.filename, bytes: merged.bytes, pages: merged.pages })
         continue
       }
-      const assembled = await assemblePackageFile(
-        {
-          eyebrow: 'PGMaps forest road design · report package',
-          title: `${safe.name} · ${isMain ? 'report package' : file.title}`,
-          subtitle: roadNames.length === 1 ? roadNames[0] : `${roadNames.length} roads: ${roadNames.join(', ')}`,
-          stamp: stampLines,
-          holds: describeFile(file),
-          appendices: isMain
-            ? plan.appendices.filter((a) => !isEmptyFile(a)).map((a) => ({ filename: a.filename, title: a.title }))
-            : [{ filename: plan.main.filename, title: 'Report package (the main file)' }],
-          omitted: plan.omitted.map((part) => part.label),
-        },
-        entries,
-        meta,
-      )
+      const assembled = await assemblePackageFile(packageCover, entries, meta)
       written.push({ filename: file.filename, bytes: assembled.bytes, pages: assembled.pages })
     }
     if (!written.length) throw Error('The report package came out empty: no road has calculated results.')
@@ -5055,7 +5069,18 @@ export default function DevForestryRoads({
       }
     }
     // The PDF draws the same sheets, so it previews the plot book page.
-    if (kind === 'plotbook-pdf') return { type: 'html', html: (await exportFile('plotbook')).content as string }
+    if (kind === 'plotbook' || kind === 'plotbook-pdf') {
+      // Previewed from the same sheets the files draw; what they leave out is named under the preview and in the
+      // chapters' layouts, with a fix there.
+      if (terrainProfile) throw Error('Return to the road before plotting design sheets.')
+      const book = await plotBookFor(safe, alignment, analysis, safe.reportSettings)
+      setPlotBookFits(book.fits)
+      const { plotBookFitNotice } = await import('./dev-forestry-roads/plotSheetLayout')
+      const caption = [plotBookFitNotice(book.fits), book.contourError && `Contours left out: ${book.contourError}.`]
+        .filter(Boolean)
+        .join(' ')
+      return { type: 'html', html: book.html, ...(caption ? { caption } : {}) }
+    }
     if (kind === 'dline-sheet-pdf') {
       const { dLineSheetPreview } = await import('./dev-forestry-roads/dline/sheetExport')
       const preview = await dLineSheetPreview({
@@ -5064,11 +5089,16 @@ export default function DevForestryRoads({
         branding: selectedExportBrand,
         logo: printLogo,
       })
+      setDLineFit({ panels: preview.panels, truncated: preview.truncated })
+      const { hiddenPanelsNotice } = await import('@/lib/mapSheet/sheetLayout')
+      const { tableRowsNotice } = await import('./dev-forestry-roads/DLineSheetLayoutFields')
+      const caption = [hiddenPanelsNotice(preview.panels), tableRowsNotice(preview.truncated)].filter(Boolean).join(' ')
       return {
         type: 'image',
         src: preview.src,
         width: preview.width,
         height: preview.height,
+        ...(caption ? { caption } : {}),
         // The preview already holds the whole sheet; the PNG is drawn from it at print resolution.
         copy: { label: 'Copy image', png: preview.png },
       }
@@ -5094,6 +5124,11 @@ export default function DevForestryRoads({
         }`
       }
       const preview = await sheets.blockSheetPreview(run)
+      // A panel too small for its contents is named under the preview and in the Layout section, with a fix there.
+      const panels = preview.built.sheet.panels
+      blockSheet.reportPanelFit(panels)
+      const hidden = (await import('@/lib/mapSheet/sheetLayout')).hiddenPanelsNotice(panels)
+      if (hidden) caption = caption ? `${caption} ${hidden}` : hidden
       // The copy builds the sheet in full on its own click: imagery and terrain at print resolution.
       const full = { ...run, signal: undefined }
       return {
@@ -6763,6 +6798,7 @@ export default function DevForestryRoads({
           .filter((road) => road.id !== alignment.id && road.id !== project.designPlaceholderId)
           .map((road) => ({ id: road.id, name: road.name }))}
         planDisplays={project.planDisplay?.configurations?.map((c) => ({ id: c.id, name: c.name }))}
+        plotBookFits={plotBookFits}
         roadScope={scopeFor}
         onRoadScope={(scope, kind) =>
           (kind === 'report-package' || kind === 'estimate-pdf' ? setPackageScope : setRoadScope)(scope)
@@ -6776,6 +6812,21 @@ export default function DevForestryRoads({
         previewCacheable={(kind) => kind !== 'map-pdf' || mapPdfSettings.frame !== 'view'}
         setupViews={{
           'block-sheet-pdf': blockSheet.setup,
+          'dline-sheet-pdf': (
+            <DLineSheetLayoutFields
+              value={project.reportSettings?.dLineLayout}
+              onChange={(dLineLayout) =>
+                update((p) => {
+                  const settings = { ...(p.reportSettings ?? createRoadReportSettings()) }
+                  if (dLineLayout) settings.dLineLayout = dLineLayout
+                  else delete settings.dLineLayout
+                  return { ...p, reportSettings: settings }
+                })
+              }
+              fit={dLineFit?.panels}
+              truncated={dLineFit?.truncated}
+            />
+          ),
           'map-pdf': (
             <MapPdfOptions
               value={mapPdfSettings}
@@ -6806,6 +6857,7 @@ export default function DevForestryRoads({
           ...Object.fromEntries(STYLE_LIBRARY_EXPORTS.map((kind) => [kind, 'Styles'])),
           'softree-location-ascii': 'Options',
           'map-pdf': 'Options',
+          'dline-sheet-pdf': 'Layout',
         }}
         outputOptions={{
           'design-model': (

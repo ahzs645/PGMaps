@@ -2,6 +2,7 @@ import type { CastorReportProgress } from '@/features/forestry-castor/outputs'
 import type { CastorProject, CastorResult } from '@/features/forestry-castor/types'
 import { castorChunks, yieldToPage } from './chunks'
 import type { CastorReportRequest, CastorReportResponse } from './protocol'
+import type { ExportBrand, UploadedLogo } from '@/branding/model'
 
 const PROGRESS_INTERVAL_MS = 200
 const cancelled = () => new DOMException('The report export was cancelled.', 'AbortError')
@@ -16,6 +17,7 @@ export async function sendCastorReportRequest(
   result: CastorResult,
   post: (request: CastorReportRequest, transfer: Transferable[]) => void,
   stopped: () => boolean = () => false,
+  brand: { brand?: ExportBrand; logo?: UploadedLogo | null } = {},
 ): Promise<boolean> {
   for (const [target, value] of [
     ['project', project],
@@ -27,7 +29,7 @@ export async function sendCastorReportRequest(
       await yieldToPage()
     }
   if (stopped()) return false
-  post({ type: 'build' }, [])
+  post({ type: 'build', ...brand }, [])
   return true
 }
 
@@ -39,7 +41,12 @@ export async function sendCastorReportRequest(
 export function buildCastorReportInWorker(
   project: CastorProject,
   result: CastorResult,
-  options: { onProgress?: (progress: CastorReportProgress) => void; signal?: AbortSignal } = {},
+  options: {
+    onProgress?: (progress: CastorReportProgress) => void
+    signal?: AbortSignal
+    /** The export brand `report.html` is dressed in. */
+    brand?: { brand?: ExportBrand; logo?: UploadedLogo | null }
+  } = {},
 ): Promise<Blob> {
   const { signal, onProgress } = options
   return new Promise<Blob>((resolve, reject) => {
@@ -91,6 +98,7 @@ export function buildCastorReportInWorker(
       result,
       (request, transfer) => worker.postMessage(request, transfer),
       () => settled,
+      options.brand,
     )
       .then(() => undefined)
       .catch((cause: unknown) => {

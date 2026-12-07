@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_BLOCK_SHEET, type BlockSheetSettings } from './blockSheet'
+import { changeBlockSheetSettings, DEFAULT_BLOCK_SHEET, type BlockSheetSettings } from './blockSheet'
 import { createDemoProject } from './terrain'
 import { createReportChapter, createRoadReportSettings } from './reportSettings'
 import {
@@ -36,6 +36,31 @@ const blockSheet: BlockSheetSettings = {
 }
 
 describe('sheet setups', () => {
+  it('keeps the sheet’s own layout as part of the preset, through a file and back', () => {
+    const layout = {
+      north: { at: [0.9, 0.1] as [number, number], style: 'compass' as const },
+      scale: { style: 'line' as const },
+      panels: { order: ['legend' as const, 'blockInfo' as const] },
+    }
+    const setup = sheetSetupFromFile(
+      serializeSheetSetup(createSheetSetup('Mine', { blockSheet: { ...blockSheet, layout } }, today)),
+      today,
+    )
+    expect(setup.blockSheet?.layout).toEqual(layout)
+    expect(describeSheetSetup(setup)[0]).toContain('its own layout')
+    expect(applySheetSetup(setup, { blockSheet: DEFAULT_BLOCK_SHEET }).blockSheet?.layout).toEqual(layout)
+    // A setup without a layout applies the template's; a plain one never mentions it.
+    const plain = createSheetSetup('Plain', { blockSheet }, today)
+    expect(plain.blockSheet).not.toHaveProperty('layout')
+    expect(applySheetSetup(plain, { blockSheet: { ...blockSheet, layout } }).blockSheet?.layout).toEqual({})
+  })
+
+  it('starts another sheet from its own template', () => {
+    const edited = { ...blockSheet, layout: { north: { style: 'arrow' as const } } }
+    expect(changeBlockSheetSettings(edited, { ...edited, kind: 'field-layout' }).layout).toEqual({})
+    expect(changeBlockSheetSettings(edited, { ...edited, paper: 'tabloid' }).layout).toEqual(edited.layout)
+  })
+
   it('keeps the plot book and the block sheet, but never the block or its comments', () => {
     const setup = createSheetSetup('  Office   11 × 17 ', { plotBook, blockSheet }, today)
     expect(setup.name).toBe('Office 11 × 17')
