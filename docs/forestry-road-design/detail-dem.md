@@ -29,6 +29,46 @@ survive export. Downloads do not replace calculation terrain. **Load this area**
 box into the project's calculation terrain and embeds it in the project file; Undo restores the
 previous terrain. A failed or uncovered box leaves the existing terrain unchanged.
 
+## Which source
+
+The dialog asks for the area first, then lists the four sources with what each is (cell,
+what the heights were measured from, whether it loads directly or is downloaded first, its
+datum), what it is good for (**Design and quantities** for 1 m airborne LiDAR, **Route
+screening** for GEM-15 and CDED), and what it holds under the area. A moment after the area
+or buffer settles (`CHECK_DELAY_MS` in `DetailAreaDialog.tsx`) each source is checked, and a
+change of area cancels the checks still running:
+
+- **NRCan HRDEM** (`checkHrdemCoverage`, `demAvailability.ts`): its 1 m mosaic answers every
+  search with one 500 km tile whose index alone is about 11 MB, so the check reads instead the
+  outline each LiDAR project publishes (`hrdem-lidar`, an `extent` GeoJSON of about 100 KB, kept
+  for the session) and counts `DEM_CHECK_SAMPLES` × `DEM_CHECK_SAMPLES` points of the area's box
+  inside them. The outlines are generalized: west of Prince George on the Fraser they held 79%
+  where the mosaic's pixels held 86%, and they agreed exactly (100% or 0%) at the other places
+  measured (7 December 2026).
+- **LidarBC**: the tile index and its evidence, as listed below. A tile is a footprint, so the
+  row says how many tiles are listed, and that they look empty when every one does.
+- **Google GEM-15** (`checkGem15Coverage`): opens the area's cells and reads one overview window
+  about `DEM_CHECK_SAMPLES` cells across, counting the same points with an elevation.
+- **BC CDED**: its files send no CORS headers, so it is _Not checked_ inside BC and _Not here_
+  outside it.
+
+`recommendDemSource` (`demSources.ts`) names the best source, and the dialog starts on it until
+the reader picks another; a source given by the command that opened the dialog (a road's
+**Find terrain**) is a pick. The rule: NRCan where its outlines cover `DEM_FULL_SHARE` of the
+area, because it loads directly; else LidarBC where it lists tiles that do not all look empty;
+else NRCan where it covers at least `DEM_PARTIAL_LIDAR_SHARE` (a stated screen: the road usually
+runs where the survey does, and gaps stay missing); else GEM-15 where it holds at least
+`DEM_MIN_SHARE`; else whatever NRCan holds; else CDED, but only where GEM-15 could not be read,
+since GEM-15 covers nearly all land and an empty answer from it means water, snow or ice. A
+source still being checked holds the answer until it replies, so a slow check never lets a
+lesser source be called best. Several blocks and roads at once are NRCan's alone; the other
+rows say _One area at a time_. Every share is a screen: loading reports the share actually read.
+
+Measured in the app on 7 December 2026 with a 2 km view: Prince George's riverside, NRCan
+(100%, with 6 LidarBC tiles and GEM-15 at 95% round the river); the Fraser west of it, LidarBC
+(NRCan 79%); near Mackenzie, LidarBC (NRCan none); northern BC at 57.5° N and Washington State,
+GEM-15; offshore at 50° N, 131° W, none.
+
 ## Sources and coverage
 
 Native ground comes only from NRCan's `hrdem-mosaic-1m` STAC collection and its **dtm** COG asset,
@@ -177,6 +217,13 @@ Batchu et al. (2026), doi:10.31223/X55N75.
 | LidarBC cell size               | 1–4 × the file's cell | `LOCAL_DEM_MAX_CELL_FACTOR`                           | Refused                                                                           |
 | GEM-15 cells per area           | 4                     | `gem15Dem.ts` `GEM15_MAX_CELLS`                       | Refused before any read; pick one road or a smaller buffer                        |
 | GEM-15 cells read back          | 4,194,304             | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`        | Refused; pick one road or a smaller buffer                                        |
+| Coverage check sample           | 32 × 32 points        | `demAvailability.ts` `DEM_CHECK_SAMPLES`              | Shares are counted to about 0.1%; loading reports the share read                  |
+| NRCan projects per check        | 12                    | `DEM_CHECK_MAX_PROJECTS`                              | Share left _Not checked_                                                          |
+| GEM-15 overview pixels per file | 262,144               | `DEM_CHECK_MAX_PIXELS`                                | A coarser overview is read; past the coarsest, the file is not counted            |
+| Delay before the checks         | 350 ms                | `DetailAreaDialog.tsx` `CHECK_DELAY_MS`               | Checks start once the area stays put; a change cancels them                       |
+| Share that covers an area       | 95%                   | `demSources.ts` `DEM_FULL_SHARE`                      | Below it a source reads _Partial_                                                 |
+| Share taken as nothing          | 2%                    | `DEM_MIN_SHARE`                                       | Reads _Not here_                                                                  |
+| Partial 1 m LiDAR still best    | 50%                   | `DEM_PARTIAL_LIDAR_SHARE`                             | Below it, GEM-15's full 15 m terrain is recommended instead                       |
 
 Provider requests do not poll or automatically retry failures. Large native loads and downloads
 require the explicit action in the review dialog. The geometry and budgets are covered by unit

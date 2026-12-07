@@ -16,6 +16,9 @@ test('import prepares separate boxes without downloading; chosen 1 m terrain and
   )
   await page.route('https://s3.amazonaws.com/elevation-tiles-prod/**', (r) => r.abort())
   await page.route('https://datacube.services.geo.ca/wrapper/ogc/**', (r) => r.abort())
+  // The other sources' coverage checks: GEM-15 publishes no cell, LidarBC's index is not read.
+  await page.route('https://storage.googleapis.com/**', (r) => r.fulfill({ status: 404 }))
+  await page.route('https://services*.arcgis.com/**', (r) => r.abort())
   const point: [number, number] = [-122.72, 53.89]
   const window = detailWindow([point], 500)
   const tiff = Buffer.from(
@@ -35,7 +38,11 @@ test('import prepares separate boxes without downloading; chosen 1 m terrain and
     }),
   )
   let searches = 0
+  const extent = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-lidar/fixture-1m-extent.geojson'
   await page.route('https://datacube.services.geo.ca/stac/api/search*', (r) => {
+    // The dialog's coverage check reads the LiDAR projects' outlines: one reaching round the block.
+    if (new URL(r.request().url()).searchParams.get('collections') === 'hrdem-lidar')
+      return r.fulfill({ json: { features: [{ id: 'fixture-1m', assets: { extent: { href: extent } } }] } })
     searches++
     return r.fulfill({
       json: {
@@ -52,6 +59,26 @@ test('import prepares separate boxes without downloading; chosen 1 m terrain and
     })
   })
   await page.route('https://canelevation-dem.s3.ca-central-1.amazonaws.com/**', (r) => {
+    if (r.request().url() === extent)
+      return r.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        json: {
+          type: 'Feature',
+          properties: {},
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [-123, 53.7],
+                [-122.4, 53.7],
+                [-122.4, 54.1],
+                [-123, 54.1],
+                [-123, 53.7],
+              ],
+            ],
+          },
+        },
+      })
     const match = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? '')!
     const first = Number(match[1]),
       last = Math.min(tiff.length - 1, Number(match[2]) || tiff.length - 1)
@@ -126,6 +153,10 @@ test('import prepares separate boxes without downloading; chosen 1 m terrain and
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk))
   expect(JSON.parse(Buffer.concat(chunks).toString()).features).toHaveLength(2)
   await choose(dialog.getByRole('combobox', { name: 'Detailed DEM area' }), { label: 'Test block' })
+  // One block is checked against every source; NRCan's 1 m LiDAR covers it, so the dialog starts there.
+  await expect(dialog.getByTestId('dem-availability-hrdem')).toHaveText('Covers 100%')
+  await expect(dialog.getByTestId('dem-recommendation')).toHaveAttribute('data-best', 'hrdem')
+  await expect(dialog.getByRole('radio', { name: 'NRCan HRDEM', exact: true })).toBeChecked()
   await dialog.getByLabel('Show nearby active FSR records (1 km)').check()
   await dialog.getByRole('button', { name: 'Load this area', exact: true }).click()
   await expect(dialog).toBeHidden()
