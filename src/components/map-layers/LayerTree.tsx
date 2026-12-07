@@ -361,7 +361,7 @@ export function baseMapSwitch(basemap: BasemapChoice | undefined, layers: readon
   }
 }
 
-/** *Hide all* / *Show all* above a Layers list: one switch for everything the list can hide. */
+/** *Hide all* / *Show all* in a Layers pane's title bar: one eye for everything the list can hide. */
 export function LayersHideAllButton({
   shown,
   onToggle,
@@ -376,18 +376,16 @@ export function LayersHideAllButton({
 }) {
   return (
     <Button
-      variant="outline"
-      size="sm"
+      type="button"
+      size="icon"
+      variant="ghost"
+      className="shrink-0 text-muted-foreground"
       aria-label={shown ? 'Hide all layers' : 'Show all layers'}
       title={shown ? hideTitle : showTitle}
       onClick={() => onToggle(!shown)}
     >
-      {shown ? (
-        <EyeOff className="mr-1.5 size-3.5" aria-hidden="true" />
-      ) : (
-        <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
-      )}
-      {shown ? 'Hide all' : 'Show all'}
+      {/* Like each row's eye: open while anything shows. */}
+      {shown ? <Eye size={17} aria-hidden="true" /> : <EyeOff size={17} aria-hidden="true" />}
     </Button>
   )
 }

@@ -185,8 +185,9 @@ with the application. `/dev/design` and `/dev/water-temperature` share it.
 ### Layers lists
 
 A map's Layers pane is `MapLayersPane` (`src/components/map-layers/MapLayersPane.tsx`): the task
-pane titled _Layers_ (docked beside the map on a wide screen, a sheet on a narrow one), _Hide all_
-over the switches it is handed, and the list's groups. The groups and rows are `LayerTree.tsx`:
+pane titled _Layers_ (docked beside the map on a wide screen, a sheet on a narrow one), _Hide all_ /
+_Show all_ as an eye in its title bar beside Close (`LayersHideAllButton`, through `RibbonTaskPane`'s
+`actions`; open while anything shows, like each row's eye), and the list's groups. The groups and rows are `LayerTree.tsx`:
 
 - `LayerBranch`, a row that folds, with its actions (`LayerEye`, quiet buttons in
   `layerRowActionClass`/`layerQuietActionClass`) beside the toggle;

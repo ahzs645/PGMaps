@@ -1,5 +1,5 @@
 /**
- * A map's Layers pane (docs/shared-ui.md, **Layers lists**): the task pane titled *Layers*, *Hide all* over the
+ * A map's Layers pane (docs/shared-ui.md, **Layers lists**): the task pane titled *Layers*, *Hide all* in its title bar over the
  * switches the list holds, and the list's groups (`BaseMapGroup`, `GalleryLayerGroup`, a page's own `LayerBranch`
  * groups). A page whose list holds more (the road designer's project layers) builds its pane from the same pieces.
  */
@@ -42,22 +42,25 @@ export function MapLayersPane({
   const shown = base.shown || switchable.some((layer) => layer.visible)
   const count = base.count + switchable.length
   return (
-    <RibbonTaskPane title="Layers" onClose={onClose}>
+    <RibbonTaskPane
+      title="Layers"
+      onClose={onClose}
+      actions={
+        count > 0 && (
+          <LayersHideAllButton
+            shown={shown}
+            onToggle={(visible) => {
+              setLayersShown(overlays, visible)
+              base.set(visible)
+            }}
+            hideTitle="Hide every layer on the map"
+            showTitle="Show the layers again; gallery layers you turned on yourself stay off"
+          />
+        )
+      }
+    >
       <div className="space-y-3 p-3" data-testid={testId}>
         {top}
-        {count > 0 && (
-          <div className="flex flex-wrap gap-2">
-            <LayersHideAllButton
-              shown={shown}
-              onToggle={(visible) => {
-                setLayersShown(overlays, visible)
-                base.set(visible)
-              }}
-              hideTitle="Hide every layer on the map"
-              showTitle="Show the layers again; gallery layers you turned on yourself stay off"
-            />
-          </div>
-        )}
         <ul aria-label={label} className="rounded-md border p-1">
           {children}
         </ul>

@@ -225,6 +225,7 @@ export function ReferencePanel({
   const overlays = [...(roads.length ? roadLayers : []), ...(terrain?.layers ?? []), ...galleryRows]
   const switchableOverlays = overlays.filter((layer) => !layer.unavailable)
   const anyShown = groupShown(everyKey, hiddenKeys) || base.shown || switchableOverlays.some((layer) => layer.visible)
+  const listed = layers.length > 0 || roads.length > 0 || baseLayers.length > 0 || !!basemap || !!terrain || !!gallery
   const setAll = (visible: boolean) => {
     if (everyKey.length) onVisibilityChange(everyKey, visible)
     setLayersShown(overlays, visible)
@@ -755,7 +756,21 @@ export function ReferencePanel({
     )
   }
   return (
-    <RibbonTaskPane title="Layers" onClose={onClose}>
+    <RibbonTaskPane
+      title="Layers"
+      onClose={onClose}
+      actions={
+        listed &&
+        everyKey.length + switchableOverlays.length + base.count > 0 && (
+          <LayersHideAllButton
+            shown={anyShown}
+            onToggle={setAll}
+            hideTitle="Hide every layer, design road, overlay and base layer on the plan, the basemap too; the terrain stays"
+            showTitle="Show every layer, design road, overlay, base layer and the basemap again; imagery and gallery layers you turned on yourself stay off"
+          />
+        )
+      }
+    >
       <div className="space-y-3 p-3" data-testid="road-reference-layers">
         <FileDropField
           label="Map layers"
@@ -769,24 +784,16 @@ export function ReferencePanel({
           disabled={disabled}
           dropProps={{ 'data-testid': 'road-layer-drop' }}
         />
-        {(layers.length > 0 || roads.length > 0 || baseLayers.length > 0 || basemap || terrain || gallery) && (
+        {listed && (
           <>
-            <div className="flex flex-wrap gap-2">
-              {layers.length > 0 && (
+            {layers.length > 0 && (
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" onClick={() => onLocate(layers.flatMap((layer) => layer.features))}>
                   <LocateFixed className="mr-1.5 size-3.5" aria-hidden="true" />
                   Fit all layers
                 </Button>
-              )}
-              {everyKey.length + switchableOverlays.length + base.count > 0 && (
-                <LayersHideAllButton
-                  shown={anyShown}
-                  onToggle={setAll}
-                  hideTitle="Hide every layer, design road, overlay and base layer on the plan, the basemap too; the terrain stays"
-                  showTitle="Show every layer, design road, overlay, base layer and the basemap again; imagery and gallery layers you turned on yourself stay off"
-                />
-              )}
-            </div>
+              </div>
+            )}
             <ul aria-label="Project layers" className="rounded-md border p-1">
               {roads.length > 0 && (
                 <li>
