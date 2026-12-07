@@ -37,7 +37,7 @@ import type {
   RecipeChange,
 } from 'document-kit/recipe'
 
-import { wordLook, wordTheme } from '@/branding/reportLookWord'
+import { embedding, fontTheme, wordLook, wordTheme } from '@/branding/reportLookWord'
 import type { ReportLogo } from './html'
 import { readPart } from './kitBlocks'
 import { reportFacts } from './reportFacts'
@@ -408,8 +408,13 @@ export async function recipeReportDocument(kit: RecipeKit, input: RecipeRouteInp
           },
         }
       : {}),
-    ...(rendered.document.theme || look
-      ? { theme: look ? wordTheme(look, rendered.document.theme ?? {}) : rendered.document.theme }
+    ...(rendered.document.theme || look || input.options?.fonts
+      ? {
+          theme: fontTheme(
+            look ? wordTheme(look, rendered.document.theme ?? {}) : (rendered.document.theme ?? {}),
+            input.options?.fonts ?? null,
+          ),
+        }
       : {}),
     sections: layoutReport(laid, pics, furniture, look),
   }
@@ -437,5 +442,10 @@ export async function recipeReportDocx(
   input: RecipeRouteInput,
 ): Promise<Uint8Array> {
   const { document } = await recipeReportDocument(kit, input)
-  return kit.writeDocx(document, { nullCells: 'rule', creator: 'PGMaps' })
+  const fonts = input.options?.fonts
+  return kit.writeDocx(document, {
+    nullCells: 'rule',
+    creator: 'PGMaps',
+    ...embedding(fonts),
+  })
 }

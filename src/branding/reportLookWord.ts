@@ -8,6 +8,7 @@
  * strips, and takes the design's head, rules and labels, as in the PDF and the HTML (`reportLookCss.ts`).
  */
 import type { Border, CellInput, RichText, TableBlock, TableCell, TableRow, TextStyle, ThemeInput } from 'document-kit'
+import type { ExportBrand } from './model'
 import { tableCell, tableDesign, type ReportLook, type TableDesign, type TableRule } from './reportLook'
 
 /** The look a Word file is written in, with its design worked out once. */
@@ -111,9 +112,21 @@ export function designedTable(table: TableBlock, w: WordLook | null, options: De
     table.columnWidths?.length ??
     Math.max(...table.rows.map((r) => r.cells.reduce<number>((s, c) => s + (asCell(c).colSpan ?? 1), 0)))
   const size = table.size ?? 9
-  const labelText = (spec: { colour: string; label: boolean; bold: boolean }): TextStyle =>
+  // `characterSpacing` (kit 14aae20 and later) tracks a label; an older kit leaves it out.
+  const labelText = (spec: {
+    colour: string
+    label: boolean
+    bold: boolean
+  }): TextStyle & { characterSpacing?: number } =>
     spec.label
-      ? { allCaps: true, bold: spec.bold, color: wordColour(spec.colour), size: Math.min(size, LABEL_PT) }
+      ? {
+          allCaps: true,
+          bold: spec.bold,
+          color: wordColour(spec.colour),
+          size: Math.min(size, LABEL_PT),
+          // Tracked as the brand's labels, as the PDF and the HTML track them.
+          characterSpacing: Math.round(d.tracking * Math.min(size, LABEL_PT) * 100) / 100,
+        }
       : { bold: spec.bold, color: wordColour(spec.colour) }
   let bodyIndex = 0
   const rows = table.rows.map((row, ri): TableRow => {
@@ -196,5 +209,62 @@ export function brandedDocument<D extends { theme?: ThemeInput; sections: readon
     ...document,
     theme: wordTheme(w, document.theme ?? {}),
     sections: document.sections.map((section) => ({ ...section, body: section.body.map(table) })),
+  }
+}
+
+/**
+ * A face to embed, as document-kit's `NamedFont` (kit 14aae20 and later: `writeDocx`'s `embedFonts`, the layout's
+ * `namedFonts`); stated here so this module also builds against a kit without it.
+ */
+export interface NamedFont {
+  family: string
+  bytes: Uint8Array | ArrayBuffer
+  weight?: number
+  style?: 'normal' | 'italic'
+}
+
+/** `writeDocx`'s options to embed the faces (`embedFonts`); typed loosely, as an older kit's options do not name it. */
+export const embedding = (fonts: WordFonts | null | undefined): object => (fonts ? { embedFonts: fonts.faces } : {})
+
+/** Whether a document-kit `docx` module embeds fonts (`fontEmbeddingReport` came with `embedFonts`). */
+export const embedsFonts = (docx: object) => 'fontEmbeddingReport' in docx
+
+/** The brand's faces for a Word file: the families its body and headings are set in, and the faces to embed. */
+export interface WordFonts {
+  body: string
+  heading: string
+  /** Embedded in the file (`writeDocx`'s `embedFonts`), so Word and the kit's layout draw them where installed or not. */
+  faces: NamedFont[]
+}
+
+const bytesOf = (dataUrl: string) =>
+  Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0))
+
+/** The export brand's faces for a Word file, with **Use brand fonts in PDF and Word** on; none otherwise. */
+export function wordFonts(selected: ExportBrand | undefined): WordFonts | null {
+  if (!selected?.pdfFonts) return null
+  const t = selected.brand.profile.typography
+  const families = new Set([t.body.family, t.heading.family])
+  const faces = selected.brand.fonts
+    .filter((f) => families.has(f.family))
+    .map(
+      (f): NamedFont => ({
+        family: f.family,
+        bytes: bytesOf(f.dataUrl),
+        weight: f.weight,
+        style: f.style === 'normal' ? 'normal' : 'italic',
+      }),
+    )
+  return faces.length ? { body: t.body.family, heading: t.heading.family, faces } : null
+}
+
+/** A theme in the brand's faces: its body (and so its tables, notes and running heads) and its title and headings. */
+export function fontTheme(base: ThemeInput, fonts: WordFonts | null): ThemeInput {
+  if (!fonts) return base
+  return {
+    ...base,
+    body: { ...base.body, font: fonts.body },
+    title: { ...base.title, font: fonts.heading },
+    headings: (base.headings ?? []).map((h) => ({ ...h, font: fonts.heading })),
   }
 }

@@ -38,7 +38,15 @@ import type {
 import type { WriteDocxOptions } from 'document-kit/docx'
 
 import type { ReportLook } from '@/branding/reportLook'
-import { designedTable, wordLook, wordTheme, type WordLook } from '@/branding/reportLookWord'
+import {
+  designedTable,
+  embedding,
+  fontTheme,
+  wordLook,
+  wordTheme,
+  type WordFonts,
+  type WordLook,
+} from '@/branding/reportLookWord'
 import { encodePng } from '@/lib/mapSheet/png'
 import { textWidth } from '@/lib/mapSheet/textMetrics'
 
@@ -82,6 +90,8 @@ export interface WordReportOptions {
   created?: string
   /** The export brand's report look: its colours over the theme and its table design over the report's tables. */
   look?: ReportLook | null
+  /** The brand's faces (`wordFonts`): the theme set in them, and embedded in the file. */
+  fonts?: WordFonts | null
 }
 
 /**
@@ -2261,7 +2271,7 @@ export async function reportDocument(
   const look = wordLook(options.look)
   return {
     metadata: reportMetadata(report, options),
-    theme: look ? wordTheme(look, THEME) : THEME,
+    theme: fontTheme(look ? wordTheme(look, THEME) : THEME, options.fonts ?? null),
     sections: layoutReport(report, pics, codeFurniture(report, logo, pics), look),
   }
 }
@@ -2274,5 +2284,9 @@ export async function reportDocx(
   options: WordReportOptions = {},
 ): Promise<Uint8Array> {
   const document = await reportDocument(report, logo, kit, options)
-  return kit.writeDocx(document, { nullCells: 'rule', creator: 'PGMaps' })
+  return kit.writeDocx(document, {
+    nullCells: 'rule',
+    creator: 'PGMaps',
+    ...embedding(options.fonts),
+  })
 }

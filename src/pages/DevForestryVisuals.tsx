@@ -4616,15 +4616,26 @@ function DevForestryVisuals({
       const assembled = assembleRouteCard(kit, { ...input, figures: [...maps, ...views] })
       const base = `${routeCardBlock.name.replace(/[^\w.-]+/g, '_')}_Report`
       if (format === 'docx') {
-        const [{ writeDocx }, { brandForExport }, { exportLook }, { brandedDocument }] = await Promise.all([
+        const [
+          docx,
+          { brandForExport },
+          { exportLook },
+          { brandedDocument, embedding, embedsFonts, fontTheme, wordFonts },
+        ] = await Promise.all([
           import('document-kit/docx'),
           import('@/branding/store'),
           import('@/branding/reportLook'),
           import('@/branding/reportLookWord'),
         ])
         // The brand chosen for reports: its colours over the report's theme and its table design over its tables.
-        const look = exportLook((await brandForExport()).brand)
-        const bytes = await writeDocx(brandedDocument(assembled.report.document, look))
+        const { brand } = await brandForExport()
+        // Its faces only where the kit embeds them: a Word file naming a face it does not carry prints in another.
+        const fonts = embedsFonts(docx) ? wordFonts(brand) : null
+        const document = brandedDocument(assembled.report.document, exportLook(brand))
+        const bytes = await docx.writeDocx(
+          { ...document, theme: fontTheme(document.theme ?? {}, fonts) },
+          { ...embedding(fonts) },
+        )
         return {
           blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: ROUTE_CARD_DOCX_TYPE }),
           fileName: `${base}.docx`,

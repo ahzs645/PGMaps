@@ -81,7 +81,7 @@ branding state downloads with `downloadBrandedHtml(html, name)`, which reads the
 colours over a theme (headings, captions, notes, running heads, links, and the theme's own table look), keeping its
 faces, sizes and spacing. `designedTable` restyles a table the writer built in the same `tableDesign`, cell by cell
 (`tableCell` as cell fills and borders, the table's own grid off): heads as the design sets them (capitals as Word's
-_All caps_; the kit has no letter spacing yet, so they are not tracked), labels and the first column, flush edges. A
+_All caps_, tracked as the brand's labels with the kit's character spacing), labels and the first column, flush edges. A
 matrix keeps its tints, colour strips and marked cells. `brandedDocument` does both for a whole document.
 
 - **VIA report** (`viaReport/word.ts`): `WordReportOptions.look` (both routes, `reportDocument` and the recipe
@@ -89,8 +89,14 @@ matrix keeps its tints, colour strips and marked cells. `brandedDocument` does b
   tables and its matrices take the design; the class poster and the drawing sheets keep their own.
 - **Route card** (`DevForestryVisuals.tsx`): its report through `brandedDocument`.
 
-Both take the export brand's look (`exportLook`), so **Report look** off writes them as before. The Word files stay in
-Arial: the brand's faces need document-kit's font embedding, which the pinned kit does not have.
+Both take the export brand's look (`exportLook`), so **Report look** off writes them as before. With **Use brand fonts
+in PDF and Word** on, `wordFonts` gives the brand's body and heading faces: `fontTheme` sets the theme's body, title and
+headings in them and the writer embeds them (`writeDocx`'s `embedFonts`, which takes TrueType faces whose licence
+flags allow it and reports the rest), so Word draws them where the face is not installed and the kit's layout (the
+Word-layout PDF and the preview) draws them from the file. Embedding and the heads' tracking need document-kit 14aae20
+or later (`embedsFonts` checks the kit; on an older one the files stay in Arial, untracked); the submodule is still
+pinned at 3be55fa until it is moved on deliberately. The VIA PDF also takes the brand's faces with **Report
+look** off (`reportPdf`'s `brand`).
 
 ## Drawing it
 

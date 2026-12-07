@@ -162,7 +162,7 @@ export function BrandingDialog({
               This profile names fonts but contains no font files. Unavailable faces use the screen’s fallback font.
             </p>
           )}
-          {toggle('pdfFonts', 'Use brand fonts in PDF', !!problem)}
+          {toggle('pdfFonts', 'Use brand fonts in PDF and Word', !!problem)}
           <p className="text-xs text-muted-foreground">
             {problem ?? 'PDF brand fonts are optional. Standard PDF fonts remain available.'}
           </p>

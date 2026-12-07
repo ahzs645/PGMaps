@@ -7,6 +7,7 @@
  * serves (`viaReportWordFonts.ts`).
  */
 import type { ReportLook } from '@/branding/reportLook'
+import type { WordFonts } from '@/branding/reportLookWord'
 import type { RecipeRouteInput } from './viaReport/recipeRoute'
 
 export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -20,14 +21,20 @@ export async function viaReportDocx(
   input: Omit<RecipeRouteInput, 'options'>,
   created: string,
   look: ReportLook | null = null,
+  fonts: WordFonts | null = null,
 ): Promise<Uint8Array> {
-  const [kit, { writeDocx }, recipe, { recipeReportDocx }] = await Promise.all([
+  const [kit, docx, recipe, { recipeReportDocx }, { embedsFonts }] = await Promise.all([
     import('document-kit'),
     import('document-kit/docx'),
     import('document-kit/recipe'),
     import('./viaReport/recipeRoute'),
+    import('@/branding/reportLookWord'),
   ])
-  return recipeReportDocx({ recipe, imageInfo: kit.imageInfo, writeDocx }, { ...input, options: { created, look } })
+  // The brand's faces only where the kit embeds them: a Word file naming a face it does not carry prints in another.
+  return recipeReportDocx(
+    { recipe, imageInfo: kit.imageInfo, writeDocx: docx.writeDocx },
+    { ...input, options: { created, look, fonts: embedsFonts(docx) ? fonts : null } },
+  )
 }
 
 /** Each font file's bytes, fetched once a session. */

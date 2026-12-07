@@ -19,6 +19,8 @@ import {
   setLookFont,
   type PreparedLook,
 } from '@/branding/reportLookPdf'
+import type { ExportBrand } from '@/branding/model'
+import { configurePdfBrand, type PdfBrandFonts } from '@/branding/pdf'
 import { tableCell, tableDesign, type TableDesign, type TableRule } from '@/branding/reportLook'
 
 import { layoutBlockMarks, MARK_LINE_HEIGHT } from './blockMarks'
@@ -95,6 +97,8 @@ interface Theme {
   /** The brand's table design (`tableDesign`); null draws PGMaps' boxed tables in the colours above. */
   table: TableDesign | null
   look: PreparedLook | null
+  /** The brand's faces without its look (**Use brand fonts in PDF** with **Report look** off); the look's own win. */
+  fonts: PdfBrandFonts | null
   /** Each section heading's number, by its text, for the look's section kicker ("01"). */
   numbers: Map<string, number>
 }
@@ -109,6 +113,7 @@ const PLAIN: Theme = {
   caption: MUTED,
   table: null,
   look: null,
+  fonts: null,
   numbers: new Map(),
 }
 let theme: Theme = PLAIN
@@ -368,6 +373,9 @@ function advance(f: Flow, h: number): number {
 
 function font(pdf: Pdf, size: number, style: FontStyle = 'normal') {
   if (theme.look?.fonts.custom) setLookFont(pdf, theme.look, 'body', style === 'bold' || style === 'bolditalic')
+  // A brand face has one weight here: bold text is set in its heading face, as the look sets it.
+  else if (theme.fonts?.custom)
+    pdf.setFont(style === 'bold' || style === 'bolditalic' ? theme.fonts.heading : theme.fonts.body, 'normal')
   else pdf.setFont('helvetica', style)
   pdf.setFontSize(size)
 }
@@ -2893,6 +2901,11 @@ export function reportPdf(
      * faces. Without one the report prints in PGMaps' own style.
      */
     look?: PreparedLook | null
+    /**
+     * The export brand, for its faces alone when there is no look (**Use brand fonts in PDF** on, **Report look**
+     * off); ignored with a look, which registers its own.
+     */
+    brand?: ExportBrand
   } = {},
 ): ArrayBuffer {
   try {
@@ -2921,6 +2934,7 @@ function drawReport(
   const title = first?.kind === 'heading' ? first.text : report.title
   const blocks = first?.kind === 'heading' ? rest : report.blocks
   const look = options.look ? lookOn(pdf, options.look) : null
+  if (!look && options.brand?.pdfFonts) theme = { ...PLAIN, fonts: configurePdfBrand(pdf, options.brand) }
   if (look) {
     const c = look.look.colours
     const sectionTitles = blocks.filter((b): b is Block<'heading'> => b.kind === 'heading' && b.level === 2)
@@ -2937,6 +2951,7 @@ function drawReport(
       caption: hex(c.muted),
       table: look.look.table ? tableDesign(look.look.table) : null,
       look,
+      fonts: null,
       numbers,
     }
   }

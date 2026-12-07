@@ -1814,6 +1814,7 @@ export function useVisualsExport(input: {
     return reportPdf(report, await printedReportLogo(printedLogoRaster), jspdf, {
       ...(anchors ? { anchors } : {}),
       look,
+      brand,
     })
   }
   /** The logo as a printed file takes it: a PNG or JPEG, a brand's SVG logo rasterised. */
@@ -1833,12 +1834,18 @@ export function useVisualsExport(input: {
       import('./viaReportWord'),
     ])
     const day = `${new Date().toISOString().slice(0, 10)}T00:00:00Z`
-    // The brand chosen for reports: its colours over the file's theme and its table design over the tables.
-    const { exportLook } = await import('@/branding/reportLook')
+    // The brand chosen for reports: its colours over the file's theme, its table design over the tables and, with
+    // its fonts on, its faces embedded.
+    const [{ exportLook }, { wordFonts }] = await Promise.all([
+      import('@/branding/reportLook'),
+      import('@/branding/reportLookWord'),
+    ])
+    const brand = exportBrand(branding)
     return viaReportDocx(
       { ...source, logo: await printedReportLogo(printedLogoRaster) },
       day,
-      exportLook(exportBrand(branding)),
+      exportLook(brand),
+      wordFonts(brand),
     )
   }
   /**

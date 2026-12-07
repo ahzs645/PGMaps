@@ -1,7 +1,8 @@
 import type { TableBlock, TableCell, ThemeInput } from 'document-kit'
 import { describe, expect, it } from 'vitest'
 import { coloursLook, lookTable } from './reportLook'
-import { brandedDocument, designedTable, wordLook } from './reportLookWord'
+import { parseBrandRecord } from './model'
+import { brandedDocument, designedTable, fontTheme, wordFonts, wordLook } from './reportLookWord'
 
 const colours = {
   ink: '#111111',
@@ -34,7 +35,7 @@ describe('designedTable', () => {
     const t = designedTable(table, wordLook(look('ruled')))
     expect(t.borders?.insideVertical).toEqual({ style: 'none' })
     const head = cell(t, 0, 0)
-    expect(head.text).toMatchObject({ allCaps: true, bold: false, color: '555555' })
+    expect(head.text).toMatchObject({ allCaps: true, bold: false, color: '555555', characterSpacing: 0.48 })
     // The head's own bold run gives way to the design.
     expect(head.content).toEqual({ type: 'text', text: 'Term' })
     expect(head.shading).toBeUndefined()
@@ -71,5 +72,46 @@ describe('brandedDocument', () => {
     expect(doc.theme?.table?.headerFill).toBe('')
     expect((doc.sections[0]!.body[0] as TableBlock).borders?.insideHorizontal).toEqual({ style: 'none' })
     expect(doc.sections[0]!.body[1]).toEqual({ type: 'paragraph', content: 'x' })
+  })
+})
+
+describe('wordFonts', () => {
+  const face = (family: string) => ({
+    schema: 'brandkit/consumer-profile/1',
+    id: 'b',
+    name: 'B',
+    version: '1',
+    colours,
+    typography: Object.fromEntries(
+      ['body', 'heading', 'label'].map((role) => [role, { family, weight: 400, style: 'normal', fallback: 'Arial' }]),
+    ),
+    logos: Object.fromEntries(
+      ['primary', 'black', 'reverse'].map((k) => [
+        k,
+        {
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0H1V1Z"/></svg>',
+          viewBox: [0, 0, 1, 1],
+        },
+      ]),
+    ),
+    provenance: { source: 's', status: 's' },
+  })
+  const brand = parseBrandRecord({
+    key: 'b',
+    profile: face('Brand Sans'),
+    fonts: [
+      { family: 'Brand Sans', weight: 400, style: 'normal', file: 'a.ttf', dataUrl: 'data:font/ttf;base64,AAEC' },
+    ],
+    notices: [],
+  })
+
+  it('embeds the brand’s faces only with its fonts on, and sets the theme in them', () => {
+    expect(wordFonts({ brand, typography: true, pdfFonts: false })).toBeNull()
+    const fonts = wordFonts({ brand, typography: true, pdfFonts: true })!
+    expect(fonts.body).toBe('Brand Sans')
+    expect([...(fonts.faces[0]!.bytes as Uint8Array)]).toEqual([0, 1, 2])
+    const theme = fontTheme({ body: { font: 'Arial', size: 9, color: '000000' }, headings: [{ size: 12 }] }, fonts)
+    expect(theme.body?.font).toBe('Brand Sans')
+    expect(theme.headings?.[0]?.font).toBe('Brand Sans')
   })
 })
