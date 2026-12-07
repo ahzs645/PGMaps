@@ -164,6 +164,8 @@ export type MapLayerSwitch = {
   unavailable?: string
   /** A short word on what it holds now, beside its name ("Loading…", "12 near the scene"). */
   status?: string
+  /** How the map draws it, before its name: the legend's swatch. */
+  swatch?: ReactNode
   onVisibleChange: (visible: boolean) => void
   /**
    * Shown only by its own eye: a group's eye or *Hide all* hides it, but nothing turns it on for it. For layers that
@@ -188,7 +190,13 @@ export function LayerSwitchRow({ layer }: { layer: MapLayerSwitch }) {
         name={layer.name}
         detail={layer.status}
         title={layer.unavailable ?? layer.description}
-        icon={null}
+        icon={
+          layer.swatch ? (
+            <span className="flex w-5 shrink-0 items-center justify-center" aria-hidden="true">
+              {layer.swatch}
+            </span>
+          ) : null
+        }
         muted={!layer.visible || !!layer.unavailable}
         open={false}
         toggle={() => {}}

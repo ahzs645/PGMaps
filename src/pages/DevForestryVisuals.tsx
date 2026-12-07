@@ -487,7 +487,8 @@ import {
   type ForestryScene,
 } from './dev-forestry/scene'
 import type { ReverseInput, StandEyeHeight, SurveyedEye, TargetPolygon, Viewpoint } from './dev-forestry/types'
-import { PlanMapLegend } from './dev-forestry/PlanMapLegend'
+import { PlanLegendSwatch, PlanMapLegend } from './dev-forestry/PlanMapLegend'
+import { planLegendSections, type PlanLegendInput } from './dev-forestry/planLegendSections'
 import { PlanClickToMove, PlanViewerHandles } from './dev-forestry/PlanViewerHandles'
 import { PlanBlockFocus } from './dev-forestry/PlanBlockFocus'
 import { ViewsOfInterestLayers } from './dev-forestry/ViewsOfInterestLayers'
@@ -9598,6 +9599,50 @@ function DevForestryVisuals({
       />
     ),
   }
+  // What the plan draws now: the legend's rows, and the Layers pane's (`planLegendSections`).
+  const planLegendInput: PlanLegendInput = {
+    blocks: {
+      count: blockCollection.features.length,
+      customColors: scene.targets.some((target) => target.role === 'block' && !!target.displayColor),
+    },
+    landform: landscapeCollection.features.length > 0,
+    existingOpenings: harvestedCollection.features.length > 0,
+    road: scene.viewpoint.coordinates.length ? scene.viewpoint.mode : null,
+    run: !!result,
+    reverseRoads: reverseRoadCollection.features.length > 0,
+    sensitivityUnits: showInventory ? [...new Set(inventory.units.map((unit) => unit.objectiveId ?? null))] : [],
+    terrainCandidates: [...new Set(terrainCandidates.map((candidate) => candidate.method ?? 'facing'))],
+    otherRidgeLayers: ridgeLayerCollection.features.some((feature) => feature.properties?.own === 0),
+    landformClues: landformClues.features.length > 0,
+    inventory:
+      showInventory && viewpointInventory.data
+        ? {
+            viewpoints: viewpointInventory.data.viewpoints.length > 0,
+            arrows: viewpointLayers.arrows.features.length > 0,
+            recSites: viewpointInventory.data.recSites.length > 0,
+            screenings: viewpointInventory.data.screenings.length > 0,
+          }
+        : null,
+    masks: [...new Set((scene.masks ?? []).map((mask) => mask.kind))],
+    privateParcels: privateParcels.collection.features.length > 0,
+    treeFreeAreas: (scene.treeFreeAreas ?? []).length > 0 || !!viewpointClearing,
+    sceneRoads: {
+      mapped: sceneRoadLayers.mapped.features.length > 0,
+      added: sceneRoadLayers.added.features.length > 0,
+      tenure: sceneRoadLayers.candidates.features.length > 0,
+    },
+    standTrees: standTreeCollection.features.length > 0,
+    standStrip: standStripCollection.features.length > 0,
+    evqo: planEvqoCodes,
+    viewsOfInterest: {
+      views: viewsOfInterest.length > 0,
+      arrows:
+        viewpointLayers.arrows.features.length > 0 &&
+        (finderArrowIds.length > 0 ||
+          viewsOfInterest.some((view) => view.facing.kind === 'bearing' && !!view.facing.arrowId)),
+    },
+    photo: photoLegend,
+  }
   const evqoStatus = !planShow.evqo
     ? undefined
     : !evqoCurrent
@@ -9619,6 +9664,26 @@ function DevForestryVisuals({
       onVisibleChange: (visible) => setPlanShow((current) => ({ ...current, evqo: visible })),
     },
   ]
+  // The legend's rows as switches, reading and writing the same hidden set as the legend's buttons.
+  const planLegendLayers = planLegendSections(planLegendInput).map((section) => ({
+    ...section,
+    switches: section.rows.map(
+      (row): MapLayerSwitch => ({
+        key: row.id,
+        name: row.label,
+        description: row.note ?? row.label,
+        swatch: <PlanLegendSwatch row={row} />,
+        visible: !planShow.hidden.has(row.id),
+        onVisibleChange: (visible) =>
+          setPlanShow((current) =>
+            current.hidden.has(row.id) === !visible ? current : togglePlanLegendKey(current, row.id),
+          ),
+      }),
+    ),
+  }))
+  // The established VQO classes sit under the switch that reads them, in Reference.
+  const evqoClassSwitches = planLegendLayers.find((section) => section.id === 'evqo')?.switches ?? []
+  const planSceneLayers = planLegendLayers.filter((section) => section.id !== 'evqo')
   const planBaseSwitches: MapLayerSwitch[] = [
     {
       key: 'hillshade',
@@ -10200,58 +10265,7 @@ function DevForestryVisuals({
                             belowTopTools={!phone && planShort}
                             collapsed={legendCollapsed}
                             onCollapsedChange={(collapsed) => setLegendChoice({ shared: legendFolds, collapsed })}
-                            blocks={{
-                              count: blockCollection.features.length,
-                              customColors: scene.targets.some(
-                                (target) => target.role === 'block' && !!target.displayColor,
-                              ),
-                            }}
-                            landform={landscapeCollection.features.length > 0}
-                            existingOpenings={harvestedCollection.features.length > 0}
-                            road={scene.viewpoint.coordinates.length ? scene.viewpoint.mode : null}
-                            run={!!result}
-                            reverseRoads={reverseRoadCollection.features.length > 0}
-                            sensitivityUnits={
-                              showInventory ? [...new Set(inventory.units.map((unit) => unit.objectiveId ?? null))] : []
-                            }
-                            terrainCandidates={[
-                              ...new Set(terrainCandidates.map((candidate) => candidate.method ?? 'facing')),
-                            ]}
-                            otherRidgeLayers={ridgeLayerCollection.features.some(
-                              (feature) => feature.properties?.own === 0,
-                            )}
-                            landformClues={landformClues.features.length > 0}
-                            inventory={
-                              showInventory && viewpointInventory.data
-                                ? {
-                                    viewpoints: viewpointInventory.data.viewpoints.length > 0,
-                                    arrows: viewpointLayers.arrows.features.length > 0,
-                                    recSites: viewpointInventory.data.recSites.length > 0,
-                                    screenings: viewpointInventory.data.screenings.length > 0,
-                                  }
-                                : null
-                            }
-                            masks={[...new Set((scene.masks ?? []).map((mask) => mask.kind))]}
-                            privateParcels={privateParcels.collection.features.length > 0}
-                            treeFreeAreas={(scene.treeFreeAreas ?? []).length > 0 || !!viewpointClearing}
-                            sceneRoads={{
-                              mapped: sceneRoadLayers.mapped.features.length > 0,
-                              added: sceneRoadLayers.added.features.length > 0,
-                              tenure: sceneRoadLayers.candidates.features.length > 0,
-                            }}
-                            standTrees={standTreeCollection.features.length > 0}
-                            standStrip={standStripCollection.features.length > 0}
-                            evqo={planEvqoCodes}
-                            viewsOfInterest={{
-                              views: viewsOfInterest.length > 0,
-                              arrows:
-                                viewpointLayers.arrows.features.length > 0 &&
-                                (finderArrowIds.length > 0 ||
-                                  viewsOfInterest.some(
-                                    (view) => view.facing.kind === 'bearing' && !!view.facing.arrowId,
-                                  )),
-                            }}
-                            photo={photoLegend}
+                            {...planLegendInput}
                             hidden={planShow.hidden}
                             onToggle={(key) => setPlanShow((current) => togglePlanLegendKey(current, key))}
                           />
@@ -10868,16 +10882,30 @@ function DevForestryVisuals({
           <MapLayersPane
             onClose={() => setLayersOpen(false)}
             label="Plan layers"
-            overlays={[...planOverlaySwitches, ...galleryLayerSwitches(galleryLayers)]}
+            overlays={[
+              ...planSceneLayers.flatMap((section) => section.switches),
+              ...planOverlaySwitches,
+              ...evqoClassSwitches,
+              ...galleryLayerSwitches(galleryLayers),
+            ]}
             basemap={planBasemapChoice}
             baseLayers={planBaseSwitches}
             testId="visuals-plan-layers"
           >
+            {planSceneLayers.map((section) => (
+              <LayerSwitchGroup
+                key={section.id}
+                name={section.title}
+                title="Drawn by the scene and the run; the legend lists the same rows"
+                icon={null}
+                layers={section.switches}
+              />
+            ))}
             <LayerSwitchGroup
               name="Reference"
               title="Inventory drawn over the plan for reference"
               icon={<Layers3 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-              layers={planOverlaySwitches}
+              layers={[...planOverlaySwitches, ...evqoClassSwitches]}
             />
             <GalleryLayerGroup
               gallery={galleryLayers}

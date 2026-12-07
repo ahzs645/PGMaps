@@ -1533,6 +1533,15 @@ hook's `build` together, never as a download button in the sidebar.
   `planShow` (`PlanShow`); the road view keeps its *Show* tiles on `DriveState`
   because their defaults differ. Note screenshot look and distance haze are
   road-view only.
+- **One place to hide things: the legend's rows are in Layers too.** The legend
+  and the plan's Layers pane list the same rows from one derivation
+  (`planLegendSections`, DOM-free, fed `planLegendInput`): each legend section is
+  a group of the pane above *Reference*, with the legend's swatch
+  (`PlanLegendSwatch`), and the established VQO classes sit under *Reference*
+  beside the switch that reads them. A row's eye and its legend button both write
+  `planShow`, so hiding in one hides in the other, and *Hide all* takes the scene's
+  rows with the rest. Add a plan layer's row once, in `planLegendSections`, never
+  a second list for the pane.
 - **Both terrain readings at once.** *Find a landform from the terrain* reads
   the ridge layer seen and the face turned to the view in one terrain load,
   draws both (green and orange, `LANDFORM_METHOD_COLORS`), and compares them
