@@ -140,7 +140,12 @@ Each was looked for on 7 December 2026; add it when what stopped it changes.
 
 ## Measuring
 
-The road plan's gallery is measured with `scripts/map-loading/setups/road-gallery.mjs`
-(`--layer road-gallery-vri --layer road-gallery-vri-handoff --host openmaps.gov.bc.ca`), which changes
-the layer's style from its row in the Layers list. A new access
-kind is measured the same way before it ships.
+Each map's gallery is measured with its own setup in `scripts/map-loading/setups/`, which adds the
+forest inventory and changes its style from its row in the map's Layers pane:
+
+- the road plan: `road-gallery.mjs`
+  (`--layer road-gallery-vri --layer road-gallery-vri-handoff --host openmaps.gov.bc.ca`);
+- the visual quality plan: `visuals-gallery.mjs`
+  (`--layer visuals-gallery-vri --layer visuals-gallery-vri-handoff --host openmaps.gov.bc.ca`).
+
+A new access kind, or the gallery on a new map, is measured the same way before it ships.
