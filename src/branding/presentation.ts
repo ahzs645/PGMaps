@@ -1,5 +1,5 @@
 import { logoDataUrl, type BrandFace, type BrandRecord, type ExportBrand, type UploadedLogo } from './model'
-import { coloursLook } from './reportLook'
+import { exportLook, type ReportLook } from './reportLook'
 import { lookCss } from './reportLookCss'
 
 export const escapeHtml = (value: string) =>
@@ -177,9 +177,7 @@ export function brandedHtml(html: string, selected?: ExportBrand, uploaded?: Upl
       ';',
     )}}body{color:${p.colours.ink};background:${p.colours.paper};${typography ? `font-family:${fontFamily(p.typography.body)};font-weight:${p.typography.body.weight};font-style:${p.typography.body.style}` : ''}}h1,h2,h3{${typography ? `font-family:${fontFamily(p.typography.heading)};font-weight:${p.typography.heading.weight};font-style:${p.typography.heading.style}` : ''}}.eyebrow{color:${p.colours.primary}}[data-brand-notice]{font-size:11px;color:${p.colours.muted}}${
     // The brand's report style: its table design, heading colour, section numbers, as its PDF reports print them.
-    selected.reportLook === false
-      ? ''
-      : '\n' + lookCss(brand.look ?? coloursLook(p), { labelFont: typography ? fontFamily(p.typography.label) : null })
+    lookCssOf(exportLook(selected), typography ? fontFamily(p.typography.label) : null)
   }`
   const snapshot = JSON.stringify(selected).replace(/</g, '\\u003c')
   const sheets = html.includes('<section class="sheet">')
@@ -237,3 +235,6 @@ export async function downloadBrandedHtml(html: string, filename: string) {
   const { brand, logo } = await brandForExport()
   downloadText(brandedHtml(html, brand, logo), filename, 'text/html')
 }
+
+const lookCssOf = (look: ReportLook | null, labelFont: string | null) =>
+  look ? '\n' + lookCss(look, { labelFont }) : ''

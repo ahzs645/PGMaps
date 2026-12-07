@@ -1833,7 +1833,13 @@ export function useVisualsExport(input: {
       import('./viaReportWord'),
     ])
     const day = `${new Date().toISOString().slice(0, 10)}T00:00:00Z`
-    return viaReportDocx({ ...source, logo: await printedReportLogo(printedLogoRaster) }, day)
+    // The brand chosen for reports: its colours over the file's theme and its table design over the tables.
+    const { exportLook } = await import('@/branding/reportLook')
+    return viaReportDocx(
+      { ...source, logo: await printedReportLogo(printedLogoRaster) },
+      day,
+      exportLook(exportBrand(branding)),
+    )
   }
   /**
    * The draft on the pages the PDF prints (`ReportDraftView`'s *Pages*): the file's own writer run on the draft's

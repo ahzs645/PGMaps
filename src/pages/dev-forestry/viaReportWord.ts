@@ -6,6 +6,7 @@
  * fonts is loaded here on demand, never with the page. The layout reaches the network only for the fonts this build
  * serves (`viaReportWordFonts.ts`).
  */
+import type { ReportLook } from '@/branding/reportLook'
 import type { RecipeRouteInput } from './viaReport/recipeRoute'
 
 export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -15,14 +16,18 @@ export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordproc
  * the same bytes. The direct route (`reportDocx`) writes the same bytes and stays as the test oracle
  * (`viaReport/recipeRoute.test.ts`).
  */
-export async function viaReportDocx(input: Omit<RecipeRouteInput, 'options'>, created: string): Promise<Uint8Array> {
+export async function viaReportDocx(
+  input: Omit<RecipeRouteInput, 'options'>,
+  created: string,
+  look: ReportLook | null = null,
+): Promise<Uint8Array> {
   const [kit, { writeDocx }, recipe, { recipeReportDocx }] = await Promise.all([
     import('document-kit'),
     import('document-kit/docx'),
     import('document-kit/recipe'),
     import('./viaReport/recipeRoute'),
   ])
-  return recipeReportDocx({ recipe, imageInfo: kit.imageInfo, writeDocx }, { ...input, options: { created } })
+  return recipeReportDocx({ recipe, imageInfo: kit.imageInfo, writeDocx }, { ...input, options: { created, look } })
 }
 
 /** Each font file's bytes, fetched once a session. */

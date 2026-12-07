@@ -4616,8 +4616,15 @@ function DevForestryVisuals({
       const assembled = assembleRouteCard(kit, { ...input, figures: [...maps, ...views] })
       const base = `${routeCardBlock.name.replace(/[^\w.-]+/g, '_')}_Report`
       if (format === 'docx') {
-        const { writeDocx } = await import('document-kit/docx')
-        const bytes = await writeDocx(assembled.report.document)
+        const [{ writeDocx }, { brandForExport }, { exportLook }, { brandedDocument }] = await Promise.all([
+          import('document-kit/docx'),
+          import('@/branding/store'),
+          import('@/branding/reportLook'),
+          import('@/branding/reportLookWord'),
+        ])
+        // The brand chosen for reports: its colours over the report's theme and its table design over its tables.
+        const look = exportLook((await brandForExport()).brand)
+        const bytes = await writeDocx(brandedDocument(assembled.report.document, look))
         return {
           blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: ROUTE_CARD_DOCX_TYPE }),
           fileName: `${base}.docx`,

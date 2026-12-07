@@ -1,7 +1,9 @@
 import * as kit from 'document-kit'
 import { writeDocx } from 'document-kit/docx'
 import * as recipe from 'document-kit/recipe'
+import type { TableBlock, TableCell } from 'document-kit'
 import { describe, expect, it } from 'vitest'
+import { coloursLook, lookTable } from '@/branding/reportLook'
 
 import { COMPARISON_VARIANTS, comparisonCase, type ComparisonCase } from './comparisonContexts'
 import { flatBlocks, type ReportBlock } from './model'
@@ -22,6 +24,16 @@ import { reportDocument, reportDocx } from './word'
 
 const KIT: RecipeKit = { recipe, imageInfo: kit.imageInfo }
 const CREATED = '2026-11-16T00:00:00Z'
+const LOOK_COLOURS = {
+  ink: '#111111',
+  paper: '#FFFFFF',
+  primary: '#0B5FFF',
+  muted: '#555555',
+  light: '#EEEEEE',
+  reverse: '#FFFFFF',
+  line: '#CCCCCC',
+  rule: '#DDDDDD',
+}
 
 /** The direct route: the report as the page assembles it, written by `word.ts` alone. */
 async function direct(recipeIn: ReportRecipe, c: ComparisonCase) {
@@ -118,6 +130,38 @@ describe('the recipe route', () => {
         },
       )
       expect(Buffer.from(got).equals(Buffer.from(want)), shipped.id).toBe(true)
+    }
+  })
+
+  it('writes the same Word file in a brand’s look, its tables in the brand’s design', async () => {
+    const look = {
+      ...coloursLook({ colours: LOOK_COLOURS }),
+      table: lookTable({ documentation: { tables: { style: 'ruled' } } }, { colours: LOOK_COLOURS }),
+    }
+    const shipped = REPORT_RECIPES[0]!
+    const c = await comparisonCase(shipped, 'edited')
+    const { report } = await direct(shipped, c)
+    const want = await reportDocument(report, c.logo, kit, { created: CREATED, look })
+    const { document: got } = await recipeReportDocument(KIT, {
+      recipe: shipped,
+      ctx: c.ctx,
+      edits: c.edits,
+      leftOut: c.leftOut,
+      logo: c.logo,
+      options: { created: CREATED, look },
+    })
+    expect(got.sections).toEqual(want.sections)
+    expect(got.theme?.headings?.[0]?.color).toBe('111111')
+    expect(got.theme?.note?.color).toBe('555555')
+    const tables = want.sections
+      .flatMap((section) => section.body)
+      .filter((block): block is TableBlock => block.type === 'table' && block.rows[0]?.role === 'header')
+    expect(tables.length).toBeGreaterThan(0)
+    for (const table of tables) {
+      // No grid of its own: every rule is the design's, drawn cell by cell.
+      expect(table.borders?.insideVertical).toEqual({ style: 'none' })
+      const head = table.rows[0]!.cells[0] as TableCell
+      expect(head.text).toMatchObject({ allCaps: true, color: '555555' })
     }
   })
 

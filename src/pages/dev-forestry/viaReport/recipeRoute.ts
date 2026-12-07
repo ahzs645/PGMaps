@@ -37,6 +37,7 @@ import type {
   RecipeChange,
 } from 'document-kit/recipe'
 
+import { wordLook, wordTheme } from '@/branding/reportLookWord'
 import type { ReportLogo } from './html'
 import { readPart } from './kitBlocks'
 import { reportFacts } from './reportFacts'
@@ -397,6 +398,7 @@ export async function recipeReportDocument(kit: RecipeKit, input: RecipeRouteInp
   }
   for (const kind of PAGE_KINDS) sectionOf(kind)
 
+  const look = wordLook(input.options?.look)
   const document: Document = {
     ...(rendered.document.metadata || input.options?.created
       ? {
@@ -406,8 +408,10 @@ export async function recipeReportDocument(kit: RecipeKit, input: RecipeRouteInp
           },
         }
       : {}),
-    ...(rendered.document.theme ? { theme: rendered.document.theme } : {}),
-    sections: layoutReport(laid, pics, furniture),
+    ...(rendered.document.theme || look
+      ? { theme: look ? wordTheme(look, rendered.document.theme ?? {}) : rendered.document.theme }
+      : {}),
+    sections: layoutReport(laid, pics, furniture, look),
   }
   // The engine lists a JSON part's blanks from its data; one filled by hand is dropped, as the page drops it.
   const settled = {

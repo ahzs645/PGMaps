@@ -53,9 +53,9 @@ paper, light, line, reverse, and `tableHeader`/`tableHeaderText` for a grid's he
 | `banded` | primary fill, reverse small capitals      | banded light, no rules     | none                      |
 | `card`   | on paper, muted small capitals            | 0.75 pt line               | 0.75 pt line outline      |
 
-Small capitals are set at 8 pt at most, tracked as the brand's labels (at least 0.06 em); a style with a first-column
-style (`ledger`) sets the first column in it, and every other keeps a form's label column bold in ink (`grid` on its
-light band). Each
+Small capitals are set at 8 pt at most, tracked as the brand's labels (at least 0.06 em); the first column (and a
+form's label column) is set bold in ink (`ledger`'s in muted small capitals), except `grid`, which keeps PGMaps' bold
+labels on the light band. Each
 report keeps its own row spacing, so a long station schedule takes as many pages as before. A VIA matrix keeps its
 class strips, tints and marked cells; only its head, rules and labels follow the design. A look stored before tables
 were read has no `table` and prints PGMaps' own tables. First Form's is `ruled`.
@@ -74,6 +74,23 @@ Every HTML report PGMaps downloads goes through it: the road design's reports, t
 the legal review summary, CCISS's five printable reports, the block planning summary (preview and file) and Castor's
 `report.html` (the worker dresses it; `castorReportBundle(..., { decorateHtml })`). A page that does not hold the
 branding state downloads with `downloadBrandedHtml(html, name)`, which reads the saved brand (`brandForExport`).
+
+## Word files
+
+`reportLookWord.ts` (DOM-free; document-kit's types only) sets a look on a kit document. `wordTheme` puts the look's
+colours over a theme (headings, captions, notes, running heads, links, and the theme's own table look), keeping its
+faces, sizes and spacing. `designedTable` restyles a table the writer built in the same `tableDesign`, cell by cell
+(`tableCell` as cell fills and borders, the table's own grid off): heads as the design sets them (capitals as Word's
+_All caps_; the kit has no letter spacing yet, so they are not tracked), labels and the first column, flush edges. A
+matrix keeps its tints, colour strips and marked cells. `brandedDocument` does both for a whole document.
+
+- **VIA report** (`viaReport/word.ts`): `WordReportOptions.look` (both routes, `reportDocument` and the recipe
+  engine's `recipeRoute.ts`, pinned equal under a look as without one). Its fields, data, signature and calculation
+  tables and its matrices take the design; the class poster and the drawing sheets keep their own.
+- **Route card** (`DevForestryVisuals.tsx`): its report through `brandedDocument`.
+
+Both take the export brand's look (`exportLook`), so **Report look** off writes them as before. The Word files stay in
+Arial: the brand's faces need document-kit's font embedding, which the pinned kit does not have.
 
 ## Drawing it
 

@@ -750,3 +750,13 @@ function parseLookTable(v: unknown): LookTable {
     tracking: fraction(t.tracking, 'look table tracking', 0, 0.3),
   }
 }
+
+/**
+ * The look an export brand prints its reports in: its template look, or its colours'; none with **Report look** off
+ * (a brand given without the setting prints in its look, as `brandedHtml` dresses it).
+ */
+export function exportLook(
+  selected: { brand: { look?: ReportLook; profile: Pick<BrandProfile, 'colours'> }; reportLook?: boolean } | undefined,
+): ReportLook | null {
+  return selected && selected.reportLook !== false ? (selected.brand.look ?? coloursLook(selected.brand.profile)) : null
+}
