@@ -413,17 +413,25 @@ function put(f: Flow, text: string, x: number, y: number, o: TextOptions) {
   f.touch()
   const pdf = f.ctx.pdf
   font(pdf, o.size, o.style)
+  let align = o.align ?? 'left'
+  if (o.charSpace && align !== 'left' && !o.angle) {
+    // jsPDF centres and right-aligns on the width without its letter spacing, so tracked text is placed from its
+    // tracked width instead.
+    const width = pdf.getTextWidth(value) + o.charSpace * Math.max(0, value.length - 1)
+    x -= align === 'right' ? width : width / 2
+    align = 'left'
+  }
   if (o.stroke) {
     // A halo: the stroke first, the fill over it (SVG's `paint-order: stroke`).
     pdf.setDrawColor(...o.stroke.color)
     pdf.setLineWidth(o.stroke.width)
     pdf.setLineJoin('round')
-    pdf.text(value, x, y, { align: o.align ?? 'left', renderingMode: 'stroke', ...(o.angle ? { angle: o.angle } : {}) })
+    pdf.text(value, x, y, { align, renderingMode: 'stroke', ...(o.angle ? { angle: o.angle } : {}) })
     pdf.setLineJoin('miter')
   }
   pdf.setTextColor(...(o.color ?? theme.ink))
   pdf.text(value, x, y, {
-    align: o.align ?? 'left',
+    align,
     renderingMode: 'fill',
     ...(o.angle ? { angle: o.angle } : {}),
     ...(o.charSpace ? { charSpace: o.charSpace } : {}),

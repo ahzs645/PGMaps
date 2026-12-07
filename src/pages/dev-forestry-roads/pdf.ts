@@ -513,7 +513,14 @@ export async function reportPdfBlob(
         const baseline = y + TABLE_PAD_MM / 2 + 2.4
         const [l, r] = inset(i)
         const options = space ? { charSpace: space } : {}
-        if (numeric[i]) pdf.text(cells[i] ?? [''], x + widths[i] - r, baseline, { align: 'right', ...options })
+        if (numeric[i] && space) {
+          // jsPDF's right alignment leaves the letter spacing out of the width, so tracked labels ran past the
+          // column's edge: each line is placed from its tracked width instead.
+          ;(cells[i] ?? ['']).forEach((line, n) => {
+            const tracked = pdf.getTextWidth(line) + space * Math.max(0, line.length - 1)
+            pdf.text(line, x + widths[i] - r - tracked, baseline + (n * pdf.getLineHeightFactor() * size) / K, options)
+          })
+        } else if (numeric[i]) pdf.text(cells[i] ?? [''], x + widths[i] - r, baseline, { align: 'right' })
         else pdf.text(cells[i] ?? [''], x + l, baseline, options)
         if (edges) {
           stroke(edges.top, x, y, x + widths[i], y)
