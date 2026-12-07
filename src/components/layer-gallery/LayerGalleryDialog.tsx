@@ -59,6 +59,7 @@ export function LayerGalleryDialog({
   gallery,
   note,
   portalContainer,
+  offers,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -67,12 +68,16 @@ export function LayerGalleryDialog({
   note?: string
   /** Where the dialog is mounted, for a workspace that keeps its dialogs inside its own frame. */
   portalContainer?: HTMLElement | null
+  /** The layers this map can draw, when it cannot draw them all (the LiDAR maps take no prepared rasters). */
+  offers?: (layer: GalleryLayer) => boolean
 }) {
   const [query, setQuery] = useState('')
   const [theme, setTheme] = useState<GalleryTheme | typeof ALL>(ALL)
   const deferredQuery = useDeferredValue(query)
   const groups = layersByTheme(
-    GALLERY_LAYERS.filter((l) => (theme === ALL || l.theme === theme) && matchesSearch(l, deferredQuery)),
+    GALLERY_LAYERS.filter(
+      (l) => (offers?.(l) ?? true) && (theme === ALL || l.theme === theme) && matchesSearch(l, deferredQuery),
+    ),
   )
   const count = groups.reduce((n, g) => n + g.layers.length, 0)
   return (

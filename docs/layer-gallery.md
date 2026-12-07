@@ -144,7 +144,12 @@ fails on a refused field, so a file cannot slip one in.
     the pane its Layers button and the ribbon's _Layers_ open.
   - the LiDAR maps: between the map's own switches and _Terrain_, in the pane the map's Layers button
     opens (`LidarLayersControl`). One choice for every LiDAR tool, kept in this browser
-    (`pgmaps-lidar-layer-gallery`); each side-by-side panel of _Canopy vs maps_ draws them too.
+    (`pgmaps-lidar-layer-gallery`); each side-by-side panel of _Canopy vs maps_ draws them too. They
+    offer only tiles (`lidarDrawsGalleryLayer`, the dialog's `offers`): a prepared raster draws
+    through the application's deck.gl, the LiDAR plugin brings a deck.gl of its own version, and
+    deck.gl refuses a second on one page, which stopped `/dev/lidar/data/` loading at all. So
+    `GalleryMapLayers` loads `MapCategoricalRaster` only when one is shown; never import it there
+    eagerly.
   - the block planner's map: between _Plan_ and _Base map_, in the pane View → _Layers_ opens
     (`pgmaps-block-planning-layer-gallery`; `docs/forestry-patch-scenarios.md`, **The map's Layers**).
 

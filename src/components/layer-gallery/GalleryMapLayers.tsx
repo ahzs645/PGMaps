@@ -4,9 +4,9 @@
  * prepared rasters block by block (`MapCategoricalRaster`). They sit together directly under the tool's
  * anchor layer, first on top, and are put back there whenever the style changes. Display only.
  */
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useMap } from '@/components/ui/map'
-import { MapCategoricalRaster, type CategoricalRasterPick } from '@/components/ui/map-categorical-raster'
+import type { CategoricalRasterPick } from '@/components/ui/map-categorical-raster'
 import { handoffLayerId, MapRasterHandoff, useMapLayerHandoff } from '@/components/ui/map-raster-handoff'
 import { belowAnchorMoves, galleryMapLayerId } from '@/lib/layerGallery/order'
 import { CATEGORICAL_PALETTES } from '@/lib/layerGallery/palettes'
@@ -15,6 +15,15 @@ import { tilesUrl } from '@/lib/layerGallery/tileChoices'
 import { WMS_TILE_SIZE, wmsTileUrl } from '@/lib/layerGallery/wms'
 import type { GalleryEntry } from './useLayerGallery'
 import { registerWmsRetryTiles } from './wmsRetryProtocol'
+
+/**
+ * Prepared rasters draw through deck.gl, loaded only when one is shown: a map whose page carries another deck.gl
+ * (the LiDAR maps' plugin) cannot load a second version, and offers no prepared raster (`LayerGalleryDialog`'s
+ * `offers`).
+ */
+const MapCategoricalRaster = lazy(() =>
+  import('@/components/ui/map-categorical-raster').then((m) => ({ default: m.MapCategoricalRaster })),
+)
 
 /** WMS tiles are drawn as rendered pictures: past this zoom MapLibre enlarges the last ones. */
 const WMS_MAX_ZOOM = 20
@@ -185,16 +194,17 @@ export function GalleryMapLayers({
         const style = access.styles.find((s) => s.id === entry.choice.style) ?? access.styles[0]
         const palette = CATEGORICAL_PALETTES[style.palette]
         return (
-          <MapCategoricalRaster
-            key={entry.layer.id}
-            manifestUrl={style.manifest}
-            colorForValue={palette.color}
-            opacity={entry.choice.opacity}
-            attribution={entry.layer.credit}
-            beforeId={placed}
-            onPick={(pick) => onPick?.(entry.layer.id, pick)}
-            onStatus={() => {}}
-          />
+          <Suspense key={entry.layer.id} fallback={null}>
+            <MapCategoricalRaster
+              manifestUrl={style.manifest}
+              colorForValue={palette.color}
+              opacity={entry.choice.opacity}
+              attribution={entry.layer.credit}
+              beforeId={placed}
+              onPick={(pick) => onPick?.(entry.layer.id, pick)}
+              onStatus={() => {}}
+            />
+          </Suspense>
         )
       })}
     </>

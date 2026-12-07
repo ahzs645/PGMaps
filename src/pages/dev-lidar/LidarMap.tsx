@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Map as MapLibreMap, MapOptions } from 'maplibre-gl'
 import type { LidarControl } from 'maplibre-gl-lidar'
+import type { GalleryLayer } from '@/lib/layerGallery/types'
 import { captureMapImage } from '@pgmaps/geo-toolkit/map/map-capture'
 import { ImageDown, Layers, Layers3, Mountain } from 'lucide-react'
 import {
@@ -112,6 +113,12 @@ const LIDAR_IDENTIFY_OFF = 'The LiDAR tools keep the map’s clicks for their ow
 const NO_GALLERY: GalleryLayersEntry['state']['entries'] = []
 
 /**
+ * What the LiDAR maps take from the gallery: tiles only. A prepared raster draws through the application's deck.gl, and
+ * the LiDAR plugin brings a deck.gl of its own version, which refuses a second on the same page.
+ */
+export const lidarDrawsGalleryLayer = (layer: GalleryLayer) => layer.access.kind !== 'categorical-blocks'
+
+/**
  * The workspace's gallery layers on this map. `LidarLayersControl` draws them on the map it sits on; a map without the
  * control (a side-by-side panel) renders this to draw them too. *What's here?* is off on these maps, so picks go nowhere.
  */
@@ -120,7 +127,7 @@ export function LidarGalleryLayers() {
   if (!frame) return null
   return (
     <GalleryMapLayers
-      entries={frame.gallery.entries}
+      entries={frame.gallery.entries.filter((entry) => lidarDrawsGalleryLayer(entry.layer))}
       prefix={LIDAR_GALLERY_PREFIX}
       anchor={lidarGalleryAnchor}
       onPick={ignorePick}
@@ -233,6 +240,7 @@ export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapL
         open={galleryOpen}
         onOpenChange={setGalleryOpen}
         gallery={frame.gallery}
+        offers={lidarDrawsGalleryLayer}
         note="They are drawn on every LiDAR map over the imagery and under the LiDAR layers, for reference only."
       />
     </>
