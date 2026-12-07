@@ -113,6 +113,18 @@ look** off (`reportPdf`'s `brand`).
   package through `brandHelvetica` (`branding/pdf.ts`), which sets a writer's Helvetica in the brand's body face and its
   bold in the heading face.
 
+## Choosing it
+
+The brand is chosen once, in the Branding dialog (`BrandingDialog.tsx`), and every export reads that saved choice
+(`store.ts`, `exportBrand`). The road design opens it from its ribbon; the VIA page's and the block planner's Save &
+export open it from a **Brand** row beside **Your details** (`BrandRow.tsx`), which says which brand the files take and
+whether its report look and fonts are on. With **Report look** on, the dialog previews a report table in the brand's
+design (`lookCss`, in a sandboxed frame).
+
+Also in the design: Score Builder's PDF ranking table (its head and rule; its faces with the brand's fonts on) and the
+road plot book's tabulated sheets (`tableSheets`, its head, banding, rules and frame). The Excel workbooks (route card,
+block note) keep their own layout: a workbook's tables are worked in, not printed.
+
 ## Drawing it
 
 `prepareReportLook` (`reportLookRaster.ts`, browser) draws the artwork, the cover's logo (the user's own logo when

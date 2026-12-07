@@ -3,7 +3,9 @@ import { Button } from '../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog'
 import { StyledSelect } from '../components/ui/styled-select'
 import { AppearanceDialog } from '../components/layout/AppearanceDialog'
-import { logoDataUrl, pdfFontProblem, type BrandSettings } from './model'
+import { logoDataUrl, pdfFontProblem, type BrandRecord, type BrandSettings } from './model'
+import { coloursLook } from './reportLook'
+import { lookCss } from './reportLookCss'
 import { removeBrand, saveBrand, saveBrandSettings } from './store'
 import { useBranding } from './useBranding'
 import './branding.css'
@@ -150,6 +152,7 @@ export function BrandingDialog({
                   : 'From the brand’s colours; import its pack again to read its report templates.'}
             </p>
           )}
+          {brand && draft.exports && draft.reportLook && <TablePreview brand={brand} />}
           <p className="text-xs text-muted-foreground">
             A logo uploaded for a block map sheet takes precedence over the selected brand.
           </p>
@@ -207,5 +210,34 @@ export function BrandingDialog({
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * A report table in the brand's document table design, as the PDF, Word and HTML files set it (`lookCss`), in a
+ * sandboxed frame so its rules reach no table of the page.
+ */
+function TablePreview({ brand }: { brand: BrandRecord }) {
+  const look = brand.look ?? coloursLook(brand.profile)
+  const c = brand.profile.colours
+  const rows = [
+    ['Not visible', 'No alteration can be seen.'],
+    ['Subordinate', 'Evident but not dominant.'],
+    ['Dominant', 'Dominates the view.'],
+  ]
+  const html = `<!doctype html><html><head><style>body{margin:6px 8px;font:11px/1.4 system-ui,sans-serif;color:${c.ink};background:${c.paper}}h2{font-size:16px;margin:0 0 4px}table{width:100%}th,td{padding:3px 6px}</style><style>${lookCss(look)}</style></head><body><h2>Level of impact</h2><table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody>${rows.map(([t, m]) => `<tr><td>${t}</td><td>${m}</td></tr>`).join('')}</tbody></table></body></html>`
+  return (
+    <div className="mt-2">
+      <p className="text-xs text-muted-foreground">
+        Tables: {look.table?.style ?? 'PGMaps’ own'}, as reports print them in PDF, Word and HTML.
+      </p>
+      <iframe
+        title="Report table preview"
+        sandbox=""
+        srcDoc={html}
+        className="mt-1 h-36 w-full rounded border border-border"
+        data-testid="brand-table-preview"
+      />
+    </div>
   )
 }

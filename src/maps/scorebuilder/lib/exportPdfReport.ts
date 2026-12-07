@@ -30,6 +30,16 @@ export async function exportPdfReport({
   scoreSpread,
 }: PdfReportOptions): Promise<void> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  // The brand chosen for exports: its faces (with its PDF fonts on) and its table design's head and rules.
+  const [{ brandForExport }, { brandHelvetica, configurePdfBrand }, { exportLook, tableDesign }] = await Promise.all([
+    import('@/branding/store'),
+    import('@/branding/pdf'),
+    import('@/branding/reportLook'),
+  ])
+  const { brand } = await brandForExport()
+  if (brand) brandHelvetica(doc, configurePdfBrand(doc, brand))
+  const look = exportLook(brand)
+  const design = look?.table ? tableDesign(look.table) : null
   const pageWidth = doc.internal.pageSize.getWidth()
   const contentWidth = pageWidth - PAGE_MARGIN * 2
   let cursorY = PAGE_MARGIN
@@ -120,16 +130,26 @@ export async function exportPdfReport({
     { label: 'Confidence', width: 20, value: (region) => region.rankConfidence },
   ]
 
-  doc.setFontSize(8)
-  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(design?.header.label ? 7 : 8)
+  doc.setFont('helvetica', design && !design.header.bold ? 'normal' : 'bold')
+  if (design) doc.setTextColor(design.header.colour)
   let columnX = PAGE_MARGIN
   columns.forEach((column) => {
-    doc.text(column.label, columnX, cursorY)
+    // A design that sets its heads as labels prints them in tracked capitals, as the brand's reports do.
+    doc.text(design?.header.label ? column.label.toUpperCase() : column.label, columnX, cursorY, {
+      charSpace: design?.header.label ? design.tracking * 7 * 0.3528 : 0,
+    })
     columnX += column.width
   })
+  doc.setTextColor(40)
   cursorY += 2
-  doc.setDrawColor(180)
+  const headRule = design?.header.rule ?? design?.body.rule
+  if (headRule) {
+    doc.setDrawColor(headRule.colour)
+    doc.setLineWidth(headRule.pt * 0.3528)
+  } else doc.setDrawColor(180)
   doc.line(PAGE_MARGIN, cursorY, pageWidth - PAGE_MARGIN, cursorY)
+  doc.setLineWidth(0.2)
   cursorY += 4
 
   doc.setFont('helvetica', 'normal')

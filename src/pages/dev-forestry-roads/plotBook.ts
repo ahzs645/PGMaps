@@ -3,6 +3,7 @@ import { STAKE_REASON_TEXT, stationExtras } from './stationExtras'
 import { labelStation, withStationing } from './roadStationing'
 import type { ExportBrand, BrandRecord, UploadedLogo } from '@/branding/model'
 import { printedLogoSvg } from '@/branding/presentation'
+import { exportLook, tableDesign, type TableDesign, type TableRule } from '@/branding/reportLook'
 /**
  * A printable plot book in the RoadEng multi-plot shape: chapter 1 is plan-and-profile sheets
  * with a mass-haul strip, one sheet per window of road; chapter 2 is cross-section sheets at a
@@ -626,6 +627,12 @@ function curveInset(alignment: Alignment, start: number, end: number, W: number)
   const headers = ['Curve', 'BC', 'EC', 'R (m)', 'L (m)']
   return `<g><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#fff" fill-opacity="0.95" stroke="#9ca3af"/><text x="${x + 8}" y="${y + 18}" font-size="12" font-weight="600">Horizontal curves${rows.length > 8 ? ' · first 8 in this window' : ''}</text>${[headers, ...rows.slice(0, 8)].map((row, i) => row.map((cell, j) => `<text x="${x + 8 + j * 88}" y="${y + 38 + i * 22}" font-size="10">${html(cell)}</text>`).join('')).join('')}</g>`
 }
+/** The table design the book being drawn sets its tables in (`plotBookHtml` sets it); null keeps PGMaps' grid. */
+let SHEET_TABLE: TableDesign | null = null
+/** A rule across a tabulated sheet's table, `pt` thick on a sheet drawn about 1.33 units a point. */
+const sheetRule = (r: TableRule | undefined, x1: number, x2: number, y: number) =>
+  r ? `<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="${r.colour}" stroke-width="${r.pt * 1.33}"/>` : ''
+
 function tableSheets(title: string, headers: string[], rows: string[][], note: string, W: number): Sheet[] {
   const result: Sheet[] = []
   const width = (W - 120) / headers.length
@@ -639,8 +646,29 @@ function tableSheets(title: string, headers: string[], rows: string[][], note: s
   }
   const headerLines = headers.map(wrap)
   const rowHeight = (cells: string[][]) => Math.max(...cells.map((c) => c.length), 1) * 13 + 10
+  const d = SHEET_TABLE
+  // In the brand's design: its head (labels in tracked capitals), banding, rules under each row and frame.
+  const designedRow = (
+    d: TableDesign,
+    cells: string[][],
+    top: number,
+    height: number,
+    heading: boolean,
+    rowIndex: number,
+  ) => {
+    const fill = heading ? d.header.fill : d.body.band && rowIndex % 2 ? d.body.band : d.body.fill
+    const text = (lines: string[], j: number) => {
+      const spec = heading ? d.header : j === 0 && d.first ? d.first : null
+      const label = !!spec?.label
+      const size = label ? fontSize * 0.85 : fontSize
+      return `<text x="${68 + j * width}" y="${top + 17}" font-size="${size}"${spec ? ` fill="${spec.colour}"` : ''}${spec?.bold ? ' font-weight="600"' : ''}${label ? ` letter-spacing="${d.tracking}em"` : ''}>${lines.map((line, k) => `<tspan x="${68 + j * width}" dy="${k ? 13 : 0}">${html(label ? line.toUpperCase() : line)}</tspan>`).join('')}</text>`
+    }
+    return `<g>${fill ? `<rect x="60" y="${top}" width="${W - 120}" height="${height}" fill="${fill}"/>` : ''}${heading ? sheetRule(d.frame.top ?? d.frame.outer, 60, W - 60, top) : ''}${sheetRule(heading ? (d.header.rule ?? d.body.rule) : d.body.rule, 60, W - 60, top + height)}${cells.map(text).join('')}</g>`
+  }
   const drawRow = (cells: string[][], top: number, height: number, heading: boolean, rowIndex: number) =>
-    `<g><rect x="60" y="${top}" width="${W - 120}" height="${height}" fill="${heading ? '#e5e7eb' : rowIndex % 2 ? '#fff' : '#f9fafb'}" stroke="#d1d5db"/>${cells.map((lines, j) => `<text x="${68 + j * width}" y="${top + 17}" font-size="${fontSize}"${heading ? ' font-weight="600"' : ''}>${lines.map((line, k) => `<tspan x="${68 + j * width}" dy="${k ? 13 : 0}">${html(line)}</tspan>`).join('')}</text>`).join('')}</g>`
+    d
+      ? designedRow(d, cells, top, height, heading, rowIndex)
+      : `<g><rect x="60" y="${top}" width="${W - 120}" height="${height}" fill="${heading ? '#e5e7eb' : rowIndex % 2 ? '#fff' : '#f9fafb'}" stroke="#d1d5db"/>${cells.map((lines, j) => `<text x="${68 + j * width}" y="${top + 17}" font-size="${fontSize}"${heading ? ' font-weight="600"' : ''}>${lines.map((line, k) => `<tspan x="${68 + j * width}" dy="${k ? 13 : 0}">${html(line)}</tspan>`).join('')}</text>`).join('')}</g>`
   const headingHeight = rowHeight(headerLines)
   let y = 120 + headingHeight
   let table = drawRow(headerLines, 120, headingHeight, true, 0)
@@ -734,8 +762,16 @@ export function rangedMaterialQuantities(analysis: RoadAnalysis, startM: number,
 }
 
 export function plotBookHtml(...args: Parameters<typeof plotBookHtmlInChainage>): string {
-  // Stations are named by the road's own start station and equations (`roadStationing.ts`).
-  return withStationing(args[0].alignment.stationing, () => plotBookHtmlInChainage(...args))
+  // The export brand's table design over the book's tabulated sheets, for this call (`tableSheets`).
+  const before = SHEET_TABLE
+  const look = exportLook(args[0].branding)
+  SHEET_TABLE = look?.table ? tableDesign(look.table) : null
+  try {
+    // Stations are named by the road's own start station and equations (`roadStationing.ts`).
+    return withStationing(args[0].alignment.stationing, () => plotBookHtmlInChainage(...args))
+  } finally {
+    SHEET_TABLE = before
+  }
 }
 
 function plotBookHtmlInChainage({

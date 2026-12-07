@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
+import { BrandRow } from '@/branding/BrandRow'
 import { brandedHtml } from '@/branding/presentation'
 import { exportBrand } from '@/branding/store'
 import { useBranding } from '@/branding/useBranding'
@@ -86,23 +87,26 @@ export function SaveExportDialog({
   return (
     <PanelDialog open={open} onOpenChange={onOpenChange} title="Save & export" size="xl" bodyClassName="p-0">
       <div className="grid min-h-[60vh] gap-3 p-3 md:grid-cols-[15rem_1fr]" data-testid="block-planning-export">
-        <ul className="space-y-1" aria-label="Outputs">
-          {BLOCK_PLANNING_EXPORTS.map((o) => (
-            <li key={o.id}>
-              <button
-                type="button"
-                aria-pressed={o.id === chosen}
-                onClick={() => setChosen(o.id)}
-                className={cn(
-                  'w-full rounded-md border px-2 py-1.5 text-left text-sm hover:bg-accent',
-                  o.id === chosen && 'border-primary bg-accent font-medium',
-                )}
-              >
-                {o.label}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-2">
+          <BrandRow />
+          <ul className="space-y-1" aria-label="Outputs">
+            {BLOCK_PLANNING_EXPORTS.map((o) => (
+              <li key={o.id}>
+                <button
+                  type="button"
+                  aria-pressed={o.id === chosen}
+                  onClick={() => setChosen(o.id)}
+                  className={cn(
+                    'w-full rounded-md border px-2 py-1.5 text-left text-sm hover:bg-accent',
+                    o.id === chosen && 'border-primary bg-accent font-medium',
+                  )}
+                >
+                  {o.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
         <section className="flex min-h-0 min-w-0 flex-col gap-2" aria-label={output.label}>
           <div className="flex items-center gap-1">
             <h3 className="text-sm font-semibold">{output.label}</h3>
