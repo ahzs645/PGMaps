@@ -97,11 +97,12 @@ fails on a refused field, so a file cannot slip one in.
   leaves them as the person set them, as it does the imagery. Never a card beside the list:
   - the road plan: between the terrain and the base map, the order they draw in
     (`ReferencePanel`'s `gallery`);
-  - the visual quality plan: between *Reference* (the established VQO polygons) and *Base map*, in
+  - the visual quality plan: between _Reference_ (the established VQO polygons) and _Base map_, in
     the pane its Layers button and the ribbon's _Layers_ open.
 
   An access investigation, whose road plan has no Layers list, shows the same settings as a card
   (`LayerGalleryPanel`).
+
 - **What's here?** Holds the map's clicks while on, as a plan tool does: the road plan stands aside
   through `planToolActive`, the visual quality plan through `planReading` (with the measure tool's
   standing). A drawing, a pick, the measure tool, a road plan tool in hand (`galleryReadBlocked`) or
