@@ -94,8 +94,8 @@ in PDF and Word** on, `wordFonts` gives the brand's body and heading faces: `fon
 headings in them and the writer embeds them (`writeDocx`'s `embedFonts`, which takes TrueType faces whose licence
 flags allow it and reports the rest), so Word draws them where the face is not installed and the kit's layout (the
 Word-layout PDF and the preview) draws them from the file. Embedding and the heads' tracking need document-kit 14aae20
-or later (`embedsFonts` checks the kit; on an older one the files stay in Arial, untracked); the submodule is still
-pinned at 3be55fa until it is moved on deliberately. The VIA PDF also takes the brand's faces with **Report
+or later, which the submodule is pinned at (`embedsFonts` still checks the kit, so an older checkout writes the files
+in Arial, untracked). The VIA PDF also takes the brand's faces with **Report
 look** off (`reportPdf`'s `brand`).
 
 ## Other PDFs
