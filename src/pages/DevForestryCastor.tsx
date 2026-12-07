@@ -150,6 +150,7 @@ export default function DevForestryCastor({ standalone = false }: { standalone?:
     try {
       const bundle = await buildCastorReportInWorker(project, result, {
         signal: controller.signal,
+        brand: await (await import('@/branding/store')).brandForExport(),
         onProgress: (progress) => {
           if (!controller.signal.aborted) setExportProgress(progress)
         },

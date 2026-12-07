@@ -53,11 +53,27 @@ paper, light, line, reverse, and `tableHeader`/`tableHeaderText` for a grid's he
 | `banded` | primary fill, reverse small capitals      | banded light, no rules     | none                      |
 | `card`   | on paper, muted small capitals            | 0.75 pt line               | 0.75 pt line outline      |
 
-Small capitals are set at 8 pt at most, tracked as the brand's labels (at least 0.06 em); the first column (and a
-form's label column) is set bold in ink, except `grid`, which keeps PGMaps' bold labels on the light band. Each
+Small capitals are set at 8 pt at most, tracked as the brand's labels (at least 0.06 em); a style with a first-column
+style (`ledger`) sets the first column in it, and every other keeps a form's label column bold in ink (`grid` on its
+light band). Each
 report keeps its own row spacing, so a long station schedule takes as many pages as before. A VIA matrix keeps its
 class strips, tints and marked cells; only its head, rules and labels follow the design. A look stored before tables
 were read has no `table` and prints PGMaps' own tables. First Form's is `ruled`.
+
+## HTML reports
+
+`brandedHtml` (`presentation.ts`) adds `lookCss(look)` (`reportLookCss.ts`) to every HTML report it dresses: tables in
+the same `tableDesign`, headings in the look's heading colour, notes and captions muted, and a section number over each
+level-2 heading when the look's report page carries one, as the PDFs number theirs. The rules come after the report's
+own stylesheet and are marked `!important`, so they restyle any report's tables; a table marked `data-brand-skip`, the
+VIA's forms (`form-grid`, `answer-box`), its class poster (`class-grid`) and drawing sheets (`.sheet`) keep their own,
+and a matrix keeps its class tints. A brand without a template look gets `coloursLook`'s. **Report look** off leaves
+tables as the report drew them. `brandedHtml` also gives a report without `<head>` or `<body>` one (`withShell`).
+
+Every HTML report PGMaps downloads goes through it: the road design's reports, the VIA report and evidence package,
+the legal review summary, CCISS's five printable reports, the block planning summary (preview and file) and Castor's
+`report.html` (the worker dresses it; `castorReportBundle(..., { decorateHtml })`). A page that does not hold the
+branding state downloads with `downloadBrandedHtml(html, name)`, which reads the saved brand (`brandForExport`).
 
 ## Drawing it
 

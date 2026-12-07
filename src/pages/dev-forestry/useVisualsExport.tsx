@@ -2022,7 +2022,7 @@ export function useVisualsExport(input: {
       }
       case 'evidence':
         return format === 'html'
-          ? textFile(evidence.html(), 'forestry-via-evidence.html', 'text/html')
+          ? textFile(brandedHtml(evidence.html(), exportBrand(branding)), 'forestry-via-evidence.html', 'text/html')
           : { blob: await evidence.pdf(), fileName: 'forestry-via-evidence.pdf' }
       case 'project':
         return input.project.build()

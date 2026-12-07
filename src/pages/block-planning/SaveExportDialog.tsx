@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
+import { brandedHtml } from '@/branding/presentation'
+import { exportBrand } from '@/branding/store'
+import { useBranding } from '@/branding/useBranding'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { DocumentTitleField } from '@/components/ui/document-title-field'
@@ -67,14 +70,18 @@ export function SaveExportDialog({
   const waiting = output.needsResult && !result
   let file: string | null = null
   let problem = ''
+  // The printed summary in the brand chosen for exports (its tables, headings and logo), as it previews and saves.
+  const branding = useBranding()
+  const branded = (text: string) =>
+    chosen === 'summary' ? brandedHtml(text, exportBrand(branding), branding.logo) : text
   if (open && !waiting) {
     try {
-      file = buildExport(chosen, plan, result, library, today)
+      file = branded(buildExport(chosen, plan, result, library, today))
     } catch (e) {
       problem = e instanceof Error ? e.message : 'The file could not be built.'
     }
   }
-  const build = () => buildExport(chosen, plan, result, library, today)
+  const build = () => branded(buildExport(chosen, plan, result, library, today))
   const fileName = exportFileName(chosen, plan)
   return (
     <PanelDialog open={open} onOpenChange={onOpenChange} title="Save & export" size="xl" bodyClassName="p-0">

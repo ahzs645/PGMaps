@@ -4,6 +4,7 @@ import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
 import { TextButton } from '@/components/ui/text-button'
+import { downloadBrandedHtml } from '@/branding/presentation'
 import { downloadText } from '@/lib/download'
 import type { ComparisonSnapshot } from './comparison'
 import { ComparisonCapture } from './ComparisonCapture'
@@ -344,7 +345,7 @@ export function LegacyPointComparison({
           {
             label: 'Download printable report',
             disabled: !readyToExport,
-            onClick: () => downloadText(legacyComparisonHtml(report), 'cciss-legacy-comparison.html', 'text/html'),
+            onClick: () => void downloadBrandedHtml(legacyComparisonHtml(report), 'cciss-legacy-comparison.html'),
           },
         ]}
       />

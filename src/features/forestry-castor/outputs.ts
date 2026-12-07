@@ -312,8 +312,14 @@ export async function castorReportBundle(
   project: CastorProject,
   result: CastorResult,
   onProgress?: (progress: CastorReportProgress) => void,
+  options: CastorReportOptions = {},
 ): Promise<Blob> {
-  return new Blob([await castorReportBundleBytes(project, result, onProgress)], { type: 'application/zip' })
+  return new Blob([await castorReportBundleBytes(project, result, onProgress, options)], { type: 'application/zip' })
+}
+
+export interface CastorReportOptions {
+  /** Dresses `report.html` before it is archived (the export brand: `brandedHtml`). */
+  decorateHtml?: (html: string) => string
 }
 
 /** The archive bytes; a worker transfers this buffer instead of copying a Blob's contents. */
@@ -321,6 +327,7 @@ export async function castorReportBundleBytes(
   project: CastorProject,
   result: CastorResult,
   onProgress?: (progress: CastorReportProgress) => void,
+  options: CastorReportOptions = {},
 ): Promise<ArrayBuffer> {
   const metrics = Object.keys(CASTOR_METRICS) as CastorMetric[]
   const steps = 5 + metrics.length
@@ -334,7 +341,7 @@ export async function castorReportBundleBytes(
   prepared('Writing full result…')
   zip.file('result.json', JSON.stringify(result))
   prepared('Writing HTML report…')
-  zip.file('report.html', castorHtmlReport(project, result))
+  zip.file('report.html', (options.decorateHtml ?? ((html: string) => html))(castorHtmlReport(project, result)))
   prepared('Writing CSV reports…')
   for (const key of Object.keys(reportKeys) as CastorReport[])
     zip.file(`reports/${key}.csv`, castorReportCsv(result, key))

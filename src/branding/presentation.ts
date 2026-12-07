@@ -1,4 +1,6 @@
 import { logoDataUrl, type BrandFace, type BrandRecord, type ExportBrand, type UploadedLogo } from './model'
+import { coloursLook } from './reportLook'
+import { lookCss } from './reportLookCss'
 
 export const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
@@ -160,12 +162,12 @@ export function brandedHtml(html: string, selected?: ExportBrand, uploaded?: Upl
   // blocks carry it). The page's colours and type stay its own.
   if (!selected)
     return uploaded && !html.includes('<section class="sheet">') && !html.includes('data-brand-header')
-      ? html
+      ? withShell(html)
           .replace(
             /(<meta[^>]+http-equiv="Content-Security-Policy"[^>]+content=")([^"]*)"/,
             (_match, prefix, csp: string) => prefix + csp + (csp.includes('img-src') ? '' : '; img-src data:') + '"',
           )
-          .replace('<body>', '<body>' + uploadedHeader(uploaded))
+          .replace(BODY_OPEN, (body) => body + uploadedHeader(uploaded))
       : html
   const { brand, typography } = selected,
     p = brand.profile
@@ -173,10 +175,16 @@ export function brandedHtml(html: string, selected?: ExportBrand, uploaded?: Upl
     .map(([k, v]) => `${k}:${v}`)
     .join(
       ';',
-    )}}body{color:${p.colours.ink};background:${p.colours.paper};${typography ? `font-family:${fontFamily(p.typography.body)};font-weight:${p.typography.body.weight};font-style:${p.typography.body.style}` : ''}}h1,h2,h3{${typography ? `font-family:${fontFamily(p.typography.heading)};font-weight:${p.typography.heading.weight};font-style:${p.typography.heading.style}` : ''}}.eyebrow{color:${p.colours.primary}}[data-brand-notice]{font-size:11px;color:${p.colours.muted}}`
+    )}}body{color:${p.colours.ink};background:${p.colours.paper};${typography ? `font-family:${fontFamily(p.typography.body)};font-weight:${p.typography.body.weight};font-style:${p.typography.body.style}` : ''}}h1,h2,h3{${typography ? `font-family:${fontFamily(p.typography.heading)};font-weight:${p.typography.heading.weight};font-style:${p.typography.heading.style}` : ''}}.eyebrow{color:${p.colours.primary}}[data-brand-notice]{font-size:11px;color:${p.colours.muted}}${
+    // The brand's report style: its table design, heading colour, section numbers, as its PDF reports print them.
+    selected.reportLook === false
+      ? ''
+      : '\n' + lookCss(brand.look ?? coloursLook(p), { labelFont: typography ? fontFamily(p.typography.label) : null })
+  }`
   const snapshot = JSON.stringify(selected).replace(/</g, '\\u003c')
   const sheets = html.includes('<section class="sheet">')
-  return html
+  const style = `<style id="pgmaps-export-brand">${css}</style><script id="pgmaps-brand-snapshot" type="application/json">${snapshot}</script>`
+  return withShell(html)
     .replace(
       /(<meta[^>]+http-equiv="Content-Security-Policy"[^>]+content=")([^"]*)"/,
       (_match, prefix, csp: string) =>
@@ -186,11 +194,8 @@ export function brandedHtml(html: string, selected?: ExportBrand, uploaded?: Upl
         (csp.includes('img-src') ? '' : '; img-src data:') +
         '"',
     )
-    .replace(
-      '</head>',
-      `<style id="pgmaps-export-brand">${css}</style><script id="pgmaps-brand-snapshot" type="application/json">${snapshot}</script></head>`,
-    )
-    .replace('<body>', '<body>' + (sheets ? '' : brandHeader(brand, uploaded)))
+    .replace('</head>', () => `${style}</head>`)
+    .replace(BODY_OPEN, (body) => body + (sheets ? '' : brandHeader(brand, uploaded)))
     .replace(/(<(?:div|p)[^>]*class="eyebrow"[^>]*>)DDC Access/g, (_match, prefix) => prefix + escapeHtml(p.name))
     .replace(
       /(<text\b[^>]*data-brand-name[^>]*>)DDC Access(<\/text>)/g,
@@ -198,6 +203,37 @@ export function brandedHtml(html: string, selected?: ExportBrand, uploaded?: Upl
     )
     .replace(
       '</body>',
-      `${sheets ? '' : `<footer data-brand-notice>${escapeHtml(p.provenance.status)}</footer>`}<!-- ${brand.notices.map((n) => n.replace(/--/g, '—')).join('\n')} --></body>`,
+      () =>
+        `${sheets ? '' : `<footer data-brand-notice>${escapeHtml(p.provenance.status)}</footer>`}<!-- ${brand.notices.map((n) => n.replace(/--/g, '—')).join('\n')} --></body>`,
     )
+}
+
+const BODY_OPEN = /<body\b[^>]*>/i
+/**
+ * The document with a `<head>` and a `<body>` the brand can go into. Browsers accept a page without them (several
+ * reports leave them out); its head is what comes before the first content element, its body the rest.
+ */
+export function withShell(html: string): string {
+  let out = html
+  if (!/<\/head>/i.test(out)) {
+    const at = out.search(/<(?:body|h[1-6]|p|div|section|main|header|table|ul|ol|figure|article|nav)\b/i)
+    out = at < 0 ? out + '</head>' : out.slice(0, at) + '</head>' + out.slice(at)
+    if (!/<head\b/i.test(out)) {
+      const after = /<html\b[^>]*>/i.exec(out) ?? /<!doctype[^>]*>/i.exec(out)
+      out = after ? out.replace(after[0], () => after[0] + '<head>') : '<head>' + out
+    }
+  }
+  if (!BODY_OPEN.test(out)) out = out.replace(/<\/head>/i, '</head><body>')
+  if (!/<\/body>/i.test(out)) out = /<\/html>/i.test(out) ? out.replace(/<\/html>/i, '</body></html>') : out + '</body>'
+  return out
+}
+
+/**
+ * An HTML report downloaded from a page that does not hold the branding state: dressed in the brand and logo this
+ * browser has chosen for exports (`brandForExport`), else as it is.
+ */
+export async function downloadBrandedHtml(html: string, filename: string) {
+  const [{ brandForExport }, { downloadText }] = await Promise.all([import('./store'), import('@/lib/download')])
+  const { brand, logo } = await brandForExport()
+  downloadText(brandedHtml(html, brand, logo), filename, 'text/html')
 }

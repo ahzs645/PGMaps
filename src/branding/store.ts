@@ -181,3 +181,13 @@ export function exportBrand(state: BrandingState): ExportBrand | undefined {
       }
     : undefined
 }
+
+/**
+ * The brand and logo an export takes, for code outside React (a page that does not hold the branding state): the
+ * store as saved in this browser, read once if it has not been.
+ */
+export async function brandForExport(): Promise<{ brand: ExportBrand | undefined; logo: UploadedLogo | null }> {
+  await initializeBranding()
+  const current = getBrandingState()
+  return { brand: exportBrand(current), logo: current.logo }
+}
