@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { parseBrandRecord, parseBrandSettings } from './model'
-import { coloursLook, fixedWords, parseReportLook, reportLookFromBrand, templateArt } from './reportLook'
+import {
+  coloursLook,
+  fixedWords,
+  lookTable,
+  parseReportLook,
+  reportLookFromBrand,
+  tableCell,
+  tableDesign,
+  templateArt,
+} from './reportLook'
 
 const colours = {
   ink: '#111111',
@@ -193,6 +202,54 @@ describe('a report look', () => {
     }
     expect(() => parseReportLook(evil)).toThrow()
     expect(coloursLook(profile).schema).toBe('pgmaps/report-look/1')
+  })
+
+  it('reads the brand’s document table design, in its document colours', () => {
+    const ruled = lookTable(
+      {
+        ...brand,
+        roles: { ...brand.roles, line: 'mist' },
+        documentation: { tables: { style: 'ruled' } },
+        typography: { labels: { trackingEm: 0.08 } },
+      },
+      profile,
+    )
+    expect(ruled).toMatchObject({ style: 'ruled', tracking: 0.08 })
+    expect(ruled.colours).toMatchObject({ ink: '#060606', muted: '#484848', line: '#C8C8C8', light: '#DFDFDF' })
+    expect(reportLookFromBrand({ ...brand, documentation: { tables: { style: 'ruled' } } }, profile).table?.style).toBe(
+      'ruled',
+    )
+    // A publication style implies one; a brand that names none gets brandkit's default, the grid.
+    const pub = { publications: { style: 'p', styles: [{ id: 'p', page: { look: 'solid' } }] } }
+    expect(reportLookFromBrand(pub, profile).table?.style).toBe('banded')
+    expect(reportLookFromBrand({}, profile).table?.style).toBe('grid')
+    expect(lookTable({ documentation: { tables: { style: 'nonsense' } } }, profile).style).toBe('grid')
+
+    // Ruled: a 1 pt ink rule under the head in muted small capitals, a line under each row, no boxes or fills.
+    const d = tableDesign(ruled)
+    expect(d.header).toMatchObject({ label: true, colour: '#484848', rule: { pt: 1, colour: '#060606' } })
+    expect(d.flush).toBe(true)
+    const at = { firstRow: false, lastRow: false, firstColumn: true, lastColumn: false, bodyIndex: 1 }
+    expect(tableCell(d, { ...at, header: true })).toMatchObject({ fill: undefined, bottom: { pt: 1 } })
+    expect(tableCell(d, { ...at, header: false })).toEqual({
+      fill: undefined,
+      top: undefined,
+      bottom: { pt: 0.5, colour: '#C8C8C8' },
+      left: undefined,
+      right: undefined,
+    })
+    // Grid: boxed, a filled head and banded rows.
+    const grid = tableDesign(lookTable({}, profile))
+    expect(tableCell(grid, { ...at, header: true }).fill).toBe(colours.ink)
+    expect(tableCell(grid, { ...at, header: false }).fill).toBe(colours.light)
+    expect(tableCell(grid, { ...at, header: false }).left).toEqual({ pt: 0.5, colour: colours.line })
+    // Stored and read back.
+    const look = reportLookFromBrand({ ...brand, documentation: { tables: { style: 'ledger' } } }, profile)
+    expect(parseReportLook(JSON.parse(JSON.stringify(look))).table).toEqual(look.table)
+    expect(() => parseReportLook({ ...look, table: { ...look.table, style: 'x' } })).toThrow()
+    const older: Partial<typeof look> = { ...look }
+    delete older.table
+    expect(parseReportLook(older).table).toBeUndefined()
   })
 
   it('reads settings saved before the report look as on', () => {

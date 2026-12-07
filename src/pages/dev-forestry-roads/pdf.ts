@@ -3,6 +3,7 @@ import { downloadBlob } from '@/lib/download'
 import type { ExportBrand, UploadedLogo } from '@/branding/model'
 import { configurePdfBrand, drawPdfPrintedLogo, setPdfBrandFont } from '@/branding/pdf'
 import { drawLookCover, drawLookKicker, drawLookRunning, rgb, type PreparedLook } from '@/branding/reportLookPdf'
+import { tableCell, tableDesign, type TableRule } from '@/branding/reportLook'
 
 const text = (value: string) =>
   value.replace(/−/g, '-').replace(/[–—]/g, ' - ').replace(/→/g, ' to ').replace(/Σ/g, 'Sum ')
@@ -431,35 +432,94 @@ export async function reportPdfBlob(
     const widths = Array.from({ length: columns }, (_, i) =>
       notesColumn ? (i === columns - 1 ? width * 0.3 : (width * 0.7) / (columns - 1)) : width / columns,
     )
-    const draw = (row: string[], heading: boolean, offset = 0, limit = Infinity) => {
-      setPdfBrandFont(pdf, fonts, heading)
-      pdf.setFontSize(7)
-      const cells: string[][] = row.map((cell, i) =>
-        pdf.splitTextToSize(cell, widths[i] - 3).slice(offset, offset + limit),
-      )
+    // The brand's table design (its rules, fills, head and first column), when the report has a look with one.
+    const design = look?.look.table ? tableDesign(look.look.table) : null
+    const ink = look ? rgb(look.look.colours.ink) : null
+    const stroke = (r: TableRule | undefined, x1: number, y1: number, x2: number, y2: number) => {
+      if (!r) return
+      pdf.setDrawColor(...rgb(r.colour))
+      pdf.setLineWidth(r.pt / K)
+      pdf.line(x1, y1, x2, y2)
+    }
+    /** A row: the head (`head`), a subtotal of header cells (`strong`) or a body row, `limit` of its lines from `offset`. */
+    const draw = (
+      row: string[],
+      kind: 'head' | 'strong' | 'body',
+      offset = 0,
+      limit = Infinity,
+      at: { lastRow: boolean; bodyIndex: number } = { lastRow: false, bodyIndex: -1 },
+    ) => {
+      const head = kind === 'head'
+      const label = !!design && head && design.header.label
+      const size = label ? 6.5 : 7
+      const space = label ? (design!.tracking * size) / K : 0
+      const first = design && !head && design.first
+      const bold = (i: number) =>
+        head ? (design ? design.header.bold : true) : kind === 'strong' || (!!first && i === 0 && first.bold)
+      const inset = (i: number): [number, number] =>
+        design?.flush ? [i === 0 ? 0 : 1.5, i === columns - 1 ? 0 : 1.5] : [1.5, 1.5]
+      pdf.setFontSize(size)
+      const cells: string[][] = row.map((cell, i) => {
+        setPdfBrandFont(pdf, fonts, bold(i))
+        const [l, r] = inset(i)
+        const measure = (widths[i] - l - r) / (space ? 1 + space / ((size / K) * 0.55) : 1)
+        return pdf.splitTextToSize(label ? cell.toUpperCase() : cell, measure).slice(offset, offset + limit)
+      })
       const lines = Math.max(...cells.map((cell) => cell.length), 1)
       const height = lines * TABLE_LINE_MM + TABLE_PAD_MM
       let x = margin
-      if (heading) {
+      if (!design && head) {
         if (look) pdf.setFillColor(...rgb(look.look.colours.fill))
         else pdf.setFillColor(238, 242, 245)
         pdf.rect(margin, y, width, height, 'F')
+      } else if (!design && kind === 'strong') {
+        pdf.setFillColor(...(look ? rgb(look.look.colours.fill) : ([238, 242, 245] as const)))
+        pdf.rect(margin, y, width, height, 'F')
       }
       for (let i = 0; i < columns; i++) {
+        const edges = design
+          ? tableCell(design, {
+              header: head,
+              firstRow: head,
+              lastRow: at.lastRow,
+              firstColumn: i === 0,
+              lastColumn: i === columns - 1,
+              bodyIndex: at.bodyIndex,
+            })
+          : null
+        if (edges?.fill) {
+          pdf.setFillColor(...rgb(edges.fill))
+          pdf.rect(x, y, widths[i], height, 'F')
+        }
+        setPdfBrandFont(pdf, fonts, bold(i))
+        pdf.setFontSize(size)
+        const colour = design ? (head ? rgb(design.header.colour) : first && i === 0 ? rgb(first.colour) : ink!) : ink
+        if (colour) pdf.setTextColor(...colour)
+        else pdf.setTextColor(35)
         // The 7 pt baseline sits one line minus the descent below the row's top padding.
         const baseline = y + TABLE_PAD_MM / 2 + 2.4
-        if (numeric[i]) pdf.text(cells[i] ?? [''], x + widths[i] - 1.5, baseline, { align: 'right' })
-        else pdf.text(cells[i] ?? [''], x + 1.5, baseline)
+        const [l, r] = inset(i)
+        const options = space ? { charSpace: space } : {}
+        if (numeric[i]) pdf.text(cells[i] ?? [''], x + widths[i] - r, baseline, { align: 'right', ...options })
+        else pdf.text(cells[i] ?? [''], x + l, baseline, options)
+        if (edges) {
+          stroke(edges.top, x, y, x + widths[i], y)
+          stroke(edges.bottom, x, y + height, x + widths[i], y + height)
+          stroke(edges.left, x, y, x, y + height)
+          stroke(edges.right, x + widths[i], y, x + widths[i], y + height)
+        }
         x += widths[i]
       }
-      if (look) pdf.setDrawColor(...rgb(look.look.colours.rule))
-      else pdf.setDrawColor(210)
-      pdf.line(margin, y + height, margin + width, y + height)
+      if (!design) {
+        if (look) pdf.setDrawColor(...rgb(look.look.colours.rule))
+        else pdf.setDrawColor(210)
+        pdf.line(margin, y + height, margin + width, y + height)
+      }
       y += height
     }
     const heading = rows[0]
     ensure(18)
-    draw(heading, true)
+    draw(heading, 'head')
     for (const [index, row] of rows.slice(1).entries()) {
       setPdfBrandFont(pdf, fonts)
       pdf.setFontSize(7)
@@ -467,21 +527,24 @@ export async function reportPdfBlob(
       const height = lines * TABLE_LINE_MM + TABLE_PAD_MM
       if (y + height > bottom && height < bottom - margin - 20) {
         page()
-        draw(heading, true)
+        draw(heading, 'head')
       }
       for (let offset = 0; offset < lines; ) {
         let available = Math.floor((bottom - y - TABLE_PAD_MM) / TABLE_LINE_MM)
         if (available < 1) {
           page()
-          draw(heading, true)
+          draw(heading, 'head')
           available = Math.floor((bottom - y - TABLE_PAD_MM) / TABLE_LINE_MM)
         }
         const count = Math.min(available, lines - offset)
-        draw(row, strong[index + 1], offset, count)
+        draw(row, strong[index + 1] ? 'strong' : 'body', offset, count, {
+          lastRow: index === rows.length - 2 && offset + count >= lines,
+          bodyIndex: index,
+        })
         offset += count
         if (offset < lines) {
           page()
-          draw(heading, true)
+          draw(heading, 'head')
         }
       }
     }

@@ -13,6 +13,11 @@
  *   (`band` on the primary colour, `field` on the light colour, `sheet` on paper) and its running design.
  * - **colours**: any other brand: the light colour as the cover ground, the logo top left, ink headings.
  *
+ * Tables follow the brand's document table design (`documentation.tables.style`, one of brandkit's eight: `grid`,
+ * `ruled`, `ledger`, `panel`, `accent`, `sheet`, `banded`, `card`), else its publication style's, else `grid`, in the
+ * colours brandkit's document profile gives them, so a table in a PGMaps report reads as one in the brand's own
+ * documents (`tableDesign`, after brandkit's `src/export/table-styles.js`).
+ *
  * Only geometry, colours and short labels are kept; nothing is fetched, and placeholder text ("[Contact details]")
  * never prints.
  */
@@ -43,6 +48,27 @@ export interface LookRule {
   colour: string
   /** Stroke width, fraction of the page's width. */
   width: number
+}
+/** Brandkit's table designs (`documentation.tables.style`). */
+export const TABLE_STYLES = ['grid', 'ruled', 'ledger', 'panel', 'accent', 'sheet', 'banded', 'card'] as const
+export type TableStyle = (typeof TABLE_STYLES)[number]
+/** A brand's table design and the document colours it is drawn in (brandkit's document profile roles). */
+export interface LookTable {
+  style: TableStyle
+  colours: {
+    ink: string
+    muted: string
+    accent: string
+    paper: string
+    light: string
+    line: string
+    reverse: string
+    /** A `grid` table's head row and its text (`tableHeader`, `tableHeaderText`). */
+    header: string
+    headerText: string
+  }
+  /** Letter spacing of the small-capital labels a design sets its head in, em. */
+  tracking: number
 }
 export interface ReportLook {
   schema: typeof REPORT_LOOK_SCHEMA
@@ -84,6 +110,8 @@ export interface ReportLook {
     fill: string
     accent: string
   }
+  /** The brand's table design; a look stored before tables were read has none and keeps PGMaps' tables. */
+  table?: LookTable
 }
 
 type Json = Record<string, unknown>
@@ -279,6 +307,180 @@ export function coloursLook(
     },
     symbol: options.symbol ?? null,
     colours: { ink: c.ink, muted: c.muted, heading: c.ink, rule: c.line, fill: c.light, accent: c.primary },
+    table: lookTable({}, profile),
+  }
+}
+
+/** Brandkit's document colour roles (`documentProfile`): the key a brand overrides, and the role it defaults to. */
+const TABLE_ROLES = {
+  ink: ['ink', 'ink'],
+  muted: ['muted', 'muted'],
+  accent: ['accent', 'primary'],
+  paper: ['paper', 'paper'],
+  light: ['light', 'light'],
+  line: ['line', 'line'],
+  reverse: ['reverse', 'reverse'],
+  header: ['tableHeader', 'ink'],
+  headerText: ['tableHeaderText', 'reverse'],
+} as const
+
+/** The table design a publication style implies when the brand names none (brandkit's `page.table`, else by look). */
+function publicationTable(brand: Json): TableStyle | undefined {
+  const pubs = brand.publications as Json | undefined
+  if (!pubs || !Array.isArray(pubs.styles)) return undefined
+  const styles = pubs.styles as Json[]
+  const page = ((styles.find((s) => s.id === pubs.style) ?? styles[0])?.page ?? {}) as Json
+  if (TABLE_STYLES.includes(page.table as TableStyle)) return page.table as TableStyle
+  return ({ ruled: 'sheet', solid: 'banded', card: 'card' } as const)[String(page.look ?? 'ruled')] as TableStyle
+}
+
+/** A brand's table design: `documentation.tables.style`, else `fallback`, else `grid`, in its document colours. */
+export function lookTable(input: unknown, profile: Pick<BrandProfile, 'colours'>, fallback?: TableStyle): LookTable {
+  const brand = (input && typeof input === 'object' ? input : {}) as Json
+  const doc = (brand.documentation ?? {}) as Json
+  const over = (doc.colours ?? {}) as Json
+  const roles = (brand.roles ?? {}) as Json
+  const p = profile.colours as unknown as Record<string, string>
+  const colours = Object.fromEntries(
+    Object.entries(TABLE_ROLES).map(([key, [name, role]]) => {
+      const fallbackColour = HEX.test(p[role] ?? '')
+        ? p[role].toUpperCase()
+        : role === 'reverse' || role === 'paper'
+          ? '#FFFFFF'
+          : '#000000'
+      return [key, brandColour(brand, over[name] ?? roles[role] ?? role, fallbackColour)]
+    }),
+  ) as LookTable['colours']
+  const asked = (doc.tables as Json | undefined)?.style
+  const style = TABLE_STYLES.includes(asked as TableStyle) ? (asked as TableStyle) : (fallback ?? 'grid')
+  const labels = ((brand.typography ?? {}) as Json).labels as Json | undefined
+  return { style, colours, tracking: round(Math.min(0.3, Math.max(0.06, num(labels?.trackingEm)))) }
+}
+
+export interface TableRule {
+  /** Points. */
+  pt: number
+  colour: string
+}
+interface TableText {
+  colour: string
+  /** Set as a label: small capitals, tracked. */
+  label: boolean
+  bold: boolean
+}
+/** How a table is drawn: who is ruled, filled and set in which style (brandkit's `tableLook`). */
+export interface TableDesign {
+  style: TableStyle
+  header: TableText & { fill?: string; rule?: TableRule }
+  body: { rule?: TableRule; band?: string; fill?: string }
+  /** The first column of the body (and a form's label column); null keeps it as body text. */
+  first: TableText | null
+  frame: { top?: TableRule; bottom?: TableRule; outer?: TableRule; vertical?: TableRule }
+  /** The first column's text on the text's left edge and the last column's on its right, as body text is. */
+  flush: boolean
+  /** A table on its own ground, its last row unruled. */
+  ground?: string
+  tracking: number
+}
+
+const luminance = (value: string) => {
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => parseInt(value.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+export const contrast = (a: string, b: string) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p)
+  return (x + 0.05) / (y + 0.05)
+}
+
+/** A table design drawn from a look's table (`lookTable`), as brandkit's Word and HTML exporters draw it. */
+export function tableDesign(t: LookTable): TableDesign {
+  const c = t.colours
+  const r = (pt: number, colour: string): TableRule => ({ pt, colour })
+  const label = (colour: string): TableText => ({ colour, label: true, bold: false })
+  const strong: TableText = { colour: c.ink, label: false, bold: true }
+  const base = { style: t.style, tracking: t.tracking, flush: false, frame: {}, first: strong }
+  switch (t.style) {
+    case 'ruled':
+      return { ...base, header: { ...label(c.muted), rule: r(1, c.ink) }, body: { rule: r(0.5, c.line) }, flush: true }
+    case 'ledger':
+      return {
+        ...base,
+        header: { ...label(c.ink), rule: r(0.5, c.ink) },
+        body: { rule: r(0.5, c.line) },
+        first: label(c.muted),
+        frame: { top: r(1.5, c.ink), bottom: r(1.5, c.ink) },
+        flush: true,
+      }
+    case 'panel': {
+      // A ground the eye can see on the page: the light role, or the line role where light is all but white.
+      const ground = contrast(c.light, c.paper) >= 1.15 ? c.light : c.line
+      return {
+        ...base,
+        header: { ...label(c.muted), fill: ground, rule: r(2, c.paper) },
+        body: { fill: ground, rule: r(1.5, c.paper) },
+        ground,
+      }
+    }
+    case 'accent':
+      return {
+        ...base,
+        header: { ...label(contrast(c.reverse, c.accent) >= 4.5 ? c.reverse : c.ink), fill: c.accent },
+        body: { rule: r(0.5, c.line) },
+        frame: { bottom: r(1, c.accent) },
+      }
+    case 'sheet':
+      return {
+        ...base,
+        header: label(c.muted),
+        body: { rule: r(0.75, c.line) },
+        frame: { top: r(0.75, c.ink), bottom: r(0.75, c.ink) },
+        flush: true,
+      }
+    case 'banded':
+      return { ...base, header: { ...label(c.reverse), fill: c.accent }, body: { band: c.light } }
+    case 'card':
+      return {
+        ...base,
+        header: { ...label(c.muted), fill: c.reverse, rule: r(0.75, c.line) },
+        body: { fill: c.reverse, rule: r(0.75, c.line) },
+        frame: { outer: r(0.75, c.line) },
+        ground: c.reverse,
+      }
+    default:
+      return {
+        ...base,
+        header: { colour: c.headerText, label: false, bold: true, fill: c.header },
+        body: { band: c.light, rule: r(0.5, c.line) },
+        first: null,
+        frame: { outer: r(0.5, c.line), vertical: r(0.5, c.line) },
+      }
+  }
+}
+
+export interface TableCellAt {
+  header: boolean
+  firstRow: boolean
+  lastRow: boolean
+  firstColumn: boolean
+  lastColumn: boolean
+  /** The body row's index (banding); ignored for a head row. */
+  bodyIndex: number
+}
+/** A cell's fill and edges in a design (brandkit's `publicationCell`). */
+export function tableCell(d: TableDesign, at: TableCellAt) {
+  const f = d.frame
+  return {
+    fill: at.header ? d.header.fill : d.body.band && at.bodyIndex % 2 ? d.body.band : d.body.fill,
+    top: at.firstRow ? (f.top ?? f.outer) : undefined,
+    bottom: at.header
+      ? (d.header.rule ?? d.body.rule)
+      : at.lastRow
+        ? (f.bottom ?? f.outer ?? (d.ground ? undefined : d.body.rule))
+        : d.body.rule,
+    left: at.firstColumn ? f.outer : f.vertical,
+    right: at.lastColumn ? f.outer : undefined,
   }
 }
 
@@ -333,6 +535,11 @@ export function reportLookFromBrand(
     }
   }
   const base = coloursLook(profile, { tagline, symbol: symbolFor(profile.colours.ink) })
+  try {
+    base.table = lookTable(brand, profile, publicationTable(brand))
+  } catch {
+    // The colours' grid stays.
+  }
   const coverT = templateById(brand, COVER_IDS)
   const pageT = templateById(brand, PAGE_IDS)
   if (!coverT && !pageT) return publicationLook(brand, base, profile) ?? base
@@ -528,5 +735,18 @@ export function parseReportLook(input: unknown): ReportLook {
       fill: colour(colours.fill, 'look fill'),
       accent: colour(colours.accent, 'look accent'),
     },
+    ...(l.table === undefined || l.table === null ? {} : { table: parseLookTable(l.table) }),
+  }
+}
+
+function parseLookTable(v: unknown): LookTable {
+  const t = object(v, 'look table')
+  const c = object(t.colours, 'look table colours')
+  return {
+    style: oneOf(t.style, 'look table style', TABLE_STYLES),
+    colours: Object.fromEntries(
+      Object.keys(TABLE_ROLES).map((key) => [key, colour(c[key], `look table ${key}`)]),
+    ) as LookTable['colours'],
+    tracking: fraction(t.tracking, 'look table tracking', 0, 0.3),
   }
 }

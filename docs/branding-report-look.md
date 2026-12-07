@@ -1,7 +1,7 @@
 # Report look
 
 A brand imported in **Branding** can dress PGMaps' long reports in its own report style: the cover, the running
-head and foot of every page, numbered section headings and table colours. It is used by the VIA report PDF
+head and foot of every page, numbered section headings and tables set in its document table design. It is used by the VIA report PDF
 (`/dev/forestry/visual-quality`, **Save & export → Report**) and the road designer's report PDF
 (`/dev/forestry/road-design`, **File → Report PDF**, and the report package). It is on whenever a brand applies to
 **Project reports and drawings**, and turned off with **Report covers, running heads and sections in the brand's
@@ -32,6 +32,32 @@ fetched, and every SVG the look keeps passes the logo sanitiser (`parseLogo`).
 
 A Brandkit pack whose root holds `brandkit-pack.json` is the brand at its root, as Brandkit opens it; a release that
 also carries `source/brand.json` (First Form's) imports as that one brand.
+
+## Tables
+
+A brand's tables follow its document table design, as brandkit's own Word and HTML documents set them
+(`src/export/table-styles.js` there): `documentation.tables.style` in `brand.json`, else the table its publication
+style implies (`page.table`, else `sheet`, `banded` or `card` for a `ruled`, `solid` or `card` page), else `grid`,
+brandkit's default. `lookTable` keeps the style and its colours (brandkit's document roles: ink, muted, accent,
+paper, light, line, reverse, and `tableHeader`/`tableHeaderText` for a grid's head) and the labels' tracking;
+`tableDesign` turns them into rules, fills and type, and `tableCell` gives each cell its fill and edges:
+
+| Style    | Head                                      | Rows                       | Frame                     |
+| -------- | ----------------------------------------- | -------------------------- | ------------------------- |
+| `grid`   | ink fill, reverse bold                    | banded light, 0.5 pt lines | boxed                     |
+| `ruled`  | muted small capitals over a 1 pt ink rule | 0.5 pt line under each row | none; text flush to edges |
+| `ledger` | ink small capitals over a 0.5 pt ink rule | 0.5 pt line; labels muted  | 1.5 pt ink above, below   |
+| `panel`  | on a light ground, parted by paper        | same ground, paper lines   | none                      |
+| `accent` | accent fill                               | 0.5 pt line                | 1 pt accent under         |
+| `sheet`  | muted small capitals                      | 0.75 pt line               | 0.75 pt ink above, below  |
+| `banded` | primary fill, reverse small capitals      | banded light, no rules     | none                      |
+| `card`   | on paper, muted small capitals            | 0.75 pt line               | 0.75 pt line outline      |
+
+Small capitals are set at 8 pt at most, tracked as the brand's labels (at least 0.06 em); the first column (and a
+form's label column) is set bold in ink, except `grid`, which keeps PGMaps' bold labels on the light band. Each
+report keeps its own row spacing, so a long station schedule takes as many pages as before. A VIA matrix keeps its
+class strips, tints and marked cells; only its head, rules and labels follow the design. A look stored before tables
+were read has no `table` and prints PGMaps' own tables. First Form's is `ruled`.
 
 ## Drawing it
 

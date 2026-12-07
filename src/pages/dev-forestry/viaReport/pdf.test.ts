@@ -9,7 +9,7 @@ import { findDocumentFormat } from '../viaDocument/formats'
 import { resolveViaDocument, type DocumentFacts } from '../viaDocument/resolve'
 import { field, fields, flatBlocks, type AssembledReport, type ReportBlock, type ReportFigure } from './model'
 import type { ReportContext, ReportImages } from './parts'
-import { coloursLook } from '@/branding/reportLook'
+import { coloursLook, lookTable } from '@/branding/reportLook'
 import type { PreparedLook } from '@/branding/reportLookPdf'
 
 import { cssColor, reportPdf } from './pdf'
@@ -461,6 +461,38 @@ describe('the VIA report as a PDF', () => {
     for (const h of headings(report)) expect(all).toContain(squeeze(h))
     // The theme is put back: the next report prints in PGMaps' own style.
     expect(drawn(raw(report))).toContain(`Page 2 of ${pageSizes(raw(report)).length}`)
+  })
+
+  it('sets its tables in the brand’s document table design', () => {
+    const report = assembled('consultant-net-private')
+    const colours = {
+      ink: '#111111',
+      paper: '#ffffff',
+      primary: '#0b5fff',
+      muted: '#555555',
+      light: '#eeeeee',
+      reverse: '#ffffff',
+      line: '#cccccc',
+      rule: '#dddddd',
+    }
+    const look = (style: 'ruled' | 'grid'): PreparedLook => ({
+      look: { ...coloursLook({ colours }), table: lookTable({ documentation: { tables: { style } } }, { colours }) },
+      art: null,
+      logo: null,
+      mark: null,
+      fonts: { body: 'helvetica', heading: 'helvetica', custom: false },
+    })
+    const column = report.blocks.flatMap((b) => (b.kind === 'table' ? b.columns : [])).find((c) => /[a-z]/.test(c))!
+    expect(column).toBeTruthy()
+    const print = (style: 'ruled' | 'grid') =>
+      squeezed(
+        new TextDecoder('latin1').decode(
+          new Uint8Array(reportPdf(report, null, jspdf, { compress: false, look: look(style) })),
+        ),
+      )
+    // A ruled table sets its head in small capitals; a grid keeps the words as written.
+    expect(print('ruled')).toContain(squeeze(pdfText(column).toUpperCase()))
+    expect(print('grid')).toContain(squeeze(pdfText(column)))
   })
 
   it('reads CSS colours the matrices use', () => {
