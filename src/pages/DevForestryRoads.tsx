@@ -2569,6 +2569,34 @@ export default function DevForestryRoads({
       )
     })
   }
+  const loadGem15Area = (area: { coordinates: Coordinate[]; bufferM: number }) => {
+    setDetailOpen(false)
+    setDetailBox(null)
+    void run(
+      'Reading Google GEM-15 terrain…',
+      async (signal) => {
+        const [{ readGem15Window }, { rasterDeps }] = await Promise.all([
+          import('./dev-forestry-roads/gem15Dem'),
+          import('@/components/raster-data/rasterDeps'),
+        ])
+        const { openUrl } = rasterDeps(signal)
+        const loaded = await readGem15Window(
+          area,
+          async (url) => (await openUrl(url)) as unknown as import('geotiff').GeoTIFF | null,
+          signal,
+        )
+        if (signal.aborted) return
+        w.setSource(loaded.source)
+        w.update((current) => ({ ...current, terrain: loaded.metadata, scenario: undefined }), 'Load GEM-15 terrain')
+        w.enablePersistence()
+        planDisplay.fit('terrain')
+        w.setNotice(
+          `Google GEM-15 terrain loaded · ${loaded.coveragePercent.toFixed(1)}% of the area has elevations. 15 m and experimental: screening only.${loaded.missing.length ? ` Not published: ${loaded.missing.join(', ')}.` : ''}${loaded.otherZone.length ? ` Left out, in another UTM zone: ${loaded.otherZone.join(', ')}.` : ''}`,
+        )
+      },
+      { label: 'Cancel GEM-15 read', notice: 'GEM-15 read cancelled.' },
+    )
+  }
   const downloadDetailAreas = (boxes: DemBox[], nearbyFsr: boolean) => {
     setDetailOpen(false)
     setDetailBox(boxes.map((b) => b.window.quad))
@@ -3624,11 +3652,13 @@ export default function DevForestryRoads({
           .filter((f) => ('role' in f && f.role === 'proposed-road') || ('kind' in f && f.kind === 'harvest'))
           .map((f) => f.id),
       )
-      setImportedDetailAreas(
-        projectDetailAreas(result.project).filter((a) => ids.has(a.id.slice(a.id.indexOf(':') + 1))),
-      )
-      setDetailView([])
-      setDetailOpen(true)
+      const areas = projectDetailAreas(result.project).filter((a) => ids.has(a.id.slice(a.id.indexOf(':') + 1)))
+      // Nothing designed came in (every layer reference): no boxes to prepare, and no empty dialog.
+      if (areas.length) {
+        setImportedDetailAreas(areas)
+        setDetailView([])
+        setDetailOpen(true)
+      }
     }
     const keys = choices.map(({ file }) => file.fileName)
     const buffers = (result.project.cutblockBuffers ?? []).filter(({ layer }) => keys.includes(layer))
@@ -6858,6 +6888,7 @@ export default function DevForestryRoads({
           onLoad={loadDetailArea}
           onLoadFiles={loadLidarBcFiles}
           onLoadCded={loadCdedFiles}
+          onLoadGem15={loadGem15Area}
           initialSource={detailStart?.source}
           initialAreaId={detailStart?.areaId}
         />

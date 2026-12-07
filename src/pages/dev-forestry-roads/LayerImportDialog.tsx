@@ -90,8 +90,13 @@ export function LayerImportDialog({
   const [included, setIncluded] = useState(() => files.map((file) => file.selected ?? file.pdf?.selected ?? true))
   // A terrain chosen here is the import's ground: the 1 m DEM boxes start off unless asked for.
   const terrainIncluded = choices.some((choice, i) => included[i] && choice.role === 'terrain')
+  // Boxes are prepared for what is being designed (proposed roads, planned blocks), never reference
+  // layers: with none included there is nothing to box, so the option is off and says why.
+  const designIncluded = choices.some(
+    (choice, i) => included[i] && (choice.role === 'proposed-road' || choice.role === 'planned-block'),
+  )
   const [prepareDemChoice, setPrepareDem] = useState<boolean | null>(null)
-  const prepareDem = prepareDemChoice ?? !terrainIncluded
+  const prepareDem = designIncluded && (prepareDemChoice ?? !terrainIncluded)
   const [loadRoads, setLoadRoads] = useState(true)
   const [fillBeyondContours, setFillBeyondContours] = useState(true)
   // Off unless asked for: it is an estimate between contours, and takes about a minute.
@@ -433,9 +438,20 @@ export function LayerImportDialog({
           Reference layers start hidden. Planned blocks and loaded roads are shown.
         </p>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={prepareDem} onChange={(e) => setPrepareDem(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={prepareDem}
+            disabled={!designIncluded}
+            onChange={(e) => setPrepareDem(e.target.checked)}
+          />
           Prepare 1 m DEM download boxes after import
         </label>
+        {!designIncluded && (
+          <p className="text-xs text-muted-foreground" data-testid="layer-import-dem-note">
+            DEM boxes are prepared for proposed roads and planned blocks. Choose one of those roles for a layer to
+            prepare its boxes.
+          </p>
+        )}
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
         {gisRows.map((index) => renderRow(index))}
         {sheetGroups.length > 1 && (
