@@ -61,16 +61,18 @@ export function useLayerGallery(storage: string): LayerGalleryState {
     () => choices.flatMap((choice) => (galleryLayer(choice.id) ? [{ choice, layer: galleryLayer(choice.id)! }] : [])),
     [choices],
   )
-  return {
-    entries,
-    has: useCallback((id: string) => choices.some((c) => c.id === id), [choices]),
-    full: choices.length >= MAX_GALLERY_LAYERS,
-    add: useCallback((layer: GalleryLayer) => change((c) => addChoice(c, layer)), [change]),
-    remove: useCallback((id: string) => change((c) => removeChoice(c, id)), [change]),
-    update: useCallback(
-      (id: string, patch: Partial<Omit<GalleryChoice, 'id'>>) => change((c) => updateChoice(c, id, patch)),
-      [change],
-    ),
-    move: useCallback((id: string, delta: -1 | 1) => change((c) => moveChoice(c, id, delta)), [change]),
-  }
+  const has = useCallback((id: string) => choices.some((c) => c.id === id), [choices])
+  const add = useCallback((layer: GalleryLayer) => change((c) => addChoice(c, layer)), [change])
+  const remove = useCallback((id: string) => change((c) => removeChoice(c, id)), [change])
+  const update = useCallback(
+    (id: string, patch: Partial<Omit<GalleryChoice, 'id'>>) => change((c) => updateChoice(c, id, patch)),
+    [change],
+  )
+  const move = useCallback((id: string, delta: -1 | 1) => change((c) => moveChoice(c, id, delta)), [change])
+  const full = choices.length >= MAX_GALLERY_LAYERS
+  // One object while nothing changes, so a frame or a memo that holds it changes only with the layers.
+  return useMemo(
+    () => ({ entries, has, full, add, remove, update, move }),
+    [entries, has, full, add, remove, update, move],
+  )
 }

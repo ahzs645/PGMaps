@@ -2,16 +2,33 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { Map as MapLibreMap, MapOptions } from 'maplibre-gl'
 import type { LidarControl } from 'maplibre-gl-lidar'
 import { captureMapImage } from '@pgmaps/geo-toolkit/map/map-capture'
-import { ImageDown } from 'lucide-react'
+import { ImageDown, Layers, Layers3, Mountain } from 'lucide-react'
+import {
+  GalleryLayerGroup,
+  galleryLayerSwitches,
+  type GalleryLayersEntry,
+} from '@/components/layer-gallery/GalleryLayerGroup'
+import { GalleryMapLayers, type GalleryAnchor } from '@/components/layer-gallery/GalleryMapLayers'
+import { LayerGalleryDialog } from '@/components/layer-gallery/LayerGalleryDialog'
+import { useGalleryIdentify } from '@/components/layer-gallery/useGalleryIdentify'
+import {
+  BaseMapGroup,
+  LayerSwitchGroup,
+  type BasemapChoice,
+  type MapLayerSwitch,
+} from '@/components/map-layers/LayerTree'
+import { MapLayersPane } from '@/components/map-layers/MapLayersPane'
+import { firstSymbolLayerId } from '@/lib/layerGallery/order'
 import { Map as ToolkitMap, MapControls, MapScaleBar, useMap, type MapLayersOverlay } from '@/components/ui/map'
 import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
+import { MapControlButton } from '@/components/ui/map-control-button'
 import { MapFloatingPanel } from '@/components/ui/map-overlays'
 import { RegionalTerrain } from '@/components/ui/map-regional-relief'
 import {
-  BASEMAP_CHOICES,
   basemapStyles,
-  MapBasemapControl,
+  IMAGERY_BASEMAPS,
   SatelliteImagery,
+  type ImageryBasemap,
 } from '@/components/ui/map-satellite-imagery'
 import { MAX_DEM_ZOOM, TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
 import { applyBasemapLabels, IMAGERY_ANCHOR, installLidarAnchors, RELIEF_ANCHOR, type Basemap } from './basemaps'
@@ -75,29 +92,150 @@ export function RegionalHillshade() {
   )
 }
 
+/** Gallery layers on a LiDAR map carry this prefix (`lidar-gallery-vri`, and its hand-off's `-handoff`). */
+export const LIDAR_GALLERY_PREFIX = 'lidar-gallery-'
+
 /**
- * The shared basemap picker (`MapBasemapControl`), fed from the LiDAR workspace, which keeps the
- * choice for every tool. Outside the workspace it shows nothing.
+ * Gallery layers sit over the imagery and the regional relief and under every LiDAR product: directly under the first
+ * layer above `RELIEF_ANCHOR` that is not one of theirs. A map without the anchors (the coverage and tile maps) takes
+ * them under its first label.
  */
-export function LidarBasemapControl({ overlays }: { overlays?: ReadonlyArray<MapLayersOverlay> }) {
+export const lidarGalleryAnchor: GalleryAnchor = (layers) => {
+  const relief = layers.findIndex((layer) => layer.id === RELIEF_ANCHOR)
+  if (relief < 0) return firstSymbolLayerId(layers)
+  return layers.slice(relief + 1).find((layer) => !layer.id.startsWith(LIDAR_GALLERY_PREFIX))?.id
+}
+
+/** Why *What's here?* is off on the LiDAR maps: their clicks pick tiles, trees and samples. */
+const LIDAR_IDENTIFY_OFF = 'The LiDAR tools keep the map’s clicks for their own picks (tiles, trees, samples).'
+
+const NO_GALLERY: GalleryLayersEntry['state']['entries'] = []
+
+/**
+ * The workspace's gallery layers on this map. `LidarLayersControl` draws them on the map it sits on; a map without the
+ * control (a side-by-side panel) renders this to draw them too. *What's here?* is off on these maps, so picks go nowhere.
+ */
+export function LidarGalleryLayers() {
   const frame = useLidarFrame()
   if (!frame) return null
   return (
-    <MapBasemapControl
-      choices={BASEMAP_CHOICES}
-      value={frame.basemap}
-      onChange={frame.setBasemap}
-      overlays={[
-        ...(overlays ?? []),
-        {
-          id: 'terrain3d',
-          label: '3D terrain',
-          description: 'Light regional terrain (about 20 m), on every LiDAR map',
-          checked: frame.terrain3d,
-          onCheckedChange: frame.setTerrain3d,
-        },
-      ]}
+    <GalleryMapLayers
+      entries={frame.gallery.entries}
+      prefix={LIDAR_GALLERY_PREFIX}
+      anchor={lidarGalleryAnchor}
+      onPick={ignorePick}
     />
+  )
+}
+const ignorePick = () => undefined
+
+/**
+ * The LiDAR maps' Layers: a button in the map's control stack that opens the shared Layers pane (`MapLayersPane`,
+ * docs/shared-ui.md, **Layers lists**) beside the map, fed from the workspace's choices so every tool's map follows
+ * them: the basemap (Map, Satellite, or hidden to a plain background), the map's own `overlays`, the gallery's
+ * reference layers (drawn here too, `GalleryMapLayers`) and 3D terrain, which *Hide all* leaves alone.
+ * Outside the workspace it shows nothing.
+ */
+export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapLayersOverlay> }) {
+  const frame = useLidarFrame()
+  const { map } = useMap()
+  const [open, setOpen] = useState(false)
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const identify = useGalleryIdentify(frame?.gallery.entries ?? NO_GALLERY)
+  // The basemap hidden is *None*; showing it again goes back to the one last shown.
+  const [lastShown, setLastShown] = useState<ImageryBasemap>('map')
+  // A pick in *Change* shows the basemap it picks, which the row asks for right after the pick.
+  const picked = useRef<ImageryBasemap | null>(null)
+  if (frame && frame.basemap !== 'none' && frame.basemap !== lastShown) setLastShown(frame.basemap)
+  if (!frame) return null
+  const basemap: BasemapChoice = {
+    value: frame.basemap === 'none' ? lastShown : frame.basemap,
+    options: IMAGERY_BASEMAPS,
+    onChange: (value) => {
+      picked.current = value as ImageryBasemap
+      frame.setBasemap(value as ImageryBasemap)
+    },
+    shown: frame.basemap !== 'none',
+    onShownChange: (shown) => {
+      const choice = picked.current
+      picked.current = null
+      if (!shown) frame.setBasemap('none')
+      else if (!choice && frame.basemap === 'none') frame.setBasemap(lastShown)
+    },
+  }
+  const mapLayers: MapLayerSwitch[] = (overlays ?? []).map((overlay) => ({
+    key: overlay.id,
+    name: typeof overlay.label === 'string' ? overlay.label : overlay.id,
+    description: typeof overlay.description === 'string' ? overlay.description : '',
+    visible: overlay.checked,
+    unavailable: overlay.disabled
+      ? frame.basemap === 'none'
+        ? 'Not drawn while the basemap is hidden'
+        : 'Not available on this map now'
+      : undefined,
+    onVisibleChange: overlay.onCheckedChange,
+  }))
+  const terrain: MapLayerSwitch = {
+    key: 'terrain3d',
+    name: '3D terrain',
+    description: 'Light regional terrain (about 20 m), on every LiDAR map',
+    visible: frame.terrain3d,
+    onVisibleChange: frame.setTerrain3d,
+  }
+  const gallery: GalleryLayersEntry = {
+    state: frame.gallery,
+    identify,
+    identifyDisabled: LIDAR_IDENTIFY_OFF,
+    map,
+    onBrowse: () => setGalleryOpen(true),
+  }
+  return (
+    <>
+      <LidarGalleryLayers />
+      <MapControlButton
+        label="Layers"
+        pressed={open}
+        testId="lidar-map-layers-button"
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Layers className="size-4" aria-hidden="true" />
+      </MapControlButton>
+      {open && (
+        <MapLayersPane
+          onClose={() => setOpen(false)}
+          label="LiDAR map layers"
+          overlays={[...mapLayers, ...galleryLayerSwitches(gallery)]}
+          basemap={basemap}
+          testId="lidar-map-layers"
+        >
+          <LayerSwitchGroup
+            name="Map"
+            title="Drawn on every LiDAR map"
+            icon={<Layers3 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+            layers={mapLayers}
+          />
+          <GalleryLayerGroup
+            gallery={gallery}
+            title="Reference layers from the layer gallery, drawn over the imagery and relief and under the LiDAR layers"
+            testId="lidar-gallery-layers"
+            addTestId="lidar-gallery-add"
+          />
+          <LayerSwitchGroup
+            name="Terrain"
+            title="3D terrain is its own choice: Hide all leaves it as it is"
+            icon={<Mountain className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+            layers={[terrain]}
+          />
+          <BaseMapGroup basemap={basemap} />
+        </MapLayersPane>
+      )}
+      <LayerGalleryDialog
+        open={galleryOpen}
+        onOpenChange={setGalleryOpen}
+        gallery={frame.gallery}
+        note="They are drawn on every LiDAR map over the imagery and under the LiDAR layers, for reference only."
+      />
+    </>
   )
 }
 
@@ -135,25 +273,15 @@ function SaveMapImage({ overlays }: { overlays?: () => Promise<CanvasImageSource
     }
   }
   return (
-    // One more group in the map's control stack, drawn as the toolkit draws its own.
-    <div className="flex flex-col overflow-hidden rounded-md border border-border bg-background shadow-sm">
-      <button
-        type="button"
-        className="flex size-11 items-center justify-center transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-accent/40 workspace-desktop:size-8 touch:!size-11"
-        aria-label="Save map image"
-        title="Save map image"
-        disabled={saving}
-        onClick={() => void save()}
-      >
-        <ImageDown className="size-4" aria-hidden="true" />
-      </button>
-    </div>
+    <MapControlButton label="Save map image" disabled={saving} onClick={() => void save()}>
+      <ImageDown className="size-4" aria-hidden="true" />
+    </MapControlButton>
   )
 }
 
 /**
  * The app's map for LiDAR work: the same basemaps as every other map, following the theme, with
- * the basemap picker in its control stack.
+ * its Layers in its control stack.
  *
  * A theme or basemap change replaces the map's style, and the new style holds none of the layers
  * a page added itself. On the first load and after every such change this map puts its anchors
@@ -182,7 +310,7 @@ export function LidarMap({
   basemap: Basemap
   /** Draw the basemap's labels. */
   labels?: boolean
-  /** Extra switches for the map's Basemap panel. */
+  /** Extra switches for the map's Layers pane. */
   overlays?: ReadonlyArray<MapLayersOverlay>
   label?: string
   onMapCreate: (map: MapLibreMap) => void | (() => void)
@@ -245,7 +373,7 @@ export function LidarMap({
       showLoadingOverlay={false}
       controls={
         <MapControls position="top-right" showZoom showCompass draggableCompass showFullscreen>
-          <LidarBasemapControl overlays={overlays} />
+          <LidarLayersControl overlays={overlays} />
           {saveImage && <SaveMapImage overlays={imageOverlays} />}
         </MapControls>
       }

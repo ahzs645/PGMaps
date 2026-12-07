@@ -16,6 +16,9 @@ import {
   type WorkflowData,
 } from './analysisWorkflows'
 vi.mock('@/components/layout/MapSectionLayout', () => import('@/pages/dev-lidar/testing/mapSectionLayoutStub'))
+vi.mock('@/components/interfaces/RibbonTaskPane', async (importOriginal) =>
+  (await import('@/pages/dev-lidar/testing/ribbonPaneColumnsStub')).ribbonPaneColumnsStub(importOriginal),
+)
 // A closed styled dropdown renders no options to static markup; the double lists them.
 vi.mock('@/components/ui/styled-select', async (actual) => ({
   ...(await actual<typeof import('@/components/ui/styled-select')>()),

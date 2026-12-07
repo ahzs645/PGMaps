@@ -201,7 +201,8 @@ _Show all_ as an eye in its title bar beside Close (`LayersHideAllButton`, throu
 A layer read from the network (imagery, a gallery layer) is `alone`: _Hide all_ and a group's eye hide
 it, and only its own eye shows it again. The road designer's Layers (`ReferencePanel.tsx`) builds
 its pane from the same pieces, with the project's layers, roads and terrain; the visual quality plan
-uses `MapLayersPane` as it is. Never give a page its own tree, row or _Hide all_.
+and the LiDAR maps (`LidarLayersControl`, docked by `LidarToolLayout`) use `MapLayersPane` as it is.
+Never give a page its own tree, row or _Hide all_.
 
 ### Search comboboxes
 
@@ -1162,8 +1163,8 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   as the road plan covers its basemap with a background layer
   (`PLANE_BACKGROUND`); otherwise pass `IMAGERY_BASEMAPS`. Users: the LiDAR
   maps and the LiDAR road restoration map, the road-design plan and the
-  visual-quality road view. The road-design and visual-quality plans list their
-  basemap in their Layers pane (`BaseMapGroup`, below).
+  visual-quality road view. The road-design and visual-quality plans and the
+  LiDAR maps list their basemap in their Layers pane (`BaseMapGroup`, below).
 
 - Drawing and measuring on a map: `src/lib/geo/mapSketch.ts` holds the rules
   (DOM-free, unit-tested) and `map-sketch.tsx` the map side, lifted from
