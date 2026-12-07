@@ -2549,10 +2549,15 @@ function DevForestryVisuals({
           ...told,
         }
       }
-      const [jspdf, { brandForExport }] = await Promise.all([import('jspdf'), import('@/branding/store')])
+      const [jspdf, { brandForExport }, { printedPdfLogo }] = await Promise.all([
+        import('jspdf'),
+        import('@/branding/store'),
+        import('@/branding/raster'),
+      ])
+      const [{ brand }, logo] = await Promise.all([brandForExport(), printedPdfLogo()])
       return {
-        // The export brand's faces on the note's text, with its PDF fonts on.
-        blob: new Blob([blockNotePdf(note, jspdf, (await brandForExport()).brand)], { type: 'application/pdf' }),
+        // The export brand's faces on the note's text, with its PDF fonts on, and the printed logo by its title.
+        blob: new Blob([blockNotePdf(note, jspdf, brand, logo)], { type: 'application/pdf' }),
         fileName: blockNoteFileName(note, 'pdf'),
         ...told,
       }

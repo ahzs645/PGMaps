@@ -315,6 +315,32 @@ describe('field brief PDF', () => {
     expect((text.match(/\/I\d+ Do/g) ?? []).length).toBe(2)
   })
 
+  it('prints the logo at the title line’s right', () => {
+    const brief = buildFieldBrief({
+      block,
+      targets,
+      viewpoint: road,
+      landform,
+      result,
+      stale: false,
+      assessment: assessVia({ objectiveId: 'retention', result, review: {} }),
+      review: {},
+      savedViews: [],
+      images: {},
+      generatedAt: new Date(2026, 10, 11, 12),
+    })
+    const logo = {
+      dataUrl:
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAGklEQVR4nAXBgQEAIAjAIOxyvXyBEHrD3pYPOYQGgMCnEHEAAAAASUVORK5CYII=',
+      format: 'PNG' as const,
+      width: 3,
+      height: 2,
+    }
+    const images = (bytes: ArrayBuffer) =>
+      (new TextDecoder('latin1').decode(new Uint8Array(bytes)).match(/\/I\d+ Do/g) ?? []).length
+    expect(images(fieldBriefPdf(brief, jspdf, undefined, logo))).toBe(images(fieldBriefPdf(brief, jspdf)) + 1)
+  })
+
   it('still writes a brief with no viewpoint, run or openings', () => {
     const brief = buildFieldBrief({
       block,

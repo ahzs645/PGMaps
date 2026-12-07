@@ -2002,9 +2002,10 @@ export function useVisualsExport(input: {
           ],
           generatedAt: new Date(),
         })
-        const jspdf = await import('jspdf')
+        const [jspdf, { printedPdfLogo }] = await Promise.all([import('jspdf'), import('@/branding/raster')])
+        const logo = await printedPdfLogo(branding)
         return {
-          blob: new Blob([fieldBriefPdf(brief, jspdf, exportBrand(branding))], { type: 'application/pdf' }),
+          blob: new Blob([fieldBriefPdf(brief, jspdf, exportBrand(branding), logo)], { type: 'application/pdf' }),
           fileName: fieldBriefFileName(brief),
         }
       }

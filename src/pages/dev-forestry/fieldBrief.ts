@@ -18,7 +18,7 @@
  * jsPDF's standard fonts are WinAnsi.
  */
 import type { ExportBrand } from '@/branding/model'
-import { brandHelvetica, configurePdfBrand } from '@/branding/pdf'
+import { brandHelvetica, configurePdfBrand, drawPdfLogoRight, type PdfLogo } from '@/branding/pdf'
 import { pdfText as foldText } from '@/lib/mapSheet/renderPdf'
 
 import type { NoteImage } from './blockNote'
@@ -492,6 +492,8 @@ export function fieldBriefPdf(
   { jsPDF }: PdfModule,
   /** The export brand: its faces on the brief's text, with its PDF fonts on. */
   brand?: ExportBrand,
+  /** The printed logo (the user's own, else the brand's), at the title line's right. */
+  logo?: PdfLogo | null,
 ): ArrayBuffer {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
   if (brand) brandHelvetica(pdf, configurePdfBrand(pdf, brand))
@@ -539,9 +541,15 @@ export function fieldBriefPdf(
   }
 
   footer()
-  // Title
-  setText(15, 'bold')
-  pdf.text(pdfText(`${brief.blockName} · Field brief`), margin, y + 5)
+  // Title, with the printed logo at the line's right.
+  const logoWidth = drawPdfLogoRight(pdf, logo, width - margin, y, 40, 10)
+  const title = pdfText(`${brief.blockName} · Field brief`)
+  const room = inner - (logoWidth ? logoWidth + 4 : 0)
+  // A long block name steps the title down rather than running under the logo.
+  let titleSize = 15
+  setText(titleSize, 'bold')
+  while (titleSize > 10 && pdf.getTextWidth(title) > room) setText((titleSize -= 0.5), 'bold')
+  pdf.text(title, margin, y + 5)
   setText(9, 'normal', MUTED)
   pdf.text(
     pdfText(`${layoutStageLabel(brief.stage)} VIA · for the layout crew · ${localIsoDate(brief.generatedAt)}`),

@@ -80,6 +80,19 @@ describe('block note export', () => {
     expect(workbook.getWorksheet('Other Considerations')!.getCell('C3').value).toBeNull()
   })
 
+  it('prints the logo by the first page’s title', () => {
+    const logo = {
+      dataUrl:
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAGklEQVR4nAXBgQEAIAjAIOxyvXyBEHrD3pYPOYQGgMCnEHEAAAAASUVORK5CYII=',
+      format: 'PNG' as const,
+      width: 3,
+      height: 2,
+    }
+    const images = (bytes: ArrayBuffer) =>
+      (new TextDecoder('latin1').decode(new Uint8Array(bytes)).match(/\/I\d+ Do/g) ?? []).length
+    expect(images(blockNotePdf(note(), jspdf, undefined, logo))).toBe(images(blockNotePdf(note(), jspdf)) + 1)
+  })
+
   it('writes a PDF: the lead view with the note beside it, then the rest', () => {
     const bytes = new Uint8Array(blockNotePdf(note(), jspdf))
     const text = new TextDecoder('latin1').decode(bytes)

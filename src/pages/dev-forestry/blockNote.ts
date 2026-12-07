@@ -31,7 +31,7 @@
  * exceljs and jsPDF are passed in, so the tests write real files in Node.
  */
 import type { ExportBrand } from '@/branding/model'
-import { brandHelvetica, configurePdfBrand } from '@/branding/pdf'
+import { brandHelvetica, configurePdfBrand, drawPdfLogoRight, type PdfLogo } from '@/branding/pdf'
 import type { NarrativeSentence } from './visualsNarrative'
 
 export type NoteImage = {
@@ -416,6 +416,8 @@ export function blockNotePdf(
   { jsPDF }: PdfModule,
   /** The export brand: its faces on the note's text, with its PDF fonts on. */
   brand?: ExportBrand,
+  /** The printed logo (the user's own, else the brand's), at the first page's title line's right. */
+  logo?: PdfLogo | null,
 ): ArrayBuffer {
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' })
   if (brand) brandHelvetica(pdf, configurePdfBrand(pdf, brand))
@@ -436,7 +438,8 @@ export function blockNotePdf(
     pdf.setTextColor(17, 24, 39)
   }
 
-  // Page 1: the view from the viewpoint, with the block's note beside it.
+  // Page 1: the view from the viewpoint, with the block's note beside it, and the printed logo at the title's right.
+  drawPdfLogoRight(pdf, logo, width - margin, margin - 2.5, 36, 8)
   pdf.setFont('helvetica', 'bold')
   pdf.setFontSize(15)
   pdf.text(`${note.blockName} · Visual quality note`, margin, margin + 4)
