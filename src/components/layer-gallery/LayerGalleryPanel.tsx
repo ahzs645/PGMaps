@@ -1,6 +1,8 @@
 /**
- * The gallery layers on a map, as a card: each shown or hidden, in which style and how opaque, its
- * legend, moved up or down or taken off; *What's here* reads every shown layer under a click.
+ * The gallery layers on a map: each shown or hidden, in which style and how opaque, its legend, moved
+ * up or down or taken off; *What's here* reads every shown layer under a click. The parts
+ * (`GalleryLayerSettings`, `GalleryIdentifyControl`) are what a map's own Layers list shows under a
+ * gallery row (the road designer's); `LayerGalleryPanel` is the card for a map without such a list.
  */
 import { useContext, useEffect, useState } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
@@ -85,6 +87,84 @@ function Legend({ entry }: { entry: GalleryEntry }) {
   )
 }
 
+/** Where a shown layer is not drawn yet: it starts nearer in than the map's zoom. */
+export function galleryDrawnFrom(entry: GalleryEntry, zoom: number): number | null {
+  const minZoom = entry.layer.access.kind === 'wms' ? entry.layer.access.minZoom : 0
+  return entry.choice.visible && zoom < minZoom ? minZoom : null
+}
+
+/** A gallery layer's own settings, under its row: style, opacity, legend, caution, order, its page and credit. */
+export function GalleryLayerSettings({
+  entry,
+  index,
+  count,
+  gallery,
+}: {
+  entry: GalleryEntry
+  index: number
+  count: number
+  gallery: LayerGalleryState
+}) {
+  const { choice, layer } = entry
+  const styles = layer.access.styles
+  return (
+    <div className="space-y-2 py-1 text-xs" data-testid={`gallery-settings-${layer.id}`}>
+      {styles.length > 1 && (
+        <StyledSelect
+          aria-label={`${layer.label} style`}
+          value={choice.style}
+          onValueChange={(style) => gallery.update(layer.id, { style })}
+          options={styles.map((s) => ({ value: s.id, label: s.label }))}
+          className="h-7 w-full py-0 md:text-xs"
+        />
+      )}
+      <label className="flex items-center gap-2">
+        <span className="shrink-0 text-muted-foreground">Opacity</span>
+        <Slider
+          aria-label={`${layer.label} opacity`}
+          min={5}
+          max={100}
+          step={5}
+          value={[Math.round(choice.opacity * 100)]}
+          onValueChange={([value]) => gallery.update(layer.id, { opacity: value / 100 })}
+        />
+        <span className="w-8 shrink-0 text-right tabular-nums">{Math.round(choice.opacity * 100)}%</span>
+      </label>
+      <Legend entry={entry} />
+      {layer.caution && <p className="text-muted-foreground">{layer.caution}</p>}
+      <div className="flex items-center gap-1">
+        <Button
+          size="2xs"
+          variant="ghost"
+          disabled={index === 0}
+          onClick={() => gallery.move(layer.id, -1)}
+          aria-label={`Draw ${layer.label} higher`}
+        >
+          <ArrowUp aria-hidden="true" /> Up
+        </Button>
+        <Button
+          size="2xs"
+          variant="ghost"
+          disabled={index === count - 1}
+          onClick={() => gallery.move(layer.id, 1)}
+          aria-label={`Draw ${layer.label} lower`}
+        >
+          <ArrowDown aria-hidden="true" /> Down
+        </Button>
+        <a
+          href={layer.page}
+          target="_blank"
+          rel="noreferrer"
+          className="ml-auto text-link hover:text-link-hover hover:underline"
+        >
+          About
+        </a>
+      </div>
+      <p className="text-2xs text-muted-foreground">{layer.credit}</p>
+    </div>
+  )
+}
+
 function LayerRow({
   entry,
   index,
@@ -100,8 +180,7 @@ function LayerRow({
 }) {
   const [open, setOpen] = useState(false)
   const { choice, layer } = entry
-  const minZoom = layer.access.kind === 'wms' ? layer.access.minZoom : 0
-  const styles = layer.access.styles
+  const drawnFrom = galleryDrawnFrom(entry, zoom)
   return (
     <li className="py-1" data-testid={`gallery-row-${layer.id}`}>
       <div className="flex items-center gap-0.5">
@@ -135,63 +214,12 @@ function LayerRow({
           <X className="size-3" />
         </Button>
       </div>
-      {choice.visible && zoom < minZoom && (
-        <p className="ml-12 text-2xs text-muted-foreground">Drawn from zoom {minZoom}: zoom in to see it.</p>
+      {drawnFrom !== null && (
+        <p className="ml-12 text-2xs text-muted-foreground">Drawn from zoom {drawnFrom}: zoom in to see it.</p>
       )}
       {open && (
-        <div className="ml-6 mt-1 space-y-2 border-l pl-2">
-          {styles.length > 1 && (
-            <StyledSelect
-              aria-label={`${layer.label} style`}
-              value={choice.style}
-              onValueChange={(style) => gallery.update(layer.id, { style })}
-              options={styles.map((s) => ({ value: s.id, label: s.label }))}
-              className="h-7 w-full py-0 md:text-xs"
-            />
-          )}
-          <label className="flex items-center gap-2">
-            <span className="shrink-0 text-muted-foreground">Opacity</span>
-            <Slider
-              aria-label={`${layer.label} opacity`}
-              min={5}
-              max={100}
-              step={5}
-              value={[Math.round(choice.opacity * 100)]}
-              onValueChange={([value]) => gallery.update(layer.id, { opacity: value / 100 })}
-            />
-            <span className="w-8 shrink-0 text-right tabular-nums">{Math.round(choice.opacity * 100)}%</span>
-          </label>
-          <Legend entry={entry} />
-          {layer.caution && <p className="text-muted-foreground">{layer.caution}</p>}
-          <div className="flex items-center gap-1">
-            <Button
-              size="2xs"
-              variant="ghost"
-              disabled={index === 0}
-              onClick={() => gallery.move(layer.id, -1)}
-              aria-label={`Draw ${layer.label} higher`}
-            >
-              <ArrowUp aria-hidden="true" /> Up
-            </Button>
-            <Button
-              size="2xs"
-              variant="ghost"
-              disabled={index === count - 1}
-              onClick={() => gallery.move(layer.id, 1)}
-              aria-label={`Draw ${layer.label} lower`}
-            >
-              <ArrowDown aria-hidden="true" /> Down
-            </Button>
-            <a
-              href={layer.page}
-              target="_blank"
-              rel="noreferrer"
-              className="ml-auto text-link hover:text-link-hover hover:underline"
-            >
-              About
-            </a>
-          </div>
-          <p className="text-2xs text-muted-foreground">{layer.credit}</p>
+        <div className="ml-6 mt-1 border-l pl-2">
+          <GalleryLayerSettings entry={entry} index={index} count={count} gallery={gallery} />
         </div>
       )}
     </li>
@@ -242,7 +270,7 @@ function IdentifyResults({ identify, entries }: { identify: GalleryIdentify; ent
 }
 
 /** The map's whole zoom level, followed as the map moves (each level once, not every frame). */
-function useWholeZoom(map: MapLibreMap | null | undefined) {
+export function useWholeZoom(map: MapLibreMap | null | undefined) {
   const [zoom, setZoom] = useState(() => (map ? Math.floor(map.getZoom()) : 0))
   useEffect(() => {
     if (!map) return
@@ -254,6 +282,47 @@ function useWholeZoom(map: MapLibreMap | null | undefined) {
     }
   }, [map])
   return zoom
+}
+
+/** *What's here?*: holds the map's clicks while on, and lists what each shown layer holds at the last click. */
+export function GalleryIdentifyControl({
+  identify,
+  entries,
+  disabled,
+}: {
+  identify: GalleryIdentify
+  entries: readonly GalleryEntry[]
+  /** Why it cannot take the map's clicks now (another tool holds them), or undefined. */
+  disabled?: string
+}) {
+  return (
+    <div className="space-y-1.5 text-xs">
+      <Button
+        size="xs"
+        variant={identify.active ? 'secondary' : 'outline'}
+        aria-pressed={identify.active}
+        disabled={!identify.active && !!disabled}
+        title={!identify.active ? disabled : undefined}
+        onClick={() => identify.setActive(!identify.active)}
+        data-testid="layer-gallery-identify"
+      >
+        <Crosshair aria-hidden="true" />
+        {identify.active ? 'Stop reading the map' : "What's here?"}
+      </Button>
+      {identify.active && <IdentifyResults identify={identify} entries={entries} />}
+    </div>
+  )
+}
+
+/** What gallery layers are, behind an (i). */
+export function GalleryAboutTip() {
+  return (
+    <InfoTip label="About gallery layers" bubbleClassName="max-w-72">
+      Reference layers from the layer gallery, read live from their publishers (DataBC&apos;s map service, the prepared
+      CCISS map). For reference only: they are never a constraint, never feed a search, a run or a figure, and never go
+      in a project or scene file. Each layer&apos;s legend and credit are under its row.
+    </InfoTip>
+  )
 }
 
 export function LayerGalleryPanel({
@@ -289,11 +358,7 @@ export function LayerGalleryPanel({
       <div className="flex items-center gap-1">
         <Layers3 className="size-3.5 shrink-0" aria-hidden="true" />
         <h3 className="min-w-0 flex-1 truncate font-semibold">Gallery layers</h3>
-        <InfoTip label="About gallery layers" bubbleClassName="max-w-72">
-          Reference layers from the layer gallery, read live from their publishers (DataBC&apos;s map service, the
-          prepared CCISS map). For reference only: they are never a constraint, never feed a search, a run or a figure,
-          and never go in a project or scene file. Each layer&apos;s legend and credit are under its row.
-        </InfoTip>
+        <GalleryAboutTip />
         <Button
           size="icon-2xs"
           variant="ghost"
@@ -319,20 +384,8 @@ export function LayerGalleryPanel({
       {!folded && (
         <div className="mt-1 space-y-2">
           {entries.some((e) => e.choice.visible) && (
-            <div className="space-y-1.5 border-b pb-2">
-              <Button
-                size="xs"
-                variant={identify.active ? 'secondary' : 'outline'}
-                aria-pressed={identify.active}
-                disabled={!identify.active && !!identifyDisabled}
-                title={!identify.active ? identifyDisabled : undefined}
-                onClick={() => identify.setActive(!identify.active)}
-                data-testid="layer-gallery-identify"
-              >
-                <Crosshair aria-hidden="true" />
-                {identify.active ? 'Stop reading the map' : "What's here?"}
-              </Button>
-              {identify.active && <IdentifyResults identify={identify} entries={entries} />}
+            <div className="border-b pb-2">
+              <GalleryIdentifyControl identify={identify} entries={entries} disabled={identifyDisabled} />
             </div>
           )}
           {entries.length === 0 ? (

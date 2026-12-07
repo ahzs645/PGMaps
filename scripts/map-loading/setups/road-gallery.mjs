@@ -1,3 +1,4 @@
+/* global document */
 // The road plan's layer gallery: the forest inventory (VRI) read from DataBC's WMS, then changes of style
 // (hand-offs between two styles that both fill the view; an outlines-only style reads as empty).
 //   --url 'http://127.0.0.1:42320/dev/forestry/road-design?interface=ribbon&example=training'
@@ -16,15 +17,17 @@ export async function setup({ page }) {
   await dialog.getByTestId('layer-gallery-search').fill('VRI')
   await dialog.getByRole('button', { name: 'Add Forest inventory (VRI rank 1) to the map' }).click()
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Fullscreen Plan · alignment & terrain', exact: true }).click()
+  // The layer's settings are under its row in the Layers list, which the gallery opened beside the plan.
+  await page
+    .getByTestId('road-gallery-layers')
+    .locator('[data-gallery-layer="vri"]')
+    .getByRole('button', { name: 'Forest inventory (VRI rank 1)', exact: true })
+    .click()
   await page.waitForTimeout(500)
 }
 
 const chooseStyle = async (page, index) => {
-  const panel = page.getByTestId('layer-gallery-panel')
-  const fold = panel.getByRole('button', { name: /style and legend/ })
-  if (await fold.count()) await fold.first().click()
-  await panel.locator('[data-select-trigger]').first().click()
+  await page.getByTestId('gallery-settings-vri').locator('[data-select-trigger]').first().click()
   const list = page.getByRole('listbox').last()
   await list.waitFor()
   await list.getByRole('option').nth(index).click()

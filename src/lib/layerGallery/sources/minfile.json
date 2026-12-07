@@ -1,0 +1,45 @@
+{
+  "id": "minfile",
+  "label": "Mineral occurrences (MINFILE)",
+  "theme": "mining",
+  "detail": "MINFILE’s mineral occurrences, prospects and past and present producers, with their commodities and deposit type.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/minfile-mineral-occurrence-database",
+  "credit": "MINFILE mineral occurrences, BC Geological Survey, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["minfile", "mineral", "occurrence", "prospect", "producer", "geology", "deposit"],
+  "opacity": 0.9,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_MINERAL_TENURE.MINFIL_MINERAL_FILE",
+    "styles": [
+      {
+        "id": "3001",
+        "label": "By status"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "MINFILE_NUMBER",
+        "label": "MINFILE number"
+      },
+      {
+        "field": "MINFILE_NAME1",
+        "label": "Name"
+      },
+      {
+        "field": "STATUS_DESCRIPTION",
+        "label": "Status"
+      },
+      {
+        "field": "COMMODITY_DESCRIPTION1",
+        "label": "Main commodity"
+      },
+      {
+        "field": "DEPOSIT_TYPE_DESCRIPTION1",
+        "label": "Deposit type"
+      }
+    ]
+  }
+}

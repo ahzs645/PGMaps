@@ -1,0 +1,53 @@
+{
+  "id": "major-mine-permits",
+  "label": "Major mine permitted areas",
+  "theme": "mining",
+  "detail": "The areas permitted under the Mines Act for major mines (Mines Branch), with the permit and the mine’s operating status.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/permitted-mine-areas-major-mine",
+  "credit": "Permitted mine areas (major mines), Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["mine", "mines act", "permit", "major mine", "hsp"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_MINERAL_TENURE.HSP_MJR_MINES_PERMTTD_AREAS_SP",
+    "styles": [
+      {
+        "id": "7739",
+        "label": "Filled"
+      },
+      {
+        "id": "7738",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "MINE_NAME",
+        "label": "Mine"
+      },
+      {
+        "field": "MINE_NUMBER",
+        "label": "Mine number"
+      },
+      {
+        "field": "PERMIT_NO",
+        "label": "Permit"
+      },
+      {
+        "field": "STATUS_DESC",
+        "label": "Permit status"
+      },
+      {
+        "field": "OP_STATUS_DESC",
+        "label": "Operating status"
+      },
+      {
+        "field": "ISSUE_DATE",
+        "label": "Issued"
+      }
+    ]
+  }
+}

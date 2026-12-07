@@ -843,6 +843,7 @@ export default function DevForestryRoads({
   const [focusedConstraintId, setFocusedConstraintId] = useState<string | null>(null)
   const [focusedReferenceId, setFocusedReferenceId] = useState<string | null>(null)
   const [layersOpen, setLayersOpen] = useState(false)
+  const showGalleryLayers = useCallback(() => setLayersOpen(true), [])
   const [detailOpen, setDetailOpen] = useState(false)
   // Where Load 1 m DEM starts when something other than its button opens it (the section fixes).
   const [detailStart, setDetailStart] = useState<{ source: DetailSource; areaId?: string } | null>(null)
@@ -5822,7 +5823,11 @@ export default function DevForestryRoads({
     sentinel2: () => togglePlanOption(planDisplay.setShowSentinel),
     canopyHeight: () => togglePlanOption(planDisplay.setShowCanopy),
     forestData: () => togglePlanOption(planDisplay.setShowForestData),
-    layerGallery: () => planDisplay.openGallery(),
+    layerGallery: () => {
+      // The layers added are listed in Layers, so it opens beside the gallery (an investigation has none).
+      if (!investigation) setLayersOpen(true)
+      planDisplay.openGallery()
+    },
     earthworks: () => togglePlanOption(planDisplay.setShowEarthwork),
     lidar: () => requestTerrain('lidar'),
     regional: () => loadTerrain('regional'),
@@ -7518,6 +7523,8 @@ export default function DevForestryRoads({
                                     )
                                   }
                                   display={planDisplay}
+                                  // The Layers list lists the gallery's layers; an access investigation has none.
+                                  onShowGalleryLayers={investigation ? undefined : showGalleryLayers}
                                   toolPanel={drawToolPanel}
                                   selectedRange={investigation || terrainProfile ? undefined : selectedRange}
                                   onMapReady={onPlanReady}
@@ -8663,6 +8670,16 @@ export default function DevForestryRoads({
             onShownChange: planDisplay.setShowBasemap,
             ...(project.terrain.epsg === LOCAL_PLANE_EPSG
               ? { unavailable: 'A project on the flat plane has no basemap until it is placed on the map.' }
+              : {}),
+          }}
+          gallery={{
+            state: planDisplay.gallery,
+            identify: planDisplay.galleryIdentify,
+            identifyDisabled: planDisplay.galleryReadBlocked,
+            map: planDisplay.navigationMap,
+            onBrowse: planDisplay.openGallery,
+            ...(project.terrain.epsg === LOCAL_PLANE_EPSG
+              ? { unavailable: 'A project on the flat plane has no place on the map for gallery layers yet.' }
               : {}),
           }}
           terrain={{

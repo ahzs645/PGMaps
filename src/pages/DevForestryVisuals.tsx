@@ -946,10 +946,17 @@ function DevForestryVisuals({
   // Reference layers from the layer gallery (docs/layer-gallery.md): on the plan only, never in the scene or the run.
   const gallery = useLayerGallery('visuals')
   const [galleryOpen, setGalleryOpen] = useState(false)
-  const [galleryCardClosed, setGalleryCardClosed] = useState(false)
+  // The gallery's card: its layers' styles, legends and *What's here?*, opened from Map tools like Tool sources (their
+  // eyes are also rows in the plan's Layers control).
+  const [galleryPanelOpen, setGalleryPanelOpen] = useState(false)
   const openGallery = () => {
-    setGalleryCardClosed(false)
+    setSourcesOpen(false)
+    setGalleryPanelOpen(true)
     setGalleryOpen(true)
+  }
+  const toggleGalleryPanel = () => {
+    if (!galleryPanelOpen) setSourcesOpen(false)
+    setGalleryPanelOpen(!galleryPanelOpen)
   }
   const galleryIdentify = useGalleryIdentify(gallery.entries)
   // *What's here?* holds the plan's clicks the way the measure tool does.
@@ -1745,7 +1752,13 @@ function DevForestryVisuals({
   const { active: galleryIdentifying, setActive: setGalleryIdentifying } = galleryIdentify
   // A drawing, a pick, the measure tool or the road view takes the plan's clicks back from *What's here?*.
   const galleryReadBlocked =
-    drive.active || drawMode !== 'none' || !!mapPick || measuring || galleryCardClosed || !gallery.entries.length
+    drive.active ||
+    drawMode !== 'none' ||
+    !!mapPick ||
+    measuring ||
+    !galleryPanelOpen ||
+    sourcesOpen ||
+    !gallery.entries.length
   useEffect(() => {
     if (galleryIdentifying && galleryReadBlocked) setGalleryIdentifying(false)
   }, [galleryIdentifying, galleryReadBlocked, setGalleryIdentifying])
@@ -9554,14 +9567,20 @@ function DevForestryVisuals({
           title={`${TOOL_SOURCES_TITLE} · ${toolSourcesSummary(scene)}`}
           active={sourcesOpen}
           on={!!(scene.masks?.length || scene.localRasters?.length)}
-          onToggle={() => setSourcesOpen((open) => !open)}
+          onToggle={() => {
+            setGalleryPanelOpen(false)
+            setSourcesOpen((open) => !open)
+          }}
         />
       ),
       menu: {
         icon: FileUp,
         label: TOOL_SOURCES_TITLE,
         pressed: sourcesOpen,
-        onSelect: () => setSourcesOpen((open) => !open),
+        onSelect: () => {
+          setGalleryPanelOpen(false)
+          setSourcesOpen((open) => !open)
+        },
       },
     },
     {
@@ -9576,12 +9595,12 @@ function DevForestryVisuals({
               ? `Layer gallery · ${gallery.entries.length} on the plan`
               : 'Layer gallery · add reference layers'
           }
-          active={galleryOpen}
+          active={galleryPanelOpen}
           on={gallery.entries.length > 0}
-          onToggle={openGallery}
+          onToggle={toggleGalleryPanel}
         />
       ),
-      menu: { icon: Library, label: 'Layer gallery', pressed: galleryOpen, onSelect: openGallery },
+      menu: { icon: Library, label: 'Layer gallery', pressed: galleryPanelOpen, onSelect: toggleGalleryPanel },
     },
   ]
   const planLayersItem: MapControlOverflowItem = {
@@ -10062,7 +10081,7 @@ function DevForestryVisuals({
                               />
                             </MapOverlay>
                           )}
-                          {!sourcesOpen && gallery.entries.length > 0 && !galleryCardClosed && (
+                          {!sourcesOpen && galleryPanelOpen && (
                             <MapOverlay
                               position="top-right"
                               clearChrome
@@ -10072,7 +10091,7 @@ function DevForestryVisuals({
                                 gallery={gallery}
                                 identify={galleryIdentify}
                                 onBrowse={openGallery}
-                                onClose={() => setGalleryCardClosed(true)}
+                                onClose={() => setGalleryPanelOpen(false)}
                                 identifyDisabled={
                                   drive.active
                                     ? 'The road view holds the plan’s clicks.'

@@ -16,12 +16,12 @@ import {
 
 /**
  * Attribute names the gallery never asks for or keeps: a holder's, client's, owner's, operator's,
- * consultant's or crew's name, an address or phone, a person who edited a record, and the free-text road
+ * permittee's, applicant's, consultant's or crew's name, an address or phone, a person who edited a record, and the free-text road
  * and stream names PSCIS and forest tenures carry. A public map name (`ROAD_NAME_FULL` of the Digital
  * Road Atlas) and a region's name are allowed by name.
  */
 const BLOCKED_FIELD =
-  /CLIENT|OWNER_NAME|LICENCEE|LICENSEE|ADDRESS|OPERATOR|CONSULTANT|CREW|PERSON|COMPANY|PROPONENT|USERID|WHO_|POSTAL|PHONE|RESPONSIBLE_PARTY|ROAD_NAME|STREAM_NAME|ROAD_SECTION_NAME|GIS_CHANGE_PERSON|^OWNER$/
+  /CLIENT|HOLDER|PERMITTEE|APPLICANT|OWNER_NAME|LICENCEE|LICENSEE|ADDRESS|OPERATOR|CONSULTANT|CREW|PERSON|COMPANY|PROPONENT|USERID|WHO_|POSTAL|PHONE|RESPONSIBLE_PARTY|ROAD_NAME|STREAM_NAME|ROAD_SECTION_NAME|GIS_CHANGE_PERSON|^OWNER$/
 const ALLOWED_FIELDS = new Set(['ROAD_NAME_FULL', 'REGION_RESPONSIBLE_NAME'])
 
 /** Whether an attribute may be read for identify. */

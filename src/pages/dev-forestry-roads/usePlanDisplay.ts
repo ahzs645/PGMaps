@@ -1,4 +1,5 @@
 import { useStoredImageryBasemap } from '@/components/ui/map-satellite-imagery'
+import { useGalleryIdentify } from '@/components/layer-gallery/useGalleryIdentify'
 import { useLayerGallery } from '@/components/layer-gallery/useLayerGallery'
 import { useCallback, useState } from 'react'
 import type { MapRef } from '@/components/ui/map'
@@ -97,7 +98,12 @@ export function usePlanDisplay() {
   // Reference layers from the layer gallery (docs/layer-gallery.md): kept in this browser, never in the project.
   const gallery = useLayerGallery('road')
   const [galleryOpen, setGalleryOpen] = useState(false)
-  // Closing the card keeps the layers drawn; opening the gallery shows it again.
+  // *What's here?*: switched in the Layers list, its clicks taken on the plan (`GalleryIdentifyClicks`).
+  const galleryIdentify = useGalleryIdentify(gallery.entries)
+  // Why the plan cannot give *What's here?* its clicks now (a plan tool in hand), set by the plan.
+  const [galleryReadBlocked, setGalleryReadBlocked] = useState<string | undefined>()
+  // The card stands in for the Layers list where the page has none (an access investigation). Closing it keeps the
+  // layers drawn; opening the gallery shows it again.
   const [galleryCardClosed, setGalleryCardClosed] = useState(false)
   const openGallery = useCallback(() => {
     setGalleryCardClosed(false)
@@ -143,6 +149,9 @@ export function usePlanDisplay() {
     showForestData,
     setShowForestData,
     gallery,
+    galleryIdentify,
+    galleryReadBlocked,
+    setGalleryReadBlocked,
     galleryOpen,
     setGalleryOpen,
     openGallery,

@@ -1,7 +1,7 @@
 {
   "id": "mineral-tenures",
   "label": "Mineral claims",
-  "theme": "land-status",
+  "theme": "mining",
   "detail": "Mineral claims from Mineral Titles Online.",
   "page": "https://catalogue.data.gov.bc.ca/dataset/mta-mineral-placer-and-coal-tenure-spatial-view",
   "credit": "Mineral claims, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",

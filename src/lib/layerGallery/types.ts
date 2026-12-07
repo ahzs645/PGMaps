@@ -13,6 +13,7 @@ export const GALLERY_THEME_LABELS = {
   'forest-tenure': 'Forest tenures',
   planning: 'Plans and objectives',
   'land-status': 'Land status',
+  mining: 'Mines and minerals',
   wildlife: 'Wildlife',
   water: 'Water and fish',
   terrain: 'Terrain',

@@ -7,10 +7,12 @@ import {
   FolderOpen,
   GripVertical,
   Layers3,
+  Library,
   LocateFixed,
   Map as MapIcon,
   Mountain,
   Pencil,
+  Plus,
   Route,
   Trash2,
 } from 'lucide-react'
@@ -24,6 +26,16 @@ import { FileDropField } from '@/components/ui/file-drop-field'
 import type { PickedFile } from '@/components/ui/picked-files'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { cn } from '@/lib/utils'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import {
+  GalleryAboutTip,
+  GalleryIdentifyControl,
+  GalleryLayerSettings,
+  galleryDrawnFrom,
+  useWholeZoom,
+} from '@/components/layer-gallery/LayerGalleryPanel'
+import type { GalleryIdentify } from '@/components/layer-gallery/useGalleryIdentify'
+import type { LayerGalleryState } from '@/components/layer-gallery/useLayerGallery'
 import {
   compactReferenceFolder,
   designRoadLayerKey,
@@ -376,6 +388,23 @@ export type BaseMapChoice = {
   unavailable?: string
 }
 
+/**
+ * The layer gallery's layers on the plan (docs/layer-gallery.md), listed as their own group between the terrain and
+ * the base map, in the order they draw: each with its eye, its settings under its row, and *What's here?*.
+ */
+export type GalleryLayersEntry = {
+  state: LayerGalleryState
+  identify: GalleryIdentify
+  /** Why *What's here?* cannot take the plan's clicks now (a plan tool in hand). */
+  identifyDisabled?: string
+  /** The plan, to say when a shown layer is drawn only nearer in. */
+  map?: MapLibreMap | null
+  /** Opens the gallery to add layers. */
+  onBrowse: () => void
+  /** Why the gallery cannot draw now (a project on the flat plane). */
+  unavailable?: string
+}
+
 /** The terrain under the project, listed as its own group with the commands that bring in another. */
 export type TerrainEntry = {
   name: string
@@ -413,6 +442,7 @@ export function ReferencePanel({
   roadLayers = [],
   basemap,
   terrain,
+  gallery,
   onMoveLayers,
 }: {
   open: boolean
@@ -443,6 +473,8 @@ export function ReferencePanel({
   basemap?: BaseMapChoice
   /** The project's terrain, listed with the commands that load another (Load 1 m DEM). */
   terrain?: TerrainEntry
+  /** The layer gallery's layers, listed after the terrain with a way to add more. */
+  gallery?: GalleryLayersEntry
   /**
    * Moves layers in the draw order (`moveReferenceLayers`): a row's grip drags it over or under a sibling, and its
    * arrow keys move it one place. Absent, the list has no grips.
@@ -486,8 +518,21 @@ export function ReferencePanel({
     setLayersShown(baseLayers, visible)
     if (basemapSwitchable) basemap.onShownChange(visible)
   }
+  const galleryZoom = useWholeZoom(gallery?.map)
+  // Gallery layers read from the network, like the imagery: hidden by *Hide all*, shown again only by their own eye.
+  const galleryRows: BaseMapLayer[] = (gallery && !gallery.unavailable ? gallery.state.entries : []).map(
+    ({ layer, choice }) => ({
+      key: `gallery:${layer.id}`,
+      name: layer.label,
+      description: layer.detail,
+      visible: choice.visible,
+      alone: true,
+      onVisibleChange: (visible) => gallery?.state.update(layer.id, { visible }),
+    }),
+  )
+  const galleryShown = galleryRows.some((row) => row.visible)
   // What the plan draws over the roads and the terrain: hidden and shown with everything else.
-  const overlays = [...(roads.length ? roadLayers : []), ...(terrain?.layers ?? [])]
+  const overlays = [...(roads.length ? roadLayers : []), ...(terrain?.layers ?? []), ...galleryRows]
   const switchableOverlays = overlays.filter((layer) => !layer.unavailable)
   const anyShown = groupShown(everyKey, hiddenKeys) || baseShown || switchableOverlays.some((layer) => layer.visible)
   const setAll = (visible: boolean) => {
@@ -1034,7 +1079,7 @@ export function ReferencePanel({
           disabled={disabled}
           dropProps={{ 'data-testid': 'road-layer-drop' }}
         />
-        {(layers.length > 0 || roads.length > 0 || baseLayers.length > 0 || basemap || terrain) && (
+        {(layers.length > 0 || roads.length > 0 || baseLayers.length > 0 || basemap || terrain || gallery) && (
           <>
             <div className="flex flex-wrap gap-2">
               {layers.length > 0 && (
@@ -1052,7 +1097,7 @@ export function ReferencePanel({
                   title={
                     anyShown
                       ? 'Hide every layer, design road, overlay and base layer on the plan, the basemap too; the terrain stays'
-                      : 'Show every layer, design road, overlay, base layer and the basemap again; imagery you turned on yourself stays off'
+                      : 'Show every layer, design road, overlay, base layer and the basemap again; imagery and gallery layers you turned on yourself stay off'
                   }
                   onClick={() => setAll(!anyShown)}
                 >
@@ -1170,6 +1215,133 @@ export function ReferencePanel({
                           <DisplayLayerRow key={layer.key} layer={layer} />
                         ))}
                       </ul>
+                    )}
+                  </Branch>
+                </li>
+              )}
+              {gallery && (
+                <li data-gallery-group="" data-testid="road-gallery-layers">
+                  <Branch
+                    name="Layer gallery"
+                    detail={gallery.state.entries.length ? String(gallery.state.entries.length) : undefined}
+                    title={gallery.unavailable ?? 'Reference layers from the layer gallery, drawn under the road'}
+                    icon={<Library className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                    open={disclosures.gallery ?? true}
+                    toggle={() => toggle('gallery', disclosures.gallery ?? true)}
+                    muted={!galleryShown}
+                    actions={
+                      <>
+                        <Button
+                          size="icon-xs"
+                          variant="ghost"
+                          className={rowActionClass}
+                          aria-label="Add layers from the layer gallery"
+                          title={gallery.unavailable ?? 'Add BEC zones, tenures, wildlife ranges and more'}
+                          disabled={!!gallery.unavailable || gallery.state.full}
+                          onClick={gallery.onBrowse}
+                          data-testid="road-gallery-add"
+                        >
+                          <Plus aria-hidden="true" />
+                        </Button>
+                        {galleryRows.length > 0 && (
+                          <VisibilityButton
+                            visible={galleryShown}
+                            label="every gallery layer"
+                            title={galleryShown ? 'Hide every gallery layer' : 'Show every gallery layer'}
+                            onToggle={() => {
+                              for (const row of galleryRows)
+                                if (row.visible === galleryShown) row.onVisibleChange(!galleryShown)
+                            }}
+                          />
+                        )}
+                      </>
+                    }
+                  >
+                    {gallery.unavailable ? (
+                      <p className="py-1 pl-1 text-xs text-muted-foreground">{gallery.unavailable}</p>
+                    ) : gallery.state.entries.length === 0 ? (
+                      <p className="flex items-start gap-1 py-1 pl-1 text-xs text-muted-foreground">
+                        <span>
+                          <button
+                            type="button"
+                            className="text-link hover:text-link-hover hover:underline"
+                            onClick={gallery.onBrowse}
+                          >
+                            Add from the gallery
+                          </button>
+                          : BEC zones, tenures, parks, wildlife ranges, mines and more, read live for reference.
+                        </span>
+                        <GalleryAboutTip />
+                      </p>
+                    ) : (
+                      <>
+                        {galleryShown && (
+                          <div className="flex items-start gap-1 py-1 pl-1">
+                            <GalleryIdentifyControl
+                              identify={gallery.identify}
+                              entries={gallery.state.entries}
+                              disabled={gallery.identifyDisabled}
+                            />
+                            <span className="ml-auto pt-1">
+                              <GalleryAboutTip />
+                            </span>
+                          </div>
+                        )}
+                        <ul>
+                          {gallery.state.entries.map((entry, index) => {
+                            const { layer, choice } = entry
+                            const key = `gallery:${layer.id}`
+                            const expanded = disclosures[key] ?? false
+                            const drawnFrom = galleryDrawnFrom(entry, galleryZoom)
+                            return (
+                              <li key={layer.id} data-gallery-layer={layer.id}>
+                                <Branch
+                                  name={layer.label}
+                                  title={layer.detail}
+                                  icon={null}
+                                  guide={false}
+                                  open={expanded}
+                                  toggle={() => toggle(key, expanded)}
+                                  muted={!choice.visible}
+                                  tag={drawnFrom !== null ? `from zoom ${drawnFrom}` : undefined}
+                                  actions={
+                                    <>
+                                      <VisibilityButton
+                                        visible={choice.visible}
+                                        label={layer.label}
+                                        title={choice.visible ? 'Hide layer' : 'Show layer'}
+                                        onToggle={() => gallery.state.update(layer.id, { visible: !choice.visible })}
+                                      />
+                                      <Button
+                                        size="icon-xs"
+                                        variant="ghost"
+                                        className={cn(rowActionClass, quietActionClass)}
+                                        aria-label={`Take ${layer.label} off the map`}
+                                        title="Take off the map (it stays in the gallery)"
+                                        onClick={() => gallery.state.remove(layer.id)}
+                                      >
+                                        <Trash2 aria-hidden="true" />
+                                      </Button>
+                                    </>
+                                  }
+                                >
+                                  <GalleryLayerSettings
+                                    entry={entry}
+                                    index={index}
+                                    count={gallery.state.entries.length}
+                                    gallery={gallery.state}
+                                  />
+                                </Branch>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                        {gallery.state.full && (
+                          <p className="py-1 pl-1 text-2xs text-muted-foreground">
+                            The plan holds as many gallery layers as it can: take one off to add another.
+                          </p>
+                        )}
+                      </>
                     )}
                   </Branch>
                 </li>
