@@ -2,6 +2,7 @@
  * Reads a layer gallery file and says what is wrong with it, field by field. Field lists are checked
  * against the names that must never be requested (holders, clients, owners, people). DOM and network free.
  */
+import { WMS_MAX_RETRIES } from './wmsRetry'
 import { int, list, object, oneOf, optional, strictObject, text, distinct } from '@/lib/jsonGuards'
 import {
   CATEGORICAL_PALETTE_IDS,
@@ -11,6 +12,7 @@ import {
   type GalleryLayer,
   type GalleryStyle,
   type IdentifyField,
+  type TilesAccess,
   type WmsAccess,
 } from './types'
 
@@ -62,7 +64,15 @@ function parseWms(v: Record<string, unknown>): WmsAccess {
     identify.map((f) => f.field),
     'access.identify repeats a field.',
   )
-  return { kind: 'wms', layer, styles, minZoom: int(v.minZoom, 'access.minZoom', 0, 16), identify }
+  const retries = v.retries === undefined ? undefined : int(v.retries, 'access.retries', 1, WMS_MAX_RETRIES)
+  return {
+    kind: 'wms',
+    layer,
+    styles,
+    minZoom: int(v.minZoom, 'access.minZoom', 0, 16),
+    identify,
+    ...(retries ? { retries } : {}),
+  }
 }
 
 function parseBlocks(v: Record<string, unknown>): BlocksAccess {
@@ -85,6 +95,55 @@ function parseBlocks(v: Record<string, unknown>): BlocksAccess {
     'access.styles repeats a style.',
   )
   return { kind: 'categorical-blocks', styles, pickNote: text(v.pickNote, 'access.pickNote', 200) }
+}
+
+/** The hosts a tile layer may read: each answers a browser (CORS) and was checked from one. */
+export const TILE_HOSTS = ['tileserver.thebeczone.ca'] as const
+
+function parseTiles(v: Record<string, unknown>): TilesAccess {
+  const url = httpsUrl(v.url, 'access.url')
+  const host = new URL(url.replace(/[{}]/g, '')).hostname
+  if (!(TILE_HOSTS as readonly string[]).includes(host))
+    throw Error(`access.url reads ${host}, which is not one of the checked tile hosts (${TILE_HOSTS.join(', ')}).`)
+  const choices = list(v.choices, 'access.choices', 4, 1).map((raw, i) => {
+    const label = `access.choices[${i}]`
+    const c = strictObject(raw, label, ['id', 'label', 'options'])
+    const id = text(c.id, `${label}.id`, 20)
+    if (!/^[a-z][a-z0-9]*$/.test(id)) throw Error(`${label}.id must be a lower-case word.`)
+    const options = list(c.options, `${label}.options`, 32, 1).map((o, j) => {
+      const option = parseStyle(o, `${label}.options[${j}]`)
+      if (!/^[A-Za-z0-9_.-]+$/.test(option.id))
+        throw Error(`${label}.options[${j}].id may hold only letters, digits, _, . and -.`)
+      return option
+    })
+    distinct(
+      options.map((o) => o.id),
+      `${label} repeats an option.`,
+    )
+    return { id, label: text(c.label, `${label}.label`, 40), options }
+  })
+  distinct(
+    choices.map((c) => c.id),
+    'access.choices repeats a choice.',
+  )
+  const placeholders = [...url.matchAll(/\{([^}]*)\}/g)].map((m) => m[1]).sort()
+  const expected = ['x', 'y', 'z', ...choices.map((c) => c.id)].sort()
+  if (placeholders.join() !== expected.join())
+    throw Error(
+      `access.url must hold {z}, {x}, {y} and one placeholder a choice (${expected.join(', ')}), and no other.`,
+    )
+  const minZoom = int(v.minZoom, 'access.minZoom', 0, 16)
+  const maxZoom = int(v.maxZoom, 'access.maxZoom', minZoom, 22)
+  return {
+    kind: 'tiles',
+    url,
+    choices,
+    minZoom,
+    maxZoom,
+    tileSize: oneOf(v.tileSize, 'access.tileSize', [256, 512] as const),
+    palette: oneOf(v.palette, 'access.palette', CATEGORICAL_PALETTE_IDS),
+    readNote: text(v.readNote, 'access.readNote', 200),
+  }
 }
 
 const LAYER_KEYS = [
@@ -114,11 +173,24 @@ export function parseGalleryLayer(raw: unknown): { layer: GalleryLayer | null; p
     if (typeof opacity !== 'number' || !(opacity > 0 && opacity <= 1))
       throw Error('opacity must be above 0 and at most 1.')
     const accessRaw = object(v.access, 'access')
-    const kind = oneOf(accessRaw.kind, 'access.kind', ['wms', 'categorical-blocks'] as const)
+    const kind = oneOf(accessRaw.kind, 'access.kind', ['wms', 'categorical-blocks', 'tiles'] as const)
     const access: GalleryAccess =
       kind === 'wms'
-        ? parseWms(strictObject(accessRaw, 'access', ['kind', 'layer', 'styles', 'minZoom', 'identify']))
-        : parseBlocks(strictObject(accessRaw, 'access', ['kind', 'styles', 'pickNote']))
+        ? parseWms(strictObject(accessRaw, 'access', ['kind', 'layer', 'styles', 'minZoom', 'identify', 'retries']))
+        : kind === 'tiles'
+          ? parseTiles(
+              strictObject(accessRaw, 'access', [
+                'kind',
+                'url',
+                'choices',
+                'minZoom',
+                'maxZoom',
+                'tileSize',
+                'palette',
+                'readNote',
+              ]),
+            )
+          : parseBlocks(strictObject(accessRaw, 'access', ['kind', 'styles', 'pickNote']))
     const keywords =
       optional(v, 'keywords', (k) => list(k, 'keywords', 16).map((word, i) => text(word, `keywords[${i}]`, 40))) ?? []
     return {

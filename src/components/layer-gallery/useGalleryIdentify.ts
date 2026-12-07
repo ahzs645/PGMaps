@@ -3,6 +3,7 @@
  * only (`wmsIdentifyUrl`), a prepared raster read from the value its own layer picked at the click. A
  * new click aborts the reads of the last. Display only: nothing read here reaches a calculation.
  */
+import { readWmsWithRetries } from '@/lib/layerGallery/wmsRetry'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CategoricalRasterPick } from '@/components/ui/map-categorical-raster'
 import { CATEGORICAL_PALETTES } from '@/lib/layerGallery/palettes'
@@ -14,6 +15,8 @@ export type IdentifyResult =
   | { state: 'ready'; features: IdentifiedFeature[] }
   | { state: 'error'; message: string }
   | { state: 'below-zoom'; minZoom: number }
+  /** A layer of pictures: nothing to read at a point, and where a value can be read instead. */
+  | { state: 'picture'; note: string }
 
 export interface GalleryIdentify {
   active: boolean
@@ -98,12 +101,20 @@ export function useGalleryIdentify(entries: readonly GalleryEntry[]): GalleryIde
         initial[entry.layer.id] = blocksResult(entry, same ? recent.pick : undefined)
         continue
       }
+      if (access.kind === 'tiles') {
+        initial[entry.layer.id] = { state: 'picture', note: access.readNote }
+        continue
+      }
       if (zoom < access.minZoom) {
         initial[entry.layer.id] = { state: 'below-zoom', minZoom: access.minZoom }
         continue
       }
       initial[entry.layer.id] = { state: 'loading' }
-      fetch(wmsIdentifyUrl(access, entry.choice.style, at, zoom), { signal: controller.signal })
+      readWmsWithRetries((u, init) => fetch(u, init), wmsIdentifyUrl(access, entry.choice.style, at, zoom), {
+        retries: access.retries ?? 0,
+        expect: 'json',
+        signal: controller.signal,
+      })
         .then((response) => {
           if (!response.ok) throw Error(`The service answered ${response.status}.`)
           return response.json()

@@ -4,6 +4,7 @@
  * (`GalleryLayerSettings`, `GalleryIdentifyControl`) are what a map's own Layers list shows under a
  * gallery row (the road designer's); `LayerGalleryPanel` is the card for a map without such a list.
  */
+import { tileStyle, tileValues } from '@/lib/layerGallery/tileChoices'
 import { useContext, useEffect, useState } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
@@ -89,7 +90,7 @@ function Legend({ entry }: { entry: GalleryEntry }) {
 
 /** Where a shown layer is not drawn yet: it starts nearer in than the map's zoom. */
 export function galleryDrawnFrom(entry: GalleryEntry, zoom: number): number | null {
-  const minZoom = entry.layer.access.kind === 'wms' ? entry.layer.access.minZoom : 0
+  const minZoom = entry.layer.access.kind === 'categorical-blocks' ? 0 : entry.layer.access.minZoom
   return entry.choice.visible && zoom < minZoom ? minZoom : null
 }
 
@@ -106,9 +107,27 @@ export function GalleryLayerSettings({
   gallery: LayerGalleryState
 }) {
   const { choice, layer } = entry
-  const styles = layer.access.styles
+  const access = layer.access
+  const styles = access.kind === 'tiles' ? [] : access.styles
   return (
     <div className="space-y-2 py-1 text-xs" data-testid={`gallery-settings-${layer.id}`}>
+      {access.kind === 'tiles' &&
+        access.choices.map((tileChoice) => (
+          <label key={tileChoice.id} className="flex items-center gap-2">
+            <span className="w-14 shrink-0 text-muted-foreground">{tileChoice.label}</span>
+            <StyledSelect
+              aria-label={`${layer.label} ${tileChoice.label.toLowerCase()}`}
+              value={tileValues(access, choice.style)[tileChoice.id]}
+              onValueChange={(value) =>
+                gallery.update(layer.id, {
+                  style: tileStyle(access, { ...tileValues(access, choice.style), [tileChoice.id]: value }),
+                })
+              }
+              options={tileChoice.options.map((o) => ({ value: o.id, label: o.label }))}
+              className="h-7 min-w-0 flex-1 py-0 md:text-xs"
+            />
+          </label>
+        ))}
       {styles.length > 1 && (
         <StyledSelect
           aria-label={`${layer.label} style`}
@@ -232,9 +251,11 @@ function IdentifyResults({ identify, entries }: { identify: GalleryIdentify; ent
   const text = (result: IdentifyResult) =>
     result.state === 'below-zoom'
       ? `Read from zoom ${result.minZoom}.`
-      : result.state === 'error'
-        ? result.message
-        : 'Nothing here.'
+      : result.state === 'picture'
+        ? result.note
+        : result.state === 'error'
+          ? result.message
+          : 'Nothing here.'
   return (
     <div className="space-y-1.5" data-testid="gallery-identify-results" aria-live="polite">
       <p className="text-2xs text-muted-foreground">

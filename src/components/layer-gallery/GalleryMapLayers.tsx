@@ -10,9 +10,11 @@ import { MapCategoricalRaster, type CategoricalRasterPick } from '@/components/u
 import { handoffLayerId, MapRasterHandoff, useMapLayerHandoff } from '@/components/ui/map-raster-handoff'
 import { belowAnchorMoves, galleryMapLayerId } from '@/lib/layerGallery/order'
 import { CATEGORICAL_PALETTES } from '@/lib/layerGallery/palettes'
-import type { WmsAccess } from '@/lib/layerGallery/types'
+import type { TilesAccess, WmsAccess } from '@/lib/layerGallery/types'
+import { tilesUrl } from '@/lib/layerGallery/tileChoices'
 import { WMS_TILE_SIZE, wmsTileUrl } from '@/lib/layerGallery/wms'
 import type { GalleryEntry } from './useLayerGallery'
+import { registerWmsRetryTiles } from './wmsRetryProtocol'
 
 /** WMS tiles are drawn as rendered pictures: past this zoom MapLibre enlarges the last ones. */
 const WMS_MAX_ZOOM = 20
@@ -72,6 +74,8 @@ function WmsGalleryLayer({
   beforeId: string | undefined
 }) {
   const { choice, layer } = entry
+  // A layer some of DataBC's servers do not hold is read through the retry protocol, registered before its tiles.
+  if (access.retries) registerWmsRetryTiles()
   const url = wmsTileUrl(access, choice.style)
   const handoff = useMapLayerHandoff(
     galleryMapLayerId(prefix, layer.id),
@@ -86,6 +90,42 @@ function WmsGalleryLayer({
         tileSize: WMS_TILE_SIZE,
         minZoom: access.minZoom,
         maxZoom: WMS_MAX_ZOOM,
+        fadeDuration: WMS_FADE_MS,
+        attribution: shown.credit,
+        beforeId,
+      })}
+    />
+  )
+}
+
+/** A tile layer's pictures, handed over like a WMS style when a choice changes (a species, a period). */
+function TilesGalleryLayer({
+  entry,
+  access,
+  prefix,
+  beforeId,
+}: {
+  entry: GalleryEntry
+  access: TilesAccess
+  prefix: string
+  beforeId: string | undefined
+}) {
+  const { choice, layer } = entry
+  const url = tilesUrl(access, choice.style)
+  const handoff = useMapLayerHandoff(
+    galleryMapLayerId(prefix, layer.id),
+    choice.visible ? { key: url, value: { url, credit: layer.credit } } : null,
+  )
+  return (
+    <MapRasterHandoff
+      handoff={handoff}
+      opacity={choice.opacity}
+      layer={(shown) => ({
+        tiles: [shown.url],
+        tileSize: access.tileSize,
+        minZoom: access.minZoom,
+        // The server's deepest tiles; MapLibre enlarges them past it.
+        maxZoom: access.maxZoom,
         fadeDuration: WMS_FADE_MS,
         attribution: shown.credit,
         beforeId,
@@ -136,6 +176,10 @@ export function GalleryMapLayers({
         if (access.kind === 'wms')
           return (
             <WmsGalleryLayer key={entry.layer.id} entry={entry} access={access} prefix={prefix} beforeId={placed} />
+          )
+        if (access.kind === 'tiles')
+          return (
+            <TilesGalleryLayer key={entry.layer.id} entry={entry} access={access} prefix={prefix} beforeId={placed} />
           )
         if (!entry.choice.visible) return null
         const style = access.styles.find((s) => s.id === entry.choice.style) ?? access.styles[0]

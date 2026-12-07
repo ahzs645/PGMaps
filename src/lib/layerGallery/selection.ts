@@ -3,6 +3,7 @@
  * top), shown or not, how opaque and in which style. Kept in this browser per tool, never in a project
  * or scene file. DOM and network free.
  */
+import { defaultStyle, knownStyle } from './tileChoices'
 import type { GalleryLayer } from './types'
 
 export interface GalleryChoice {
@@ -10,7 +11,7 @@ export interface GalleryChoice {
   visible: boolean
   /** 0.05–1. */
   opacity: number
-  /** One of the layer's styles; the first when the stored one is gone. */
+  /** One of the layer's styles, or a tile layer's picks (`tileChoices.ts`); the first when the stored one is gone. */
   style: string
 }
 
@@ -26,7 +27,7 @@ export const defaultChoice = (layer: GalleryLayer): GalleryChoice => ({
   id: layer.id,
   visible: true,
   opacity: layer.opacity,
-  style: layer.access.styles[0].id,
+  style: defaultStyle(layer.access),
 })
 
 const clampOpacity = (value: number) => Math.min(1, Math.max(MIN_GALLERY_OPACITY, value))
@@ -51,8 +52,7 @@ export function parseGalleryChoices(raw: unknown, find: (id: string) => GalleryL
       id: v.id,
       visible: typeof v.visible === 'boolean' ? v.visible : true,
       opacity: typeof v.opacity === 'number' && Number.isFinite(v.opacity) ? clampOpacity(v.opacity) : fallback.opacity,
-      style:
-        typeof v.style === 'string' && layer.access.styles.some((s) => s.id === v.style) ? v.style : fallback.style,
+      style: typeof v.style === 'string' && knownStyle(layer.access, v.style) ? v.style : fallback.style,
     })
     if (choices.length === MAX_GALLERY_LAYERS) break
   }

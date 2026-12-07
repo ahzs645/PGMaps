@@ -48,10 +48,15 @@ export interface WmsAccess {
   /** No tile is asked for below this map zoom: a detailed layer drawn province-wide is slow and unreadable. */
   minZoom: number
   identify: IdentifyField[]
+  /**
+   * Reads asked again when the service answers an error (`wmsRetry.ts`), for a layer DataBC serves from only some
+   * of its servers. Absent for every layer that answers reliably.
+   */
+  retries?: number
 }
 
 /** The categorical palettes a prepared block raster can be drawn in (`palettes.ts`). */
-export const CATEGORICAL_PALETTE_IDS = ['cciss-suitability', 'cciss-trace'] as const
+export const CATEGORICAL_PALETTE_IDS = ['cciss-suitability', 'cciss-trace', 'cciss-published'] as const
 export type CategoricalPaletteId = (typeof CATEGORICAL_PALETTE_IDS)[number]
 
 export interface BlocksStyle extends GalleryStyle {
@@ -68,7 +73,33 @@ export interface BlocksAccess {
   pickNote: string
 }
 
-export type GalleryAccess = WmsAccess | BlocksAccess
+/** One thing a person picks for a tile layer (a species, a site, a period); its id is a placeholder in the url. */
+export interface TileChoice {
+  id: string
+  label: string
+  /** The first is the layer's default. */
+  options: GalleryStyle[]
+}
+
+/**
+ * Pictures from a tile server that answers a browser (CORS, checked from one), drawn as they are served: the url
+ * holds `{z}`, `{x}`, `{y}` and one `{<choice>}` for each choice. A picture is never read at a point.
+ */
+export interface TilesAccess {
+  kind: 'tiles'
+  url: string
+  choices: TileChoice[]
+  minZoom: number
+  /** The server's deepest tiles; past it MapLibre enlarges them. */
+  maxZoom: number
+  tileSize: 256 | 512
+  /** The colours the pictures are drawn in, for the legend. */
+  palette: CategoricalPaletteId
+  /** What *What's here?* says instead of a value: where a value at a point can be read. */
+  readNote: string
+}
+
+export type GalleryAccess = WmsAccess | BlocksAccess | TilesAccess
 
 export interface GalleryLayer {
   id: string

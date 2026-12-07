@@ -36,6 +36,8 @@ export function matchesSearch(layer: GalleryLayer, query: string): boolean {
       GALLERY_THEME_LABELS[layer.theme],
       ...layer.keywords,
       layer.access.kind === 'wms' ? layer.access.layer : '',
+      // A tile layer is found by any of its options (a species, a period).
+      ...(layer.access.kind === 'tiles' ? layer.access.choices.flatMap((c) => c.options.map((o) => o.label)) : []),
     ].join(' '),
   )
   return words.every((word) => haystack.includes(word))

@@ -4,6 +4,7 @@
  * cross-origin (checked 2026-12-07). DOM and network free (`fetch` stays with the caller).
  */
 import type { IdentifyField, WmsAccess } from './types'
+import { retryTileUrl } from './wmsRetry'
 
 export const WMS_ENDPOINT = 'https://openmaps.gov.bc.ca/geo/pub/wms'
 
@@ -21,8 +22,16 @@ const query = (params: Record<string, string>) =>
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join('&')
 
-/** The tile template MapLibre fills in: a GetMap in Web Mercator for each tile's box. */
+/**
+ * The tile template MapLibre fills in: a GetMap in Web Mercator for each tile's box. A layer that lists `retries` is
+ * read through the retry protocol (`wmsRetry.ts`).
+ */
 export function wmsTileUrl(access: WmsAccess, style: string): string {
+  const url = getMapTemplate(access, style)
+  return access.retries ? retryTileUrl(url, access.retries) : url
+}
+
+function getMapTemplate(access: WmsAccess, style: string): string {
   return `${WMS_ENDPOINT}?${query({
     SERVICE: 'WMS',
     REQUEST: 'GetMap',

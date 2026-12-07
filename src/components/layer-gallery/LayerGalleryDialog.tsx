@@ -26,7 +26,7 @@ function GalleryRow({ layer, gallery }: { layer: GalleryLayer; gallery: LayerGal
         <p className="mt-0.5 text-muted-foreground">{layer.detail}</p>
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-muted-foreground">
           <span>{layer.licence}</span>
-          {access.kind === 'wms' && access.minZoom >= 9 && <span>Drawn from zoom {access.minZoom}</span>}
+          {access.kind !== 'categorical-blocks' && access.minZoom >= 9 && <span>Drawn from zoom {access.minZoom}</span>}
           <a
             href={layer.page}
             target="_blank"

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CATEGORICAL_PALETTES } from '@/lib/layerGallery/palettes'
 import type { GalleryLayer } from '@/lib/layerGallery/types'
 import { readLegend, wmsLegendUrl, type LegendRow } from '@/lib/layerGallery/wms'
+import { readWmsWithRetries } from '@/lib/layerGallery/wmsRetry'
 import type { GalleryEntry } from './useLayerGallery'
 
 export type GalleryLegend =
@@ -15,10 +16,11 @@ export type GalleryLegend =
 
 const legends = new Map<string, Promise<{ rows: LegendRow[]; more: number }>>()
 
-function loadLegend(url: string, label: string) {
+function loadLegend(url: string, label: string, retries = 0) {
   let pending = legends.get(url)
   if (!pending) {
-    pending = fetch(url)
+    // `fetch` called through, never handed over unbound: the browser's refuses any `this` but the window.
+    pending = readWmsWithRetries((u, init) => fetch(u, init), url, { retries, expect: 'json' })
       .then((response) => {
         if (!response.ok) throw Error(`The legend service answered ${response.status}.`)
         return response.json()
@@ -33,8 +35,11 @@ function loadLegend(url: string, label: string) {
 
 function paletteLegend(layer: GalleryLayer, style: string): GalleryLegend | null {
   const access = layer.access
-  if (access.kind !== 'categorical-blocks') return null
-  const palette = CATEGORICAL_PALETTES[(access.styles.find((s) => s.id === style) ?? access.styles[0]).palette]
+  if (access.kind === 'wms') return null
+  const palette =
+    CATEGORICAL_PALETTES[
+      access.kind === 'tiles' ? access.palette : (access.styles.find((s) => s.id === style) ?? access.styles[0]).palette
+    ]
   return {
     state: 'ready',
     more: 0,
@@ -50,7 +55,14 @@ export function useGalleryLegends(entries: readonly GalleryEntry[]): ReadonlyMap
     () =>
       entries.flatMap((e) =>
         e.choice.visible && e.layer.access.kind === 'wms'
-          ? [{ id: e.layer.id, label: e.layer.label, url: wmsLegendUrl(e.layer.access, e.choice.style) }]
+          ? [
+              {
+                id: e.layer.id,
+                label: e.layer.label,
+                url: wmsLegendUrl(e.layer.access, e.choice.style),
+                retries: e.layer.access.retries,
+              },
+            ]
           : [],
       ),
     [entries],
@@ -59,9 +71,9 @@ export function useGalleryLegends(entries: readonly GalleryEntry[]): ReadonlyMap
   const [read, setRead] = useState<ReadonlyMap<string, GalleryLegend>>(new Map())
   useEffect(() => {
     let live = true
-    for (const { url, label } of wanted) {
+    for (const { url, label, retries } of wanted) {
       if (read.has(url)) continue
-      loadLegend(url, label).then(
+      loadLegend(url, label, retries).then(
         (legend) => live && setRead((current) => new Map(current).set(url, { state: 'ready', ...legend })),
         (error: unknown) =>
           live &&
@@ -98,11 +110,12 @@ export function useGalleryLegends(entries: readonly GalleryEntry[]): ReadonlyMap
 export function useGalleryLegend(layer: GalleryLayer, style: string, enabled: boolean): GalleryLegend {
   const access = layer.access
   const url = access.kind === 'wms' ? wmsLegendUrl(access, style) : null
+  const retries = access.kind === 'wms' ? (access.retries ?? 0) : 0
   const [read, setRead] = useState<{ url: string; legend: GalleryLegend } | null>(null)
   useEffect(() => {
     if (!url || !enabled) return
     let live = true
-    loadLegend(url, layer.label).then(
+    loadLegend(url, layer.label, retries).then(
       (legend) => live && setRead({ url, legend: { state: 'ready', ...legend } }),
       (error: unknown) =>
         live &&
@@ -114,7 +127,7 @@ export function useGalleryLegend(layer: GalleryLayer, style: string, enabled: bo
     return () => {
       live = false
     }
-  }, [url, enabled, layer.label])
+  }, [url, enabled, layer.label, retries])
   const palette = paletteLegend(layer, style)
   if (palette) return palette
   return read && read.url === url ? read.legend : { state: 'loading' }

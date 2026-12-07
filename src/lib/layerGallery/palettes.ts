@@ -27,6 +27,12 @@ export const CATEGORICAL_PALETTES: Record<CategoricalPaletteId, CategoricalPalet
     // The numeric map draws no unsuitable class: those cells are left empty.
     legend: SUITABILITY_LEGEND.slice(0, 3),
   },
+  // CCISS Spatial's own published pictures: the three classes and unsuitable ground in near-white.
+  'cciss-published': {
+    color: traceColor,
+    label: traceLabel,
+    legend: SUITABILITY_LEGEND,
+  },
   'cciss-trace': {
     color: traceColor,
     label: traceLabel,

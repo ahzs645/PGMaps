@@ -1,0 +1,66 @@
+{
+  "id": "water-licences",
+  "label": "Water licences (points of diversion)",
+  "theme": "water",
+  "detail": "Points of diversion of water rights licences under the Water Sustainability Act, with the licence, its purpose, quantity and status.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/5549cae0-c2b1-4b96-9777-529d9720803c",
+  "credit": "Water rights licences, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["water licence", "water rights", "point of diversion", "pod", "waterworks", "intake"],
+  "opacity": 1,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WATER_MANAGEMENT.WLS_WATER_RIGHTS_LICENCES_SP",
+    "styles": [
+      {
+        "id": "1830",
+        "label": "By status"
+      },
+      {
+        "id": "1837",
+        "label": "Local waterworks"
+      }
+    ],
+    "minZoom": 10,
+    "retries": 4,
+    "identify": [
+      {
+        "field": "POD_NUMBER",
+        "label": "Point of diversion"
+      },
+      {
+        "field": "POD_STATUS",
+        "label": "Point status"
+      },
+      {
+        "field": "LICENCE_NUMBER",
+        "label": "Licence"
+      },
+      {
+        "field": "LICENCE_STATUS",
+        "label": "Licence status"
+      },
+      {
+        "field": "PURPOSE_USE",
+        "label": "Purpose"
+      },
+      {
+        "field": "QUANTITY",
+        "label": "Quantity"
+      },
+      {
+        "field": "QUANTITY_UNITS",
+        "label": "Units"
+      },
+      {
+        "field": "PRIORITY_DATE",
+        "label": "Priority date"
+      },
+      {
+        "field": "FILE_NUMBER",
+        "label": "Water file"
+      }
+    ]
+  }
+}
