@@ -173,6 +173,11 @@ export function printedLogo(
 export function exportBrand(state: BrandingState): ExportBrand | undefined {
   const brand = state.brands.find((brand) => brand.key === state.settings.selected)
   return brand && state.settings.exports
-    ? { brand, typography: state.settings.typography, pdfFonts: state.settings.pdfFonts }
+    ? {
+        brand,
+        typography: state.settings.typography,
+        pdfFonts: state.settings.pdfFonts,
+        reportLook: state.settings.reportLook,
+      }
     : undefined
 }

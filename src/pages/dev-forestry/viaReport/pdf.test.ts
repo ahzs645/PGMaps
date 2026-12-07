@@ -9,6 +9,9 @@ import { findDocumentFormat } from '../viaDocument/formats'
 import { resolveViaDocument, type DocumentFacts } from '../viaDocument/resolve'
 import { field, fields, flatBlocks, type AssembledReport, type ReportBlock, type ReportFigure } from './model'
 import type { ReportContext, ReportImages } from './parts'
+import { coloursLook } from '@/branding/reportLook'
+import type { PreparedLook } from '@/branding/reportLookPdf'
+
 import { cssColor, reportPdf } from './pdf'
 import { assembleReport, REPORT_RECIPES, withViewsLeftOut } from './recipes'
 
@@ -411,6 +414,53 @@ describe('the VIA report as a PDF', () => {
     expect(Math.max(...numbers)).toBeLessThanOrEqual(pageSizes(text).length)
     // The cover prints no header or page number; the logo is embedded.
     expect(text).toMatch(/\/Subtype \/Image/)
+  })
+
+  it('prints in a brand’s report look: its cover, a running head and foot, numbered sections and no PGMaps chrome', () => {
+    const report = assembled('consultant-net-private')
+    const look: PreparedLook = {
+      look: coloursLook(
+        {
+          colours: {
+            ink: '#111111',
+            paper: '#ffffff',
+            primary: '#0b5fff',
+            muted: '#555555',
+            light: '#eeeeee',
+            reverse: '#ffffff',
+            line: '#cccccc',
+            rule: '#dddddd',
+          },
+        },
+        { tagline: 'Example studio' },
+      ),
+      art: null,
+      logo: { dataUrl: PHOTO_PNG, format: 'PNG', width: 60, height: 40 },
+      mark: { dataUrl: PHOTO_PNG, format: 'PNG', width: 60, height: 40 },
+      fonts: { body: 'helvetica', heading: 'helvetica', custom: false },
+      date: 'December 2026',
+    }
+    const text = new TextDecoder('latin1').decode(
+      new Uint8Array(reportPdf(report, null, jspdf, { compress: false, look })),
+    )
+    const words = drawn(text)
+    const pages = pageSizes(text).length
+    // The cover's kicker and date, then the running head in capitals and "n / N" on every page after it.
+    expect(words).toContain('REPORT')
+    expect(words).toContain('DECEMBER 2026')
+    expect(words).toContain(`2 / ${pages}`)
+    expect(words).not.toContain(`1 / ${pages}`)
+    expect(words.filter((w) => /^Page \d+ of \d+$/.test(w))).toEqual([])
+    expect(words.some((w) => w.startsWith(pdfText(report.title).toUpperCase().slice(0, 10)))).toBe(true)
+    expect(words.filter((w) => w === 'Example studio').length).toBeGreaterThan(1)
+    // Each section is numbered over its heading.
+    expect(words).toContain('01')
+    expect(words).toContain('02')
+    // Every heading still prints.
+    const all = squeezed(text)
+    for (const h of headings(report)) expect(all).toContain(squeeze(h))
+    // The theme is put back: the next report prints in PGMaps' own style.
+    expect(drawn(raw(report))).toContain(`Page 2 of ${pageSizes(raw(report)).length}`)
   })
 
   it('reads CSS colours the matrices use', () => {

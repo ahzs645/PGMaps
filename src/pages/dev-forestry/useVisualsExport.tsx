@@ -1806,7 +1806,15 @@ export function useVisualsExport(input: {
       import('@/branding/raster'),
       import('./viaReport/pdf'),
     ])
-    return reportPdf(report, await printedReportLogo(printedLogoRaster), jspdf, anchors ? { anchors } : {})
+    // A brand chosen for reports dresses the report in its report look: cover, running head and foot, sections.
+    const brand = exportBrand(branding)
+    const look = brand?.reportLook
+      ? await (await import('@/branding/reportLookRaster')).prepareReportLook(brand, { uploaded: branding.logo })
+      : null
+    return reportPdf(report, await printedReportLogo(printedLogoRaster), jspdf, {
+      ...(anchors ? { anchors } : {}),
+      look,
+    })
   }
   /** The logo as a printed file takes it: a PNG or JPEG, a brand's SVG logo rasterised. */
   const printedReportLogo = async (raster: (typeof import('@/branding/raster'))['printedLogoRaster']) => {

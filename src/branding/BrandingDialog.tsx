@@ -37,7 +37,7 @@ export function BrandingDialog({
     }
   }
   const toggle = (
-    key: 'workspace' | 'help' | 'exports' | 'typography' | 'pdfFonts',
+    key: 'workspace' | 'help' | 'exports' | 'typography' | 'pdfFonts' | 'reportLook',
     label: string,
     disabled = false,
   ) => (
@@ -136,6 +136,20 @@ export function BrandingDialog({
           {toggle('workspace', 'Workspace headers and interface colours')}
           {toggle('help', 'Help pages')}
           {toggle('exports', 'Project reports and drawings')}
+          {toggle(
+            'reportLook',
+            'Report covers, running heads and sections in the brand’s report style',
+            !draft.exports,
+          )}
+          {brand && draft.exports && draft.reportLook && (
+            <p className="text-xs text-muted-foreground">
+              {brand.look?.source === 'templates'
+                ? 'From the brand’s own report cover and report page templates.'
+                : brand.look?.source === 'publication'
+                  ? 'From the brand’s publication style.'
+                  : 'From the brand’s colours; import its pack again to read its report templates.'}
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             A logo uploaded for a block map sheet takes precedence over the selected brand.
           </p>

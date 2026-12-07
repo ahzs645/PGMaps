@@ -2,6 +2,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { downloadBlob } from '@/lib/download'
 import type { ExportBrand, UploadedLogo } from '@/branding/model'
 import { configurePdfBrand, drawPdfPrintedLogo, setPdfBrandFont } from '@/branding/pdf'
+import { drawLookCover, drawLookKicker, drawLookRunning, rgb, type PreparedLook } from '@/branding/reportLookPdf'
 
 const text = (value: string) =>
   value.replace(/−/g, '-').replace(/[–—]/g, ' - ').replace(/→/g, ' to ').replace(/Σ/g, 'Sum ')
@@ -316,11 +317,73 @@ export async function reportPdfBlob(
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
   const fonts = configurePdfBrand(pdf, branding)
   const document = new DOMParser().parseFromString(html, 'text/html')
+  // A brand's report look (its cover, running head and foot, section numbers and table colours), when chosen.
+  const look: PreparedLook | null = branding?.reportLook
+    ? {
+        ...(await (await import('@/branding/reportLookRaster')).prepareReportLook(branding, { uploaded: logo })),
+        fonts,
+        register: undefined,
+      }
+    : null
+  const K = 72 / 25.4
   const margin = 14,
     width = 182,
-    bottom = 280
+    bottom = look ? 276 : 280,
+    top = look ? 24 : margin
   let y = margin
-  if (await drawPdfPrintedLogo(pdf, branding, logo, margin, y, 70, 28)) y += 32
+  /** Elements the cover printed, left out of the flow. */
+  const onCover = new Set<Element>()
+  let sectionNumber = 0
+  const headTitle: string[] = []
+  if (look) {
+    const h1 = document.querySelector('h1')
+    const eyebrow = document.querySelector('.eyebrow')
+    const next = h1?.nextElementSibling
+    const subtitle = next?.tagName.toLowerCase() === 'p' ? next : null
+    const issue = document.querySelector('dl.issue')
+    const title = text(h1?.textContent?.trim() ?? 'Report')
+    const kicker = text(eyebrow?.textContent?.split('·').pop()?.trim() ?? 'Report')
+    for (const e of [h1, eyebrow, subtitle, issue]) if (e) onCover.add(e)
+    headTitle.push(title, kicker)
+    y = drawLookCover(
+      pdf,
+      look,
+      { pageW: 210, pageH: 297, k: K },
+      {
+        title,
+        subtitle: subtitle?.textContent?.trim(),
+        kicker,
+      },
+    )
+    // The issue facts on a panel of paper, label beside value.
+    const rows: [string, string][] = []
+    let label = ''
+    for (const item of issue?.children ?? []) {
+      if (item.tagName.toLowerCase() === 'dt') label = text(item.textContent ?? '')
+      else if (item.tagName.toLowerCase() === 'dd') rows.push([label, text(item.textContent ?? '')])
+    }
+    if (rows.length) {
+      setPdfBrandFont(pdf, fonts)
+      pdf.setFontSize(8)
+      const valueW = width - 48
+      const laid = rows.map(([l, v]) => ({ l, v: pdf.splitTextToSize(v, valueW) as string[] }))
+      const h = laid.reduce((sum, r) => sum + r.v.length * 3.6 + 2.2, 0)
+      y += 4
+      pdf.setFillColor(255, 255, 255)
+      pdf.rect(margin - 3, y - 3, width + 6, h + 6, 'F')
+      for (const r of laid) {
+        setPdfBrandFont(pdf, fonts, true)
+        pdf.setTextColor(...rgb(look.look.colours.muted))
+        pdf.text(r.l, margin, y + 3)
+        setPdfBrandFont(pdf, fonts)
+        pdf.setTextColor(...rgb(look.look.colours.ink))
+        pdf.text(r.v, margin + 48, y + 3)
+        y += r.v.length * 3.6 + 2.2
+      }
+    }
+    pdf.addPage()
+    y = top
+  } else if (await drawPdfPrintedLogo(pdf, branding, logo, margin, y, 70, 28)) y += 32
   if (branding) {
     pdf.setProperties({
       subject: branding.brand.profile.provenance.status,
@@ -329,7 +392,7 @@ export async function reportPdfBlob(
   }
   const page = () => {
     pdf.addPage()
-    y = margin
+    y = top
   }
   const ensure = (height: number) => {
     if (y + height > bottom) page()
@@ -337,7 +400,8 @@ export async function reportPdfBlob(
   const paragraph = (value: string, size = 9, bold = false) => {
     setPdfBrandFont(pdf, fonts, bold)
     pdf.setFontSize(size)
-    pdf.setTextColor(35)
+    if (look) pdf.setTextColor(...rgb(bold ? look.look.colours.heading : look.look.colours.ink))
+    else pdf.setTextColor(35)
     const lines: string[] = pdf.splitTextToSize(text(value.trim()), width)
     const lineHeight = size * 0.43
     for (const line of lines) {
@@ -377,7 +441,8 @@ export async function reportPdfBlob(
       const height = lines * TABLE_LINE_MM + TABLE_PAD_MM
       let x = margin
       if (heading) {
-        pdf.setFillColor(238, 242, 245)
+        if (look) pdf.setFillColor(...rgb(look.look.colours.fill))
+        else pdf.setFillColor(238, 242, 245)
         pdf.rect(margin, y, width, height, 'F')
       }
       for (let i = 0; i < columns; i++) {
@@ -387,7 +452,8 @@ export async function reportPdfBlob(
         else pdf.text(cells[i] ?? [''], x + 1.5, baseline)
         x += widths[i]
       }
-      pdf.setDrawColor(210)
+      if (look) pdf.setDrawColor(...rgb(look.look.colours.rule))
+      else pdf.setDrawColor(210)
       pdf.line(margin, y + height, margin + width, y + height)
       y += height
     }
@@ -425,6 +491,7 @@ export async function reportPdfBlob(
   const figures = new Map<Element, Awaited<ReturnType<typeof svgImage>>>()
   const render = async (element: Element): Promise<void> => {
     if ((branding || logo) && element.hasAttribute('data-brand-header')) return
+    if (onCover.has(element)) return
     const tag = element.tagName.toLowerCase()
     if (NON_CONTENT.test(tag)) return
     const inlineText = () =>
@@ -439,7 +506,13 @@ export async function reportPdfBlob(
       const figure = next?.tagName.toLowerCase() === 'svg' ? await svgImage(next) : null
       if (figure) figures.set(next!, figure)
       ensure(Math.max(HEADING_KEEP_MM[tag as keyof typeof HEADING_KEEP_MM], figure ? 12 + width * figure.ratio : 0))
-      paragraph(element.textContent ?? '', tag === 'h1' ? 18 : 12, true)
+      // A brand's look numbers each section over its heading ("01") and sets it larger.
+      if (look && tag === 'h2' && look.look.page.kicker) {
+        if (y > top + 1) y += 3
+        drawLookKicker(pdf, look, ++sectionNumber, margin, y + 2.6, K, 2.6)
+        y += 4
+      }
+      paragraph(element.textContent ?? '', tag === 'h1' ? 18 : look && tag === 'h2' ? 14 : 12, true)
     } else if (tag === 'p' || tag === 'li') paragraph((tag === 'li' ? '- ' : '') + inlineText())
     else if (tag === 'ul' || tag === 'ol') {
       // One paragraph per item. Read as one leaf block, a list ran its items together, and a numbered
@@ -484,6 +557,26 @@ export async function reportPdfBlob(
   }
   for (const child of document.body.children) await render(child)
   const count = pdf.getNumberOfPages()
+  if (look) {
+    // The cover carries no head; every other page the brand's head and foot, the planning status in its title.
+    for (let n = 2; n <= count; n++) {
+      pdf.setPage(n)
+      drawLookRunning(
+        pdf,
+        look,
+        { pageW: 210, pageH: 297, k: K },
+        {
+          title: `${headTitle[0]} · Preliminary planning`,
+          n,
+          total: count,
+          margin: [top, margin, 297 - bottom, margin],
+          head: true,
+          number: true,
+        },
+      )
+    }
+    return pdf.output('blob')
+  }
   for (let n = 1; n <= count; n++) {
     pdf.setPage(n)
     setPdfBrandFont(pdf, fonts)

@@ -1,6 +1,12 @@
 declare module 'brandkit/consumer' {
   export function consumerProfile(context: { brand: Record<string, unknown>; fonts: unknown }): unknown
 }
+declare module 'brandkit/artwork' {
+  export function symbolDocument(
+    context: { brand: Record<string, unknown>; fonts?: unknown; outline?: boolean },
+    options: { colourKey: string },
+  ): string
+}
 declare module 'brandkit/fonts' {
   export function loadBrandFonts(
     brand: Record<string, unknown>,
