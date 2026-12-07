@@ -124,6 +124,37 @@ header datum code is kept in the preparation record and the claim is unverified 
 link can be dead where BC publishes no file. Findings behind this:
 `docs/research/bc-road-terrain-sources-2026-11-12.md`.
 
+## Google GEM-15: loads directly
+
+**Source → Google GEM-15 (15 m, experimental)** reads Google's GEM-15 v1.1 bare-earth **DTM**
+straight into the project (`gem15Dem.ts`), for anywhere no LiDAR is published. GEM-15 is a
+near-global 15 m elevation model made from sub-metre optical stereo satellite imagery (mostly
+2022–2024), with the bare earth estimated by a machine-learning model (Sentinel-1, NISAR, GEDI and
+the imagery as inputs). Its producer marks it experimental and under review, and lists seams where
+imagery dates meet, errors under dense forest, and regional offsets from airborne LiDAR. So it is
+screening terrain like CDED, not ground to build from; the dialog and the load notice say so, and
+the terrain's 15 m cells are what Review's terrain rows judge.
+
+It is published as one cloud-optimized GeoTIFF per 1° × 1° cell, in the cell's WGS84 UTM zone
+(EPSG:326xx), on Google Cloud Storage
+(`storage.googleapis.com/climate-and-sustainability/gem-15_v1.1.0`), which answers byte ranges
+and sends CORS `*` (checked 7 December 2026). The cells under the area are named from the grid as
+the static STAC catalogue names them (`gem15Cell`: `{group}/w{west}s{south}`, a negative edge
+written `m`, e.g. `p50_m130/wm123s53` for 123–122° W, 53–54° N), and each cell's `dtm/zall/mosaic.tif`
+is opened through the shared raster opener (`rasterDeps`), which answers a cell with no file as
+missing. The window is read by `readLocalDemWindow`, as LidarBC files are, at the native 15 m
+cells: nothing resampled, NaN (water with a 9 m buffer, snow and ice, salt pans) kept missing.
+One road terrain has one grid, so where the area's cells lie in two UTM zones only the zone of the
+area's centre is read and the others are named in the notice. Heights are on EGM2008
+(EPSG:3855), as Google states, and the terrain's vertical reference says so; they are not shifted
+to CGVD2013. The preparation record names each cell's file by a SHA-256 of its URL and carries the
+credit: "This dataset is produced by Google", CC BY 4.0. The DSM and its percentile bands are not
+read: road grades need bare earth.
+
+Sources: [GEM-15 v1.1 in the Earth Engine catalogue](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1),
+[its STAC catalogue](https://storage.googleapis.com/climate-and-sustainability/gem-15_v1.1.0/stac/catalog.json),
+Batchu et al. (2026), doi:10.31223/X55N75.
+
 ## Limits and budgets
 
 | Limit                           | Value                 | Enforcing constant/code                               | When exceeded                                                                     |
@@ -144,6 +175,8 @@ link can be dead where BC publishes no file. Findings behind this:
 | LidarBC files read at once      | 12                    | `localDemWindow.ts` `LOCAL_DEM_MAX_FILES`             | Refused; load fewer files                                                         |
 | LidarBC cells read back         | 4,194,304             | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`        | Refused, naming the cell size that fits; pick one road or a smaller buffer        |
 | LidarBC cell size               | 1–4 × the file's cell | `LOCAL_DEM_MAX_CELL_FACTOR`                           | Refused                                                                           |
+| GEM-15 cells per area           | 4                     | `gem15Dem.ts` `GEM15_MAX_CELLS`                       | Refused before any read; pick one road or a smaller buffer                        |
+| GEM-15 cells read back          | 4,194,304             | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`        | Refused; pick one road or a smaller buffer                                        |
 
 Provider requests do not poll or automatically retry failures. Large native loads and downloads
 require the explicit action in the review dialog. The geometry and budgets are covered by unit

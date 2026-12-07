@@ -360,7 +360,7 @@ export const workspaceCommands = {
     icon: ScanSearch,
     investigation: true,
     description:
-      'Load a bounded area of NRCan bare-earth terrain around imported blocks, roads or the map view, with nearby FSR records.',
+      'Load a bounded area of bare-earth terrain (NRCan, LidarBC, BC CDED or Google GEM-15) around imported blocks, roads or the map view.',
   },
   peg: { label: 'Peg road', icon: Plus },
   extend: { label: 'Extend road', icon: Waypoints },

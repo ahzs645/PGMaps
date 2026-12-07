@@ -16,14 +16,18 @@ import {
   type DemBox,
 } from './hrdem'
 import { cdedTilesFor } from './cdedDem'
+import { GEM15_CELL_M, GEM15_MAX_CELLS, GEM15_PAGE, GEM15_VIEWER, gem15CellsFor } from './gem15Dem'
 import { findLidarBcDem, type LidarBcDemTile, type LidarBcStatus } from './lidarBcDem'
 import type { LidarBcDemEvidence } from './lidarBcDemEvidence'
 import { cellFactorFor, LOCAL_DEM_MAX_CELL_FACTOR } from './localDemWindow'
 import { localMetricGrid, MAX_ROAD_RASTER_CELLS } from './terrain'
 import type { Coordinate, RoadProject } from './types'
 
-/** Where the 1 m terrain comes from: NRCan streams into the page; LidarBC is downloaded, then read back. */
-export type DetailSource = 'hrdem' | 'lidarbc' | 'cded'
+/**
+ * Where the detailed terrain comes from: NRCan and Google's GEM-15 stream into the page; LidarBC and
+ * CDED are downloaded, then read back.
+ */
+export type DetailSource = 'hrdem' | 'lidarbc' | 'cded' | 'gem15'
 
 export type DetailWindow = ReturnType<typeof detailWindow>
 
@@ -39,6 +43,7 @@ export function DetailAreaDialog({
   onDownloadBoxes,
   onLoadFiles,
   onLoadCded,
+  onLoadGem15,
   initialSource = 'hrdem',
   initialAreaId,
 }: {
@@ -56,6 +61,8 @@ export function DetailAreaDialog({
   onLoadFiles: (area: { coordinates: Coordinate[]; bufferM: number }, files: File[], cellFactor: number) => void
   /** BC CDED: read `area` out of the `.dem.zip` files the reader downloaded. */
   onLoadCded: (area: { coordinates: Coordinate[]; bufferM: number }, files: File[]) => void
+  /** Google GEM-15: read `area` straight from its published COGs. */
+  onLoadGem15: (area: { coordinates: Coordinate[]; bufferM: number }) => void
   initialSource?: DetailSource
   /** An area to start on, e.g. `road:<id>` for the road whose sections asked for better terrain. */
   initialAreaId?: string
@@ -135,6 +142,18 @@ export function DetailAreaDialog({
         : lidarCells > MAX_ROAD_RASTER_CELLS
           ? `This area needs about ${(lidarCells / 1e6).toFixed(1)} million ${cellFactor} m cells (limit ${(MAX_ROAD_RASTER_CELLS / 1e6).toFixed(2)} million). ${neededFactor <= LOCAL_DEM_MAX_CELL_FACTOR ? `Choose ${neededFactor} m cells, or pick` : 'Pick'} one road or a smaller buffer.`
           : null
+  const gemCells = lidarArea ? Math.ceil(lidarArea.nativeCells / GEM15_CELL_M ** 2) : 0
+  const gemTiles = useMemo(() => (lidarArea ? gem15CellsFor(lidarArea.ring) : []), [lidarArea])
+  const gemProblem =
+    source !== 'gem15'
+      ? null
+      : !lidarArea
+        ? 'Choose one block, road or the map view: GEM-15 loads one area at a time.'
+        : gemCells > MAX_ROAD_RASTER_CELLS
+          ? `This area needs about ${(gemCells / 1e6).toFixed(1)} million ${GEM15_CELL_M} m cells (limit ${(MAX_ROAD_RASTER_CELLS / 1e6).toFixed(2)} million). Pick one road or a smaller buffer.`
+          : gemTiles.length > GEM15_MAX_CELLS
+            ? `This area crosses ${gemTiles.length} GEM-15 cells (at most ${GEM15_MAX_CELLS}). Pick one road or a smaller buffer.`
+            : null
   const lidar = useLidarBcTiles(source === 'lidarbc' && lidarArea ? lidarArea.ring : null)
   return (
     <PanelDialog
@@ -144,7 +163,9 @@ export function DetailAreaDialog({
           ? 'NRCan CanElevation · separate download boxes · CGVD2013'
           : source === 'cded'
             ? 'BC CDED (TRIM) · about 14 × 23 m posts · download, then load · CGVD28'
-            : 'LidarBC · download the tiles, then load them back · CGVD2013'
+            : source === 'gem15'
+              ? 'Google GEM-15 v1.1 · 15 m bare-earth DTM · experimental · loads directly · EGM2008'
+              : 'LidarBC · download the tiles, then load them back · CGVD2013'
       }
       size="md"
       portalContainer={portalContainer}
@@ -154,7 +175,15 @@ export function DetailAreaDialog({
           <Button size="sm" variant="ghost" onClick={onClose}>
             Close
           </Button>
-          {source === 'cded' ? (
+          {source === 'gem15' ? (
+            <Button
+              size="sm"
+              disabled={!lidarArea || !!gemProblem}
+              onClick={() => lidarArea && onLoadGem15({ coordinates: lidarArea.coordinates, bufferM })}
+            >
+              Load this area
+            </Button>
+          ) : source === 'cded' ? (
             <>
               <input
                 ref={cdedPicker}
@@ -224,8 +253,31 @@ export function DetailAreaDialog({
             <option value="hrdem">NRCan HRDEM · loads directly</option>
             <option value="lidarbc">LidarBC · bare-earth LiDAR · download, then load</option>
             <option value="cded">BC CDED (about 14 × 23 m) · download, then load</option>
+            <option value="gem15">Google GEM-15 (15 m, experimental) · loads directly</option>
           </StyledSelect>
         </label>
+        {source === 'gem15' && (
+          <div className="space-y-1 rounded-md border p-2 text-xs" data-testid="gem15-source-guide">
+            <p className="font-medium">Google GEM-15: near-global 15 m terrain</p>
+            <p>
+              The bare-earth DTM, estimated by a machine-learning model from sub-metre stereo satellite imagery
+              (2022–2024). Its producer marks it experimental: it can sit metres off airborne LiDAR, with errors under
+              dense forest and seams where imagery dates meet. Use it to screen routes where no LiDAR is published, not
+              for quantities you build from.
+            </p>
+            <p className="flex flex-wrap gap-x-3">
+              <a href={GEM15_PAGE} target="_blank" rel="noreferrer" className="font-medium text-primary underline">
+                About the dataset
+              </a>
+              <a href={GEM15_VIEWER} target="_blank" rel="noreferrer" className="font-medium text-primary underline">
+                Open Google&apos;s viewer
+              </a>
+            </p>
+            <p className="text-muted-foreground">
+              This dataset is produced by Google · CC BY 4.0. Heights are on EGM2008.
+            </p>
+          </div>
+        )}
         {source === 'lidarbc' && (
           <div className="space-y-1 rounded-md border p-2 text-xs" data-testid="lidarbc-source-guide">
             <p className="font-medium">B.C. ground elevation from LiDAR</p>
@@ -328,7 +380,7 @@ export function DetailAreaDialog({
             ))}
           </div>
         )}
-        {source === 'lidarbc' ? (
+        {source === 'lidarbc' && (
           <label className="grid gap-1">
             Cell size
             <StyledSelect
@@ -343,19 +395,33 @@ export function DetailAreaDialog({
               ))}
             </StyledSelect>
           </label>
-        ) : null}
+        )}
         <p>
           {source === 'cded'
             ? lidarArea
               ? 'Posts every 0.75 arc-seconds, as surveyed'
               : 'One area at a time'
-            : source === 'lidarbc'
+            : source === 'gem15'
               ? lidarArea
-                ? `About ${(lidarCells / 1e6).toFixed(2)} million ${cellFactor} m cells in UTM`
+                ? `About ${(gemCells / 1e6).toFixed(2)} million native ${GEM15_CELL_M} m cells in UTM`
                 : 'One area at a time'
-              : `${boxes.length} boxes · ${(cells / 1e6).toFixed(2)} million native 1 m cells`}
+              : source === 'lidarbc'
+                ? lidarArea
+                  ? `About ${(lidarCells / 1e6).toFixed(2)} million ${cellFactor} m cells in UTM`
+                  : 'One area at a time'
+                : `${boxes.length} boxes · ${(cells / 1e6).toFixed(2)} million native 1 m cells`}
         </p>
-        {source === 'cded' ? (
+        {source === 'gem15' ? (
+          <>
+            {gemProblem && <InlineAlert tone="warning">{gemProblem}</InlineAlert>}
+            {!gemProblem && gemTiles.length > 0 && (
+              <p className="text-xs text-muted-foreground" data-testid="gem15-cells">
+                Reads {gemTiles.length === 1 ? 'cell' : 'cells'} {gemTiles.map((t) => t.id).join(', ')} by byte range
+                from Google Cloud Storage. Water, snow and ice have no elevations; uncovered ground stays missing.
+              </p>
+            )}
+          </>
+        ) : source === 'cded' ? (
           <CdedTileList ring={lidarArea?.ring ?? null} />
         ) : source === 'lidarbc' ? (
           <LidarBcTileList state={lidar} problem={lidarProblem} />
