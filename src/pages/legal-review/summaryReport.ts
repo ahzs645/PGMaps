@@ -12,11 +12,20 @@ import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import { escapeHtml as h } from '@/lib/escapeHtml'
 import { failedByReason } from '@/lib/legal/ground/groundRecord'
 import { groundInstrument } from '@/lib/legal/groundInstruments'
+import { ACTIVITIES, LAND_STATUSES, PLAN_COVERAGE, PROPONENTS, TENURE_TYPES } from '@/lib/legal/review/approvalCase'
+import { approvalReview, districtName } from '@/lib/legal/review/approvalRouting'
 import { askedAs, plainQuestion } from '@/lib/legal/review/questionWording'
 import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
 import { formatValue, STANDING_WORDS, STATUS_WORDS } from '@/lib/legal/review/wording'
 import { splitQuestion } from '@/lib/legal/review/worklist'
-import { caseGroundState, caseWorklist, casePacks, type LegalCase, type ReviewFile } from './reviewFile'
+import {
+  approvalFootprintOf,
+  caseGroundState,
+  caseWorklist,
+  casePacks,
+  type LegalCase,
+  type ReviewFile,
+} from './reviewFile'
 
 const STYLE = `
 body { font: 10.5pt/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1a1a1a; margin: 0; background: #fff; }
@@ -89,6 +98,40 @@ function caseSection(c: LegalCase, library: readonly Pack[]): string {
       c.note ? `<p class="muted">${h(c.note)}</p>` : ''
     }`,
   )
+
+  const approval = c.review.approval
+  if (approval) {
+    const { proponent, activity, land, tenure, district, timberSalesPlan } = approval.context
+    const context = [
+      proponent && PROPONENTS[proponent],
+      activity && ACTIVITIES[activity],
+      land && LAND_STATUSES[land],
+      tenure && TENURE_TYPES[tenure],
+      districtName(district),
+      timberSalesPlan && `Timber Sales Manager plan coverage — ${PLAN_COVERAGE[timberSalesPlan]}`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    const route = approvalReview(approval, c.review.date, approvalFootprintOf(c))
+    parts.push(
+      `<h2>Proponent and approval pathways</h2><p>${h(context || 'Case details pending')}</p><p>${route.confirm ? '<strong>Confirm authority.</strong> ' : ''}${h(route.notice)}</p>`,
+    )
+    parts.push(
+      ...route.steps.map((step) => {
+        const record = approval.records?.[step.id]?.record
+        const evidence =
+          record &&
+          [record.by, record.date, record.reference, record.area, record.conditions].filter(Boolean).join(' · ')
+        return `<p><strong>${h(step.title)}</strong> · ${h(step.authority)}<br>${h(step.status)}${evidence ? ` · ${h(evidence)}` : ''}${step.waitingOnConsent ? '<br>Consent to apply is still outstanding.' : ''}<br>${[
+          step.law,
+          step.matrix,
+        ]
+          .filter((s) => s !== undefined)
+          .map((s) => `<a href="${h(s.url)}">${h(s.label)}</a>`)
+          .join(' · ')}</p>`
+      }),
+    )
+  }
 
   // Rules to check: what each says and what to do, with any exception claimed.
   parts.push(`<h2>Rules to check (${list.counts.raised})</h2>`)

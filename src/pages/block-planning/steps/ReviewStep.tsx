@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -7,7 +8,7 @@ import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { releaseKey } from '../../../../packages/legal-rules/src/contract'
 import { defaults } from '@/lib/legal/library'
 import { saveRangeReview } from '../edits'
-import { periodYears, type Plan, type RangeReview, type ReviewCase } from '../plan'
+import { entryOf, periodYears, shapeOf, type Plan, type RangeReview, type ReviewCase } from '../plan'
 import { extraPacks } from '@/lib/legal/review/caseEdits'
 import { newReviewCase } from '@/lib/legal/review/scopes'
 import { landscapeSignals } from '@/lib/legal/review/landscapeSignals'
@@ -196,6 +197,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
             })}
             onChange={(review) => edit((p) => keepPacks({ ...p, reviews: { ...p.reviews, [block.id]: review } }))}
             caseLabel="Whole block"
+            approvalFootprint={shapeSignature(shapeOf(block, entryOf(plan, plan.reviewSchedule, block.id)).geometry)}
             signals={[
               ...(tenureRead?.signals ?? []),
               ...landSignals({

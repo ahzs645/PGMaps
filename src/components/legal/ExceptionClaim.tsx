@@ -13,6 +13,7 @@ import {
   SIZE_EXCEPTION_CAUTION,
 } from '@/lib/legal/review/sizeExceptionEvidence'
 import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
+import { dateHasDelegation, MAP_EXEMPTION_AUTHORITY } from '@/lib/legal/review/approvalRouting'
 import { evidenceRows } from '@/lib/legal/readingAids'
 import { describeCheck, STANDING_WORDS } from '@/lib/legal/review/wording'
 
@@ -90,6 +91,10 @@ export function ExceptionClaim({
   const options = rule.exceptions ?? []
   if (!options.length || finding.status !== 'review_required') return null
   const chosen = 'exception' in finding ? finding.exception : undefined
+  const delegatedAuthority =
+    date && dateHasDelegation(date) && pack.id === 'bc.forest-permits' && chosen?.provision === '15.3'
+      ? MAP_EXEMPTION_AUTHORITY
+      : undefined
   const claim = chosen?.claim
   const offered = signals.filter(
     (s) => s.pack === pack.id && (!s.rule || s.rule === rule.id) && options.some((x) => x.id === s.exception),
@@ -198,7 +203,7 @@ export function ExceptionClaim({
               {chosen.kind === 'decision'
                 ? chosen.standing === 'decided'
                   ? `Decided by ${claim.decision?.by} on ${claim.decision?.date}.`
-                  : `Needs a decision: ${chosen.decidedBy ?? 'by the person the law names'}.`
+                  : `Needs a decision: ${delegatedAuthority ?? chosen.decidedBy ?? 'by the person the law names'}.`
                 : isCombinedSizeException(rule.id, chosen.id)
                   ? SIZE_EXCEPTION_CAUTION
                   : 'Holds by law once its facts do.'}
@@ -281,7 +286,7 @@ export function ExceptionClaim({
                     key={keyed('by')}
                     className={FORM_INPUT_CLASS}
                     defaultValue={claim.decision?.by ?? ''}
-                    placeholder={chosen.decidedBy}
+                    placeholder={delegatedAuthority ?? chosen.decidedBy}
                     onBlur={(e) => {
                       const by = e.target.value.trim()
                       if (by !== (claim.decision?.by ?? ''))

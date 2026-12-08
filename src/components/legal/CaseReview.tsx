@@ -21,7 +21,9 @@ import { kindGroups } from '@/lib/legal/review/kindGroups'
 import { topicSections } from '@/lib/legal/review/topics'
 import { reviewLinks, worklist } from '@/lib/legal/review/worklist'
 import { fomDateCheck, FOM_DATE_EVIDENCE_PREFIX } from '@/lib/legal/review/fomDates'
+import { ApprovalReview } from './ApprovalReview'
 import { FomDateEvidence } from './FomDateEvidence'
+import { OfferHint } from './OfferHint'
 import { ReviewByLaw } from './ReviewByLaw'
 import { Answer, LinkedQuestion } from './ReviewParts'
 import { ReviewWorklist, type AnswerOptions, type WorkFilter } from './ReviewWorklist'
@@ -61,6 +63,8 @@ export interface CaseReviewProps {
   defaultView?: ReviewView
   /** A line under the date, where a tool has another date it could be taken for (the year on a map). */
   dateNote?: ReactNode
+  /** Signature of the geometry this case reviews. Omit for reviews without an approval pathway. */
+  approvalFootprint?: string
   testId?: string
 }
 
@@ -90,6 +94,7 @@ export function CaseReview({
   measures,
   defaultView = 'law',
   dateNote,
+  approvalFootprint,
   testId,
 }: CaseReviewProps) {
   const [view, setView] = useState<ReviewView>(defaultView)
@@ -159,6 +164,26 @@ export function CaseReview({
         />
       )
     const also = shared?.also.map((p) => p.title).join(' and ')
+    const bctsTenure = 'BC Timber Sales, under a timber sale licence'
+    const offerTimberSale =
+      pack.id === 'bc.forest-permits' &&
+      q.fact.id === 'tenure' &&
+      value == null &&
+      review.approval?.context.tenure === 'timber-sale' &&
+      q.fact.choices?.includes(bctsTenure)
+    const hint = offerTimberSale ? (
+      <>
+        {hints[q.fact.id]}
+        <OfferHint
+          shown={bctsTenure}
+          basis="From the case’s tenure for this activity. Confirm the same licence authorizes the block before using it."
+          answered={false}
+          onUse={() => change(bctsTenure)}
+        />
+      </>
+    ) : (
+      hints[q.fact.id]
+    )
     return (
       <Fragment key={q.fact.id}>
         <Answer
@@ -169,11 +194,11 @@ export function CaseReview({
           hint={
             also ? (
               <>
-                {hints[q.fact.id]}
-                {hints[q.fact.id] ? ' ' : ''}Also answers {also}, which asks the same.
+                {hint}
+                {hint ? ' ' : ''}Also answers {also}, which asks the same.
               </>
             ) : (
-              hints[q.fact.id]
+              hint
             )
           }
           onChange={(v) => change(v)}
@@ -264,6 +289,14 @@ export function CaseReview({
             }
           />
         </FormField>
+        {approvalFootprint !== undefined && (
+          <ApprovalReview
+            approval={review.approval}
+            date={review.date}
+            footprint={approvalFootprint}
+            onChange={(approval) => onChange({ ...review, approval })}
+          />
+        )}
         <DisclosureRow
           title="Releases in use"
           summary={gaps.length ? `${used} · ${gaps.length} not covering the date` : `${used} · each covers the date`}
