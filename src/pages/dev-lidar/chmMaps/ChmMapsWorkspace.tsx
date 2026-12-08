@@ -21,7 +21,7 @@ import { LIDAR_BC_SAMPLE_LAZ } from '@/lib/lidar/bcLidarIndex'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { cellValue, styleLegend } from '@/lib/rasterSources/style'
 import { crsProjection, windowCellOf, type RasterWindow } from '@/lib/rasterSources/window'
-import { LidarBasemapControl, LidarTerrain } from '../LidarMap'
+import { LidarGalleryLayers, LidarLayersControl, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { useLidarFrame } from '../lidarFrame'
 import type { AnalysisSummary } from '../types'
@@ -139,7 +139,7 @@ function Panel({
   first: boolean
   note?: ReactNode
 }) {
-  // Every panel shows the workspace's basemap; the first carries the picker.
+  // Every panel shows the workspace's basemap and gallery layers; the first carries the Layers button.
   const basemap = useLidarFrame()?.basemap ?? 'map'
   // `onHover` is a state setter and `title` fixed, so the map is told once, when it is made.
   const attach = useCallback(
@@ -187,7 +187,7 @@ function Panel({
             controls={
               first ? (
                 <MapControls position="top-right" showZoom showCompass>
-                  <LidarBasemapControl />
+                  <LidarLayersControl />
                 </MapControls>
               ) : null
             }
@@ -195,6 +195,7 @@ function Panel({
           >
             <SatelliteImagery visible={basemap === 'satellite'} />
             <LidarTerrain />
+            {!first && <LidarGalleryLayers />}
             {children}
             {/* Not under the pointer itself: a marker there takes the pointer from the map. */}
             {hover && hover.from !== title && (

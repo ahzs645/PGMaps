@@ -5,6 +5,7 @@
  * the canvas rasteriser for a PNG; an SVG needs neither) through the block-sheet engine, as the
  * road designer's sheet is written. The PDF is drawn with no brand fonts, as it always was here.
  */
+import { hiddenPanelsNotice, type PanelFit } from '@/lib/mapSheet/sheetLayout'
 import { IMAGERY_BASEMAP } from '@/lib/forestry/blockSheet/sheets'
 import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
 import { demTileCoordinates } from '@/lib/forestry/terrain/terrain'
@@ -29,6 +30,8 @@ export async function visualsSheetFile(
   notes?: string
   previewOf?: string
   copyPng?: () => Promise<Blob>
+  /** The panels' room as the sheet printed them (`ComposedSheet.panels`), for the Layout section's warning. */
+  panels?: PanelFit[]
 }> {
   const { signal } = run
   const format = run.settings.output.format
@@ -57,10 +60,14 @@ export async function visualsSheetFile(
     options,
   )
   const sheet = written.sheet
+  // A panel too small for its contents is named with the file's other notes.
+  const hidden = hiddenPanelsNotice(sheet?.panels)
+  const notes = [...written.notes, ...(hidden ? [hidden] : [])]
   return {
     blob: written.blob,
     fileName: written.fileName,
-    ...(written.notes.length ? { notes: written.notes.join(' ') } : {}),
+    ...(notes.length ? { notes: notes.join(' ') } : {}),
+    ...(sheet ? { panels: sheet.panels } : {}),
     ...(written.previewOf ? { previewOf: written.previewOf } : {}),
     ...(sheet
       ? {

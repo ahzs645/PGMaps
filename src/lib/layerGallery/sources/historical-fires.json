@@ -1,0 +1,45 @@
+{
+  "id": "historical-fires",
+  "label": "Fire perimeters, historical",
+  "theme": "disturbance",
+  "detail": "Wildfire perimeters from 1917 to last season, with year, size and cause.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/bc-wildfire-fire-perimeters-historical",
+  "credit": "Fire perimeters, historical, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["wildfire", "burn", "fire history"],
+  "opacity": 0.7,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_LAND_AND_NATURAL_RESOURCE.PROT_HISTORICAL_FIRE_POLYS_SP",
+    "styles": [
+      {
+        "id": "1757",
+        "label": "Outlines"
+      },
+      {
+        "id": "1758",
+        "label": "Hatched"
+      }
+    ],
+    "minZoom": 5,
+    "identify": [
+      {
+        "field": "FIRE_NUMBER",
+        "label": "Fire"
+      },
+      {
+        "field": "FIRE_YEAR",
+        "label": "Year"
+      },
+      {
+        "field": "FIRE_CAUSE",
+        "label": "Cause"
+      },
+      {
+        "field": "FIRE_SIZE_HECTARES",
+        "label": "Size (ha)"
+      }
+    ]
+  }
+}

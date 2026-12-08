@@ -34,7 +34,7 @@ import { areaCoverage, tileId, type AreaCoverage, type TileCoverage } from '@/li
 import { sampleRgba } from '@/lib/lidar/demFileCoverage'
 import { areaChoices, joinedArea, type PickedTile } from '@/lib/lidar/lidarBcSelection'
 import type { Basemap } from '../basemaps'
-import { LidarBasemapControl, LidarTerrain } from '../LidarMap'
+import { LidarLayersControl, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { LIDAR_BASE } from '../workspaceTools'
 import {
@@ -785,7 +785,7 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
           styles={basemapStyles(basemap)}
           controls={
             <MapControls position="top-right" showZoom showCompass>
-              <LidarBasemapControl />
+              <LidarLayersControl />
             </MapControls>
           }
           center={BC_CENTRE}

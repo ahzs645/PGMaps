@@ -46,7 +46,18 @@ import { openPlanFile } from './migrate'
 import { PeriodTable } from './PeriodTable'
 import { emptyPlan, periodYears, samplePlan, type Plan } from './plan'
 import { crossingMapFeatures } from './crossings/mapFeatures'
-import { PlanMap } from './PlanMap'
+import { PlanMap, planLayerSwitches, type PlanLayerKey } from './PlanMap'
+import {
+  GalleryLayerGroup,
+  galleryLayerSwitches,
+  type GalleryLayersEntry,
+} from '@/components/layer-gallery/GalleryLayerGroup'
+import { LayerGalleryDialog } from '@/components/layer-gallery/LayerGalleryDialog'
+import { useGalleryIdentify } from '@/components/layer-gallery/useGalleryIdentify'
+import { useLayerGallery } from '@/components/layer-gallery/useLayerGallery'
+import { BaseMapGroup, LayerSwitchGroup, type BasemapChoice } from '@/components/map-layers/LayerTree'
+import { MapLayersPane } from '@/components/map-layers/MapLayersPane'
+import { IMAGERY_BASEMAPS, useStoredImageryBasemap } from '@/components/ui/map-satellite-imagery'
 import { storePlan } from './store'
 import { AreaStep } from './steps/AreaStep'
 import { BlocksStep } from './steps/BlocksStep'
@@ -110,6 +121,14 @@ export default function BlockPlanner({
   // The old forest layer is the session's: never written to the plan or its record.
   const [oldForestMapOn, setOldForestMapOn] = useState(false)
   const oldForestMap = useOldForestMap(plan, shown, oldForestMapOn)
+  // The map's Layers pane: which plan layers are drawn, the basemap and the layer gallery's reference layers. All
+  // display only and this browser's (the gallery and basemap) or the session's (the plan layers), never the plan file.
+  const [layersOpen, setLayersOpen] = useState(false)
+  const [hiddenLayers, setHiddenLayers] = useState<ReadonlySet<PlanLayerKey>>(() => new Set())
+  const [basemap, setBasemap] = useStoredImageryBasemap('pgmaps-block-planning-basemap')
+  const gallery = useLayerGallery('block-planning')
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const galleryIdentify = useGalleryIdentify(gallery.entries)
   // The page's one old forest worker (panel and map) goes with the page.
   useEffect(() => () => stopOldForest(), [])
   const result = shownResult(analysis)
@@ -296,6 +315,12 @@ export default function BlockPlanner({
     return () => window.clearInterval(timer)
   }, [playing, years])
 
+  const { active: galleryIdentifying, setActive: setGalleryIdentifying } = galleryIdentify
+  // A drawing takes the map's clicks: *What's here?* stands down for it.
+  useEffect(() => {
+    if (drawing && galleryIdentifying) setGalleryIdentifying(false)
+  }, [drawing, galleryIdentifying, setGalleryIdentifying])
+
   const yearIndex = years.indexOf(shown.year)
   function runCommand(id: PlanningCommand) {
     switch (id) {
@@ -337,6 +362,11 @@ export default function BlockPlanner({
         return setFitKey((k) => k + 1)
       case 'oldForestMap':
         return setOldForestMapOn(!oldForestMapOn)
+      case 'mapLayers':
+        return setLayersOpen(!layersOpen)
+      case 'layerGallery':
+        setLayersOpen(true)
+        return setGalleryOpen(true)
       case 'previousPeriod':
         return setShown({ year: years[Math.max(0, yearIndex - 1)] })
       case 'nextPeriod':
@@ -379,6 +409,8 @@ export default function BlockPlanner({
       disabled: !plan.checks?.oldForest && !oldForestMapOn,
       reason: 'Calculate old and old interior forest in Compare first.',
     },
+    mapLayers: { pressed: layersOpen },
+    layerGallery: { pressed: galleryOpen },
     previousPeriod: { disabled: yearIndex <= 0 },
     nextPeriod: { disabled: yearIndex >= years.length - 1 },
     customizeRibbon: { hidden: !toolbar },
@@ -677,6 +709,14 @@ export default function BlockPlanner({
                 fitKey={fitKey}
                 oldForest={oldForestMapOn ? oldForestMap : null}
                 crossings={crossingMap}
+                layers={{
+                  hidden: hiddenLayers,
+                  basemap,
+                  gallery: gallery.entries,
+                  identify: galleryIdentify,
+                  open: layersOpen,
+                  onOpenChange: setLayersOpen,
+                }}
               />
             </div>
             <PlaybackControls
@@ -751,6 +791,27 @@ export default function BlockPlanner({
       </div>
     </MapSectionLayout>
   )
+
+  const planLayers = planLayerSwitches(plan, crossingMap, hiddenLayers, (key, visible) =>
+    setHiddenLayers((current) => {
+      if (current.has(key) === !visible) return current
+      const next = new Set(current)
+      if (visible) next.delete(key)
+      else next.add(key)
+      return next
+    }),
+  )
+  const basemapChoice: BasemapChoice = {
+    value: basemap,
+    options: IMAGERY_BASEMAPS,
+    onChange: (value) => setBasemap(value as typeof basemap),
+  }
+  const galleryLayers: GalleryLayersEntry = {
+    state: gallery,
+    identify: galleryIdentify,
+    identifyDisabled: drawing ? 'Finish or cancel the drawing on the map first.' : undefined,
+    onBrowse: () => setGalleryOpen(true),
+  }
 
   return (
     <RibbonPaneHost.Provider value={{ slot: paneHost, docked: taskPaneDocked, onDockChange: setTaskPaneDocked }}>
@@ -839,6 +900,34 @@ export default function BlockPlanner({
           </RibbonPaneColumns>
         </div>
         {createPortal(steps, editorHost)}
+        {layersOpen && (
+          <MapLayersPane
+            onClose={() => setLayersOpen(false)}
+            label="Plan map layers"
+            overlays={[...planLayers, ...galleryLayerSwitches(galleryLayers)]}
+            testId="block-planning-layers"
+          >
+            <LayerSwitchGroup
+              name="Plan"
+              title="The plan for the schedule and year shown; hiding a layer changes no figure"
+              icon={null}
+              layers={planLayers}
+            />
+            <GalleryLayerGroup
+              gallery={galleryLayers}
+              title="Reference layers from the layer gallery, drawn under the map’s labels and the plan"
+              testId="block-planning-gallery-layers"
+              addTestId="block-planning-gallery-add"
+            />
+            <BaseMapGroup basemap={basemapChoice} />
+          </MapLayersPane>
+        )}
+        <LayerGalleryDialog
+          open={galleryOpen}
+          onOpenChange={setGalleryOpen}
+          gallery={gallery}
+          note="They are drawn on the plan's map under its labels, for reference only, and never reach a calculation or a review."
+        />
       </div>
     </RibbonPaneHost.Provider>
   )

@@ -1,0 +1,45 @@
+{
+  "id": "road-atlas",
+  "label": "Digital Road Atlas",
+  "theme": "access",
+  "detail": "The province's road network: highways, local, resource and unclassified roads.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/digital-road-atlas-dra-master-partially-attributed-roads",
+  "credit": "Digital Road Atlas, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["dra", "road", "highway"],
+  "opacity": 0.9,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_BASEMAPPING.DRA_DGTL_ROAD_ATLAS_MPAR_SP",
+    "styles": [
+      {
+        "id": "3241",
+        "label": "Roads"
+      },
+      {
+        "id": "3241_4489",
+        "label": "Roads and names"
+      }
+    ],
+    "minZoom": 10,
+    "identify": [
+      {
+        "field": "ROAD_NAME_FULL",
+        "label": "Road"
+      },
+      {
+        "field": "ROAD_CLASS",
+        "label": "Class"
+      },
+      {
+        "field": "ROAD_SURFACE",
+        "label": "Surface"
+      },
+      {
+        "field": "NUMBER_OF_LANES",
+        "label": "Lanes"
+      }
+    ]
+  }
+}

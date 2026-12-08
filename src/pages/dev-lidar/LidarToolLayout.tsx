@@ -23,6 +23,7 @@ import { MOBILE_COLLAPSED_VISIBLE_HEIGHT } from '@pgmaps/geo-toolkit/workspace/s
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { MapSidebarShell } from '@/components/ui/map-panels'
+import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
 import { AppSelect } from '@/components/ui/select'
 import { useLidarFrame, type LidarFrame } from './lidarFrame'
 import { LIDAR_BASE, LIDAR_TOOLS, type LidarToolId } from './workspaceTools'
@@ -45,7 +46,7 @@ export const LIDAR_TOOL_ICONS: Record<LidarToolId, ElementType> = {
   transects: Spline,
 }
 
-/** Switches tool. The basemap is chosen on the map (`LidarBasemapControl`), as on the app's other maps. */
+/** Switches tool. The basemap is chosen in the map's Layers (`LidarLayersControl`), as on the app's other maps. */
 function LidarToolSwitcher({ frame }: { frame: LidarFrame }) {
   return (
     <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
@@ -110,6 +111,10 @@ export function LidarToolLayout({
   const frame = useLidarFrame()
   const tool = LIDAR_TOOLS.find((item) => item.id === toolId)
   const [width, setWidth] = useState(360)
+  // The slot the map's Layers pane docks into beside the map (`MapLayersPane`, a `RibbonTaskPane`); below 900 px it is
+  // a sheet over the page instead.
+  const [paneSlot, setPaneSlot] = useState<HTMLDivElement | null>(null)
+  const [paneDocked, setPaneDocked] = useState(false)
   const heading = title ?? tool?.title ?? 'LiDAR'
   const sidebarNode = (
     <MapSidebarShell
@@ -165,7 +170,16 @@ export function LidarToolLayout({
         data-lidar-workspace
         data-map-chrome
       >
-        {children}
+        <RibbonPaneHost.Provider value={{ slot: paneSlot, docked: paneDocked, onDockChange: setPaneDocked }}>
+          <RibbonPaneColumns
+            viewsLabel="LiDAR map"
+            docked={paneDocked}
+            storageKey="pgmaps-lidar-task-column"
+            slotRef={setPaneSlot}
+          >
+            <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+          </RibbonPaneColumns>
+        </RibbonPaneHost.Provider>
       </div>
     </MapSectionLayout>
   )

@@ -1,0 +1,61 @@
+{
+  "id": "parcels",
+  "label": "Land parcels (ParcelMap BC)",
+  "theme": "land-status",
+  "detail": "Legal parcels with owner type and parcel class. Detailed, so drawn from zoom 13.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/parcelmap-bc-parcel-fabric",
+  "credit": "Land parcels (ParcelMap BC), Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["cadastre", "private land", "parcel", "lot", "pmbc"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_CADASTRE.PMBC_PARCEL_FABRIC_POLY_SVW",
+    "styles": [
+      {
+        "id": "6616",
+        "label": "By owner type"
+      },
+      {
+        "id": "7943",
+        "label": "By parcel class"
+      },
+      {
+        "id": "5898",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 13,
+    "identify": [
+      {
+        "field": "OWNER_TYPE",
+        "label": "Owner type"
+      },
+      {
+        "field": "PARCEL_CLASS",
+        "label": "Parcel class"
+      },
+      {
+        "field": "PARCEL_STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "PARCEL_NAME",
+        "label": "Parcel"
+      },
+      {
+        "field": "PLAN_NUMBER",
+        "label": "Plan"
+      },
+      {
+        "field": "MUNICIPALITY",
+        "label": "Municipality"
+      },
+      {
+        "field": "REGIONAL_DISTRICT",
+        "label": "Regional district"
+      }
+    ]
+  }
+}

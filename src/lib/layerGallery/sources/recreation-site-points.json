@@ -1,0 +1,49 @@
+{
+  "id": "recreation-site-points",
+  "label": "Recreation site points",
+  "theme": "access",
+  "detail": "Recreation sites as points, with campsites and access.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/recreation-sites-subset-information-purposes-only",
+  "credit": "Recreation site points, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["campsite", "recreation"],
+  "opacity": 1,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_TENURE.FTEN_REC_SITE_POINTS_SVW",
+    "styles": [
+      {
+        "id": "3432",
+        "label": "Sites"
+      }
+    ],
+    "minZoom": 8,
+    "identify": [
+      {
+        "field": "PROJECT_NAME",
+        "label": "Name"
+      },
+      {
+        "field": "FOREST_FILE_ID",
+        "label": "File"
+      },
+      {
+        "field": "NUM_CAMP_SITES",
+        "label": "Campsites"
+      },
+      {
+        "field": "MAINTAIN_STD_DESC",
+        "label": "Maintenance"
+      },
+      {
+        "field": "ACCESS_DESC1",
+        "label": "Access"
+      },
+      {
+        "field": "CLOSURE_DESCRIPTION",
+        "label": "Closure"
+      }
+    ]
+  }
+}

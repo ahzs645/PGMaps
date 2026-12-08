@@ -214,6 +214,32 @@ Every R step of `lidr_one.R` has a non-GPL route in Python or Rust. The CHM meth
 - **Not used.** pylasr (lidR's author's port) and PyCrown are GPL-3, and PyCrown has been archived since 2020, so route A leaves both out. rpy2 only calls R. WhiteboxTools' `individual_tree_detection` and `individual_tree_segmentation` (MIT or Apache-2.0, already in the road designer's `whitebox-wasm`) are different methods, not ports.
 - **Speed.** On Colab the work after start-up (the ground TIN, the CHM and the method) takes about 1–2.5 s in R and about 2 s in Python; R's other 5–6 s is starting up and loading its packages. Rust does everything, file included, in 0.7 s. No published benchmark of a Python or Rust port against lidR on the same data was found.
 
+## How big the models are
+
+8 December 2026, `model_sizes.sh` on a CPU VM: the released weights each 3D model ran with, opened in
+PyTorch. *Parameters* are the learned weights (batch-norm running statistics left out); *weights* is their
+size in 32-bit floats. The SCATR-ITS and ForestFormer3D checkpoints also carry the optimizer's state from
+training, which inference never reads, so their files are about three times their weights.
+
+| Model | Network | Parameters | Weights | File |
+|---|---|---:|---:|---:|
+| SCATR-ITS, ALS-XL-20 | superpoint generator (sparse 3D U-Net) | 11.0 M | 44 MB | 136 MB |
+| | instance model (sparse 3D U-Net and decoder) | 17.5 M | 70 MB | 253 MB |
+| | both | 28.5 M | 114 MB | 389 MB |
+| SegmentAnyTreeV2, v2 or v3 | point transformer backbone and heads | 103.2 M | 413 MB | 413 MB |
+| ForestFormer3D, epoch 3000 | sparse 3D U-Net and decoder | 17.5 M | 70 MB | 230 MB |
+
+- SegmentAnyTreeV2's v2 and v3 weights are the same network (808 tensors, 103,194,635 parameters); they
+  differ only in their values. Its largest tensors are 384 × 384 × 3 × 3 × 3 convolutions in the
+  backbone's deepest stage.
+- ForestFormer3D and SCATR-ITS's instance model are the same size to within 0.1 % and share their
+  largest layers, the same sparse U-Net by its layer names and shapes.
+- Size does not set the memory a run needs: SegmentAnyTreeV2, six times the parameters, peaked at
+  2.5–3.1 GB of GPU memory against 4.4 GB for SCATR-ITS and 8.7 GB for ForestFormer3D (**Run time and
+  memory**). Activations over the points, not weights, fill the GPU.
+- The other methods have no trained weights: the CHM, the bare earth, FAIB's rule, ForestTools, lidR's
+  methods and Treeiso are algorithms set by a few numbers (a window of 0.04 × height, a 5 m floor).
+
 ## Run time and memory
 
 One job per plot (1 ha processing square), measured from outside: wall time includes start-up, file reading and the model's own preparation. *Method's own s* is the time the script measured round the method itself (ground normalisation and CHM included for the R methods; data preparation and inference for the models), without interpreter start-up and file reading. *Tile* scales the wall time per million returns to the whole tile, single process, no tiling overhead. Medians over the plots that finished.

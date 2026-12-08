@@ -1,0 +1,61 @@
+{
+  "id": "ften-roads",
+  "label": "Forest tenure roads",
+  "theme": "access",
+  "detail": "Road sections under road permits, forest service roads and other forest tenures, with their status.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/forest-tenure-road-section-lines",
+  "credit": "Forest tenure roads, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["fsr", "road permit", "forest service road"],
+  "opacity": 0.9,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_TENURE.FTEN_ROAD_SECTION_LINES_SVW",
+    "styles": [
+      {
+        "id": "2864",
+        "label": "All sections"
+      },
+      {
+        "id": "2865",
+        "label": "Active"
+      },
+      {
+        "id": "2866",
+        "label": "Pending"
+      },
+      {
+        "id": "2867",
+        "label": "Retired"
+      }
+    ],
+    "minZoom": 9,
+    "identify": [
+      {
+        "field": "FOREST_FILE_ID",
+        "label": "Forest file"
+      },
+      {
+        "field": "ROAD_SECTION_ID",
+        "label": "Section"
+      },
+      {
+        "field": "FILE_TYPE_DESCRIPTION",
+        "label": "Tenure"
+      },
+      {
+        "field": "LIFE_CYCLE_STATUS_CODE",
+        "label": "Life cycle"
+      },
+      {
+        "field": "AWARD_DATE",
+        "label": "Awarded"
+      },
+      {
+        "field": "ROAD_SECTION_LENGTH",
+        "label": "Length (km)"
+      }
+    ]
+  }
+}

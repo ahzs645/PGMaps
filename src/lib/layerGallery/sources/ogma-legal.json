@@ -1,0 +1,45 @@
+{
+  "id": "ogma-legal",
+  "label": "Old growth management areas, legal",
+  "theme": "planning",
+  "detail": "Old growth management areas established by order.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/old-growth-management-areas-legal-current",
+  "credit": "Old growth management areas, legal, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["ogma", "old growth"],
+  "opacity": 0.55,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_LAND_USE_PLANNING.RMP_OGMA_LEGAL_CURRENT_SVW",
+    "styles": [
+      {
+        "id": "2712",
+        "label": "Filled"
+      },
+      {
+        "id": "2711",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "LEGAL_OGMA_PROVID",
+        "label": "OGMA"
+      },
+      {
+        "field": "OGMA_TYPE",
+        "label": "Type"
+      },
+      {
+        "field": "OGMA_PRIMARY_REASON",
+        "label": "Primary reason"
+      },
+      {
+        "field": "LEGALIZATION_FRPA_DATE",
+        "label": "Made legal"
+      }
+    ]
+  }
+}

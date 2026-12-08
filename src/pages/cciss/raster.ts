@@ -37,15 +37,4 @@ export async function sampleCcissRaster(
   return { status: 'value', value, column, row }
 }
 
-export function feasibilityClass(code: number): string {
-  switch (code) {
-    case 10:
-      return '1 · High'
-    case 20:
-      return '2 · Moderate'
-    case 30:
-      return '3 · Low'
-    default:
-      return `Unmapped code ${code}`
-  }
-}
+export { feasibilityClass } from '@/lib/cciss/palette'

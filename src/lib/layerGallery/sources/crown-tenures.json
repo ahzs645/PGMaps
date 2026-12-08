@@ -1,0 +1,65 @@
+{
+  "id": "crown-tenures",
+  "label": "Crown land tenures",
+  "theme": "land-status",
+  "detail": "Land Act tenures and applications from TANTALIS (leases, licences of occupation, rights of way, reserves), by purpose.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/tantalis-crown-tenures",
+  "credit": "Crown land tenures, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["tantalis", "land act", "lease", "licence of occupation", "right of way", "reserve"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_TANTALIS.TA_CROWN_TENURES_SVW",
+    "styles": [
+      {
+        "id": "2217",
+        "label": "Tenures by purpose"
+      },
+      {
+        "id": "2215",
+        "label": "Tenures"
+      },
+      {
+        "id": "2216",
+        "label": "Applications by purpose"
+      }
+    ],
+    "minZoom": 8,
+    "identify": [
+      {
+        "field": "TENURE_TYPE",
+        "label": "Type"
+      },
+      {
+        "field": "TENURE_SUBTYPE",
+        "label": "Subtype"
+      },
+      {
+        "field": "TENURE_PURPOSE",
+        "label": "Purpose"
+      },
+      {
+        "field": "TENURE_SUBPURPOSE",
+        "label": "Sub-purpose"
+      },
+      {
+        "field": "TENURE_STAGE",
+        "label": "Stage"
+      },
+      {
+        "field": "TENURE_STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "TENURE_EXPIRY",
+        "label": "Expires"
+      },
+      {
+        "field": "CROWN_LANDS_FILE",
+        "label": "Crown lands file"
+      }
+    ]
+  }
+}

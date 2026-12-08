@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { LayerGalleryState } from '@/components/layer-gallery/useLayerGallery'
 import type { Basemap } from './basemaps'
 import type { LidarToolId } from './workspaceTools'
 
@@ -10,6 +11,8 @@ export interface LidarFrame {
   /** Raise every LiDAR map onto the app's light regional terrain (`RegionalTerrain`). */
   terrain3d: boolean
   setTerrain3d: (terrain3d: boolean) => void
+  /** Reference layers from the layer gallery, on every LiDAR map (docs/layer-gallery.md); kept in this browser. */
+  gallery: LayerGalleryState
   openTool: (id: LidarToolId | undefined) => void
 }
 

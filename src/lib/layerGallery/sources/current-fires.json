@@ -1,0 +1,49 @@
+{
+  "id": "current-fires",
+  "label": "Fire perimeters, this season",
+  "theme": "disturbance",
+  "detail": "This season's wildfire perimeters as BC Wildfire Service maps them, with status.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/bc-wildfire-fire-perimeters-current",
+  "credit": "Fire perimeters, this season, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["wildfire", "active fire"],
+  "opacity": 0.7,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_LAND_AND_NATURAL_RESOURCE.PROT_CURRENT_FIRE_POLYS_SP",
+    "styles": [
+      {
+        "id": "1752",
+        "label": "Outlines"
+      },
+      {
+        "id": "1753",
+        "label": "Hatched"
+      }
+    ],
+    "minZoom": 4,
+    "identify": [
+      {
+        "field": "FIRE_NUMBER",
+        "label": "Fire"
+      },
+      {
+        "field": "FIRE_YEAR",
+        "label": "Year"
+      },
+      {
+        "field": "FIRE_STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "FIRE_SIZE_HECTARES",
+        "label": "Size (ha)"
+      },
+      {
+        "field": "TRACK_DATE",
+        "label": "Mapped"
+      }
+    ]
+  }
+}

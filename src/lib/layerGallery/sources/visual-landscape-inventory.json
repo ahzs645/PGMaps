@@ -1,0 +1,69 @@
+{
+  "id": "visual-landscape-inventory",
+  "label": "Visual landscape inventory",
+  "theme": "planning",
+  "detail": "Visual sensitivity units with their established visual quality objective, sensitivity, absorption capability and existing condition.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/visual-landscape-inventory",
+  "credit": "Visual landscape inventory, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["vqo", "evqo", "visual", "scenic", "vli"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.REC_VISUAL_LANDSCAPE_INVENTORY",
+    "styles": [
+      {
+        "id": "3994",
+        "label": "Established VQO"
+      },
+      {
+        "id": "3998",
+        "label": "Visual sensitivity class"
+      },
+      {
+        "id": "3997",
+        "label": "Visual absorption capability"
+      },
+      {
+        "id": "3995",
+        "label": "Existing visual condition"
+      },
+      {
+        "id": "3996",
+        "label": "Recommended VQC"
+      },
+      {
+        "id": "3992",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "REC_EVQO_CODE",
+        "label": "Established VQO"
+      },
+      {
+        "field": "REC_VSC_FINAL_VALUE_CODE",
+        "label": "Sensitivity class"
+      },
+      {
+        "field": "REC_VAC_FINAL_VALUE_CODE",
+        "label": "Absorption capability"
+      },
+      {
+        "field": "REC_EVC_FINAL_VALUE_CODE",
+        "label": "Existing condition"
+      },
+      {
+        "field": "REC_RVQC_CODE",
+        "label": "Recommended VQC"
+      },
+      {
+        "field": "PROJECT_NAME",
+        "label": "Project"
+      }
+    ]
+  }
+}

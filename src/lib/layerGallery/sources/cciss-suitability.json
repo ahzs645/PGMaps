@@ -1,0 +1,31 @@
+{
+  "id": "cciss-suitability",
+  "label": "Lodgepole pine climate suitability (CCISS)",
+  "theme": "climate",
+  "detail": "CCISS Spatial's mapped tree species suitability for lodgepole pine on zonal sites (C4) under the 1961–1990 reference climate: E1 high, E2 moderate, E3 low. The same map as PGMaps' CCISS page.",
+  "page": "https://bcgov-ffec.ca/cciss-docs/Instructions.html",
+  "credit": "CCISS Spatial, BC Ministry of Forests (Climate Change Informed Species Selection), prepared by PGMaps from the published map",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["cciss", "climate", "species selection", "feasibility", "pine", "pl", "c4"],
+  "opacity": 0.7,
+  "caution": "A reference map of one species on zonal sites, not a site's stocking standard or a prescription. The traced view reads the published image's colours.",
+  "access": {
+    "kind": "categorical-blocks",
+    "pickNote": "Read from the prepared map at this point; the CCISS page reads the numeric GeoTIFF for a site.",
+    "styles": [
+      {
+        "id": "grid-trace",
+        "label": "Traced published map (grid)",
+        "manifest": "/data/cciss/province-grid-trace/overviews/manifest.json",
+        "palette": "cciss-trace"
+      },
+      {
+        "id": "numeric",
+        "label": "Numeric download",
+        "manifest": "/data/cciss/historical-Pl-C4-overviews/manifest.json",
+        "palette": "cciss-suitability"
+      }
+    ]
+  }
+}

@@ -103,6 +103,16 @@ export function siteWorthKeeping(site: SiteContents): boolean {
   return !UNTOUCHED_SITES.some((create) => withoutIds(create()) === own)
 }
 
+/**
+ * Whether a scene is a new site exactly as *New site* opens it (its ids and the assessment year aside): nothing drawn,
+ * imported, placed or set. The page opening on such a scene shows the worked example instead; a new site the reviewer
+ * has added anything to opens again as they left it.
+ */
+export function untouchedNewSite(scene: ForestryScene): boolean {
+  const fresh = createEmptyScene()
+  return withoutIds({ ...scene, assessmentYear: fresh.assessmentYear }) === withoutIds(fresh)
+}
+
 /** The workspace fields that are the reviewer's own rather than a site's: they stay through a switch (`startNewSite`). */
 const REVIEWER_FIELDS = new Set(['version', 'currentScene', 'growthCurve', 'growthSource', 'curveLibrary'])
 

@@ -1,0 +1,45 @@
+{
+  "id": "results-reserves",
+  "label": "RESULTS forest cover reserves",
+  "theme": "disturbance",
+  "detail": "Reserves left inside openings (wildlife tree patches, riparian and other retention) as reported to RESULTS.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/results-forest-cover-reserve",
+  "credit": "RESULTS forest cover reserves, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["reserve", "wildlife tree patch", "wtp", "retention"],
+  "opacity": 0.65,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.RSLT_FOREST_COVER_RESERVE_SVW",
+    "styles": [
+      {
+        "id": "2940",
+        "label": "Reserves"
+      },
+      {
+        "id": "2939",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 11,
+    "identify": [
+      {
+        "field": "OPENING_ID",
+        "label": "Opening"
+      },
+      {
+        "field": "SILV_RESERVE_CODE",
+        "label": "Reserve type"
+      },
+      {
+        "field": "SILV_RESERVE_OBJECTIVE_CODE",
+        "label": "Reserve objective"
+      },
+      {
+        "field": "SILV_POLYGON_AREA",
+        "label": "Area (ha)"
+      }
+    ]
+  }
+}

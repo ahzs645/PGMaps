@@ -1,0 +1,41 @@
+{
+  "id": "timber-supply-areas",
+  "label": "Timber supply areas (TSA)",
+  "theme": "admin",
+  "detail": "The timber supply areas the chief forester sets an allowable annual cut for.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/fadm-timber-supply-areas-tsa-view",
+  "credit": "Timber supply areas (TSA), Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["tsa", "aac", "management unit"],
+  "opacity": 0.7,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_ADMIN_BOUNDARIES.FADM_TSA_SV",
+    "styles": [
+      {
+        "id": "453",
+        "label": "Outlines"
+      },
+      {
+        "id": "454",
+        "label": "Filled"
+      }
+    ],
+    "minZoom": 3,
+    "identify": [
+      {
+        "field": "TSA_NUMBER_DESCRIPTION",
+        "label": "TSA"
+      },
+      {
+        "field": "TSA_NUMBER",
+        "label": "Number"
+      },
+      {
+        "field": "EFFECTIVE_DATE",
+        "label": "Effective"
+      }
+    ]
+  }
+}

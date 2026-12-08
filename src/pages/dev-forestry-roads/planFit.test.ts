@@ -35,4 +35,35 @@ describe('full-cost plan fitting', () => {
     const local = roadPlanFitCoordinates(project, 'active', project.alignments[0])
     expect(local).not.toContainEqual(block.geometry.coordinates[0][2])
   })
+
+  it('frames the terrain, not the hidden placeholder, in a design with no road and nothing loaded', () => {
+    const demo = createDemoProject()
+    const design = { ...demo, context: [], designPlaceholderId: demo.alignments[0].id }
+    // Nothing returned: the plan fits the terrain's extent (`PlanView.tsx`).
+    expect(roadPlanFitCoordinates(design, 'roads', design.alignments[0])).toEqual([])
+    const block = {
+      id: 'block',
+      kind: 'harvest' as const,
+      name: 'Block',
+      geometry: {
+        type: 'Polygon' as const,
+        coordinates: [
+          [
+            [1, 1],
+            [2, 1],
+            [2, 2],
+            [1, 1],
+          ],
+        ],
+      },
+    }
+    expect(
+      roadPlanFitCoordinates({ ...design, context: [block] as typeof demo.context }, 'roads', design.alignments[0]),
+    ).toEqual([
+      [1, 1],
+      [2, 1],
+      [2, 2],
+      [1, 1],
+    ])
+  })
 })

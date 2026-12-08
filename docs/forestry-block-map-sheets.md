@@ -459,11 +459,26 @@ Under **Layout** in a block sheet's setup, on the road designer and the visual q
 - **Panels**: drag the blue line between two panels to share their room differently, set a panel's share in
   percent, or move it up or down (left or right on sheets with panels under the map). The panels stay in the
   template's column or row; a panel made smaller keeps its contents inside it.
+- **Panels that hide something**: each preview measures how much room every panel's contents need
+  (`src/lib/mapSheet/panelFit.ts`: the panel is drawn at trial lengths off the sheet, and the shortest length at
+  which it prints everything, inside its box, is its need). A panel shorter than that and shorter than its
+  template is named over the preview and in the Layout section, with its need and its share. *Make room* sets it to
+  its need, taking the room from panels with some to spare; *Make room automatically* does that on every sheet,
+  a series' pages included, so a longer road list or legend never hides rows. The template's own sizes are never
+  flagged, since the template itself cuts a long block note short. Road table rows keep at least their text's
+  height, so a squeezed table runs past its box and is reported rather than overlapping.
 
 Positions are fractions of the map and sizes shares of the panels' run, so a layout prints the same on any
 paper. Every format (PDF, SVG, PNG, a series' ZIP) prints it. Another sheet type starts from its own template.
 On the road designer a saved sheet setup keeps the layout with the sheet, paper and scale, so saving one keeps
 the layout as a preset, and its file carries it to another browser.
+
+The editor takes any sheet described as a `LayoutSheet` (`blockLayoutSheet` for a block sheet template): the road
+designer's plot book uses it for its plan & profile sheets, with the plan as the frame and the plan, profile and
+mass haul as the panels, and for its chart sheets, with the charts as the panels and no arrow or bar (`furniture:
+false`) (`docs/forestry-road-design/drawings-and-vertical-alternatives.md`). The D-line sheet uses it with the plan
+strip as the frame (`docs/forestry-road-design/cable-outputs-and-field-profiles.md`), and a framed Map PDF with the
+map box as the frame and no panels (`docs/forestry-road-design/exports-and-project-files.md`).
 
 ## Formats
 

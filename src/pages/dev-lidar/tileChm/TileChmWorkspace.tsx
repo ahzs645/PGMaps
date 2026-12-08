@@ -19,7 +19,7 @@ import { CHM_MAX_HEIGHT_M, CHM_NEIGHBOUR_BUFFER_M } from '@/lib/lidar/tileChm'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { styleLegend } from '@/lib/rasterSources/style'
 import type { Basemap } from '../basemaps'
-import { LidarBasemapControl, LidarTerrain } from '../LidarMap'
+import { LidarLayersControl, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { LIDAR_BASE } from '../workspaceTools'
 import { canWriteFolders, memoryFolder, pickWritableFolder } from './chmFolderAccess'
@@ -382,7 +382,7 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
           styles={basemapStyles(basemap)}
           controls={
             <MapControls position="top-right" showZoom showCompass>
-              <LidarBasemapControl />
+              <LidarLayersControl />
             </MapControls>
           }
           center={BC_CENTRE}

@@ -1,0 +1,37 @@
+{
+  "id": "fire-zones",
+  "label": "Wildfire zones",
+  "theme": "admin",
+  "detail": "BC Wildfire Service fire centres and zones.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/bc-wildfire-fire-zones",
+  "credit": "Wildfire zones, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["fire centre", "fire zone", "bcws"],
+  "opacity": 0.8,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_LEGAL_ADMIN_BOUNDARIES.DRP_MOF_FIRE_ZONES_SP",
+    "styles": [
+      {
+        "id": "3460",
+        "label": "Outlines"
+      },
+      {
+        "id": "3460_3461_4840",
+        "label": "Filled with names"
+      }
+    ],
+    "minZoom": 3,
+    "identify": [
+      {
+        "field": "MOF_FIRE_ZONE_NAME",
+        "label": "Zone"
+      },
+      {
+        "field": "MOF_FIRE_CENTRE_NAME",
+        "label": "Fire centre"
+      }
+    ]
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "id": "vri",
+  "label": "Forest inventory (VRI rank 1)",
+  "theme": "forest",
+  "detail": "Vegetation Resources Inventory stands: leading species, projected age and height, crown closure, and the site index (inventory and estimated). Detailed, so drawn from zoom 12.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/vri-2025-forest-vegetation-composite-rank-1-layer-r1-",
+  "credit": "Forest inventory (VRI rank 1), Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["vri", "inventory", "stand", "species", "age", "height", "volume", "site index", "productivity"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.VEG_COMP_LYR_R1_POLY",
+    "styles": [
+      {
+        "id": "1748",
+        "label": "Projected age"
+      },
+      {
+        "id": "1747",
+        "label": "Projected height"
+      },
+      {
+        "id": "1746",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 12,
+    "identify": [
+      {
+        "field": "SPECIES_CD_1",
+        "label": "Leading species"
+      },
+      {
+        "field": "SPECIES_PCT_1",
+        "label": "Leading species %"
+      },
+      {
+        "field": "PROJ_AGE_1",
+        "label": "Projected age (years)"
+      },
+      {
+        "field": "PROJ_HEIGHT_1",
+        "label": "Projected height (m)"
+      },
+      {
+        "field": "CROWN_CLOSURE",
+        "label": "Crown closure %"
+      },
+      {
+        "field": "LIVE_STAND_VOLUME_125",
+        "label": "Live volume, 12.5 cm+ (m³/ha)"
+      },
+      {
+        "field": "BCLCS_LEVEL_4",
+        "label": "Land cover (BCLCS level 4)"
+      },
+      {
+        "field": "PROJECTED_DATE",
+        "label": "Projected to"
+      },
+      {
+        "field": "SITE_INDEX",
+        "label": "Site index (m at 50 yr)"
+      },
+      {
+        "field": "EST_SITE_INDEX",
+        "label": "Estimated site index"
+      },
+      {
+        "field": "EST_SITE_INDEX_SPECIES_CD",
+        "label": "Estimated for species"
+      }
+    ]
+  }
+}

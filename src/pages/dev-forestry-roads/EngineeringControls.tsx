@@ -59,6 +59,7 @@ import { formatRoadStation } from './Charts'
 import { hasStationing, MAX_ROAD_STATION_M, resolveTypedStation, stationAtChainage } from './roadStationing'
 import { stationEntry, type StationEntry } from './stationEntry'
 import { roadEngNewCulvertDiameterM } from './roadEngCulverts'
+import { DEFAULT_BATCH_PIPE } from './crossDrainBatch'
 import {
   RoadEngCulvertsPanel,
   RoadEngDesignCulvertGradient,
@@ -590,7 +591,13 @@ export function EngineeringControls({
       skewDegrees: 0,
       lengthM: Math.max(12, (station?.leftWidth ?? 3) + (station?.rightWidth ?? 3) + 4),
       // A road read from RoadEng starts a culvert from its design's default culvert of that kind.
-      diameterM: roadEngNewCulvertDiameterM(roadEngCulvertDefaults(alignment), kind, 0.8),
+      // Otherwise a cross-drain starts at the batch's 600 mm pipe, the size the provisional cross-drain
+      // price is for (`culvertCostDefaults.ts`), so one added here is priced as a batch's is.
+      diameterM: roadEngNewCulvertDiameterM(
+        roadEngCulvertDefaults(alignment),
+        kind,
+        kind === 'cross-drain' ? DEFAULT_BATCH_PIPE.diameterM : 0.8,
+      ),
       inletInvertM: null,
       outletInvertM: null,
       minCoverM: 0.6,
@@ -1436,7 +1443,18 @@ export function EngineeringControls({
           title="Culverts"
           help="Place structures by road station. Skew, dimensions and entered inverts drive plan geometry, cover checks and installed cost. Invert initialization is a draft at the requested centre cover, not a survey. Dimensions and cover do not establish hydraulic capacity or fish passage."
         >
-          <Button size="sm" variant="outline" disabled={design.culverts.length >= 100} onClick={() => newCulvert()}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={design.culverts.length >= 100 || !analysis.stations.length}
+            // A culvert sits at a road station: a design with no road has none yet.
+            title={
+              analysis.stations.length
+                ? undefined
+                : 'Peg or sketch a road first: a culvert sits at one of its stations.'
+            }
+            onClick={() => newCulvert()}
+          >
             Add culvert at station
           </Button>
           <CulvertInventory

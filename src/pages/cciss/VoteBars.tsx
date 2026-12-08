@@ -1,4 +1,4 @@
-import { NOVEL_CLIMATE_COLOR, RATING_COLORS } from './palette'
+import { NOVEL_CLIMATE_COLOR, RATING_COLORS } from '@/lib/cciss/palette'
 import type { Votes } from './shinyReport'
 
 const VOTE_CLASSES = [

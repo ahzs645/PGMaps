@@ -1,0 +1,45 @@
+{
+  "id": "grizzly-units",
+  "label": "Grizzly bear population units",
+  "theme": "wildlife",
+  "detail": "Grizzly bear population units, by conservation concern (2020).",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/grizzly-bear-population-units",
+  "credit": "Grizzly bear population units, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["grizzly", "bear", "gbpu"],
+  "opacity": 0.45,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WILDLIFE_INVENTORY.GCPB_GRIZZLY_BEAR_POP_UNITS_SP",
+    "styles": [
+      {
+        "id": "7969",
+        "label": "Conservation concern, 2020"
+      },
+      {
+        "id": "7744",
+        "label": "Units, 2020"
+      }
+    ],
+    "minZoom": 3,
+    "identify": [
+      {
+        "field": "POPULATION_NAME",
+        "label": "Unit"
+      },
+      {
+        "field": "CONSERVATION_CONCERN_DESC",
+        "label": "Conservation concern"
+      },
+      {
+        "field": "STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "VERSION_NAME",
+        "label": "Version"
+      }
+    ]
+  }
+}

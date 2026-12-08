@@ -1,0 +1,81 @@
+{
+  "id": "burn-severity",
+  "label": "Burn severity",
+  "theme": "disturbance",
+  "detail": "Burn severity ratings of large fires, mapped from satellite images before and after each fire. One year at a time.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/fire-burn-severity-historical",
+  "credit": "Burn severity, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["dnbr", "severity", "wildfire"],
+  "opacity": 0.65,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.VEG_BURN_SEVERITY_SP",
+    "styles": [
+      {
+        "id": "10618",
+        "label": "2024 fires"
+      },
+      {
+        "id": "10434",
+        "label": "2023 fires"
+      },
+      {
+        "id": "9793",
+        "label": "2022 fires"
+      },
+      {
+        "id": "9730",
+        "label": "2021 fires"
+      },
+      {
+        "id": "9495",
+        "label": "2020 fires"
+      },
+      {
+        "id": "7992",
+        "label": "2019 fires"
+      },
+      {
+        "id": "7693",
+        "label": "2018 fires"
+      },
+      {
+        "id": "7267",
+        "label": "2017 fires"
+      },
+      {
+        "id": "6984",
+        "label": "2016 fires"
+      },
+      {
+        "id": "6985",
+        "label": "2015 fires"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "FIRE_NUMBER",
+        "label": "Fire"
+      },
+      {
+        "field": "FIRE_YEAR",
+        "label": "Year"
+      },
+      {
+        "field": "BURN_SEVERITY_RATING",
+        "label": "Severity"
+      },
+      {
+        "field": "PRE_FIRE_IMAGE_DATE",
+        "label": "Image before"
+      },
+      {
+        "field": "POST_FIRE_IMAGE_DATE",
+        "label": "Image after"
+      }
+    ]
+  }
+}

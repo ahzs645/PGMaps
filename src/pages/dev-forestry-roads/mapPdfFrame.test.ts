@@ -15,6 +15,7 @@ import {
   MAP_PDF_SCALE_PRESETS,
   MAP_PDF_TARGET_DPI,
   mapPdfFrameProjection,
+  mapPdfLayoutBoxes,
   mapPdfPageFormat,
   mapPdfPageMm,
   mapPdfPlan,
@@ -244,5 +245,56 @@ describe('the frame on paper', () => {
     expect(sketch.svg).toContain('Spur &lt;7&gt; &amp; co')
     expect(sketch.svg).toContain('Scale 1:5,000 on A4, true at latitude 53.91 N')
     expect(sketch.caption).toMatch(/^Block 12 at 1:5,000 on A4 landscape/)
+  })
+})
+
+describe('a framed Map PDF’s north arrow and scale bar', () => {
+  const box = { x: 10, y: 30, w: 200, h: 120 }
+
+  it('reads the layout back, and leaves the default out', () => {
+    const settings = parseMapPdfSettings({
+      frame: 'road',
+      layout: {
+        north: { at: [0.2, 0.3], style: 'compass' },
+        scale: { at: [0.1, 2], style: 'line' },
+        panels: { order: ['x'] },
+      },
+    })
+    expect(settings.layout).toEqual({
+      north: { at: [0.2, 0.3], style: 'compass' },
+      scale: { at: [0.1, 1], style: 'line' },
+    })
+    expect('layout' in parseMapPdfSettings({ frame: 'road', layout: {} })).toBe(false)
+    const plan = framed(mapPdfPlan({ ...DEFAULT_MAP_PDF, frame: 'road', layout: settings.layout }, targets))
+    expect(plan.layout).toEqual(settings.layout)
+    expect('layout' in framed(mapPdfPlan({ ...DEFAULT_MAP_PDF, frame: 'road' }, targets))).toBe(false)
+  })
+
+  it('prints no arrow and keeps the bar in the footer by default', () => {
+    expect(mapPdfLayoutBoxes(box, undefined)).toEqual({ north: null, scale: null })
+    const placed = mapPdfLayoutBoxes(box, {
+      north: { style: 'arrow' },
+      scale: { at: [0.5, 0.95], style: 'alternating' },
+    })
+    // The arrow at the map's top right, the bar kept inside the map.
+    expect(placed.north!.cx).toBeCloseTo(10 + 0.94 * 200, 6)
+    expect(placed.scale!.y + placed.scale!.h).toBeLessThanOrEqual(box.y + box.h)
+    expect(mapPdfLayoutBoxes(box, { scale: { at: [0.5, 0.5], style: 'none' } }).scale).toBeNull()
+  })
+
+  it('sketches the arrow and the bar where the PDF prints them', () => {
+    const sketch = (layout?: Parameters<typeof mapPdfLayoutBoxes>[1]) =>
+      framedPageSketch({
+        plan: framed(mapPdfPlan({ ...DEFAULT_MAP_PDF, frame: 'road', layout }, targets)),
+        title: 'Spur 7',
+        lines: targets.roads ?? [],
+        rings: [],
+        topMm: 40,
+      }).svg
+    expect(sketch()).not.toContain('data-role="north-arrow"')
+    expect(sketch()).not.toContain('data-role="scale-bar"')
+    const placed = sketch({ north: { style: 'needle' }, scale: { at: [0.1, 0.9] } })
+    expect(placed).toContain('data-role="north-arrow"')
+    expect(placed).toContain('data-role="scale-bar"')
   })
 })

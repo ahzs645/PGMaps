@@ -1,0 +1,49 @@
+{
+  "id": "bec",
+  "label": "Biogeoclimatic zones (BEC)",
+  "theme": "ecology",
+  "detail": "Zones, subzones and variants of the Biogeoclimatic Ecosystem Classification, the current BEC map at 1:250,000.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/bec-map",
+  "credit": "Biogeoclimatic zones (BEC), Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["biogeoclimatic", "zone", "subzone", "variant", "ecosystem"],
+  "opacity": 0.55,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.BEC_BIOGEOCLIMATIC_POLY",
+    "styles": [
+      {
+        "id": "1410",
+        "label": "Zones, subzones and variants"
+      },
+      {
+        "id": "1409",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 4,
+    "identify": [
+      {
+        "field": "MAP_LABEL",
+        "label": "BEC unit"
+      },
+      {
+        "field": "ZONE_NAME",
+        "label": "Zone"
+      },
+      {
+        "field": "SUBZONE_NAME",
+        "label": "Subzone"
+      },
+      {
+        "field": "VARIANT_NAME",
+        "label": "Variant"
+      },
+      {
+        "field": "NATURAL_DISTURBANCE_NAME",
+        "label": "Natural disturbance type"
+      }
+    ]
+  }
+}

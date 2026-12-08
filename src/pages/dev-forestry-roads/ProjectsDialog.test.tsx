@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from 'react'
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Field } from './Controls'
-import { ProjectsDialog } from './ProjectsDialog'
+import { ProjectsDialog, regionalProjectName } from './ProjectsDialog'
 import { BC_ACCESS_EXAMPLES } from './bcAccessExamples'
 import type { LibraryEntry } from './projectLibrary'
 
@@ -155,5 +155,19 @@ describe('project discovery', () => {
     expect(view.root.findAllByProps({ 'data-scenario': example.id })).toHaveLength(1)
     await act(async () => button(view, `Open study for ${example.title}`).props.onClick())
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+  })
+})
+
+describe('regional project names', () => {
+  it('names a town only when the town was chosen, and gives coordinates for any other place', () => {
+    expect(regionalProjectName('Kamloops', [-120.33, 50.67], false)).toBe('Road project near Kamloops')
+    // Coordinates typed over a town's: the town no longer says where the project is.
+    expect(regionalProjectName('Kamloops', [-120.175, 53.305], true)).toBe('Road project at 53.305° N, 120.175° W')
+    expect(regionalProjectName('Current map view', [-120.175, 53.305], false)).toBe(
+      'Road project at 53.305° N, 120.175° W',
+    )
+    expect(regionalProjectName('Centre of the open project', [-123, 54], false)).toBe(
+      'Road project at 54.000° N, 123.000° W',
+    )
   })
 })

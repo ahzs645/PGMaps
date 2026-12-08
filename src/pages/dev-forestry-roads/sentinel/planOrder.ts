@@ -13,7 +13,11 @@ export const PLAN_OVERLAY_LAYER_IDS: ReadonlySet<string> = new Set([
   'road-canopy-height-handoff',
 ])
 /** Overlays drawn a picture per view window (`RasterViewLayer`): one layer per window, numbered. */
-export const PLAN_OVERLAY_LAYER_PREFIXES: readonly string[] = ['road-canopy-view-', 'road-forest-data-']
+export const PLAN_OVERLAY_LAYER_PREFIXES: readonly string[] = [
+  'road-canopy-view-',
+  'road-forest-data-',
+  'road-gallery-',
+]
 
 /** Whether a layer is one of the plan's part-transparent overlays. */
 export const isPlanOverlay = (id: string) =>

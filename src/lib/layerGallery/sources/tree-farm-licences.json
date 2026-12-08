@@ -1,0 +1,37 @@
+{
+  "id": "tree-farm-licences",
+  "label": "Tree farm licences (TFL)",
+  "theme": "forest-tenure",
+  "detail": "Current tree farm licence boundaries.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/fadm-tree-farm-license-current-view-tfl-",
+  "credit": "Tree farm licences (TFL), Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["tfl"],
+  "opacity": 0.45,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_ADMIN_BOUNDARIES.FADM_TFL_ALL_SP",
+    "styles": [
+      {
+        "id": "6980",
+        "label": "Filled"
+      },
+      {
+        "id": "6979",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 5,
+    "identify": [
+      {
+        "field": "FOREST_FILE_ID",
+        "label": "TFL"
+      },
+      {
+        "field": "TFL_TYPE",
+        "label": "Type"
+      }
+    ]
+  }
+}

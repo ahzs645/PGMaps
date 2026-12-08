@@ -1,0 +1,146 @@
+{
+  "id": "cciss-published",
+  "label": "Tree species climate suitability, any species (CCISS)",
+  "theme": "climate",
+  "detail": "CCISS Spatial's published suitability maps for 16 tree species on poor, medium and rich sites, for the reference climate, the observed 2001–2020 climate and four future periods: E1 high, E2 moderate, E3 low.",
+  "page": "https://bcgov-ffec.ca/cciss-docs/Instructions.html",
+  "credit": "CCISS Spatial, BC Ministry of Forests (Climate Change Informed Species Selection), published map tiles",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["cciss", "climate", "species selection", "feasibility", "suitability", "future"],
+  "opacity": 0.7,
+  "caution": "A reference map of one species on one site, as CCISS Spatial publishes it: not a site's stocking standard or a prescription. Future periods are projections.",
+  "access": {
+    "kind": "tiles",
+    "url": "https://tileserver.thebeczone.ca/data/NewFeas_{period}_{site}_{species}/{z}/{x}/{y}.webp",
+    "choices": [
+      {
+        "id": "species",
+        "label": "Species",
+        "options": [
+          {
+            "id": "Pl",
+            "label": "Lodgepole pine (Pl)"
+          },
+          {
+            "id": "Sx",
+            "label": "Hybrid spruce (Sx)"
+          },
+          {
+            "id": "Fd",
+            "label": "Douglas-fir (Fd)"
+          },
+          {
+            "id": "Bl",
+            "label": "Subalpine fir (Bl)"
+          },
+          {
+            "id": "At",
+            "label": "Trembling aspen (At)"
+          },
+          {
+            "id": "Ep",
+            "label": "Paper birch (Ep)"
+          },
+          {
+            "id": "Ac",
+            "label": "Black cottonwood (Ac)"
+          },
+          {
+            "id": "Cw",
+            "label": "Western redcedar (Cw)"
+          },
+          {
+            "id": "Hw",
+            "label": "Western hemlock (Hw)"
+          },
+          {
+            "id": "Lw",
+            "label": "Western larch (Lw)"
+          },
+          {
+            "id": "Py",
+            "label": "Ponderosa pine (Py)"
+          },
+          {
+            "id": "Pw",
+            "label": "Western white pine (Pw)"
+          },
+          {
+            "id": "Bg",
+            "label": "Grand fir (Bg)"
+          },
+          {
+            "id": "Ss",
+            "label": "Sitka spruce (Ss)"
+          },
+          {
+            "id": "Yc",
+            "label": "Yellow-cedar (Yc)"
+          },
+          {
+            "id": "Mb",
+            "label": "Bigleaf maple (Mb)"
+          }
+        ]
+      },
+      {
+        "id": "site",
+        "label": "Site",
+        "options": [
+          {
+            "id": "C4",
+            "label": "C4 · Medium / mesic"
+          },
+          {
+            "id": "B2",
+            "label": "B2 · Poor / subxeric"
+          },
+          {
+            "id": "D6",
+            "label": "D6 · Rich / hygric"
+          }
+        ]
+      },
+      {
+        "id": "period",
+        "label": "Period",
+        "options": [
+          {
+            "id": "1961_1990_ref",
+            "label": "Reference, mapped (1961–1990)"
+          },
+          {
+            "id": "1961_1990",
+            "label": "Reference, modelled (1961–1990)"
+          },
+          {
+            "id": "2001_2020_obs",
+            "label": "Observed (2001–2020)"
+          },
+          {
+            "id": "2021_2040",
+            "label": "Future (2021–2040)"
+          },
+          {
+            "id": "2041_2060",
+            "label": "Future (2041–2060)"
+          },
+          {
+            "id": "2061_2080",
+            "label": "Future (2061–2080)"
+          },
+          {
+            "id": "2081_2100",
+            "label": "Future (2081–2100)"
+          }
+        ]
+      }
+    ],
+    "minZoom": 5,
+    "maxZoom": 12,
+    "tileSize": 256,
+    "palette": "cciss-published",
+    "readNote": "These are the published pictures, not values: read a site's suitability on the CCISS page, or with the prepared lodgepole pine layer."
+  }
+}

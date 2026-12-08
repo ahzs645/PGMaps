@@ -1,0 +1,49 @@
+{
+  "id": "pscis-assessments",
+  "label": "Stream crossing assessments (PSCIS)",
+  "theme": "water",
+  "detail": "Culverts and other crossings assessed for fish passage, with their current barrier result.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/pscis-assessments",
+  "credit": "Stream crossing assessments (PSCIS), Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["pscis", "culvert", "fish passage", "barrier", "crossing"],
+  "opacity": 1,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FISH.PSCIS_ASSESSMENT_SVW",
+    "styles": [
+      {
+        "id": "3260",
+        "label": "By barrier result"
+      }
+    ],
+    "minZoom": 10,
+    "identify": [
+      {
+        "field": "STREAM_CROSSING_ID",
+        "label": "Crossing"
+      },
+      {
+        "field": "CURRENT_BARRIER_DESCRIPTION",
+        "label": "Barrier result"
+      },
+      {
+        "field": "CURRENT_CROSSING_TYPE_DESC",
+        "label": "Crossing type"
+      },
+      {
+        "field": "CURRENT_PSCIS_STATUS",
+        "label": "PSCIS status"
+      },
+      {
+        "field": "ASSESSMENT_DATE",
+        "label": "Assessed"
+      },
+      {
+        "field": "DIAMETER_OR_SPAN",
+        "label": "Diameter or span (m)"
+      }
+    ]
+  }
+}

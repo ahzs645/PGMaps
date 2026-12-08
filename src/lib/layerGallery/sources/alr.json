@@ -1,0 +1,33 @@
+{
+  "id": "alr",
+  "label": "Agricultural Land Reserve",
+  "theme": "land-status",
+  "detail": "Land in the Agricultural Land Reserve.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/alc-agricultural-land-reserve-polygons",
+  "credit": "Agricultural Land Reserve, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["alr", "agricultural", "alc", "farmland"],
+  "opacity": 0.45,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_LEGAL_ADMIN_BOUNDARIES.OATS_ALR_POLYS",
+    "styles": [
+      {
+        "id": "2",
+        "label": "ALR"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "ALR_POLY_ID",
+        "label": "Polygon"
+      }
+    ]
+  }
+}

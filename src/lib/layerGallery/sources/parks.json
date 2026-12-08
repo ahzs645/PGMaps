@@ -1,0 +1,57 @@
+{
+  "id": "parks",
+  "label": "Provincial parks and protected areas",
+  "theme": "land-status",
+  "detail": "Provincial parks, ecological reserves, protected areas and recreation areas.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/bc-parks-ecological-reserves-and-protected-areas",
+  "credit": "Provincial parks and protected areas, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["park", "protected area", "ecological reserve", "conservancy"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_TANTALIS.TA_PARK_ECORES_PA_SVW",
+    "styles": [
+      {
+        "id": "6213",
+        "label": "All"
+      },
+      {
+        "id": "432",
+        "label": "Provincial parks"
+      },
+      {
+        "id": "434",
+        "label": "Protected areas"
+      },
+      {
+        "id": "433",
+        "label": "Ecological reserves"
+      }
+    ],
+    "minZoom": 4,
+    "identify": [
+      {
+        "field": "PROTECTED_LANDS_NAME",
+        "label": "Name"
+      },
+      {
+        "field": "PROTECTED_LANDS_DESIGNATION",
+        "label": "Designation"
+      },
+      {
+        "field": "PARK_CLASS",
+        "label": "Class"
+      },
+      {
+        "field": "ESTABLISHMENT_DATE",
+        "label": "Established"
+      },
+      {
+        "field": "OFFICIAL_AREA_HA",
+        "label": "Official area (ha)"
+      }
+    ]
+  }
+}

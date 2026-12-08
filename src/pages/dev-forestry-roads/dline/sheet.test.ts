@@ -237,3 +237,45 @@ describe('D-line sheet', () => {
     )
   })
 })
+
+describe('D-line sheet layout', () => {
+  const texts = (ops: DrawOp[]) => ops.filter((op): op is Extract<DrawOp, { op: 'text' }> => op.op === 'text')
+  const at = (ops: DrawOp[], value: string) => texts(ops).find((op) => op.text === value)!
+
+  it('draws as before with no layout, and names nothing hidden', () => {
+    const sheet = buildDLineSheet(input())
+    expect(sheet.panels.map((p) => p.id)).toEqual(['profile', 'plan', 'assumptions'])
+    expect(sheet.panels.some((p) => p.hidden)).toBe(false)
+    expect(at(sheet.ops, 'ASSUMPTIONS').y).toBeCloseTo(792 - 28 - 92 + 8, 6)
+  })
+
+  it('moves the panels, the north arrow and the scale bar', () => {
+    const own = buildDLineSheet(input())
+    const moved = buildDLineSheet(
+      input({
+        layout: {
+          north: { at: [0.1, 0.5], style: 'compass' },
+          scale: { at: [0.5, 0.8], style: 'alternating' },
+          panels: { order: ['assumptions', 'plan', 'profile'] },
+        },
+      }),
+    )
+    expect(at(moved.ops, 'ASSUMPTIONS').y).toBeLessThan(at(moved.ops, 'PLAN').y)
+    expect(at(moved.ops, 'N').x).toBeLessThan(at(own.ops, 'N').x)
+    // The bar is on the map with its length over it; the ratio stays in the strip's foot.
+    expect(texts(moved.ops).some((op) => /^1:[\d,]+ at this paper size$/.test(op.text))).toBe(true)
+    const bare = buildDLineSheet(input({ layout: { north: { style: 'none' } } }))
+    expect(texts(bare.ops).some((op) => op.text === 'N')).toBe(false)
+  })
+
+  it('says when the assumptions are cut, and makes room for them', () => {
+    const squeezed = input({ layout: { panels: { sizes: { profile: 0.6, plan: 0.38, assumptions: 0.02 } } } })
+    const cut = buildDLineSheet(squeezed)
+    expect(cut.panels.find((p) => p.id === 'assumptions')).toMatchObject({ hidden: true })
+    const fitted = buildDLineSheet({
+      ...squeezed,
+      layout: { panels: { ...squeezed.layout!.panels, fit: true } },
+    })
+    expect(fitted.panels.some((p) => p.hidden)).toBe(false)
+  })
+})

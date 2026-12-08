@@ -157,8 +157,25 @@ export function ExportPreviewView({
   scrollTo?: PreviewScroll
 }) {
   switch (preview.type) {
-    case 'html':
-      return <HtmlPreview html={preview.html} title={title} onPick={onPick} scrollTo={scrollTo} page={preview.page} />
+    case 'html': {
+      const page = (
+        <HtmlPreview html={preview.html} title={title} onPick={onPick} scrollTo={scrollTo} page={preview.page} />
+      )
+      return preview.caption ? (
+        <div className="flex h-full min-h-0 flex-col gap-1.5">
+          <p
+            role="status"
+            className="rounded-md border border-warning-border bg-warning-surface px-2 py-1 text-2xs text-warning-foreground"
+            data-testid="road-export-preview-caption"
+          >
+            {preview.caption}
+          </p>
+          <div className="min-h-0 flex-1">{page}</div>
+        </div>
+      ) : (
+        page
+      )
+    }
     case 'pdf':
       return <PdfPages source={preview.blob} title={title} resetKey={title} />
     case 'image':

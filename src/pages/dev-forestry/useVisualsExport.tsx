@@ -125,6 +125,7 @@ import type { RoadVideoApi, RoadVideoTake } from './useRoadVideo'
 import { captureAsNeeded, type ViewCaptureApi, type ViewCaptureReport } from './useViewCapture'
 import { isIncluded, viewCaptureKey, type ViewOfInterest } from './viewsOfInterest'
 import { useVisualsSheetSettings, VisualsBlockSheetForm } from './VisualsBlockSheetSetup'
+import type { PanelFit } from '@/lib/mapSheet/sheetLayout'
 import {
   DEFAULT_OPENINGS_MAP_OPTIONS,
   isDefaultOpeningsOptions,
@@ -314,6 +315,8 @@ export type ExportOpener = ReturnType<typeof useExportOpener>
  */
 export function useVisualsExport(input: {
   opener: ExportOpener
+  /** Brings a step forward, its ribbon pane opened: the dialog's links to a step. */
+  onGoToStep?: (id: ViaStepId) => void
   scene: ForestryScene
   setScene: (update: (current: ForestryScene) => ForestryScene) => void
   /** Changes when the run's inputs do (`sceneFingerprint`). */
@@ -544,6 +547,8 @@ export function useVisualsExport(input: {
   const branding = useBranding()
   // The block map sheet's sheet type, paper, scale, typed fields and map style, kept in this browser.
   const [sheetSettings, setSheetSettings] = useVisualsSheetSettings()
+  // The panels' room as the block sheet's last preview printed them (`ComposedSheet.panels`).
+  const [sheetPanelFit, setSheetPanelFit] = useState<readonly PanelFit[] | null>(null)
   // The road view video's choices (what it records, speed, stretch, views, hold, caption), kept in this browser.
   const [videoSettings, setVideoSettings] = useRoadVideoSettings()
   // The package's saved views left out by hand, read by every output that draws views; and the block note's land
@@ -2016,7 +2021,7 @@ export function useVisualsExport(input: {
         ])
         const metadata = scene.reportMetadata ?? {}
         // The format is the dialog's chips, which write `sheet.output.format` (`formatControls`): the two agree.
-        return visualsSheetFile(
+        const file = await visualsSheetFile(
           {
             settings: { ...sheet, output: { ...sheet.output, format: isSheetFormat(format) ? format : 'pdf' } },
             scene: sheetScene,
@@ -2036,6 +2041,8 @@ export function useVisualsExport(input: {
           },
           { preview: writing?.preview, onProgress: writing?.onProgress },
         )
+        if (file.panels) setSheetPanelFit(file.panels)
+        return file
       }
       case 'worksheet': {
         const file = input.worksheet()
@@ -2134,8 +2141,9 @@ export function useVisualsExport(input: {
 
   const onGoToStep = (id: ViaStepId) => {
     setOpen(false)
-    // The sidebar owns its step tabs; choosing one is a click on it, as a reader would.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-via-step="${id}"]`)?.click())
+    // The page brings the step forward, opening a folded ribbon pane; without it, a click on the sidebar's tab.
+    if (input.onGoToStep) input.onGoToStep(id)
+    else requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-via-step="${id}"]`)?.click())
   }
 
   const onAction = (action: ExportAction) => {
@@ -2289,6 +2297,7 @@ export function useVisualsExport(input: {
               settings={sheet}
               onChange={setSheetSettings}
               portalContainer={input.portalContainer}
+              fit={sheetPanelFit}
             />
           ),
         }

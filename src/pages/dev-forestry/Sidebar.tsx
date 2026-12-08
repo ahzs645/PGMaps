@@ -591,8 +591,13 @@ export type SidebarProps = {
   inventory: InventoryState
   showInventory: boolean
   onToggleInventory: () => void
-  onLookupInventory: () => void
+  /** Looks up the plan's view; `design` when asked from step 3, whose own line then says how it went. */
+  onLookupInventory: (from: 'identify' | 'design') => void
+  /** Step 3's line under *Simulation*: what its *Add on-screen roads* or lookup came to. */
+  designMessage?: string | null
   onAdoptUnit: (unitId: string) => void
+  /** Adopts an inventory unit read elsewhere (the *Established VQO overlap*) as a landform, on the reviewer's click. */
+  onAdoptInventoryUnit?: (unit: BcSensitivityUnit) => void
 
   onLoadSample: () => void
   onLoadDriveSample: () => void
@@ -772,7 +777,9 @@ export function Sidebar({
   showInventory,
   onToggleInventory,
   onLookupInventory,
+  designMessage,
   onAdoptUnit,
+  onAdoptInventoryUnit,
   onLoadSample,
   onLoadDriveSample,
   onLoadHighwaySample,
@@ -1040,6 +1047,8 @@ export function Sidebar({
             >
               <option value="block">Block</option>
               <option value="landscape">Landform</option>
+              {/* An existing opening's own role, so its row reads what it is (and can be put back to it). */}
+              <option value="harvested">Existing opening</option>
             </StyledSelect>
             <StyledSelect
               className={cn(SELECT_CLASS, 'order-1 col-span-2 w-full')}
@@ -1117,6 +1126,9 @@ export function Sidebar({
     </p>
   )
   const landforms = targets.filter((target) => target.role === 'landscape')
+  const adoptedUnitIds = new Set(
+    landforms.flatMap((target) => (target.inventoryUnitId ? [target.inventoryUnitId] : [])),
+  )
   const activeLandformId = findSceneLandform(scene)?.id ?? null
   // The site landform, each view's own, and the ones nothing is assessed against (`landformAssignments`).
   const siteId = siteLandformId === undefined ? activeLandformId : siteLandformId
@@ -1239,6 +1251,99 @@ export function Sidebar({
           )}
           {projectAttachments}
         </ToolSection>
+
+        {/* A block first: a view faces one, and the road is assessed for what it sees of them. */}
+        <Projectable id={exportEditorId('cutblocks')} away={editedInExport}>
+          <ToolSection
+            title="Cutblocks"
+            help="The proposed openings, traced on the map or imported as a zipped shapefile or GeoJSON. Each carries its objective and harvest system; retention feeds Table 5, and a partial cut is read from Table 6 rather than as cleared ground."
+          >
+            <div className="space-y-2">
+              {/* Blocks are drawn with the plan map's *Draw block* tool; files come in here. */}
+              <FileButton
+                label="Cutblock or landform file"
+                accept={SHAPE_FILE_ACCEPT}
+                multiple
+                variant="outline"
+                className={cn(GRID_BUTTON, 'w-full')}
+                title="Cutblocks or landforms as GeoJSON or a shapefile: its .zip, or the .shp with its .dbf and .prj. Files can also be dropped on the page."
+                onFiles={onImportFiles}
+              >
+                <FileUp className="h-3.5 w-3.5" />
+                Import
+              </FileButton>
+              {importMessage && (
+                <InlineAlert tone={importNoticeIsError(importMessage) ? 'error' : 'info'}>
+                  {importMessage.text}
+                </InlineAlert>
+              )}
+              {blocks.length === 0 ? (
+                <p className="text-2xs text-muted-foreground">
+                  None yet. Draw one with the map&apos;s block tool, or import a file.
+                </p>
+              ) : (
+                <>
+                  {blockList.shown.length > 0 && (
+                    <ul className="space-y-1.5">{blockList.shown.map((target) => renderTarget(target))}</ul>
+                  )}
+                  {blockList.folded.length > 0 && (
+                    <ToolDisclosure
+                      label={
+                        blockList.shown.length
+                          ? `${formatNumber(blockList.folded.length)} other block${blockList.folded.length === 1 ? '' : 's'}`
+                          : `${formatNumber(blockList.folded.length)} blocks`
+                      }
+                      summary="Not selected or assessed"
+                      help="A long plan lists the selected block, the one you are working on and the blocks the last run assessed first. The rest are here, with the same controls; choosing one brings it to the top."
+                      open={otherBlocksOpen}
+                      onOpenChange={setOtherBlocksOpen}
+                      toggleProps={{ 'data-forestry-disclosure': 'other-cutblocks' }}
+                    >
+                      {/* Never drawn in a hidden step panel; drawn in Save & export wherever the step is. */}
+                      {otherBlocksOpen && (
+                        <StepShownContext.Provider value={activeStep === 'identify'}>
+                          <FoldedBlockList
+                            blocks={blockList.folded}
+                            renderRow={(target) => renderTarget(target, { flat: true })}
+                          />
+                        </StepShownContext.Provider>
+                      )}
+                    </ToolDisclosure>
+                  )}
+                  <ToolDisclosure
+                    label="Established VQO overlap"
+                    summary="Which blocks lie on an established objective, and how much of each"
+                    help="Every block against the visual landscape inventory's mapped established objectives (EVQO), read live from DataBC round the blocks when you check. Order the blocks by the most important objective they lie on (Preservation first), by the share of the block under any objective, or both. Shares are mapped areas in BC Albers; a screen beside the blocks, not the objective a landform is assessed against, and it changes no run."
+                    open={evqoOverlapOpen}
+                    onOpenChange={setEvqoOverlapOpen}
+                    toggleProps={{ 'data-forestry-disclosure': 'evqo-overlap' }}
+                  >
+                    {/* Mounted only while open, so a check is never started or kept for a closed fold's sake. */}
+                    {evqoOverlapOpen && (
+                      <BlockEvqoOverlap
+                        blocks={blocks}
+                        selectedId={selectedTargetId}
+                        onSelect={onFocusBlock ?? onSelectTarget}
+                        onAdoptUnit={onAdoptInventoryUnit}
+                        adoptedUnitIds={adoptedUnitIds}
+                      />
+                    )}
+                  </ToolDisclosure>
+                  {onRemoveTargets && outsideBlockIds.length > 0 && (
+                    <ConfirmRemoveButton
+                      label="Remove blocks outside the assessment"
+                      question={`Remove ${formatNumber(outsideBlockIds.length)} block${outsideBlockIds.length === 1 ? '' : 's'} outside the assessment?`}
+                      detail={`No part of ${outsideBlockIds.length === 1 ? 'it' : 'them'} lies within the ${formatKm(maxViewMeters, 0)} view distance of the road, the viewpoint or any view of interest; none touches the active landform and no view of interest faces one. The run is then out of date.`}
+                      onConfirm={() => onRemoveTargets(outsideBlockIds)}
+                    >
+                      Remove blocks outside the assessment…
+                    </ConfirmRemoveButton>
+                  )}
+                </>
+              )}
+            </div>
+          </ToolSection>
+        </Projectable>
 
         <Projectable id={exportEditorId('viewpoint')} away={editedInExport}>
           <ToolSection
@@ -1432,96 +1537,6 @@ export function Sidebar({
           )}
         </ToolSection>
 
-        <Projectable id={exportEditorId('cutblocks')} away={editedInExport}>
-          <ToolSection
-            title="Cutblocks"
-            help="The proposed openings, traced on the map or imported as a zipped shapefile or GeoJSON. Each carries its objective and harvest system; retention feeds Table 5, and a partial cut is read from Table 6 rather than as cleared ground."
-          >
-            <div className="space-y-2">
-              {/* Blocks are drawn with the plan map's *Draw block* tool; files come in here. */}
-              <FileButton
-                label="Cutblock or landform file"
-                accept={SHAPE_FILE_ACCEPT}
-                multiple
-                variant="outline"
-                className={cn(GRID_BUTTON, 'w-full')}
-                title="Cutblocks or landforms as GeoJSON or a shapefile: its .zip, or the .shp with its .dbf and .prj. Files can also be dropped on the page."
-                onFiles={onImportFiles}
-              >
-                <FileUp className="h-3.5 w-3.5" />
-                Import
-              </FileButton>
-              {importMessage && (
-                <InlineAlert tone={importNoticeIsError(importMessage) ? 'error' : 'info'}>
-                  {importMessage.text}
-                </InlineAlert>
-              )}
-              {blocks.length === 0 ? (
-                <p className="text-2xs text-muted-foreground">
-                  None yet. Draw one with the map&apos;s block tool, or import a file.
-                </p>
-              ) : (
-                <>
-                  {blockList.shown.length > 0 && (
-                    <ul className="space-y-1.5">{blockList.shown.map((target) => renderTarget(target))}</ul>
-                  )}
-                  {blockList.folded.length > 0 && (
-                    <ToolDisclosure
-                      label={
-                        blockList.shown.length
-                          ? `${formatNumber(blockList.folded.length)} other block${blockList.folded.length === 1 ? '' : 's'}`
-                          : `${formatNumber(blockList.folded.length)} blocks`
-                      }
-                      summary="Not selected or assessed"
-                      help="A long plan lists the selected block, the one you are working on and the blocks the last run assessed first. The rest are here, with the same controls; choosing one brings it to the top."
-                      open={otherBlocksOpen}
-                      onOpenChange={setOtherBlocksOpen}
-                      toggleProps={{ 'data-forestry-disclosure': 'other-cutblocks' }}
-                    >
-                      {/* Never drawn in a hidden step panel; drawn in Save & export wherever the step is. */}
-                      {otherBlocksOpen && (
-                        <StepShownContext.Provider value={activeStep === 'identify'}>
-                          <FoldedBlockList
-                            blocks={blockList.folded}
-                            renderRow={(target) => renderTarget(target, { flat: true })}
-                          />
-                        </StepShownContext.Provider>
-                      )}
-                    </ToolDisclosure>
-                  )}
-                  <ToolDisclosure
-                    label="Established VQO overlap"
-                    summary="Which blocks lie on an established objective, and how much of each"
-                    help="Every block against the visual landscape inventory's mapped established objectives (EVQO), read live from DataBC round the blocks when you check. Order the blocks by the most important objective they lie on (Preservation first), by the share of the block under any objective, or both. Shares are mapped areas in BC Albers; a screen beside the blocks, not the objective a landform is assessed against, and it changes no run."
-                    open={evqoOverlapOpen}
-                    onOpenChange={setEvqoOverlapOpen}
-                    toggleProps={{ 'data-forestry-disclosure': 'evqo-overlap' }}
-                  >
-                    {/* Mounted only while open, so a check is never started or kept for a closed fold's sake. */}
-                    {evqoOverlapOpen && (
-                      <BlockEvqoOverlap
-                        blocks={blocks}
-                        selectedId={selectedTargetId}
-                        onSelect={onFocusBlock ?? onSelectTarget}
-                      />
-                    )}
-                  </ToolDisclosure>
-                  {onRemoveTargets && outsideBlockIds.length > 0 && (
-                    <ConfirmRemoveButton
-                      label="Remove blocks outside the assessment"
-                      question={`Remove ${formatNumber(outsideBlockIds.length)} block${outsideBlockIds.length === 1 ? '' : 's'} outside the assessment?`}
-                      detail={`No part of ${outsideBlockIds.length === 1 ? 'it' : 'them'} lies within the ${formatKm(maxViewMeters, 0)} view distance of the road, the viewpoint or any view of interest; none touches the active landform and no view of interest faces one. The run is then out of date.`}
-                      onConfirm={() => onRemoveTargets(outsideBlockIds)}
-                    >
-                      Remove blocks outside the assessment…
-                    </ConfirmRemoveButton>
-                  )}
-                </>
-              )}
-            </div>
-          </ToolSection>
-        </Projectable>
-
         {routeCard && (
           <Projectable id={exportEditorId('route-card')} away={editedInExport}>
             <ToolSection
@@ -1554,7 +1569,6 @@ export function Sidebar({
                 <Mountain className="h-3.5 w-3.5" />
                 Draw landform
               </Button>
-              {drawMode === 'landscape' && setup}
               {landforms.length === 0 ? (
                 <p className="text-2xs text-muted-foreground">
                   None yet. Find one from the terrain or the BC inventory below, or draw the hillside.
@@ -1642,7 +1656,7 @@ export function Sidebar({
             size="sm"
             className="w-full"
             disabled={inventory.status === 'loading'}
-            onClick={onLookupInventory}
+            onClick={() => onLookupInventory('identify')}
           >
             {inventory.status === 'loading' ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -1745,28 +1759,23 @@ export function Sidebar({
               </ToolSection>
             )}
 
-            {/* Drawn timber is the road view bar's tree popover (`DrawnTimberButton`); tracing a tree-free area on
-              the plan keeps its drawing controls here, where the other drawings' are. */}
+            {/* Drawn timber is the road view bar's tree popover (`DrawnTimberButton`); a tree-free area is traced on
+              the plan, whose tool card finishes and cancels it, as it does every other drawing. */}
             {drawMode === 'tree-free' && (
               <ToolSection title="Drawing a tree-free area">
-                <div className="space-y-2">
-                  <p className="text-2xs text-muted-foreground">
-                    Trace the ground the road view draws without timber on the plan map.
-                  </p>
-                  {setup}
-                </div>
+                <p className="text-2xs text-muted-foreground">
+                  Trace the ground the road view draws without timber on the plan map; its card there finishes or
+                  cancels it.
+                </p>
               </ToolSection>
             )}
             {/* A road for the drawn stand to be kept off: started from View options' Roads tab. */}
             {drawMode === 'scene-road' && (
               <ToolSection title="Drawing a road">
-                <div className="space-y-2">
-                  <p className="text-2xs text-muted-foreground">
-                    Trace the road on the plan map. The road view keeps the timber off its cleared width; it is not the
-                    road to assess.
-                  </p>
-                  {setup}
-                </div>
+                <p className="text-2xs text-muted-foreground">
+                  Trace the road on the plan map; its card there finishes or cancels it. The road view keeps the timber
+                  off its cleared width; it is not the road to assess.
+                </p>
               </ToolSection>
             )}
             {roadViewForest}
@@ -1873,6 +1882,11 @@ export function Sidebar({
                 />
               )}
 
+              {designMessage && (
+                <p role="status" className="text-2xs text-muted-foreground">
+                  {designMessage}
+                </p>
+              )}
               {runBlocked && !running && <p className="text-2xs text-muted-foreground">{runBlocked}</p>}
               {!hasViewpoint && <p className="text-2xs text-muted-foreground">Place a viewpoint to run.</p>}
               {hasViewpoint && blocks.length === 0 && (
@@ -1895,10 +1909,13 @@ export function Sidebar({
                       size="xs"
                       className="p-0 text-2xs"
                       disabled={inventory.status === 'loading'}
-                      onClick={onLookupInventory}
+                      onClick={() => onLookupInventory('design')}
                     >
                       {inventory.status === 'loading' ? 'Looking up existing openings…' : 'Look up existing openings'}
                     </Button>
+                  ) : null}
+                  {!numericalReady && lookupFills && inventory.status === 'error' && inventory.error ? (
+                    <span className="block text-danger">{inventory.error}</span>
                   ) : null}
                 </InlineAlert>
               )}

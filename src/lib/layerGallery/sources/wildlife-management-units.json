@@ -1,0 +1,41 @@
+{
+  "id": "wildlife-management-units",
+  "label": "Wildlife management units",
+  "theme": "wildlife",
+  "detail": "The units hunting and trapping regulations are set by.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/wildlife-management-units",
+  "credit": "Wildlife management units, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["wmu", "hunting", "trapping", "mu"],
+  "opacity": 0.8,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WILDLIFE_MANAGEMENT.WAA_WILDLIFE_MGMT_UNITS_SVW",
+    "styles": [
+      {
+        "id": "1255",
+        "label": "Outlines"
+      },
+      {
+        "id": "1256",
+        "label": "Filled"
+      }
+    ],
+    "minZoom": 4,
+    "identify": [
+      {
+        "field": "WILDLIFE_MGMT_UNIT_ID",
+        "label": "Unit"
+      },
+      {
+        "field": "GAME_MANAGEMENT_ZONE_NAME",
+        "label": "Game management zone"
+      },
+      {
+        "field": "REGION_RESPONSIBLE_NAME",
+        "label": "Region"
+      }
+    ]
+  }
+}

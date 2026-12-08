@@ -65,10 +65,11 @@ test('Layers hides a group or everything, lists the terrain and changes the plan
   await expect.poll(async () => (await drawnRoads(page)).length).toBe(every)
 
   // Hide all switches roads and base layers off together; Show all brings them back.
-  await layers.getByRole('button', { name: 'Hide all layers', exact: true }).click()
+  // Hide all sits in the pane's title bar, beside Close.
+  await page.getByRole('button', { name: 'Hide all layers', exact: true }).click()
   await expect.poll(() => drawnRoads(page)).toHaveLength(0)
   await expect(layers.getByRole('button', { name: /^Show NRCan/ })).toBeVisible()
-  await layers.getByRole('button', { name: 'Show all layers', exact: true }).click()
+  await page.getByRole('button', { name: 'Show all layers', exact: true }).click()
   await expect.poll(() => drawnRoads(page)).not.toHaveLength(0)
   await expect(layers.getByRole('button', { name: /^Hide NRCan/ })).toBeVisible()
   // Imagery read from the network is shown only by its own eye: Show all leaves it off.

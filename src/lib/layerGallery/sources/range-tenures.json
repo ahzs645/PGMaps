@@ -1,0 +1,45 @@
+{
+  "id": "range-tenures",
+  "label": "Range tenures",
+  "theme": "forest-tenure",
+  "detail": "Grazing and hay-cutting tenures under the Range Act.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/range-tenure-polygons",
+  "credit": "Range tenures, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["grazing", "range", "cattle"],
+  "opacity": 0.45,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_TENURE.FTEN_RANGE_POLY_SVW",
+    "styles": [
+      {
+        "id": "2923_2924",
+        "label": "Active"
+      },
+      {
+        "id": "2921_2922",
+        "label": "All"
+      }
+    ],
+    "minZoom": 8,
+    "identify": [
+      {
+        "field": "FOREST_FILE_ID",
+        "label": "Range file"
+      },
+      {
+        "field": "FILE_TYPE_CODE",
+        "label": "Tenure type"
+      },
+      {
+        "field": "AUTHORIZED_USE",
+        "label": "Authorized use (AUMs)"
+      },
+      {
+        "field": "LIFE_CYCLE_STATUS_CODE",
+        "label": "Life cycle"
+      }
+    ]
+  }
+}

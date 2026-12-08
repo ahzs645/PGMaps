@@ -17,6 +17,7 @@ import {
 import { runFullCostComparison } from './fullCostRun'
 import { createFullCostRecord } from './fullCostRecord'
 import { parseProject } from './project'
+import { withAddedAlignments } from './investigationWorkspace'
 import type { RoadWorkspace } from './useRoadWorkspace'
 import type { VerticalOptimizationOptions } from './verticalOptimizer'
 import type { Alignment } from './types'
@@ -153,11 +154,7 @@ export function JointOptimizationControls({
       candidate.id = crypto.randomUUID()
       candidate.name = `${alignment.name} · plan/profile refinement`.slice(0, 200)
       delete candidate.fullCostRecord
-      const next = parseProject({
-        ...project,
-        alignments: [...project.alignments, candidate],
-        activeAlignmentId: candidate.id,
-      })
+      const next = parseProject(withAddedAlignments(project, [candidate]))
       if (objective === 'complete-access') {
         const final = await runFullCostComparison(next, source, {
           signal,

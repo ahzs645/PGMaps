@@ -246,10 +246,12 @@ export function useDriveTerrain(
       void Promise.resolve().then(() => finish(kept.read))
       return () => controller.abort()
     }
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])
+    // The background inventory can take longer than the nearby terrain. The road view can draw
+    // its own forest while the background loads, so let DataBC use its normal per-tile deadline.
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40_000)])
     void Promise.all([
       loadForestContext({ range, signal, concurrency: 2 }, attempt > 0),
-      fetchOpenGround(centre, radius, { signal, maxTiles: 9, timeoutMs: 8000 }),
+      fetchOpenGround(centre, radius, { signal, maxTiles: 9 }),
     ])
       .then(([{ source, missingTileCount }, cover]) => {
         if (!source || !cover.complete.length) return finish(null)

@@ -6,10 +6,12 @@ import {
   photoLegendKey,
   photoLegendRows,
   sampleLegendKey,
+  showPlanLegendKey,
   togglePlanLegendKey,
   unitLegendKey,
   withoutHiddenFeatures,
 } from './planLayers'
+import { drawsLine, fewestDrawPoints, hasPlanDrawCard } from './PlanMapTools'
 import { createId, parseScene, serializeScene } from './scene'
 import { sceneFingerprint } from './sceneInput'
 import { parseTreeFreeAreas } from './treeFreeAreas'
@@ -26,6 +28,12 @@ describe('plan legend switches', () => {
     expect([...once.hidden]).toEqual(['samples:hidden'])
     expect(DEFAULT_PLAN_SHOW.hidden.size).toBe(0)
     expect(togglePlanLegendKey(once, 'samples:hidden').hidden.size).toBe(0)
+  })
+
+  it('shows a hidden row again for a shape just drawn, and leaves the switches alone when it is shown', () => {
+    const hidden = togglePlanLegendKey(togglePlanLegendKey(DEFAULT_PLAN_SHOW, 'block'), 'road')
+    expect([...showPlanLegendKey(hidden, 'block').hidden]).toEqual(['road'])
+    expect(showPlanLegendKey(hidden, 'landform')).toBe(hidden)
   })
 
   it('drops only the features of hidden rows, and returns the same collection when nothing is hidden', () => {
@@ -116,5 +124,30 @@ describe('tree-free areas', () => {
     const withArea = { ...scene, treeFreeAreas: [{ id: createId('tree-free'), name: 'Pullout', geometry: square }] }
     expect(parseScene(JSON.parse(serializeScene(withArea)))!.treeFreeAreas).toEqual(withArea.treeFreeAreas)
     expect(sceneFingerprint(withArea)).toBe(sceneFingerprint(scene))
+  })
+})
+
+describe('the plan tool card', () => {
+  it('finishes and cancels every drawing but placing a spot', () => {
+    for (const mode of [
+      'view',
+      'corridor',
+      'block',
+      'wildlife-tree-patch',
+      'landscape',
+      'tree-free',
+      'scene-road',
+    ] as const)
+      expect(hasPlanDrawCard(mode)).toBe(true)
+    expect(hasPlanDrawCard('spot')).toBe(false)
+    expect(hasPlanDrawCard('none')).toBe(false)
+  })
+
+  it('ends a line with two points and a shape with three', () => {
+    expect(drawsLine('scene-road')).toBe(true)
+    expect(fewestDrawPoints('scene-road')).toBe(2)
+    expect(fewestDrawPoints('corridor')).toBe(2)
+    expect(fewestDrawPoints('tree-free')).toBe(3)
+    expect(fewestDrawPoints('landscape')).toBe(3)
   })
 })

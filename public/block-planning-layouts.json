@@ -165,7 +165,7 @@
             {
               "label": "Map",
               "rows": 2,
-              "items": ["fitAll", "oldForestMap"]
+              "items": ["fitAll", "oldForestMap", "mapLayers", "layerGallery"]
             },
             {
               "label": "Screen",
@@ -222,7 +222,7 @@
           "label": "View",
           "icon": "panels",
           "hint": "Change how the workspace is laid out.",
-          "commands": ["fitAll", "chooseInterface", "fullscreen"]
+          "commands": ["fitAll", "mapLayers", "layerGallery", "chooseInterface", "fullscreen"]
         }
       ]
     }

@@ -320,6 +320,10 @@ The views are the map (the schedule and year chosen in the header, with a year p
 
 Guided mode, Ribbon, Guided map and Dashboard (`public/block-planning-layouts.json`, registry in `src/pages/block-planning/interface/`) arrange the same commands and the same five step editors through the shared workspace kit (`docs/workspace-interfaces.md`). Switching keeps the plan, the selection and the year shown. The plan is kept in this browser (`pgmaps-block-planning`).
 
+### The map's Layers
+
+**Layers** (View → Map, and the Guided map's View commands; `mapLayers`) opens the map's shared Layers pane (`MapLayersPane`, `docs/shared-ui.md`, **Layers lists**). Its *Plan* group lists only the layers the plan holds (patches, baseline, blocks by schedule state, riparian zones, the reporting unit, crossings), each with its legend swatch; hiding one leaves it out of the map and the legend, and never changes the plan, a run or a review. Under it sit the layer gallery's reference layers (`docs/layer-gallery.md`; winter range, old growth management areas, BEC, tenures and the rest, `pgmaps-block-planning-layer-gallery`), drawn under the map's first label (`planning-gallery-` ids), and the Map / Satellite basemap (`pgmaps-block-planning-basemap`). **Layer gallery** (`layerGallery`) opens the pane and the gallery's dialog. *What's here?* holds the map's clicks while it is on, so a block or crossing click waits, and it turns off when a drawing starts. The choices are this browser's, never the plan file's, and display only: no gallery layer reaches `scheduleProject`, a check or a fact.
+
 ## Explain a result and prioritize a field visit
 
 Open **Explain the patch calculation** below the map. Pick a size class to see the young hectares divided by the reporting unit’s total young hectares, the target and the movement since the prior period. The contribution table names the input footprints behind each mapped patch. Their shared area counts once. A large current gap and a large move away from target can occur in different classes.

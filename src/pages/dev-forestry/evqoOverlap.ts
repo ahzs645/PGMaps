@@ -98,6 +98,8 @@ export type EvqoShare = {
   percent: number
   /** The inventory polygons (`VLI_POLYGON_NO`) that hold it. */
   polygonNumbers: string[]
+  /** Those polygons' unit ids (`BcSensitivityUnit.id`), for adopting one as the landform on the reviewer's click. */
+  unitIds: string[]
 }
 
 export type BlockEvqoRow = {
@@ -163,6 +165,7 @@ export function blockEvqoRow(
       hectares,
       percent: blockHa > 0 ? (hectares / blockHa) * 100 : 0,
       polygonNumbers: [...new Set(touching.map(({ unit }) => unit.polygonNumber))],
+      unitIds: [...new Set(touching.map(({ unit }) => unit.id))],
     })
   }
   const establishedHa = shares.length ? all.coveredHa : 0

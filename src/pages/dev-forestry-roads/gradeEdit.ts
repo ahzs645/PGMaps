@@ -381,3 +381,27 @@ export function shiftTangent(
   const d = exact ? deltaM : Math.round(deltaM * 100) / 100
   return sorted.map((p, i) => (i === index || i === index + 1 ? { ...p, elevation: clean(p.elevation + d) } : p))
 }
+
+/**
+ * The PVIs a new one joins. With fewer than two the road follows the ground (none) or is level (one:
+ * `verticalProfile` reads a lone PVI as a level plane at its height across the whole road), so a
+ * PVI added on its own would flatten the road. It first takes a PVI at each end at that end's
+ * design elevation, as the profile's double-click always did; the sidebar's and the schedule's add
+ * start the same way. Null when either end has no design elevation (a terrain gap at an end).
+ */
+export function pviBaseline(
+  points: readonly VerticalPoint[],
+  stations: readonly { designElevation?: number | null }[],
+  lengthM: number,
+  newId: (end: 'start' | 'end') => string,
+): VerticalPoint[] | null {
+  if (points.length >= MIN_PROFILE_PVIS) return sortProfile(points)
+  const first = stations[0]?.designElevation,
+    last = stations[stations.length - 1]?.designElevation
+  if (typeof first !== 'number' || !Number.isFinite(first) || typeof last !== 'number' || !Number.isFinite(last))
+    return null
+  return [
+    { id: newId('start'), chainage: 0, elevation: first, curveLength: 0 },
+    { id: newId('end'), chainage: lengthM, elevation: last, curveLength: 0 },
+  ]
+}

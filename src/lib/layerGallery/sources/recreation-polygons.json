@@ -1,0 +1,49 @@
+{
+  "id": "recreation-polygons",
+  "label": "Recreation sites and reserves",
+  "theme": "access",
+  "detail": "Recreation sites, reserves and interpretive forests established under the Forest and Range Practices Act.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/recreation-polygons",
+  "credit": "Recreation sites and reserves, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["rec site", "recreation", "campsite"],
+  "opacity": 0.55,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_TENURE.FTEN_RECREATION_POLY_SVW",
+    "styles": [
+      {
+        "id": "3214",
+        "label": "All"
+      },
+      {
+        "id": "3215",
+        "label": "Active (outlined)"
+      }
+    ],
+    "minZoom": 8,
+    "identify": [
+      {
+        "field": "PROJECT_NAME",
+        "label": "Name"
+      },
+      {
+        "field": "FOREST_FILE_ID",
+        "label": "File"
+      },
+      {
+        "field": "PROJECT_TYPE",
+        "label": "Type"
+      },
+      {
+        "field": "LIFE_CYCLE_STATUS_CODE",
+        "label": "Life cycle"
+      },
+      {
+        "field": "PROJECT_ESTABLISHED_DATE",
+        "label": "Established"
+      }
+    ]
+  }
+}
