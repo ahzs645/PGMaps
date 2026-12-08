@@ -19,6 +19,22 @@ summary figures come back. The results are written up in
 | 9. Border hand-over   | Pass each neighbour only its 20 m border (`--border-out`, `.border` neighbours), never the whole tile              | `area_rs_job.py --sequential N`                              |
 | 10. Real area run     | About 120 finished tiles, downloads included                                                                       | `area_rs_job.py OUT --tiles 120`                             |
 
+## What they found (8 December 2026)
+
+- Tests 1–2: on 21 finished tiles the CHM is FAIB's to the centimetre in a median 89.5 % of cells,
+  the bare earth in 95.2 %; positions on FAIB's centimetre lattice (`QUANTIZE=1`) and leaving out
+  overlap returns (`DROP_OVERLAP=1`) take the median tile to 95.6 %.
+- Test 3: height, share and summary bands agree in a median 98–99 % of cells; 96 % of FAIB's treetops
+  are found.
+- Test 4: every layout property matches; the CHM is now written to the centimetre, as FAIB's is.
+- Test 5: the 95th percentile of the CHM over each treed VRI polygon is +0.3 m from `PROJ_HEIGHT_1`
+  on average (mean absolute difference 3.7 m, 331 polygons).
+- Test 6: the largest tile seen (487 million returns) peaks at 8.1 GB.
+- Tests 7, 9, 10: borders cut the centre tile's time from 55 s to 14 s with the same products; 120
+  tiles took 77 minutes on one L4, held by downloads.
+- Test 8: per 100 million returns, 17 s on an L4, 30 s on 8 vCPUs (the cheapest), 65 s on a T4 with
+  2 vCPUs.
+
 ## Files
 
 - `pick_tiles.py OUT_DIR`: the province's tile sizes from a sample of LAS headers (`sizes.json`),

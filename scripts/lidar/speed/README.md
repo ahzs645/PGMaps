@@ -19,6 +19,10 @@ Colab VM; point clouds and results stay on the VM. Nothing here is part of the a
 | `chart_job.sh [RUNS]`                                                | After `gpu_job.sh`: `rs_tile`'s CPU and GPU paths, RUNS runs each, on LidarBC 083D047 2.3.4, the tile of the proposal's speed chart                                                                                                                                                                                                                                                                                                                                                                              |
 | `edge_job.py URLS CENTRE NEIGHBOURS OUT`                             | A tile and the tiles round it, each alone, with a 20 m border from its neighbours, and against a 200 m reference; the step at each seam; the tiles as COGs joined by a VRT                                                                                                                                                                                                                                                                                                                                       |
 
+`fieldwork/` holds the ten field tests of the Rust engine against FAIB (21 finished tiles, the
+largest tiles, metric bands, file format, VRI heights, cost per tile, border hand-over and a 120-tile
+area run); its README lists them and the research note's **Field tests** has the results.
+
 An area's own tiles (a licensee's or BCTS's block list) are passed in as arguments or a URL file,
 never written into these scripts.
 

@@ -39,6 +39,17 @@ and a 3 × 3 block of Eaglet's tiles. FAIB's products were read from its own dis
   within 1 m of a tile's edge differ from it in 41 % of cells (up to 3.6 m), and slope classes within
   10 m of an edge in 1.2 %. Reading every neighbour whole made the runs 3.65 times longer; the border
   is only 16.5 % of a tile's returns.
+- **Field tests on 21 more of FAIB's finished tiles and a 120-tile area (8 December, below):** the
+  CHM is FAIB's to the centimetre in a median 89.5 % of cells (74–95 %), the bare earth in 95.2 %
+  (99.96 % within 5 cm); half the CHM cells that differ come from FAIB's centimetre lattice in BC
+  Albers and an eighth from overlap returns, and with both the median tile reaches 95.6 %. FAIB's height,
+  share and summary bands agree in a median 98–99 % of cells, 96 % of its treetops are found (the
+  treetop bands follow them, 80 %), and every file property matches FAIB's. The largest tile in the
+  province's header sample (487 million returns) peaks at 8.1 GB. Handing each
+  neighbour only its border made a tile 4 times faster than reading neighbours whole, with the same
+  products. Per 100 million returns: 17 s on an L4 GPU, 30 s on 8 vCPUs (the cheapest, $0.004), 65 s
+  on a T4 GPU with 2 vCPUs. 120 tiles (9.3 billion returns) took 77 minutes on one L4, held by
+  downloads at 11 MB/s.
 
 ## Downloads
 
@@ -301,10 +312,12 @@ whole area goes, run with `scripts/lidar/speed/fieldwork/` (README there) on thr
 
 ### 1. Twenty-one finished tiles
 
-`pick_tiles.py` drew 23 of FAIB's finished sheets across flight years, densities, canopy heights and
-BEC zones; FAIB's distribution has no ZIP for two of them (404), so 21 were compared: flights of 2023,
-2024 and 2025, eight BEC zones (BWBS, CDF, CWH, ESSF, IDF, MS, SBPS, SBS), 33–309 million returns.
-Each tile was made from its own returns, as FAIB's are.
+`pick_tiles.py` drew 24 of FAIB's finished sheets across flight years, densities, canopy heights and
+BEC zones. For the three of 2019 (all on 102I, the sparsest tiles picked) FAIB's index gives a ZIP
+name with no flight dates, and the distribution has no file there (404), so 21 were compared:
+flights of 2023, 2024 and 2025, eight BEC zones (BWBS, CDF, CWH, ESSF, IDF, MS, SBPS, SBS), 33–309
+million returns. Older and sparser flights are still untested. Each tile was made from its own
+returns, as FAIB's are.
 
 | | lowest tile | median | highest tile |
 |---|---:|---:|---:|
@@ -315,7 +328,7 @@ Each tile was made from its own returns, as FAIB's are.
 | Bare earth within 5 cm | 99.62 % | 99.96 % | 99.99 % |
 
 The two FAIB tiles of the earlier comparisons (90–91 % of CHM cells) sit at the median. The lowest
-CHM figures are two coastal CWH tiles of tall timber on steep ground.
+CHM figures are two coastal CWH tiles of tall timber.
 
 ### 2. Why a cell is not FAIB's
 
@@ -430,7 +443,10 @@ and 89.5 %). The cells filled in our products and empty in FAIB's (a median of 1
 FAIB's grid outside the tile's own footprint, which FAIB leaves empty and the borders fill (the
 edge test above found 244,861 such cells in one tile's grid).
 
-AREA16_RESULTS
+A second run of 40 tiles with 16 streams, to see the worker kept busy, did not finish: its VM was
+reclaimed before the first tile was done, and it was not repeated. By the download test's figures
+(arithmetic, not measured), at 85 MB/s a tile of this area downloads in about 5 s, so with about 24
+streams the worker (13 s a tile on the L4) rather than the store would set the pace.
 
 ### 8. Cost per tile
 
