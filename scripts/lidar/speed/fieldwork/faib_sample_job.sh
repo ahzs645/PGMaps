@@ -76,7 +76,7 @@ if [ "$WHAT" = sample ] || [ "$WHAT" = all ]; then
     csm=$(ls $d/faib/*_csm_*.tif | head -1)
     common="--albers --albers-lattice 25 --grid $(grid_of $ref)"
     # the fast path (CHM and bare earth on the GPU), then every product on the CPU path
-    $BIN $laz $d/gpu $common --gpu > $d/gpu.log 2>&1
+    command -v nvidia-smi >/dev/null && $BIN $laz $d/gpu $common --gpu > $d/gpu.log 2>&1
     $BIN $laz $d/full $common --metrics --cells $(grid_of $csm) > $d/full.log 2>&1
     QUANTIZE=0.01 $BIN $laz $d/q $common > /dev/null 2>&1
     DROP_OVERLAP=1 $BIN $laz $d/o $common > /dev/null 2>&1
@@ -87,13 +87,15 @@ if [ "$WHAT" = sample ] || [ "$WHAT" = all ]; then
     python3 - $d <<'PY'
 import json, sys
 d = sys.argv[1]
-g, f = json.load(open(f"{d}/gpu/rs_tile.json")), json.load(open(f"{d}/full/rs_tile.json"))
+import os
+g = json.load(open(f"{d}/gpu/rs_tile.json")) if os.path.exists(f"{d}/gpu/rs_tile.json") else {"timings_s": {"total_s": None}}
+f = json.load(open(f"{d}/full/rs_tile.json"))
 c, r = json.load(open(f"{d}/compare.json")), json.load(open(f"{d}/residuals.json"))
 print(d.rsplit("/", 1)[1], json.dumps({
     "returns": f["returns_kept"], "withheld": f["file"]["withheld"], "gpu_s": g["timings_s"]["total_s"], "full_cpu_s": f["timings_s"]["total_s"],
     "metrics_s": f["timings_s"].get("metrics_s"), "chm": c.get("chm", {}).get("interior", {}).get("identical"), "bem": c.get("bem", {}).get("interior", {}).get("identical"),
     "chm_q": r["variants"]["quantize"]["chm_identical"], "chm_o": r["variants"]["overlap"]["chm_identical"], "chm_qo": r["variants"]["both"]["chm_identical"],
-    "treetops": c.get("treetops"), "bands_min": min((v.get("within_one_step") or 0) for k, v in c.get("metrics", {}).items() if not k.startswith("TT")) if c.get("metrics") else None}))
+    "treetops": c.get("treetops"), "bands": {k: v.get("within_one_step") for k, v in c.get("metrics", {}).items() if k != "cells"}, "covered_cells": c.get("metrics", {}).get("cells")}))
 PY
     rm -f $laz $d/q/*.f32 $d/o/*.f32 $d/qo/*.f32
   done

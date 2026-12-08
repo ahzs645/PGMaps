@@ -32,6 +32,8 @@
 //! - `--metrics` adds FAIB's 60 metric bands on 20 m cells (`--cells`, else multiples of 20 m over
 //!   the grid) and its treetops (`metrics.rs`); it runs the heights on the CPU, since the GPU path
 //!   keeps only each cell's highest return. Writes `csm.f32` (band-major) and `treetops.f64`.
+//!   Heights for the metrics are rounded to the file's z scale first, as FAIB's `lasheight -replace_z` stores
+//!   them (`HEIGHT_STEP=0` leaves them unrounded).
 //! - `QUANTIZE=M` rounds positions (in the output CRS) and CHM values to M metres; `DROP_OVERLAP=1`
 //!   drops overlap returns (class 12 or the overlap flag). Both are for tracing differences from FAIB.
 //! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
@@ -717,6 +719,9 @@ fn main() {
         read_laz(laz, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, None, None, &mut t)
     };
     let own = r.x.len();
+    // heights for the metrics on the file's z lattice, as FAIB's are (`HEIGHT_STEP=0`: unrounded)
+    let height_step: f64 = std::env::var("HEIGHT_STEP").ok().and_then(|v| v.parse().ok()).unwrap_or(hdr.scale[2]);
+    metrics::set_height_step(height_step);
     let mut border_out = serde_json::Value::Null;
 
     // the grid: given (FAIB's), else the tile's own extent on whole metres
@@ -982,7 +987,7 @@ fn main() {
         "albers_lattice_worst_error_m": hdr.lattice_error_m,
         "ground_returns": r.flags.iter().filter(|f| **f & GROUND != 0).count(),
         "file": {"point_format": hdr.format, "returns": hdr.total, "withheld": hdr.held, "noise_dropped": hdr.noise},
-        "quantize_m": std::env::var("QUANTIZE").ok(),
+        "metric_height_step_m": height_step, "quantize_m": std::env::var("QUANTIZE").ok(),
         "drop_overlap": std::env::var("DROP_OVERLAP").ok(),
         "read_batch_points": std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(8_000_000),
         "memory": memory,

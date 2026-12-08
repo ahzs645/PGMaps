@@ -9,9 +9,11 @@ by cell, the 60 metric bands and the treetops.
   heights are stored to the centimetre), 1, 5 and 10 cm; on all cells and on the interior (50 m in
   from the edge, where neighbours' returns do not reach), and the cells one fills and the other
   leaves empty.
-- **Metrics**: each band on the cells one in from the edge, within one rounding step (0.01 m, 0.001
-  for fractions, one return for `chm_all`), FAIB's 0 for an empty cell, no-data only in the treetop
-  bands.
+- **Metrics**: each band within one rounding step (0.01 m, 0.001 for fractions, one return for
+  `chm_all`; 0.1 % for the `qav` bands, which hold squares), FAIB's 0 for an empty cell, no-data only
+  in the treetop bands. Counted on the cells the tile covers as FAIB's does (`chm_all` within 0.1 %:
+  a tile read without its neighbours lacks returns in the cells its edge crosses, and in BC Albers
+  that edge runs across the grid's rows), and on every cell one in from the grid's edge.
 - **Treetops**: the share of FAIB's treetops in a 1 m cell where ours has one, and the reverse.
 """
 
@@ -88,23 +90,30 @@ def metric_bands(ours_path, faib_path):
             return {"error": "grids differ"}
         ob, fb = o.read().astype(np.float64), f.read().astype(np.float64)
         names = list(f.descriptions)
-    inner = (slice(1, -1), slice(1, -1))
-    out = {}
+    inner = np.zeros(fb[0].shape, bool)
+    inner[1:-1, 1:-1] = True
+    ia = names.index("chm_all")
+    full = inner & (np.abs(np.nan_to_num(ob[ia]) - fb[ia]) <= np.maximum(0.001 * fb[ia], 1.01))
+    out = {"cells": {"inner": int(inner.sum()), "covered": int(full.sum())}}
     for i, band in enumerate(names):
-        a, b = ob[i][inner], fb[i][inner]
         step = step_for(band)
+        a_all, b_all = ob[i], fb[i]
+        if not band.startswith("TT"):
+            a_all = np.nan_to_num(a_all, nan=0.0)
+
+        def share(mask):
+            a, b = a_all[mask], b_all[mask]
+            ok = (np.abs(a - b) <= step * 1.01) | (np.isnan(a) & np.isnan(b))
+            if band.endswith("qav"):
+                ok |= np.abs(a - b) <= 0.001 * np.abs(b)
+            return round(float(ok.mean()), 4) if ok.size else None
+
+        res = {"within_one_step": share(full), "within_one_step_inner": share(inner)}
         if band.startswith("TT"):
-            both = ~np.isnan(a) & ~np.isnan(b)
-            d = np.abs(a - b)[both]
-            out[band] = {"within_one_step": round(float((d <= step * 1.01).mean()), 4) if d.size else None,
-                         "cells_ours_only": int((~np.isnan(a) & np.isnan(b)).sum()), "cells_faib_only": int((np.isnan(a) & ~np.isnan(b)).sum())}
-            continue
-        a = np.nan_to_num(a, nan=0.0)
-        d = np.abs(a - b)
-        res = {"within_one_step": round(float((d <= step * 1.01).mean()), 4), "mae": float(f"{d.mean():.4g}"),
-               "bias": float(f"{(a - b).mean():.4g}")}
-        if band == "chm_all":
-            res["within_0.1_percent"] = round(float((d <= np.maximum(np.abs(b) * 0.001, 1.01)).mean()), 4)
+            res.update(cells_ours_only=int((~np.isnan(a_all) & np.isnan(b_all) & full).sum()), cells_faib_only=int((np.isnan(a_all) & ~np.isnan(b_all) & full).sum()))
+        else:
+            d = (a_all - b_all)[full]
+            res.update(mae=float(f"{np.nanmean(np.abs(d)):.4g}") if d.size else None, bias=float(f"{np.nanmean(d):.4g}") if d.size else None)
         out[band] = res
     return out
 

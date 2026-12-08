@@ -4,7 +4,7 @@
 //!
 //! - returns of classes 1, 3, 4 and 5; withheld dropped, but counted in `chm_all`; heights clamped
 //!   below 0 and dropped above 90 m;
-//! - `chm_b02`…`b98`: the share of the cell's returns (from 0 m) below that share of its highest;
+//! - `chm_b02`…`b98`: the share of the cell's returns (from 0 m) at or below that share of its highest;
 //! - the moments, percentiles and vertical complexity on returns at or above 1.37 m: sample SD,
 //!   skewness m3 / (var · SD sample) and kurtosis m4 / (var · var sample) on the population variance,
 //!   linear percentiles, Shannon entropy of bins counted from 1.37 m over ln of the bins holding
@@ -61,8 +61,20 @@ impl Cells {
 }
 
 /// A metric return: its cell and height packed so a sort orders by cell, then height, and its flags.
+/// The step heights are rounded to before the metrics: FAIB's `lasheight -replace_z` writes each
+/// height back into the LAS file at its z scale (0.01 m on LidarBC's tiles), so `lascanopy` reads
+/// heights on that lattice. It matters only where a cell's tallest return is centimetres high, where
+/// the `b` bands compare heights a few millimetres apart. Set from the file's z scale.
+static HEIGHT_STEP: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+
+pub fn set_height_step(step: f64) {
+    let _ = HEIGHT_STEP.set(step);
+}
+
 pub fn key(cell: u32, h: f32) -> u64 {
-    ((cell as u64) << 32) | h.max(0.0).to_bits() as u64
+    let step = *HEIGHT_STEP.get().unwrap_or(&0.01);
+    let h = if step > 0.0 { ((h.max(0.0) as f64 / step).round() * step) as f32 } else { h.max(0.0) };
+    ((cell as u64) << 32) | h.to_bits() as u64
 }
 
 fn r2(v: f64) -> f32 {
@@ -148,9 +160,22 @@ pub fn point_bands(sorted: &[(u64, u8)], ncell: usize) -> Vec<f32> {
                 return out;
             }
             let max = *zs.last().unwrap();
+            // on the height lattice, in whole steps, so a height exactly at the threshold is judged
+            // the same way every time: at or below it, which matched FAIB's best once heights are on
+            // the lattice (`B_BELOW=1`: strictly below, the best fit on unrounded heights)
+            let step = *HEIGHT_STEP.get().unwrap_or(&0.01);
+            let at_or_below = std::env::var("B_BELOW").map(|v| v != "1").unwrap_or(true);
             for (k, p) in PERCENTS.iter().enumerate() {
-                let lim = *p as f32 / 100.0;
-                let below = zs.iter().filter(|&&z| if max > 0.0 { z / max < lim } else { true }).count();
+                let below = if step > 0.0 {
+                    let mc = (max as f64 / step).round() as i64;
+                    zs.iter().filter(|&&z| {
+                        let (a, b) = ((z as f64 / step).round() as i64 * 100, *p as i64 * mc);
+                        if mc <= 0 { true } else if at_or_below { a <= b } else { a < b }
+                    }).count()
+                } else {
+                    let lim = *p as f32 / 100.0;
+                    zs.iter().filter(|&&z| if max > 0.0 { z / max < lim } else { true }).count()
+                };
                 out[k] = r3(below as f64 / zs.len() as f64);
             }
             let first: Vec<f32> = seg.iter().filter(|s| s.1 & HELD == 0 && s.1 & FIRST != 0).map(|s| f32::from_bits(s.0 as u32)).collect();
