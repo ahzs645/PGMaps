@@ -24,8 +24,9 @@
 //!   80 m are dropped and below 0 set to 0.
 //!
 //! - `--neighbours` also takes `.border` files: the 21-byte records (x, y f64; z f32; flags u8) that
-//!   `--border-out FILE` writes of a tile's own returns outside its grid inset by the buffer, so a
-//!   tile's neighbours read only its 20 m border, never the whole file.
+//!   `--border-out FILE` writes of a tile's own returns inside its neighbours' grids grown by their
+//!   buffers (`--border-boxes "x0,y0,x1,y1;..."`), so a tile's neighbours read only that part of it,
+//!   never the whole file.
 //! - `--dump-returns FILE` writes the returns as read; `--returns FILE` reads them back instead of a
 //!   LAZ, so one process can decode a tile while another makes the last one's products.
 //!   `--read-only` stops after reading (and writing the border and the dump).
@@ -764,16 +765,32 @@ fn main() {
         t.push(("neighbours_s".into(), t0.elapsed().as_secs_f64()));
         note_memory("neighbours");
     }
-    // `--border-out FILE`: this tile's returns within `buffer` of its grid's edge or outside it, the
-    // part of it a neighbour's grid and buffer can reach, for the neighbours to read in its place
+    // `--border-out FILE`: the part of this tile its neighbours need, for them to read in its place:
+    // its returns inside any of `--border-boxes "x0,y0,x1,y1;..."` (each neighbour's grid grown by
+    // its buffer), else those within `buffer` of its own grid's edge or outside it. FAIB's grids are
+    // boxes in BC Albers round tiles turned against them, so neighbouring grids overlap by tens of
+    // metres and the boxes are needed: the grid's edge alone gave a neighbour a tenth of what it reads.
     if let Some(path) = opt("--border-out") {
         let t0 = Instant::now();
         let (ix0, ix1, iy0, iy1) = (x0 + buffer, x0 + w as f64 * res - buffer, y1 - h as f64 * res + buffer, y1 - buffer);
+        let boxes: Vec<[f64; 4]> = opt("--border-boxes")
+            .map(|v| v.split(';').filter(|b| !b.is_empty()).map(|b| {
+                let c: Vec<f64> = b.split(',').map(|x| x.parse().unwrap()).collect();
+                [c[0], c[1], c[2], c[3]]
+            }).collect())
+            .unwrap_or_default();
+        let wanted = |x: f64, y: f64| -> bool {
+            if boxes.is_empty() {
+                !(x >= ix0 && x < ix1 && y > iy0 && y <= iy1)
+            } else {
+                boxes.iter().any(|b| x >= b[0] && x < b[2] && y > b[1] && y <= b[3])
+            }
+        };
         let mut b: Vec<u8> = Vec::new();
         let mut kept = 0usize;
         for i in 0..own {
             let (x, y) = (r.xf(i), r.yf(i));
-            if !(x >= ix0 && x < ix1 && y > iy0 && y <= iy1) {
+            if wanted(x, y) {
                 b.extend_from_slice(&x.to_le_bytes());
                 b.extend_from_slice(&y.to_le_bytes());
                 b.extend_from_slice(&r.z[i].to_le_bytes());
