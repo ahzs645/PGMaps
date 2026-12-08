@@ -212,7 +212,7 @@ fn vertex(x: f64, y: f64, z: f32) -> [u32; 4] {
 
 /// A chunk's ground TIN, as the CPU path makes it, and the same vertices as the GPU takes them.
 fn chunk_tin(r: &Returns, ground: &[u32], ox: f64, oy: f64, zref: f64) -> Option<(DelaunayTriangulation<G>, Vec<[u32; 4]>)> {
-    let pts: Vec<G> = ground.iter().map(|&i| G { p: Point2::new(r.x[i as usize] - ox, r.y[i as usize] - oy), z: r.z[i as usize] as f64 }).collect();
+    let pts: Vec<G> = ground.iter().map(|&i| G { p: Point2::new(r.xf(i as usize) - ox, r.yf(i as usize) - oy), z: r.z[i as usize] as f64 }).collect();
     let tri: DelaunayTriangulation<G> = DelaunayTriangulation::bulk_load(pts).ok()?;
     let verts = tri.vertices().map(|v| vertex(v.position().x, -v.position().y, (v.data().z - zref) as f32)).collect();
     Some((tri, verts))
@@ -283,7 +283,7 @@ pub fn run(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid: &
                     .iter()
                     .map(|&i| {
                         let i = i as usize;
-                        let (lx, ly) = (r.x[i] - ox, oy - r.y[i]);
+                        let (lx, ly) = (r.xf(i) - ox, oy - r.yf(i));
                         // the cell as the CPU path takes it, in f64
                         let col = (lx.floor() as isize).clamp(0, cw as isize - 1) as u32;
                         let row = (ly.floor() as isize).clamp(0, ch as isize - 1) as u32;
@@ -411,6 +411,7 @@ pub fn run(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid: &
                     returns: returns_in[k].len(),
                     triangulate_s: 0.0,
                     heights_s: 0.0,
+                    metric: vec![],
                 });
             }
             unpack += t0.elapsed().as_secs_f64();
@@ -484,13 +485,13 @@ pub fn trace(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid:
             let mut rets: Vec<(f32, serde_json::Value)> = vec![];
             for &i in &returns_in[k] {
                 let i = i as usize;
-                let (lx, ly) = (r.x[i] - ox, oy - r.y[i]);
+                let (lx, ly) = (r.xf(i) - ox, oy - r.yf(i));
                 let c = (lx.floor() as isize).clamp(0, cw as isize - 1) as usize;
                 let rr = (ly.floor() as isize).clamp(0, ch as isize - 1) as usize;
                 if (c, rr) != (col, row) {
                     continue;
                 }
-                let p = Point2::new(r.x[i] - ox, r.y[i] - oy);
+                let p = Point2::new(r.xf(i) - ox, r.yf(i) - oy);
                 let located = match tri.locate(p) {
                     spade::PositionInTriangulation::OnVertex(_) => "vertex",
                     spade::PositionInTriangulation::OnEdge(_) => "edge",
