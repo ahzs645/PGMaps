@@ -293,6 +293,115 @@ From the figures above (arithmetic, not a measured run):
   whole area, and the area's rasters are the tiles' own COGs and an index: the 51 GB high-memory
   mosaic step, its seam filling and its memory limit go.
 
+## Field tests (8 December 2026)
+
+Ten tests of the Rust engine against FAIB on more than its two reference tiles, and of how fast a
+whole area goes, run with `scripts/lidar/speed/fieldwork/` (README there) on three VMs: a T4 GPU with
+2 vCPUs, an L4 GPU with 12 vCPUs, and 8 vCPUs with no GPU. As before, no point cloud left the VMs.
+
+### 1. Twenty-one finished tiles
+
+`pick_tiles.py` drew 23 of FAIB's finished sheets across flight years, densities, canopy heights and
+BEC zones; FAIB's distribution has no ZIP for two of them (404), so 21 were compared: flights of 2023,
+2024 and 2025, eight BEC zones (BWBS, CDF, CWH, ESSF, IDF, MS, SBPS, SBS), 33–309 million returns.
+Each tile was made from its own returns, as FAIB's are.
+
+| | lowest tile | median | highest tile |
+|---|---:|---:|---:|
+| CHM cells the same to the centimetre | 74.0 % | 89.5 % | 95.3 % |
+| CHM within 10 cm | 94.2 % | 97.1 % | 99.8 % |
+| CHM, 99th percentile of the difference | 0.02 m | 0.64 m | 2.05 m |
+| Bare earth the same to the centimetre | 85.2 % | 95.2 % | 97.9 % |
+| Bare earth within 5 cm | 99.62 % | 99.96 % | 99.99 % |
+
+The two FAIB tiles of the earlier comparisons (90–91 % of CHM cells) sit at the median. The lowest
+CHM figures are two coastal CWH tiles of tall timber on steep ground.
+
+### 2. Why a cell is not FAIB's
+
+`residuals.py` takes each CHM cell that is not FAIB's to the centimetre (14.5 % of the inner cells of
+the 21 tiles) and puts it down to the first cause that explains it:
+
+| Cause | Share of the cells that differ |
+|---|---:|
+| Fixed by putting positions and heights on FAIB's centimetre lattice in BC Albers (`QUANTIZE=1`) | 49.5 % |
+| Fixed by leaving out returns flagged as overlap (`DROP_OVERLAP=1`) | 12.0 % |
+| Fixed only by both | 1.0 % |
+| The bare earth under the cell differs | 7.4 % |
+| A value in one product only (mostly cells along the tile's rotated edge) | 17.6 % |
+| Other, within 2 cm / 2–10 cm / 0.1–1 m / over 1 m | 4.6 / 2.7 / 3.7 / 1.5 % |
+
+With both changes the median tile goes from 87.6 % of inner CHM cells the same to 95.6 %, and every
+tile gains; three tiles (two CWH, one SBPS) stay at 78–82 %. FAIB rounds coordinates to its
+centimetre lattice when it reprojects, and its CHM leaves the overlap returns out: making both the
+engine's default is the change these figures argue for. They are options for now.
+
+### 3. Metric bands and treetops
+
+`rs_tile --metrics` makes FAIB's 60 bands on its 20 m grid and its treetops in the same run, in 1–3 s on
+tiles of 36–70 million returns and 26 s on the largest (309 million), on 8 vCPUs. A band is counted
+the same when within one rounding step (1 cm, 0.001 for fractions, one return for counts), on the
+inner cells where both runs counted the same returns (`chm_all` within 0.1 %):
+
+- **Height percentiles** (`chm_p02`…`p98`): median 98.4 % of cells a tile; the worst band on any tile
+  90 %.
+- **Shares below a height** (`chm_b02`…`b98`): median 98.8 %. They are counted at or below p % of the
+  cell's highest return in whole centimetres, as FAIB's are; in cells of standing timber (highest return
+  10 m or more) 97–99.9 %, but in bare cells (under 0.5 m) a 1 cm difference in a height moves a return
+  across the threshold, and there they agree in as few as 29 % of cells.
+- **Mean, maximum, deviation, gaps, vertical complexity, quadratic mean**: median 99.1 %.
+- **Treetops**: 92.3–97.3 % of FAIB's treetops found (median 96.2 %), 93–97 % of ours in FAIB's. The
+  treetop bands (`TT…`) follow them: a cell with one treetop more or less differs, so 62–97 % of cells
+  are the same to the centimetre (median 80 %) and 97–99 % within a metre.
+
+### 4. Files as FAIB writes them
+
+`products_to_tif.py` and `compare_products.py`: on all 21 tiles both files match FAIB's in every
+property read: CRS (BC Albers with CGVD2013), size, transform, float32, 512 × 512 tiles, deflate, no
+predictor, NaN as no data, pixel interleave, overviews at 2 and 4, band names. Our bare earth and CHM
+file was 1.26–2.29 times the size of FAIB's (median 1.33): every cell of FAIB's CHM is on the
+centimetre, and ours was not. `products_to_tif.py` now writes the CHM to the centimetre, which makes
+the file 0.7–0.8 times FAIB's on the three tiles tried and changes no cell by more than 5 mm.
+
+### 5. The CHM summarised to VRI polygons
+
+`vri_summary.py` reads the treed VRI polygons with 80 % or more inside each tile from DataBC's WFS
+(331 polygons in the 21 tiles, heights projected to 31 December 2025) and sets each candidate
+summary of the CHM against `PROJ_HEIGHT_1`:
+
+| Summary of the polygon | Bias | Mean abs. difference | Median abs. | r | Within 3 m |
+|---|---:|---:|---:|---:|---:|
+| Mean of cells 2 m or more | −8.2 m | 8.6 m | 8.0 m | 0.67 | 17 % |
+| 90th percentile | −1.4 m | 3.8 m | 3.0 m | 0.79 | 50 % |
+| 95th percentile | +0.3 m | 3.7 m | 2.9 m | 0.79 | 53 % |
+| 99th percentile | +3.5 m | 4.9 m | 3.8 m | 0.72 | 41 % |
+| Treetops, 75th percentile | −0.5 m | 3.7 m | 2.9 m | 0.79 | 52 % |
+
+The 95th percentile of the CHM and the 75th percentile of the treetops sit on the inventory's height
+with no bias; the spread is the inventory's against the LiDAR, not ours against FAIB's: every summary
+made from our CHM is within 0.1 m of the same summary from FAIB's CHM in each tile's mean (0.00–0.09 m,
+one tile's 99th percentile 0.28 m). Which summary FAIB uses for Tier 1 is not stated in its
+specification.
+
+### 6. The largest tiles
+
+The two largest files in the province's header sample (487 and 469 million returns): the engine
+before reading in pieces peaked at 24.7 and 23.8 GB; reading in pieces, 8.1 and 8.3 GB, in 132 and
+128 s on 8 vCPUs, so the largest tile fits on the T4 VM (12.7 GB). On tiles of 36–185 million returns
+the peak is 1.4–3.6 GB on 8 vCPUs and 3.7–6.1 GB with the T4.
+
+### 7, 9 and 10. An area run
+
+AREA_RESULTS
+
+### 8. Cost per tile
+
+`faib_sample_job.sh timing`: the same five forested tiles (36–185 million returns, 404 million in all)
+each run twice on each VM, products only, downloads apart. Prices are Google Cloud's on-demand rates in
+us-central1 for the matching machine types, December 2026.
+
+COST_TABLE
+
 ## Files
 
 `scripts/lidar/speed/`: `speed_job.py` (downloads, decode, where), `reproject.py` (closed-form UTM to
