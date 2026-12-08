@@ -31,6 +31,9 @@ no trees** and **Can R be dropped?** of the write-up):
   papers, with the same outputs as `lidr_one.R`. `bash lang_bench.sh PLOTS OUT REPS` times all three on the
   same cores, and `python3 compare_ports.py DATA REF CAND OUT.json [r_ py_]` sets one against another.
 
+`bash model_sizes.sh [DIR]` (no GPU needed) fetches the 3D models' released weights and prints each file's
+parameters and bytes (section **How big the models are** of the write-up).
+
 The field check (section **Against FAIB's field plots** of the write-up), on FAIB's permanent sample plots:
 
 1. `python3 gt_select.py OUT`: the plot search. FAIB's ground plot compilations (PSP, OGL-BC) and LidarBC's
