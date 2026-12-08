@@ -392,7 +392,45 @@ the peak is 1.4–3.6 GB on 8 vCPUs and 3.7–6.1 GB with the T4.
 
 ### 7, 9 and 10. An area run
 
-AREA_RESULTS
+`area_rs_job.py` on the L4 VM: the 120 sheets FAIB has finished nearest one sheet (`--centre`),
+59–114 million returns each, 9.3 billion in all and 49.4 GB of LAZ, downloads
+included. It runs three stages at once: 4 downloads, a reader that decodes each tile once
+(`--read-only`), keeps its returns on disk and writes the borders its neighbours need, and a worker
+that makes a tile's products with the GPU as soon as its own returns and every neighbour's border are
+there.
+
+**Border hand-over (test 9).** FAIB's grids are boxes in BC Albers round tiles that are turned in it,
+so neighbouring grids overlap: what a tile hands each neighbour is its returns inside that neighbour's
+grid and 20 m round it (`--border-boxes`). That is 4.7–13.9 % of a tile's returns (median 11.4 %).
+For the tile with eight neighbours, borders gave its products in 13.8 s against 55.0 s with the eight
+neighbours read whole, from the same returns (10,109,459 against 10,109,456). The two runs' products
+are not bit for bit the same: 18,823 CHM and 336 bare earth cells differ, 99 % of them by less than
+0.02 mm, from the 32-bit offsets the GPU heights take from a slightly different origin; three CHM
+cells differ by more than 1 mm (the most 2.1 cm) and no bare earth cell by more than 6 mm.
+
+**Decompression hidden (test 7).** The reader took 10 s a tile (median; 0.13 s per million returns)
+and the worker 13 s (0.16 s per million), in parallel, so the products of one tile come out about
+every 13 s once the returns are there: no tile waited for its own decoding.
+
+**The run (test 10).**
+
+| | |
+|---|---:|
+| Wall time, 120 tiles | 77.2 min (38.6 s a tile) |
+| The worker busy | 47.0 min (61 % of the wall time) |
+| Downloads | 49.4 GB at 10.7 MB/s in all (a tile's download 29–345 s, median 41 s) |
+| 8 tiles first, one at a time (download, then products from the LAZ alone) | 55.5 s a tile |
+| CHM the same as FAIB's to the centimetre, all cells / inner cells | 89.3 % / 89.5 % (median tile; 85–93 %) |
+| Bare earth the same to the centimetre | 96.3 % (93–98 %) |
+
+The run was held by its downloads: LidarBC's store gave 10.7 MB/s through 4 streams that evening,
+against 85–110 MB/s through 24 streams in the download test, and the worker waited for returns 39 % of
+the time. With the borders in, a tile's edge cells agree with FAIB's as well as its inner cells (89.3
+and 89.5 %). The cells filled in our products and empty in FAIB's (a median of 157,666 a tile) lie in
+FAIB's grid outside the tile's own footprint, which FAIB leaves empty and the borders fill (the
+edge test above found 244,861 such cells in one tile's grid).
+
+AREA16_RESULTS
 
 ### 8. Cost per tile
 
