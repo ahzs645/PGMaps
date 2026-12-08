@@ -252,6 +252,7 @@ fn note_memory(at: &str) {
 const GROUND: u8 = 1; // class 2, not withheld
 const METRIC: u8 = 2; // classes 1, 3, 4, 5: what FAIB's lascanopy commands keep
 const FIRST: u8 = 4; // return number 1
+const KEPT: u8 = 16; // while reading only: the return is kept (never stored; metrics::HELD is 8)
 
 fn read_bytes(f: &mut std::fs::File, at: u64, len: usize) -> Vec<u8> {
     use std::io::{Read, Seek, SeekFrom};
@@ -398,13 +399,13 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                     | if matches!(cls, 1 | 3 | 4 | 5) { METRIC } else { 0 }
                     | if ret == 1 { FIRST } else { 0 }
                     | if held { metrics::HELD } else { 0 };
-                Some((x, y, z, f | 8))
+                Some((x, y, z, f | KEPT))
             })
             .collect();
         for p in &parsed {
             match p {
                 None => outside += 1,
-                Some((x, y, z, f)) if f & 8 == 8 => {
+                Some((x, y, z, f)) if f & KEPT == KEPT => {
                     r.x.push((*x - ox) as f32);
                     r.y.push((*y - oy) as f32);
                     r.z.push(*z);
