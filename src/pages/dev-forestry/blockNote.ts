@@ -30,6 +30,9 @@
  * URLs with their pixel size, and
  * exceljs and jsPDF are passed in, so the tests write real files in Node.
  */
+import type { ExportBrand } from '@/branding/model'
+import { brandHelvetica, configurePdfBrand, drawPdfLogoRight, type PdfLogo } from '@/branding/pdf'
+import { excelMuted, excelTable, excelTitle, type ExcelLook } from '@/branding/reportLookExcel'
 import type { NarrativeSentence } from './visualsNarrative'
 
 export type NoteImage = {
@@ -209,7 +212,12 @@ type ExcelModule = typeof import('exceljs')
 /** Rows of about 20 px each that an image of this pixel height spans. */
 const rowsFor = (heightPx: number) => Math.ceil(heightPx / 20) + 1
 
-export async function blockNoteWorkbook(note: BlockNote, ExcelJS: ExcelModule): Promise<ArrayBuffer> {
+export async function blockNoteWorkbook(
+  note: BlockNote,
+  ExcelJS: ExcelModule,
+  /** The export brand's look on PGMaps' own sheets (Block, Viewpoints, land status, Basis); the planner's keep theirs. */
+  look: ExcelLook | null = null,
+): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook()
   workbook.creator = 'PGMaps visual quality'
   workbook.created = note.generatedAt
@@ -280,15 +288,23 @@ export async function blockNoteWorkbook(note: BlockNote, ExcelJS: ExcelModule): 
   const block = workbook.addWorksheet('Block')
   block.getColumn(1).width = 34
   block.getColumn(2).width = 80
-  block.addRow([note.blockName]).font = { bold: true, size: 13 }
+  const blockTitle = block.addRow([note.blockName])
+  blockTitle.font = { bold: true, size: 13 }
+  excelTitle(blockTitle.getCell(1), look)
   block.addRow([])
-  for (const entry of [...note.header, ...note.landform]) {
+  const fields = [...note.header, ...note.landform].map((entry) => {
     const added = block.addRow([entry.label, entry.value])
     added.getCell(1).font = { bold: true }
     added.getCell(2).alignment = { wrapText: true, vertical: 'top' }
-  }
+    return added
+  })
+  excelTable(look, { body: fields, columns: 2 })
   block.addRow([])
-  for (const line of note.notes) block.addRow([line]).getCell(1).font = { italic: true, color: { argb: 'FF6B7280' } }
+  for (const line of note.notes) {
+    const cell = block.addRow([line]).getCell(1)
+    cell.font = { italic: true, color: { argb: 'FF6B7280' } }
+    excelMuted(cell, look)
+  }
 
   if (note.viewpoints?.length) {
     // One row per viewpoint: what produced each simulation, beside its caption.
@@ -299,17 +315,19 @@ export async function blockNoteWorkbook(note: BlockNote, ExcelJS: ExcelModule): 
     sheet.getColumn(3).width = 10
     sheet.getColumn(4).width = 14
     labels.forEach((_, i) => (sheet.getColumn(5 + i).width = 18))
-    sheet.addRow(['View', 'Design', 'Phase', 'Field photo', ...labels]).font = { bold: true }
-    for (const page of note.viewpoints) {
+    const head = sheet.addRow(['View', 'Design', 'Phase', 'Field photo', ...labels])
+    head.font = { bold: true }
+    const rows = note.viewpoints.map((page) => {
       const values = new Map(page.settings.map((entry) => [entry.label, entry.value]))
-      sheet.addRow([
+      return sheet.addRow([
         page.title,
         page.design ?? 'Current design',
         page.harvestPhase === 'after' ? 'After' : 'Before',
         page.photo ? 'Lined up' : '—',
         ...labels.map((label) => values.get(label) ?? ''),
       ])
-    }
+    })
+    excelTable(look, { head, body: rows, columns: 4 + labels.length })
   }
 
   if (note.landStatus?.rows.length) {
@@ -317,31 +335,40 @@ export async function blockNoteWorkbook(note: BlockNote, ExcelJS: ExcelModule): 
     sheet.getColumn(1).width = 28
     sheet.getColumn(2).width = 30
     sheet.getColumn(3).width = 100
-    sheet.addRow([LAND_STATUS_TITLE]).font = { bold: true, size: 13 }
-    sheet.addRow([note.landStatus.caveat]).getCell(1).font = { italic: true, color: { argb: 'FF6B7280' } }
+    const title = sheet.addRow([LAND_STATUS_TITLE])
+    title.font = { bold: true, size: 13 }
+    excelTitle(title.getCell(1), look)
+    const caveat = sheet.addRow([note.landStatus.caveat]).getCell(1)
+    caveat.font = { italic: true, color: { argb: 'FF6B7280' } }
+    excelMuted(caveat, look)
     sheet.addRow([])
-    sheet.addRow(['Check', 'Result', 'Detail']).font = { bold: true }
-    for (const entry of note.landStatus.rows) {
+    const head = sheet.addRow(['Check', 'Result', 'Detail'])
+    head.font = { bold: true }
+    const rows = note.landStatus.rows.map((entry) => {
       const added = sheet.addRow([entry.label, entry.value, entry.note])
       added.alignment = { wrapText: true, vertical: 'top' }
-    }
+      return added
+    })
+    excelTable(look, { head, body: rows, columns: 3 })
   }
 
   const basis = workbook.addWorksheet('Basis')
   basis.getColumn(1).width = 70
   basis.getColumn(2).width = 80
-  basis.addRow(['Drafted sentence', 'Written from']).font = { bold: true }
-  for (const sentence of note.sentences) {
-    const added = basis.addRow([sentence.text, sentence.basis])
-    added.alignment = { wrapText: true, vertical: 'top' }
+  const basisTable = (title: string, entries: ReadonlyArray<{ text: string; basis: string }>) => {
+    const head = basis.addRow([title, 'Written from'])
+    head.font = { bold: true }
+    const rows = entries.map((entry) => {
+      const added = basis.addRow([entry.text, entry.basis])
+      added.alignment = { wrapText: true, vertical: 'top' }
+      return added
+    })
+    excelTable(look, { head, body: rows, columns: 2 })
   }
+  basisTable('Drafted sentence', note.sentences)
   if (note.measures?.basis.length) {
     basis.addRow([])
-    basis.addRow(['Drafted visual measure', 'Written from']).font = { bold: true }
-    for (const measure of note.measures.basis) {
-      const added = basis.addRow([measure.text, measure.basis])
-      added.alignment = { wrapText: true, vertical: 'top' }
-    }
+    basisTable('Drafted visual measure', note.measures.basis)
   }
 
   return workbook.xlsx.writeBuffer() as Promise<ArrayBuffer>
@@ -409,8 +436,16 @@ function drawImage(pdf: Pdf, image: NoteImage, x: number, y: number, maxWidth: n
   return y + size.height + 10
 }
 
-export function blockNotePdf(note: BlockNote, { jsPDF }: PdfModule): ArrayBuffer {
+export function blockNotePdf(
+  note: BlockNote,
+  { jsPDF }: PdfModule,
+  /** The export brand: its faces on the note's text, with its PDF fonts on. */
+  brand?: ExportBrand,
+  /** The printed logo (the user's own, else the brand's), at the first page's title line's right. */
+  logo?: PdfLogo | null,
+): ArrayBuffer {
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' })
+  if (brand) brandHelvetica(pdf, configurePdfBrand(pdf, brand))
   const { width, height, margin } = PAGE
   // What the note is and when it was made: in the file's properties, never on its face.
   pdf.setProperties({
@@ -428,7 +463,8 @@ export function blockNotePdf(note: BlockNote, { jsPDF }: PdfModule): ArrayBuffer
     pdf.setTextColor(17, 24, 39)
   }
 
-  // Page 1: the view from the viewpoint, with the block's note beside it.
+  // Page 1: the view from the viewpoint, with the block's note beside it, and the printed logo at the title's right.
+  drawPdfLogoRight(pdf, logo, width - margin, margin - 2.5, 36, 8)
   pdf.setFont('helvetica', 'bold')
   pdf.setFontSize(15)
   pdf.text(`${note.blockName} · Visual quality note`, margin, margin + 4)

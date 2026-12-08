@@ -1,0 +1,45 @@
+{
+  "id": "assessment-watersheds",
+  "label": "Assessment watersheds",
+  "theme": "water",
+  "detail": "Freshwater Atlas assessment watersheds, the units of cumulative effects and watershed assessments.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/freshwater-atlas-assessment-watersheds",
+  "credit": "Assessment watersheds, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["fwa", "watershed", "cumulative effects"],
+  "opacity": 0.8,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_BASEMAPPING.FWA_ASSESSMENT_WATERSHEDS_POLY",
+    "styles": [
+      {
+        "id": "714",
+        "label": "Outlines"
+      },
+      {
+        "id": "715",
+        "label": "Filled"
+      }
+    ],
+    "minZoom": 8,
+    "identify": [
+      {
+        "field": "GNIS_NAME_1",
+        "label": "Watershed"
+      },
+      {
+        "field": "WATERSHED_ORDER",
+        "label": "Order"
+      },
+      {
+        "field": "AREA_HA",
+        "label": "Area (ha)"
+      },
+      {
+        "field": "WATERSHED_FEATURE_ID",
+        "label": "Feature id"
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "id": "range-developments-lines",
+  "label": "Range developments, lines",
+  "theme": "forest-tenure",
+  "detail": "Range infrastructure mapped as lines: fences, drift fences, pipelines and trails.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/range-developments-infrastructure-lines",
+  "credit": "Range developments, lines, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["fence", "range"],
+  "opacity": 0.9,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.RANGE_IMP_FEATURE_LINE_SVW",
+    "styles": [
+      {
+        "id": "1700",
+        "label": "Developments"
+      }
+    ],
+    "minZoom": 10,
+    "identify": [
+      {
+        "field": "IMPROVEMENT_TYPE_CODE",
+        "label": "Development"
+      },
+      {
+        "field": "FIELD_CONDITION_CODE",
+        "label": "Condition"
+      },
+      {
+        "field": "FIELD_OBSERVATION_DATE",
+        "label": "Observed"
+      },
+      {
+        "field": "OWNERSHIP_CODE",
+        "label": "Ownership"
+      }
+    ]
+  }
+}

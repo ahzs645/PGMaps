@@ -13,7 +13,9 @@ kept distinct, never assigned to the enclosing folder's block.
 
 **Prepare 1 m DEM download boxes after import** opens an area review, without reading elevation.
 It makes boxes for the proposed roads and planned blocks being imported, never their reference
-layers, and starts off when the import also chooses a terrain (a sheet's contours).
+layers, and starts off when the import also chooses a terrain (a sheet's contours). With no
+layer chosen as a proposed road or planned block (a file's layers start as reference unless their
+names say otherwise) the option is off and says so, and no area review opens after the import.
 It makes buffered rectangles per feature rather than a huge envelope between distant blocks. Feature envelopes above the per-box budget split into native tiles at most 2,048 m a side (`HRDEM_BOX_SIDE`); all their cells are retained. Envelopes above the total download budget still require a smaller selection.
 When the boxes are more than one download takes (`HRDEM_MAX_DOWNLOAD_BOXES`,
 `HRDEM_MAX_DOWNLOAD_CELLS`), they are cut into batches in order (`demDownloadBatches`) and the
@@ -28,6 +30,46 @@ coverage report naming every failed box. The native 1 m grid, EPSG:3979, CGVD201
 survive export. Downloads do not replace calculation terrain. **Load this area** loads a single
 box into the project's calculation terrain and embeds it in the project file; Undo restores the
 previous terrain. A failed or uncovered box leaves the existing terrain unchanged.
+
+## Which source
+
+The dialog asks for the area first, then lists the four sources with what each is (cell,
+what the heights were measured from, whether it loads directly or is downloaded first, its
+datum), what it is good for (**Design and quantities** for 1 m airborne LiDAR, **Route
+screening** for GEM-15 and CDED), and what it holds under the area. A moment after the area
+or buffer settles (`CHECK_DELAY_MS` in `DetailAreaDialog.tsx`) each source is checked, and a
+change of area cancels the checks still running:
+
+- **NRCan HRDEM** (`checkHrdemCoverage`, `demAvailability.ts`): its 1 m mosaic answers every
+  search with one 500 km tile whose index alone is about 11 MB, so the check reads instead the
+  outline each LiDAR project publishes (`hrdem-lidar`, an `extent` GeoJSON of about 100 KB, kept
+  for the session) and counts `DEM_CHECK_SAMPLES` × `DEM_CHECK_SAMPLES` points of the area's box
+  inside them. The outlines are generalized: west of Prince George on the Fraser they held 79%
+  where the mosaic's pixels held 86%, and they agreed exactly (100% or 0%) at the other places
+  measured (7 December 2026).
+- **LidarBC**: the tile index and its evidence, as listed below. A tile is a footprint, so the
+  row says how many tiles are listed, and that they look empty when every one does.
+- **Google GEM-15** (`checkGem15Coverage`): opens the area's cells and reads one overview window
+  about `DEM_CHECK_SAMPLES` cells across, counting the same points with an elevation.
+- **BC CDED**: its files send no CORS headers, so it is _Not checked_ inside BC and _Not here_
+  outside it.
+
+`recommendDemSource` (`demSources.ts`) names the best source, and the dialog starts on it until
+the reader picks another; a source given by the command that opened the dialog (a road's
+**Find terrain**) is a pick. The rule: NRCan where its outlines cover `DEM_FULL_SHARE` of the
+area, because it loads directly; else LidarBC where it lists tiles that do not all look empty;
+else NRCan where it covers at least `DEM_PARTIAL_LIDAR_SHARE` (a stated screen: the road usually
+runs where the survey does, and gaps stay missing); else GEM-15 where it holds at least
+`DEM_MIN_SHARE`; else whatever NRCan holds; else CDED, but only where GEM-15 could not be read,
+since GEM-15 covers nearly all land and an empty answer from it means water, snow or ice. A
+source still being checked holds the answer until it replies, so a slow check never lets a
+lesser source be called best. Several blocks and roads at once are NRCan's alone; the other
+rows say _One area at a time_. Every share is a screen: loading reports the share actually read.
+
+Measured in the app on 7 December 2026 with a 2 km view: Prince George's riverside, NRCan
+(100%, with 6 LidarBC tiles and GEM-15 at 95% round the river); the Fraser west of it, LidarBC
+(NRCan 79%); near Mackenzie, LidarBC (NRCan none); northern BC at 57.5° N and Washington State,
+GEM-15; offshore at 50° N, 131° W, none.
 
 ## Sources and coverage
 
@@ -124,6 +166,37 @@ header datum code is kept in the preparation record and the claim is unverified 
 link can be dead where BC publishes no file. Findings behind this:
 `docs/research/bc-road-terrain-sources-2026-11-12.md`.
 
+## Google GEM-15: loads directly
+
+**Source → Google GEM-15 (15 m, experimental)** reads Google's GEM-15 v1.1 bare-earth **DTM**
+straight into the project (`gem15Dem.ts`), for anywhere no LiDAR is published. GEM-15 is a
+near-global 15 m elevation model made from sub-metre optical stereo satellite imagery (mostly
+2022–2024), with the bare earth estimated by a machine-learning model (Sentinel-1, NISAR, GEDI and
+the imagery as inputs). Its producer marks it experimental and under review, and lists seams where
+imagery dates meet, errors under dense forest, and regional offsets from airborne LiDAR. So it is
+screening terrain like CDED, not ground to build from; the dialog and the load notice say so, and
+the terrain's 15 m cells are what Review's terrain rows judge.
+
+It is published as one cloud-optimized GeoTIFF per 1° × 1° cell, in the cell's WGS84 UTM zone
+(EPSG:326xx), on Google Cloud Storage
+(`storage.googleapis.com/climate-and-sustainability/gem-15_v1.1.0`), which answers byte ranges
+and sends CORS `*` (checked 7 December 2026). The cells under the area are named from the grid as
+the static STAC catalogue names them (`gem15Cell`: `{group}/w{west}s{south}`, a negative edge
+written `m`, e.g. `p50_m130/wm123s53` for 123–122° W, 53–54° N), and each cell's `dtm/zall/mosaic.tif`
+is opened through the shared raster opener (`rasterDeps`), which answers a cell with no file as
+missing. The window is read by `readLocalDemWindow`, as LidarBC files are, at the native 15 m
+cells: nothing resampled, NaN (water with a 9 m buffer, snow and ice, salt pans) kept missing.
+One road terrain has one grid, so where the area's cells lie in two UTM zones only the zone of the
+area's centre is read and the others are named in the notice. Heights are on EGM2008
+(EPSG:3855), as Google states, and the terrain's vertical reference says so; they are not shifted
+to CGVD2013. The preparation record names each cell's file by a SHA-256 of its URL and carries the
+credit: "This dataset is produced by Google", CC BY 4.0. The DSM and its percentile bands are not
+read: road grades need bare earth.
+
+Sources: [GEM-15 v1.1 in the Earth Engine catalogue](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1),
+[its STAC catalogue](https://storage.googleapis.com/climate-and-sustainability/gem-15_v1.1.0/stac/catalog.json),
+Batchu et al. (2026), doi:10.31223/X55N75.
+
 ## Limits and budgets
 
 | Limit                           | Value                 | Enforcing constant/code                               | When exceeded                                                                     |
@@ -144,6 +217,15 @@ link can be dead where BC publishes no file. Findings behind this:
 | LidarBC files read at once      | 12                    | `localDemWindow.ts` `LOCAL_DEM_MAX_FILES`             | Refused; load fewer files                                                         |
 | LidarBC cells read back         | 4,194,304             | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`        | Refused, naming the cell size that fits; pick one road or a smaller buffer        |
 | LidarBC cell size               | 1–4 × the file's cell | `LOCAL_DEM_MAX_CELL_FACTOR`                           | Refused                                                                           |
+| GEM-15 cells per area           | 4                     | `gem15Dem.ts` `GEM15_MAX_CELLS`                       | Refused before any read; pick one road or a smaller buffer                        |
+| GEM-15 cells read back          | 4,194,304             | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`        | Refused; pick one road or a smaller buffer                                        |
+| Coverage check sample           | 32 × 32 points        | `demAvailability.ts` `DEM_CHECK_SAMPLES`              | Shares are counted to about 0.1%; loading reports the share read                  |
+| NRCan projects per check        | 12                    | `DEM_CHECK_MAX_PROJECTS`                              | Share left _Not checked_                                                          |
+| GEM-15 overview pixels per file | 262,144               | `DEM_CHECK_MAX_PIXELS`                                | A coarser overview is read; past the coarsest, the file is not counted            |
+| Delay before the checks         | 350 ms                | `DetailAreaDialog.tsx` `CHECK_DELAY_MS`               | Checks start once the area stays put; a change cancels them                       |
+| Share that covers an area       | 95%                   | `demSources.ts` `DEM_FULL_SHARE`                      | Below it a source reads _Partial_                                                 |
+| Share taken as nothing          | 2%                    | `DEM_MIN_SHARE`                                       | Reads _Not here_                                                                  |
+| Partial 1 m LiDAR still best    | 50%                   | `DEM_PARTIAL_LIDAR_SHARE`                             | Below it, GEM-15's full 15 m terrain is recommended instead                       |
 
 Provider requests do not poll or automatically retry failures. Large native loads and downloads
 require the explicit action in the review dialog. The geometry and budgets are covered by unit

@@ -80,6 +80,7 @@ export function RibbonTaskPane({
   context,
   subtitle,
   footer,
+  actions,
   onClose,
   initialFocusRef,
   returnFocusRef,
@@ -90,6 +91,8 @@ export function RibbonTaskPane({
   context?: string
   subtitle?: string
   footer?: ReactNode
+  /** Icon buttons in the title bar, before Close: what acts on the whole pane (the Layers pane's *Hide all*). */
+  actions?: ReactNode
   onClose: () => void
   initialFocusRef?: RefObject<HTMLElement>
   returnFocusRef?: RefObject<HTMLElement>
@@ -142,18 +145,21 @@ export function RibbonTaskPane({
         {context && <span>{context}</span>}
         {wide ? <h2 id={heading}>{title}</h2> : <DialogTitle>{title}</DialogTitle>}
       </div>
-      <Button
-        ref={closeButton}
-        type="button"
-        size="icon"
-        variant="ghost"
-        className="shrink-0 text-muted-foreground"
-        aria-label={`Close ${title}`}
-        title="Close task pane"
-        onClick={dismiss}
-      >
-        <X size={17} aria-hidden="true" />
-      </Button>
+      <div className="flex shrink-0 items-center gap-0.5">
+        {actions}
+        <Button
+          ref={closeButton}
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="shrink-0 text-muted-foreground"
+          aria-label={`Close ${title}`}
+          title="Close task pane"
+          onClick={dismiss}
+        >
+          <X size={17} aria-hidden="true" />
+        </Button>
+      </div>
     </header>
   )
   const content = (

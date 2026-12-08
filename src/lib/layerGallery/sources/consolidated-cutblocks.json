@@ -1,0 +1,49 @@
+{
+  "id": "consolidated-cutblocks",
+  "label": "Harvested areas (consolidated cutblocks)",
+  "theme": "disturbance",
+  "detail": "Every cutblock harvested since about 1900, from RESULTS, FTEN and Landsat change detection, with its harvest years.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/harvested-areas-of-bc-consolidated-cutblocks-",
+  "credit": "Harvested areas (consolidated cutblocks), Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["harvest", "cutblock", "logging", "clearcut"],
+  "opacity": 0.6,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.VEG_CONSOLIDATED_CUT_BLOCKS_SP",
+    "styles": [
+      {
+        "id": "5713",
+        "label": "Harvested areas"
+      }
+    ],
+    "minZoom": 8,
+    "identify": [
+      {
+        "field": "HARVEST_START_YEAR_CALENDAR",
+        "label": "Harvest start year"
+      },
+      {
+        "field": "HARVEST_MID_YEAR_CALENDAR",
+        "label": "Harvest mid year"
+      },
+      {
+        "field": "PERCENT_CLEARCUT",
+        "label": "Clearcut %"
+      },
+      {
+        "field": "PERCENT_PARTIAL_CUT",
+        "label": "Partial cut %"
+      },
+      {
+        "field": "DATA_SOURCE",
+        "label": "Source"
+      },
+      {
+        "field": "AREA_HA",
+        "label": "Area (ha)"
+      }
+    ]
+  }
+}

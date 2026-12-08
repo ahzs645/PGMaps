@@ -19,6 +19,7 @@ import {
 import { corridorCandidate } from './corridorCandidate'
 import { resolvedGroundWindow } from './groundTrend'
 import { parseProject } from './project'
+import { withAddedAlignments } from './investigationWorkspace'
 import { terrainDisplayName } from './terrainName'
 import { terrainResolutionText } from './tinGround'
 import type { Alignment, RoadProject, TerrainSource } from './types'
@@ -108,11 +109,7 @@ export function DesignSidebar(props: SidebarProps) {
     if (!review || stale || w.busy) return
     try {
       if (roadLimitReached(w.project)) throw Error(ROAD_LIMIT_MESSAGE)
-      const next = parseProject({
-        ...w.project,
-        alignments: [...w.project.alignments, review.candidate],
-        activeAlignmentId: review.candidate.id,
-      })
+      const next = parseProject(withAddedAlignments(w.project, [review.candidate]))
       w.commit(next)
       props.onProfile('')
       props.onPoint(null)

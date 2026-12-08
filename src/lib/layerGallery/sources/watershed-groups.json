@@ -1,0 +1,41 @@
+{
+  "id": "watershed-groups",
+  "label": "Watershed groups",
+  "theme": "water",
+  "detail": "The 246 Freshwater Atlas watershed groups.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/freshwater-atlas-watershed-groups",
+  "credit": "Watershed groups, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["fwa", "watershed group"],
+  "opacity": 0.8,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_BASEMAPPING.FWA_WATERSHED_GROUPS_POLY",
+    "styles": [
+      {
+        "id": "722",
+        "label": "Outlines"
+      },
+      {
+        "id": "721_722_723",
+        "label": "Filled with names"
+      }
+    ],
+    "minZoom": 4,
+    "identify": [
+      {
+        "field": "WATERSHED_GROUP_NAME",
+        "label": "Group"
+      },
+      {
+        "field": "WATERSHED_GROUP_CODE",
+        "label": "Code"
+      },
+      {
+        "field": "AREA_HA",
+        "label": "Area (ha)"
+      }
+    ]
+  }
+}

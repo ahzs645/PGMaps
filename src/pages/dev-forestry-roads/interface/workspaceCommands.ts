@@ -1,5 +1,6 @@
 import { EXPORT_ITEMS, type RoadExport } from '@/pages/dev-forestry-roads/exportCatalog'
 import {
+  BadgeDollarSign,
   PaintBucket,
   Cuboid,
   DatabaseZap,
@@ -109,6 +110,7 @@ import {
   FileInput,
   FolderOpen,
   LibraryBig,
+  Library,
   Mountain,
   PencilLine,
   Route,
@@ -288,6 +290,12 @@ export const workspaceCommands = {
     icon: TrendingUp,
     description: 'The road and ground grade along the road, against the grade limits.',
   },
+  costBreakdown: {
+    label: 'Cost breakdown',
+    icon: BadgeDollarSign,
+    description:
+      'The road’s covered estimate item by item, with each rate and where along the road the cost falls. Rates are edited here.',
+  },
   fullCosts: {
     label: 'Compare route costs',
     icon: Calculator,
@@ -338,6 +346,13 @@ export const workspaceCommands = {
       'Biomass, forest loss and land cover over the plan, or a raster of your own, from the shared source catalogue. Evidence only.',
     investigation: true,
   },
+  layerGallery: {
+    label: 'Layer gallery',
+    icon: Library,
+    description:
+      'Add reference layers to the plan: BEC zones, tenures, parks, wildlife ranges, streams, CCISS suitability and more, read live from their publishers. Reference only, never a constraint or a search input.',
+    investigation: true,
+  },
   earthworks: {
     label: 'Earthworks',
     icon: Layers2,
@@ -360,7 +375,7 @@ export const workspaceCommands = {
     icon: ScanSearch,
     investigation: true,
     description:
-      'Load a bounded area of NRCan bare-earth terrain around imported blocks, roads or the map view, with nearby FSR records.',
+      'Load a bounded area of bare-earth terrain (NRCan, LidarBC, BC CDED or Google GEM-15) around imported blocks, roads or the map view.',
   },
   peg: { label: 'Peg road', icon: Plus },
   extend: { label: 'Extend road', icon: Waypoints },

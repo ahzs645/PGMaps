@@ -1,0 +1,61 @@
+{
+  "id": "harvest-authorities",
+  "label": "Harvesting authorities",
+  "theme": "forest-tenure",
+  "detail": "Cutting permits, timber sale licences and other authorities to harvest Crown timber, with their dates.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/forest-tenure-harvesting-authority-polygons",
+  "credit": "Harvesting authorities, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["cutting permit", "timber sale", "licence to cut"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_TENURE.FTEN_HARVEST_AUTH_POLY_SVW",
+    "styles": [
+      {
+        "id": "2851",
+        "label": "All authorities"
+      },
+      {
+        "id": "2852",
+        "label": "Active (outlined)"
+      },
+      {
+        "id": "2854",
+        "label": "Pending (outlined)"
+      }
+    ],
+    "minZoom": 9,
+    "identify": [
+      {
+        "field": "FOREST_FILE_ID",
+        "label": "Forest file"
+      },
+      {
+        "field": "CUTTING_PERMIT_ID",
+        "label": "Cutting permit"
+      },
+      {
+        "field": "HARVEST_TYPE_DESCRIPTION",
+        "label": "Harvest type"
+      },
+      {
+        "field": "FILE_TYPE_DESCRIPTION",
+        "label": "File type"
+      },
+      {
+        "field": "LIFE_CYCLE_STATUS_CODE",
+        "label": "Life cycle"
+      },
+      {
+        "field": "ISSUE_DATE",
+        "label": "Issued"
+      },
+      {
+        "field": "CURRENT_EXPIRY_DATE_CALC",
+        "label": "Expires"
+      }
+    ]
+  }
+}

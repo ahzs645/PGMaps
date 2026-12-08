@@ -82,6 +82,17 @@ export function togglePlanLegendKey(show: PlanShow, key: PlanLegendKey): PlanSho
   return { ...show, hidden }
 }
 
+/**
+ * The plan with a legend row shown again: a feature the reviewer has just drawn is never hidden by a row they hid
+ * earlier. The same object when the row was shown already.
+ */
+export function showPlanLegendKey(show: PlanShow, key: PlanLegendKey): PlanShow {
+  if (!show.hidden.has(key)) return show
+  const hidden = new Set(show.hidden)
+  hidden.delete(key)
+  return { ...show, hidden }
+}
+
 type Collection = GeoJSON.FeatureCollection
 
 /**

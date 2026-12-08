@@ -1,0 +1,53 @@
+{
+  "id": "ungulate-winter-range",
+  "label": "Ungulate winter range",
+  "theme": "wildlife",
+  "detail": "Approved ungulate winter ranges, with species and timber harvest code.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/ungulate-winter-range-approved",
+  "credit": "Ungulate winter range, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["uwr", "moose", "deer", "caribou", "elk", "winter range"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WILDLIFE_MANAGEMENT.WCP_UNGULATE_WINTER_RANGE_SP",
+    "styles": [
+      {
+        "id": "1252",
+        "label": "Filled"
+      },
+      {
+        "id": "1251",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "UWR_NUMBER",
+        "label": "Order"
+      },
+      {
+        "field": "UWR_UNIT_NUMBER",
+        "label": "Unit"
+      },
+      {
+        "field": "SPECIES_1",
+        "label": "Species"
+      },
+      {
+        "field": "SPECIES_2",
+        "label": "Second species"
+      },
+      {
+        "field": "TIMBER_HARVEST_CODE",
+        "label": "Timber harvest"
+      },
+      {
+        "field": "APPROVAL_DATE",
+        "label": "Approved"
+      }
+    ]
+  }
+}

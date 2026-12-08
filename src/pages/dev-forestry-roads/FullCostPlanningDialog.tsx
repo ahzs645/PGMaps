@@ -13,6 +13,7 @@ import { createFullCostRecord } from './fullCostRecord'
 import { FullCostSetupEditor } from './FullCostSetupEditor'
 import { FullCostSourcesEditor } from './FullCostSourcesEditor'
 import { parseProject } from './project'
+import { withAddedAlignments } from './investigationWorkspace'
 import type { Alignment, RoadProject, TerrainSource } from './types'
 import type { RoadWorkspace } from './useRoadWorkspace'
 import { insetBox } from '@/components/ui/inset-box'
@@ -157,7 +158,7 @@ export function FullCostPlanningDialog({
         name: `${candidate.alignment.name} · complete access`.slice(0, 200),
         fullCostRecord: undefined,
       }
-      let next = parseProject({ ...w.project, alignments: [...w.project.alignments, copy], activeAlignmentId: copy.id })
+      let next = parseProject(withAddedAlignments(w.project, [copy]))
       const normalized = next.alignments.at(-1)!
       normalized.fullCostRecord = createFullCostRecord(normalized, next, result)
       next = parseProject(next)

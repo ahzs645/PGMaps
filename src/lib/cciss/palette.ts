@@ -1,4 +1,21 @@
-import { feasibilityClass } from './raster'
+/**
+ * CCISS feasibility colours and class names, shared by the CCISS page and the layer gallery
+ * (`src/lib/layerGallery`). DOM and network free.
+ */
+
+/** The class name of a numeric feasibility code. */
+export function feasibilityClass(code: number): string {
+  switch (code) {
+    case 10:
+      return '1 · High'
+    case 20:
+      return '2 · Moderate'
+    case 30:
+      return '3 · Low'
+    default:
+      return `Unmapped code ${code}`
+  }
+}
 
 export type Rgba = [number, number, number, number]
 

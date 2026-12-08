@@ -173,6 +173,21 @@ export function printedLogo(
 export function exportBrand(state: BrandingState): ExportBrand | undefined {
   const brand = state.brands.find((brand) => brand.key === state.settings.selected)
   return brand && state.settings.exports
-    ? { brand, typography: state.settings.typography, pdfFonts: state.settings.pdfFonts }
+    ? {
+        brand,
+        typography: state.settings.typography,
+        pdfFonts: state.settings.pdfFonts,
+        reportLook: state.settings.reportLook,
+      }
     : undefined
+}
+
+/**
+ * The brand and logo an export takes, for code outside React (a page that does not hold the branding state): the
+ * store as saved in this browser, read once if it has not been.
+ */
+export async function brandForExport(): Promise<{ brand: ExportBrand | undefined; logo: UploadedLogo | null }> {
+  await initializeBranding()
+  const current = getBrandingState()
+  return { brand: exportBrand(current), logo: current.logo }
 }

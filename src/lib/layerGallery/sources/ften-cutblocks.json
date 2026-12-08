@@ -1,0 +1,65 @@
+{
+  "id": "ften-cutblocks",
+  "label": "Cutblocks (forest tenures)",
+  "theme": "forest-tenure",
+  "detail": "Cutblocks under harvesting authorities in the Forest Tenures Administration system: planned, active and retired.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/forest-tenure-cutblock-polygons-fta-4-0",
+  "credit": "Cutblocks (forest tenures), Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["fta", "ften", "cutblock", "timber mark"],
+  "opacity": 0.6,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_TENURE.FTEN_CUT_BLOCK_POLY_SVW",
+    "styles": [
+      {
+        "id": "2841",
+        "label": "All cutblocks"
+      },
+      {
+        "id": "2844",
+        "label": "Pending (outlined)"
+      },
+      {
+        "id": "2847",
+        "label": "Retired"
+      },
+      {
+        "id": "5217",
+        "label": "Exempt from site plans"
+      }
+    ],
+    "minZoom": 10,
+    "identify": [
+      {
+        "field": "TIMBER_MARK",
+        "label": "Timber mark"
+      },
+      {
+        "field": "CUT_BLOCK_ID",
+        "label": "Block"
+      },
+      {
+        "field": "BLOCK_STATUS_CODE",
+        "label": "Block status"
+      },
+      {
+        "field": "LIFE_CYCLE_STATUS_CODE",
+        "label": "Life cycle"
+      },
+      {
+        "field": "PLANNED_HARVEST_DATE",
+        "label": "Planned harvest"
+      },
+      {
+        "field": "DISTURBANCE_START_DATE",
+        "label": "Disturbance start"
+      },
+      {
+        "field": "PLANNED_GROSS_BLOCK_AREA",
+        "label": "Planned gross area (ha)"
+      }
+    ]
+  }
+}

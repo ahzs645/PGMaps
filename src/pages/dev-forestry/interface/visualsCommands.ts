@@ -1,4 +1,6 @@
 import {
+  Layers3,
+  Library,
   Archive,
   Binoculars,
   BookOpen,
@@ -43,6 +45,7 @@ import {
   Sheet,
   Signpost,
   SquareDashed,
+  Stamp,
   TreePine,
   Trees,
   type LucideIcon,
@@ -150,6 +153,11 @@ export const visualsCommands = {
     icon: ClipboardList,
     description: 'Review a historical VIA against its sheets: its case.json and sheets are read from Project files.',
   },
+  finalRating: {
+    label: 'Final rating and package',
+    icon: Stamp,
+    description: 'Opens Save & export on Package, where step 5 gives the final rating and chooses what goes in.',
+  },
   ...exportCommandDefs,
   drawRoad: { label: 'Draw the road', icon: Route, description: 'Click along the road; double-click to end.' },
   drawBlock: { label: 'Draw block', icon: SquareDashed, description: 'Click its corners; double-click to close.' },
@@ -198,6 +206,18 @@ export const visualsCommands = {
     description: 'Kept standing in the run; the road view stays open.',
   },
   measure: { label: 'Measure', icon: RulerDimensionLine, description: 'Measure a distance, an area or a circle.' },
+  mapLayers: {
+    label: 'Layers',
+    icon: Layers3,
+    kind: 'pane',
+    description: 'The plan’s layers: the basemap, hillshade, established VQO polygons and the layer gallery’s layers.',
+  },
+  layerGallery: {
+    label: 'Layer gallery',
+    icon: Library,
+    description:
+      'Add reference layers to the plan: BEC zones, tenures, parks, wildlife ranges, streams, CCISS suitability and more. Reference only, never part of the run.',
+  },
   fitScene: {
     label: 'Zoom to the scene',
     icon: Focus,

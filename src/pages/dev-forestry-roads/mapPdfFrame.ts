@@ -10,6 +10,13 @@
  */
 import { PAPER_SIZES, type Orientation, type PaperId } from '@/lib/mapSheet/layout'
 import {
+  isDefaultLayout,
+  NORTH_ARROW_STYLES,
+  parseSheetLayout,
+  type NorthArrowStyle,
+  type SheetLayout,
+} from '@/lib/mapSheet/sheetLayout'
+import {
   FIT_SCALES,
   formatScale,
   frameProjection,
@@ -39,7 +46,20 @@ export interface MapPdfSettings {
   scale: 'fit' | number
   /** Clear space kept round what is framed when the scale is fitted, percent of the map's side, each side. */
   marginPercent: number
+  /**
+   * A framed page's north arrow and scale bar (`mapPdfLayoutBoxes`): their spots on the map and their styles. Absent
+   * prints no north arrow and the scale bar in the footer, as the Map PDF always did.
+   */
+  layout?: MapPdfLayout
 }
+
+/** A framed Map PDF's layout: the north arrow and the scale bar; the page has no panels. */
+export type MapPdfLayout = SheetLayout<never>
+/** The Map PDF's north arrows: none is its own. */
+export const MAP_PDF_NORTH_STYLES: readonly { value: NorthArrowStyle; label: string }[] = [
+  { value: 'none', label: 'None' },
+  ...NORTH_ARROW_STYLES.filter((style) => style.value !== 'none'),
+]
 
 export const DEFAULT_MAP_PDF: MapPdfSettings = {
   paper: 'a4',
@@ -116,8 +136,99 @@ export function parseMapPdfSettings(raw: unknown): MapPdfSettings {
       typeof r.marginPercent === 'number' && r.marginPercent >= 0 && r.marginPercent <= MAX_MAP_PDF_MARGIN
         ? r.marginPercent
         : DEFAULT_MAP_PDF.marginPercent,
+    ...layoutField(r.layout),
   }
 }
+
+function layoutField(raw: unknown): { layout?: MapPdfLayout } {
+  const layout = parseSheetLayout<never>(raw, { panels: [] })
+  delete layout.panels
+  return isDefaultLayout(layout) ? {} : { layout }
+}
+
+/** The widest a scale bar runs on a framed page, millimetres: the footer's, or a quarter of the map on it. */
+export const mapPdfBarMaxMm = (box: { w: number }) => Math.min(80, box.w / 2)
+
+/**
+ * Where a framed page's north arrow and scale bar go in millimetres: the arrow's box (null for none), and the bar's
+ * box on the map (null where it stays in the footer). `barMm`: the bar's own length.
+ */
+export function mapPdfLayoutBoxes(
+  box: { x: number; y: number; w: number; h: number },
+  layout: MapPdfLayout | undefined,
+  barMm = mapPdfBarMaxMm(box) * 0.8,
+) {
+  const style = layout?.north?.style ?? 'none'
+  const height = Math.min(16, box.h * 0.2)
+  const width = height * (style === 'compass' ? 0.62 : style === 'arrow' ? 0.42 : 0.32)
+  const at = layout?.north?.at ?? [0.94, 0.1]
+  const cx = clampTo(box.x + at[0] * box.w, box.x + width / 2 + 2, box.x + box.w - width / 2 - 2)
+  const cy = clampTo(box.y + at[1] * box.h, box.y + height / 2 + 2, box.y + box.h - height / 2 - 2)
+  const north = style === 'none' ? null : { cx, top: cy - height / 2, bottom: cy + height / 2, width, height, style }
+  const scaleAt = layout?.scale?.at
+  const w = barMm + 14,
+    h = 8
+  const scale =
+    scaleAt && layout?.scale?.style !== 'none'
+      ? {
+          x: clampTo(box.x + scaleAt[0] * box.w, box.x, box.x + box.w - w),
+          y: clampTo(box.y + scaleAt[1] * box.h, box.y, box.y + box.h - h),
+          w,
+          h,
+        }
+      : null
+  return { north, scale }
+}
+/** A north arrow's outline in its box, and where its N sits: the same shapes the sheets' arrows take. */
+export function northArrowOutline(north: NonNullable<ReturnType<typeof mapPdfLayoutBoxes>['north']>) {
+  const { cx, top, bottom, width, height, style } = north
+  const n = { x: cx, y: top + height * 0.16 }
+  if (style === 'compass') {
+    const cy = top + height * 0.6,
+      r = Math.min(width / 2, (bottom - top) * 0.4),
+      w = r * 0.28
+    return {
+      points: [
+        [cx, cy - r],
+        [cx + w, cy - w],
+        [cx + r, cy],
+        [cx + w, cy + w],
+        [cx, cy + r],
+        [cx - w, cy + w],
+        [cx - r, cy],
+        [cx - w, cy - w],
+      ] as [number, number][],
+      n: { x: cx, y: cy - r - 1.2 },
+    }
+  }
+  if (style === 'arrow') {
+    const head = top + height * 0.52,
+      shaft = width * 0.16
+    return {
+      points: [
+        [cx, top + height * 0.24],
+        [cx + width / 2, head],
+        [cx + shaft, head],
+        [cx + shaft, bottom],
+        [cx - shaft, bottom],
+        [cx - shaft, head],
+        [cx - width / 2, head],
+      ] as [number, number][],
+      n,
+    }
+  }
+  return {
+    points: [
+      [cx, top + height * 0.2],
+      [cx + width / 2, bottom],
+      [cx, bottom - height * 0.18],
+      [cx - width / 2, bottom],
+    ] as [number, number][],
+    n,
+  }
+}
+
+const clampTo = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
 
 /**
  * jsPDF's page format for a paper, millimetres short side first. A4 stays jsPDF's own `'a4'`, so the
@@ -164,6 +275,8 @@ export type MapPdfPlan =
       center: Position
       scale: number | 'fit'
       marginPercent: number
+      /** The settings' north arrow and scale bar (`MapPdfSettings.layout`). */
+      layout?: MapPdfLayout
     }
 
 /** The box round a set of positions. */
@@ -206,6 +319,7 @@ export function mapPdfPlan(settings: MapPdfSettings, targets: MapPdfTargets): Ma
       center: [middle[0], middle[1]],
       scale: settings.scale,
       marginPercent: settings.marginPercent,
+      ...(settings.layout && !isDefaultLayout(settings.layout) ? { layout: settings.layout } : {}),
     }
   }
   switch (settings.frame) {
@@ -399,6 +513,17 @@ export function framedPageSketch(input: {
   const rings = input.rings.map((ring) => path(ring, true)).join('')
   const lines = input.lines.map((line) => path(line, false)).join('')
   const label = framedScaleLine(scale, plan.center[1], plan.paper)
+  // The layout's north arrow and a scale bar moved onto the map (`mapPdfLayoutBoxes`), as the PDF draws them.
+  const placed = mapPdfLayoutBoxes(box, plan.layout)
+  const outline = placed.north && northArrowOutline(placed.north)
+  const furniture = [
+    outline
+      ? `<path d="M${outline.points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join('L')}Z" fill="#111827" data-role="north-arrow"/><text x="${outline.n.x.toFixed(2)}" y="${outline.n.y.toFixed(2)}" font-size="3" font-weight="bold" text-anchor="middle" fill="#111827">N</text>`
+      : '',
+    placed.scale
+      ? `<rect x="${placed.scale.x.toFixed(2)}" y="${placed.scale.y.toFixed(2)}" width="${placed.scale.w.toFixed(2)}" height="${placed.scale.h.toFixed(2)}" fill="#ffffff" data-role="scale-bar"/><rect x="${(placed.scale.x + 3).toFixed(2)}" y="${(placed.scale.y + 2).toFixed(2)}" width="${(placed.scale.w - 14).toFixed(2)}" height="1.4" fill="#111827"/>`
+      : '',
+  ].join('')
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${page.width.toFixed(2)} ${page.height.toFixed(2)}" width="${page.width.toFixed(2)}mm" height="${page.height.toFixed(2)}mm" font-family="Helvetica, Arial, sans-serif">`,
     `<rect width="100%" height="100%" fill="#ffffff"/>`,
@@ -410,6 +535,7 @@ export function framedPageSketch(input: {
     rings ? `<path d="${rings}" fill="#16a34a" fill-opacity="0.15" stroke="#15803d" stroke-width="0.5"/>` : '',
     lines ? `<path d="${lines}" stroke="#d97706" stroke-width="0.8"/>` : '',
     `</g>`,
+    furniture,
     `<text x="${MAP_PDF_SIDE_MM}" y="${(page.height - 20).toFixed(2)}" font-size="2.5" fill="#374151">${escapeXml(label)}</text>`,
     `<rect x="${MAP_PDF_SIDE_MM}" y="${(page.height - 14).toFixed(2)}" width="${(box.w * 0.5).toFixed(2)}" height="1.6" fill="#e5e7eb"/>`,
     `</svg>`,

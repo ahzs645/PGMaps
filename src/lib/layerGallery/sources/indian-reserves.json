@@ -1,0 +1,33 @@
+{
+  "id": "indian-reserves",
+  "label": "Indian reserves",
+  "theme": "land-status",
+  "detail": "Administrative boundaries of Indian reserves.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/indian-reserves-administrative-boundaries",
+  "credit": "Indian reserves, through the Province of British Columbia. Contains information licensed under the Open Government Licence – Canada.",
+  "licence": "Open Government Licence – Canada",
+  "checked": "2026-12-07",
+  "keywords": ["reserve", "first nations", "federal"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_ADMIN_BOUNDARIES.CLAB_INDIAN_RESERVES",
+    "styles": [
+      {
+        "id": "375",
+        "label": "Filled"
+      },
+      {
+        "id": "374",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "ENGLISH_NAME",
+        "label": "Reserve"
+      }
+    ]
+  }
+}

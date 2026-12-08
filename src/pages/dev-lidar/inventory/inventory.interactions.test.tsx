@@ -8,6 +8,9 @@ import { InventoryViews } from './InventoryWorkspace'
 import { downloadText } from '@/lib/download'
 import type { InventoryData } from './types'
 vi.mock('@/components/layout/MapSectionLayout', () => import('@/pages/dev-lidar/testing/mapSectionLayoutStub'))
+vi.mock('@/components/interfaces/RibbonTaskPane', async (importOriginal) =>
+  (await import('@/pages/dev-lidar/testing/ribbonPaneColumnsStub')).ribbonPaneColumnsStub(importOriginal),
+)
 vi.mock('@/lib/download', () => ({ downloadText: vi.fn() }))
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
 // The InfoTip popover and the legend panel's media query need a browser window.

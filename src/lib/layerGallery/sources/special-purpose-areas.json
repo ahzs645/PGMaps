@@ -1,0 +1,45 @@
+{
+  "id": "special-purpose-areas",
+  "label": "Special purpose areas",
+  "theme": "planning",
+  "detail": "Areas set aside by order in council for a special purpose under the Forest Act.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/fadm-special-purpose-areas",
+  "credit": "Special purpose areas, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["spa", "order in council"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_ADMIN_BOUNDARIES.FADM_SPECIAL_PURPOSE_AREAS_SP",
+    "styles": [
+      {
+        "id": "10500",
+        "label": "Filled"
+      },
+      {
+        "id": "10499",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "SPECIAL_PURPOSE_AREA_NAME",
+        "label": "Area"
+      },
+      {
+        "field": "PURPOSE",
+        "label": "Purpose"
+      },
+      {
+        "field": "EFFECTIVE_DATE",
+        "label": "Effective"
+      },
+      {
+        "field": "EXPIRY_DATE",
+        "label": "Expires"
+      }
+    ]
+  }
+}

@@ -5,6 +5,7 @@ import {
   createSiteGeneration,
   shelvedWithSaved,
   siteWorthKeeping,
+  untouchedNewSite,
   workspaceHoldsSiteRecords,
 } from './siteTransition'
 import { createEmptyScene, createSampleScene, parseScene, serializeScene, type ForestryScene } from './scene'
@@ -70,6 +71,46 @@ describe('whether a site is kept to reopen', () => {
     const sample = createSampleScene()
     const own = { ...sample.targets.find((target) => target.role === 'block')!, id: 'own', source: 'Drawn' }
     expect(siteWorthKeeping({ scene: { ...sample, targets: [...sample.targets, own] }, ...nothing })).toBe(true)
+  })
+})
+
+describe('a new site on reopening the page', () => {
+  it('is untouched only as New site opens it, however it was stored and in whatever year', () => {
+    expect(untouchedNewSite(createEmptyScene())).toBe(true)
+    expect(untouchedNewSite(parseScene(JSON.parse(serializeScene(createEmptyScene())))!)).toBe(true)
+    expect(untouchedNewSite({ ...createEmptyScene(), assessmentYear: 2001 })).toBe(true)
+    expect(untouchedNewSite(createSampleScene())).toBe(false)
+  })
+
+  it('is the reviewer’s once anything is added, short of a block or a whole road', () => {
+    const spot = createEmptyScene()
+    spot.viewpoint = { ...spot.viewpoint, mode: 'spot', coordinates: [[-122.5, 53.9]] }
+    expect(untouchedNewSite(spot)).toBe(false)
+    const oneEnd = createEmptyScene()
+    oneEnd.viewpoint = { ...oneEnd.viewpoint, coordinates: [[-122.5, 53.9]] }
+    expect(untouchedNewSite(oneEnd)).toBe(false)
+    expect(
+      untouchedNewSite({
+        ...createEmptyScene(),
+        treeFreeAreas: [
+          {
+            id: 'tree-free',
+            name: 'Tree-free area 1',
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [-122.5, 53.9],
+                  [-122.49, 53.9],
+                  [-122.49, 53.91],
+                  [-122.5, 53.9],
+                ],
+              ],
+            },
+          },
+        ],
+      }),
+    ).toBe(false)
   })
 })
 

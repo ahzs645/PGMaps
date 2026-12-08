@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { FramePages } from '@/components/ui/frame-pages'
 import { InfoTip } from '@/components/ui/info-tip'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { downloadBrandedHtml } from '@/branding/presentation'
 import { downloadText } from '@/lib/download'
 import { assessmentFindingEntries } from '@/lib/legal/review/legalKitFinding'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
@@ -114,10 +115,9 @@ export function ExportDialog({
                 size="sm"
                 disabled={!summary}
                 onClick={() =>
-                  downloadText(
+                  void downloadBrandedHtml(
                     summary,
                     `${base}${of === 'case' && selected ? `.${selected.id}` : ''}.summary.html`,
-                    'text/html',
                   )
                 }
               >

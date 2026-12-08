@@ -65,10 +65,11 @@ test('Layers hides a group or everything, lists the terrain and changes the plan
   await expect.poll(async () => (await drawnRoads(page)).length).toBe(every)
 
   // Hide all switches roads and base layers off together; Show all brings them back.
-  await layers.getByRole('button', { name: 'Hide all layers', exact: true }).click()
+  // Hide all sits in the pane's title bar, beside Close.
+  await page.getByRole('button', { name: 'Hide all layers', exact: true }).click()
   await expect.poll(() => drawnRoads(page)).toHaveLength(0)
   await expect(layers.getByRole('button', { name: /^Show NRCan/ })).toBeVisible()
-  await layers.getByRole('button', { name: 'Show all layers', exact: true }).click()
+  await page.getByRole('button', { name: 'Show all layers', exact: true }).click()
   await expect.poll(() => drawnRoads(page)).not.toHaveLength(0)
   await expect(layers.getByRole('button', { name: /^Hide NRCan/ })).toBeVisible()
   // Imagery read from the network is shown only by its own eye: Show all leaves it off.
@@ -154,10 +155,9 @@ test('Layers lists the layer drawn on top first, and a grip moves a layer in the
     .getByRole('dialog', { name: 'Import layers', exact: true })
     .getByRole('button', { name: 'Import layers', exact: true })
     .click()
-  // Lines read as roads offer their 1 m DEM boxes on import; that dialog is not this test's.
-  const dem = page.getByRole('dialog', { name: 'Load 1 m DEM', exact: true })
-  await expect(dem).toBeVisible()
-  await dem.getByRole('button', { name: 'Close', exact: true }).first().click()
+  // Reference lines get no 1 m DEM boxes, so no DEM dialog follows the import.
+  await expect(page.getByRole('dialog', { name: 'Import layers', exact: true })).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Load 1 m DEM', exact: true })).toBeHidden()
   const order = () =>
     layers
       .locator('[data-layer-source]')

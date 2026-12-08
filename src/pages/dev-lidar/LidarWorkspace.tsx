@@ -12,6 +12,7 @@ import { LidarLegend } from './LidarLegend'
 import { LidarMapToolbar } from './LidarMapToolbar'
 import { LidarSidebar, LidarSidebarTabs } from './LidarSidebar'
 import { LidarToolLibrary } from './LidarToolLibrary'
+import { useLayerGallery } from '@/components/layer-gallery/useLayerGallery'
 import { LidarFrameProvider, LidarToolLayout, type LidarFrame } from './LidarToolLayout'
 import { lidarTableSources } from './lidarTable'
 import { useLidarWorkspace } from './useLidarWorkspace'
@@ -123,9 +124,11 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     ],
     [basemap, labels, setLabels, hillshade, setHillshade],
   )
+  // Reference layers from the layer gallery, shared by every LiDAR map and kept in this browser.
+  const gallery = useLayerGallery('lidar')
   const frame = useMemo<LidarFrame | null>(
-    () => (toolId ? { toolId, basemap, setBasemap, terrain3d, setTerrain3d, openTool } : null),
-    [toolId, basemap, setBasemap, terrain3d, setTerrain3d, openTool],
+    () => (toolId ? { toolId, basemap, setBasemap, terrain3d, setTerrain3d, openTool, gallery } : null),
+    [toolId, basemap, setBasemap, terrain3d, setTerrain3d, openTool, gallery],
   )
   const table = useMapTable({
     sources: tableSources,

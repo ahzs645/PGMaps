@@ -1,6 +1,7 @@
 import type { RasterImage } from '../lib/mapSheet/drawOps'
 import { logoDataUrl, type BrandRecord } from './model'
-import { printedLogo, type BrandingState } from './store'
+import type { PdfLogo } from './pdf'
+import { getBrandingState, initializeBranding, printedLogo, type BrandingState } from './store'
 
 /** The sheet engine already has a user-logo slot, expressed as an embedded raster. */
 export async function brandLogoRaster(brand: BrandRecord): Promise<RasterImage> {
@@ -33,4 +34,13 @@ export async function printedLogoRaster(state: BrandingState): Promise<RasterIma
     return { kind: 'url', url: dataUrl, format, width, height }
   }
   return brandLogoRaster(chosen.brand)
+}
+
+/** The printed logo as a PDF writer that draws without waiting takes it (`drawPdfLogoRight`), or null. */
+export async function printedPdfLogo(state?: BrandingState): Promise<PdfLogo | null> {
+  if (!state) await initializeBranding()
+  const raster = await printedLogoRaster(state ?? getBrandingState())
+  return raster?.kind === 'url'
+    ? { dataUrl: raster.url, format: raster.format, width: raster.width, height: raster.height }
+    : null
 }

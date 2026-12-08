@@ -1,0 +1,33 @@
+{
+  "id": "transmission-lines",
+  "label": "Transmission lines",
+  "theme": "access",
+  "detail": "Electric transmission lines and their voltage.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/bc-transmission-lines",
+  "credit": "Transmission lines, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["power line", "hydro", "utility"],
+  "opacity": 0.9,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_BASEMAPPING.GBA_TRANSMISSION_LINES_SP",
+    "styles": [
+      {
+        "id": "6558",
+        "label": "Lines"
+      }
+    ],
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "CIRCUIT_NAME",
+        "label": "Circuit"
+      },
+      {
+        "field": "VOLTAGE",
+        "label": "Voltage (kV)"
+      }
+    ]
+  }
+}

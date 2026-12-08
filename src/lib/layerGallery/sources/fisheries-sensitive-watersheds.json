@@ -1,0 +1,41 @@
+{
+  "id": "fisheries-sensitive-watersheds",
+  "label": "Fisheries sensitive watersheds",
+  "theme": "water",
+  "detail": "Watersheds approved as fisheries sensitive under the Government Actions Regulation.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/fisheries-sensitive-watersheds",
+  "credit": "Fisheries sensitive watersheds, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["fsw", "fish", "watershed"],
+  "opacity": 0.45,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WILDLIFE_MANAGEMENT.WCP_FISH_SENSITIVE_WS_POLY",
+    "styles": [
+      {
+        "id": "770",
+        "label": "Filled"
+      },
+      {
+        "id": "769",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 5,
+    "identify": [
+      {
+        "field": "FSW_TAG",
+        "label": "FSW"
+      },
+      {
+        "field": "GAZETTED_NAME",
+        "label": "Watershed"
+      },
+      {
+        "field": "APPROVAL_DATE",
+        "label": "Approved"
+      }
+    ]
+  }
+}

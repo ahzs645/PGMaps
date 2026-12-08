@@ -37,6 +37,16 @@ import type {
 } from 'document-kit'
 import type { WriteDocxOptions } from 'document-kit/docx'
 
+import type { ReportLook } from '@/branding/reportLook'
+import {
+  designedTable,
+  embedding,
+  fontTheme,
+  wordLook,
+  wordTheme,
+  type WordFonts,
+  type WordLook,
+} from '@/branding/reportLookWord'
 import { encodePng } from '@/lib/mapSheet/png'
 import { textWidth } from '@/lib/mapSheet/textMetrics'
 
@@ -78,7 +88,24 @@ export interface WordKit {
 export interface WordReportOptions {
   /** ISO 8601: the file's creation time. With it the same report always writes the same bytes. */
   created?: string
+  /** The export brand's report look: its colours over the theme and its table design over the report's tables. */
+  look?: ReportLook | null
+  /** The brand's faces (`wordFonts`): the theme set in them, and embedded in the file. */
+  fonts?: WordFonts | null
 }
+
+/**
+ * The look the report being laid out is drawn in (`layoutReport` sets it for its one call and puts it back), as the
+ * PDF's render theme is set for one call.
+ */
+let LOOK: WordLook | null = null
+/** PGMaps' own head and label fills, which a table design replaces. */
+const NEUTRAL = new Set(['f1f5f9', 'f8fafc', 'e2e8f0', 'eef2f6'])
+/** A table in the look's design, when there is one (`designedTable`). */
+const designed = (table: TableBlock, options: { firstColumn?: boolean; matrix?: boolean } = {}): TableBlock =>
+  designedTable(table, LOOK, { neutral: NEUTRAL, labelFill: 'f8fafc', ...options })
+/** Notes in the look's muted colour. */
+const noteColour = () => (LOOK ? LOOK.look.colours.muted.replace(/^#/, '').toLowerCase() : GREY)
 
 type Kind<K extends ReportBlock['kind']> = Extract<ReportBlock, { kind: K }>
 type RGB = readonly [number, number, number]
@@ -360,7 +387,7 @@ const title = (text: string, flow: Flow): ParagraphBlock =>
 
 /** A note under a table, a scale or a matrix (`.note`). */
 const note = (text: string, flow: Flow): ParagraphBlock =>
-  paragraph(run(text, { size: flow.look.note, color: GREY }), {
+  paragraph(run(text, { size: flow.look.note, color: noteColour() }), {
     spacing: { before: 1, after: flow.look.compact ? 1 : 5 },
   })
 
@@ -373,7 +400,7 @@ function fieldsTable(block: Kind<'fields'>, flow: Flow): Block[] {
   const th = flow.look.compact ? 46 : 32
   return [
     ...(block.title ? [title(block.title, flow)] : []),
-    {
+    designed({
       type: 'table',
       columnWidths: [th, 100 - th],
       size: flow.look.table,
@@ -390,7 +417,7 @@ function fieldsTable(block: Kind<'fields'>, flow: Flow): Block[] {
           ],
         }),
       ),
-    },
+    }),
   ]
 }
 
@@ -407,31 +434,34 @@ function gridTable(block: Kind<'table'>, flow: Flow): Block[] {
     : [{ cells: [{ content: run('None', { color: DASH }), colSpan: n }] }]
   return [
     ...(block.title ? [title(block.title, flow)] : []),
-    {
-      type: 'table',
-      columnWidths: shares,
-      size: flow.look.table,
-      cellPadding: { top: flow.look.pad, bottom: flow.look.pad, left: flow.look.pad, right: flow.look.pad },
-      borders: ruled(),
-      rows: [
-        {
-          role: 'header',
-          cells: block.columns.map((c) => ({
-            content: run(c),
-            shading: 'f1f5f9',
-            text: { bold: true },
-            align: 'left',
-          })),
-        },
-        ...body,
-      ],
-    },
+    designed(
+      {
+        type: 'table',
+        columnWidths: shares,
+        size: flow.look.table,
+        cellPadding: { top: flow.look.pad, bottom: flow.look.pad, left: flow.look.pad, right: flow.look.pad },
+        borders: ruled(),
+        rows: [
+          {
+            role: 'header',
+            cells: block.columns.map((c) => ({
+              content: run(c),
+              shading: 'f1f5f9',
+              text: { bold: true },
+              align: 'left',
+            })),
+          },
+          ...body,
+        ],
+      },
+      { firstColumn: true },
+    ),
     ...(block.note ? [note(block.note, flow)] : []),
   ]
 }
 
 function signatureTable(block: Kind<'signature'>, flow: Flow): Block {
-  return {
+  return designed({
     type: 'table',
     columnWidths: [32, 68],
     size: flow.look.table,
@@ -444,14 +474,14 @@ function signatureTable(block: Kind<'signature'>, flow: Flow): Block {
         { content: null, what: label },
       ],
     })),
-  }
+  })
 }
 
 /** The calculation fields under an analysis sheet as one strip, a column per field (`sheetFields`). */
 function sheetFieldsTable(block: Kind<'fields'>, flow: Flow): Block[] {
   return [
     ...(block.title ? [title(block.title, flow)] : []),
-    {
+    designed({
       type: 'table',
       size: 7.5,
       borders: ruled(),
@@ -467,7 +497,7 @@ function sheetFieldsTable(block: Kind<'fields'>, flow: Flow): Block[] {
           ),
         },
       ],
-    },
+    }),
   ]
 }
 
@@ -562,19 +592,22 @@ function matrixForm(block: Kind<'matrix'>, flow: Flow, pics: Pictures): Block[] 
   const compact = block.columns.length <= 2 && block.cells.every((row) => row.every((cell) => cell.length <= 6))
   const n = block.columns.length
   return [
-    {
-      type: 'table',
-      size,
-      width: compact && !flow.look.compact ? 55 : 100,
-      columnWidths:
-        compact && flow.look.compact
-          ? [72, ...block.columns.map(() => 28 / Math.max(1, n))]
-          : [28, ...block.columns.map(() => 72 / Math.max(1, n))],
-      borders: ruled(DASH, 0.5),
-      cantSplit: true,
-      cellPadding: { top: flow.look.pad, bottom: flow.look.pad, left: flow.look.pad, right: flow.look.pad },
-      rows,
-    },
+    designed(
+      {
+        type: 'table',
+        size,
+        width: compact && !flow.look.compact ? 55 : 100,
+        columnWidths:
+          compact && flow.look.compact
+            ? [72, ...block.columns.map(() => 28 / Math.max(1, n))]
+            : [28, ...block.columns.map(() => 72 / Math.max(1, n))],
+        borders: ruled(DASH, 0.5),
+        cantSplit: true,
+        cellPadding: { top: flow.look.pad, bottom: flow.look.pad, left: flow.look.pad, right: flow.look.pad },
+        rows,
+      },
+      { firstColumn: true, matrix: true },
+    ),
   ]
 }
 
@@ -2091,7 +2124,22 @@ export function codeFurniture(report: AssembledReport, logo: ReportLogo | null, 
  * The report's pages as Word sections: its blocks placed by the PDF's page rules (`bodyParts`, `completeAt`) and
  * written by the block writers above, framed by `furniture`. Both routes draw through this.
  */
-export function layoutReport(report: AssembledReport, pics: Pictures, furniture: WordFurniture): Section[] {
+export function layoutReport(
+  report: AssembledReport,
+  pics: Pictures,
+  furniture: WordFurniture,
+  look: WordLook | null = null,
+): Section[] {
+  const before = LOOK
+  LOOK = look
+  try {
+    return layoutPages(report, pics, furniture)
+  } finally {
+    LOOK = before
+  }
+}
+
+function layoutPages(report: AssembledReport, pics: Pictures, furniture: WordFurniture): Section[] {
   const paper = report.layout.paper
   const pages = new ReportPages(paper, furniture)
   const flowOf = (kind: PageKind, look: Look = NORMAL): Flow => ({ look, ...pages.box(kind) })
@@ -2220,10 +2268,11 @@ export async function reportDocument(
   options: WordReportOptions = {},
 ): Promise<Document> {
   const pics = await reportPictures(kit)
+  const look = wordLook(options.look)
   return {
     metadata: reportMetadata(report, options),
-    theme: THEME,
-    sections: layoutReport(report, pics, codeFurniture(report, logo, pics)),
+    theme: fontTheme(look ? wordTheme(look, THEME) : THEME, options.fonts ?? null),
+    sections: layoutReport(report, pics, codeFurniture(report, logo, pics), look),
   }
 }
 
@@ -2235,5 +2284,9 @@ export async function reportDocx(
   options: WordReportOptions = {},
 ): Promise<Uint8Array> {
   const document = await reportDocument(report, logo, kit, options)
-  return kit.writeDocx(document, { nullCells: 'rule', creator: 'PGMaps' })
+  return kit.writeDocx(document, {
+    nullCells: 'rule',
+    creator: 'PGMaps',
+    ...embedding(options.fonts),
+  })
 }

@@ -11,6 +11,17 @@
  * No DOM or network access.
  */
 import { pdfText } from '@/lib/mapSheet/renderPdf'
+import {
+  drawLookCover,
+  drawLookKicker,
+  drawLookRunning,
+  lookOn,
+  setLookFont,
+  type PreparedLook,
+} from '@/branding/reportLookPdf'
+import type { ExportBrand } from '@/branding/model'
+import { configurePdfBrand, type PdfBrandFonts } from '@/branding/pdf'
+import { tableCell, tableDesign, type TableDesign, type TableRule } from '@/branding/reportLook'
 
 import { layoutBlockMarks, MARK_LINE_HEIGHT } from './blockMarks'
 import { closingText, imageLabel, isPortraitSheet, isSheet, isWide, type ReportLogo } from './html'
@@ -66,6 +77,46 @@ const RULE = hex('#cbd5e1')
 const DASH = hex('#94a3b8')
 const BAR = hex('#167aca')
 const PANEL = hex('#e6e7e8')
+
+/**
+ * The colours and faces text and tables print in: PGMaps' own, or a brand's report look (`reportLook.ts`) while
+ * `reportPdf` draws with one. Set for one synchronous `reportPdf` call and put back after it.
+ */
+interface Theme {
+  ink: RGB
+  heading: RGB
+  /** A table's head row, and a fields table's label column. */
+  head: RGB
+  label: RGB
+  rule: RGB
+  /** The title bars over an analysis sheet's pictures. */
+  bar: RGB
+  /** Notes under tables and figure captions. */
+  note: RGB
+  caption: RGB
+  /** The brand's table design (`tableDesign`); null draws PGMaps' boxed tables in the colours above. */
+  table: TableDesign | null
+  look: PreparedLook | null
+  /** The brand's faces without its look (**Use brand fonts in PDF** with **Report look** off); the look's own win. */
+  fonts: PdfBrandFonts | null
+  /** Each section heading's number, by its text, for the look's section kicker ("01"). */
+  numbers: Map<string, number>
+}
+const PLAIN: Theme = {
+  ink: INK,
+  heading: INK,
+  head: hex('#f1f5f9'),
+  label: hex('#f8fafc'),
+  rule: RULE,
+  bar: BAR,
+  note: GREY,
+  caption: MUTED,
+  table: null,
+  look: null,
+  fonts: null,
+  numbers: new Map(),
+}
+let theme: Theme = PLAIN
 
 /** A colour over white at `alpha`. */
 export const mix = (color: RGB, alpha: number, under: RGB = WHITE): RGB =>
@@ -321,7 +372,11 @@ function advance(f: Flow, h: number): number {
 // Drawing primitives (nothing drawn in a dry flow)
 
 function font(pdf: Pdf, size: number, style: FontStyle = 'normal') {
-  pdf.setFont('helvetica', style)
+  if (theme.look?.fonts.custom) setLookFont(pdf, theme.look, 'body', style === 'bold' || style === 'bolditalic')
+  // A brand face has one weight here: bold text is set in its heading face, as the look sets it.
+  else if (theme.fonts?.custom)
+    pdf.setFont(style === 'bold' || style === 'bolditalic' ? theme.fonts.heading : theme.fonts.body, 'normal')
+  else pdf.setFont('helvetica', style)
   pdf.setFontSize(size)
 }
 
@@ -347,6 +402,8 @@ interface TextOptions {
   align?: Align
   angle?: number
   stroke?: { color: RGB; width: number }
+  /** Letter spacing, pt. */
+  charSpace?: number
 }
 
 function put(f: Flow, text: string, x: number, y: number, o: TextOptions) {
@@ -356,16 +413,29 @@ function put(f: Flow, text: string, x: number, y: number, o: TextOptions) {
   f.touch()
   const pdf = f.ctx.pdf
   font(pdf, o.size, o.style)
+  let align = o.align ?? 'left'
+  if (o.charSpace && align !== 'left' && !o.angle) {
+    // jsPDF centres and right-aligns on the width without its letter spacing, so tracked text is placed from its
+    // tracked width instead.
+    const width = pdf.getTextWidth(value) + o.charSpace * Math.max(0, value.length - 1)
+    x -= align === 'right' ? width : width / 2
+    align = 'left'
+  }
   if (o.stroke) {
     // A halo: the stroke first, the fill over it (SVG's `paint-order: stroke`).
     pdf.setDrawColor(...o.stroke.color)
     pdf.setLineWidth(o.stroke.width)
     pdf.setLineJoin('round')
-    pdf.text(value, x, y, { align: o.align ?? 'left', renderingMode: 'stroke', ...(o.angle ? { angle: o.angle } : {}) })
+    pdf.text(value, x, y, { align, renderingMode: 'stroke', ...(o.angle ? { angle: o.angle } : {}) })
     pdf.setLineJoin('miter')
   }
-  pdf.setTextColor(...(o.color ?? INK))
-  pdf.text(value, x, y, { align: o.align ?? 'left', renderingMode: 'fill', ...(o.angle ? { angle: o.angle } : {}) })
+  pdf.setTextColor(...(o.color ?? theme.ink))
+  pdf.text(value, x, y, {
+    align,
+    renderingMode: 'fill',
+    ...(o.angle ? { angle: o.angle } : {}),
+    ...(o.charSpace ? { charSpace: o.charSpace } : {}),
+  })
 }
 
 interface PaintOptions {
@@ -705,22 +775,29 @@ function paragraph(
 
 function heading(f: Flow, text: string, level: 1 | 2 | 3 | 4) {
   if (!text.trim()) return
-  const size = f.compact ? f.style.h4 : level === 1 ? 13.5 : level === 2 ? 11.5 : level === 3 ? 10 : f.style.h4
+  const plain = f.compact ? f.style.h4 : level === 1 ? 13.5 : level === 2 ? 11.5 : level === 3 ? 10 : f.style.h4
+  // A brand's look sets its section headings larger, as its report pages do.
+  const size = theme.look && !f.compact && level <= 2 ? plain * 1.3 : plain
   const lh = size * 1.25
   const lines = wrap(f.ctx.pdf, text, f.w, size, 'bold')
   if (!f.fresh()) f.y += f.compact ? 1.5 : level <= 2 ? 9 : 5
+  // A brand's look numbers its sections over their headings ("01").
+  const number = level === 2 && !f.compact ? theme.numbers.get(text) : undefined
+  const kicker = number !== undefined && theme.look?.look.page.kicker ? 11 : 0
   // A heading never stays behind at the foot of a page: it keeps a few lines of what follows with it.
-  ensure(f, lines.length * lh + (f.compact ? 0 : 3 * f.style.lh))
+  ensure(f, kicker + lines.length * lh + (f.compact ? 0 : 3 * f.style.lh))
+  if (kicker && theme.look && !f.dry) drawLookKicker(f.ctx.pdf, theme.look, number!, f.x, f.y + 7, 1, 7.5)
+  f.y += kicker
   for (const l of lines) {
     const top = advance(f, lh)
-    put(f, l, f.x, baseline(top, lh, size), { size, style: 'bold', color: INK })
+    put(f, l, f.x, baseline(top, lh, size), { size, style: 'bold', color: theme.heading })
   }
   f.y += f.compact ? 0.5 : 3
 }
 
 /** A note under a table, a scale or a matrix (`.note`). */
 const note = (f: Flow, text: string | undefined) =>
-  text && paragraph(f, text, { size: f.style.note, lh: f.style.noteLh, color: GREY, gap: f.compact ? 1 : 5 })
+  text && paragraph(f, text, { size: f.style.note, lh: f.style.noteLh, color: theme.note, gap: f.compact ? 1 : 5 })
 
 function list(f: Flow, items: readonly string[], ordered: boolean) {
   const size = f.style.body
@@ -826,6 +903,11 @@ interface Cell {
   marked?: boolean
   strip?: { color: RGB; side: 'left' | 'top' }
   span?: number
+  /**
+   * A head cell or a form's label: filled with `fill` in PGMaps' own tables, set as the brand's table design sets its
+   * head row and first column when the report has one (`theme.table`).
+   */
+  role?: 'head' | 'label'
 }
 
 interface Table {
@@ -837,6 +919,10 @@ interface Table {
   pad: number
   rule: RGB
   ruleWidth: number
+  /** The brand's design (`theme.table`): its rules, fills and head in place of PGMaps' boxes. */
+  design?: TableDesign | null
+  /** The design's first-column style for every body row, not only a form's labels. */
+  firstColumn?: boolean
   /** Kept on one page when it fits one (`break-inside: avoid`). */
   avoid?: boolean
   minRowHeight?: number
@@ -849,22 +935,92 @@ interface LaidCell {
   x: number
   w: number
   lines: string[]
+  text: CellText
+  /** The cell's first and last column, and whether it ends the row. */
+  col: number
+  end: boolean
+  /** Insets left and right of its text. */
+  left: number
+  right: number
 }
 
+interface CellText {
+  size: number
+  style: FontStyle
+  color?: RGB
+  caps: boolean
+  /** Letter spacing, pt. */
+  space: number
+}
+
+/** The small capitals a design sets its head in: never larger than 8 pt, as brandkit's labels. */
+const LABEL_PT = 8
 const tickSize = (size: number) => size * 1.05
 
-function layRow(f: Flow, t: Table, row: readonly Cell[]): LaidCell[] {
+/** How a cell's text is set: as the table's own, or as the design's head or first column. */
+function cellText(t: Table, cell: Cell, header: boolean, col: number): CellText {
+  const plain: CellText = {
+    size: t.size,
+    style: cell.marked ? 'bold' : (cell.style ?? 'normal'),
+    color: cell.color,
+    caps: false,
+    space: 0,
+  }
+  const d = t.design
+  if (!d) return plain
+  const as = (spec: { colour: string; label: boolean; bold: boolean }): CellText =>
+    spec.label
+      ? {
+          size: Math.min(t.size, LABEL_PT),
+          style: spec.bold ? 'bold' : 'normal',
+          color: hex(spec.colour),
+          caps: true,
+          space: d.tracking * Math.min(t.size, LABEL_PT),
+        }
+      : {
+          ...plain,
+          style: spec.bold || plain.style === 'bold' ? 'bold' : plain.style,
+          color: cell.color ?? hex(spec.colour),
+        }
+  if (header || cell.role === 'head') return as(d.header)
+  if (cell.role === 'label' || (t.firstColumn && col === 0))
+    // A design without a first-column style (`grid`) keeps a form's labels bold.
+    return d.first ? as(d.first) : { ...plain, style: cell.role === 'label' ? 'bold' : plain.style }
+  return plain
+}
+
+function layRow(f: Flow, t: Table, row: readonly Cell[], header = false): LaidCell[] {
   let col = 0
   let x = f.x
+  const n = t.widths.length
   return row.map((cell) => {
     const span = Math.max(1, cell.span ?? 1)
     const w = t.widths.slice(col, col + span).reduce((a, b) => a + b, 0)
+    const at = col
     col += span
     const cx = x
     x += w
-    const inset = t.pad * 2 + (cell.strip?.side === 'left' ? STRIP : 0) + (cell.marked ? tickSize(t.size) + 3 : 0)
-    const style = cell.marked ? 'bold' : (cell.style ?? 'normal')
-    return { cell, x: cx, w, lines: cell.blank ? [] : wrap(f.ctx.pdf, cell.text, w - inset, t.size, style) }
+    const text = cellText(t, cell, header, at)
+    const flush = !!t.design?.flush && !cell.strip
+    const left =
+      (flush && at === 0 ? 0 : t.pad) +
+      (cell.strip?.side === 'left' ? STRIP : 0) +
+      (cell.marked ? tickSize(t.size) + 3 : 0)
+    const right = flush && col >= n ? 0 : t.pad
+    // Tracked capitals are wider than the face's own: wrap them to a measure narrowed by as much.
+    const measure = (w - left - right) / (1 + (text.space && text.size ? text.space / (text.size * 0.55) : 0))
+    const value = text.caps ? cell.text.toUpperCase() : cell.text
+    return {
+      cell,
+      x: cx,
+      w,
+      lines: cell.blank ? [] : wrap(f.ctx.pdf, value, measure, text.size, text.style),
+      text,
+      col: at,
+      end: col >= n,
+      left,
+      right,
+    }
   })
 }
 
@@ -874,19 +1030,53 @@ function rowHeight(t: Table, laid: readonly LaidCell[]): number {
   return Math.max(t.minRowHeight ?? 0, lines * t.lh + t.pad * 2 + strip)
 }
 
-function drawRow(f: Flow, t: Table, laid: readonly LaidCell[], top: number, h: number, firstLines = true) {
+/** Where a row sits in its table, for a design's rules, bands and frame. */
+interface RowAt {
+  header: boolean
+  firstRow: boolean
+  lastRow: boolean
+  bodyIndex: number
+}
+
+const ruleOf = (r: TableRule | undefined) => r && { color: hex(r.colour), width: r.pt }
+
+function drawRow(f: Flow, t: Table, laid: readonly LaidCell[], top: number, h: number, firstLines = true, at?: RowAt) {
   const strip = laid.some((c) => c.cell.strip?.side === 'top') ? STRIP : 0
-  for (const { cell, x, w, lines } of laid) {
+  const d = t.design
+  for (const { cell, x, w, lines, text, col, end, left, right } of laid) {
     const r = { x, y: top, w, h }
-    const fill = cell.marked ? hex('#fdf2f2') : cell.fill
+    const edges =
+      d && at
+        ? tableCell(d, {
+            header: at.header,
+            firstRow: at.firstRow,
+            lastRow: at.lastRow,
+            firstColumn: col === 0,
+            lastColumn: end,
+            bodyIndex: at.bodyIndex,
+          })
+        : null
+    // A design fills head and label cells as it fills its rows; a tint (a matrix's classes) stays.
+    const own = edges ? (cell.role ? null : cell.fill) : cell.fill
+    const designed = cell.role === 'label' && d && !d.first && d.body.band ? d.body.band : edges?.fill
+    const fill = cell.marked ? hex('#fdf2f2') : (own ?? (designed ? hex(designed) : null))
     if (fill) rect(f, r, { fill })
     if (cell.strip && firstLines)
       rect(f, cell.strip.side === 'left' ? { x, y: top, w: STRIP, h } : { x, y: top, w, h: STRIP }, {
         fill: cell.strip.color,
       })
-    rect(f, r, { stroke: t.rule, width: t.ruleWidth })
+    if (edges) {
+      const top_ = ruleOf(edges.top),
+        bottom = ruleOf(edges.bottom),
+        l = ruleOf(edges.left),
+        rr = ruleOf(edges.right)
+      if (top_) line(f, x, top, x + w, top, top_.color, top_.width)
+      if (bottom) line(f, x, top + h, x + w, top + h, bottom.color, bottom.width)
+      if (l) line(f, x, top, x, top + h, l.color, l.width)
+      if (rr) line(f, x + w, top, x + w, top + h, rr.color, rr.width)
+    } else rect(f, r, { stroke: t.rule, width: t.ruleWidth })
     if (cell.marked) rect(f, { x: x + 0.6, y: top + 0.6, w: w - 1.2, h: h - 1.2 }, { stroke: MARK, width: 1.1 })
-    let tx = x + t.pad + (cell.strip?.side === 'left' ? STRIP : 0)
+    let tx = x + left - (cell.marked ? tickSize(t.size) + 3 : 0)
     const textTop = top + t.pad + strip
     if (cell.marked && firstLines) {
       const s = tickSize(t.size)
@@ -897,18 +1087,18 @@ function drawRow(f: Flow, t: Table, laid: readonly LaidCell[], top: number, h: n
     if (cell.marked) tx += tickSize(t.size) + 3
     if (cell.blank && firstLines) {
       const y = textTop + t.lh - 2
-      line(f, tx, y, x + w - t.pad, y, GREY, 0.6)
+      line(f, tx, y, x + w - Math.max(right, t.pad), y, GREY, 0.6)
       continue
     }
-    const style = cell.marked ? 'bold' : (cell.style ?? 'normal')
-    const inner = w - (tx - x) - t.pad
-    lines.forEach((text, i) => {
-      const at = cell.align === 'center' ? tx + inner / 2 : cell.align === 'right' ? tx + inner : tx
-      put(f, text, at, baseline(textTop + i * t.lh, t.lh, t.size), {
-        size: t.size,
-        style,
-        color: cell.color ?? INK,
+    const inner = w - (tx - x) - right
+    lines.forEach((value, i) => {
+      const at_ = cell.align === 'center' ? tx + inner / 2 : cell.align === 'right' ? tx + inner : tx
+      put(f, value, at_, baseline(textTop + i * t.lh, t.lh, text.size), {
+        size: text.size,
+        style: text.style,
+        color: text.color ?? theme.ink,
         align: cell.align,
+        charSpace: text.space,
       })
     })
   }
@@ -916,16 +1106,19 @@ function drawRow(f: Flow, t: Table, laid: readonly LaidCell[], top: number, h: n
 
 /** A table that breaks across pages between rows (a row taller than a page, between its lines), its head repeated. */
 function drawTable(f: Flow, t: Table) {
-  const head = t.head.map((row) => layRow(f, t, row))
+  const head = t.head.map((row) => layRow(f, t, row, true))
   const headH = head.reduce((sum, row) => sum + rowHeight(t, row), 0)
   const rows = t.body.map((row) => layRow(f, t, row))
   const heights = rows.map((row) => rowHeight(t, row))
   const total = headH + heights.reduce((a, b) => a + b, 0)
   ensure(f, t.avoid ? total : headH + (heights[0] ?? 0))
+  /** The first row on each page carries the design's top frame. */
+  let pageTop = true
   const drawHead = () => {
     for (const row of head) {
       const h = rowHeight(t, row)
-      drawRow(f, t, row, f.y, h)
+      drawRow(f, t, row, f.y, h, true, { header: true, firstRow: pageTop, lastRow: false, bodyIndex: -1 })
+      pageTop = false
       f.y += h
     }
   }
@@ -934,14 +1127,20 @@ function drawTable(f: Flow, t: Table) {
     let laid = rows[r]
     let h = heights[r]
     let first = true
+    const at = (last: boolean): RowAt => {
+      const value = { header: false, firstRow: pageTop, lastRow: last, bodyIndex: r }
+      pageTop = false
+      return value
+    }
     for (let guard = 0; guard < 1000; guard++) {
       if (f.y + h <= f.bottom() + 0.01) {
-        drawRow(f, t, laid, f.y, h, first)
+        drawRow(f, t, laid, f.y, h, first, at(r === rows.length - 1))
         f.y += h
         break
       }
       if (h <= f.pageHeight() - headH && f.y > f.bottom() - f.pageHeight() + headH + 0.01) {
         f.breakPage()
+        pageTop = true
         drawHead()
         continue
       }
@@ -949,17 +1148,19 @@ function drawTable(f: Flow, t: Table) {
       const n = Math.floor((f.bottom() - f.y - t.pad * 2 - STRIP) / t.lh)
       if (n < 1) {
         f.breakPage()
+        pageTop = true
         drawHead()
         continue
       }
       const part = laid.map((c) => ({ ...c, lines: c.lines.slice(0, n) }))
       const ph = rowHeight(t, part)
-      drawRow(f, t, part, f.y, ph, first)
+      drawRow(f, t, part, f.y, ph, first, at(false))
       f.y += ph
       first = false
       laid = laid.map((c) => ({ ...c, lines: c.lines.slice(n) }))
       h = Math.max(t.lh + t.pad * 2, rowHeight({ ...t, minRowHeight: 0 }, laid))
       f.breakPage()
+      pageTop = true
       drawHead()
     }
   }
@@ -1029,8 +1230,9 @@ const tableOf = (f: Flow, over: Partial<Table> & Pick<Table, 'head' | 'body' | '
   size: f.style.table,
   lh: f.style.tableLh,
   pad: f.style.pad,
-  rule: RULE,
+  rule: theme.rule,
   ruleWidth: 0.75,
+  design: theme.table,
   ...over,
 })
 
@@ -1042,7 +1244,7 @@ function fieldsBlock(f: Flow, block: Block<'fields'>) {
     tableOf(f, {
       head: [],
       body: block.rows.map((row) => [
-        { text: row.label, style: 'bold', fill: hex('#f8fafc') },
+        { text: row.label, style: 'bold', fill: theme.label, role: 'label' },
         row.value === null ? { text: '', blank: true } : { text: row.value },
       ]),
       widths: [f.w * th, f.w * (1 - th)],
@@ -1054,14 +1256,14 @@ function fieldsBlock(f: Flow, block: Block<'fields'>) {
 function tableBlock(f: Flow, block: Block<'table'>) {
   if (block.title) heading(f, block.title, 4)
   const n = Math.max(1, block.columns.length)
-  const head: Cell[][] = [block.columns.map((c) => ({ text: c, style: 'bold', fill: hex('#f1f5f9') }))]
+  const head: Cell[][] = [block.columns.map((c) => ({ text: c, style: 'bold', fill: theme.head, role: 'head' }))]
   const body: Cell[][] = block.rows.length
     ? block.rows.map((row) =>
         Array.from({ length: n }, (_, i) => (row[i] ? { text: row[i] } : { text: '', blank: true })),
       )
     : [[{ text: 'None', color: DASH, span: n }]]
   const widths = columnWidths(f, [...head, ...body], n, f.w, f.style.table, f.style.pad, { fill: true })
-  drawTable(f, tableOf(f, { head, body, widths }))
+  drawTable(f, tableOf(f, { head, body, widths, firstColumn: true }))
   note(f, block.note)
 }
 
@@ -1071,7 +1273,7 @@ function signature(f: Flow, block: Block<'signature'>) {
     tableOf(f, {
       head: [],
       body: block.lines.map((l) => [
-        { text: l, style: 'bold', fill: hex('#f8fafc') },
+        { text: l, style: 'bold', fill: theme.label, role: 'label' },
         { text: '', blank: true },
       ]),
       widths: [f.w * 0.32, f.w * 0.68],
@@ -1088,7 +1290,7 @@ function sheetFields(f: Flow, block: Block<'fields'>) {
   drawTable(
     f,
     tableOf(f, {
-      head: [block.rows.map((row) => ({ text: row.label, style: 'bold' as const, fill: hex('#f8fafc') }))],
+      head: [block.rows.map((row): Cell => ({ text: row.label, style: 'bold', fill: theme.label, role: 'head' }))],
       body: [block.rows.map((row) => (row.value === null ? { text: '', blank: true } : { text: row.value }))],
       widths: new Array<number>(n).fill(f.w / n),
       size: 7.5,
@@ -1110,23 +1312,35 @@ function matrixBlock(f: Flow, block: Block<'matrix'>) {
   note(f, block.note)
 }
 
+/** A form section's title bar: PGMaps' grey, or the look's head fill. */
+const formBar = () => (theme.look ? theme.head : hex('#d9dee4'))
+
 function matrixForm(f: Flow, block: Block<'matrix'>) {
   const marked = new Set(block.marks.map((m) => `${m.row}:${m.column}`))
   const n = block.columns.length + 1
-  const headFill = hex('#e2e8f0')
+  // A look's head fill in place of PGMaps' greys; the class strips, tints and marked cells stay the form's.
+  const headFill = theme.look ? theme.head : hex('#e2e8f0')
   const head: Cell[][] = []
   if (block.columns.length > 1 && block.columnHeader)
     head.push([
-      { text: '', fill: headFill },
-      { text: block.columnHeader, style: 'italic', align: 'center', fill: hex('#eef2f6'), span: block.columns.length },
+      { text: '', fill: headFill, role: 'head' },
+      {
+        text: block.columnHeader,
+        style: 'italic',
+        align: 'center',
+        fill: theme.look ? mix(theme.head, 0.6) : hex('#eef2f6'),
+        span: block.columns.length,
+        role: 'head',
+      },
     ])
   head.push([
-    { text: block.rowHeader, style: 'bold', fill: headFill },
+    { text: block.rowHeader, style: 'bold', fill: headFill, role: 'head' },
     ...block.columns.map(
       (c, i): Cell => ({
         text: c,
         style: 'bold',
         fill: headFill,
+        role: 'head',
         strip: block.columnColors?.[i] ? { color: cssColor(block.columnColors[i]), side: 'top' } : undefined,
       }),
     ),
@@ -1135,7 +1349,8 @@ function matrixForm(f: Flow, block: Block<'matrix'>) {
     {
       text: row,
       style: 'bold',
-      fill: hex('#f8fafc'),
+      fill: theme.label,
+      role: 'label',
       strip: block.rowColors?.[r] ? { color: cssColor(block.rowColors[r]), side: 'left' } : undefined,
     },
     ...block.columns.map((_, c): Cell => {
@@ -1598,7 +1813,7 @@ function form(f: Flow, block: Block<'form'>) {
       ensure(f, h)
       const top = f.y
       for (const c of cells) {
-        rect(f, { x: c.x, y: top, w: c.w, h: barH }, { fill: hex('#d9dee4'), stroke: INK, width: 0.75 })
+        rect(f, { x: c.x, y: top, w: c.w, h: barH }, { fill: formBar(), stroke: INK, width: 0.75 })
         c.title.forEach((l, i) =>
           put(f, l, c.x + 4.5, baseline(top + 1.5 + i * titleLh, titleLh, titleSize), {
             size: titleSize,
@@ -1619,7 +1834,7 @@ function form(f: Flow, block: Block<'form'>) {
         const lines = wrap(pdf, c.cell.title, f.w - 9, titleSize, 'bold')
         const bh = lines.length * titleLh + 3
         ensure(f, bh + 30)
-        rect(f, { x: f.x, y: f.y, w: f.w, h: bh }, { fill: hex('#d9dee4'), stroke: INK, width: 0.75 })
+        rect(f, { x: f.x, y: f.y, w: f.w, h: bh }, { fill: formBar(), stroke: INK, width: 0.75 })
         lines.forEach((l, i) =>
           put(f, l, f.x + 4.5, baseline(f.y + 1.5 + i * titleLh, titleLh, titleSize), {
             size: titleSize,
@@ -1679,7 +1894,7 @@ function figureBlock(f: Flow, block: Block<'figure'>) {
   ensure(f, h + capH)
   picture(f, figure, { x: f.x, y: f.y, w, h }, { border: RULE })
   f.y += h
-  smallLines(f, block.caption, f.x, f.w, { size: CAPTION, color: MUTED, gap: 3 })
+  smallLines(f, block.caption, f.x, f.w, { size: CAPTION, color: theme.caption, gap: 3 })
   f.y += 9
 }
 
@@ -1887,7 +2102,7 @@ function barSlot(f: Flow, slot: FigureSlot, box: Rect) {
   let size = 8.25
   while (size > 5 && textWidth(pdf, label, size, 'bold') > box.w - 6) size -= 0.25
   const barH = size * 1.3 + 3
-  rect(f, { x: box.x, y: box.y, w: box.w, h: barH }, { fill: BAR, stroke: BLACK, width: 0.75 })
+  rect(f, { x: box.x, y: box.y, w: box.w, h: barH }, { fill: theme.bar, stroke: BLACK, width: 0.75 })
   put(f, label, box.x + box.w / 2, baseline(box.y + 1.5, size * 1.3, size), {
     size,
     style: 'bold',
@@ -2580,7 +2795,7 @@ function sheetPage(doc: Pages, headings: readonly ReportBlock[], block: Block<'f
   const area = { x: doc.x, y: doc.y, w: doc.w, h: Math.max(40, doc.bottom() - doc.y - calcH - capH) }
   if (block.figure) picture(doc, block.figure, area)
   doc.y = area.y + area.h
-  smallLines(doc, block.caption, doc.x, doc.w, { size: CAPTION, color: MUTED, align: 'center', gap: 3 })
+  smallLines(doc, block.caption, doc.x, doc.w, { size: CAPTION, color: theme.caption, align: 'center', gap: 3 })
   if (calc) {
     doc.anchor = calc
     sheetFields(doc, calc)
@@ -2693,7 +2908,30 @@ export function reportPdf(
     compress?: boolean
     /** Filled with the page each top-level block first draws on (the draft's part list jumps by it). */
     anchors?: Map<ReportBlock | 'complete', number>
+    /**
+     * A brand's report look (`prepareReportLook`): its cover, running head and foot, section numbers, colours and
+     * faces. Without one the report prints in PGMaps' own style.
+     */
+    look?: PreparedLook | null
+    /**
+     * The export brand, for its faces alone when there is no look (**Use brand fonts in PDF** on, **Report look**
+     * off); ignored with a look, which registers its own.
+     */
+    brand?: ExportBrand
   } = {},
+): ArrayBuffer {
+  try {
+    return drawReport(report, logo, jspdf, options)
+  } finally {
+    theme = PLAIN
+  }
+}
+
+function drawReport(
+  report: AssembledReport,
+  logo: ReportLogo | null,
+  jspdf: PdfModule,
+  options: Parameters<typeof reportPdf>[3] & object,
 ): ArrayBuffer {
   const paper = report.layout.paper
   const pdf = new jspdf.jsPDF({
@@ -2707,6 +2945,28 @@ export function reportPdf(
   const [first, ...rest] = report.blocks
   const title = first?.kind === 'heading' ? first.text : report.title
   const blocks = first?.kind === 'heading' ? rest : report.blocks
+  const look = options.look ? lookOn(pdf, options.look) : null
+  if (!look && options.brand?.pdfFonts) theme = { ...PLAIN, fonts: configurePdfBrand(pdf, options.brand) }
+  if (look) {
+    const c = look.look.colours
+    const sectionTitles = blocks.filter((b): b is Block<'heading'> => b.kind === 'heading' && b.level === 2)
+    const numbers = new Map<string, number>()
+    for (const b of sectionTitles) if (!numbers.has(b.text)) numbers.set(b.text, numbers.size + 1)
+    theme = {
+      ink: hex(c.ink),
+      heading: hex(c.heading),
+      head: hex(c.fill),
+      label: mix(hex(c.fill), 0.4),
+      rule: hex(c.rule),
+      bar: hex(c.accent),
+      note: hex(c.muted),
+      caption: hex(c.muted),
+      table: look.look.table ? tableDesign(look.look.table) : null,
+      look,
+      fonts: null,
+      numbers,
+    }
+  }
   pdf.setProperties({
     title: fold(`${title} - ${report.subtitle}`),
     subject: fold(report.about ?? ''),
@@ -2717,7 +2977,20 @@ export function reportPdf(
   const coverBlocks = report.layout.cover ? blocks.slice(0, Math.max(0, coverEnd)) : []
   const body = blocks.slice(coverBlocks.length)
 
-  if (report.layout.cover) {
+  if (report.layout.cover && look) {
+    // The brand's cover: its ground, artwork, logo, date and title; the cover part's fields under the subtitle.
+    doc.start('cover')
+    const [w, h] = pageSpec('cover', paper).size
+    doc.y = drawLookCover(pdf, look, { pageW: w, pageH: h, k: 1 }, { title, subtitle: report.subtitle }) + 12
+    // The facts sit on a panel of paper, so they read over the cover's ground and artwork alike.
+    if (coverBlocks.length) {
+      const pad = 9
+      const height = measure(doc, doc.w, (g) => coverBlocks.forEach((b) => drawBlock(g, b)), false)
+      rect(doc, { x: doc.x - pad, y: doc.y - pad, w: doc.w + 2 * pad, h: height + 2 * pad }, { fill: WHITE })
+    }
+    for (const b of coverBlocks) drawBlock(doc, b)
+    doc.pending = true
+  } else if (report.layout.cover) {
     doc.start('cover')
     const titleSize = 25.5,
       subSize = 13.5
@@ -2752,12 +3025,18 @@ export function reportPdf(
     const leftH = titleLines.length * 21 + 3 + subLines.length * 13
     const h = Math.max(leftH, logoH)
     const top = doc.y
-    titleLines.forEach((l, i) => put(doc, l, doc.x, baseline(top + i * 21, 21, 18), { size: 18, style: 'bold' }))
+    // In a look's heading and muted colours, over a rule in its heading colour; PGMaps' ink and grey without one.
+    titleLines.forEach((l, i) =>
+      put(doc, l, doc.x, baseline(top + i * 21, 21, 18), { size: 18, style: 'bold', color: theme.heading }),
+    )
     subLines.forEach((l, i) =>
-      put(doc, l, doc.x, baseline(top + titleLines.length * 21 + 3 + i * 13, 13, 9.75), { size: 9.75, color: MUTED }),
+      put(doc, l, doc.x, baseline(top + titleLines.length * 21 + 3 + i * 13, 13, 9.75), {
+        size: 9.75,
+        color: theme.look ? theme.caption : MUTED,
+      }),
     )
     logoBox(doc, logo, { x: doc.x + doc.w - logoW, y: top, w: logoW, h: logoH }, 'right')
-    line(doc, doc.x, top + h + 9, doc.x + doc.w, top + h + 9, INK, 1.5)
+    line(doc, doc.x, top + h + 9, doc.x + doc.w, top + h + 9, theme.heading, 1.5)
     doc.y = top + h + 9 + 12
   }
 
@@ -2807,6 +3086,16 @@ export function reportPdf(
     pdf.setPage(i + 1)
     const [t, r, b, l] = spec.margin
     const [w, h] = spec.size
+    if (look) {
+      if (spec.header || spec.number)
+        drawLookRunning(
+          pdf,
+          look,
+          { pageW: w, pageH: h, k: 1 },
+          { title, n: i + 1, total, margin: spec.margin, head: spec.header, number: spec.number },
+        )
+      return
+    }
     font(pdf, 8)
     pdf.setTextColor(...GREY)
     if (spec.header) {

@@ -1,0 +1,45 @@
+{
+  "id": "critical-habitat",
+  "label": "Critical habitat (federal)",
+  "theme": "wildlife",
+  "detail": "Critical habitat posted for species listed under the federal Species at Risk Act.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/critical-habitat-for-federally-listed-species-at-risk-posted-",
+  "credit": "Critical habitat (federal), through the Province of British Columbia. Contains information licensed under the Open Government Licence – Canada.",
+  "licence": "Open Government Licence – Canada",
+  "checked": "2026-12-07",
+  "keywords": ["sara", "species at risk", "critical habitat"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WILDLIFE_MANAGEMENT.WCP_CRITICAL_HABITAT_SP",
+    "styles": [
+      {
+        "id": "4884",
+        "label": "By status"
+      },
+      {
+        "id": "4883",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 5,
+    "identify": [
+      {
+        "field": "COMMON_NAME_ENGLISH",
+        "label": "Species"
+      },
+      {
+        "field": "COSEWIC_POPULATION",
+        "label": "Population"
+      },
+      {
+        "field": "CRITICAL_HABITAT_STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "CRITICAL_HABITAT_SITE_NAME",
+        "label": "Site"
+      }
+    ]
+  }
+}

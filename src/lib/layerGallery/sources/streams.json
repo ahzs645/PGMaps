@@ -1,0 +1,53 @@
+{
+  "id": "streams",
+  "label": "Streams (Freshwater Atlas)",
+  "theme": "water",
+  "detail": "The Freshwater Atlas stream network at 1:20,000. Detailed, so drawn from zoom 11.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/freshwater-atlas-stream-network",
+  "credit": "Streams (Freshwater Atlas), Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["fwa", "river", "creek", "stream order"],
+  "opacity": 0.9,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_BASEMAPPING.FWA_STREAM_NETWORKS_SP",
+    "styles": [
+      {
+        "id": "699",
+        "label": "Streams"
+      },
+      {
+        "id": "698_699",
+        "label": "Streams and names"
+      }
+    ],
+    "minZoom": 11,
+    "identify": [
+      {
+        "field": "GNIS_NAME",
+        "label": "Stream"
+      },
+      {
+        "field": "STREAM_ORDER",
+        "label": "Order"
+      },
+      {
+        "field": "STREAM_MAGNITUDE",
+        "label": "Magnitude"
+      },
+      {
+        "field": "GRADIENT",
+        "label": "Gradient"
+      },
+      {
+        "field": "EDGE_TYPE",
+        "label": "Edge type"
+      },
+      {
+        "field": "BLUE_LINE_KEY",
+        "label": "Blue line key"
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "id": "treaty-lands",
+  "label": "First Nations treaty lands",
+  "theme": "land-status",
+  "detail": "Treaty settlement lands under modern treaties.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/first-nations-treaty-lands",
+  "credit": "First Nations treaty lands, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["treaty", "first nations", "settlement land"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_LEGAL_ADMIN_BOUNDARIES.FNT_TREATY_LAND_SP",
+    "styles": [
+      {
+        "id": "210",
+        "label": "By land type"
+      },
+      {
+        "id": "209",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "TREATY",
+        "label": "Treaty"
+      },
+      {
+        "field": "LAND_TYPE",
+        "label": "Land type"
+      },
+      {
+        "field": "EFFECTIVE_DATE",
+        "label": "Effective"
+      }
+    ]
+  }
+}

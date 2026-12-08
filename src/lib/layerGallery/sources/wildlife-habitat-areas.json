@@ -1,0 +1,49 @@
+{
+  "id": "wildlife-habitat-areas",
+  "label": "Wildlife habitat areas",
+  "theme": "wildlife",
+  "detail": "Approved wildlife habitat areas for identified wildlife, with species and timber harvest code.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/wildlife-habitat-areas-approved",
+  "credit": "Wildlife habitat areas, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["wha", "identified wildlife", "species at risk"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WILDLIFE_MANAGEMENT.WCP_WILDLIFE_HABITAT_AREA_POLY",
+    "styles": [
+      {
+        "id": "749",
+        "label": "By harvest code"
+      },
+      {
+        "id": "748",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "TAG",
+        "label": "WHA"
+      },
+      {
+        "field": "COMMON_SPECIES_NAME",
+        "label": "Species"
+      },
+      {
+        "field": "TIMBER_HARVEST_CODE",
+        "label": "Timber harvest"
+      },
+      {
+        "field": "APPROVAL_DATE",
+        "label": "Approved"
+      },
+      {
+        "field": "HECTARES",
+        "label": "Area (ha)"
+      }
+    ]
+  }
+}

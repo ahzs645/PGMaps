@@ -12,6 +12,8 @@
  * or network access: the terrain tiles, the slice runner, the imagery capture, jsPDF and the PNG
  * rasteriser are passed in.
  */
+import { parseSheetLayout, type SheetLayout } from '@/lib/mapSheet/sheetLayout'
+import type { ExportBrand } from '@/branding/model'
 import { buildSheet, type BuiltSheet, type SheetBuildDeps } from '@/lib/forestry/blockSheet/buildSheet'
 import {
   DEFAULT_SHEET_OUTPUT,
@@ -96,6 +98,8 @@ export interface VisualsSheetSettings {
    * (`visualsSheetOutputPlan`).
    */
   output: SheetOutputSettings
+  /** The sheet's own layout edits (`sheetLayout.ts`); empty prints the template, and another sheet starts from its own. */
+  layout: SheetLayout
 }
 
 export const DEFAULT_VISUALS_SHEET: VisualsSheetSettings = {
@@ -107,6 +111,7 @@ export const DEFAULT_VISUALS_SHEET: VisualsSheetSettings = {
   comments: '',
   style: SHEET_SYMBOLS_STYLE,
   output: DEFAULT_SHEET_OUTPUT,
+  layout: {},
 }
 
 /** Validates settings read back from browser storage; anything unknown falls back to the default. */
@@ -128,6 +133,7 @@ export function parseVisualsSheetSettings(raw: unknown): VisualsSheetSettings {
     comments: typeof r.comments === 'string' ? r.comments.slice(0, MAX_SHEET_COMMENTS_LENGTH) : '',
     style: typeof r.style === 'string' && findPreset(r.style) ? r.style : SHEET_SYMBOLS_STYLE,
     output: parseSheetOutputSettings(r.output),
+    layout: parseSheetLayout(r.layout),
   }
 }
 
@@ -138,7 +144,7 @@ export function changeVisualsSheetSettings(
 ): VisualsSheetSettings {
   if (next.kind === current.kind) return next
   const preset = SHEET_PRESETS[next.kind]
-  return { ...next, scale: preset.defaultScale, paper: preset.defaultPaper ?? next.paper }
+  return { ...next, scale: preset.defaultScale, paper: preset.defaultPaper ?? next.paper, layout: {} }
 }
 
 /**
@@ -700,6 +706,8 @@ export interface VisualsSheetRun {
   office: SheetFields
   issue: SheetIssue
   logo?: RasterImage
+  /** The export brand: its faces on a PDF's text, with its PDF fonts on (`visualsSheetFile`). */
+  branding?: ExportBrand
   signal?: AbortSignal
 }
 
@@ -780,6 +788,7 @@ export async function buildVisualsSheet(run: VisualsSheetRun, deps: VisualsSheet
       logo: run.logo,
       caveat: VISUALS_SHEET_CAVEAT,
       maskOutsideBlock: settings.output.mask,
+      layout: settings.layout,
       signal: run.signal,
     },
     deps,

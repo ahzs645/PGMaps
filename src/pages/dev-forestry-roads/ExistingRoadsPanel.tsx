@@ -9,7 +9,8 @@ import { parseProject } from './project'
 import { refreshExistingRoadFeature, unreviewedRoadEvidence } from './existingRoadEvidence'
 import { BC_ROADS_CATALOGUE, BC_ROADS_SERVICE } from '@/lib/forestry/bcForestRoads'
 import { existingRoadQueryBounds, loadBcExistingRoads, type RoadQueryBounds } from './existingRoads'
-import type { ContextFeature, ExistingRoadEvidence } from './types'
+import type { ContextFeature, Coordinate, ExistingRoadEvidence, RoadProject } from './types'
+import { terrainBounds } from './terrain'
 import type { RoadWorkspace } from './useRoadWorkspace'
 import { SPATIAL_ACCEPT } from './spatialImport'
 import { RoadConditionEditor } from './RoadConditionEditor'
@@ -32,6 +33,24 @@ import { cn } from '@/lib/utils'
 
 /** The next search after a road's own surroundings come back empty. */
 const WIDE_SEARCH_KM = 10
+
+/**
+ * What the BC road search is centred on: the project's roads, or, in a design with no road yet, the terrain's
+ * extent. The hidden placeholder is a few hundred metres at the terrain's centre and says nothing about the site,
+ * so searching round it missed roads at the edges of the area chosen in New project.
+ */
+function searchCoordinates(project: RoadProject): Coordinate[] {
+  const roads = project.alignments.filter((a) => a.id !== project.designPlaceholderId)
+  if (!roads.length) {
+    const extent = terrainBounds(project.terrain) ?? project.terrain.bounds
+    if (extent)
+      return [
+        [extent[0], extent[1]],
+        [extent[2], extent[3]],
+      ]
+  }
+  return (roads.length ? roads : project.alignments).flatMap((a) => a.points.map((p) => p.coordinate))
+}
 
 export function ExistingRoadsPanel({
   workspace: w,
@@ -128,12 +147,7 @@ export function ExistingRoadsPanel({
     setLoading(true)
     try {
       const extent =
-        paddingKm === 1 && bounds
-          ? bounds
-          : existingRoadQueryBounds(
-              w.project.alignments.flatMap((a) => a.points.map((p) => p.coordinate)),
-              paddingKm,
-            )
+        paddingKm === 1 && bounds ? bounds : existingRoadQueryBounds(searchCoordinates(w.project), paddingKm)
       const features = await loadBcExistingRoads(extent, controller.signal, { fsrOnly, activeOnly: fsrOnly })
       if (controller.signal.aborted || projectKey !== latestProjectKey.current) return
       merge(features)

@@ -46,6 +46,7 @@ import { RoadGeometryFitPanel } from '../RoadGeometryFitPanel'
 import { ProfileGeometryPanel } from '../ProfileGeometryPanel'
 import { StationingPanel } from '../StationingPanel'
 import { awaitingFirstRoad } from '../investigationWorkspace'
+import { pviBaseline } from '../gradeEdit'
 
 const id = () => crypto.randomUUID()
 /** Why a search waits while a road is being pegged: it would run on the saved road, not the line on the plan. */
@@ -823,10 +824,16 @@ function VerticalAlignment(p: SidebarProps) {
       analysis.stations[0],
     )
     if (!at || at.groundElevation === null) return
+    // A road following the ground first takes PVIs at its ends, or the one added would level it.
+    const baseline = pviBaseline(alignment.vertical, analysis.stations, analysis.length, id)
+    if (!baseline) {
+      p.workspace.setNotice('An end of this road has no ground elevation. Add PVIs on the profile instead.')
+      return
+    }
     updateAlignment((a) => ({
       ...a,
       vertical: [
-        ...a.vertical.filter((v) => Math.abs(v.chainage - at.chainage) > 0.05),
+        ...baseline.filter((v) => Math.abs(v.chainage - at.chainage) > 0.05),
         { id: id(), chainage: at.chainage, elevation: at.designElevation ?? at.groundElevation!, curveLength: 0 },
       ].sort((a, b) => a.chainage - b.chainage),
     }))

@@ -1,3 +1,4 @@
+import { brandedHtml } from '@/branding/presentation'
 import { castorReportBundleBytes } from '@/features/forestry-castor/outputs'
 import { CastorChunkAssembler } from './chunks'
 import type { CastorReportRequest, CastorReportResponse } from './protocol'
@@ -20,7 +21,10 @@ export function createCastorReportHandler(
       const project = assembler.project(),
         result = assembler.result()
       assembler = null
-      const bytes = await castorReportBundleBytes(project, result, (progress) => post({ type: 'progress', progress }))
+      const { brand, logo } = request
+      const bytes = await castorReportBundleBytes(project, result, (progress) => post({ type: 'progress', progress }), {
+        decorateHtml: brand || logo ? (html) => brandedHtml(html, brand, logo) : undefined,
+      })
       post({ type: 'complete', bytes }, [bytes])
     } catch (cause: unknown) {
       assembler = null

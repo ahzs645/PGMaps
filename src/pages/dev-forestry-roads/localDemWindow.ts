@@ -1,12 +1,14 @@
 /**
  * One area's window read out of bare-earth GeoTIFFs the reader downloaded, at their native cells.
  * The files are read through `Blob` slices, so a 618 MB LidarBC 1:20,000 sheet costs only the rows
- * the window crosses; nothing is resampled, and missing cells stay missing. Several tiles of one
+ * the window crosses; nothing is resampled, and missing cells stay missing. A cloud-optimized GeoTIFF
+ * opened by byte range elsewhere (`DemTiff`, as `gem15Dem.ts` does) is read the same way. Several tiles of one
  * acquisition (one projection, one cell size, one grid) join into one window; the first file read
  * wins where two overlap. The result goes through `preparedTerrain`, like a loaded NRCan window.
  *
  * No DOM and no network: the files are passed in, so the tests run on Node's `Blob`.
  */
+import type { GeoTIFF } from 'geotiff'
 import { blobTiff } from '@/lib/geotiffBlob'
 import { MAX_ROAD_RASTER_CELLS, preparedTerrain, roadProjection } from './terrain'
 import type { Coordinate } from './types'
@@ -16,6 +18,18 @@ export const LOCAL_DEM_MAX_FILES = 12
 
 export type DemFile = Blob & { name: string; lastModified?: number }
 
+/** A GeoTIFF already opened by its caller (a remote COG), with the identity its record keeps. */
+export interface DemTiff {
+  name: string
+  tiff: GeoTIFF
+  /** Hex SHA-256 the preparation record names the file by; `sourceIdentity` says what it hashes. */
+  sha256: string
+}
+
+export type DemInput = DemFile | DemTiff
+
+const isDemTiff = (input: DemInput): input is DemTiff => 'tiff' in input
+
 const EPS = 1e-6
 const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('')
 
@@ -23,13 +37,14 @@ const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), (b) => b
  * The file's identity for the preparation record. Hashing a 618 MB file would hold it all in memory,
  * so this hashes its name, size and modified time, and the record says so.
  */
-async function fileIdentity(file: DemFile) {
+async function fileIdentity(file: DemInput) {
+  if (isDemTiff(file)) return file.sha256
   const text = `${file.name}|${file.size}|${file.lastModified ?? 0}`
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
 }
 
 interface OpenedDem {
-  file: DemFile
+  file: DemInput
   image: Awaited<ReturnType<Awaited<ReturnType<typeof blobTiff>>['getImage']>>
   epsg: number
   /** Outer corner of pixel (0, 0) in the file's CRS. */
@@ -38,8 +53,8 @@ interface OpenedDem {
   noData: number | null
 }
 
-async function openDem(file: DemFile): Promise<OpenedDem> {
-  const image = await (await blobTiff(file)).getImage()
+async function openDem(file: DemInput): Promise<OpenedDem> {
+  const image = await (isDemTiff(file) ? file.tiff : await blobTiff(file)).getImage()
   const keys = image.getGeoKeys() ?? {}
   if (image.getSamplesPerPixel() !== 1) throw Error(`${file.name}: use a single-band bare-earth DEM.`)
   if (image.fileDirectory.ModelTransformation)
@@ -95,9 +110,19 @@ export const cellFactorFor = (nativeCells: number) =>
  * on grid, when the window would pass the road terrain's cell limit, or when no cell has an elevation.
  */
 export async function readLocalDemWindow(
-  files: readonly DemFile[],
+  files: readonly DemInput[],
   area: { coordinates: readonly Coordinate[]; bufferM: number },
-  options: { name: string; verticalReference: string; sourceLabel: string; cellFactor?: number },
+  options: {
+    name: string
+    verticalReference: string
+    sourceLabel: string
+    cellFactor?: number
+    /** Where the pixel windows came from, for the record; downloaded files unless given. */
+    readFrom?: string
+    /** What each source's SHA-256 is of; a file's name, size and modified time unless given. */
+    sourceIdentity?: string
+    signal?: AbortSignal
+  },
 ): Promise<LocalDemWindow> {
   if (!files.length) throw Error('Choose the downloaded DEM files.')
   if (files.length > LOCAL_DEM_MAX_FILES) throw Error(`Load at most ${LOCAL_DEM_MAX_FILES} files at once.`)
@@ -162,10 +187,12 @@ export async function readLocalDemWindow(
       outside.push(dem.file.name)
       continue
     }
+    options.signal?.throwIfAborted()
     const pixels = (await dem.image.readRasters({
       window: [left, top, right, bottom],
       samples: [0],
       interleave: true,
+      signal: options.signal,
     })) as unknown as ArrayLike<number>
     const noData = dem.noData !== null && pixels instanceof Float32Array ? Math.fround(dem.noData) : dem.noData
     let hadData = false
@@ -221,12 +248,12 @@ export async function readLocalDemWindow(
     {
       operation: 'mosaic',
       sources,
-      method: `${options.sourceLabel} · pixel windows read from downloaded files${factor > 1 ? `, each ${factor} × ${factor} block of source cells averaged over its known cells` : ', native cells'}; no-data retained; first file wins where tiles overlap`,
+      method: `${options.sourceLabel} · pixel windows read from ${options.readFrom ?? 'downloaded files'}${factor > 1 ? `, each ${factor} × ${factor} block of source cells averaged over its known cells` : ', native cells'}; no-data retained; first file wins where tiles overlap`,
       parameters: {
         bounds: [minX, minY, maxX, maxY].map((n) => n.toFixed(1)).join(','),
         cellM,
         sourceCellM: Math.abs(sx),
-        sourceIdentity: 'SHA-256 of each file name, size and modified time',
+        sourceIdentity: options.sourceIdentity ?? 'SHA-256 of each file name, size and modified time',
       },
     },
   )

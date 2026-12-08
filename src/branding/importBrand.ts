@@ -1,9 +1,11 @@
 import { unzipSync } from 'fflate'
 import { brandDefinitions, inspectBrandFiles, packMemberPath } from 'brandkit/pack/host'
+import { symbolDocument } from 'brandkit/artwork'
 import { consumerProfile } from 'brandkit/consumer'
 import { loadBrandFonts } from 'brandkit/fonts'
 import { object } from '../lib/jsonGuards'
-import { parseBrandProfile, parseBrandRecord, type BrandFont, type BrandRecord } from './model'
+import { parseBrandProfile, parseBrandRecord, parseLogo, type BrandFont, type BrandRecord } from './model'
+import { reportLookFromBrand } from './reportLook'
 
 const MAX_ZIP = 32 * 1024 * 1024,
   MAX_EXPANDED = 64 * 1024 * 1024
@@ -61,8 +63,16 @@ export async function importBrand(file: File): Promise<BrandRecord> {
       notices: [],
     })
   }
-  if (definitions.length !== 1) throw Error('This archive contains several brands. Import each brand pack separately.')
-  const selected = inspectBrandFiles(members, { definitionPath: definitions[0] })
+  // A Brandkit pack (its `brandkit-pack.json` at the root) is the brand at its root, as Brandkit opens it; a kit or
+  // release may also carry its definition again under `source/`.
+  const definition =
+    definitions.length === 1
+      ? definitions[0]
+      : members.has('brandkit-pack.json') && members.has('brand.json')
+        ? 'brand.json'
+        : null
+  if (!definition) throw Error('This archive contains several brands. Import each brand pack separately.')
+  const selected = inspectBrandFiles(members, { definitionPath: definition })
   if (selected.brand.schema !== 'brandkit/1') throw Error('Unsupported source brand schema.')
   let usedSharedFonts = false
   const read = async (path: string) => {
@@ -123,5 +133,17 @@ export async function importBrand(file: File): Promise<BrandRecord> {
       if (!response.ok) throw Error('The shared font licence could not be loaded.')
       notices.push(await response.text())
     }
-  return parseBrandRecord({ key, profile, fonts: faces, notices })
+  // How its reports look: the brand's own report templates, drawn with its symbol where it has one.
+  const look = reportLookFromBrand(selected.brand, profile, {
+    symbol: (colour) => {
+      const svg = symbolDocument({ brand: selected.brand, fonts, outline: true }, { colourKey: colour })
+      const box = /\bviewBox="([^"]+)"/
+        .exec(svg)?.[1]
+        .trim()
+        .split(/[\s,]+/)
+        .map(Number)
+      return box ? parseLogo({ svg, viewBox: box }) : null
+    },
+  })
+  return parseBrandRecord({ key, profile, fonts: faces, notices, look })
 }

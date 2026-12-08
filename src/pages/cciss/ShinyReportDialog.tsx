@@ -6,6 +6,7 @@ import { TableFrame } from '@/components/ui/table-frame'
 import { SelectField } from '@/components/ui/form-field'
 import { CollapsibleSection, InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
+import { downloadBrandedHtml } from '@/branding/presentation'
 import { downloadText } from '@/lib/download'
 import type { ComparisonSnapshot } from './comparison'
 import { shinySnapshot } from './comparisonAdapters'
@@ -129,7 +130,7 @@ export function ShinyReportDialog({
   }
   function downloadReport() {
     if (!report) return
-    downloadText(
+    void downloadBrandedHtml(
       shinySpeciesReportHtml({
         report,
         rows,
@@ -140,7 +141,6 @@ export function ShinyReportDialog({
         maturationWeights: mat,
       }),
       'cciss-species-report.html',
-      'text/html',
     )
   }
   const snapshot = (label: string | undefined, summarySource: 'original' | 'browser') => {

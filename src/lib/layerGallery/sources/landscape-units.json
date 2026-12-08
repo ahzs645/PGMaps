@@ -1,0 +1,45 @@
+{
+  "id": "landscape-units",
+  "label": "Landscape units",
+  "theme": "planning",
+  "detail": "Landscape units and their biodiversity emphasis option, the units old forest targets are set for.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/landscape-units-of-british-columbia-current",
+  "credit": "Landscape units, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["beo", "biodiversity", "landscape unit"],
+  "opacity": 0.45,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_LAND_USE_PLANNING.RMP_LANDSCAPE_UNIT_SVW",
+    "styles": [
+      {
+        "id": "2296",
+        "label": "Biodiversity emphasis"
+      },
+      {
+        "id": "2351",
+        "label": "Units"
+      },
+      {
+        "id": "2295",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 5,
+    "identify": [
+      {
+        "field": "LANDSCAPE_UNIT_NAME",
+        "label": "Landscape unit"
+      },
+      {
+        "field": "BIODIVERSITY_EMPHASIS_OPTION",
+        "label": "Biodiversity emphasis"
+      },
+      {
+        "field": "ORIGINAL_DECISION_DATE",
+        "label": "Decided"
+      }
+    ]
+  }
+}

@@ -381,7 +381,8 @@ export function ResultsPanel({
                     : 'Whole landform — no inventory',
               },
               {
-                label: 'Visible from the road',
+                // One station is a view or a spot stood at (`stationsAt: 'eye'`), not the road driven.
+                label: isCorridor ? 'Visible from the road' : 'Visible from the viewpoint',
                 value: `${formatHa(landscape.visibleAreaMeters)} (${formatPct(landscape.visiblePercent, 0)})`,
               },
               {

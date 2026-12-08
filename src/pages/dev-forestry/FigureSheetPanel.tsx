@@ -1,3 +1,4 @@
+import type { ExportBrand } from '@/branding/model'
 import { useMemo } from 'react'
 
 import { CheckboxField, StyledSelect } from '@/components/ui/form-field'
@@ -381,15 +382,18 @@ async function figurePng(figure: ComposedFigure): Promise<Blob> {
 }
 
 /** `subject`: what the file says of itself (`figureSubject`), in its properties rather than on the sheet. */
-async function figurePdf(figure: ComposedFigure, subject?: string): Promise<Blob> {
-  const [jspdf, { createSheetPdf, drawSheetPdf }] = await Promise.all([
+async function figurePdf(figure: ComposedFigure, subject?: string, brand?: ExportBrand): Promise<Blob> {
+  const [jspdf, { createSheetPdf, drawSheetPdf }, { configurePdfBrand }] = await Promise.all([
     import('jspdf'),
     import('@/lib/mapSheet/renderPdf'),
+    import('@/branding/pdf'),
   ])
   const ops = await jpegFrames(figure.ops)
   const pdf = createSheetPdf(jspdf, figure.width, figure.height)
+  // The brand's faces on the sheet's text, with its PDF fonts on, as the road design's sheets set them.
+  const fonts = brand ? configurePdfBrand(pdf, brand) : undefined
   if (subject) pdf.setProperties({ subject, creator: 'PGMaps' })
-  drawSheetPdf(pdf, jspdf, ops)
+  drawSheetPdf(pdf, jspdf, ops, fonts)
   return pdf.output('blob')
 }
 
@@ -510,10 +514,14 @@ export async function analysisSheetFile(
   logo: RasterImage | null = null,
   /** The view's with-timber measure (`timberMeasureFor`), or why it has none. */
   timber: TimberMeasure | null = null,
+  /** The export brand, for its faces in the PDF. */
+  brand?: ExportBrand,
 ): Promise<{ blob: Blob; fileName: string; copyPng: () => Promise<Blob> }> {
   const figure = await composeResolved(resolved, logo, timber)
   const blob =
-    format === 'pdf' ? await figurePdf(figure, figureSubject(resolved.preset, new Date())) : await figurePng(figure)
+    format === 'pdf'
+      ? await figurePdf(figure, figureSubject(resolved.preset, new Date()), brand)
+      : await figurePng(figure)
   return {
     blob,
     fileName: `via-analysis-${safeName(resolved.view?.name ?? 'view')}-${resolved.preset.id}.${format}`,

@@ -449,7 +449,7 @@ export function NumericalAssessmentSummary({
     return (
       <InlineAlert tone={assessment.numericalProvisional ? 'warning' : 'info'}>
         {assessment.numericalProvisional
-          ? 'The run is provisional, so percent alteration is withheld. Resolve the warnings under Final rating and package.'
+          ? 'The run is provisional, so percent alteration is withheld. Step 3’s Simulation names what it lacks; resolve that and run again.'
           : 'Run the simulation in step 3 with an active landform to measure percent alteration.'}
       </InlineAlert>
     )

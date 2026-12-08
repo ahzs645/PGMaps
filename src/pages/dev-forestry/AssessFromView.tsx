@@ -50,6 +50,16 @@ export function AssessFromView({
   onKeepSpot: () => void
 }) {
   const full = views.length >= MAX_VIEWS_OF_INTEREST
+  // Why a view cannot be added now, said beside the button: a disabled button shows no tooltip in every browser.
+  const addUnavailable = adding
+    ? null
+    : disabled
+      ? 'Wait for the capture to finish.'
+      : full
+        ? `${MAX_VIEWS_OF_INTEREST} views is the most.`
+        : !addBlockId
+          ? 'Draw or import a cutblock first: each view faces one.'
+          : null
   return (
     <div className="space-y-2" data-assess-from="view">
       {views.length > 0 ? (
@@ -80,12 +90,8 @@ export function AssessFromView({
           size="xs"
           className="shrink-0"
           aria-pressed={adding}
-          disabled={(!adding && (full || !addBlockId)) || disabled}
-          title={
-            full
-              ? `${MAX_VIEWS_OF_INTEREST} views is the most`
-              : 'Click the plan where the view stands; the assessment then runs from it'
-          }
+          disabled={!!addUnavailable || (adding && disabled)}
+          title={addUnavailable ?? 'Click the plan where the view stands; the assessment then runs from it'}
           onClick={() => (adding ? onCancelAdd() : onAdd())}
         >
           <Crosshair className="h-3.5 w-3.5" />
@@ -107,6 +113,7 @@ export function AssessFromView({
           </StyledSelect>
         )}
       </div>
+      {addUnavailable && <p className="text-2xs text-muted-foreground">{addUnavailable}</p>}
       {legacySpot && (
         <div
           className={cn(

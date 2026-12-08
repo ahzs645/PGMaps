@@ -82,13 +82,39 @@ export const awaitingFirstRoad = (project: Pick<RoadProject, 'designPlaceholderI
 
 /**
  * Adds roads to a project, making `activeId` (default: the first added) active. A pending
- * placeholder is dropped here, so no path that adds a road can leave it behind.
+ * placeholder is dropped here, so no path that adds a road can leave it behind; what was set on it
+ * before the first road goes to the roads that replace it (`fromPlaceholder`).
  */
 export function withAddedAlignments(project: RoadProject, added: Alignment[], activeId = added[0]?.id): RoadProject {
   if (!added.length) return project
   const { designPlaceholderId, ...rest } = project
+  const placeholder = designPlaceholderId ? project.alignments.find((a) => a.id === designPlaceholderId) : undefined
   const kept = designPlaceholderId ? project.alignments.filter((a) => a.id !== designPlaceholderId) : project.alignments
-  return { ...rest, alignments: [...kept, ...added], activeAlignmentId: activeId ?? added[0].id }
+  const firstDesign = added.findIndex((road) => !road.mappedRoad)
+  const roads = placeholder
+    ? added.map((road, index) => fromPlaceholder(road, placeholder, index === firstDesign))
+    : added
+  return { ...rest, alignments: [...kept, ...roads], activeAlignmentId: activeId ?? added[0].id }
+}
+
+/**
+ * A new road with what its design's placeholder held before there was a road: New project's design
+ * vehicle check (`applyJobStandardsToNewProject`) on every designed road, and on the first one the
+ * curve, vertical and sight-distance settings and the engineering inputs (templates, ground,
+ * culverts, haul) entered meanwhile. Anything the road brings itself is kept, never replaced; a
+ * mapped road is a record and takes none. The placeholder's line is never carried.
+ */
+function fromPlaceholder(road: Alignment, placeholder: Alignment, first: boolean): Alignment {
+  if (road.mappedRoad) return road
+  const next: Alignment = { ...road }
+  if (!next.vehicleCheck && placeholder.vehicleCheck) next.vehicleCheck = structuredClone(placeholder.vehicleCheck)
+  if (!first) return next
+  if (!next.engineering && placeholder.engineering) next.engineering = structuredClone(placeholder.engineering)
+  if (!next.curveDesign && placeholder.curveDesign) next.curveDesign = structuredClone(placeholder.curveDesign)
+  if (!next.verticalStandards && placeholder.verticalStandards)
+    next.verticalStandards = structuredClone(placeholder.verticalStandards)
+  if (!next.sightDistance && placeholder.sightDistance) next.sightDistance = structuredClone(placeholder.sightDistance)
+  return next
 }
 
 /** The non-null engine contract is retained, but no placeholder geometry is analysed or exposed. */

@@ -1,0 +1,34 @@
+{
+  "id": "ates-recreation-areas",
+  "label": "Avalanche terrain rated areas (ATES)",
+  "theme": "terrain",
+  "detail": "Snowmobile and backcountry ski areas whose avalanche terrain has been rated on the Avalanche Terrain Exposure Scale. The boundary only: the ratings themselves are published by Avalanche Canada.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/ates-avalanche-terrain-exposure-scale-recreation-boundaries",
+  "credit": "ATES recreation boundaries, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["avalanche", "ates", "snow", "backcountry", "snowmobile", "hazard"],
+  "opacity": 0.5,
+  "caution": "Where a rating was made, not where avalanches run: outside these areas nothing is rated, which does not make the ground safe.",
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_HUMAN_CULTURAL_ECONOMIC.RST_ATES_RECREATION_BNDRY_SP",
+    "styles": [
+      {
+        "id": "",
+        "label": "Rated areas"
+      }
+    ],
+    "minZoom": 5,
+    "identify": [
+      {
+        "field": "ATES_RECREATION_BNDRY_NAME",
+        "label": "Area"
+      },
+      {
+        "field": "ATES_MAP_PRODUCT_TYPE",
+        "label": "Published as"
+      }
+    ]
+  }
+}

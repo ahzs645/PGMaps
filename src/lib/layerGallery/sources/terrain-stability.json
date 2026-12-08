@@ -1,0 +1,57 @@
+{
+  "id": "terrain-stability",
+  "label": "Terrain stability mapping",
+  "theme": "terrain",
+  "detail": "Detailed terrain stability mapping where a project has mapped it: slope stability class and surface erosion potential.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/terrain-stability-mapping-tsm-detailed-polygons-with-short-attribute-table-spatial-view",
+  "credit": "Terrain stability mapping, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["tsm", "landslide", "unstable", "terrain", "geohazard"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_TERRESTRIAL_ECOLOGY.STE_TER_STABILITY_POLYS_SVW",
+    "styles": [
+      {
+        "id": "1732",
+        "label": "By stability class"
+      },
+      {
+        "id": "6544",
+        "label": "Unstable and potentially unstable"
+      },
+      {
+        "id": "1731",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 9,
+    "identify": [
+      {
+        "field": "SLOPE_STABILITY_CLASS_TXT",
+        "label": "Slope stability"
+      },
+      {
+        "field": "SURFACE_EROSION_POT_CLASS_TXT",
+        "label": "Surface erosion"
+      },
+      {
+        "field": "TERRAIN_POLYGON_LBL",
+        "label": "Terrain label"
+      },
+      {
+        "field": "SLOPE_RANGE_LBL",
+        "label": "Slope range"
+      },
+      {
+        "field": "PROJECT_NAME",
+        "label": "Project"
+      },
+      {
+        "field": "PROJECT_MAP_SCALE",
+        "label": "Map scale"
+      }
+    ]
+  }
+}

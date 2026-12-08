@@ -1,0 +1,45 @@
+{
+  "id": "pipelines",
+  "label": "Oil and gas pipelines",
+  "theme": "access",
+  "detail": "Pipeline segments permitted by the BC Energy Regulator.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/oil-and-gas-commission-pipeline-segment-permits",
+  "credit": "Oil and gas pipelines, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["pipeline", "bcer", "oil", "gas", "right of way"],
+  "opacity": 0.9,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_MINERAL_TENURE.OG_PIPELINE_SEGMENT_PERMIT_SP",
+    "styles": [
+      {
+        "id": "6021",
+        "label": "Segments"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "PROJECT_NUMBER",
+        "label": "Project"
+      },
+      {
+        "field": "SEGMENT_NUMBER",
+        "label": "Segment"
+      },
+      {
+        "field": "LINE_TYPE_DESC",
+        "label": "Line type"
+      },
+      {
+        "field": "STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "ACTIVITY_APPROVAL_DATE",
+        "label": "Approved"
+      }
+    ]
+  }
+}

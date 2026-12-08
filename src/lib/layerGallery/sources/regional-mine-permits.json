@@ -1,0 +1,54 @@
+{
+  "id": "regional-mine-permits",
+  "label": "Regional mine permitted areas (Notice of Work)",
+  "theme": "mining",
+  "detail": "Areas permitted through a Notice of Work for regional mines: placer, sand and gravel, quarries and mineral exploration.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/notice-of-work-now-permitted-mine-areas-regional-mine-public",
+  "credit": "Notice of Work permitted mine areas (regional mines), Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["notice of work", "now", "placer", "gravel", "pit", "quarry", "exploration", "mine", "permit"],
+  "opacity": 0.5,
+  "caution": "A permit’s area, not the ground disturbed: work may not have started or may be reclaimed.",
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_MINERAL_TENURE.HSP_NOTICE_OF_WORK_PA_POLY_SV",
+    "styles": [
+      {
+        "id": "10335",
+        "label": "Filled"
+      },
+      {
+        "id": "10334",
+        "label": "Outlines only"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "MINE_NUMBER",
+        "label": "Mine number"
+      },
+      {
+        "field": "PERMIT_NO",
+        "label": "Permit"
+      },
+      {
+        "field": "PERMIT_STATUS_CODE_DESC",
+        "label": "Permit status"
+      },
+      {
+        "field": "NOW_APPLICATION_TYPE_DESC",
+        "label": "Kind of work"
+      },
+      {
+        "field": "NOW_TOTAL_DISTURBED_AREA_HA",
+        "label": "Disturbance allowed (ha)"
+      },
+      {
+        "field": "AMENDMENT_ISSUE_DATE",
+        "label": "Issued"
+      }
+    ]
+  }
+}

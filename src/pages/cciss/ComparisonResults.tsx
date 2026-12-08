@@ -4,6 +4,7 @@ import { TableFrame } from '@/components/ui/table-frame'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { PaginationControls } from '@/components/ui/pagination-controls'
+import { downloadBrandedHtml } from '@/branding/presentation'
 import { downloadText } from '@/lib/download'
 import { AlertList } from './AlertList'
 import { compareSnapshots, type ComparisonRow, type ComparisonSnapshot } from './comparison'
@@ -124,7 +125,7 @@ export function ComparisonResults({ left, right }: { left: ComparisonSnapshot; r
     }
     if (format === 'json') downloadText(comparisonJson(report), 'cciss-comparison.json', 'application/json')
     else if (format === 'csv') downloadText(comparisonCsv(report), 'cciss-comparison.csv', 'text/csv')
-    else downloadText(comparisonHtml(report), 'cciss-comparison.html', 'text/html')
+    else void downloadBrandedHtml(comparisonHtml(report), 'cciss-comparison.html')
   }
 
   return (

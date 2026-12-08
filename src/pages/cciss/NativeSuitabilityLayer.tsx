@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import * as MapLibreGL from 'maplibre-gl'
 import { MapRasterLayer } from '@/components/ui/map-layers'
-import { suitabilityColor } from './palette'
+import { suitabilityColor } from '@/lib/cciss/palette'
 import type { GeoTIFFImage } from './raster'
 
 const TILE_SIZE = 256

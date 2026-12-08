@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
 import {
+  packageCoverHtml,
   defaultPlacement,
   describeFile,
   isDefaultPackage,
@@ -198,5 +199,30 @@ describe('the package order', () => {
     const plan = packagePlan(withPlacement(undefined, 'report:review', 'omit'), 'R', sectionOrder)
     expect(describeFile(plan.main)[1]).toMatch(/^Report, per road: Longitudinal profile, Complete access cost/)
     expect(packageReportNotice(plan, plan.main)).toContain('Left out of the package: Readiness checks')
+  })
+})
+
+describe('the package cover as a report page', () => {
+  it('sets the cover’s lines where the report writer reads a cover, and the contents as a table', () => {
+    const html = packageCoverHtml(
+      {
+        eyebrow: 'PGMaps forest road design · report package',
+        title: 'Spur <A> · report package',
+        subtitle: 'Spur A',
+        stamp: ['Revision 2', 'Preliminary'],
+        holds: ['Report, per road'],
+        appendices: [],
+        omitted: ['Readiness checks'],
+      },
+      [
+        { label: 'Spur A · report', page: 2 },
+        { label: 'Spur A · plot book', page: null },
+      ],
+    )
+    expect(html).toContain('<div class="eyebrow">PGMaps forest road design · report package</div>')
+    expect(html).toContain('<h1>Spur &lt;A&gt; · report package</h1><p>Spur A</p><dl class="issue">')
+    expect(html).toContain('<dt>Issue</dt><dd>Revision 2</dd><dt>Note</dt><dd>Preliminary</dd>')
+    expect(html).toContain('<tr><td>Spur A · report</td><td>2</td></tr><tr><td>Spur A · plot book</td><td>—</td></tr>')
+    expect(html).toContain('<h2>Left out of this package</h2><p>Readiness checks</p>')
   })
 })

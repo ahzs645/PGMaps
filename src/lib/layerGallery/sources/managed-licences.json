@@ -1,0 +1,49 @@
+{
+  "id": "managed-licences",
+  "label": "Woodlots and community forests",
+  "theme": "forest-tenure",
+  "detail": "Area-based tenures: woodlot licences, community forest agreements and First Nations woodland licences.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/forest-tenure-managed-licence",
+  "credit": "Woodlots and community forests, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["woodlot", "community forest", "cfa", "fnwl"],
+  "opacity": 0.5,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_TENURE.FTEN_MANAGED_LICENCE_POLY_SVW",
+    "styles": [
+      {
+        "id": "2891",
+        "label": "Active"
+      },
+      {
+        "id": "2889",
+        "label": "All"
+      },
+      {
+        "id": "2893",
+        "label": "Pending"
+      }
+    ],
+    "minZoom": 7,
+    "identify": [
+      {
+        "field": "FOREST_FILE_ID",
+        "label": "Forest file"
+      },
+      {
+        "field": "ML_TYPE_CODE",
+        "label": "Licence type"
+      },
+      {
+        "field": "LIFE_CYCLE_STATUS_CODE",
+        "label": "Life cycle"
+      },
+      {
+        "field": "ADMIN_DISTRICT_NAME",
+        "label": "District"
+      }
+    ]
+  }
+}

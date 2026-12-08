@@ -66,6 +66,7 @@ import {
   type SideSlopeCheck,
 } from './sectionSideSlope'
 import { constrainPviDrag, MIN_PVI_GAP_M } from './verticalTools'
+import { pviBaseline } from './gradeEdit'
 import {
   JUNCTION_LABEL_FONT_PX,
   junctionLabelText,
@@ -946,6 +947,7 @@ export function ProfileChart({
   selectedCulvertId,
   onSelectCulvert,
   terrainOnly = false,
+  emptyNote,
   sight,
   gradeLimits,
   junctions,
@@ -972,6 +974,8 @@ export function ProfileChart({
   selectedCulvertId?: string
   onSelectCulvert?: (id: string) => void
   terrainOnly?: boolean
+  /** Said in place of the ground note when there is no road to draw (a design with no road yet). */
+  emptyNote?: string
   /** The project's design speed and station spacing, for the sight distance band. */
   sight?: SightBandInput
   /** The project's grade rule: tangents over it are drawn red. Absent judges only the road's vertical standards. */
@@ -1843,21 +1847,13 @@ export function ProfileChart({
                   profileTop,
                   profileBottom,
                 )
-                let baseline = sorted
-                if (baseline.length < 2) {
-                  const first = analysis.stations[0],
-                    last = analysis.stations[analysis.stations.length - 1]
-                  if (!finite(first?.designElevation) || !finite(last?.designElevation)) return
-                  baseline = [
-                    { id: `pvi-${Date.now()}-start`, chainage: 0, elevation: first.designElevation, curveLength: 0 },
-                    {
-                      id: `pvi-${Date.now()}-end`,
-                      chainage: analysis.length,
-                      elevation: last.designElevation,
-                      curveLength: 0,
-                    },
-                  ]
-                }
+                const baseline = pviBaseline(
+                  sorted,
+                  analysis.stations,
+                  analysis.length,
+                  (end) => `pvi-${Date.now()}-${end}`,
+                )
+                if (!baseline) return
                 if (baseline.some((p) => Math.abs(p.chainage - chainage) < MIN_PVI_GAP_M)) return
                 onVerticalChange(
                   [
@@ -2457,9 +2453,10 @@ export function ProfileChart({
                   fontSize="10.5"
                   data-testid="road-profile-design-only"
                 >
-                  {fileGround
-                    ? 'Ground from the design file, along the centreline · no terrain loaded'
-                    : 'Design only · no terrain under this road'}
+                  {emptyNote ??
+                    (fileGround
+                      ? 'Ground from the design file, along the centreline · no terrain loaded'
+                      : 'Design only · no terrain under this road')}
                 </text>
               )}
               {editing.cursor(f, width)}

@@ -8,6 +8,8 @@ import { SelectField } from '@/components/ui/form-field'
 import { LayerList, type LayerListGroup } from '@/components/ui/layer-list'
 import { SheetSymbolSwatch } from '@/components/ui/sheet-symbol-swatch'
 import { MapSheetSetup } from '@/components/ui/map-sheet-setup'
+import { MapSheetLayoutEditor } from '@/components/ui/map-sheet-layout-editor'
+import type { PanelFit } from '@/lib/mapSheet/sheetLayout'
 import { blockFacts } from '@/lib/forestry/blockSheet/blockFacts'
 import {
   SHEET_LAYER_GROUPS,
@@ -143,6 +145,8 @@ function stored(): BlockSheetSettings {
  */
 export function useBlockSheet(project: RoadProject, terrain: TerrainSource | null, onStyleLibraryChange?: () => void) {
   const [settings, setSettings] = useState<BlockSheetSettings>(stored)
+  // The panels' room as the last preview printed them, so the Layout section can say which hide something.
+  const [panelFit, setPanelFit] = useState<readonly PanelFit[] | null>(null)
   const keptLogo = useBranding().logo
   const logo: { name: string; image: RasterImage } | null = useMemo(
     () =>
@@ -267,6 +271,14 @@ export function useBlockSheet(project: RoadProject, terrain: TerrainSource | nul
             {base === 'canopy-height' ? 'canopy surface' : 'terrain'} to work it out from.
           </p>
         ))}
+      <MapSheetLayoutEditor
+        template={preset.template}
+        paper={effective.paper}
+        arrowPt={preset.northArrowPt}
+        value={effective.layout}
+        onChange={(layout) => setSettings({ ...effective, layout })}
+        fit={panelFit}
+      />
       <section aria-label="Layers" className="grid gap-1 border-t pt-3" data-testid="block-sheet-layers">
         <h4 className="text-xs font-semibold">Layers</h4>
         <LayerList
@@ -347,5 +359,15 @@ export function useBlockSheet(project: RoadProject, terrain: TerrainSource | nul
   )
   /** Replaces the settings, e.g. from a saved sheet setup (`SheetSetupLibrary.tsx`). */
   const apply = (next: BlockSheetSettings) => setSettings(parseBlockSheetSettings(next))
-  return { settings: effective, canopy, logo: logo?.image, setup, apply, blocks, seriesBlocks: series }
+  return {
+    settings: effective,
+    canopy,
+    logo: logo?.image,
+    setup,
+    apply,
+    blocks,
+    seriesBlocks: series,
+    /** The page reports each preview's panel room here (`ComposedSheet.panels`). */
+    reportPanelFit: setPanelFit,
+  }
 }

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert, KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
+import { downloadBrandedHtml } from '@/branding/presentation'
 import { downloadText } from '@/lib/download'
 import { AlertList } from './AlertList'
 import { AnalysisTable } from './AnalysisTable'
@@ -168,7 +169,7 @@ export function CurrentWorkspace({
     if (!assessment || !site || !settings) return
     const report = currentAnalysisReport(assessment, bundle, settings, sourceFile, site.bgc)
     if (format === 'json') downloadText(currentAnalysisJson(report), 'cciss-current-analysis.json', 'application/json')
-    else downloadText(currentAnalysisHtml(report), 'cciss-current-analysis.html', 'text/html')
+    else void downloadBrandedHtml(currentAnalysisHtml(report), 'cciss-current-analysis.html')
   }
 
   return (

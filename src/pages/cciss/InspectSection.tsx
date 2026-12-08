@@ -1,7 +1,7 @@
 import type { CategoricalRasterPick } from '@/components/ui/map-categorical-raster'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
-import { traceLabel } from './palette'
+import { traceLabel } from '@/lib/cciss/palette'
 import { feasibilityClass } from './raster'
 import type { SampleState } from './useRasterSource'
 

@@ -196,6 +196,10 @@ This is a stated planning assumption, kept separate from confirmed adoption:
   prices the installed barrel length and barrel count, using the same quantity
   as the rest of the estimate; the horizontal span alone can differ from the
   inclined barrel length. The designer can replace the batch's rate.
+- **A cross-drain added on its own starts the same way.** **Add culvert at
+  station** gives a cross-drain the batch's 600 mm (`DEFAULT_BATCH_PIPE`), so it
+  takes the provisional rate when it is eligible; a RoadEng design's own default
+  size is kept. A stream crossing starts at 800 mm and takes no rate.
 - **Saved values stay as entered.** Opening, importing or loading a project
   does not fill existing zeroes. **Use provisional estimates** explicitly fills
   eligible unpriced cross-drains in one named undo step, preserving entered

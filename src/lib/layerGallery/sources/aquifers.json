@@ -1,0 +1,57 @@
+{
+  "id": "aquifers",
+  "label": "Aquifers",
+  "theme": "water",
+  "detail": "Mapped aquifers with material, productivity and vulnerability.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/ground-water-aquifers",
+  "credit": "Aquifers, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-07",
+  "keywords": ["groundwater", "aquifer"],
+  "opacity": 0.45,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_WATER_MANAGEMENT.GW_AQUIFERS_CLASSIFICATION_SVW",
+    "styles": [
+      {
+        "id": "1759",
+        "label": "All"
+      },
+      {
+        "id": "1778",
+        "label": "By vulnerability"
+      },
+      {
+        "id": "5653",
+        "label": "By subtype"
+      }
+    ],
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "AQUIFER_ID",
+        "label": "Aquifer"
+      },
+      {
+        "field": "NAME",
+        "label": "Name"
+      },
+      {
+        "field": "MATERIAL",
+        "label": "Material"
+      },
+      {
+        "field": "VULNERABILITY",
+        "label": "Vulnerability"
+      },
+      {
+        "field": "PRODUCTIVITY",
+        "label": "Productivity"
+      },
+      {
+        "field": "DEMAND",
+        "label": "Demand"
+      }
+    ]
+  }
+}

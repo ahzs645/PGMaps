@@ -1588,6 +1588,12 @@ preview follows it.
   the title, the map box with the roads and blocks that fall in it, and the scale line, at the scale
   the PDF will print (the header is measured on a scratch page, `mapPdfHeaderTop`). The plan is moved
   only when the PDF is made, not for every setting. The plan as shown previews the capture itself.
+- **A framed page's north arrow and scale bar can be placed** under **Options** with the block
+  sheet's layout editor (`mapPdfLayoutBoxes`, kept as `layout` with the other options): a needle,
+  an arrow or a compass star dragged onto the map (none by default, as the page always printed),
+  and the scale bar as an alternating bar, a line with ticks or the ratio only, kept in the footer
+  or dragged onto the map on a white ground. The sketch and the PDF draw both where the editor
+  puts them. The plan as shown has no frame and no editor.
 - **What is refused, with the reason:** a frame with nothing in it ("There is no road on screen to
   frame"), a frame too large for 1:250,000 on the paper, a scale the plan cannot zoom to, the plan on
   the globe ("Switch the plan to the flat map before printing a framed Map PDF"), and a header that
@@ -1836,17 +1842,21 @@ sheets as one PDF with a cover, for the road on screen or every road (`reportPac
   cannot be deleted). **New project** starts from a block's map files (a folder of shapefiles
   and company map PDFs: the project is placed on the regional DEM under their roads and blocks,
   named after the folder, and the [import review](source-pdf-import.md) opens on it), from a
-  regional DEM around a chosen place (a square
-  1–10 km wide, recorded as the terrain's `bounds` so a reopened project loads the same square),
-  an imported GeoTIFF/LAS/LAZ, the BC LiDAR sample or the training example, and asks for the job's
-  [design standards](review-and-standards.md#design-standards) with starting values filled in. The
-  new project records them as confirmed that day, and its first road takes the running-surface
-  width and the design vehicle. A project always holds
-  at least one road, so the first three start with a straight 300 m road (`starterAlignment`) to
-  drag or replace; the BC sample brings its example road. A project file picked while the
-  workspace is busy opens as soon as it is free, and one picked while a first visit's example
-  road is still loading stops that load (the file replaces it). Opening a project file, and the sidebar's
-  **Training example**, start a new project too; the one that was open stays saved.
+  regional DEM around a chosen place (a town, the open project's centre, the current map view or
+  typed coordinates; a square 1–10 km wide, recorded as the terrain's `bounds` so a reopened
+  project loads the same square; named "Road project near" the town, else by its coordinates,
+  `regionalProjectName`), an imported GeoTIFF/LAS/LAZ, the BC LiDAR sample or the training
+  example, and asks for the job's [design standards](review-and-standards.md#design-standards)
+  with starting values filled in. The new project records them as confirmed that day and starts
+  from the workspace's default settings with those standards, never the open project's settings,
+  crop or breaklines. The first three start with no road: a hidden placeholder
+  (`designPlaceholderId`) holds the design vehicle and anything entered before there is a road,
+  and the first road pegged, sketched, found or loaded takes them (`withAddedAlignments`); the BC
+  sample brings its example road. A project file picked while the workspace is busy opens as soon
+  as it is free, and one picked while a first visit's example road is still loading stops that
+  load (the file replaces it); **Skip the example road** on the busy line, **New project** and
+  **Projects** stop it too. Opening a project file, and the sidebar's **Training example**, start a
+  new project too; the one that was open stays saved.
 - **A project file whose name matches a saved project asks first.** **Replace saved project** opens
   the file in that project's place, overwriting the version in this browser. **Keep both** opens it
   under the next free numbered name, such as "Block 12 spur (2)" (`distinctProjectName`,

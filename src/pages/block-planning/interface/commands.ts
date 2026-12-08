@@ -9,6 +9,8 @@ import {
   FolderOpen,
   Layers,
   LayoutPanelTop,
+  ListTree,
+  Library,
   LayoutTemplate,
   Map as MapIcon,
   MapPinned,
@@ -139,6 +141,18 @@ export const planningCommands = {
     icon: TreePine,
     description:
       'Draw old forest, old interior, the 200 m edges and the ground left out for the schedule and year on the map, from the old forest calculation. Calculate it in Compare first.',
+  },
+  mapLayers: {
+    label: 'Layers',
+    icon: ListTree,
+    kind: 'pane',
+    description: 'The map’s layers: the plan’s own, the layer gallery’s reference layers and the basemap.',
+  },
+  layerGallery: {
+    label: 'Layer gallery',
+    icon: Library,
+    description:
+      'Add reference layers to the map: winter ranges, old growth areas, BEC zones, tenures, parks and more. Reference only, never part of a calculation or a review.',
   },
   previousPeriod: {
     label: 'Earlier period',

@@ -7,6 +7,9 @@ import type { ComparisonData } from './data'
 import { ModelComparisonWorkspace } from './ModelComparisonWorkspace'
 import { ComparisonPreference } from './ComparisonPreference'
 vi.mock('@/components/layout/MapSectionLayout', () => import('@/pages/dev-lidar/testing/mapSectionLayoutStub'))
+vi.mock('@/components/interfaces/RibbonTaskPane', async (importOriginal) =>
+  (await import('@/pages/dev-lidar/testing/ribbonPaneColumnsStub')).ribbonPaneColumnsStub(importOriginal),
+)
 // The InfoTip popover needs a browser window.
 vi.mock('@/components/ui/info-tip', () => ({
   InfoTip: ({ children, label }: { children: ReactNode; label: string }) => <span aria-label={label}>{children}</span>,

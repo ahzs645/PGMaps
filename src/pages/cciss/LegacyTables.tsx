@@ -3,7 +3,7 @@ import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-tabl
 import { TableFrame } from '@/components/ui/table-frame'
 import { ratingLabel, type regionalOutlook } from './legacyAnalysis'
 import type { LegacyComparison } from './legacyComparison'
-import { RATING_COLORS } from './palette'
+import { RATING_COLORS } from '@/lib/cciss/palette'
 
 export const periodLabel = (period: string) => period.replace('_', '–')
 const percent = (value: number | null) => (value == null ? '—' : `${(value * 100).toFixed(1)}%`)

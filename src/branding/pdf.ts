@@ -77,3 +77,39 @@ export async function drawPdfPrintedLogo(
   await drawPdfBrandLogo(pdf, selected, x, y, width, height)
   return !!selected
 }
+
+/**
+ * Sets a writer that names jsPDF's standard Helvetica (`setFont('helvetica', style)`) in the brand's faces instead:
+ * regular and italic text in the body face, bold in the heading face (each registered face has one style), as the
+ * report look sets them. With the brand's PDF fonts off, nothing changes. Other faces a writer names are untouched.
+ */
+export function brandHelvetica(pdf: jsPDF, fonts: PdfBrandFonts) {
+  if (!fonts.custom) return
+  const set = pdf.setFont.bind(pdf)
+  pdf.setFont = ((name: string, style?: string, weight?: string | number) =>
+    name.toLowerCase() === 'helvetica'
+      ? set(style?.toLowerCase().includes('bold') ? fonts.heading : fonts.body, 'normal')
+      : set(name, style, weight)) as typeof pdf.setFont
+  pdf.setFont('helvetica', 'normal')
+}
+
+/** A printed logo already drawn to PNG or JPEG (`printedLogoRaster`), for writers that draw without waiting. */
+export type PdfLogo = { dataUrl: string; format: 'PNG' | 'JPEG'; width: number; height: number }
+
+/**
+ * Draws `logo` fitted in a `width` × `height` box whose top-right corner is (`right`, `top`), against the box's
+ * right edge, so a page's title on the left keeps the rest of the line. Returns the drawn width (0 with no logo).
+ */
+export function drawPdfLogoRight(
+  pdf: jsPDF,
+  logo: PdfLogo | null | undefined,
+  right: number,
+  top: number,
+  width: number,
+  height: number,
+): number {
+  if (!logo || logo.width <= 0 || logo.height <= 0) return 0
+  const box = fitLogoBox(logo, 0, top, width, height)
+  pdf.addImage(logo.dataUrl, logo.format, right - box.width, box.y, box.width, box.height)
+  return box.width
+}

@@ -5,6 +5,7 @@ import { FORM_INPUT_CLASS, FormField, NumberField, SelectField } from '@/compone
 import { CollapsibleSection, InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { PaginationControls } from '@/components/ui/pagination-controls'
 import { StatGroup } from '@/components/ui/stat-group'
+import { downloadBrandedHtml } from '@/branding/presentation'
 import { downloadText } from '@/lib/download'
 import { AlertList } from './AlertList'
 import type { CurrentAssessment, CurrentSettings } from './currentAnalysis'
@@ -126,7 +127,7 @@ export function ShinyReferenceResults({
     if (format === 'json')
       downloadText(referenceComparisonJson(exported), 'cciss-shiny-reference.json', 'application/json')
     else if (format === 'csv') downloadText(referenceComparisonCsv(exported), 'cciss-shiny-reference.csv', 'text/csv')
-    else downloadText(referenceComparisonHtml(exported), 'cciss-shiny-reference.html', 'text/html')
+    else void downloadBrandedHtml(referenceComparisonHtml(exported), 'cciss-shiny-reference.html')
   }
 
   return (

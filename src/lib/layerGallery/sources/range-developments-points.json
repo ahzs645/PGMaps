@@ -1,0 +1,41 @@
+{
+  "id": "range-developments-points",
+  "label": "Range developments, points",
+  "theme": "forest-tenure",
+  "detail": "Range infrastructure mapped as points: cattleguards, gates, troughs, dugouts and corrals.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/range-developments-infrastructure-points",
+  "credit": "Range developments, points, Province of British Columbia (Access Only).",
+  "licence": "Access Only (view, no redistribution)",
+  "checked": "2026-12-07",
+  "keywords": ["cattleguard", "gate", "trough", "range"],
+  "opacity": 0.9,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_FOREST_VEGETATION.RANGE_IMP_FEATURE_PNT_SVW",
+    "styles": [
+      {
+        "id": "1701",
+        "label": "Developments"
+      }
+    ],
+    "minZoom": 10,
+    "identify": [
+      {
+        "field": "IMPROVEMENT_TYPE_CODE",
+        "label": "Development"
+      },
+      {
+        "field": "FIELD_CONDITION_CODE",
+        "label": "Condition"
+      },
+      {
+        "field": "FIELD_OBSERVATION_DATE",
+        "label": "Observed"
+      },
+      {
+        "field": "OWNERSHIP_CODE",
+        "label": "Ownership"
+      }
+    ]
+  }
+}

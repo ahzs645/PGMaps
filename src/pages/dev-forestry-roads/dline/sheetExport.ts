@@ -25,7 +25,7 @@ import { printedLogoSvg } from '@/branding/presentation'
 
 /** Why the sheet cannot be made for this D-line, or null. Its own invalid inputs refuse it. */
 export function dLineSheetUnavailable(line: CableLine | undefined): string | null {
-  if (!line) return 'Draw a D-line in Review first.'
+  if (!line) return 'Draw a D-line first: Draw D-line, from the landing to the tailhold.'
   const frame = dLineFrame(line)
   if (!frame) return 'The D-line’s geometry is invalid: correct its ends or insets.'
   if (frame.lengthM < 1) return 'The D-line has no length.'
@@ -104,6 +104,7 @@ export async function prepareDLineSheet(request: DLineSheetRequest): Promise<DLi
     emptyFields: project.reportSettings?.emptyFields,
     stamp: request.stamp,
     caveat: request.caveat,
+    ...(project.reportSettings?.dLineLayout ? { layout: project.reportSettings.dLineLayout } : {}),
   }
 }
 
@@ -138,6 +139,9 @@ export async function dLineSheetPreview(request: DLineSheetRequest) {
     src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
     width: sheet.width,
     height: sheet.height,
+    /** The left column's room, and the rows the tables left out, for the layout's warnings. */
+    panels: sheet.panels,
+    truncated: sheet.truncated,
     /** The same sheet as a PNG at `SHEET_PNG_DPI`, with the logo, for the clipboard. */
     png: async () => {
       const [{ encodeSheetImages }, { standaloneSheetSvg }, { sheetPngBlob }, { SHEET_PNG_PIXELS_PER_POINT }] =

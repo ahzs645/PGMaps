@@ -16,6 +16,7 @@ import { nearestLandformCandidates, nearestLandformsAlongRoad } from './landform
 import { queryVisualInventory, VISUAL_INVENTORY_SOURCE, type VisualInventoryResult } from './visualInventoryQuery'
 import { formatNumber } from '@/lib/format'
 import { formatKm } from './measureFormat'
+import { visualQualityClass } from './vqo'
 
 export function LandformSuggestions({
   scene,
@@ -30,10 +31,17 @@ export function LandformSuggestions({
   onAdopt: (unit: BcSensitivityUnit) => void
 }) {
   const [attempt, setAttempt] = useState(0)
-  const [searchMode, setSearchMode] = useState<'road' | 'block'>('road')
+  // Near the block by default when there is one: the landform assessed is the one the block sits on. Until the
+  // reviewer chooses, the default follows the scene.
+  const [chosenSearchMode, setSearchMode] = useState<'road' | 'block' | null>(null)
   const [blockId, setBlockId] = useState('')
   const [shownId, setShownId] = useState<string | null>(null)
   const blocks = scene.targets.filter((t) => t.role === 'block')
+  const searchMode = chosenSearchMode ?? (blocks.length ? 'block' : 'road')
+  // Units already adopted as a landform, and the one assessed against.
+  const adopted = new Map(
+    scene.targets.flatMap((t) => (t.role === 'landscape' && t.inventoryUnitId ? [[t.inventoryUnitId, t.id]] : [])),
+  )
   const selected = blocks.find((b) => b.id === blockId) ?? blocks.find((b) => b.id === defaultBlockId) ?? blocks[0]
   const b = selected ? polygonBounds(selected.geometry) : null
   const lng = b ? (b[0] + b[2]) / 2 : scene.viewpoint.coordinates[0]?.[0]
@@ -196,11 +204,11 @@ export function LandformSuggestions({
                   title={title}
                   subtitle={`${
                     unit.objectiveId
-                      ? `Established: ${unit.objectiveId}`
+                      ? `Established: ${visualQualityClass(unit.objectiveId).label}`
                       : unit.recommendedId
-                        ? `Recommended only: ${unit.recommendedId}`
+                        ? `Recommended only: ${visualQualityClass(unit.recommendedId).label}`
                         : 'No objective recorded'
-                  } · VAC ${unit.vac ?? 'unrated'}`}
+                  } · VAC ${unit.vac ?? 'unrated'}${adopted.has(unit.id) ? ' · adopted' : ''}`}
                   leading={<MapPin className="mt-1 size-3 text-muted-foreground" aria-hidden="true" />}
                   selected={shown}
                   aria-label={`Show boundary: ${title}`}
@@ -211,9 +219,13 @@ export function LandformSuggestions({
                 />
                 {shown && (
                   <ResultRowDetail>
-                    <Button size="sm" className="touch:h-10" onClick={() => onAdopt(unit)}>
-                      Use candidate
-                    </Button>
+                    {adopted.get(unit.id) === scene.activeLandformId ? (
+                      <p className="text-2xs text-muted-foreground">Adopted: the landform assessed against.</p>
+                    ) : (
+                      <Button size="sm" className="touch:h-10" onClick={() => onAdopt(unit)}>
+                        {adopted.has(unit.id) ? 'Assess against it' : 'Use candidate'}
+                      </Button>
+                    )}
                   </ResultRowDetail>
                 )}
               </li>
