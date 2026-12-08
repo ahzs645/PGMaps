@@ -13,7 +13,7 @@ import type { ReviewCase } from '@/lib/legal/review/reviewCase'
 import { REVIEW_SCOPES, scopeInstruments, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import type { LegalScenario } from '@/lib/legal/scenarios/scenarios'
-import { caseGroundState, ENTERED_IN, type LegalCase } from '../reviewFile'
+import { approvalFootprintOf, caseGroundState, ENTERED_IN, type LegalCase } from '../reviewFile'
 import { CaseGround } from './CaseGround'
 import { CasePlans } from './CasePlans'
 import { CaseScenarioPanel } from './ScenarioSection'
@@ -105,6 +105,9 @@ export function CaseReviewStep({
         defaultView="todo"
         enteredIn={ENTERED_IN}
         caseLabel={REVIEW_SCOPES[legalCase.scope].caseLabel}
+        approvalFootprint={
+          legalCase.scope === 'landscape' || legalCase.scope === 'view' ? undefined : approvalFootprintOf(legalCase)
+        }
         testId="legal-review-case"
       />
     </div>

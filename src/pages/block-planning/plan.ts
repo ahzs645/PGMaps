@@ -45,6 +45,7 @@ import {
   type MackenzieOldForestChoices,
 } from './oldForest/mackenzieRecord'
 import type { ReviewCase } from '@/lib/legal/review/reviewCase'
+import { parseApprovalCase } from '@/lib/legal/review/approvalCase'
 export type { ReviewCase } from '@/lib/legal/review/reviewCase'
 
 export const PLAN_FORMAT = 'pgmaps-block-plan/v2'
@@ -1009,7 +1010,13 @@ function parseReview(value: unknown, label: string): ReviewCase {
   const selected = list(r.selected, `${label} releases`, 100).map((v) => text(v, `${label} release`))
   if (typeof r.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.date))
     throw Error(`${label} date must be YYYY-MM-DD.`)
-  return { selected, date: r.date, sets: object(r.sets ?? {}, `${label} facts`) as Record<string, FactSet> }
+  const approval = parseApprovalCase(r.approval)
+  return {
+    selected,
+    date: r.date,
+    sets: object(r.sets ?? {}, `${label} facts`) as Record<string, FactSet>,
+    ...(approval ? { approval } : {}),
+  }
 }
 
 /** Reads a v2 plan. Fact sets inside reviews are checked against their packs by the caller. */

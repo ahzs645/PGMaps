@@ -9,12 +9,13 @@
  * and every finding is the shared evaluator's. DOM- and network-free.
  */
 import type { Geometry, MultiPolygon, Polygon } from 'geojson'
-import { shapeSignature } from '@/lib/geo/shapeSignature'
+import { hashKey, shapeSignature } from '@/lib/geo/shapeSignature'
 import { groundReadDate, groundReadServes, parseGroundRead, type GroundRead } from '@/lib/legal/ground/groundRecord'
 import { assess } from '../../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import { caseInputs, type Measurement } from '@/lib/legal/review/measurements'
 import type { LandscapeReview } from '@/lib/legal/review/landscapeSignals'
+import { approvalReview } from '@/lib/legal/review/approvalRouting'
 import { reviewOutcome } from '@/lib/legal/review/outcome'
 import { findingCounts, questions } from '@/lib/legal/review/questions'
 import { worklist } from '@/lib/legal/review/worklist'
@@ -66,6 +67,12 @@ export function caseFootprint(c: Pick<LegalCase, 'shape'>): Polygon | MultiPolyg
     return polygons.length ? { type: 'MultiPolygon', coordinates: polygons } : null
   }
   return null
+}
+
+/** A decision can cover a line or point as well as an area. */
+export function approvalFootprintOf({ shape }: Pick<LegalCase, 'shape'>) {
+  if (!shape) return 'no-shape'
+  return shape.type === 'GeometryCollection' ? hashKey(JSON.stringify(shape)) : shapeSignature(shape)
 }
 
 /** How a case's ground read is keyed: the case, and the signature of the footprint read. */
@@ -420,6 +427,12 @@ export function reviewRecord(file: ReviewFile, library: readonly Pack[], made: s
         scope: c.scope,
         ...(c.shape ? { shape: c.shape } : {}),
         ...(c.note ? { note: c.note } : {}),
+        ...(c.review.approval
+          ? {
+              approval: c.review.approval,
+              approvalPathway: approvalReview(c.review.approval, c.review.date, approvalFootprintOf(c)),
+            }
+          : {}),
         ...(c.scenario ? { scenario: c.scenario } : {}),
         ...(c.groundRead ? { groundRead: c.groundRead } : {}),
         ...('error' in result ? { error: result.error } : { assessment: result.assessment }),
