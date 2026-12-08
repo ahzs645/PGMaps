@@ -10,6 +10,8 @@ import {
   withAddedAlignments,
 } from './investigationWorkspace'
 import type { RoadProject } from './types'
+import { applyJobStandardsToNewProject } from './jobStandards'
+import { DEFAULT_DESIGN_STANDARDS } from './designStandards'
 
 /** Invented fixture reproducing the old application's untouched 300 m starter, not a BC record. */
 function legacyStudy(): RoadProject {
@@ -87,6 +89,26 @@ describe('access investigation workspace contract', () => {
       'first-road',
       'second-road',
     ])
+  })
+
+  it('gives the first road what New project put on the placeholder, and keeps what the road brings', () => {
+    const empty = parseProject(startInvestigationDesign(parseProject(legacyStudy())))
+    const design = applyJobStandardsToNewProject(empty, {
+      maxGradePercent: 10,
+      minRadius: 25,
+      standards: { ...DEFAULT_DESIGN_STANDARDS, designVehicle: 'log-truck-pole-trailer' },
+    })
+    const placeholder = design.alignments.find((a) => a.id === design.designPlaceholderId)!
+    expect(placeholder.vehicleCheck).toBeDefined()
+    const first = { ...starterAlignment([-122.7, 53.9]), id: 'first-road', name: 'Road 1' }
+    const mapped = { ...starterAlignment([-122.71, 53.9]), id: 'mapped', name: 'Mapped', mappedRoad: {} as never }
+    const next = withAddedAlignments(design, [mapped, first])
+    expect(next.alignments.find((a) => a.id === 'first-road')!.vehicleCheck).toEqual(placeholder.vehicleCheck)
+    // A mapped road is a record: it takes nothing from the placeholder.
+    expect(next.alignments.find((a) => a.id === 'mapped')!.vehicleCheck).toBeUndefined()
+    const own = { ...placeholder.vehicleCheck!, vehicle: { ...placeholder.vehicleCheck!.vehicle, name: 'Own truck' } }
+    const kept = withAddedAlignments(design, [{ ...first, vehicleCheck: own }])
+    expect(kept.alignments[0].vehicleCheck?.vehicle.name).toBe('Own truck')
   })
 
   it('starts a design from a chosen road, and rejects a placeholder that is not the only road', () => {

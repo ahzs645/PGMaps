@@ -85,7 +85,7 @@ is typed survives switching.
 
 | Step | Handbook | In the sidebar |
 | --- | --- | --- |
-| 1 · Identify the VQO and viewpoints | 3.1 | **Start from** (Tabor sample, Purden Lake, roadside demo, new site; each button's tooltip describes the scenario and lists what its scene holds, counted by `scenarioSummary.ts`; under them *Open a project…* and, when this browser kept another site, *Reopen previous site*); **Road or viewpoint** (*Assess from*: a view of interest, or a length of road drawn, imported or snapped); folded *Which roads see the block*; **Cutblocks** with their objective and harvest system; **Landform and objective** (folded *Sub-landforms* inside); folded *Existing openings*, *Find a landform from the terrain*, *Find a landform in the BC inventory* and *Look up this map view* |
+| 1 · Identify the VQO and viewpoints | 3.1 | **Start from** (Tabor sample, Purden Lake, roadside demo, new site; each button's tooltip describes the scenario and lists what its scene holds, counted by `scenarioSummary.ts`; under them *Open a project…* and, when this browser kept another site, *Reopen previous site*); **Cutblocks** with their objective and harvest system (first, because a view faces a block and the road is assessed for what it sees of them); **Road or viewpoint** (*Assess from*: a view of interest, or a length of road drawn, imported or snapped); folded *Which roads see the block*; **Landform and objective** (folded *Sub-landforms* inside); folded *Existing openings*, *Find a landform from the terrain*, *Find a landform in the BC inventory* and *Look up this map view* |
 | 2 · Visit the viewpoints | 3.2 | **Views of interest** (planned on the plan and captured without driving; each row holds everything about that view: its record with significance and 3.2.1 type, its field photos, the crew's *Real and reachable* check, its key-viewpoint choice, its own place, lens and surveyed eye and, at the view stood at, the field photo line-up; see **Views of interest** below) and under it *Add from viewpoints and rec sites*; *Look from the road*, and while in the road view the stand (folded *Block colours*, **Existing forest and regrowth**; how the view looks is the road view bar's *View options*, the timber it is drawn with its *Drawn timber* popover); on the road only, **Road viewpoint** (its 3.2.1 type and, at a stand, the surveyed eye; a view keeps both in its row); folded *Field photos* (the road's photo line-up, then the attachments); folded *Field brief and crew checklist* (its file comes from *Save & export*) |
 | 3 · Design and simulate | 3.3 | **Run assumptions** (active landform, year, green area, existing disturbance), **Simulation** (the run), **Wildlife tree patches** (draw one on the plan), **Results**, then folded *Planning thresholds*, the design alternatives and the diagnostics (each its own fold, never a fold inside a fold). *Simulation settings* are the settings icon right of the sidebar's title (`SimulationSettings.tsx`), compact rows grouped Viewer, Detail, Timber and Landform; every one is a run input |
 | 4 · Assess against the VQO | 3.4 | *Assessing from* (the group of views of interest the judgements are for; see **Step 4 per group of views** below), **Ocular assessment** (3.4.1), **Percent alteration** (3.4.2), **Design adjustments** (3.4.3) |
@@ -1344,7 +1344,9 @@ and leaves the slot as it was; only a site whose project would pass
 once: save it as a project, discard it, or stay.
 
 **The open site across a reload** (`siteCheckpoint.ts`, DOM-free;
-`useSiteCheckpoint.ts`). The scene, the saved views of the scene open, the
+`useSiteCheckpoint.ts`). A stored scene opens again as it was, however little
+it holds; only a new site with nothing put on it (`untouchedNewSite`) opens on
+the sample instead. The scene, the saved views of the scene open, the
 workspace, the attachments and the own photos each have a store of their own.
 The rest (views shelved at other places, every view's picture, caption,
 analysis sheet and viewpoint record, before-harvest renders, engine figures,
@@ -2200,6 +2202,12 @@ terrain on. Play drives it along at a chosen speed; the profile chart doubles as
 the scrubber. Facing a block pitches the camera at it, and the sample points
 narrow to what *that* point on the road can see — red ground appears and
 disappears as ridges pass in front of it.
+
+Use **Hide road view controls** in the playback bar to clear the large panel
+from the scene. **Show controls** brings it back without resetting the camera,
+playback, or options. You can still drag the view or focus the map to use its keys.
+In the roadside demo, **Show controls** shares the opening cue's panel with
+**View opening** and **Replay approach** while the playback bar is hidden.
 
 A resize of the road view (*Fullscreen*, a pane drag, the window) places the
 camera again: MapLibre keeps the zoom and centre through a resize, and at eye
@@ -3516,8 +3524,9 @@ the terrain component's layer and adds none. Display only.
 
 ### The far forest
 
-**Distant trees** (View options, off by default; `driveForestTerrain.ts`) adds a background band,
+**Distant trees** (View options; `driveForestTerrain.ts`) adds a background band,
 one stem for every 160 m, out to 8 km when the road and assessment terrain cover a smaller scene.
+It starts on in the roadside demo and off for other new scenes.
 It reads its own coarse terrain mosaic (up to 25 DEM tiles at zoom 9–11) and VRI's open ground over
 the same square, each kept by request so a road view closed and opened again gets the very read it
 had. Only a whole read is kept (no terrain tile missing, no inventory tile failed, capped or cut
@@ -4194,7 +4203,7 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   WebGPU. SmartImposter's atlases use BC3 and BC5 texture compression. Worldgen
   can use WebGL2.
 - **SmartImposter.** Build with the toolchain in `vendor/smartimposter-webgpu/toolchain.json`
-  and Rust's `wasm32-unknown-unknown` target. The integration uses PGMaps' 16 generated species and form drawings, with close meshes, 144
+  and Rust's `wasm32-unknown-unknown` target. By default the integration uses PGMaps' 16 generated species and form drawings, with close meshes, 144
   baked views per drawing for the depth impostors, far crowns and traced shadows.
   Live resolution and frame limit are in **Trees**. The preview uses the scene's
   terrain, harvest phase, water and crown closure. At water boundaries, DEM posts
@@ -4202,6 +4211,14 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   extends at least 64 m in all four grid directions, the renderer allows up to
   4 m of disagreement with the DEM to keep lake interiors continuous. The standalone preview opens
   exported 3D scene files and has a sample forest. [Standalone preview instructions](https://github.com/ahzs645/SmartImposter-WebGPU/blob/pgmaps-integration/README.md)
+- **Licensed Megaplant sources.** `scripts/forestry/smartimposter-usd.py` converts a
+  Y-up Quixel Megaplant USD export with its referenced foliage USD into a model for the
+  existing baker. It requires `usd-core`, `numpy` and `fast-simplification`. For example,
+  run `python scripts/forestry/smartimposter-usd.py /path/to/Tree_Baltic_Pine_01_C.usd pine /private/models/pine.json`,
+  then `PGMAPS_SMARTIMPOSTER_MODELS_DIR=/private/models npm run engines:build`.
+  Each file replaces the matching drawing, and the converted geometry and USD diffuse colours are used in the preview.
+  Keep licensed sources and converted model files outside the repository. Generated engine assets
+  made with these sources carry the source asset's license. The upstream demo pack has separate licensing.
 - **Saved evidence.** PGMaps supplies saved views, *Image* and the assessment.
   SmartImposter draws the live Road View. Worldgen and Nanite can supply the
   analysis sheet. A change in tree shape moved screening by 10–12 points in the

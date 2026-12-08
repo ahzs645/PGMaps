@@ -17,7 +17,7 @@ import { ClearingPanel, SlopeStakePanel } from './BuilderSchedulePanels'
 import { SweptPathPanel, type VehicleToolsProps } from './SweptPathPanel'
 import { GradeCell, GradeHoldPicker } from './GradeScheduleFields'
 import { ScheduleToolbar, ScheduleToolbarContext } from './scheduleToolbar'
-import type { GradeHold } from './gradeEdit'
+import { pviBaseline, type GradeHold } from './gradeEdit'
 import type { SweptManeuver, SweptPathResult } from './sweptPath'
 import type { JunctionTurnProps } from './JunctionTurnPanel'
 import type { Alignment, RoadAnalysis, TerrainMetadata, VehicleCheck, VerticalPoint } from './types'
@@ -76,6 +76,8 @@ export function DesignSchedules({
     /* Invalid intermediate geometry is reported by the workspace. */
   }
   const at = nearestStation(analysis.stations, station)
+  // A road following the ground first takes PVIs at its ends, or the one added would level it.
+  const controlBaseline = pviBaseline(alignment.vertical, analysis.stations, analysis.length, () => crypto.randomUUID())
   const update = (id: string, patch: Partial<VerticalPoint>) =>
     onVerticalChange?.(
       alignment.vertical.map((v) => (v.id === id ? { ...v, ...patch } : v)).sort((a, b) => a.chainage - b.chainage),
@@ -176,12 +178,17 @@ export function DesignSchedules({
                   className="size-8 shrink-0"
                   aria-label="Add control at selected station"
                   title={`Add a vertical control at the selected station · ${alignment.vertical.length} control${alignment.vertical.length === 1 ? '' : 's'} now`}
-                  disabled={!onVerticalChange || at?.designElevation == null || alignment.vertical.length >= 500}
+                  disabled={
+                    !onVerticalChange ||
+                    at?.designElevation == null ||
+                    alignment.vertical.length >= 500 ||
+                    !controlBaseline
+                  }
                   onClick={() => {
-                    if (at?.designElevation == null) return
+                    if (at?.designElevation == null || !controlBaseline) return
                     onVerticalChange?.(
                       [
-                        ...alignment.vertical.filter((v) => Math.abs(v.chainage - at.chainage) > 0.001),
+                        ...controlBaseline.filter((v) => Math.abs(v.chainage - at.chainage) > 0.001),
                         {
                           id: crypto.randomUUID(),
                           chainage: at.chainage,

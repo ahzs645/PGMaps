@@ -34,6 +34,7 @@ import { DEFAULT_ROUTE_OPTIONS } from './routing'
 import { DEFAULT_DRAINAGE_SETTINGS } from './drainageRun'
 import { loadRegionalTerrain, localMetricGrid } from './terrain'
 import { parseProject } from './project'
+import { withAddedAlignments } from './investigationWorkspace'
 import { departureBearingAt } from './haulDestination'
 import { projectHaulField } from './haulReview'
 import type { JunctionOrientation } from './junctionOrientation'
@@ -385,18 +386,21 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
       const road = run.origin
         ? accessConnector(row, run.origin, run.scope, run.picked ? 'chosen' : 'nearest')
         : row.alignment
-      const next = parseProject({
-        ...project,
-        ...(run.regional
-          ? {
-              name: `${project.name} · regional access`.slice(0, 200),
-              terrain: run.regional.metadata,
-              scenario: undefined,
-            }
-          : {}),
-        alignments: [...project.alignments, road],
-        activeAlignmentId: road.id,
-      })
+      const next = parseProject(
+        withAddedAlignments(
+          {
+            ...project,
+            ...(run.regional
+              ? {
+                  name: `${project.name} · regional access`.slice(0, 200),
+                  terrain: run.regional.metadata,
+                  scenario: undefined,
+                }
+              : {}),
+          },
+          [road],
+        ),
+      )
       p.onReviewRoad?.(null)
       if (run.regional) {
         // Regional terrain is a separate reconnaissance project; the original stays saved as it was.

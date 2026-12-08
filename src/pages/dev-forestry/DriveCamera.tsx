@@ -3,8 +3,18 @@ import { useSizeFold, type FoldThresholds } from '@/hooks/useSizeFold'
 import { StyledSelect } from '@/components/ui/form-field'
 import type { MutableRefObject, ReactNode } from 'react'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, TriangleAlert, X } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  PanelBottomClose,
+  PanelBottomOpen,
+  RotateCcw,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { useMap } from '@/components/ui/map'
@@ -46,6 +56,8 @@ type Props = {
   actions?: ReactNode
   /** One status line under the controls (loading, saved, data issues); nothing when idle. */
   status?: ReactNode
+  /** The roadside demo's cue and shortcuts, kept together with Show controls when collapsed. */
+  guidance?: ReactNode
   /** Standing at one spot (a viewpoint's pullout): no playback, scrubber or speed, only looking and walking. */
   spot?: boolean
   elevation: ElevationSource | null
@@ -140,6 +152,20 @@ export function DriveCamera(props: Props) {
   const narrowView = useSizeFold(useElementSize(map?.getContainer()).width, NARROW_VIEW, phone)
   const [optionsChoice, setOptionsChoice] = useState<boolean | null>(null)
   const optionsExpanded = optionsChoice ?? !narrowView
+  const [controlsHidden, setControlsHidden] = useState(false)
+  const controlsId = useId()
+  const moveToggleFocus = useRef(false)
+  const controlsToggleRef = useCallback((button: HTMLButtonElement | null) => {
+    if (button && moveToggleFocus.current) {
+      moveToggleFocus.current = false
+      button.focus({ preventScroll: true })
+    }
+  }, [])
+  const toggleControls = () => {
+    moveToggleFocus.current = true
+    if (!controlsHidden) heldRef.current.clear()
+    setControlsHidden(!controlsHidden)
+  }
   // The animation frame reads the latest look and props without the effect
   // below being torn down and rebuilt, which would restart playback per render.
   const viewRef = useRef(view)
@@ -398,6 +424,21 @@ export function DriveCamera(props: Props) {
       {props.status}
     </div>
   )
+  const showControls = controlsHidden && (
+    <Button
+      ref={controlsToggleRef}
+      variant="outline"
+      size="xs"
+      className="pointer-events-auto shrink-0 self-end touch:h-10"
+      aria-label="Show road view controls"
+      aria-controls={controlsId}
+      aria-expanded={false}
+      onClick={toggleControls}
+    >
+      <PanelBottomOpen aria-hidden="true" />
+      Show controls
+    </Button>
+  )
   return (
     <MapOverlay
       position="bottom-center"
@@ -407,12 +448,26 @@ export function DriveCamera(props: Props) {
       className={cn(
         'left-3 right-3 flex translate-x-0 flex-col gap-1.5 border-0 bg-transparent text-xs shadow-none backdrop-blur-none md:left-1/2 md:right-auto md:w-[min(46rem,calc(100%-6rem))] md:-translate-x-1/2',
         BAR_BOTTOM,
+        controlsHidden && 'pointer-events-none',
       )}
       role="region"
       aria-label="Road view controls"
     >
       {notices}
+      {props.guidance ? (
+        <div
+          className="pointer-events-auto flex max-w-full flex-wrap items-end justify-end gap-1.5 self-center rounded-md border border-border bg-background/95 px-2 py-1 text-2xs leading-4 shadow-sm"
+          data-testid="road-view-guidance"
+        >
+          {props.guidance}
+          {showControls}
+        </div>
+      ) : (
+        showControls
+      )}
       <div
+        id={controlsId}
+        hidden={controlsHidden}
         className="rounded-lg border border-border bg-background/95 px-2.5 py-2 shadow-lg"
         data-testid="road-view-bar"
       >
@@ -481,6 +536,19 @@ export function DriveCamera(props: Props) {
               onClick={() => setOptionsChoice(!optionsExpanded)}
             >
               {optionsExpanded ? 'Hide options' : 'Show options'}
+            </Button>
+            <Button
+              ref={controlsHidden ? undefined : controlsToggleRef}
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Hide road view controls"
+              aria-controls={controlsId}
+              aria-expanded={true}
+              title="Hide road view controls"
+              className="touch:h-10 touch:w-10"
+              onClick={toggleControls}
+            >
+              <PanelBottomClose aria-hidden="true" />
             </Button>
             {/* Off the road, the reset also walks back, and turns amber to say the
             red ground is still the nearest station's view rather than this spot's. */}

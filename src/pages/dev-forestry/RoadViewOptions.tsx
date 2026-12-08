@@ -175,6 +175,78 @@ export function RoadViewOptions({
   const engineOptions = useEngineBrowserOptions()
   const setEnvironment = (change: Partial<EngineEnvironmentChoice>) =>
     onDriveChange({ engineEnvironment: { ...drive.engineEnvironment, ...change } })
+  /**
+   * The date, time and clock the light is drawn for (`engineEnvironment`): another engine's sun, or PGMaps' trees under
+   * *Tree light: Site date and time*. Shown in one place at a time: with the engine's options while one draws, else
+   * under *Tree light*.
+   */
+  const siteClockRows = (lit: 'engine' | 'trees') => {
+    const prefix = lit === 'engine' ? 'Engine' : 'Tree light'
+    return (
+      <>
+        <Row
+          stacked
+          label="When"
+          info={
+            lit === 'engine' ? (
+              <InfoTip label="About the engine's light">
+                Where the sun stands in the engine&apos;s picture: this date and time on the site&apos;s clock. Display
+                only, like the engine itself: PGMaps&apos; own drawing and every figure ignore it.
+              </InfoTip>
+            ) : (
+              <InfoTip label="About the trees' light">
+                The date and time the trees are lit for, on the site&apos;s clock: the same clock the other renderers
+                are given. A light only: every tree covers the same part of the view.
+              </InfoTip>
+            )
+          }
+        >
+          <span className="flex gap-1">
+            <input
+              type="date"
+              aria-label={`${prefix} date`}
+              className={cn(SELECT_CLASS, 'flex-1')}
+              value={
+                drive.engineEnvironment.date ?? localDate(new Date(), drive.engineEnvironment.timeZone ?? undefined)
+              }
+              onChange={(event) => setEnvironment({ date: event.target.value || null })}
+            />
+            <input
+              type="time"
+              aria-label={`${prefix} time`}
+              className={cn(SELECT_CLASS, 'w-[6.5rem] flex-none')}
+              value={drive.engineEnvironment.time}
+              onChange={(event) => setEnvironment({ time: event.target.value || '14:00' })}
+            />
+          </span>
+        </Row>
+        <Row
+          label="Clock"
+          info={
+            <InfoTip label="About the site's clock">
+              The time zone the date and time are read in. From the site takes B.C.&apos;s clock at the road: Pacific,
+              Mountain in the East Kootenay, Mountain standard all year in the Peace, Fort Nelson and Creston. The same
+              entry then means the same moment on any computer.
+            </InfoTip>
+          }
+        >
+          <StyledSelect
+            aria-label={`${prefix} time zone`}
+            className={SELECT_CLASS}
+            value={drive.engineEnvironment.timeZone ?? ''}
+            onChange={(event) => setEnvironment({ timeZone: event.target.value || null })}
+          >
+            <option value="">From the site</option>
+            {SITE_TIME_ZONES.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.label}
+              </option>
+            ))}
+          </StyledSelect>
+        </Row>
+      </>
+    )
+  }
   return (
     <div className="flex h-[26rem] max-h-[inherit] flex-col" data-testid="road-view-options">
       <TabBar
@@ -468,60 +540,7 @@ export function RoadViewOptions({
               {drive.renderer !== 'pgmaps' && (
                 <>
                   <EngineRenderControls renderer={drive.renderer} />
-                  <Row
-                    stacked
-                    label="When"
-                    info={
-                      <InfoTip label="About the engine's light">
-                        Where the sun stands in the engine&apos;s picture: this date and time on the site&apos;s clock.
-                        Display only, like the engine itself: PGMaps&apos; own drawing and every figure ignore it.
-                      </InfoTip>
-                    }
-                  >
-                    <span className="flex gap-1">
-                      <input
-                        type="date"
-                        aria-label="Engine date"
-                        className={cn(SELECT_CLASS, 'flex-1')}
-                        value={
-                          drive.engineEnvironment.date ??
-                          localDate(new Date(), drive.engineEnvironment.timeZone ?? undefined)
-                        }
-                        onChange={(event) => setEnvironment({ date: event.target.value || null })}
-                      />
-                      <input
-                        type="time"
-                        aria-label="Engine time"
-                        className={cn(SELECT_CLASS, 'w-[6.5rem] flex-none')}
-                        value={drive.engineEnvironment.time}
-                        onChange={(event) => setEnvironment({ time: event.target.value || '14:00' })}
-                      />
-                    </span>
-                  </Row>
-                  <Row
-                    label="Clock"
-                    info={
-                      <InfoTip label="About the site's clock">
-                        The time zone the date and time are read in. From the site takes B.C.&apos;s clock at the road:
-                        Pacific, Mountain in the East Kootenay, Mountain standard all year in the Peace, Fort Nelson and
-                        Creston. The same entry then means the same moment on any computer.
-                      </InfoTip>
-                    }
-                  >
-                    <StyledSelect
-                      aria-label="Engine time zone"
-                      className={SELECT_CLASS}
-                      value={drive.engineEnvironment.timeZone ?? ''}
-                      onChange={(event) => setEnvironment({ timeZone: event.target.value || null })}
-                    >
-                      <option value="">From the site</option>
-                      {SITE_TIME_ZONES.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.label}
-                        </option>
-                      ))}
-                    </StyledSelect>
-                  </Row>
+                  {siteClockRows('engine')}
                   <Row
                     label="Sun"
                     info={
@@ -689,9 +708,10 @@ export function RoadViewOptions({
                 info={
                   <InfoTip label="About tree light">
                     Fixed lights every tree from the same late-morning direction, as the page always has. Site date and
-                    time lights them from where the sun is at the date and time set for the view (the same clock the
-                    other renderers are given), kept at least 12° above the horizon so a low sun does not turn the stand
-                    black. A light only: every tree covers the same part of the view.
+                    time lights them from where the sun is at the date and time set for the view (set below, or in
+                    General with another renderer&apos;s options while one draws: the same clock it is given), kept at
+                    least 12° above the horizon so a low sun does not turn the stand black. A light only: every tree
+                    covers the same part of the view.
                   </InfoTip>
                 }
               >
@@ -705,6 +725,7 @@ export function RoadViewOptions({
                   <option value="site">Site date and time</option>
                 </StyledSelect>
               </Row>
+              {drive.treeSun === 'site' && drive.renderer === 'pgmaps' && siteClockRows('trees')}
               <Row
                 label="Tree shadows"
                 info={

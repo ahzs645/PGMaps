@@ -1412,7 +1412,13 @@ function Layers(
           ] as [Coordinate, Coordinate])
         : coordinates.length
           ? extent(coordinates)
-          : null
+          : bounds
+            ? // Nothing to frame (a design with no road and nothing loaded): the terrain it will be drawn on.
+              ([
+                [bounds[0], bounds[1]],
+                [bounds[2], bounds[3]],
+              ] as [Coordinate, Coordinate])
+            : null
     const launch = new URLSearchParams(window.location.search)
     if (
       !previousFit.current &&

@@ -58,6 +58,8 @@ describe('blockEvqoRow', () => {
     expect(row.establishedPercent).toBeCloseTo(100, 0)
     expect(row.topClassId).toBe('retention')
     expect(row.shares[0].polygonNumbers).toEqual(['2'])
+    // Named by unit too, so the reviewer can adopt the unit the block lies on.
+    expect(row.shares.map((share) => share.unitIds)).toEqual([['2'], ['1']])
   })
 
   it('ignores units with no established objective and slivers along an edge', () => {

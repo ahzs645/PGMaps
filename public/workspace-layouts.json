@@ -152,7 +152,7 @@
               "label": "Cost estimate",
               "primary": "fullCosts",
               "rows": 2,
-              "items": ["fullCosts", "cutRate", "fillRate"],
+              "items": ["fullCosts", "costBreakdown", "cutRate", "fillRate"],
               "more": ["surfacingRate", "clearingRate", "haulInputs", "engineering"]
             }
           ]

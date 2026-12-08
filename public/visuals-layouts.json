@@ -135,7 +135,7 @@
               "rows": 2,
               "items": ["export-via-report", "export-block-note", "export-fs1252"]
             },
-            { "label": "Rating", "items": ["viaStatus"] }
+            { "label": "Rating", "primary": "finalRating", "items": ["finalRating", "viaStatus"] }
           ]
         },
         {

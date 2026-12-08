@@ -1,5 +1,6 @@
 import { EXPORT_ITEMS, type RoadExport } from '@/pages/dev-forestry-roads/exportCatalog'
 import {
+  BadgeDollarSign,
   PaintBucket,
   Cuboid,
   DatabaseZap,
@@ -288,6 +289,12 @@ export const workspaceCommands = {
     label: 'Grade along road',
     icon: TrendingUp,
     description: 'The road and ground grade along the road, against the grade limits.',
+  },
+  costBreakdown: {
+    label: 'Cost breakdown',
+    icon: BadgeDollarSign,
+    description:
+      'The road’s covered estimate item by item, with each rate and where along the road the cost falls. Rates are edited here.',
   },
   fullCosts: {
     label: 'Compare route costs',

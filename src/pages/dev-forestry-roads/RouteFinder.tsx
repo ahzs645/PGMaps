@@ -7,6 +7,7 @@ import { NumberField } from './Controls'
 import { RoadSection } from './SidebarParts'
 import { ToolSubsection } from '@/components/ui/tool-section'
 import { parseProject } from './project'
+import { withAddedAlignments } from './investigationWorkspace'
 import { distinctRoadColors } from './roadColors'
 import {
   comparisonSummary,
@@ -306,13 +307,7 @@ export function RouteFinder({
       return false
     }
     if (!roads.length) return true
-    w.commit(
-      parseProject({
-        ...project,
-        alignments: [...project.alignments, ...roads],
-        activeAlignmentId: open.alignment!.id,
-      }),
-    )
+    w.commit(parseProject(withAddedAlignments(project, roads, open.alignment!.id)))
     w.setStation(0)
     return true
   }

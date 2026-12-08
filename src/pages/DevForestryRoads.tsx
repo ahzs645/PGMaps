@@ -189,6 +189,7 @@ import {
   exportUnavailable,
   geoJsonPreview,
   INVALID_INPUT_RULES,
+  ROAD_FREE_EXPORTS,
   MULTI_ROAD_EXPORTS,
   optimalHaulUnavailable,
   STYLE_LIBRARY_EXPORTS,
@@ -518,10 +519,21 @@ function generatedAlignment(points: Coordinate[], name: string, template: RoadTe
   if (minRadiusM > 0) road.points = fitHorizontalRadii(road.points, { kind: 'radius', radiusM: minRadiusM }).points
   return road
 }
+/**
+ * The project's roads, and the blocks they reach, with a little room round them. A design with no road
+ * yet has only its hidden placeholder, a few hundred metres at the terrain's centre, so it gives the
+ * terrain's own extent instead: reloading the regional DEM then keeps the area chosen in New project.
+ */
 const boundsOf = (p: RoadProject): [number, number, number, number] => {
+  const roads = p.alignments.filter((a) => a.id !== p.designPlaceholderId)
+  if (!roads.length) {
+    const terrain = terrainBounds(p.terrain) ?? p.terrain.bounds
+    if (terrain) return [terrain[0], terrain[1], terrain[2], terrain[3]]
+  }
+  const shown = roads.length ? roads : p.alignments
   const coords = [
-    ...p.alignments.flatMap((a) => a.points.map((p) => p.coordinate)),
-    ...reachedBlockCoordinates(p.context, p.alignments),
+    ...shown.flatMap((a) => a.points.map((p) => p.coordinate)),
+    ...reachedBlockCoordinates(p.context, shown),
   ]
   return [
     Math.min(...coords.map((p) => p[0])) - 0.001,
@@ -1164,15 +1176,19 @@ export default function DevForestryRoads({
     },
     [setWorkflowTab, setCollapsed, setControlsOpen],
   )
+  // Another project opened, or an investigation began: nothing drawn, previewed or selected for the
+  // last one stays. Only an investigation also brings its evidence panel forward and refits the plan;
+  // a design keeps the person's layout, and the paths that open one fit it themselves.
+  const clearedFor = useRef<{ opened: number; investigation: boolean } | null>(null)
   useEffect(() => {
-    if (!investigation) return
+    const previous = clearedFor.current
+    clearedFor.current = { opened: w.openedCount, investigation }
+    const switched = !!previous && previous.opened !== w.openedCount
+    if (!investigation && !switched) return
     setMode('inspect')
     setDraft([])
     setActiveProfile(null)
     setPlaying(false)
-    setCollapsed(false)
-    setControlsOpen(true)
-    setFocusPane('plan')
     setCostOpen(false)
     filesDialog.close()
     setCompleteCostOpen(false)
@@ -1187,8 +1203,12 @@ export default function DevForestryRoads({
     setSelectedPoint(null)
     setSelectedCulvertId(undefined)
     setProfileRange(null)
+    if (!investigation) return
+    setCollapsed(false)
+    setControlsOpen(true)
+    setFocusPane('plan')
     setFitRevision((revision) => revision + 1)
-  }, [investigation, w.projectId, setCollapsed, setControlsOpen, setFocusPane, filesDialog])
+  }, [investigation, w.projectId, w.openedCount, setCollapsed, setControlsOpen, setFocusPane, filesDialog])
   const [roadReviewRequest, setRoadReviewRequest] = useState<{ id?: string; sequence: number }>()
   // Opening the comparison is not an edit: the dialog shows the defaults and writes them only when one is changed.
   const openCompleteCosts = () => setCompleteCostOpen(true)
@@ -2649,7 +2669,10 @@ export default function DevForestryRoads({
   /**
    * A new project on `terrain` with no road. A project file always holds one alignment, so the
    * design keeps a hidden placeholder at `centre` (`designPlaceholderId`) until the first road is
-   * pegged, sketched or loaded; it is never drawn, analysed or counted.
+   * pegged, sketched or loaded; it is never drawn, analysed or counted. Its settings are the
+   * workspace defaults with the limits entered in New project (`withNewProjectStandards`), never the
+   * open project's: rates, station spacing, section reach and shrink are that project's content, and
+   * its rates came with evidence (`rateEvidence`) a new project does not carry.
    */
   const startOn = (name: string, terrain: RoadProject['terrain'], terrainSource: TerrainSource, centre: Coordinate) => {
     const placeholder = starterAlignment(centre)
@@ -2666,12 +2689,13 @@ export default function DevForestryRoads({
           context: [],
           cables: [],
           profiles: [],
-          settings: project.settings,
         }),
       ),
       terrainSource,
     )
     setMode('inspect')
+    // The next step is the first road: the ribbon moves to its tab, a sidebar to its first-road panel.
+    setWorkflowTab('design', { reveal: false })
   }
   const createProject = (start: NewProject) => {
     pendingStandards.current = start.standards ?? null
@@ -2814,7 +2838,8 @@ export default function DevForestryRoads({
     )
   /** Opens the file picker for `kind`. `newProject` names the project a terrain file is to start. */
   const requestFile = (kind: FileKind, newProject: string | null = null) => {
-    if (w.busy) return
+    // A file of one's own replaces the first visit's example: stop loading it rather than wait.
+    if (w.busy && !w.skipExampleLoad()) return
     fileKind.current = kind
     // Set on every request, so a cancelled picker cannot leave a later terrain import starting a project.
     pendingProject.current = newProject
@@ -3148,11 +3173,16 @@ export default function DevForestryRoads({
               ? loadSoftreeTerrain(file, answers)
               : clouds.length
                 ? loadLas(file, answers.verticalReference ?? '', {
-                    ...pointCloud,
+                    // A new project's import keeps the read options but nothing drawn for the open
+                    // project: its crop, its breaklines and its road's corridor.
+                    ...(name === null ? pointCloud : { ...pointCloud, crop: undefined }),
                     additionalFiles: files.slice(1),
                     assumedEpsg: answers.epsg,
-                    preservePath: alignment.points.map((point) => point.coordinate),
-                    breaklines: breaklines?.data,
+                    preservePath:
+                      name === null && !awaitingFirstRoad(project)
+                        ? alignment.points.map((point) => point.coordinate)
+                        : [],
+                    breaklines: name === null ? breaklines?.data : undefined,
                     signal,
                     onProgress: (message) => w.setBusy(`${label}: ${message}`),
                     onTiles: setCropTiles,
@@ -3160,7 +3190,8 @@ export default function DevForestryRoads({
                   })
                 : loadRaster(file, answers.verticalReference ?? '').then((raster) => ({ ...raster, summary: '' })),
           askTerrain,
-          { verticalReference },
+          // A datum typed for the open project's imports is not one for a new project's file: ask.
+          name === null ? { verticalReference } : {},
         )
         if (signal.aborted) return
         if (!loaded) {
@@ -3799,7 +3830,9 @@ export default function DevForestryRoads({
     // A RoadEng terrain opened on its own goes back whole, with no road to calculate.
     const terrainOnlyRoadEng =
       kind === 'roadeng-project' && project.alignments.every((road) => road.id === project.designPlaceholderId)
-    if (calculated && !terrainOnlyRoadEng && !displayedAnalysis.stations.length)
+    // A design with no road yet still makes what reads only the terrain, the plan or a block.
+    const roadFree = awaitingFirstRoad(project) && ROAD_FREE_EXPORTS.has(kind)
+    if (calculated && !terrainOnlyRoadEng && !roadFree && !displayedAnalysis.stations.length)
       throw Error('Calculated results are unavailable. Resolve the model errors before exporting results.')
     const invalid = exportInvalidInput(kind)
     if (invalid && INVALID_INPUT_RULES[kind] === 'refuse')
@@ -4667,7 +4700,7 @@ export default function DevForestryRoads({
   const dLineSheetRequest = (safe: RoadProject) => {
     // The live D-line, so a support layout found or checked on screen is the one printed.
     const line = cableLine
-    if (!line) throw Error('Draw a D-line in Review first.')
+    if (!line) throw Error('Draw a D-line first: Draw D-line, from the landing to the tailhold.')
     const stamp = issueStamp(safe.issue)
     return {
       project: safe,
@@ -5721,6 +5754,8 @@ export default function DevForestryRoads({
     filesDialog.open(kind, isoDate(new Date()))
   }
   function openNewProject() {
+    // A project of one's own replaces the first visit's example: stop loading it rather than wait.
+    w.skipExampleLoad()
     w.dismissExampleStart()
     setNewProjectRequest((n) => n + 1)
     setProjectsOpen(true)
@@ -5748,6 +5783,8 @@ export default function DevForestryRoads({
   }
   const toolbar = investigation && active.toolbar?.header !== 'controls' ? undefined : ribbonPreferences.toolbar
   const noRoad = awaitingFirstRoad(project)
+  // A design with no road and nothing being drawn or profiled: the profile and station bar say so.
+  const roadlessView = noRoad && !investigation && !terrainProfile && !draftAlignment && !numericPegAlignment
   // Nothing is summarised for the stand-in shown while the saved project opens (`w.opening`).
   const summaryAvailable = !investigation && !noRoad && !w.opening
   const summaryTab = toolbar?.groups.find(
@@ -5793,6 +5830,7 @@ export default function DevForestryRoads({
   const exportContext = {
     designPreview: !!(draftAlignment || numericPegAlignment || templatePreview || costPreview),
     hasResults: displayedAnalysis.stations.length > 0,
+    noRoad: noRoad && !investigation,
     invalidInput: exportInvalidInput,
     terrainProfile: !!terrainProfile,
     hasTerrainGrid: !!project.terrain.raster,
@@ -5891,7 +5929,11 @@ export default function DevForestryRoads({
     summarySettings: () => showSummarySettings(),
     fullscreen: toggle,
     plan: () => showPane('plan'),
-    projects: () => setProjectsOpen(true),
+    costBreakdown: () => setCostOpen((open) => !open),
+    projects: () => {
+      w.skipExampleLoad()
+      setProjectsOpen(true)
+    },
     open: () => requestFile('project'),
     export: () => (investigation ? save('project') : openExport('project')),
     import: () => requestFile('terrain'),
@@ -6063,6 +6105,9 @@ export default function DevForestryRoads({
   const designResultsUnavailable = editLocked || noRoad || !!terrainProfile
   // Why a command is unavailable, in the order a user would have to clear them; shown in its tooltip.
   const busyReason = busy ? 'Wait for the current task to finish.' : undefined
+  // The first visit's example road is the one wait that opening or starting a project ends (`skipExampleLoad`).
+  const projectBusy = !!busy && !w.loadingExample
+  const projectBusyReason = projectBusy ? busyReason : undefined
   // A road with no terrain ground anywhere is a design-only road: its station bar reads the
   // design file's centreline ground where there is one ('none' without), never a missing-data warning.
   const designOnlyGround: number | 'none' | null = displayedAnalysis.stations.some((s) => s.groundElevation !== null)
@@ -6107,7 +6152,7 @@ export default function DevForestryRoads({
     },
     haulInputs: { disabled: editLocked || noRoad },
     customizeRibbon: { hidden: !toolbar?.groups.some((group) => group.sections?.length), disabled: false },
-    newProject: { disabled: !!busy, reason: busyReason },
+    newProject: { disabled: projectBusy, reason: projectBusyReason },
     saveProject: { disabled: !!busy, reason: busyReason },
     duplicateRoad: {
       disabled: editLocked || noRoad || roadLimitReached,
@@ -6159,6 +6204,7 @@ export default function DevForestryRoads({
     inspect: { pressed: mode === 'inspect' },
     sectionCsv: {
       disabled: designResultsUnavailable || !at || !!(draftAlignment || numericPegAlignment || templatePreview),
+      reason: resultsReason,
     },
     templates: { disabled: editLocked || noRoad, reason: lockedReason ?? noRoadReason },
     materials: { disabled: editLocked || noRoad, reason: lockedReason ?? noRoadReason },
@@ -6172,8 +6218,14 @@ export default function DevForestryRoads({
     },
     sketch: { disabled: editLocked, reason: lockedReason, pressed: mode === 'sketch' },
     findRoute: {
-      disabled: !!busy || isMappedRoad(alignment),
-      reason: busyReason ?? (isMappedRoad(alignment) ? 'A mapped road compares routes from its own panel.' : undefined),
+      disabled: !!busy || isMappedRoad(alignment) || noRoad,
+      reason:
+        busyReason ??
+        (isMappedRoad(alignment)
+          ? 'A mapped road compares routes from its own panel.'
+          : noRoad
+            ? 'Peg or sketch a road first: the search finds a better line between its ends.'
+            : undefined),
     },
     extend: {
       disabled: editLocked || isMappedRoad(alignment) || noRoad,
@@ -6192,7 +6244,7 @@ export default function DevForestryRoads({
       label: hasDraftPoint ? 'Undo point' : undefined,
     },
     redo: { disabled: !canRedo, reason: 'Nothing to redo.', shortcut: shortcutKeys.redo },
-    projects: { disabled: !!busy },
+    projects: { disabled: projectBusy, reason: projectBusyReason },
     chooseInterface: { disabled: false },
     // Views and files of a road's results need a road; a terrain profile has its own stations and section.
     stations: { disabled: noRoad && !terrainProfile, reason: noRoadReason },
@@ -6208,11 +6260,13 @@ export default function DevForestryRoads({
     cable: { disabled: editLocked, reason: lockedReason, pressed: mode === 'cable' },
     network: { disabled: noRoad, reason: noRoadReason },
     fullCosts: { disabled: editLocked || noRoad, reason: lockedReason ?? noRoadReason },
+    // The Road summary's Cost tile opens the same dialog.
+    costBreakdown: { disabled: designResultsUnavailable, reason: resultsReason, pressed: costOpen },
     stakeout: { disabled: !!busy || noRoad, reason: busyReason ?? noRoadReason },
     plotbook: { disabled: !!busy || noRoad, reason: busyReason ?? noRoadReason },
     reportPdf: { disabled: !!busy || noRoad, reason: busyReason ?? noRoadReason },
     exportGis: { disabled: !!busy || noRoad, reason: busyReason ?? noRoadReason },
-    import: { disabled: !!busy, reason: busyReason },
+    import: { disabled: projectBusy, reason: projectBusyReason },
     importReference: { pressed: layersOpen },
     lidar: { disabled: !!busy, reason: busyReason },
     regional: { disabled: !!busy, reason: busyReason },
@@ -6225,7 +6279,7 @@ export default function DevForestryRoads({
       pressed: placingOnMap,
     },
 
-    open: { disabled: !!busy },
+    open: { disabled: projectBusy, reason: projectBusyReason },
     export: { disabled: !!busy, label: investigation ? 'Save project' : undefined },
     startDesign: { hidden: !investigation },
     loadMapped: {
@@ -6565,6 +6619,21 @@ export default function DevForestryRoads({
       onCommand={runCommand}
     />
   )
+  // The ribbon's message area, in the tab row on every tab: the warnings the header line carries, and
+  // the notice or save line wherever the File tab's project field is not in view. One line, clipped,
+  // so the row keeps its fixed height (`ribbon-geometry.spec.ts`).
+  const ribbonGroup = toolbar?.groups.find((group) => group.label === groupName) ?? toolbar?.groups[0]
+  const projectFieldShown =
+    !minimized && !!ribbonGroup?.sections?.some((section) => section.items.includes('projectInfo'))
+  const ribbonStatus = (
+    <div
+      className="road-ribbon-status hidden min-w-0 max-w-[26rem] shrink items-center gap-1 overflow-hidden lg:flex"
+      data-testid="road-ribbon-status"
+    >
+      {headerFlags}
+      {!projectFieldShown && projectStatus}
+    </div>
+  )
   const workspaceTools = toolbar && (
     <>
       <WorkspaceTools
@@ -6593,6 +6662,7 @@ export default function DevForestryRoads({
           distributed && (
             <>
               {!summaryTab && summarySettingsButton}
+              {ribbonStatus}
               {/* A fixed slot: the mark coming and going never moves the tools beside it. */}
               <span className="lp-status-slot">{saveMark}</span>
               {interfaceSwitch('lg')}
@@ -6684,6 +6754,11 @@ export default function DevForestryRoads({
           const [x0, y0, x1, y1] = boundsOf(project)
           return [(x0 + x1) / 2, (y0 + y1) / 2]
         })()}
+        viewCentre={(() => {
+          // Read as the dialog renders; on the flat plane the plan's centre is no place on the map.
+          const centre = projectsOpen && !onFlatPlane ? planMap.current?.getCenter() : undefined
+          return centre ? ([centre.lng, centre.lat] as Coordinate) : null
+        })()}
         busy={!!busy}
         onOpen={switchProject}
         onDuplicate={(id) =>
@@ -6724,11 +6799,7 @@ export default function DevForestryRoads({
           }
         }}
         onAdopt={(candidate) => {
-          const next = parseProject({
-            ...project,
-            alignments: [...project.alignments, candidate],
-            activeAlignmentId: candidate.id,
-          })
+          const next = parseProject(withAddedAlignments(project, [candidate]))
           update(() => next)
           setNetworkPreview(null)
           setCompleteCostPreview(null)
@@ -7858,6 +7929,11 @@ export default function DevForestryRoads({
                                           selectedCulvertId={currentCulvertId}
                                           onSelectCulvert={selectCulvert}
                                           terrainOnly={!!terrainProfile}
+                                          emptyNote={
+                                            roadlessView
+                                              ? 'No road yet · peg or sketch the first road on the plan'
+                                              : undefined
+                                          }
                                           sight={sightBand}
                                           searchBand={
                                             terrainProfile
@@ -8278,7 +8354,12 @@ export default function DevForestryRoads({
                                       )}
                                       {detail === 'compare' && (
                                         <CompareAlternatives
-                                          alignments={project.alignments}
+                                          // The hidden placeholder of a design with no road is never a road to compare.
+                                          alignments={
+                                            noRoad
+                                              ? project.alignments.filter((a) => a.id !== project.designPlaceholderId)
+                                              : project.alignments
+                                          }
                                           analyses={w.analyses}
                                           activeId={alignment.id}
                                           onSelect={selectAlignment}
@@ -8456,7 +8537,16 @@ export default function DevForestryRoads({
                           )
                         }
                       />
-                      {!investigation && !(shortPanePicker && isDrawing && focusedPane === 'plan') && (
+                      {!investigation && roadlessView && (
+                        // No road, so no station to step to: the bar keeps its place and says how to start.
+                        <div
+                          className="road-station-controller flex shrink-0 items-center rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground"
+                          data-testid="road-station-controller-idle"
+                        >
+                          No road yet. Peg or sketch the first road on the plan; its stations play here.
+                        </div>
+                      )}
+                      {!investigation && !roadlessView && !(shortPanePicker && isDrawing && focusedPane === 'plan') && (
                         <div
                           className="road-station-controller flex shrink-0 flex-wrap items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-card-foreground sm:gap-2"
                           data-testid="road-station-controller"

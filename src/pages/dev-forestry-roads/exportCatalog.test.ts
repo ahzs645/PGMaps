@@ -14,6 +14,7 @@ import {
   MULTI_ROAD_EXPORTS,
   optimalHaulUnavailable,
   parseCsv,
+  ROAD_FREE_EXPORTS,
   STYLE_LIBRARY_EXPORTS,
   textPreview,
   type ExportContext,
@@ -57,6 +58,17 @@ describe('export catalog', () => {
     expect(exportUnavailable('roadeng-project', terrainOnly)).toBeNull()
     expect(exportUnavailable('roadeng', terrainOnly)).toMatch(/No calculated results/)
     for (const item of EXPORT_ITEMS) expect(exportUnavailable(item.kind, ready)).toBeNull()
+  })
+
+  it('offers the terrain and map files in a design with no road yet, and nothing calculated from a road', () => {
+    const noRoad = { ...ready, hasResults: false, noRoad: true }
+    for (const item of EXPORT_ITEMS)
+      if (ROAD_FREE_EXPORTS.has(item.kind)) expect(exportUnavailable(item.kind, noRoad)).toBeNull()
+      else if (item.kind !== 'project' && item.kind !== 'symbol-library' && item.kind !== 'notes')
+        expect(exportUnavailable(item.kind, noRoad)).toMatch(/No calculated results/)
+    // The terrain files still need a grid to write.
+    for (const kind of ['terrain-landxml', 'terrain-ascii', 'softree-terrain-ascii'] as const)
+      expect(exportUnavailable(kind, { ...noRoad, hasTerrainGrid: false })).toMatch(/terrain grid/)
   })
 
   it('offers the D-line sheet only for a D-line whose own inputs are valid', () => {

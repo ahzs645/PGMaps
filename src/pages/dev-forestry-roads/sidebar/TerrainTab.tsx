@@ -177,6 +177,8 @@ export function TerrainTab({ existingRoads, ...p }: SidebarProps & { existingRoa
         onImportFile={p.onImportSpatial ? (file) => p.onImportSpatial!(file, 'cutblocks') : undefined}
       />
       {sourceTool('importReference', {})}
+      {/* Here too so layouts without the Ribbon's Terrain tab (Guided mode, Dashboard) reach it. */}
+      {sourceTool('groundDrainage', {})}
       <AccessHistoryPanel
         workspace={p.workspace}
         onLocate={p.onLocateHistory}

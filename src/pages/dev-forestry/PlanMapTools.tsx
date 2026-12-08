@@ -1,5 +1,16 @@
 import { useEffect, type ReactNode } from 'react'
-import { Car, MapPinPlus, Route, ScanEye, SquareDashed, Trees, type LucideIcon } from 'lucide-react'
+import {
+  Car,
+  Eraser,
+  MapPinPlus,
+  Mountain,
+  Route,
+  ScanEye,
+  SquareDashed,
+  Trees,
+  Waypoints,
+  type LucideIcon,
+} from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { FORM_INPUT_CLASS, StyledSelect } from '@/components/ui/form-field'
@@ -15,6 +26,19 @@ import type { DrawMode } from './Sidebar'
 export type PlanDrawTool = Extract<DrawMode, 'view' | 'corridor' | 'block' | 'wildlife-tree-patch'>
 export const isPlanDrawTool = (mode: DrawMode): mode is PlanDrawTool =>
   mode === 'view' || mode === 'corridor' || mode === 'block' || mode === 'wildlife-tree-patch'
+
+/**
+ * The drawings the plan's tool card finishes and cancels: the plan tools' own, and those started from the sidebar or
+ * the road view's options (a landform, a tree-free area, a road to keep the timber off). Only placing a spot has none.
+ */
+export type PlanCardDrawing = PlanDrawTool | 'landscape' | 'tree-free' | 'scene-road'
+export const hasPlanDrawCard = (mode: DrawMode): mode is PlanCardDrawing =>
+  isPlanDrawTool(mode) || mode === 'landscape' || mode === 'tree-free' || mode === 'scene-road'
+
+/** Whether a drawing is a line, ended with two points, rather than a shape closed with three. */
+export const drawsLine = (mode: DrawMode) => mode === 'corridor' || mode === 'scene-road'
+/** The fewest points a drawing is finished with. */
+export const fewestDrawPoints = (mode: DrawMode) => (drawsLine(mode) ? 2 : 3)
 
 /**
  * The plan map's tool icons, in its control stack under Measure: look from the road, place a view of interest, draw
@@ -150,13 +174,16 @@ const KEYBOARD_HELP =
 const KEYBOARD_PLACE_HELP =
   'Without a mouse: focus the map (Tab), move it with the arrow keys and press Enter to place the view under the cross at its centre. Escape cancels.'
 
-const DRAW_CARDS = {
+const DRAW_CARDS: Record<Exclude<PlanCardDrawing, 'view'>, { title: string; icon: LucideIcon; noun: string }> = {
   corridor: { title: 'Draw the road', icon: Route, noun: 'road' },
   block: { title: 'Draw block', icon: SquareDashed, noun: 'cutblock' },
   'wildlife-tree-patch': { title: 'Draw a wildlife tree patch', icon: Trees, noun: 'patch' },
-} as const
+  landscape: { title: 'Draw a landform', icon: Mountain, noun: 'landform' },
+  'tree-free': { title: 'Draw a tree-free area', icon: Eraser, noun: 'area to draw without timber' },
+  'scene-road': { title: 'Draw a road to keep the timber off', icon: Waypoints, noun: 'road' },
+}
 
-/** The card of the plan tool in hand, for the plan's top-left corner. Escape puts a drawing tool down. */
+/** The card of the drawing or plan tool in hand, for the plan's top-left corner. Escape puts a drawing down. */
 export function PlanMapToolCard({
   drawMode,
   pointCount,
@@ -186,7 +213,7 @@ export function PlanMapToolCard({
   /** On a phone or a short plan map the drawing card drops its hint into its (i), so the map beside it takes taps. */
   compact?: boolean
 }) {
-  const drawing = isPlanDrawTool(drawMode) ? drawMode : null
+  const drawing = hasPlanDrawCard(drawMode) ? drawMode : null
   useEffect(() => {
     if (!drawing) return
     const onKey = (event: KeyboardEvent) => {
@@ -230,7 +257,7 @@ export function PlanMapToolCard({
     )
   }
   if (drawing) {
-    const road = drawing === 'corridor'
+    const road = drawsLine(drawing)
     const { title, icon, noun } = DRAW_CARDS[drawing]
     const hint = `Click the map to trace the ${noun}; double-click or Finish to ${road ? 'end the line' : 'close the shape'}.`
     return (
@@ -267,7 +294,7 @@ export function PlanMapToolCard({
               size="sm"
               className="touch:h-10"
               aria-label={compact ? 'Finish drawing' : undefined}
-              disabled={pointCount < (road ? 2 : 3)}
+              disabled={pointCount < fewestDrawPoints(drawing)}
               onClick={onFinish}
             >
               {compact ? 'Finish' : 'Finish drawing'}

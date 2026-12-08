@@ -5,6 +5,7 @@ import {
   dragTangent,
   GRADE_SNAP_STEP_PERCENT,
   placePvi,
+  pviBaseline,
   removePvi,
   setTangentGrade,
   shiftTangent,
@@ -223,5 +224,29 @@ describe('removing and placing PVIs', () => {
     expect(snapGrade(4.26)).toBe(4.5)
     expect(snapGrade(-0.2)).toBe(0)
     expect(Object.is(snapGrade(-0.2), -0)).toBe(false)
+  })
+})
+
+describe('pviBaseline', () => {
+  const stations = [{ designElevation: 700 }, { designElevation: 705 }, { designElevation: 712 }]
+  const id = (end: 'start' | 'end') => `new-${end}`
+
+  it('keeps a profile that already has two PVIs, in station order', () => {
+    const points = [pvi('b', 200, 710), pvi('a', 0, 700)]
+    expect(pviBaseline(points, stations, 300, id)?.map((p) => p.id)).toEqual(['a', 'b'])
+  })
+
+  it('starts a ground-following or single-PVI profile from both ends, dropping a lone PVI', () => {
+    // A lone PVI is read as a level road at its height: building on it would flatten the road.
+    for (const points of [[], [pvi('lone', 150, 690)]])
+      expect(pviBaseline(points, stations, 300, id)).toEqual([
+        { id: 'new-start', chainage: 0, elevation: 700, curveLength: 0 },
+        { id: 'new-end', chainage: 300, elevation: 712, curveLength: 0 },
+      ])
+  })
+
+  it('gives nothing when an end has no design elevation', () => {
+    expect(pviBaseline([], [{ designElevation: null }, { designElevation: 705 }], 300, id)).toBeNull()
+    expect(pviBaseline([], [], 0, id)).toBeNull()
   })
 })

@@ -25,7 +25,7 @@ import { printedLogoSvg } from '@/branding/presentation'
 
 /** Why the sheet cannot be made for this D-line, or null. Its own invalid inputs refuse it. */
 export function dLineSheetUnavailable(line: CableLine | undefined): string | null {
-  if (!line) return 'Draw a D-line in Review first.'
+  if (!line) return 'Draw a D-line first: Draw D-line, from the landing to the tailhold.'
   const frame = dLineFrame(line)
   if (!frame) return 'The D-line’s geometry is invalid: correct its ends or insets.'
   if (frame.lengthM < 1) return 'The D-line has no length.'

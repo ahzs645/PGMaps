@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { Field, NumberField, roadFieldClass, RoadSelect } from './Controls'
 import { formatRoadStation } from './Charts'
 import { parseProject } from './project'
+import { withAddedAlignments } from './investigationWorkspace'
 import {
   createSwitchbackAlternative,
   smallestFittingSwitchbackRadius,
@@ -175,11 +176,7 @@ export function SwitchbackTools({
       })
       workspace.update((current) => {
         if (current !== project) throw Error('The road changed; review the updated sketch before creating it.')
-        return parseProject({
-          ...current,
-          activeAlignmentId: candidate.alignment.id,
-          alignments: [...current.alignments, candidate.alignment],
-        })
+        return parseProject(withAddedAlignments(current, [candidate.alignment]))
       })
       workspace.setStation((candidate.curveStart + candidate.curveEnd) / 2)
       workspace.setFeatureSelection(null)

@@ -4,7 +4,7 @@ import { StyledSelect } from '@/components/ui/form-field'
 import { useRouteViewshed } from './dev-forestry/useRouteViewshed'
 import { EXPORT_TIMING_PREFIX, timed } from './dev-forestry/exportTiming'
 import { RouteViewshedControls, routeViewshedSummary } from './dev-forestry/RouteViewshedPanel'
-import { planMapToolItems, PlanMapToolCard, isPlanDrawTool, type PlanDrawTool } from './dev-forestry/PlanMapTools'
+import { planMapToolItems, PlanMapToolCard, hasPlanDrawCard, type PlanDrawTool } from './dev-forestry/PlanMapTools'
 import { visibilityOutline } from '@/features/terrain-viewshed'
 import { sampleAlongLine } from './dev-forestry/visibility'
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -158,10 +158,12 @@ import {
   PREVIOUS_SITE_MAX_BYTES,
   shelvedWithSaved,
   siteWorthKeeping,
+  untouchedNewSite,
   workspaceHoldsSiteRecords,
 } from './dev-forestry/siteTransition'
 import { loadPreviousSite, savePreviousSite } from './dev-forestry/toolsStorage'
 import { PanelDialog } from '@/components/ui/dialog-shell'
+import { Notification } from '@/components/ui/notification'
 import { renderJobKey } from './dev-forestry/renderJobKey'
 import {
   candidateDriveViews,
@@ -519,7 +521,14 @@ import {
   surveyedEyeFor,
 } from './dev-forestry/viewpointStand'
 import { StoodViewpointPanel } from './dev-forestry/StoodViewpointPanel'
-import { DEFAULT_PLAN_SHOW, togglePlanLegendKey, type PlanBasemap, type PlanShow } from './dev-forestry/planLayers'
+import {
+  DEFAULT_PLAN_SHOW,
+  showPlanLegendKey,
+  togglePlanLegendKey,
+  type PlanBasemap,
+  type PlanLegendKey,
+  type PlanShow,
+} from './dev-forestry/planLayers'
 import { useVisibilityAnalysis } from './dev-forestry/useVisibilityAnalysis'
 import { useVisualQualityTable } from './dev-forestry/useVisualQualityTable'
 import { ViewpointSummary, useViewpointSummaryPreferences } from './dev-forestry/ViewpointSummary'
@@ -615,6 +624,7 @@ import {
   viaStepStatuses,
   VIA_STEPS,
   type ViaReview,
+  type ViaStepId,
 } from './dev-forestry/via'
 import { capturedSightline, captureSightline, runFigures } from './dev-forestry/runFigures'
 import { restampSightline, withSightlineStamp } from './dev-forestry/sightlineStamp'
@@ -855,6 +865,16 @@ const REPORT_CAPTURE_MAP_SIZE = { width: 1600, height: 1100 }
 /** How many areas' visual inventory reads the page keeps, so returning to one reads nothing again. */
 const SCENE_INVENTORY_AREAS_KEPT = 8
 
+/** The plan legend row each drawing lands in (`planLayers.ts`), shown again when a drawing is finished. */
+const DRAWN_LEGEND_KEYS: Partial<Record<DrawMode, PlanLegendKey>> = {
+  corridor: 'road',
+  block: 'block',
+  landscape: 'landform',
+  'wildlife-tree-patch': 'mask:retained',
+  'tree-free': 'tree-free',
+  'scene-road': 'scene-road:added',
+}
+
 /** Closes a traced ring and rejects anything too small to be a polygon. */
 function ringToPolygon(coordinates: Array<[number, number]>): GeoJSON.Polygon | null {
   if (coordinates.length < 3) return null
@@ -886,14 +906,13 @@ function previewRecordIsPrevious(record: NonNullable<ReturnType<typeof parsePrev
 
 /**
  * The last scene the browser saved, or the worked example — the page opening on
- * a blank map teaches nothing about what it does.
+ * a blank map teaches nothing about what it does. Only a new site exactly as it
+ * opened gives way to the example: one the reviewer has started on (a spot, one
+ * end of a road, a mask, a setting) opens again as they left it.
  */
 function loadInitialScene(): ForestryScene {
   const stored = loadStoredScene()
-  return stored &&
-    (stored.targets.length > 0 || (stored.viewpoint.mode === 'corridor' && stored.viewpoint.coordinates.length >= 2))
-    ? stored
-    : createSampleScene()
+  return stored && !untouchedNewSite(stored) ? stored : createSampleScene()
 }
 
 /** Gallery layers sit under the plan's first label, over the imagery and under the scene's own layers. */
@@ -932,6 +951,9 @@ function DevForestryVisuals({
     revisions: sceneRevisions,
   } = usePersistentScene(loadInitialScene)
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
+  // Brings a step forward, its ribbon pane opened (`useWorkflowPlacement`, placed further down): a new site starts on
+  // step 1, and a link to a step goes there rather than clicking a tab that may be folded away.
+  const selectViaStepRef = useRef<(step: ViaStepId) => void>(() => {})
   // Views of interest on the plan: the row open in step 2 (highlighted on the map), the block the next plan click
   // places a view for (`drawMode === 'view'`), the arrows step 1's finder row would add, and the last add's outcome.
   const [openViewId, setOpenViewId] = useState<string | null>(null)
@@ -1134,6 +1156,8 @@ function DevForestryVisuals({
     } else if (!previous || previous.serial !== next.serial) setSeekVersion((version) => version + 1)
   }, [])
   const [snapMessage, setSnapMessage] = useState<string | null>(null)
+  // Step 3's line under *Simulation*: what *Add on-screen roads* and the lookup asked from there came to.
+  const [designMessage, setDesignMessage] = useState<string | null>(null)
   const [forestStatus, setForestStatus] = useState<ForestStatus | null>(null)
   // The roads the last reverse run was scored against, so a result can be
   // turned back into a corridor without re-querying a map that has since moved.
@@ -1474,6 +1498,9 @@ function DevForestryVisuals({
         })
       }
     }
+    // What was just drawn shows on the plan, even under a legend row hidden earlier.
+    const drawnKey = DRAWN_LEGEND_KEYS[drawMode]
+    if (drawnKey) setPlanShow((current) => showPlanLegendKey(current, drawnKey))
     setDraftCoordinates([])
     setDrawMode('none')
   }, [addTarget, draftCoordinates, drawMode, setScene])
@@ -1485,9 +1512,14 @@ function DevForestryVisuals({
         setRoutePreviewOpen(false)
       }
       // A tree-free area is drawn on the plan while the road view stays open, to see the timber go.
-      // So is a view of interest: placing one needs no road view, but need not close it either.
+      // So is a view of interest: placing one needs no road view, but need not close it either. Putting a
+      // drawing down (`none`) leaves the road view as it is: one drawn with it open goes on showing it.
       setDrive((current) =>
-        mode === 'tree-free' || mode === 'wildlife-tree-patch' || mode === 'view' || mode === 'scene-road'
+        mode === 'none' ||
+        mode === 'tree-free' ||
+        mode === 'wildlife-tree-patch' ||
+        mode === 'view' ||
+        mode === 'scene-road'
           ? { ...current, playing: false }
           : { ...current, active: false, playing: false },
       )
@@ -1550,7 +1582,11 @@ function DevForestryVisuals({
           }
         })
 
-        if (newTargets.length > 0) setSelectedTargetId(newTargets[0].id)
+        if (newTargets.length > 0) {
+          setSelectedTargetId(newTargets[0].id)
+          // The blocks just imported show on the plan, even under a legend row hidden earlier.
+          setPlanShow((current) => showPlanLegendKey(current, 'block'))
+        }
         const parts = [
           newTargets.length > 0 && `${newTargets.length} polygon${newTargets.length === 1 ? '' : 's'}`,
           usedLine && 'a road centreline',
@@ -1575,105 +1611,113 @@ function DevForestryVisuals({
    * patchy, so "nothing here" is a real and common answer rather than a fault.
    */
   const lookupEpoch = useRef(0)
-  const handleLookupInventory = useCallback(async () => {
-    const map = mapRef.current
-    if (!map) return
-    if (driveRef.current.active) {
-      setImportMessage(importNotice.info('Return to the plan map before looking up inventory.'))
-      return
-    }
-    const epoch = ++lookupEpoch.current
-    // Read for the site it was asked on: after a switch nothing it found, and no error, is written into the next.
-    const onSite = siteGeneration.guard()
-    const sceneAtStart = sceneRef.current
-    const view = map.getBounds()
-    // The view and the active landform together, so the existing openings read cover what the run measures.
-    const landformAtStart = findSceneLandform(sceneAtStart)
-    const bounds = lookupQueryBounds(
-      [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()],
-      landformAtStart ? polygonBounds(landformAtStart.geometry) : null,
-    )
-    setInventory((current) => ({ ...current, status: 'loading', error: null }))
-    setShowInventory(true)
-    const abort = new AbortController()
-    const timer = window.setTimeout(() => abort.abort(), 30000)
-    const results = await Promise.allSettled([
-      queryVisualInventory(bounds, abort.signal),
-      fetchHarvestedAreas(bounds, { signal: abort.signal }),
-      fetchCanopyStands(bounds, { signal: abort.signal }),
-    ])
-    window.clearTimeout(timer)
-    if (epoch !== lookupEpoch.current || !onSite()) return
-    if (sceneRef.current !== sceneAtStart) {
-      setInventory((current) => ({
-        ...current,
-        status: 'error',
-        error: 'Scene changed during lookup. Previous data retained; look up again.',
-      }))
-      return
-    }
-    const [units, harvest, stands] = results
-    const errors = results.flatMap((r, i) =>
-      r.status === 'rejected'
-        ? [
-            `${['Visual inventory', 'Existing harvest', 'Forest cover'][i]} unavailable: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`,
-          ]
-        : [],
-    )
-    setScene((current) => {
-      if (current !== sceneAtStart) return current
-      if (harvest.status !== 'fulfilled')
+  const handleLookupInventory = useCallback(
+    async (report?: (text: string | null) => void) => {
+      // Said where the lookup was asked for (step 3 passes its own line); step 1's import notice otherwise.
+      const say = report ?? ((text: string) => setImportMessage(importNotice.info(text)))
+      // The plan stays mounted beside the road view, so the lookup runs with it open; only a plan hidden from the layout
+      // has no area on screen to read.
+      const map = mapRef.current
+      const box = map?.getContainer()
+      if (!map || !box || box.clientWidth === 0 || box.clientHeight === 0) {
+        say('Show the plan map first: the lookup reads the area it shows.')
+        return
+      }
+      report?.(null)
+      const epoch = ++lookupEpoch.current
+      // Read for the site it was asked on: after a switch nothing it found, and no error, is written into the next.
+      const onSite = siteGeneration.guard()
+      const sceneAtStart = sceneRef.current
+      const view = map.getBounds()
+      // The view and the active landform together, so the existing openings read cover what the run measures.
+      const landformAtStart = findSceneLandform(sceneAtStart)
+      const bounds = lookupQueryBounds(
+        [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()],
+        landformAtStart ? polygonBounds(landformAtStart.geometry) : null,
+      )
+      setInventory((current) => ({ ...current, status: 'loading', error: null }))
+      setShowInventory(true)
+      const abort = new AbortController()
+      const timer = window.setTimeout(() => abort.abort(), 30000)
+      const results = await Promise.allSettled([
+        queryVisualInventory(bounds, abort.signal),
+        fetchHarvestedAreas(bounds, { signal: abort.signal }),
+        fetchCanopyStands(bounds, { signal: abort.signal }),
+      ])
+      window.clearTimeout(timer)
+      if (epoch !== lookupEpoch.current || !onSite()) return
+      if (sceneRef.current !== sceneAtStart) {
+        setInventory((current) => ({
+          ...current,
+          status: 'error',
+          error: 'Scene changed during lookup. Previous data retained; look up again.',
+        }))
+        return
+      }
+      const [units, harvest, stands] = results
+      const errors = results.flatMap((r, i) =>
+        r.status === 'rejected'
+          ? [
+              `${['Visual inventory', 'Existing harvest', 'Forest cover'][i]} unavailable: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`,
+            ]
+          : [],
+      )
+      setScene((current) => {
+        if (current !== sceneAtStart) return current
+        if (harvest.status !== 'fulfilled')
+          return {
+            ...current,
+            harvestInventory: {
+              status: 'unavailable',
+              bounds,
+              source: HARVEST_SOURCE,
+              retrievedAt: new Date().toISOString(),
+            },
+          }
+        const kept = current.targets.filter((t) => !(t.role === 'harvested' && t.source === HARVEST_SOURCE))
         return {
           ...current,
           harvestInventory: {
-            status: 'unavailable',
+            status: harvest.value.truncated ? 'partial' : 'complete',
             bounds,
-            source: HARVEST_SOURCE,
-            retrievedAt: new Date().toISOString(),
+            // A kept copy carries the day it was read, and says it is one.
+            source: harvest.value.copyReadAt ? keptCopySource(HARVEST_SOURCE) : HARVEST_SOURCE,
+            retrievedAt: harvest.value.copyReadAt ?? new Date().toISOString(),
           },
-        }
-      const kept = current.targets.filter((t) => !(t.role === 'harvested' && t.source === HARVEST_SOURCE))
-      return {
-        ...current,
-        harvestInventory: {
-          status: harvest.value.truncated ? 'partial' : 'complete',
-          bounds,
-          // A kept copy carries the day it was read, and says it is one.
-          source: harvest.value.copyReadAt ? keptCopySource(HARVEST_SOURCE) : HARVEST_SOURCE,
-          retrievedAt: harvest.value.copyReadAt ?? new Date().toISOString(),
-        },
-        targets: [
-          ...kept,
-          // A field green-up check follows its opening across the refresh (`carryFieldGreenUp`).
-          ...carryFieldGreenUp(
-            current.targets.filter((t) => t.role === 'harvested' && t.source === HARVEST_SOURCE),
-            harvest.value.areas.map(
-              (area): TargetPolygon => ({
-                id: createId('harvested'),
-                name: area.name,
-                role: 'harvested' as const,
-                objectiveId: DEFAULT_VISUAL_QUALITY_CLASS_ID,
-                vac: null,
-                harvestYear: area.harvestYear,
-                clearcutPercent: area.clearcutPercent,
-                geometry: area.geometry,
-                source: HARVEST_SOURCE,
-              }),
+          targets: [
+            ...kept,
+            // A field green-up check follows its opening across the refresh (`carryFieldGreenUp`).
+            ...carryFieldGreenUp(
+              current.targets.filter((t) => t.role === 'harvested' && t.source === HARVEST_SOURCE),
+              harvest.value.areas.map(
+                (area): TargetPolygon => ({
+                  id: createId('harvested'),
+                  name: area.name,
+                  role: 'harvested' as const,
+                  objectiveId: DEFAULT_VISUAL_QUALITY_CLASS_ID,
+                  vac: null,
+                  harvestYear: area.harvestYear,
+                  clearcutPercent: area.clearcutPercent,
+                  geometry: area.geometry,
+                  source: HARVEST_SOURCE,
+                }),
+              ),
             ),
-          ),
-        ],
-      }
-    })
-    setInventory((current) => ({
-      ...current,
-      status: errors.length ? 'error' : 'ready',
-      error: errors.length ? errors.join(' · ') + '. Existing data are retained for failed sources.' : null,
-      units: units.status === 'fulfilled' ? units.value.units : current.units,
-      truncated: results.some((r) => r.status === 'fulfilled' && r.value.truncated),
-      harvestCount: harvest.status === 'fulfilled' ? harvest.value.areas.length : current.harvestCount,
-      stands: stands.status === 'fulfilled' ? stands.value.stands : current.stands,
-    }))
-  }, [siteGeneration, setScene])
+          ],
+        }
+      })
+      setInventory((current) => ({
+        ...current,
+        status: errors.length ? 'error' : 'ready',
+        error: errors.length ? errors.join(' · ') + '. Existing data are retained for failed sources.' : null,
+        units: units.status === 'fulfilled' ? units.value.units : current.units,
+        truncated: results.some((r) => r.status === 'fulfilled' && r.value.truncated),
+        harvestCount: harvest.status === 'fulfilled' ? harvest.value.areas.length : current.harvestCount,
+        stands: stands.status === 'fulfilled' ? stands.value.stands : current.stands,
+      }))
+    },
+    [siteGeneration, setScene],
+  )
 
   /** Adopts an inventory polygon as the landform, carrying its rating across. */
   const adoptCandidate = useCallback(
@@ -2025,15 +2069,19 @@ function DevForestryVisuals({
       const scale = metersPerDegree((south + north) / 2)
       const padLng = VIEWPOINT_SEARCH_METERS / scale.lng,
         padLat = VIEWPOINT_SEARCH_METERS / scale.lat
+      // Read for the site it was asked on: after a switch, nothing it found (and no error) is written into the next.
+      const onSite = siteGeneration.guard()
       setViewpointInventory((current) => ({ ...current, status: 'loading', error: null }))
       try {
         const data = await fetchViewpointInventory(
           [west - padLng, south - padLat, east + padLng, north + padLat],
           AbortSignal.timeout(30000),
         )
+        if (!onSite()) return
         setViewpointInventory({ status: 'ready', data, error: null, blockId: block.id })
         if (options.show !== false) setShowInventory(true)
       } catch (error) {
+        if (!onSite()) return
         setViewpointInventory((current) => ({
           ...current,
           status: 'error',
@@ -2041,7 +2089,7 @@ function DevForestryVisuals({
         }))
       }
     },
-    [viewpointBlock],
+    [viewpointBlock, siteGeneration],
   )
 
   /** Scores every road on screen by how much of the selected block it can see. */
@@ -2192,8 +2240,7 @@ function DevForestryVisuals({
     }
   }
   useEffect(() => {
-    // The sidebar owns its step tabs; choosing one is a click on it, as a reader would.
-    if (stepForDrawing) document.querySelector<HTMLElement>(`[data-via-step="${stepForDrawing.step}"]`)?.click()
+    if (stepForDrawing) selectViaStepRef.current(stepForDrawing.step)
   }, [stepForDrawing])
   const [blockNoteParts, setBlockNoteParts] = useState<BlockNoteParts | null>(null)
   // Where Save & export's block note shows the Visuals paragraph panel while that output is open.
@@ -2500,12 +2547,12 @@ function DevForestryVisuals({
   /** Opens step 1's *Landform and objective*, where each view's landform is set; out of Save & export if open. */
   const openLandforms = useCallback(() => {
     exportOpener.setOpen(false)
-    requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('[data-via-step="identify"]')?.click()
+    selectViaStepRef.current('identify')
+    requestAnimationFrame(() =>
       requestAnimationFrame(() =>
         document.querySelector('[data-landform-section]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
-      )
-    })
+      ),
+    )
   }, [exportOpener])
   const renderViewLandform = useCallback(
     (view: ViewOfInterest) => (
@@ -2712,14 +2759,21 @@ function DevForestryVisuals({
   const handleAddRoadDisturbance = useCallback(() => {
     const map = mapRef.current
     const landform = findSceneLandform(scene)
-    if (!map || !landform || driveRef.current.active) {
-      setSnapMessage('Add a landform first — site disturbance is measured against it.')
+    if (!landform) {
+      setDesignMessage('Add a landform first — site disturbance is measured against it.')
+      return
+    }
+    // The roads are read from the plan, which stays mounted beside the road view; a plan hidden from the layout
+    // draws none.
+    const box = map?.getContainer()
+    if (!map || !box || box.clientWidth === 0 || box.clientHeight === 0) {
+      setDesignMessage('Show the plan map first: the roads are read from what it draws.')
       return
     }
 
     const roads = collectRoadsFromMap(map)
     if (roads.length === 0) {
-      setSnapMessage('No roads drawn at this zoom. Zoom in until they show, then try again.')
+      setDesignMessage('No roads drawn at this zoom. Zoom in until they show, then try again.')
       return
     }
 
@@ -2731,7 +2785,7 @@ function DevForestryVisuals({
       ),
     )
     if (inside.length === 0) {
-      setSnapMessage('No roads on screen fall inside the landform.')
+      setDesignMessage('No roads on screen fall inside the landform.')
       return
     }
 
@@ -2754,12 +2808,12 @@ function DevForestryVisuals({
       ]
     })
     if (added.length === 0) {
-      setSnapMessage('Those roads were too short to buffer into polygons.')
+      setDesignMessage('Those roads were too short to buffer into polygons.')
       return
     }
 
     setScene((current) => ({ ...current, targets: [...current.targets, ...added] }))
-    setSnapMessage(
+    setDesignMessage(
       `Added ${added.length} road${added.length === 1 ? '' : 's'} as site disturbance at ${ROAD_DISTURBANCE_WIDTH_METERS} m wide. Run again to count them on line (b).`,
     )
   }, [scene, setScene])
@@ -2881,10 +2935,21 @@ function DevForestryVisuals({
         : kind === 'purden'
           ? createPurdenLakeScene()
           : createSampleScene()
-    void transitionSiteRef.current({ scene: sample, drive: { speedKmh: kind === 'roadside' ? 40 : 60 }, preview })
+    void transitionSiteRef.current({
+      scene: sample,
+      drive: kind === 'roadside' ? { speedKmh: 40, distantTrees: true } : { speedKmh: 60 },
+      preview,
+    })
   }, [])
 
-  const handleClearScene = useCallback(() => void transitionSiteRef.current({ scene: createEmptyScene() }), [])
+  // A new site starts on step 1, where the work begins.
+  const handleClearScene = useCallback(
+    () =>
+      void transitionSiteRef.current({ scene: createEmptyScene() }).then((switched) => {
+        if (switched) selectViaStepRef.current('identify')
+      }),
+    [],
+  )
 
   const blockCollection = useMemo(() => targetsToGeoJson(scene.targets, 'block'), [scene.targets])
   // Haze rings around the eye, redrawn when it has moved about 50 m.
@@ -6978,6 +7043,20 @@ function DevForestryVisuals({
     captureBaseLandform.current = null
     setTerrainCandidates([])
     setReplacedLandform(null)
+    setLandformVantage(null)
+    // Every other read made round the last site's blocks, landform or road: its inventory viewpoints and rec sites,
+    // ParcelMap's parcels, the route preview and the route card's layer files. A read still on its way writes nothing.
+    setViewpointInventory({ status: 'idle', data: null, error: null, blockId: null })
+    privateParcels.clear()
+    routeViewshed.setEnabled(false)
+    setRoutePreviewOpen(false)
+    setRouteCardLayers([])
+    setSnapMessage(null)
+    setDesignMessage(null)
+    // Rows hidden from the plan's legend were hidden on the last site's features: the next site shows all of its own.
+    // The basemap, relief and established VQO switches are the reviewer's view, and stay.
+    setPlanShow((current) => (current.hidden.size ? { ...current, hidden: new Set() } : current))
+    setShowInventory(true)
     setPendingPreview(null)
     setPreviewMessage(null)
     setImportMessage(null)
@@ -7800,6 +7879,7 @@ function DevForestryVisuals({
   const exportDialog = useVisualsExport({
     roadVideo: { scene: roadVideoScene, api: roadVideo },
     opener: exportOpener,
+    onGoToStep: (id) => selectViaStepRef.current(id),
     siteLandform,
     attachments: projectAttachments.map((file) => ({
       name: file.name,
@@ -7980,6 +8060,7 @@ function DevForestryVisuals({
     // It opens on the step to work on next.
     VIA_STEPS.find((step) => viaStatuses[step.id] === 'current')?.id ?? 'identify',
   )
+  selectViaStepRef.current = (step) => selectViaStep(step)
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
   const projectFileInput = useRef<HTMLInputElement>(null)
   const shapeFileInput = useRef<HTMLInputElement>(null)
@@ -8764,6 +8845,8 @@ function DevForestryVisuals({
         !drive.active && (
           <>
             <TerrainLandformFinder
+              // Its picked vantage and readings are the site's: a new site starts it afresh.
+              key={siteGeneration.current}
               scene={scene}
               result={result}
               water={sceneWater.water}
@@ -8854,6 +8937,8 @@ function DevForestryVisuals({
       }
       netFootprints={
         <NetFootprintPanel
+          // Its reserves read and choices are the site's: a new site starts it afresh.
+          key={siteGeneration.current}
           blocks={scene.targets.filter((target) => target.role === 'block')}
           masks={scene.masks ?? []}
           onAdd={(reserves) => {
@@ -9079,8 +9164,10 @@ function DevForestryVisuals({
       inventory={inventory}
       showInventory={showInventory}
       onToggleInventory={() => setShowInventory((current) => !current)}
-      onLookupInventory={() => void handleLookupInventory()}
+      onLookupInventory={(from) => void handleLookupInventory(from === 'design' ? setDesignMessage : undefined)}
+      designMessage={designMessage}
       onAdoptUnit={handleAdoptUnit}
+      onAdoptInventoryUnit={adoptCandidate}
       onLoadSample={() => handleLoadSample()}
       // A road-view demo with no landform to assess: straight into the drive.
       onLoadDriveSample={() => handleLoadSample('roadside', true)}
@@ -9241,6 +9328,12 @@ function DevForestryVisuals({
       : viewCapture.state.status === 'running'
         ? 'Wait for the capture to finish.'
         : null
+  // As step 3's *Run visibility* asks (`Sidebar.tsx`): a viewpoint and a block, and no capture under way.
+  const runUnavailable = !scene.viewpoint.coordinates.length
+    ? 'Place a viewpoint or draw the road first.'
+    : !scene.targets.some((target) => target.role === 'block')
+      ? 'Draw or import a cutblock first.'
+      : runBlockedByCapture
   const patchDisabled =
     (scene.masks ?? []).length >= MAX_ASSESSMENT_MASKS
       ? `The scene holds ${MAX_ASSESSMENT_MASKS} masks, the most it keeps.`
@@ -9272,6 +9365,8 @@ function DevForestryVisuals({
         return projectFileInput.current?.click()
       case 'export':
         return exportOpener.openExport()
+      case 'finalRating':
+        return exportOpener.openPackage()
       case 'attachments':
         return setFilesDialog('attachments')
       case 'referenceMeasurements':
@@ -9287,8 +9382,8 @@ function DevForestryVisuals({
       case 'importShapes':
         return shapeFileInput.current?.click()
       case 'inventory':
-        setShowInventory(true)
-        return void handleLookupInventory()
+        // BC's viewpoints and rec sites round the block, shown on the plan (listed in step 2's finder).
+        return void loadViewpoints()
       case 'lookFromRoad':
         return drive.active ? leaveRoadView() : lookFromRoad()
       case 'saveViewpoint':
@@ -9299,7 +9394,7 @@ function DevForestryVisuals({
         return fieldPhoto.openOwnDialog()
       case 'runAssessment':
         if (running) return cancelRun()
-        if (runBlockedByCapture) return
+        if (runUnavailable) return
         tools.cancel()
         return handleRun()
       case 'routePreview':
@@ -9348,8 +9443,12 @@ function DevForestryVisuals({
     downloadImage: { disabled: !canSaveView, reason: viewBlocker },
     runAssessment: {
       label: running ? 'Cancel run' : undefined,
-      disabled: !running && !!runBlockedByCapture,
-      reason: runBlockedByCapture ?? undefined,
+      disabled: !running && !!runUnavailable,
+      reason: runUnavailable ?? undefined,
+    },
+    inventory: {
+      disabled: viewpointInventory.status !== 'loading' && !viewpointBlock,
+      reason: 'Draw or import a cutblock first.',
     },
     routePreview: { pressed: routePreviewOpen || routeViewshed.enabled },
     measure: { pressed: measuring, disabled: drawMode !== 'none', reason: 'Finish or cancel the drawing first.' },
@@ -9503,6 +9602,16 @@ function DevForestryVisuals({
   )
   const interfaceChrome = toolbar ? (
     <>
+      {/* The ribbon has no status line: the notice Guided mode's header shows (an import, a project, a run refused)
+        joins the notification stack instead, so a command never fails out of sight. */}
+      {headerNotice && (
+        <Notification
+          id="visuals-header-notice"
+          tone={headerNotice.error ? 'error' : headerNotice.text.endsWith('…') ? 'loading' : 'info'}
+          message={headerNotice.text}
+          onDismiss={() => setHeaderNotice(null)}
+        />
+      )}
       <WorkspaceTools
         key={active.id}
         toolbar={toolbar}
@@ -10110,7 +10219,7 @@ function DevForestryVisuals({
                               <MapMeasurePanel sketch={measure} onClose={clearMeasure} />
                             </MapOverlay>
                           )}
-                          {!measuring && (isPlanDrawTool(drawMode) || routePreviewOpen) && (
+                          {!measuring && (hasPlanDrawCard(drawMode) || routePreviewOpen) && (
                             <MapOverlay
                               position="top-left"
                               clearChrome
@@ -10211,7 +10320,8 @@ function DevForestryVisuals({
                               }}
                             />
                           )}
-                          {drawMode !== 'none' && !isPlanDrawTool(drawMode) && (
+                          {/* Every other drawing is finished on the tool card; a spot is one tap, cancelled here. */}
+                          {drawMode === 'spot' && (
                             <MapOverlay
                               position="top-left"
                               clearChrome
@@ -10219,23 +10329,8 @@ function DevForestryVisuals({
                               role="region"
                               aria-label="Map drawing controls"
                             >
-                              <p className="text-xs">
-                                {drawMode === 'spot'
-                                  ? 'Tap the map to drop the viewpoint.'
-                                  : `Tap the map to trace the polygon. ${draftCoordinates.length} points added.`}
-                              </p>
+                              <p className="text-xs">Tap the map to drop the viewpoint.</p>
                               <div className="mt-2 flex gap-2">
-                                {drawMode !== 'spot' && (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="touch:h-10"
-                                    disabled={draftCoordinates.length < 3}
-                                    onClick={finishDraft}
-                                  >
-                                    Finish drawing
-                                  </Button>
-                                )}
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -10544,45 +10639,46 @@ function DevForestryVisuals({
                                               <p>No established VQO polygons around these blocks.</p>
                                             )}
                                           {previewMessage && <p>{previewMessage}</p>}
-                                          {scene.viewpoint.id === ROADSIDE_DEMO_ID && (
-                                            <div>
-                                              <p>{roadsideDriveCue(drive.positionMeters)}</p>
-                                              <div className="mt-1 flex gap-1.5">
-                                                <Button
-                                                  variant="outline"
-                                                  size="xs"
-                                                  className="text-2xs touch:h-9"
-                                                  onClick={() =>
-                                                    updateDrive({
-                                                      positionMeters: 600,
-                                                      lookAtTargetId:
-                                                        scene.targets.find((target) => target.role === 'block')?.id ??
-                                                        null,
-                                                      playing: false,
-                                                    })
-                                                  }
-                                                >
-                                                  View opening
-                                                </Button>
-                                                <Button
-                                                  variant="outline"
-                                                  size="xs"
-                                                  className="text-2xs touch:h-9"
-                                                  onClick={() =>
-                                                    updateDrive({
-                                                      positionMeters: 200,
-                                                      lookAtTargetId: null,
-                                                      playing: true,
-                                                    })
-                                                  }
-                                                >
-                                                  Replay approach
-                                                </Button>
-                                              </div>
-                                            </div>
-                                          )}
                                         </>
                                       )
+                                    }
+                                    guidance={
+                                      !preliminaryDrive && scene.viewpoint.id === ROADSIDE_DEMO_ID ? (
+                                        <div className="min-w-0 grow">
+                                          <p>{roadsideDriveCue(drive.positionMeters)}</p>
+                                          <div className="mt-1 flex flex-wrap gap-1.5">
+                                            <Button
+                                              variant="outline"
+                                              size="xs"
+                                              className="text-2xs touch:h-9"
+                                              onClick={() =>
+                                                updateDrive({
+                                                  positionMeters: 600,
+                                                  lookAtTargetId:
+                                                    scene.targets.find((target) => target.role === 'block')?.id ?? null,
+                                                  playing: false,
+                                                })
+                                              }
+                                            >
+                                              View opening
+                                            </Button>
+                                            <Button
+                                              variant="outline"
+                                              size="xs"
+                                              className="text-2xs touch:h-9"
+                                              onClick={() =>
+                                                updateDrive({
+                                                  positionMeters: 200,
+                                                  lookAtTargetId: null,
+                                                  playing: true,
+                                                })
+                                              }
+                                            >
+                                              Replay approach
+                                            </Button>
+                                          </div>
+                                        </div>
+                                      ) : null
                                     }
                                     preliminary={preliminaryDrive}
                                     spot={!preliminaryDrive && activeRouteLength <= 2 * PULLOUT_METERS}

@@ -1051,7 +1051,7 @@ export function exportUnavailable(kind: VisualsExport, ctx: ExportContext): stri
     case 'stand-trees':
       return ctx.prescribedStands.length
         ? null
-        : 'Give a retention or partial-cut block a stand prescription first (step 2, Prescribe trees…).'
+        : 'Give a retention or partial-cut block a stand prescription first (step 1, Cutblocks: the block’s Prescribe trees…).'
     case 'sightline-archive':
       return ctx.sightlineArchive
         ? null

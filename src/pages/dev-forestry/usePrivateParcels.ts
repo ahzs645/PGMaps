@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import {
   fetchPrivateParcels,
@@ -33,10 +33,13 @@ export function usePrivateParcels(
   const masks = sceneMasks ?? NO_MASKS
   const [lookup, setLookup] = useState<PrivateParcelLookup>({ status: 'idle' })
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set())
+  // The latest lookup: `clear` (a change of site) and a newer lookup leave an older one's answer unwritten.
+  const request = useRef(0)
 
   const find = useCallback(async () => {
     if (!landform) return
     const [w, s, e, n] = polygonBounds(landform)
+    const asked = ++request.current
     setLookup({ status: 'loading' })
     setTicked(new Set())
     try {
@@ -44,13 +47,15 @@ export function usePrivateParcels(
         [w - SEARCH_MARGIN_DEGREES, s - SEARCH_MARGIN_DEGREES, e + SEARCH_MARGIN_DEGREES, n + SEARCH_MARGIN_DEGREES],
         inventoryFetch,
       )
-      setLookup({ status: 'ready', ...answer })
+      if (asked === request.current) setLookup({ status: 'ready', ...answer })
     } catch (error) {
-      setLookup({ status: 'error', message: error instanceof Error ? error.message : 'ParcelMap BC did not answer.' })
+      if (asked === request.current)
+        setLookup({ status: 'error', message: error instanceof Error ? error.message : 'ParcelMap BC did not answer.' })
     }
   }, [landform])
 
   const clear = useCallback(() => {
+    request.current += 1
     setLookup({ status: 'idle' })
     setTicked(new Set())
   }, [])

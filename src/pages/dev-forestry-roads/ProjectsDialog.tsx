@@ -32,14 +32,28 @@ export type NewProject = { name: string; standards?: JobStandards } & (
   | { kind: 'files'; files: PickedFile[] }
 )
 
-const PLACES: { label: string; centre: Coordinate | null }[] = [
-  { label: 'Centre of the open project', centre: null },
+/** Towns offered as a place for a regional DEM, after the open project's centre and the map view. */
+const TOWNS: { label: string; centre: Coordinate }[] = [
   { label: 'Prince George', centre: [-122.75, 53.92] },
   { label: 'Kamloops', centre: [-120.33, 50.67] },
   { label: 'Vernon', centre: [-119.27, 50.27] },
   { label: 'Williams Lake', centre: [-122.14, 52.13] },
   { label: 'Smithers', centre: [-127.17, 54.78] },
 ]
+const OPEN_PROJECT_PLACE = 'Centre of the open project'
+const MAP_VIEW_PLACE = 'Current map view'
+
+/**
+ * A regional project's name when none is typed: near a town as chosen, else where it is. The open
+ * project's centre, the map view or typed coordinates name no place, so they give the coordinates.
+ */
+export function regionalProjectName(place: string, [lon, lat]: Coordinate, typed: boolean): string {
+  if (!typed && TOWNS.some((town) => town.label === place)) return `Road project near ${place}`
+  const deg = (value: number, positive: string, negative: string) =>
+    `${Math.abs(value).toFixed(3)}° ${value < 0 ? negative : positive}`
+  return `Road project at ${deg(lat, 'N', 'S')}, ${deg(lon, 'E', 'W')}`
+}
+
 const STARTS = [
   {
     kind: 'files',
@@ -81,6 +95,7 @@ const ago = (time: number) => {
 export function ProjectsDialog({
   open,
   onOpenChange,
+  viewCentre,
   library,
   activeId,
   centre,
@@ -103,6 +118,8 @@ export function ProjectsDialog({
   activeId: string | null
   /** Centre of the open project, offered as the default place for a regional DEM. */
   centre: Coordinate
+  /** The plan's camera centre, offered as "Current map view"; absent while the plan has no map. */
+  viewCentre?: Coordinate | null
   busy: boolean
   onOpen: (id: string) => void
   onDuplicate: (id: string) => void
@@ -146,12 +163,19 @@ export function ProjectsDialog({
   const [name, setName] = useState('')
   const [kind, setKind] = useState<NewProject['kind']>('regional')
   const [picked, setPicked] = useState<PickedFile[]>([])
-  const [place, setPlace] = useState(0)
+  // Chosen by name, so the map view coming or going never moves the choice to another place.
+  const [placeLabel, setPlaceLabel] = useState(OPEN_PROJECT_PLACE)
   const [lat, setLat] = useState<number | null>(null)
   const [lon, setLon] = useState<number | null>(null)
   const [sizeKm, setSizeKm] = useState(3)
   const [standards, setStandards] = useState(startingStandards)
-  const preset = PLACES[place].centre ?? centre
+  const places: { label: string; centre: Coordinate }[] = [
+    { label: OPEN_PROJECT_PLACE, centre },
+    ...(viewCentre ? [{ label: MAP_VIEW_PLACE, centre: viewCentre }] : []),
+    ...TOWNS,
+  ]
+  const placeChoice = places.find((p) => p.label === placeLabel) ?? places[0]
+  const preset = placeChoice.centre
   const at: Coordinate = [lon ?? preset[0], lat ?? preset[1]]
   const savedNeedle = savedSearch.trim().toLowerCase()
   const savedEntries = library.filter(
@@ -203,7 +227,7 @@ export function ProjectsDialog({
     const title =
       name.trim() ||
       (kind === 'regional'
-        ? `Road project near ${PLACES[place].label}`
+        ? regionalProjectName(placeChoice.label, at, lat !== null || lon !== null)
         : kind === 'files' && folder && picked[0].path.includes('/')
           ? folder
           : 'New road project')
@@ -622,15 +646,15 @@ export function ProjectsDialog({
                   <RoadSelect
                     ariaLabel="Place"
                     className={roadFieldClass}
-                    value={String(place)}
+                    value={placeChoice.label}
                     onValueChange={(value) => {
-                      setPlace(Number(value))
+                      setPlaceLabel(value)
                       setLat(null)
                       setLon(null)
                     }}
                   >
-                    {PLACES.map((p, i) => (
-                      <option key={p.label} value={i}>
+                    {places.map((p) => (
+                      <option key={p.label} value={p.label}>
                         {p.label}
                       </option>
                     ))}
@@ -667,7 +691,8 @@ export function ProjectsDialog({
             {kind === 'import' && (
               <InlineAlert>
                 Create opens the file picker: one GeoTIFF, or one or more LAS/LAZ tiles. You are asked for the CRS or
-                vertical datum if the files do not state them. The road starts across the middle of the terrain.
+                vertical datum if the files do not state them. The project starts with no road: peg or sketch one, or
+                load a mapped road.
               </InlineAlert>
             )}
             {standards && (

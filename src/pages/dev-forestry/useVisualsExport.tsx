@@ -315,6 +315,8 @@ export type ExportOpener = ReturnType<typeof useExportOpener>
  */
 export function useVisualsExport(input: {
   opener: ExportOpener
+  /** Brings a step forward, its ribbon pane opened: the dialog's links to a step. */
+  onGoToStep?: (id: ViaStepId) => void
   scene: ForestryScene
   setScene: (update: (current: ForestryScene) => ForestryScene) => void
   /** Changes when the run's inputs do (`sceneFingerprint`). */
@@ -2139,8 +2141,9 @@ export function useVisualsExport(input: {
 
   const onGoToStep = (id: ViaStepId) => {
     setOpen(false)
-    // The sidebar owns its step tabs; choosing one is a click on it, as a reader would.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-via-step="${id}"]`)?.click())
+    // The page brings the step forward, opening a folded ribbon pane; without it, a click on the sidebar's tab.
+    if (input.onGoToStep) input.onGoToStep(id)
+    else requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-via-step="${id}"]`)?.click())
   }
 
   const onAction = (action: ExportAction) => {

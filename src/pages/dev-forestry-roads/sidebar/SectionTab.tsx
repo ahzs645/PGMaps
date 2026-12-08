@@ -146,6 +146,11 @@ export function SectionTab(
 
 function Widenings(p: SidebarProps) {
   const { alignment, analysis, updateAlignment } = p.workspace
+  // A landing or turnout runs between two of a road's stations: a design with no road has none yet.
+  const noStations = !analysis.length
+  const addReason = noStations
+    ? 'Peg or sketch a road first: a landing or turnout sits between its stations.'
+    : undefined
   // Start, End and a copy's start take the road's station names (`stationEntry.ts`).
   const stations = stationEntry(alignment.stationing, analysis.length)
   const readStation = useStationReader(p.workspace)
@@ -220,7 +225,8 @@ function Widenings(p: SidebarProps) {
               key={kind}
               size="xs"
               variant="outline"
-              disabled={!!p.workspace.busy}
+              disabled={!!p.workspace.busy || noStations}
+              title={addReason}
               onClick={() => {
                 add(kind)
                 setOpen(true)
@@ -233,10 +239,10 @@ function Widenings(p: SidebarProps) {
       )}
       <RoadSettingsDialog title="Landings & turnouts" open={open} onOpenChange={setOpen} busy={!!p.workspace.busy}>
         <div className="mb-2 flex gap-1">
-          <Button size="sm" variant="outline" onClick={() => add('landing')}>
+          <Button size="sm" variant="outline" disabled={noStations} title={addReason} onClick={() => add('landing')}>
             + Landing
           </Button>
-          <Button size="sm" variant="outline" onClick={() => add('turnout')}>
+          <Button size="sm" variant="outline" disabled={noStations} title={addReason} onClick={() => add('turnout')}>
             + Turnout
           </Button>
         </div>

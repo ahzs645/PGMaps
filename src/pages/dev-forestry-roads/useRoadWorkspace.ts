@@ -256,6 +256,8 @@ export function useRoadWorkspace() {
 
   /** The first visit's example road while it loads; null once loaded, or on a return visit. */
   const exampleLoad = useRef<AbortController | null>(null)
+  /** True while the first visit's example road loads: New project, Open, Projects and Import stop it. */
+  const [loadingExample, setLoadingExample] = useState(false)
   /**
    * Stops loading the first visit's example road (its 1 m terrain takes minutes) because the person
    * opened a project of their own, which replaces it. True when there was such a load to stop; a
@@ -266,8 +268,12 @@ export function useRoadWorkspace() {
     if (!controller || controller.signal.aborted) return false
     exampleLoad.current = null
     controller.abort()
+    setLoadingExample(false)
     setBusy('')
     setReady(true)
+    setNotice(
+      'Stopped loading the example road. Start your own from Projects → New project, or open the example there.',
+    )
     return true
   }, [setBusy])
   useEffect(() => {
@@ -312,8 +318,16 @@ export function useRoadWorkspace() {
           setOpening(false)
           // Only this stage may be skipped for a project the person opens (`skipExampleLoad`).
           exampleLoad.current = controller
+          setLoadingExample(true)
+          // Its 1 m terrain takes minutes: the person may start their own project rather than wait.
+          setBusyCancel({
+            label: 'Skip the example road',
+            title: 'Stop loading the example road and start your own project',
+            onCancel: skipExampleLoad,
+          })
           const loaded = await loadRoadScenario('bc-lidar', { signal: controller.signal, onProgress: setBusy })
           exampleLoad.current = null
+          setLoadingExample(false)
           if (controller.signal.aborted) return
           startProject(loaded.project, loaded.source)
           setExampleStart(true)
@@ -326,6 +340,9 @@ export function useRoadWorkspace() {
             `${cause instanceof Error ? cause.message : 'Could not load terrain.'} The visible terrain is the synthetic training example; your saved project has not been overwritten.`,
           )
       } finally {
+        // A failed example load can no longer be skipped.
+        if (exampleLoad.current === controller) exampleLoad.current = null
+        setLoadingExample(false)
         if (!controller.signal.aborted) {
           // A failed restore leaves the training example open, with the error saying so.
           setOpening(false)
@@ -336,7 +353,7 @@ export function useRoadWorkspace() {
     }
     void open()
     return () => controller.abort()
-  }, [restore, startProject, setBusy])
+  }, [restore, startProject, setBusy, skipExampleLoad])
 
   const persist = useCallback(
     async (value: RoadProject) => {
@@ -583,6 +600,7 @@ export function useRoadWorkspace() {
      */
     opening,
     skipExampleLoad,
+    loadingExample,
     project,
     source,
     referenceSurfaces,

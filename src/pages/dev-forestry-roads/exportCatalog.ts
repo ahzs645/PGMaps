@@ -526,6 +526,8 @@ export interface ExportContext {
    * the RoadEng project export writes that terrain whole, with its layers.
    */
   terrainOnly?: boolean
+  /** The design has no road yet (only its hidden placeholder): the outputs in `ROAD_FREE_EXPORTS` still apply. */
+  noRoad?: boolean
   /** Why the D-line sheet cannot be made (no D-line, or its own inputs are invalid); null when it can. */
   dLineSheetUnavailable?: string | null
   /** Why the Optimal Haul export cannot be made (haul off, plan not solved); null or absent when it can. */
@@ -543,6 +545,19 @@ export function optimalHaulUnavailable(
   return null
 }
 
+/**
+ * Outputs a design with no road yet can still make: the terrain's own grid, the plan, and a block's
+ * sheet. Their builders read the terrain, the map or the blocks, never a road's results, and each
+ * says what it needs (a grid, a block, a framed road) when that is missing.
+ */
+export const ROAD_FREE_EXPORTS: ReadonlySet<RoadExport> = new Set<RoadExport>([
+  'terrain-landxml',
+  'terrain-ascii',
+  'softree-terrain-ascii',
+  'map-pdf',
+  'block-sheet-pdf',
+])
+
 /** The invalid input an output is affected by, under its rule; undefined when it is unaffected. */
 const invalidFor = (kind: RoadExport, context: ExportContext) =>
   INVALID_INPUT_RULES[kind] === 'unaffected' ? undefined : context.invalidInput?.(kind)
@@ -555,9 +570,9 @@ export function exportUnavailable(kind: RoadExport, context: ExportContext): str
   if (kind === 'notes') return context.hasNotes ? null : 'Draw a note on the plan first.'
   if (context.designPreview) return 'Finish or close the design preview first.'
   if (kind === 'roadeng-project' && context.terrainOnly && !context.terrainProfile) return null
-  if (!context.hasResults) return 'No calculated results yet.'
+  if (!context.hasResults && !(context.noRoad && ROAD_FREE_EXPORTS.has(kind))) return 'No calculated results yet.'
   if (kind === 'dline-sheet-pdf' && context.dLineSheetUnavailable !== null)
-    return context.dLineSheetUnavailable ?? 'Draw a D-line in Review first.'
+    return context.dLineSheetUnavailable ?? 'Draw a D-line first: Draw D-line, from the landing to the tailhold.'
   if (
     context.terrainProfile &&
     [
@@ -583,7 +598,11 @@ export function exportUnavailable(kind: RoadExport, context: ExportContext): str
     ].includes(kind)
   )
     return 'Return to the road first.'
-  if ((kind === 'terrain-landxml' || kind === 'terrain-ascii') && !context.hasTerrainGrid)
+  // The Softree terrain ASCII writes the RoadEng project export's terrain, whose ground is this grid.
+  if (
+    (kind === 'terrain-landxml' || kind === 'terrain-ascii' || kind === 'softree-terrain-ascii') &&
+    !context.hasTerrainGrid
+  )
     return 'Needs an imported or prepared terrain grid.'
   if (kind === 'optimal-haul-csv' && context.optimalHaulUnavailable) return context.optimalHaulUnavailable
   if (kind === 'provincial-evidence' && !context.hasProvincialEvidence) return 'Load provincial stream evidence first.'

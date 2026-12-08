@@ -137,9 +137,10 @@ temporary arrays (about 67 MB at the budget), in addition to queues, heaps and o
 
 ## Existing-ground drainage before the first peg
 
-Terrain → **Existing-ground drainage** routes flow over the terrain alone, with no road: open it
-on a new project before pegging to see where water runs, where streams form and what drains to a
-point. The road's check above needs design elevations, so it only starts once a road exists.
+Terrain → **Existing-ground drainage** (the Ribbon's Terrain tab, the Guided map's Terrain step,
+and the sidebar's Terrain tab in every layout) routes flow over the terrain alone, with no road:
+open it on a new project before pegging to see where water runs, where streams form and what
+drains to a point. The road's check above needs design elevations, so it only starts once a road exists.
 
 **The area.** In the card on the plan: **Draw** an area on the plan, **Import polygon** from any
 spatial file (`readSpatialImport`; a file with several polygons lists them to choose one or all,
