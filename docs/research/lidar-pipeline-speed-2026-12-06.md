@@ -438,7 +438,23 @@ AREA16_RESULTS
 each run twice on each VM, products only, downloads apart. Prices are Google Cloud's on-demand rates in
 us-central1 for the matching machine types, December 2026.
 
-COST_TABLE
+| VM | Price an hour | Time for the five (mean of two runs) | Per 100 million returns | Cost per 100 million returns |
+|---|---:|---:|---:|---:|
+| L4 GPU, 12 vCPUs (g2-standard-12), GPU heights | $1.000 | 69.5 s | 17.2 s | $0.0048 |
+| The same, CPUs only | $1.000 | 80.2 s | 19.8 s | $0.0055 |
+| 8 vCPUs, no GPU (n1-highmem-8) | $0.473 | 121.6 s | 30.1 s | $0.0040 |
+| T4 GPU, 2 vCPUs (n1-highmem-2 + T4), GPU heights | $0.468 | 262.8 s | 65.0 s | $0.0085 |
+| The same, CPUs only | $0.468 | 379.7 s | 93.9 s | $0.0122 |
+
+The 8-vCPU VM makes the products at the lowest cost a return and the L4 at the lowest time; on the T4's
+2 vCPUs what is left is the CPU's triangulation, so it is slower than 8 vCPUs with no GPU and costs
+twice as much. The 120-tile area run (9.3 billion returns) kept its L4 busy for 47 minutes ($0.78)
+and ran for 77 ($1.29): the downloads, not the products, set the bill. Peak
+memory with the GPU was 4.0–7.4 GB on the L4.
+
+Prices: the L4 VM from Google's accelerator-optimised price list; n1-highmem-2 ($0.1183) and
+n1-highmem-8 ($0.4732) from third-party price lists of Google's rates; the T4 at $0.35 an hour from
+Google's GPU price list. Spot and committed-use rates are lower and were not used.
 
 ## Files
 
