@@ -80,11 +80,18 @@ export function loadThresholdInputs() {
     const exceptionId = use.where.startsWith('exception:') ? use.where.slice('exception:'.length) : undefined
     const exception = exceptionId ? rule.exceptions?.find((x) => x.id === exceptionId) : undefined
     const key = exception ? exceptionKey(rule.id, exception.id) : rule.id
-    const own = exception ? cited(pack, exception.source, exception.provision) : cited(pack, rule.source, rule.provision)
+    const own = exception
+      ? cited(pack, exception.source, exception.provision)
+      : cited(pack, rule.source, rule.provision)
     return [...own, ...quotesFor(quotes, pack.id, key, pack.version).map((q) => q.quote)]
   }
 
-  return { packs, textFor, classTables: classTables(), readings: read('catalogue/threshold-readings.json') as ThresholdReadingsFile }
+  return {
+    packs,
+    textFor,
+    classTables: classTables(),
+    readings: read('catalogue/threshold-readings.json') as ThresholdReadingsFile,
+  }
 }
 
 /**
@@ -120,8 +127,7 @@ function classTables() {
     if (Array.isArray(value)) {
       if (value.length > 1 && value.every(isLimit)) out.push({ table: path, limits: value })
       else value.forEach((v, i) => walk(v, `${path}[${i}]`))
-    } else if (value && typeof value === 'object')
-      for (const [k, v] of Object.entries(value)) walk(v, `${path}.${k}`)
+    } else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) walk(v, `${path}.${k}`)
   }
   const visit = (dir: string) => {
     for (const name of readdirSync(join(legalRoot, dir))) {

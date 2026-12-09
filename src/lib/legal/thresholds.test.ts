@@ -1,5 +1,7 @@
+import { decodeFindingsReport, encodeFindingsReport } from '@ahzs645/legalkit/rules'
 import { describe, expect, it } from 'vitest'
 import { loadThresholdInputs } from '../../../scripts/legal-rules/threshold-texts'
+import { thresholdFindingsReport } from './thresholdFindings'
 import {
   classTableProblems,
   combine,
@@ -25,7 +27,8 @@ describe('printedComparisons', () => {
   })
 
   it('finds the gap words leave between two strict comparisons', () => {
-    const text = 'where the OGMA is less than 50 hectares in size, notice; where the OGMA is more than 50 hectares in size, notice'
+    const text =
+      'where the OGMA is less than 50 hectares in size, notice; where the OGMA is more than 50 hectares in size, notice'
     expect(placed(text, 50, 'ha')).toBe('gap')
   })
 
@@ -58,9 +61,24 @@ describe('combine and judge', () => {
   it('combines sides and inclusivity', () => {
     expect(combine([])).toBeNull()
     expect(combine([{ placement: 'above', inclusive: true }])).toBe('above')
-    expect(combine([{ placement: 'below', inclusive: false }, { placement: 'above', inclusive: false }])).toBe('gap')
-    expect(combine([{ placement: 'below', inclusive: true }, { placement: 'above', inclusive: true }])).toBe('overlap')
-    expect(combine([{ placement: 'below', inclusive: true }, { placement: 'above', inclusive: false }])).toBe('mixed')
+    expect(
+      combine([
+        { placement: 'below', inclusive: false },
+        { placement: 'above', inclusive: false },
+      ]),
+    ).toBe('gap')
+    expect(
+      combine([
+        { placement: 'below', inclusive: true },
+        { placement: 'above', inclusive: true },
+      ]),
+    ).toBe('overlap')
+    expect(
+      combine([
+        { placement: 'below', inclusive: true },
+        { placement: 'above', inclusive: false },
+      ]),
+    ).toBe('mixed')
   })
 
   const use: ThresholdUse = {
@@ -101,7 +119,12 @@ describe('classTableProblems', () => {
       ['gap', 50, 51],
       ['overlap', 100, 100],
     ])
-    expect(classTableProblems([{ key: 'a', maxExclusive: 50 }, { key: 'b', minInclusive: 50 }])).toEqual([])
+    expect(
+      classTableProblems([
+        { key: 'a', maxExclusive: 50 },
+        { key: 'b', minInclusive: 50 },
+      ]),
+    ).toEqual([])
   })
 })
 
@@ -125,5 +148,28 @@ describe('thresholds in the shipped packs', () => {
   it('has a reading for every threshold the words do not settle, and for every class-table gap or overlap', () => {
     // Run `npx tsx scripts/legal-rules/check-thresholds.mts --seed` to record new findings as `open`.
     expect(compareReadings(verdicts, classTables, readings)).toEqual([])
+  })
+})
+
+describe('thresholdFindingsReport', () => {
+  const { packs, textFor, readings } = loadThresholdInputs()
+  const verdicts = packs.flatMap((p) => thresholdUses(p)).map((u) => judge(u, textFor(u)))
+  const report = thresholdFindingsReport(verdicts, packs, readings, readings.classTables)
+
+  it('is a findings report LegalKit reads back', () => {
+    expect(decodeFindingsReport(encodeFindingsReport(report)).entries.length).toBe(report.entries.length)
+  })
+
+  it('shows the Robson Valley rule at exactly 50 ha meeting neither tier', () => {
+    const entry = report.entries.find((e) =>
+      e.id.startsWith('bc.omineca.old-growth:rv-kinbasket-removal:when:ogma-area@50'),
+    )
+    expect(entry?.finding.status).toBe('review_required')
+    expect(entry?.finding.trace[0].groups.flat().map((c) => [c.operator, c.result])).toEqual(
+      expect.arrayContaining([
+        ['gt', false],
+        ['lt', false],
+      ]),
+    )
   })
 })

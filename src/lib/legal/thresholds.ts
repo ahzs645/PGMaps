@@ -76,7 +76,10 @@ export function thresholdUses(pack: Pack): ThresholdUse[] {
           const value = named ? pack.parameters.find((p) => p.id === parameter)?.value : c.value
           if (typeof value !== 'number') continue
           const key = `${c.fact}@${value}`
-          groups.set(key, [...(groups.get(key) ?? []), { op: c.op as Comparison, alternative: index, parameter, value }])
+          groups.set(key, [
+            ...(groups.get(key) ?? []),
+            { op: c.op as Comparison, alternative: index, parameter, value },
+          ])
         }
       })
       for (const [key, list] of groups) {
@@ -93,8 +96,7 @@ export function thresholdUses(pack: Pack): ThresholdUse[] {
           fact,
           value: list[0].value,
           ...(parameter ? { parameter } : {}),
-          unit:
-            pack.parameters.find((p) => p.id === parameter)?.unit ?? pack.facts.find((f) => f.id === fact)?.unit,
+          unit: pack.parameters.find((p) => p.id === parameter)?.unit ?? pack.facts.find((f) => f.id === fact)?.unit,
           comparisons,
           tiered: below.some((b) => above.some((a) => a.alternative !== b.alternative)),
           placement: combine(comparisons.map((op) => ({ placement: placementOf(op), inclusive: inclusive(op) })))!,
@@ -107,8 +109,14 @@ export function thresholdUses(pack: Pack): ThresholdUse[] {
 
 /** Comparator words, read as the comparison they print. */
 const BEFORE: [RegExp, Comparison][] = [
-  [/(?:less than or equal to|≤|<=|not more than|no more than|not exceeding|does not exceed|do not exceed|up to|at most|a maximum of|maximum of|within|not later than|no later than)$/, 'lte'],
-  [/(?:greater than or equal to|≥|>=|at least|not less than|no less than|a minimum of|minimum of|not earlier than|no earlier than)$/, 'gte'],
+  [
+    /(?:less than or equal to|≤|<=|not more than|no more than|not exceeding|does not exceed|do not exceed|up to|at most|a maximum of|maximum of|within|not later than|no later than)$/,
+    'lte',
+  ],
+  [
+    /(?:greater than or equal to|≥|>=|at least|not less than|no less than|a minimum of|minimum of|not earlier than|no earlier than)$/,
+    'gte',
+  ],
   [/(?:less than|under|below|fewer than|smaller than|lower than|<)$/, 'lt'],
   [/(?:more than|over|greater than|exceeds|exceeding|exceed|above|larger than|in excess of|>)$/, 'gt'],
 ]
@@ -117,12 +125,34 @@ const BEFORE: [RegExp, Comparison][] = [
  * limits: (a) if the standards unit is ... sensitive soils, 5% of the area". The items of
  * such a list are read with the chapeau's comparator, as long as no other list opens between.
  */
-const CHAPEAU = /((?:less than or equal to|not more than|no more than|not exceeding|does not exceed|do not exceed|at most|greater than or equal to|at least|not less than|no less than|less than|more than|greater than|exceeds?|exceeding|in excess of)) the following[^:.;]{0,40}:([^:]*)$/
+const CHAPEAU =
+  /((?:less than or equal to|not more than|no more than|not exceeding|does not exceed|do not exceed|at most|greater than or equal to|at least|not less than|no less than|less than|more than|greater than|exceeds?|exceeding|in excess of)) the following[^:.;]{0,40}:([^:]*)$/
 /** Numbers the law may spell out. */
 const WORDS: Record<number, string> = {
-  1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten',
-  11: 'eleven', 12: 'twelve', 14: 'fourteen', 15: 'fifteen', 20: 'twenty', 21: 'twenty-one', 30: 'thirty',
-  40: 'forty', 45: 'forty-five', 50: 'fifty', 60: 'sixty', 90: 'ninety', 100: 'one hundred', 120: 'one hundred and twenty',
+  1: 'one',
+  2: 'two',
+  3: 'three',
+  4: 'four',
+  5: 'five',
+  6: 'six',
+  7: 'seven',
+  8: 'eight',
+  9: 'nine',
+  10: 'ten',
+  11: 'eleven',
+  12: 'twelve',
+  14: 'fourteen',
+  15: 'fifteen',
+  20: 'twenty',
+  21: 'twenty-one',
+  30: 'thirty',
+  40: 'forty',
+  45: 'forty-five',
+  50: 'fifty',
+  60: 'sixty',
+  90: 'ninety',
+  100: 'one hundred',
+  120: 'one hundred and twenty',
 }
 const AFTER: [RegExp, Comparison][] = [
   [/^(?:or less|or fewer|or smaller|or lower|or under|and under|and below)\b/, 'lte'],
@@ -180,7 +210,11 @@ export function printedComparisons(text: string, value: number, unit?: string): 
     else {
       const chapeau = t.slice(0, start).match(CHAPEAU)
       const opener = chapeau && BEFORE.find(([words]) => words.test(chapeau[1]))
-      if (opener) found.push({ phrase: `${chapeau![1]} the following …: … ${t.slice(start, end + 20).trim()}`, comparison: opener[1] })
+      if (opener)
+        found.push({
+          phrase: `${chapeau![1]} the following …: … ${t.slice(start, end + 20).trim()}`,
+          comparison: opener[1],
+        })
     }
     const post = AFTER.find(([words]) => words.test(rest.trimStart().replace(/^in size\s+/, '')))
     if (post) found.push({ phrase: t.slice(Math.max(0, start - 20), end + 40).trim(), comparison: post[1] })
@@ -215,12 +249,14 @@ export function judge(use: ThresholdUse, texts: string[]): ThresholdVerdict {
   else if (words === null) reason = `The cited text does not print ${v} with comparator words.`
   else if (pack === 'gap' && words === 'gap')
     reason = `The words leave exactly ${v} on neither side, and the rule copies that: at ${v} it cannot trigger.`
-  else if (pack === 'gap') reason = `The rule leaves exactly ${v} on neither side; the words put it on ${SIDE[words as 'below']}.`
+  else if (pack === 'gap')
+    reason = `The rule leaves exactly ${v} on neither side; the words put it on ${SIDE[words as 'below']}.`
   else if (words === 'gap' && use.tiered)
     reason = `The words leave exactly ${v} on neither side; the rule puts it on ${SIDE[pack as 'below']}.`
   else if (words === 'gap' || words === 'overlap' || words === 'mixed')
     reason = `The cited text prints ${v} with comparators pointing both ways; read which one this rule's fact follows.`
-  else if (pack === 'overlap' || pack === 'mixed') reason = `The rule's comparisons with ${v} put it on both sides or read inconsistently.`
+  else if (pack === 'overlap' || pack === 'mixed')
+    reason = `The rule's comparisons with ${v} put it on both sides or read inconsistently.`
   else reason = `The rule puts exactly ${v} on ${SIDE[pack]}; the words put it on ${SIDE[words]}.`
   return { ...use, printed: words, phrases, agrees, ...(reason ? { reason } : {}) }
 }
@@ -279,8 +315,9 @@ export function parseKey(key: string): Pick<ThresholdUse, 'pack' | 'rule' | 'whe
  * One finding: a threshold and what the check found for it. A threshold whose words changed between
  * releases (FPPR s. 52(1) printed ">20" until 2018, then "≥ 20") raises one finding per reading of them.
  */
-export const findingKey = (v: Pick<ThresholdVerdict, 'pack' | 'rule' | 'where' | 'fact' | 'value' | 'placement' | 'printed'>) =>
-  `${thresholdKey(v)} rule:${v.placement} words:${v.printed}`
+export const findingKey = (
+  v: Pick<ThresholdVerdict, 'pack' | 'rule' | 'where' | 'fact' | 'value' | 'placement' | 'printed'>,
+) => `${thresholdKey(v)} rule:${v.placement} words:${v.printed}`
 
 export interface ThresholdReading {
   key: string
@@ -325,11 +362,14 @@ export function compareReadings(
   const problems: string[] = []
   const raised = new Map<string, ThresholdVerdict>()
   for (const v of verdicts) if (!v.agrees && !raised.has(findingKey(v))) raised.set(findingKey(v), v)
-  const kept = new Set(file.thresholds.map((r) => findingKey({ ...parseKey(r.key), placement: r.rule, printed: r.words })))
+  const kept = new Set(
+    file.thresholds.map((r) => findingKey({ ...parseKey(r.key), placement: r.rule, printed: r.words })),
+  )
   for (const [key, v] of raised) if (!kept.has(key)) problems.push(`${key}: no reading. ${v.reason}`)
   for (const r of file.thresholds) {
     const key = findingKey({ ...parseKey(r.key), placement: r.rule, printed: r.words })
-    if (!raised.has(key)) problems.push(`${key}: a reading nothing raises any more; remove it, or re-seed if the finding changed.`)
+    if (!raised.has(key))
+      problems.push(`${key}: a reading nothing raises any more; remove it, or re-seed if the finding changed.`)
     if (r.status === 'read' && !(r.reading && r.readBy && r.readOn))
       problems.push(`${key}: a read entry needs reading, readBy and readOn.`)
   }

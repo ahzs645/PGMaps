@@ -5,11 +5,14 @@
  *
  *   npx tsx scripts/legal-rules/check-thresholds.mts           # report; exit 1 on anything unrecorded
  *   npx tsx scripts/legal-rules/check-thresholds.mts --seed    # record each new one as `open`
+ *   npx tsx scripts/legal-rules/check-thresholds.mts --findings out.json   # also write a legalkit-findings/v1 report
  *
  * `--seed` only adds `open` entries and drops entries nothing raises any more. It never marks a
  * reading `read`: that is a reviewer's edit, with the reading, who read it and when.
  */
 import { writeFileSync } from 'node:fs'
+import { encodeFindingsReport } from '@ahzs645/legalkit/rules'
+import { thresholdFindingsReport } from '../../src/lib/legal/thresholdFindings'
 import process from 'node:process'
 import {
   classProblemKey,
@@ -45,7 +48,9 @@ if (process.argv.includes('--seed')) {
         status: 'open',
         note: `${v.reason} First raised by ${v.pack} ${v.version}.`,
       })
-  const tableKeys = new Map(classTables.flatMap((t) => t.problems.map((p) => [classProblemKey(t.table, p), p] as const)))
+  const tableKeys = new Map(
+    classTables.flatMap((t) => t.problems.map((p) => [classProblemKey(t.table, p), p] as const)),
+  )
   const tables = readings.classTables.filter((r) => tableKeys.has(r.key))
   for (const [key, p] of tableKeys)
     if (!tables.some((r) => r.key === key))
@@ -56,13 +61,18 @@ if (process.argv.includes('--seed')) {
       })
   const sort = <T extends { key: string; rule?: string; words?: string | null }>(xs: T[]) =>
     xs.sort((a, b) => a.key.localeCompare(b.key) || `${a.rule}${a.words}`.localeCompare(`${b.rule}${b.words}`))
-  writeFileSync(READINGS_PATH, JSON.stringify({ ...readings, thresholds: sort(kept), classTables: sort(tables) }, null, 2) + '\n')
+  writeFileSync(
+    READINGS_PATH,
+    JSON.stringify({ ...readings, thresholds: sort(kept), classTables: sort(tables) }, null, 2) + '\n',
+  )
   console.log(`Recorded ${kept.length} threshold and ${tables.length} class-table readings.`)
   process.exit(0)
 }
 
 const agreeing = distinct.length - raised.length
-console.log(`${distinct.length} distinct thresholds across ${packs.length} releases: ${agreeing} agree with the printed words, ${raised.length} need a reading.`)
+console.log(
+  `${distinct.length} distinct thresholds across ${packs.length} releases: ${agreeing} agree with the printed words, ${raised.length} need a reading.`,
+)
 const kinds = new Map<string, number>()
 for (const v of raised) {
   const kind = v.printed === null ? 'not printed with comparator words' : `rule ${v.placement} / words ${v.printed}`
@@ -73,15 +83,27 @@ const open = readings.thresholds.filter((r) => r.status === 'open')
 const disagreements = raised.filter((v) => v.printed !== null)
 if (disagreements.length) {
   console.log('\nWhere the rule and the printed words disagree:')
-  for (const v of disagreements) console.log(`  ${thresholdKey(v)} (${v.comparisons.join(', ')})\n    ${v.reason}\n    ${v.phrases.join(' | ')}`)
+  for (const v of disagreements)
+    console.log(`  ${thresholdKey(v)} (${v.comparisons.join(', ')})\n    ${v.reason}\n    ${v.phrases.join(' | ')}`)
 }
 for (const t of classTables)
   for (const p of t.problems)
     console.log(`\nClass table ${t.table}: ${p.kind} between ${p.between.join(' and ')} at ${p.from}–${p.to}`)
-console.log(`\nOpen readings: ${open.length} thresholds, ${readings.classTables.filter((r) => r.status === 'open').length} class tables.`)
+console.log(
+  `\nOpen readings: ${open.length} thresholds, ${readings.classTables.filter((r) => r.status === 'open').length} class tables.`,
+)
 const problems = compareReadings(verdicts, classTables, readings)
 if (problems.length) {
   console.log(`\n${problems.length} not recorded in catalogue/threshold-readings.json (run with --seed):`)
   for (const p of problems.slice(0, 40)) console.log('  ' + p)
   process.exit(1)
+}
+
+const findingsAt = process.argv.indexOf('--findings')
+if (findingsAt > 0) {
+  const out = process.argv[findingsAt + 1]
+  if (!out) throw Error('--findings needs a file name')
+  const report = thresholdFindingsReport(verdicts, packs, readings, readings.classTables)
+  writeFileSync(out, encodeFindingsReport(report) + '\n')
+  console.log(`\nWrote ${report.entries.length} findings and ${report.issues?.length ?? 0} issues to ${out}.`)
 }
