@@ -375,10 +375,19 @@ def finish(a, order: list[dict], poly, listed: int):
     have = {p.name.split("_bem_chm")[0] for p in tif_dir.glob("*_bem_chm.tif")}
     missing = [t["sheet"] for t in order if t["sheet"] not in have]
     rows = []
+    parts = []
     for p in sorted(a.out.glob("tiles_part*.csv")):
         with open(p) as f:
-            rows += list(csv.DictReader(f))
-    parts = [json.loads(p.read_text()) for p in sorted(a.out.glob("run_part*.json"))]
+            mine = list(csv.DictReader(f))
+        rows += mine
+        summary = p.with_name(p.name.replace("tiles_part", "run_part").replace(".csv", ".json"))
+        if summary.exists():
+            parts.append(json.loads(summary.read_text()))
+        elif mine:
+            # a machine stopped before writing its summary (its last tiles taken by others): read it from its rows
+            vcpus, _, gpu = mine[0]["machine"].partition(" vCPUs")
+            parts.append({"part": mine[0]["part"] + ", stopped once the others had its last tiles", "tiles_made": len(mine),
+                          "wall_s": max(float(r["done_at_s"]) for r in mine), "machine": {"vcpus": int(vcpus), "gpu": gpu.strip()}})
     run = {"tiles": len(order), "tiles_made": len(have), "missing": missing, "files_listed": listed, "area_ha": round(poly.area / 1e4, 1),
            "buffer_m": a.buffer_m, "rs_tile_flags": COMMON, "parts": parts,
            "machine_s": round(sum(float(r["products_s"]) + float(r["read_s"]) for r in rows), 1)}
