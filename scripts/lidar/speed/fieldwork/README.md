@@ -80,7 +80,8 @@ summary figures come back. The results are written up in
   tile under one polygon of a shapefile (the latest flight of each tile, neighbours' 20 m borders for
   the ground), each tile written to OUT as it finishes, then mosaics clipped to the polygon plus
   `--buffer-m`. `--part I/N` makes one N-th of the tiles, so N machines share a run and a lost machine
-  loses one tile; tiles already in OUT are skipped. `--mosaic-only` joins the parts' `tiles_part*.csv`
+  loses one tile; tiles already in OUT are skipped. `--only FILE --label L` makes only the listed tiles of a part, so idle
+  machines can take a slow part's last tiles (each under its own label). `--mosaic-only` joins the parts' `tiles_part*.csv`
   and `run_part*.json` (download, read and product seconds per tile, the machine) into `tiles.csv`,
   `run.json` and a README, and builds `bem.tif` and `chm.tif`. Keep the shapefile, its values and OUT
   outside the repository.

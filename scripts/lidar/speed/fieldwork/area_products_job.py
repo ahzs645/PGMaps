@@ -208,6 +208,8 @@ def main():
     ap.add_argument("--cpu", action="store_true", help="products on the CPU path (default: --gpu)")
     ap.add_argument("--limit", type=int, default=0, help="only the first N tiles in raster order (a trial)")
     ap.add_argument("--part", default="1/1", help="I/N: this machine's share of the tiles, a band in raster order")
+    ap.add_argument("--only", default="", help="a file of tile sheets, one a line: make only these (to share a slow part's last tiles)")
+    ap.add_argument("--label", default="", help="names this machine's tiles_part*.csv and run_part*.json (default: the part's I)")
     ap.add_argument("--mosaic-only", action="store_true", help="every part done: mosaic OUT/tiles and write the summary")
     a = ap.parse_args()
     local = WORK / "out"
@@ -232,6 +234,10 @@ def main():
     band = order[(i_part - 1) * len(order) // n_part: i_part * len(order) // n_part]
     have = {p.name.split("_bem_chm")[0] for p in (a.out / "tiles").glob("*_bem_chm.tif")} if (a.out / "tiles").exists() else set()
     todo = [t for t in band if t["sheet"] not in have]
+    if a.only:
+        only = set(Path(a.only).read_text().split())
+        todo = [t for t in todo if t["sheet"] in only]
+    label = a.label or str(i_part)
     todo_set = {t["sheet"] for t in todo}
     needed_set = todo_set | {s for t in todo for s in t["neighbours"]}
     needed = [t for t in order if t["sheet"] in needed_set]
@@ -240,7 +246,7 @@ def main():
     need = max([max([pos[s] for s in t["neighbours"] if s in pos] + [pos[t["sheet"]]]) - pos[t["sheet"]] for t in todo] + [0]) + 2
     a.ahead = max(a.ahead, need)
     machine = ar.sh("nproc; nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null || true; free -g | awk '/Mem/{print $2}'").split()
-    run = {"part": a.part, "tiles_made": 0, "files_listed": listed, "area_ha": round(poly.area / 1e4, 1), "buffer_m": a.buffer_m,
+    run = {"part": a.part + (f" ({label})" if a.label else ""), "tiles_made": 0, "files_listed": listed, "area_ha": round(poly.area / 1e4, 1), "buffer_m": a.buffer_m,
            "reader_ahead": a.ahead, "products": "cpu" if a.cpu else "gpu", "rs_tile_flags": COMMON,
            "env": {k: v for k, v in os.environ.items() if k in ("QUANTIZE", "DROP_OVERLAP", "CELL_EDGE", "NEIGHBOUR_CHM", "EXACT", "KILL_M",
                                                                 "BEM_KILL_M", "ALBERS_SHIFT", "TM", "WGPU_BACKEND")},
@@ -287,7 +293,7 @@ def main():
     def deliver(t, row):
         dst = local / "tiles" / f"{t['sheet']}_bem_chm.tif"
         write_tile_tif(t["dir"] / "out", dst)
-        with open(local / f"tiles_part{i_part}.csv", "a", newline="") as f:
+        with open(local / f"tiles_part{label}.csv", "a", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(row))
             if f.tell() == 0:
                 w.writeheader()
@@ -345,7 +351,7 @@ def main():
         row = {"tile": t["sheet"], "file": t["filename"], "flown": t["dates"], "in_area": t["inside"], "returns": t["read"]["returns_kept"],
                "neighbours": len(t["neighbours"]), "neighbour_returns": j["neighbour_returns"], "download_s": t["download_s"],
                "read_s": t["read"]["timings_s"]["total_s"], "products_s": round(work_s, 2), "done_at_s": round(time.time() - t_start, 1),
-               "machine": f"{run['machine']['vcpus']} vCPUs {run['machine']['gpu']}".strip(), "part": a.part}
+               "machine": f"{run['machine']['vcpus']} vCPUs {run['machine']['gpu']}".strip(), "part": run["part"]}
         pending.append(writer.submit(deliver, t, row))
         rows.append(row)
         print("tile", json.dumps(row), flush=True)
@@ -356,8 +362,8 @@ def main():
     run["wall_s"] = round(time.time() - t_start, 1)
     run["returns"] = sum(r["returns"] for r in rows)
     run["failed"] = failed
-    (local / f"run_part{i_part}.json").write_text(json.dumps(run, indent=1))
-    keep(local / f"run_part{i_part}.json", a.out)
+    (local / f"run_part{label}.json").write_text(json.dumps(run, indent=1))
+    keep(local / f"run_part{label}.json", a.out)
     sync()
     left = list((local / "tiles").glob("*.tif"))
     print("PART DONE", json.dumps({k: v for k, v in run.items() if k != "failed"} | {"failed": len(failed), "waiting_for_drive": len(left)}), flush=True)
