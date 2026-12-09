@@ -8,6 +8,10 @@ import { DrainageRoutingFields, PourPointFields, routingSummary, WatershedFields
 import { DEFAULT_GROUND_DRAINAGE_SETTINGS, type GroundDrainageState } from './groundDrainage'
 import { GroundDrainagePanel } from './GroundDrainagePanel'
 import type { useGroundDrainage } from './useGroundDrainage'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 vi.mock('@/components/ui/info-tip', () => ({
   InfoTip: ({ children }: { children: ReactNode }) => createElement('aside', {}, children),

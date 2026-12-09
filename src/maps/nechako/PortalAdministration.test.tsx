@@ -2,6 +2,10 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PortalAdministration, parsePortalAdministrationView } from './PortalAdministration'
 import { PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
+import { provideWindowTimers, withWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 const fixtures = vi.hoisted(() => ({ read: vi.fn(), status: vi.fn() }))
 vi.mock('@/lib/nechakoPortal', async (original) => ({
@@ -54,7 +58,7 @@ beforeEach(() => {
       return [{ id: 39, name: 'Fixture form', checked: false, edit_checked: false }]
     return []
   })
-  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('window', withWindowTimers(new EventTarget()))
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
 })
 afterEach(() => {

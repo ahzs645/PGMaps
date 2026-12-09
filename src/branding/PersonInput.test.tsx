@@ -17,20 +17,29 @@ vi.mock('@/components/ui/dialog-shell', () => ({
 const { PersonInput } = await import('./PersonInput')
 const { PrintedPreparer, UseMyDetailsButton } = await import('./PreparerProfile')
 
+// React 19's test renderer renders concurrently: a tree created outside `act` has no `.root` yet.
+function render(element: Parameters<typeof create>[0]): ReactTestRenderer {
+  let tree!: ReactTestRenderer
+  act(() => {
+    tree = create(element)
+  })
+  return tree
+}
+
 const mine: PreparerProfile = { ...EMPTY_PROFILE, name: 'J. Smith', designation: 'RPF', registration: '4521' }
 const useMine = (tree: ReactTestRenderer) => tree.root.findAllByProps({ 'data-testid': 'person-input-use-mine' })
 
 describe('a person field', () => {
   it('offers your name only when Your details has one', () => {
     profile = null
-    const tree = create(<PersonInput value="" onValueChange={() => {}} />)
+    const tree = render(<PersonInput value="" onValueChange={() => {}} />)
     expect(useMine(tree)).toHaveLength(0)
   })
 
   it('fills your name on a click, offers to replace someone else’s, and stays quiet once it is yours', () => {
     profile = mine
     const changes: string[] = []
-    const tree = create(<PersonInput value="" onValueChange={(value) => changes.push(value)} />)
+    const tree = render(<PersonInput value="" onValueChange={(value) => changes.push(value)} />)
     const button = useMine(tree).find((node) => typeof node.type !== 'string')!
     expect(JSON.stringify(tree.toJSON())).toContain('Use mine (J. Smith)')
     act(() => button.props.onClick({ preventDefault() {} }))
@@ -49,7 +58,7 @@ describe('Use my details', () => {
   it('writes the patch on a click, and says why when there is nothing to write', () => {
     profile = mine
     const applied: unknown[] = []
-    const tree = create(<UseMyDetailsButton patch={{ preparedBy: 'J. Smith' }} onApply={(p) => applied.push(p)} />)
+    const tree = render(<UseMyDetailsButton patch={{ preparedBy: 'J. Smith' }} onApply={(p) => applied.push(p)} />)
     const button = tree.root.findAllByProps({ 'data-testid': 'use-my-details' }).find((n) => n.type === 'button')!
     act(() => button.props.onClick())
     expect(applied).toEqual([{ preparedBy: 'J. Smith' }])
@@ -61,7 +70,7 @@ describe('Use my details', () => {
   it('opens Your details when none are entered, and fills nothing', () => {
     profile = null
     const applied: unknown[] = []
-    const tree = create(<UseMyDetailsButton patch={{}} onApply={(p) => applied.push(p)} />)
+    const tree = render(<UseMyDetailsButton patch={{}} onApply={(p) => applied.push(p)} />)
     const button = tree.root.findAllByProps({ 'data-testid': 'use-my-details' }).find((n) => n.type === 'button')!
     expect(button.props.disabled).toBeFalsy()
     expect(JSON.stringify(tree.toJSON())).toContain('Enter your details')
@@ -76,12 +85,12 @@ describe('Use my details', () => {
     const links = (tree: ReactTestRenderer) =>
       tree.root.findAll((node) => node.type === 'button').map((node) => node.children.join(''))
     profile = null
-    expect(links(create(<PrintedPreparer preparer={preparer} />))).toEqual(['Enter your details…'])
+    expect(links(render(<PrintedPreparer preparer={preparer} />))).toEqual(['Enter your details…'])
     // With details entered, one link fills this record and the other changes the details and the logo.
     profile = mine
-    expect(links(create(<PrintedPreparer preparer={preparer} />))).toEqual(['Use my details', 'Edit your details'])
+    expect(links(render(<PrintedPreparer preparer={preparer} />))).toEqual(['Use my details', 'Edit your details'])
     // An output that prints only a logo keeps its link whether or not there are details.
     profile = null
-    expect(links(create(<PrintedPreparer />))).toEqual(['Edit your details'])
+    expect(links(render(<PrintedPreparer />))).toEqual(['Edit your details'])
   })
 })

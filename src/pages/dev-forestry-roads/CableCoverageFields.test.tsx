@@ -5,6 +5,10 @@ import { CableCoverageFields } from './CableCoverageFields'
 import { DEFAULT_CABLE_RULE, type CableCoverageRule } from './cableCoverageRule'
 import { EXAMPLE_RIGGING } from './cableMechanics'
 import { saveRiggingSet } from './dline/riggingSets'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 vi.mock('@/components/ui/info-tip', () => ({
   InfoTip: ({ children }: { children: ReactNode }) => createElement('aside', {}, children),

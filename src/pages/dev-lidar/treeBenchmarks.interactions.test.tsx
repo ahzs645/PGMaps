@@ -3,6 +3,10 @@ import { act, create } from 'react-test-renderer'
 import { describe, it, expect, vi } from 'vitest'
 import { TreeBenchmarks, type BenchmarkPreview, type BenchmarkData } from './TreeBenchmarks'
 import type { TreeIsolation } from './treeIsolation'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 vi.mock('./ProfileCanvas', () => ({ ProfileCanvas: () => <div>Observed method profile</div> }))
 const data = JSON.parse(
   readFileSync(new URL('./treeBenchmarks.generated.json', import.meta.url), 'utf8'),
