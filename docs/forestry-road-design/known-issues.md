@@ -78,7 +78,8 @@ unless marked.
   children (`MarkerContent`'s div, a list row's container) keeps the child tree, and through its
   handlers the whole render, from when it mounted. Each new culvert mounts such nodes, each pinning
   that edit's analysis. React 19 refreshes those props on every commit; reusing unchanged
-  cross-sections between analyses would also shrink what each pinned render holds.
+  cross-sections between analyses would also shrink what each pinned render holds. The upgrade was tried on 9 December 2026; what it
+  needs and how to measure this afterwards is [Upgrading to React 19](../react-19-upgrade.md).
 
 ## Open
 

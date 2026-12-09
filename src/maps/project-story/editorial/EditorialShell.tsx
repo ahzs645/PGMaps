@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode, type RefObject, type ComponentProps } from 'react'
+import { useEffect, useState, type ReactNode, type ComponentProps } from 'react'
 import { useTheme } from 'next-themes'
 import { WorkspaceProvider, useWorkspace } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { ProjectBackButton } from '@/components/projects/ProjectBackButton'
 import { StoryChapterNavigation } from './components/StoryChapterNavigation'
 import { useSectionUrl } from './components/useSectionUrl'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 import './EditorialStory.css'
 function EditorialShellContent({
   title,
@@ -16,7 +17,7 @@ function EditorialShellContent({
 }: {
   title: string
   onBack: () => void
-  scrollRoot: RefObject<HTMLDivElement>
+  scrollRoot: ReadonlyRef<HTMLDivElement>
   chapters: { id: string; label: string }[]
   cover?: ReactNode
   children: ReactNode

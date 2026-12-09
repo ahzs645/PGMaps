@@ -21,7 +21,7 @@ import { TableFrame } from '@/components/ui/table-frame'
 
 export function useReadCheck(read = portalRead) {
   const [state, setState] = useState<{ loading: boolean; data?: unknown; error?: string }>({ loading: false })
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController | undefined>(undefined)
   useEffect(
     () => () => {
       const pending = request.current

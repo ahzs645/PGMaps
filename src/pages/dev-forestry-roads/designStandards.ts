@@ -9,6 +9,7 @@
  */
 import { isCalendarDate } from './projectIssue'
 import { parseAssumedEquipment, type AssumedEquipment } from './quantitySchedule'
+import type { HaulGradeLimits } from './routing'
 import type { Alignment, RoadSettings, RoadStation } from './types'
 import { CROSS_DRAIN_SPACING, type DitchErosionHazard } from './culverts/engineeringManual'
 
@@ -169,6 +170,49 @@ export function gradeRule(settings: Pick<RoadSettings, 'maxGradePercent'>, stand
     loadedDirection: directional ? standards!.loadedDirection : null,
     // An allowance at or below every sustained limit allows nothing.
     shortPitch: pitch && pitch.gradePercent > adversePercent ? pitch : null,
+  }
+}
+
+/** A road search's haul-direction limits with the job's adverse limit applied, and what that changed. */
+export interface SearchHaulGrades {
+  haul: HaulGradeLimits | null
+  /** One sentence for the search's message; null when the standards changed nothing. */
+  note: string | null
+}
+
+/**
+ * The haul-direction limits a search along a road (from the road's start to its end) holds, so that
+ * the road it finds is not one Review then flags for its adverse grade: the job's adverse limit
+ * (`gradeRule`) becomes the search's loaded-uphill limit, or tightens the one the search already has.
+ * Limits only ever tighten. When the two disagree about which way loaded trucks travel, the search
+ * keeps its own and says so; neither setting is written. The short-pitch allowance is not given to the
+ * search, which checks every leg against the sustained limit and so is the stricter of the two.
+ */
+export function searchHaulGrades(
+  haul: HaulGradeLimits | null,
+  settings: Pick<RoadSettings, 'maxGradePercent'>,
+  standards?: DesignStandards,
+): SearchHaulGrades {
+  const rule = gradeRule(settings, standards)
+  if (!rule.loadedDirection || rule.adversePercent >= rule.favourablePercent) return { haul, note: null }
+  const adverse = rule.adversePercent
+  const way = rule.loadedDirection === 'start-to-end' ? 'start to end' : 'end to start'
+  if (haul && haul.loadedDirection !== rule.loadedDirection)
+    return {
+      haul,
+      note: `Design standards have loaded trucks travelling ${way}, against this search's own direction, so the search kept its own and did not hold the ${adverse}% adverse limit: Review may flag the road it finds.`,
+    }
+  if (haul && haul.maxLoadedUphillPercent !== null && haul.maxLoadedUphillPercent <= adverse)
+    return { haul, note: null }
+  return {
+    haul: {
+      maxLoadedDownhillPercent: null,
+      maxEmptyUphillPercent: null,
+      ...haul,
+      loadedDirection: rule.loadedDirection,
+      maxLoadedUphillPercent: adverse,
+    },
+    note: `Loaded uphill held to ${adverse}%, the adverse limit under Design standards (loaded trucks travel ${way}).`,
   }
 }
 

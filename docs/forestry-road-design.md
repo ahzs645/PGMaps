@@ -504,6 +504,11 @@ At short desktop heights (up to 760 px), summary tiles become a compact horizont
 strip. Phones use a three-column, two-row summary with short labels and single-line
 values, so every metric fits without sideways scrolling. Large quantities and costs
 use compact display notation; full values remain in accessible text and the cost dialog.
+The estimate's tile never stands alone: its note says what the total leaves out
+("Leaves out: 120 m without complete sections · 3 culverts unpriced · haul not allocated"), and the
+cost dialog prints the same line under its total (`costExclusions`, `costReadiness.ts`, read from the
+rules behind Review's cost prompts). With nothing it can name, the note gives the cut and fill rates;
+an empty line is not a statement that the estimate is complete.
 Open and Save are icon-only on phones, retaining their accessible
 names; desktop shows their text labels. The page navigation title is “Road design”.
 Pane-header actions match the view dropdown's 32 px height, including in short

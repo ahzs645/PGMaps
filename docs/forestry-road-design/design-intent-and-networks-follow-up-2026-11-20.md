@@ -22,6 +22,16 @@ they are not repeated below:
 - A plan map that cannot start leaves the other views working.
 - Eligible cross-drains can take a provisional price, marked until a local rate is confirmed
   ([cost evidence](bc-cost-evidence.md)).
+- The summary's cost and the cost breakdown's total say what they leave out: stretches
+  without complete sections, unpriced culverts and items, haul not allocated, crossings
+  without a structure, an unsolved material plan (`costExclusions`, `costReadiness.ts`).
+- Review's constraint row tests the built footprint between stations as well as the
+  centreline, and says where a stretch near an area could not be tested (`footprintReach`,
+  [review and standards](review-and-standards.md)).
+- The peg tool checks each leg as the plan edit check does, before the leg is added
+  ([plan tools](plan-tools.md)).
+- Road searches hold loaded-uphill grades to the adverse limit under Design standards
+  (`searchHaulGrades`, [route search failures](route-search-failures-and-presets.md)).
 
 ## Design intent that later edits keep
 
@@ -86,17 +96,16 @@ know which of those values the designer meant to hold.
 
 ## Checks and outputs
 
-- **Avoid areas are tested on the centreline.** Review's constraint row samples centreline
-  stations (`avoidAt`, `engine.ts`; also in [known issues](known-issues.md)). A batter, ditch
-  or the road between stations can reach an area unseen. Test the built footprint and name
-  the scope tested.
+- **The riparian row is tested on the centreline.** Review's constraint row now tests the
+  built footprint (done, above), but the riparian row (`riparianStretches`) still samples the
+  centreline, because its stretches are the figure the legal review binds to FPPR s. 50.
+  Testing the footprint there is a new release of that binding, not a Review change alone.
 - **GIS exports have fixed fields.** The shapefile, GeoPackage and KMZ layers carry a set
   schema (`designExports.ts`, `gisExports.ts`). Missing: per-recipient choices of layers,
   features, fields, field order and Z geometry, saved as named export setups.
-- **The headline cost does not say what it leaves out.** The summary shows the covered total
-  while Review lists unpriced items, unclassified materials, placeholder rates and haul being
-  off. Missing: a short coverage line beside the total ("3 culverts unpriced · haul
-  excluded"), and section coverage kept apart from review status.
+- **Section coverage and review status are one line.** The cost now says what it leaves out
+  (done, above); keeping how much of the road has complete sections apart from what Review has
+  checked is still to do.
 - **3D inspection.** Saved named views (such as "Crossing 3, downstream") and an along-road
   flythrough are listed with the rest of the 3D work in [the 3D view](3d-view.md).
 
@@ -131,6 +140,9 @@ after the search.
   project can hold once split into roads.
 
 ### What to build, in order
+
+Step 1 is designed in detail, with its data model, limits and tests, in
+[adopting a network](network-adoption-design.md).
 
 1. **Adopt a whole network, keeping its shape.** While the worker still has the graph, return
    a compact network: physical edges with stable ids, junctions, terminals, route membership,

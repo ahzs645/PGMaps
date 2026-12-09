@@ -30,6 +30,11 @@ type SummarySource = {
   record: Alignment['fullCostRecord']
   recordCurrent: boolean
   unpriced: number
+  /**
+   * What the covered estimate leaves out (`costExclusions`), shown as the cost's note so the total
+   * never stands without it. Absent or empty: the note gives the cut and fill rates as before.
+   */
+  exclusions?: string[]
   incomplete: IncompleteReason[]
   costOpen: boolean
   /** How the earthworks label says its volumes are curve-corrected; the note itself is always shown. */
@@ -147,6 +152,7 @@ export function roadSummaryMetrics(source: SummarySource): RoadSummaryMetric[] {
     if (stale) costLabel = 'Estimate · invalid input left out'
     else if (haul === 'infeasible' || haul === 'unsolved') costLabel = 'Incomplete estimate'
     else if (source.unpriced) costLabel = `Estimate · ${source.unpriced} unpriced`
+    if (calculated && source.exclusions?.length) costNote = `Leaves out: ${source.exclusions.join(' · ')}`
     if (haul === 'infeasible') costValue = 'Material plan infeasible'
     if (haul === 'unsolved') costValue = 'Material plan not solved'
   }

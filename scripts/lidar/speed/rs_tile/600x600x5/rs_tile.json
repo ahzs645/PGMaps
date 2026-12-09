@@ -1,0 +1,64 @@
+{
+  "albers_lattice_m": 0.0,
+  "albers_lattice_worst_error_m": 0.0,
+  "border_out": null,
+  "buffer_m": 20.0,
+  "cell_edge": "up",
+  "chm_drop_classes": null,
+  "chunks": 9,
+  "crs": "tile UTM",
+  "fields": "used",
+  "file": {
+    "noise_dropped": 0,
+    "point_format": 6,
+    "returns": 0,
+    "withheld": 0
+  },
+  "gpu": null,
+  "gpu_check": null,
+  "grid": {
+    "height": 600,
+    "res": 1.0,
+    "width": 600,
+    "x0": 1200000.0,
+    "y1": 900600.0
+  },
+  "ground_returns": 720000,
+  "heights_cpu_s": 1.4,
+  "keep_edge_side": false,
+  "laz": "--synthetic",
+  "memory": [
+    {
+      "after": "bucket",
+      "peak_gb": 0.073,
+      "resident_gb": 0.05
+    },
+    {
+      "after": "heights",
+      "peak_gb": 0.158,
+      "resident_gb": 0.158
+    },
+    {
+      "after": "end",
+      "peak_gb": 0.158,
+      "resident_gb": 0.158
+    }
+  ],
+  "metric_height_step_m": 0.01,
+  "metrics": null,
+  "neighbour_chm": false,
+  "neighbour_returns": 0,
+  "overlap": "drop",
+  "quantize_m": 0.01,
+  "read_batch_points": 8000000,
+  "returns_kept": 2520000,
+  "threads": 4,
+  "timings_s": {
+    "bucket_s": 0.09,
+    "ground_and_heights_wall_s": 0.7,
+    "synthetic_s": 1.22,
+    "total_s": 2.02,
+    "write_s": 0.0
+  },
+  "triangulate_cpu_s": 0.87
+}

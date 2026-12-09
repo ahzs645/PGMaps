@@ -35,8 +35,14 @@
 //!   keeps only each cell's highest return. Writes `csm.f32` (band-major) and `treetops.f64`.
 //!   Heights for the metrics are rounded to the file's z scale first, as FAIB's `lasheight -replace_z` stores
 //!   them (`HEIGHT_STEP=0` leaves them unrounded).
-//! - `QUANTIZE=M` rounds positions (in the output CRS) and CHM values to M metres; `DROP_OVERLAP=1`
-//!   drops overlap returns (class 12 or the overlap flag). Both are for tracing differences from FAIB.
+//! - By default the CHM follows FAIB's as measured on six of its tiles (`fieldwork/closer_job.py`):
+//!   positions in the output CRS and CHM values are rounded to the centimetre (`QUANTIZE=0.01`; `0`
+//!   leaves them as computed), overlap returns (class 12 or the overlap flag) are dropped
+//!   (`DROP_OVERLAP=0` keeps them, `chm` keeps them in the ground only), a return exactly on a row's
+//!   edge goes in the cell above (`CELL_EDGE=down`, the cell below), and the neighbours' returns give
+//!   the ground only (`NEIGHBOUR_CHM=1` lets them fill CHM cells). For tracing: `CHM_DROP_CLASSES=2`
+//!   leaves classes out of the CHM only; `KEEP_EDGE_SIDE=1` keeps a rounded position on the side of a
+//!   whole metre its f64 value lies (`off32`).
 //! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
 //!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path,
 //!   reports how many cells agree, and traces the CHM cells more than 1 cm apart return by return. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
@@ -256,6 +262,8 @@ const GROUND: u8 = 1; // class 2, not withheld
 const METRIC: u8 = 2; // classes 1, 3, 4, 5: what FAIB's lascanopy commands keep
 const FIRST: u8 = 4; // return number 1
 const KEPT: u8 = 16; // while reading only: the return is kept (never stored; metrics::HELD is 8)
+const OVER: u8 = 32; // the overlap flag or class 12, kept when `DROP_OVERLAP=chm`
+const NOCHM: u8 = 64; // a class `CHM_DROP_CLASSES` leaves out of the CHM (kept in the ground)
 
 fn read_bytes(f: &mut std::fs::File, at: u64, len: usize) -> Vec<u8> {
     use std::io::{Read, Seek, SeekFrom};
@@ -336,8 +344,11 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
     };
     // `QUANTIZE` (metres): positions in the output CRS rounded as a LAS file there stores them (FAIB's
     // pipeline reprojects to BC Albers at 0.01 m); `DROP_OVERLAP=1`: the overlap flag or class 12 dropped
-    let quantum: f64 = std::env::var("QUANTIZE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
-    let drop_overlap = std::env::var("DROP_OVERLAP").map(|v| v == "1").unwrap_or(false);
+    let quantum = quantum();
+    let drop_overlap = overlap_rule() == "drop";
+    let mark_overlap = overlap_rule() == "chm";
+    // `CHM_DROP_CLASSES=2,9`: classes kept in the ground and the metrics but not gridded in the CHM
+    let chm_drop: Vec<u8> = std::env::var("CHM_DROP_CLASSES").map(|v| v.split(',').filter_map(|c| c.trim().parse().ok()).collect()).unwrap_or_default();
     let batch_points: usize = std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse().ok()).unwrap_or(8_000_000);
     // the origin: given (a neighbour takes the tile's), else the centre of the header's extent
     let (ox, oy) = origin.unwrap_or_else(|| {
@@ -349,6 +360,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
         (cx.round(), cy.round())
     });
     let mut r = Returns { ox, oy, x: Vec::new(), y: Vec::new(), z: Vec::new(), flags: Vec::new() };
+    let keep_side = keep_edge_side();
     let (mut read_s, mut decompress_s, mut parse_s) = (t0.elapsed().as_secs_f64(), 0.0, 0.0);
     let (mut held, mut noise, mut outside) = (0usize, 0usize, 0usize);
     let mut lattice_error_m: f64 = 0.0;
@@ -381,7 +393,8 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
             .par_chunks_exact(item_size)
             .map(|p| {
                 let (cls, held, ret) = if extended { (p[16], (p[15] >> 2) & 1 == 1, p[14] & 0x0F) } else { (p[15] & 0x1F, p[15] >> 7 == 1, p[14] & 0x07) };
-                if cls == 7 || cls == 18 || (drop_overlap && (cls == 12 || (extended && (p[15] >> 3) & 1 == 1))) {
+                let over = cls == 12 || (extended && (p[15] >> 3) & 1 == 1);
+                if cls == 7 || cls == 18 || (drop_overlap && over) {
                     return Some((f64::NAN, 0.0, 0.0, 1));
                 }
                 let x = i32_at(p, 0) as f64 * scale[0] + offset[0];
@@ -401,7 +414,9 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                 let f = if cls == 2 && !held { GROUND } else { 0 }
                     | if matches!(cls, 1 | 3 | 4 | 5) { METRIC } else { 0 }
                     | if ret == 1 { FIRST } else { 0 }
-                    | if held { metrics::HELD } else { 0 };
+                    | if held { metrics::HELD } else { 0 }
+                    | if mark_overlap && over { OVER } else { 0 }
+                    | if chm_drop.contains(&cls) { NOCHM } else { 0 };
                 Some((x, y, z, f | KEPT))
             })
             .collect();
@@ -409,10 +424,10 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
             match p {
                 None => outside += 1,
                 Some((x, y, z, f)) if f & KEPT == KEPT => {
-                    r.x.push((*x - ox) as f32);
-                    r.y.push((*y - oy) as f32);
+                    r.x.push(off32(*x - ox, keep_side));
+                    r.y.push(off32(*y - oy, keep_side));
                     r.z.push(*z);
-                    r.flags.push(f & 15);
+                    r.flags.push(f & (15 | OVER | NOCHM));
                     if f & metrics::HELD != 0 {
                         held += 1;
                     }
@@ -502,6 +517,7 @@ struct ChunkOut {
 
 #[allow(clippy::too_many_arguments)]
 fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held_in: &[Vec<u32>], cells: Option<&metrics::Cells>, ncx: usize, x0: f64, y1: f64, w: usize, h: usize, res: f64) -> Vec<ChunkOut> {
+    let edge_up = edge_up();
     (0..ground_in.len())
         .into_par_iter()
         .map(|k| {
@@ -549,7 +565,11 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                     }
                     let hgt = hgt.max(0.0);
                     let col = ((p.x / res).floor() as isize).clamp(0, cw as isize - 1) as usize;
-                    let row = ((-p.y / res).floor() as isize).clamp(0, ch as isize - 1) as usize;
+                    if r.flags[i] & (OVER | NOCHM) != 0 {
+                        continue;
+                    }
+                    let down = -p.y / res;
+                    let row = row_of(down, edge_up).clamp(0, ch as isize - 1) as usize;
                     let cell = &mut o.chm[row * cw + col];
                     if cell.is_nan() || hgt > *cell {
                         *cell = hgt;
@@ -574,6 +594,72 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
             o
         })
         .collect()
+}
+
+/// A return exactly on a row's edge goes in the cell above it, as LAStools' `lasgrid` counts rows up
+/// from the bottom; `CELL_EDGE=down`, in the cell below (the engine's rule before 9 December 2026).
+fn edge_up() -> bool {
+    std::env::var("CELL_EDGE").map(|v| v != "down").unwrap_or(true)
+}
+
+/// The row (or chunk) `down` metres below the grid's top falls in, by the edge rule, before clamping.
+fn row_of(down: f64, edge_up: bool) -> isize {
+    (if edge_up { down.ceil() - 1.0 } else { down.floor() }) as isize
+}
+
+/// `KEEP_EDGE_SIDE=1`: an offset in f32 that stays on the same side of a whole metre as the f64 it
+/// came from. A position rounded to the centimetre (`QUANTIZE`) is `n × 0.01` in f64, as LAStools
+/// computes it from a LAS file's integers, and lies a few 1e-10 m either side of a whole metre; in
+/// f32 it becomes the whole metre itself, which changes the cell a return on an edge falls in.
+fn off32(v: f64, keep_side: bool) -> f32 {
+    let f = v as f32;
+    if keep_side {
+        let n = v.round();
+        if (v - n).abs() < 1e-6 && v != n {
+            if v < n && f as f64 >= n {
+                return next_f32(f, false);
+            }
+            if v > n && f as f64 <= n {
+                return next_f32(f, true);
+            }
+        }
+    }
+    f
+}
+
+/// The next f32 up or down from `f` (finite, as offsets are).
+fn next_f32(f: f32, up: bool) -> f32 {
+    if f == 0.0 {
+        return if up { f32::from_bits(1) } else { -f32::from_bits(1) };
+    }
+    let b = f.to_bits();
+    f32::from_bits(if (f > 0.0) == up { b + 1 } else { b - 1 })
+}
+
+/// Positions (in the output CRS) and CHM values rounded to this many metres: FAIB's pipeline writes
+/// its BC Albers returns at 0.01 m. `QUANTIZE=0` leaves them as computed.
+fn quantum() -> f64 {
+    std::env::var("QUANTIZE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.01)
+}
+
+/// Overlap returns (class 12 or the overlap flag): `drop` (the default, as FAIB's CHM leaves them out),
+/// `chm` (kept in the ground, out of the CHM; `DROP_OVERLAP=chm`) or `keep` (`DROP_OVERLAP=0`).
+fn overlap_rule() -> &'static str {
+    match std::env::var("DROP_OVERLAP").as_deref() {
+        Ok("0") | Ok("keep") => "keep",
+        Ok("chm") => "chm",
+        _ => "drop",
+    }
+}
+
+/// The neighbours' returns give a CHM cell only with `NEIGHBOUR_CHM=1`: FAIB's CHM holds only the
+/// tile's own returns, while its ground takes the neighbours' too.
+fn neighbour_chm() -> bool {
+    std::env::var("NEIGHBOUR_CHM").map(|v| v == "1").unwrap_or(false)
+}
+
+fn keep_edge_side() -> bool {
+    std::env::var("KEEP_EDGE_SIDE").map(|v| v == "1").unwrap_or(false)
 }
 
 /// How many cells two rasters share, and how closely they agree there.
@@ -674,12 +760,13 @@ fn load_returns(path: &str) -> Returns {
 fn read_border(path: &str, (bx0, bx1, by0, by1): (f64, f64, f64, f64), (ox, oy): (f64, f64)) -> Returns {
     let b = std::fs::read(path).expect("read border");
     let mut r = Returns { ox, oy, x: vec![], y: vec![], z: vec![], flags: vec![] };
+    let keep_side = keep_edge_side();
     for p in b.chunks_exact(21) {
         let x = f64_at(p, 0);
         let y = f64_at(p, 8);
         if x >= bx0 && x < bx1 && y > by0 && y <= by1 {
-            r.x.push((x - ox) as f32);
-            r.y.push((y - oy) as f32);
+            r.x.push(off32(x - ox, keep_side));
+            r.y.push(off32(y - oy, keep_side));
             r.z.push(f32::from_le_bytes(p[16..20].try_into().unwrap()));
             r.flags.push(p[20]);
         }
@@ -746,6 +833,8 @@ fn main() {
 
     // the neighbours' returns in the grid and its buffer, kept as each neighbour is read
     let mut neighbour_returns = 0usize;
+    // the neighbours' returns give the ground only, never a CHM cell, unless `NEIGHBOUR_CHM=1`
+    let neighbour_chm = neighbour_chm();
     if let Some(list) = opt("--neighbours") {
         let t0 = Instant::now();
         let bbox = (x0 - buffer, x0 + w as f64 * res + buffer, y1 - h as f64 * res - buffer, y1 + buffer);
@@ -760,7 +849,11 @@ fn main() {
             r.x.extend_from_slice(&nr.x);
             r.y.extend_from_slice(&nr.y);
             r.z.extend_from_slice(&nr.z);
-            r.flags.extend_from_slice(&nr.flags);
+            if neighbour_chm {
+                r.flags.extend_from_slice(&nr.flags);
+            } else {
+                r.flags.extend(nr.flags.iter().map(|f| f | NOCHM));
+            }
         }
         t.push(("neighbours_s".into(), t0.elapsed().as_secs_f64()));
         note_memory("neighbours");
@@ -845,6 +938,7 @@ fn main() {
     let mut ground_in: Vec<Vec<u32>> = vec![vec![]; nchunks];
     let mut returns_in: Vec<Vec<u32>> = vec![vec![]; nchunks];
     let mut held_in: Vec<Vec<u32>> = vec![vec![]; nchunks];
+    let edge_up = edge_up();
     for i in 0..r.x.len() {
         let lx = r.xf(i) - x0;
         let ly = y1 - r.yf(i);
@@ -863,7 +957,8 @@ fn main() {
         }
         if lx >= 0.0 && ly > 0.0 && lx < w as f64 * res && ly <= h as f64 * res {
             let cx = (lx / CHUNK) as usize;
-            let cy = (ly / CHUNK) as usize;
+            // a return on a chunk's edge goes with its row, by the same edge rule
+            let cy = row_of(ly / CHUNK, edge_up).max(0) as usize;
             if cx < ncx && cy < ncy {
                 if r.flags[i] & metrics::HELD == 0 {
                     returns_in[cy * ncx + cx].push(i as u32);
@@ -947,7 +1042,7 @@ fn main() {
             chm[dst..dst + c.cw].copy_from_slice(&c.chm[row * c.cw..(row + 1) * c.cw]);
         }
     }
-    if let Some(q) = std::env::var("QUANTIZE").ok().and_then(|v| v.parse::<f64>().ok()).filter(|q| *q > 0.0) {
+    if let Some(q) = Some(quantum()).filter(|q| *q > 0.0) {
         // heights written to a LAS file at the same scale, then the highest per cell
         for v in chm.iter_mut().filter(|v| !v.is_nan()) {
             *v = ((*v as f64 / q).round() * q) as f32;
@@ -1004,8 +1099,9 @@ fn main() {
         "albers_lattice_worst_error_m": hdr.lattice_error_m,
         "ground_returns": r.flags.iter().filter(|f| **f & GROUND != 0).count(),
         "file": {"point_format": hdr.format, "returns": hdr.total, "withheld": hdr.held, "noise_dropped": hdr.noise},
-        "metric_height_step_m": height_step, "quantize_m": std::env::var("QUANTIZE").ok(),
-        "drop_overlap": std::env::var("DROP_OVERLAP").ok(),
+        "metric_height_step_m": height_step, "quantize_m": quantum(),
+        "overlap": overlap_rule(), "cell_edge": if edge_up { "up" } else { "down" }, "neighbour_chm": neighbour_chm,
+        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "keep_edge_side": keep_edge_side(),
         "read_batch_points": std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(8_000_000),
         "memory": memory,
         "border_out": border_out,

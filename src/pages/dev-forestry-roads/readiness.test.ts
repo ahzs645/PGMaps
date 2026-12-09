@@ -728,6 +728,24 @@ describe('assessReadiness: limits and states', () => {
     expect(assess({ context: [clear] }).row('constraints').state).toBe('met')
   })
 
+  it('raises an area only the batters, ditches or clearing reach, between stations too', () => {
+    // 3.2 m east: the centreline never enters it; the 3.37 m fill batter does.
+    const patch: ContextFeature = {
+      id: 'patch',
+      name: 'Wildlife tree patch',
+      kind: 'avoid',
+      geometry: { type: 'Polygon', coordinates: [[xy(3.2, 60), xy(40, 60), xy(40, 120), xy(3.2, 120), xy(3.2, 60)]] },
+    }
+    const { row } = assess({ context: [patch] })
+    expect(row('constraints')).toMatchObject({
+      state: 'attention',
+      severity: 'limit',
+      result: "The road's footprint reaches 1 excluded or unreviewed area",
+    })
+    expect(row('constraints').measured).toMatch(/^Wildlife tree patch \(excluded, batter, ditch or clearing only\) at /)
+    expect(row('constraints').judgedOn).toMatch(/^The clearing footprint between sampled stations/)
+  })
+
   it('reports the swept path of the design vehicle when one has been run', () => {
     const fits = {
       vehicleName: 'Log truck',

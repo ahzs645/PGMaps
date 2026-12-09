@@ -7,8 +7,11 @@ import {
   isGradeBreachFlag,
   parseDesignStandards,
   reviewGrades,
+  searchHaulGrades,
+  sustainedLimit,
   type DesignStandards,
 } from './designStandards'
+import { directionalGradeLimit } from './routing'
 
 const stations = (grades: (number | null)[], spacing = 10) =>
   grades.map((gradePercent, i) => ({ chainage: i * spacing, gradePercent }))
@@ -295,5 +298,62 @@ describe('parseDesignStandards', () => {
     expect(() => parseDesignStandards(standards({ shortPitchGradePercent: 18 }))).toThrow(/both/)
     expect(() => parseDesignStandards(standards({ adverseGradePercent: 0 }))).toThrow(/Adverse grade limit/)
     expect(() => parseDesignStandards({ ...DEFAULT_DESIGN_STANDARDS, loadedDirection: 'uphill' })).toThrow(/direction/)
+  })
+})
+
+describe('the adverse limit held by a road search', () => {
+  const road = { maxGradePercent: 16 }
+  const job: DesignStandards = {
+    ...DEFAULT_DESIGN_STANDARDS,
+    adverseGradePercent: 8,
+    loadedDirection: 'start-to-end',
+  }
+
+  it('changes nothing without an adverse limit and a loaded direction', () => {
+    expect(searchHaulGrades(null, road)).toEqual({ haul: null, note: null })
+    expect(searchHaulGrades(null, road, { ...job, loadedDirection: null })).toEqual({
+      haul: null,
+      note: null,
+    })
+    // An adverse limit at or over the road-wide limit tightens nothing.
+    expect(searchHaulGrades(null, road, { ...job, adverseGradePercent: 16 }).haul).toBeNull()
+  })
+
+  it('gives a search with no haul limits the loaded-uphill limit Review judges by', () => {
+    const { haul, note } = searchHaulGrades(null, road, job)
+    expect(haul).toEqual({
+      loadedDirection: 'start-to-end',
+      maxLoadedUphillPercent: 8,
+      maxLoadedDownhillPercent: null,
+      maxEmptyUphillPercent: null,
+    })
+    expect(note).toMatch(/Loaded uphill held to 8%/)
+    // The search's limit and Review's agree on every grade.
+    for (const grade of [-14, -8, -5, 0, 5, 8, 12])
+      expect(directionalGradeLimit(grade, road.maxGradePercent, haul)).toBe(sustainedLimit(gradeRule(road, job), grade))
+  })
+
+  it('only ever tightens, and keeps the search’s other limits', () => {
+    const own = {
+      loadedDirection: 'start-to-end' as const,
+      maxLoadedUphillPercent: 10,
+      maxLoadedDownhillPercent: 12,
+      maxEmptyUphillPercent: 14,
+    }
+    expect(searchHaulGrades(own, road, job).haul).toEqual({ ...own, maxLoadedUphillPercent: 8 })
+    const stricter = { ...own, maxLoadedUphillPercent: 6 }
+    expect(searchHaulGrades(stricter, road, job)).toEqual({ haul: stricter, note: null })
+  })
+
+  it('keeps the search’s own direction when the two disagree, and says Review may flag the road', () => {
+    const own = {
+      loadedDirection: 'end-to-start' as const,
+      maxLoadedUphillPercent: null,
+      maxLoadedDownhillPercent: null,
+      maxEmptyUphillPercent: null,
+    }
+    const { haul, note } = searchHaulGrades(own, road, job)
+    expect(haul).toBe(own)
+    expect(note).toMatch(/Review may flag/)
   })
 })

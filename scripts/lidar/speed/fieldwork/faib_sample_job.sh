@@ -75,12 +75,16 @@ if [ "$WHAT" = sample ] || [ "$WHAT" = all ]; then
     ref=$(ls $d/faib/*bem_chm*.tif | head -1)
     csm=$(ls $d/faib/*_csm_*.tif | head -1)
     common="--albers --albers-lattice 25 --grid $(grid_of $ref)"
+    # the engine's rules on 8 December, as these tests ran: since 9 December its defaults round to the
+    # centimetre, drop overlap, put a row's edge above and keep the neighbours out of the CHM
+    # (`closer_job.py`); drop `env $before` to test the defaults
+    before="QUANTIZE=0 DROP_OVERLAP=0 CELL_EDGE=down NEIGHBOUR_CHM=1"
     # the fast path (CHM and bare earth on the GPU), then every product on the CPU path
-    command -v nvidia-smi >/dev/null && $BIN $laz $d/gpu $common --gpu > $d/gpu.log 2>&1
-    $BIN $laz $d/full $common --metrics --cells $(grid_of $csm) > $d/full.log 2>&1
-    QUANTIZE=0.01 $BIN $laz $d/q $common > /dev/null 2>&1
-    DROP_OVERLAP=1 $BIN $laz $d/o $common > /dev/null 2>&1
-    QUANTIZE=0.01 DROP_OVERLAP=1 $BIN $laz $d/qo $common > /dev/null 2>&1
+    command -v nvidia-smi >/dev/null && env $before $BIN $laz $d/gpu $common --gpu > $d/gpu.log 2>&1
+    env $before $BIN $laz $d/full $common --metrics --cells $(grid_of $csm) > $d/full.log 2>&1
+    env $before QUANTIZE=0.01 $BIN $laz $d/q $common > /dev/null 2>&1
+    env $before DROP_OVERLAP=drop $BIN $laz $d/o $common > /dev/null 2>&1
+    env $before QUANTIZE=0.01 DROP_OVERLAP=drop $BIN $laz $d/qo $common > /dev/null 2>&1
     python3 -I $FW/products_to_tif.py $d/full $d/products ours --like $ref $csm > /dev/null
     python3 -I $FW/compare_products.py $d/products $d/faib ours $d/compare.json > /dev/null 2>$d/compare.err
     python3 -I $FW/residuals.py $ref $d/residuals.json base=$d/full quantize=$d/q overlap=$d/o both=$d/qo > /dev/null

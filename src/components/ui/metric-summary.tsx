@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BarChart3, ChevronDown, ChevronUp, Settings2 } from 'lucide-react'
 import { StatTileBody, type StatItem } from '@/components/ui/stat-group'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { CheckboxField } from '@/components/ui/form-field'
 import { AppSelect, compactSelectTriggerClass, workspaceSelectContentClass } from '@/components/ui/select'
 import { MetricSummaryResize, type MetricSummaryResizeOptions } from './metric-summary-resize'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 import './metric-summary.css'
 
 /** How much of a row the summary shows. */
@@ -426,7 +427,7 @@ export function MetricSummarySelect({
   onValueChange: (value: string) => void
   options: { value: string; label: string }[]
   ariaLabel: string
-  triggerRef?: RefObject<HTMLButtonElement>
+  triggerRef?: ReadonlyRef<HTMLButtonElement>
 }) {
   return (
     <AppSelect
@@ -465,7 +466,7 @@ export function MetricSummarySettings({
   controls: MetricSummaryControls
   /** The row whose control takes focus first. */
   selected?: string
-  initialControl?: RefObject<HTMLButtonElement>
+  initialControl?: ReadonlyRef<HTMLButtonElement>
   onReveal?: () => void
   visibility?: boolean
   placement?: boolean

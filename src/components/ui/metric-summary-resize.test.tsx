@@ -70,7 +70,10 @@ function mount() {
         </MetricSummaryLayout>
       )
       if (view) view.update(element)
-      else view = create(element, { createNodeMock: (element) => (element.props.role === 'separator' ? grip : null) })
+      else
+        view = create(element, {
+          createNodeMock: (element) => ((element.props as { role?: string }).role === 'separator' ? grip : null),
+        })
     })
   }
   render()

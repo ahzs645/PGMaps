@@ -95,7 +95,8 @@ describe('the D-line chart layer', () => {
     await act(async () => {
       renderer = create(element(edit), {
         createNodeMock: (node) => ({
-          focus: () => focused.push(String(node.props['data-support-handle'] ?? node.type)),
+          focus: () =>
+            focused.push(String((node.props as Record<string, unknown>)['data-support-handle'] ?? node.type)),
         }),
       })
     })

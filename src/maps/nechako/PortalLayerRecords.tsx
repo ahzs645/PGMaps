@@ -48,7 +48,7 @@ export function PortalLayerRecords({
     [page, setPage] = useState(0),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController | undefined>(undefined)
   useEffect(() => {
     const clear = () => {
       request.current?.abort()

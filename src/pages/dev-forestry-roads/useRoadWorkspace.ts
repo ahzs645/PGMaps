@@ -37,6 +37,7 @@ import {
 } from './undoHistory'
 import { describeProjectChange } from './projectChangeLabel'
 import type { ProfileSearchBand } from './profileSearchBand'
+import { createStationStore } from './stationStore'
 
 const training = () => new URLSearchParams(location.search).get('example') === 'training'
 
@@ -70,7 +71,10 @@ export function useRoadWorkspace() {
    * Training mode (`?example=training`) opens the example at once and never holds.
    */
   const [opening, setOpening] = useState(() => !trainingSession)
-  const [station, setStation] = useState(0)
+  // The selected station is held outside React state (`stationStore.ts`): a hover sets it every
+  // frame, and only what subscribes re-renders. `setStation` is the store's, so it never changes.
+  const [stationStore] = useState(() => createStationStore(0))
+  const setStation = stationStore.set
   const [featureSelection, setFeatureSelection] = useState<RoadFeatureSelection | null>(null)
   // The last profile search's band, drawn on its road's profile (`shownSearchBand`). Session only.
   const [profileSearchBand, setProfileSearchBand] = useState<ProfileSearchBand | null>(null)
@@ -115,10 +119,16 @@ export function useRoadWorkspace() {
   }, [])
   // Rises each time another project becomes the open one, in training mode too, where there is no id.
   const [openedCount, setOpenedCount] = useState(0)
-  const [library, setLibrary] = useState<LibraryEntry[]>([])
+  const [library, setLibraryState] = useState<LibraryEntry[]>([])
+  // Each library write builds on the list the last one returned. The ref follows at once, not at the
+  // next render: a save and a switch in one action (`openProject`'s flush) otherwise wrote the
+  // switch from the list before the save, and the project just saved left the library.
   const libraryRef = useRef(library)
   const libraryLoaded = useRef(false)
-  libraryRef.current = library
+  const setLibrary = useCallback((entries: LibraryEntry[]) => {
+    libraryRef.current = entries
+    setLibraryState(entries)
+  }, [])
   const history = useRef<History<RoadProject>>(emptyHistory())
   // Named states to return to within the session (`undoHistory.ts`); cleared when another project opens.
   const [checkpoints, setCheckpoints] = useState<Checkpoint<RoadProject>[]>([])
@@ -229,7 +239,7 @@ export function useRoadWorkspace() {
       setExampleStart(false)
       setOpening(false)
     },
-    [commit, setProjectId, lastValidInputs, leaveTraining],
+    [commit, setProjectId, lastValidInputs, leaveTraining, setStation],
   )
   /** Makes an already-built project the open one, in a new library slot. */
   const startProject = useCallback(
@@ -251,7 +261,7 @@ export function useRoadWorkspace() {
       setExampleStart(false)
       setOpening(false)
     },
-    [commit, setProjectId, lastValidInputs, leaveTraining],
+    [commit, setProjectId, lastValidInputs, leaveTraining, setStation],
   )
 
   /** The first visit's example road while it loads; null once loaded, or on a return visit. */
@@ -353,7 +363,7 @@ export function useRoadWorkspace() {
     }
     void open()
     return () => controller.abort()
-  }, [restore, startProject, setBusy, skipExampleLoad])
+  }, [restore, startProject, setBusy, skipExampleLoad, setLibrary])
 
   const persist = useCallback(
     async (value: RoadProject) => {
@@ -365,7 +375,6 @@ export function useRoadWorkspace() {
       // adopting an import cannot replace the list of projects already kept on this device.
       if (!libraryLoaded.current) {
         const stored = await readLibrary()
-        libraryRef.current = stored.entries
         setLibrary(stored.entries)
         libraryLoaded.current = true
       }
@@ -379,7 +388,7 @@ export function useRoadWorkspace() {
       setLibrary(await writeProject(id, value, libraryRef.current))
       return 'saved' as const
     },
-    [setProjectId],
+    [setProjectId, setLibrary],
   )
   useEffect(() => {
     if (!ready || !canPersist || busy || error) return
@@ -431,7 +440,7 @@ export function useRoadWorkspace() {
       // Record it as the one to reopen now, not at the next autosave.
       setLibrary(await writeProject(id, project, libraryRef.current))
     },
-    [flush, restore],
+    [flush, restore, setLibrary],
   )
   const duplicateProject = useCallback(
     async (id: string) => {
@@ -440,14 +449,14 @@ export function useRoadWorkspace() {
       const copy = parseProject({ ...stored, name: `${stored.name} copy`.slice(0, 200) })
       setLibrary(await addProject(crypto.randomUUID(), copy, libraryRef.current))
     },
-    [projectId],
+    [projectId, setLibrary],
   )
   const removeProject = useCallback(
     async (id: string) => {
       if (id === projectId) throw Error('Open another project before deleting this one.')
       setLibrary(await deleteProject(id, libraryRef.current))
     },
-    [projectId],
+    [projectId, setLibrary],
   )
 
   // An edit recalculates the roads it changed; every road again when a project-wide input changes
@@ -609,7 +618,8 @@ export function useRoadWorkspace() {
     /** The active road with the inputs `analysis` was calculated from; `alignment` unless an input is invalid. */
     calculatedAlignment,
     analyses,
-    station,
+    /** The selected station: subscribe (`useStoredStation`, a page's station scope) or `get()` it in a handler. */
+    stationStore,
     setStation,
     featureSelection,
     setFeatureSelection,

@@ -15,7 +15,7 @@ import { useMap } from '@/components/ui/map'
 import { Button } from '@/components/ui/button'
 import { MapMeasurePanel, useMeasureKeys } from '@/components/ui/map-measure'
 import { MapSketch, useMapSketch } from '@/components/ui/map-sketch'
-import { nearestStation } from './engine'
+import { useShownSection } from './roadStation'
 import { followDelay, FOLLOW_HOLD_AFTER_USER_MS, FOLLOW_PAN_MS, outsideFollowBox } from './followStation'
 import { PegTool } from './PegTool'
 import { PointQueryTool } from './PointQueryTool'
@@ -89,7 +89,8 @@ export interface PlanToolsInput {
   alignment: Alignment
   analysis: RoadAnalysis | undefined
   source: TerrainSource
-  station: number
+  /** The plan's own station prop; absent inside the designer's station scope (`useShownSection`). */
+  station?: number
   selectedStation?: RoadStation
   mode: DrawMode
   onMode?: (mode: DrawMode) => void
@@ -228,10 +229,30 @@ function PlanToolLayer(
     followStation: boolean
   },
 ) {
-  const coordinate =
-    props.selectedStation?.coordinate ??
-    (props.analysis ? nearestStation(props.analysis.stations, props.station)?.coordinate : undefined)
-  useFollowStation(props.followStation ? (coordinate ?? null) : null)
+  return (
+    <>
+      <FollowStation own={props} stations={props.analysis?.stations} active={props.followStation} />
+      <PlanToolInHand {...props} />
+    </>
+  )
+}
+
+/** Keeps the selected station in view; only it follows a scrub, not the tool in hand. */
+function FollowStation({
+  own,
+  stations,
+  active,
+}: {
+  own: { station?: number; selectedStation?: RoadStation }
+  stations: RoadStation[] | undefined
+  active: boolean
+}) {
+  const coordinate = useShownSection(own, stations)?.coordinate
+  useFollowStation(active ? (coordinate ?? null) : null)
+  return null
+}
+
+function PlanToolInHand(props: Parameters<typeof PlanToolLayer>[0]) {
   if (props.tool === 'peg' && props.onPeg)
     return (
       <PegTool

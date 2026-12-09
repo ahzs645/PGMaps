@@ -34,6 +34,7 @@ import type { RoutePreviewLine } from './routePreviewFeatures'
 import { corridorSearchResolution, MAX_SEARCH_RADIUS_M, MIN_SEARCH_RADIUS_M } from './corridorOptimizer'
 import { DEFAULT_GROUND_WINDOW_M, resolvedGroundWindow } from './groundTrend'
 import { DEFAULT_ROUTE_OPTIONS } from './routing'
+import { searchHaulGrades } from './designStandards'
 import { DEFAULT_DRAINAGE_SETTINGS } from './drainageRun'
 import { localMetricGrid } from './terrain'
 import { SwitchbackSettings } from './SwitchbackSettings'
@@ -114,6 +115,7 @@ export function RouteFinder({
     route.crossingCost,
     crossDrainCost,
     currency,
+    searchHaulGrades(route.haulGrades, project.settings, project.standards).haul,
   ])
   const inputs = useMemo(
     () => JSON.stringify([project.settings, project.context]) + searchKey,
@@ -174,7 +176,11 @@ export function RouteFinder({
       terrain: source,
       settings: project.settings,
       context: project.context,
-      routeOptions: route,
+      // The job's adverse limit is held by every goal's search, as Review judges the roads on it.
+      routeOptions: {
+        ...route,
+        haulGrades: searchHaulGrades(route.haulGrades, project.settings, project.standards).haul,
+      },
       options: {
         goals,
         corridorHalfWidthM: halfWidth,
@@ -286,7 +292,8 @@ export function RouteFinder({
       setRun({ comparison, roadKey, inputs, source, searched })
       // A run that found nothing is a failure, whatever else it finished.
       const summary = comparisonSummary(comparison)
-      if (summary.found) w.setNotice(summary.message)
+      const held = searchHaulGrades(route.haulGrades, project.settings, project.standards).note
+      if (summary.found) w.setNotice(held ? `${summary.message} ${held}` : summary.message)
       else w.setError(summary.message)
     } catch (cause) {
       if (abort.current !== controller) return

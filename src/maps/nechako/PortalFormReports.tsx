@@ -118,7 +118,7 @@ export function PortalFormReports() {
   const [view, setView] = useState('table')
   const [error, setError] = useState(''),
     [loading, setLoading] = useState(false)
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController | undefined>(undefined)
   useEffect(() => () => request.current?.abort(), [])
   const run = async (action: 'forms' | 'fields' | 'report') => {
     request.current?.abort()

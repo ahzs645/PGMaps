@@ -87,8 +87,17 @@ They have no DOM, terrain fetches or network access, and carry the unit tests. T
    (`drawSnap.ts`), and the note says which road, so a run can join a road or end on one. A leg at
    grade is placed by the grade and is never moved onto a road; switch to a straight leg for the
    last peg.
+   Each leg is checked as it is placed, by the same check **Finish** makes (`checkPlanEdit`,
+   through `pegRunRefusal` in `pegCursor.ts`; guide `plan-edit-limits.md`): a leg that would make
+   the road cross itself, leave a corner no curve at the project's minimum radius fits, bring the
+   running surface back onto itself, or enter an area marked Excluded is not added, and the note
+   says why. The leg under the cursor is checked too: its label turns amber and names the
+   problem before the click. Conditional, priced and riparian areas are never refused here; they
+   stay with the searches and Review.
 5. **Enter**, a **double-click** or **Finish** adds every leg to the end of the road in one edit,
    which one Undo removes. **Escape** or the close button drops the legs and puts the tool down.
+   Every check depends only on the legs placed so far, so a run whose legs each passed is not
+   refused at Finish.
 
 From the keyboard: with the map focused (Tab to it), **←** and **→** turn the aim 5° (1° with
 Shift) and **Space** adds the leg. The panel's **Aim (°)** field and its buttons do the same from
@@ -118,6 +127,8 @@ the target is printed with more decimals ("the ground runs −2.96 to …" again
 | "… part of this way has none"                               | No leg at the grade on the ground there is, and some of it is missing | As above; the answer may lie in the missing part              |
 | "No ground under the last peg"                              | The road's end is off the terrain                                     | Alt-click a straight leg back onto the terrain                |
 | "A straight leg is at most 2,000 m"                         | Straight leg too long                                                 | Add a peg on the way                                          |
+| "Crosses the road: this leg would not be added"             | The leg would cross the road or an earlier leg                        | Aim another way; a road that meets itself is a junction       |
+| "Enters …: this leg would not be added"                     | The leg runs into an area marked Excluded                             | Aim round it, or change the area's treatment under Constraints |
 
 ## Point query
 

@@ -23,7 +23,7 @@ import { projectBudget } from './projectBudget'
 import { ProjectBudgetPanel } from './ProjectBudgetPanel'
 import { CostScenariosPanel } from './CostScenariosPanel'
 import { CollapsibleSection } from '@/components/ui/map-panels'
-import { unpricedQuantities } from './costReadiness'
+import { costExclusions } from './costReadiness'
 import {
   CROSS_DRAIN_COST_DEFAULT,
   culvertCostDefaultStatus,
@@ -248,7 +248,9 @@ export function CostBreakdown({
   const preset = ratePresetFor(settings)
   const change = analysis.estimatedCost - opened.total
   // Work with a quantity and no rate: its amount is zero because it is unpriced, not because it is free.
-  const unpriced = unpricedQuantities(analysis, alignment, settings)
+  const { unpriced, phrases } = costExclusions(analysis, alignment, settings)
+  // The footer states a missing material plan itself; the line below names everything else.
+  const leftOut = noPlan ? phrases.filter((phrase) => !phrase.startsWith('material plan')) : phrases
   const unpricedOn = (rowId: string) => unpriced.filter((item) => item.rowId === rowId)
   const countedCulverts = (alignment.engineering?.culverts ?? []).filter(
     (culvert) =>
@@ -599,6 +601,15 @@ export function CostBreakdown({
                   ) : result?.complete === false ? (
                     <p className="whitespace-normal font-normal text-warning">Engineering inputs incomplete</p>
                   ) : null}
+                  {/* The same list the summary's cost note reads: what this total does not hold. */}
+                  {leftOut.length > 0 && (
+                    <p
+                      data-testid="road-cost-exclusions"
+                      className="max-w-80 whitespace-normal font-normal text-muted-foreground"
+                    >
+                      Leaves out: {leftOut.join(' · ')}
+                    </p>
+                  )}
                 </th>
                 <td className="align-top font-mono !py-2" data-testid="road-cost-total">
                   {money(analysis.estimatedCost, 2)}

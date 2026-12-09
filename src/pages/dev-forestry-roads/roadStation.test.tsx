@@ -2,7 +2,16 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from '
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { describe, expect, it } from 'vitest'
 import { memoWithLatestHandlers } from '@/lib/memoWithLatestHandlers'
-import { RoadStationProvider, StationValue, useLiveStation, useStationReader } from './roadStation'
+import {
+  createStationScope,
+  RoadStationProvider,
+  StationValue,
+  useLiveStation,
+  useShownSection,
+  useStationReader,
+} from './roadStation'
+import { createStationStore } from './stationStore'
+import type { RoadStation } from './types'
 
 describe('the sidebar station', () => {
   it('falls back to the workspace station without the page providers', () => {
@@ -62,5 +71,96 @@ describe('the sidebar station', () => {
     expect(sidebarRenders).toHaveLength(1)
     act(() => renderer.root.findByType('button').props.onClick())
     expect(reads).toEqual([30])
+  })
+})
+
+describe('the page station scope', () => {
+  const stations = [0, 20, 40].map((chainage) => ({ chainage }) as RoadStation)
+  type View = { selected: number; station: number; at: RoadStation | undefined }
+  const Scope = createStationScope<View>('TestStation')
+  const nearest = (selected: number) =>
+    stations.reduce((a, b) => (Math.abs(b.chainage - selected) < Math.abs(a.chainage - selected) ? b : a))
+
+  function setup() {
+    const store = createStationStore(0)
+    // Who rendered, in order (a push, as the lint allows inside a component).
+    const rendered: string[] = []
+    const renders = () => ({
+      page: rendered.filter((n) => n === 'page').length,
+      still: rendered.filter((n) => n === 'still').length,
+      view: rendered.filter((n) => n === 'view').length,
+      plan: rendered.filter((n) => n === 'plan').length,
+    })
+    const viewRef: { current: View | null } = { current: null }
+    const view = (selected: number): View => {
+      const at = nearest(selected)
+      return { selected, at, station: at.chainage }
+    }
+    function Still() {
+      rendered.push('still')
+      return null
+    }
+    function PlanPart() {
+      rendered.push('plan')
+      const at = useShownSection({}, stations)
+      return <span data-plan={at?.chainage} />
+    }
+    function SidebarPart() {
+      return <StationValue workspace={{}}>{(station) => <i data-sidebar={station} />}</StationValue>
+    }
+    function Page() {
+      rendered.push('page')
+      return (
+        <Scope.Root store={store} view={view} viewRef={viewRef}>
+          <Still />
+          <PlanPart />
+          <SidebarPart />
+          <Scope.View>
+            {({ selected, station }) => {
+              rendered.push('view')
+              return <output data-selected={selected} data-station={station} />
+            }}
+          </Scope.View>
+        </Scope.Root>
+      )
+    }
+    let renderer!: ReactTestRenderer
+    act(() => {
+      renderer = create(<Page />)
+    })
+    return { store, renders, viewRef, renderer }
+  }
+
+  it('re-renders only what shows the station when it moves', () => {
+    const { store, renders, viewRef, renderer } = setup()
+    expect(renders()).toEqual({ page: 1, still: 1, view: 1, plan: 1 })
+    act(() => store.set(22))
+    expect(renderer.root.findByType('output').props).toMatchObject({ 'data-selected': 22, 'data-station': 20 })
+    expect(renderer.root.findByType('span').props['data-plan']).toBe(20)
+    expect(renderer.root.findByType('i').props['data-sidebar']).toBe(20)
+    // The page and the part that does not show the station stay put.
+    expect(renders()).toMatchObject({ page: 1, still: 1, view: 2, plan: 2 })
+    expect(viewRef.current).toMatchObject({ selected: 22, station: 20 })
+  })
+
+  it('leaves a pane given its own station on that station', () => {
+    function OwnPlan() {
+      const at = useShownSection({ station: 39 }, stations)
+      return <span data-plan={at?.chainage} />
+    }
+    const store = createStationStore(0)
+    let renderer!: ReactTestRenderer
+    act(() => {
+      renderer = create(
+        <Scope.Root
+          store={store}
+          view={(selected) => ({ selected, at: undefined, station: selected })}
+          viewRef={{ current: null }}
+        >
+          <OwnPlan />
+        </Scope.Root>,
+      )
+    })
+    expect(renderer.root.findByType('span').props['data-plan']).toBe(40)
   })
 })
