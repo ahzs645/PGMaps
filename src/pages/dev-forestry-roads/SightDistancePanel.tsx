@@ -1,4 +1,4 @@
-import { useLiveStation } from './roadStation'
+import { StationValue, useLiveStation } from './roadStation'
 import { useEffect, useMemo, useState } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
@@ -36,7 +36,6 @@ const m = (value: number | null, digits = 0) =>
 
 export function SightDistancePanel({ workspace }: { workspace: RoadWorkspace }) {
   const { project, alignment, analysis, updateAlignment, setStation } = workspace
-  const station = useLiveStation(workspace)
   const [open, setOpen] = useState(false)
   const basis = useMemo(() => sightBasis(alignment, project.standards), [alignment, project.standards])
   // Looking along the road costs up to a few hundred milliseconds on a long road: only while open.
@@ -54,19 +53,10 @@ export function SightDistancePanel({ workspace }: { workspace: RoadWorkspace }) 
   )
   // The selected station's two looks and the turnout pairs, drawn on the plan while open.
   const [showOnPlan, setShowOnPlan] = useState(true)
-  const stationView = useMemo(
-    () => (open ? sightAtStation({ analysis, alignment, standards: project.standards, chainage: station }) : null),
-    [open, analysis, alignment, project.standards, station],
-  )
   const turnouts = useMemo(
     () => (open ? reviewTurnoutSight({ analysis, alignment }) : null),
     [open, analysis, alignment],
   )
-  useEffect(() => {
-    if (!open || !showOnPlan) return
-    setPlanSightlines(sightPlanFeatures(stationView, turnouts))
-    return () => setPlanSightlines(null)
-  }, [open, showOnPlan, stationView, turnouts])
   const clearings = useMemo(() => {
     if (!review) return []
     try {
@@ -217,38 +207,42 @@ export function SightDistancePanel({ workspace }: { workspace: RoadWorkspace }) 
           </InfoTip>
         </label>
       )}
-      {stationView && <SightStationLooks view={stationView} />}
+      {open && <SightAtStation workspace={workspace} showOnPlan={showOnPlan} turnouts={turnouts} />}
       {worst.length > 0 && (
-        <TableFrame maxHeight="max-h-40" bordered={false} label="Stations short of sight distance">
-          <EngineeringTable>
-            <thead>
-              <tr>
-                <ColumnHeader label="Station" />
-                <ColumnHeader label="Look" />
-                <ColumnHeader label="Sees" unit="m" />
-                <ColumnHeader label="Needs" unit="m" />
-                <ColumnHeader label="Limit" />
-              </tr>
-            </thead>
-            <tbody>
-              {worst.slice(0, 50).map((eye) => (
-                <tr
-                  key={`${eye.chainage}-${eye.direction}`}
-                  className="cursor-pointer"
-                  {...stationRowProps(() => setStation(eye.chainage))}
-                  aria-selected={Math.abs(station - eye.chainage) < 1e-6}
-                  data-testid="road-sight-short-row"
-                >
-                  <td>{formatRoadStation(eye.chainage)}</td>
-                  <td>{eye.direction}</td>
-                  <td>{m(eye.availableM)}</td>
-                  <td>{m(eye.requiredM)}</td>
-                  <td>{eye.limitedBy === 'vegetation' ? 'trees' : 'surface'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </EngineeringTable>
-        </TableFrame>
+        <StationValue workspace={workspace}>
+          {(station) => (
+            <TableFrame maxHeight="max-h-40" bordered={false} label="Stations short of sight distance">
+              <EngineeringTable>
+                <thead>
+                  <tr>
+                    <ColumnHeader label="Station" />
+                    <ColumnHeader label="Look" />
+                    <ColumnHeader label="Sees" unit="m" />
+                    <ColumnHeader label="Needs" unit="m" />
+                    <ColumnHeader label="Limit" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {worst.slice(0, 50).map((eye) => (
+                    <tr
+                      key={`${eye.chainage}-${eye.direction}`}
+                      className="cursor-pointer"
+                      {...stationRowProps(() => setStation(eye.chainage))}
+                      aria-selected={Math.abs(station - eye.chainage) < 1e-6}
+                      data-testid="road-sight-short-row"
+                    >
+                      <td>{formatRoadStation(eye.chainage)}</td>
+                      <td>{eye.direction}</td>
+                      <td>{m(eye.availableM)}</td>
+                      <td>{m(eye.requiredM)}</td>
+                      <td>{eye.limitedBy === 'vegetation' ? 'trees' : 'surface'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </EngineeringTable>
+            </TableFrame>
+          )}
+        </StationValue>
       )}
       {clearings.length > 0 && (
         <TableFrame
@@ -283,7 +277,38 @@ export function SightDistancePanel({ workspace }: { workspace: RoadWorkspace }) 
           </EngineeringTable>
         </TableFrame>
       )}
-      {turnouts && <TurnoutSightTable review={turnouts} station={station} onStation={setStation} />}
+      {turnouts && (
+        <StationValue workspace={workspace}>
+          {(station) => <TurnoutSightTable review={turnouts} station={station} onStation={setStation} />}
+        </StationValue>
+      )}
     </RoadSection>
   )
+}
+
+/**
+ * The selected station's two looks, and the sightlines drawn on the plan: the only part of the panel
+ * that follows the station, so a scrub does not re-render the rest.
+ */
+function SightAtStation({
+  workspace,
+  showOnPlan,
+  turnouts,
+}: {
+  workspace: RoadWorkspace
+  showOnPlan: boolean
+  turnouts: ReturnType<typeof reviewTurnoutSight> | null
+}) {
+  const { project, alignment, analysis } = workspace
+  const station = useLiveStation(workspace)
+  const stationView = useMemo(
+    () => sightAtStation({ analysis, alignment, standards: project.standards, chainage: station }),
+    [analysis, alignment, project.standards, station],
+  )
+  useEffect(() => {
+    if (!showOnPlan) return
+    setPlanSightlines(sightPlanFeatures(stationView, turnouts))
+    return () => setPlanSightlines(null)
+  }, [showOnPlan, stationView, turnouts])
+  return stationView ? <SightStationLooks view={stationView} /> : null
 }

@@ -37,6 +37,7 @@ import {
 } from './undoHistory'
 import { describeProjectChange } from './projectChangeLabel'
 import type { ProfileSearchBand } from './profileSearchBand'
+import { createStationStore } from './stationStore'
 
 const training = () => new URLSearchParams(location.search).get('example') === 'training'
 
@@ -70,7 +71,10 @@ export function useRoadWorkspace() {
    * Training mode (`?example=training`) opens the example at once and never holds.
    */
   const [opening, setOpening] = useState(() => !trainingSession)
-  const [station, setStation] = useState(0)
+  // The selected station is held outside React state (`stationStore.ts`): a hover sets it every
+  // frame, and only what subscribes re-renders. `setStation` is the store's, so it never changes.
+  const [stationStore] = useState(() => createStationStore(0))
+  const setStation = stationStore.set
   const [featureSelection, setFeatureSelection] = useState<RoadFeatureSelection | null>(null)
   // The last profile search's band, drawn on its road's profile (`shownSearchBand`). Session only.
   const [profileSearchBand, setProfileSearchBand] = useState<ProfileSearchBand | null>(null)
@@ -235,7 +239,7 @@ export function useRoadWorkspace() {
       setExampleStart(false)
       setOpening(false)
     },
-    [commit, setProjectId, lastValidInputs, leaveTraining],
+    [commit, setProjectId, lastValidInputs, leaveTraining, setStation],
   )
   /** Makes an already-built project the open one, in a new library slot. */
   const startProject = useCallback(
@@ -257,7 +261,7 @@ export function useRoadWorkspace() {
       setExampleStart(false)
       setOpening(false)
     },
-    [commit, setProjectId, lastValidInputs, leaveTraining],
+    [commit, setProjectId, lastValidInputs, leaveTraining, setStation],
   )
 
   /** The first visit's example road while it loads; null once loaded, or on a return visit. */
@@ -614,7 +618,8 @@ export function useRoadWorkspace() {
     /** The active road with the inputs `analysis` was calculated from; `alignment` unless an input is invalid. */
     calculatedAlignment,
     analyses,
-    station,
+    /** The selected station: subscribe (`useStoredStation`, a page's station scope) or `get()` it in a handler. */
+    stationStore,
     setStation,
     featureSelection,
     setFeatureSelection,

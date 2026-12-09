@@ -1,8 +1,9 @@
 import { TerrainLayerSelect, type TerrainLayer } from './TerrainLayerSelect'
+import { useShownSection } from './roadStation'
 import { PdfClassInspector } from './PdfClassInspector'
 import type { FitRequest, usePlanDisplay } from './usePlanDisplay'
 import type { RoadSelectionRange } from './roadSelection'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTheme } from 'next-themes'
 import type {
   ExpressionSpecification,
@@ -86,14 +87,7 @@ import { planHover, type ScreenStation } from './planHover'
 import { ROAD_HISTORY_STYLES } from './roadHistory'
 import { contextHistoryProperties, historyTableSources } from './historyPresentation'
 import { MapTableBridge, useMapTable } from '@/components/map/useMapTable'
-import {
-  distance,
-  horizontalCurveFits,
-  horizontalCurveSummary,
-  nearestStation,
-  offsetCoordinate,
-  positionAt,
-} from './engine'
+import { distance, horizontalCurveFits, horizontalCurveSummary, offsetCoordinate, positionAt } from './engine'
 import { checkPlanEdit } from './planEditCheck'
 import { bendThrough, curveGrip, curveThrough, type CurveThrough } from './bendArc'
 import {
@@ -242,7 +236,12 @@ interface PlanProps {
   alignment: Alignment
   analyses: Map<string, RoadAnalysis>
   source: TerrainSource
-  station: number
+  /**
+   * The selected station. Leave it out inside the designer's station scope: the plan then reads the
+   * station in the few small parts that show it (`useShownSection`), so a scrub does not re-render
+   * the whole plan. Given, it is used as is (a test, a page without the scope).
+   */
+  station?: number
   /** The selected station's record, when it was typed and lies between calculated stations. */
   selectedStation?: RoadStation
   onStation: (station: number) => void
@@ -498,6 +497,173 @@ const PLANE_BACKGROUND: GeoJSON.FeatureCollection = {
   ],
 }
 
+/** What the plan's own props say about the selected station; absent inside the station scope. */
+type OwnStation = { station?: number; selectedStation?: RoadStation }
+
+/**
+ * The selected station's dot and section line: the two features of the `road-section` source. The
+ * station changes on every frame of a scrub. Each setData is a trip through MapLibre's worker, so
+ * sending only this source keeps the other fourteen from queueing ahead of it, and following the
+ * station here keeps the rest of the plan from re-rendering. `latestRef` hands the data to the plan's
+ * source effect, which creates the source.
+ */
+function PlanSectionSource({
+  own,
+  stations,
+  halfWidth,
+  latestRef,
+}: {
+  own: OwnStation
+  stations: RoadStation[]
+  halfWidth: number
+  latestRef: { current: GeoJSON.FeatureCollection }
+}) {
+  const { map, isLoaded } = useMap()
+  const chosen = useShownSection(own, stations)
+  const section = useMemo(
+    () =>
+      fc(
+        chosen
+          ? [
+              line([
+                offsetCoordinate(chosen.coordinate, chosen.bearing - 90, halfWidth),
+                offsetCoordinate(chosen.coordinate, chosen.bearing + 90, halfWidth),
+              ]),
+              { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: chosen.coordinate } },
+            ]
+          : [],
+      ),
+    [chosen, halfWidth],
+  )
+  useLayoutEffect(() => {
+    latestRef.current = section
+  }, [latestRef, section])
+  // The dot and its section line share the source so they land on the same frame.
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    ;(map.getSource('road-section') as GeoJSONSource | undefined)?.setData(section)
+  }, [map, isLoaded, section])
+  return null
+}
+
+/** The selected station's marker and label on the plan. */
+function PlanActiveStation({
+  own,
+  stations,
+  showLabels,
+  bearing,
+}: {
+  own: OwnStation
+  stations: RoadStation[]
+  showLabels: boolean
+  bearing: number
+}) {
+  const chosen = useShownSection(own, stations)
+  if (!chosen) return null
+  return (
+    <MapMarker className="pointer-events-none" longitude={chosen.coordinate[0]} latitude={chosen.coordinate[1]}>
+      <MarkerContent>
+        <div
+          data-testid="road-active-map-station"
+          data-chainage={chosen.chainage}
+          className="pointer-events-none relative size-3"
+        >
+          {showLabels && (
+            <span
+              data-testid="road-active-map-label"
+              className="absolute left-1/2 top-1/2 whitespace-nowrap rounded-sm border border-rose-500 bg-background/95 px-1 text-3xs font-medium leading-4 tabular-nums text-rose-700 shadow-sm dark:text-rose-300"
+              style={(() => {
+                const text = `${formatRoadStation(chosen.chainage)} · ${chosen.gradePercent === null ? '—' : chosen.gradePercent.toFixed(1)}% · Z ${chosen.groundElevation === null ? '—' : chosen.groundElevation.toFixed(1)}`
+                const [dx, dy] = labelOffset(chosen.bearing, bearing, text.length, -1, 12)
+                return { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))` }
+              })()}
+            >
+              {formatRoadStation(chosen.chainage)} ·{' '}
+              {chosen.gradePercent === null ? '—' : `${chosen.gradePercent.toFixed(1)}%`} · Z{' '}
+              {chosen.groundElevation === null ? '—' : chosen.groundElevation.toFixed(1)}
+            </span>
+          )}
+        </div>
+      </MarkerContent>
+    </MapMarker>
+  )
+}
+
+/**
+ * The chainage labels along the active road. The one under the selected station gives way to the
+ * station's own label; each other label is memoized, so a scrub adds and removes one label at most.
+ */
+function PlanStationLabels({
+  own,
+  stations,
+  labels,
+  interval,
+  bearing,
+  labelLook,
+  onStation,
+}: {
+  own: OwnStation
+  stations: RoadStation[]
+  labels: readonly { chainage: number; coordinate: Coordinate; bearing: number }[]
+  interval: number | null
+  bearing: number
+  labelLook: React.CSSProperties | undefined
+  onStation: (station: number) => void
+}) {
+  const chosen = useShownSection(own, stations)
+  return (
+    <>
+      {labels
+        .filter((s) => Math.abs(s.chainage - (chosen?.chainage ?? -1)) > (interval ?? 0) * 0.3)
+        .map((s) => (
+          <PlanStationLabel
+            key={`station-${s.chainage}`}
+            chainage={s.chainage}
+            coordinate={s.coordinate}
+            roadBearing={s.bearing}
+            bearing={bearing}
+            labelLook={labelLook}
+            onStation={onStation}
+          />
+        ))}
+    </>
+  )
+}
+
+const PlanStationLabel = memo(function PlanStationLabel({
+  chainage,
+  coordinate,
+  roadBearing,
+  bearing,
+  labelLook,
+  onStation,
+}: {
+  chainage: number
+  coordinate: Coordinate
+  roadBearing: number
+  bearing: number
+  labelLook: React.CSSProperties | undefined
+  onStation: (station: number) => void
+}) {
+  const text = formatRoadStation(chainage).replace(/\.0$/, '')
+  const [dx, dy] = labelOffset(roadBearing, bearing, text.length)
+  return (
+    <MapMarker longitude={coordinate[0]} latitude={coordinate[1]} offset={[dx, dy]}>
+      <MarkerContent>
+        <button
+          className="whitespace-nowrap rounded-sm bg-background/80 px-1 text-3xs font-medium leading-4 tabular-nums text-foreground"
+          aria-label={`Inspect plan station ${chainage.toFixed(1)} metres`}
+          data-plan-station-label={chainage}
+          style={labelLook}
+          onClick={() => onStation(chainage)}
+        >
+          {text}
+        </button>
+      </MarkerContent>
+    </MapMarker>
+  )
+})
+
 function Layers(
   props: PlanProps & {
     terrainLayer: TerrainLayer
@@ -698,7 +864,6 @@ function Layers(
     () => (bounds ? buildTerrainDisplay(props.source, bounds, PLAN_TERRAIN_DISPLAY_SIDE, { coverShare }) : null),
     [bounds, props.source, coverShare],
   )
-  const chosen = props.selectedStation ?? nearestStation(analysis.stations, props.station)
   const activeCable = resolvedCables.find((c) => c.id === props.activeCableId)
   const originalCable = projectCables.find((c) => c.id === props.activeCableId)
   const cableCursor = useMemo(() => {
@@ -1266,29 +1431,19 @@ function Layers(
         : [],
     [culvertLabelsShown, pixelMetres, analysis, roadLooks, props.alignment],
   )
-  const section = useMemo(
+  // The selected station's section is drawn by `PlanSectionSource`, which follows the station alone.
+  const latestSection = useRef<GeoJSON.FeatureCollection>(fc([]))
+  // The legend asks only whether a section is drawn: there is one wherever the road has a station.
+  const sectionDrawn = analysis.stations.length > 0 || !!props.selectedStation
+  const legendSection = useMemo(
     () =>
-      fc(
-        chosen
-          ? [
-              line([
-                offsetCoordinate(chosen.coordinate, chosen.bearing - 90, props.project.settings.crossSectionHalfWidth),
-                offsetCoordinate(chosen.coordinate, chosen.bearing + 90, props.project.settings.crossSectionHalfWidth),
-              ]),
-              { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: chosen.coordinate } },
-            ]
-          : [],
-      ),
-    [chosen, props.project.settings.crossSectionHalfWidth],
+      fc(sectionDrawn ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [0, 0] } }] : []),
+    [sectionDrawn],
   )
-  const latestSection = useRef(section)
   // The sheet layers on the map now, so another set of symbols can take their place.
   const drawnSheetSet = useRef<PlanSheetLayerSet | null>(null)
   // The custom dashes the road layers' dash expressions were last given.
   const drawnDashKeys = useRef('')
-  useLayoutEffect(() => {
-    latestSection.current = section
-  }, [section])
   // Reference features change rarely. Their source is created with the plan's other sources, where
   // its layers take their place in the ordered group, and updated by its own effect below, so a
   // road edit does not send up to 50,000 reference vertices through MapLibre's worker again.
@@ -2290,14 +2445,6 @@ function Layers(
     props.sheetLayerSet,
   ])
 
-  // The selected station changes on every frame of a scrub. Each setData is a trip through
-  // MapLibre's worker, so sending only this source keeps the other fourteen from queueing ahead of
-  // it. The dot and its section line share the source so they land on the same frame.
-  useEffect(() => {
-    if (!map || !isLoaded) return
-    ;(map.getSource('road-section') as GeoJSONSource | undefined)?.setData(section)
-  }, [map, isLoaded, section])
-
   // The reference source and legend read the same visible features. The selected one draws heavier.
   useEffect(() => {
     if (!map || !isLoaded) return
@@ -2676,33 +2823,17 @@ function Layers(
             </MarkerContent>
           </MapMarker>
         ))}
-      {stationLabelsShown &&
-        annotationStations
-          .filter((s) => Math.abs(s.chainage - (chosen?.chainage ?? -1)) > (labelInterval ?? 0) * 0.3)
-          .map((s) => {
-            const text = formatRoadStation(s.chainage).replace(/\.0$/, '')
-            const [dx, dy] = labelOffset(s.bearing, view?.bearing ?? 0, text.length)
-            return (
-              <MapMarker
-                key={`station-${s.chainage}`}
-                longitude={s.coordinate[0]}
-                latitude={s.coordinate[1]}
-                offset={[dx, dy]}
-              >
-                <MarkerContent>
-                  <button
-                    className="whitespace-nowrap rounded-sm bg-background/80 px-1 text-3xs font-medium leading-4 tabular-nums text-foreground"
-                    aria-label={`Inspect plan station ${s.chainage.toFixed(1)} metres`}
-                    data-plan-station-label={s.chainage}
-                    style={labelLook}
-                    onClick={() => props.onStation(s.chainage)}
-                  >
-                    {text}
-                  </button>
-                </MarkerContent>
-              </MapMarker>
-            )
-          })}
+      {stationLabelsShown && (
+        <PlanStationLabels
+          own={props}
+          stations={analysis.stations}
+          labels={annotationStations}
+          interval={labelInterval}
+          bearing={view?.bearing ?? 0}
+          labelLook={labelLook}
+          onStation={props.onStation}
+        />
+      )}
       {curveLabelsShown &&
         radiusLabels.map(({ id, label, title, at, curve }) => {
           const [dx, dy] = labelOffset(at.bearing, view?.bearing ?? 0, label.length, -1)
@@ -2889,33 +3020,18 @@ function Layers(
             </MapMarker>
           )
         })()}
-      {chosen && (
-        <MapMarker className="pointer-events-none" longitude={chosen.coordinate[0]} latitude={chosen.coordinate[1]}>
-          <MarkerContent>
-            <div
-              data-testid="road-active-map-station"
-              data-chainage={chosen.chainage}
-              className="pointer-events-none relative size-3"
-            >
-              {props.showLabels && (
-                <span
-                  data-testid="road-active-map-label"
-                  className="absolute left-1/2 top-1/2 whitespace-nowrap rounded-sm border border-rose-500 bg-background/95 px-1 text-3xs font-medium leading-4 tabular-nums text-rose-700 shadow-sm dark:text-rose-300"
-                  style={(() => {
-                    const text = `${formatRoadStation(chosen.chainage)} · ${chosen.gradePercent === null ? '—' : chosen.gradePercent.toFixed(1)}% · Z ${chosen.groundElevation === null ? '—' : chosen.groundElevation.toFixed(1)}`
-                    const [dx, dy] = labelOffset(chosen.bearing, view?.bearing ?? 0, text.length, -1, 12)
-                    return { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))` }
-                  })()}
-                >
-                  {formatRoadStation(chosen.chainage)} ·{' '}
-                  {chosen.gradePercent === null ? '—' : `${chosen.gradePercent.toFixed(1)}%`} · Z{' '}
-                  {chosen.groundElevation === null ? '—' : chosen.groundElevation.toFixed(1)}
-                </span>
-              )}
-            </div>
-          </MarkerContent>
-        </MapMarker>
-      )}
+      <PlanSectionSource
+        own={props}
+        stations={analysis.stations}
+        halfWidth={props.project.settings.crossSectionHalfWidth}
+        latestRef={latestSection}
+      />
+      <PlanActiveStation
+        own={props}
+        stations={analysis.stations}
+        showLabels={props.showLabels}
+        bearing={view?.bearing ?? 0}
+      />
       {props.mode === 'avoid' ? (
         <MapSketchLayers
           shape="polygon"
@@ -3028,7 +3144,7 @@ function Layers(
               cable,
               structures,
               draft,
-              section,
+              section: legendSection,
               ticks,
               overlay: props.overlay,
               drainage: props.drainage ? drainage : undefined,
