@@ -333,7 +333,7 @@ import { projectProfileJunctions, withVerticalControl } from './dev-forestry-roa
 import { shownSearchBand } from './dev-forestry-roads/profileSearchBand'
 import { roadSheets } from './dev-forestry-roads/sheetBands'
 import { minimumControlExportNotes } from './dev-forestry-roads/verticalStandards'
-import { DEFAULT_DESIGN_STANDARDS, gradeRule } from './dev-forestry-roads/designStandards'
+import { DEFAULT_DESIGN_STANDARDS, gradeRule, searchHaulGrades } from './dev-forestry-roads/designStandards'
 import {
   applyJobStandardsToNewProject,
   startingJobStandards,
@@ -435,7 +435,7 @@ import { refreshExistingRoadFeature } from './dev-forestry-roads/existingRoadEvi
 import { calculatedAlignment, safeAnalyzeRoad } from './dev-forestry-roads/analysisResult'
 import { invalidInputNotice, invalidInputRefusal, refuseInvalidResults } from './dev-forestry-roads/inputErrors'
 import { incompleteReasonSummary } from './dev-forestry-roads/sectionCompleteness'
-import { unpricedQuantities } from './dev-forestry-roads/costReadiness'
+import { costExclusions } from './dev-forestry-roads/costReadiness'
 import { useRoadWorkspace } from './dev-forestry-roads/useRoadWorkspace'
 import { landXml, roadShapefileLayers, stakeoutCsv } from './dev-forestry-roads/designExports'
 import { designSurfaceLandXml } from './dev-forestry-roads/designSurfaceExport'
@@ -948,6 +948,7 @@ export default function DevForestryRoads({
     guide: Alignment
     source: TerrainSource
     settings: RoadProject['settings']
+    standards: RoadProject['standards']
     context: RoadProject['context']
     options: RoadProject['routeSearch']
     route?: ReturnType<typeof suggestRoutes>['routes'][number]
@@ -963,6 +964,7 @@ export default function DevForestryRoads({
         guide: alignment,
         source,
         settings: project.settings,
+        standards: project.standards,
         context: project.context,
         options: project.routeSearch,
       }
@@ -975,6 +977,7 @@ export default function DevForestryRoads({
           project.context,
           {
             ...options,
+            haulGrades: searchHaulGrades(options.haulGrades, project.settings, project.standards).haul,
             alternatives: 1,
             groundWindowM: resolvedGroundWindow(options, project.terrain.resolutionM),
           },
@@ -984,12 +987,21 @@ export default function DevForestryRoads({
         setRoutePreviewState({ ...inputs, error: cause instanceof Error ? cause.message : 'No route preview found.' })
       }
     },
-    [alignment, source, project.settings, project.context, project.routeSearch, project.terrain.resolutionM],
+    [
+      alignment,
+      source,
+      project.settings,
+      project.standards,
+      project.context,
+      project.routeSearch,
+      project.terrain.resolutionM,
+    ],
   )
   const routePreview =
     routePreviewState?.guide === alignment &&
     routePreviewState.source === source &&
     routePreviewState.settings === project.settings &&
+    routePreviewState.standards === project.standards &&
     routePreviewState.context === project.context &&
     routePreviewState.options === project.routeSearch
       ? routePreviewState
@@ -1549,13 +1561,12 @@ export default function DevForestryRoads({
     planDisplay.setLegendOpen(true)
     setCostOpen(false)
   }
-  const unpricedCount = useMemo(
-    () =>
-      displayedAnalysis.stations.length
-        ? unpricedQuantities(displayedAnalysis, displayedAlignment, project.settings).length
-        : 0,
+  // What the headline estimate leaves out, read from the same rules as Review's cost prompts.
+  const exclusions = useMemo(
+    () => costExclusions(displayedAnalysis, displayedAlignment, project.settings),
     [displayedAnalysis, displayedAlignment, project.settings],
   )
+  const unpricedCount = exclusions.unpriced.length
   // Any other selection (a chart, the slider, a table row) takes a calculated station again.
   if (typedStation && typedStation.station !== w.station) setTypedStation(null)
   const typedHere = typedStation?.station === w.station ? typedStation : null
@@ -5278,6 +5289,8 @@ export default function DevForestryRoads({
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
       // A search replaces the roads of an earlier one that nobody changed, so those leave room for it.
       const replaceable = replaceableRouteAlternatives(project.alignments, alignment.id).length
+      // The job's adverse limit is held by the search too, so Review does not flag what it finds.
+      const held = searchHaulGrades(options.haulGrades, project.settings, project.standards)
       const result = suggestRoutes(
         alignment.points[0].coordinate,
         alignment.points[alignment.points.length - 1].coordinate,
@@ -5286,6 +5299,7 @@ export default function DevForestryRoads({
         project.context,
         {
           ...options,
+          haulGrades: held.haul,
           alternatives: Math.min(options.alternatives, 20 - project.alignments.length + replaceable),
           groundWindowM: resolvedGroundWindow(options, project.terrain.resolutionM),
         },
@@ -5303,7 +5317,7 @@ export default function DevForestryRoads({
       w.commit(parseProject({ ...project, alignments: found.roads, activeAlignmentId: found.created[0].id }))
       setActiveProfile(null)
       setFitRevision((n) => n + 1)
-      w.setNotice([result.message, ...found.notes].join(' '))
+      w.setNotice([result.message, ...(held.note ? [held.note] : []), ...found.notes].join(' '))
     })
   const findFsrContext = async (origin: Coordinate, signal: AbortSignal, minimumCandidates = 1) => {
     let context = project.context
@@ -5804,6 +5818,7 @@ export default function DevForestryRoads({
         record: completeCostRecord,
         recordCurrent: completeCostCurrent,
         unpriced: unpricedCount,
+        exclusions: exclusions.phrases,
         incomplete: incompleteReasons,
         costOpen: costPreview || completeCostRecord ? completeCostOpen : costOpen,
         curveNote: summaryControls.preferences.curveNote,

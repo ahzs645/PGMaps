@@ -110,6 +110,17 @@ adverse grade depends on which way loaded trucks travel, and that is the user's 
 **Grades by haul direction**. A preset never sets it: `standards.loadedDirection` and
 `routeSearch.haulGrades` are shared by every road.
 
+**The adverse limit under Design standards is held by the search.** Review judges a road's grades
+on the job's adverse limit once a loaded direction is set (`gradeRule`, `designStandards.ts`), so a
+search along a road (**Suggest terrain-cost alternatives**, its live preview, and every goal of
+**Find the best route**) holds it as its loaded-uphill limit, or tightens the search's own to it
+(`searchHaulGrades`). Without that, a search could return a road that met its own limits and that
+Review then flagged. It only ever tightens, writes neither setting, and the search's message says
+when it applied. When the two disagree about which way loaded trucks travel, the search keeps its
+own direction and its message says Review may flag the road. The short-pitch allowance is not given
+to the search, which holds every leg to the sustained limit and so is the stricter of the two. FSR
+connections and block access search from another end and keep their own directions.
+
 Table 3-5's notes also apply:
 
 - On curves under 80 m radius, reduce the adverse maximum by 0.5 % for every 10 m less radius.

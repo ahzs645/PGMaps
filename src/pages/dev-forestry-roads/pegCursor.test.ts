@@ -12,6 +12,7 @@ import {
   pegChainSummary,
   pegLegClass,
   pegLegLabel,
+  pegRunRefusal,
   pegToolSettingsError,
   removeLastPegLeg,
   signedApart,
@@ -19,7 +20,8 @@ import {
   type PegChain,
 } from './pegCursor'
 import { pegBearing } from './pegging'
-import type { Coordinate, TerrainSource } from './types'
+import { DEFAULT_TEMPLATE } from './terrain'
+import type { Alignment, ContextFeature, Coordinate, TerrainSource } from './types'
 
 const origin: Coordinate = [-122.8, 53.9]
 const northing = (latitude: number) => (((latitude - origin[1]) * Math.PI) / 180) * 6371008.8
@@ -198,5 +200,48 @@ describe('double-clicks', () => {
     expect(isSecondClickOfDouble({ time: 0, x: 10, y: 10 }, { time: 900, x: 10, y: 10 })).toBe(false)
     expect(isSecondClickOfDouble({ time: 0, x: 10, y: 10 }, { time: 100, x: 40, y: 10 })).toBe(false)
     expect(isSecondClickOfDouble(null, { time: 100, x: 10, y: 10 })).toBe(false)
+  })
+})
+
+describe('the plan-edit check on each leg', () => {
+  const start = offsetCoordinate([-122.75, 53.9], 0, 0)
+  const road: Alignment = {
+    id: 'peg-road',
+    name: 'Peg road',
+    color: '#16817a',
+    points: [
+      { id: 'a', coordinate: start, radiusM: 0 },
+      { id: 'b', coordinate: offsetCoordinate(start, 0, 200), radiusM: 0 },
+    ],
+    vertical: [],
+    template: DEFAULT_TEMPLATE,
+    overrides: [],
+  }
+  const end = road.points[1].coordinate
+  // A 100 m square 150–250 m north of the road's end.
+  const sw = offsetCoordinate(offsetCoordinate(end, 0, 150), 270, 50)
+  const ne = offsetCoordinate(offsetCoordinate(end, 0, 250), 90, 50)
+  const area: ContextFeature = {
+    id: 'x',
+    name: 'Wildlife tree patch',
+    kind: 'avoid',
+    geometry: { type: 'Polygon', coordinates: [[sw, [ne[0], sw[1]], ne, [sw[0], ne[1]], sw]] },
+    constraint: { treatment: 'excluded' },
+  }
+
+  it('passes legs that stay clear, and refuses the leg that enters an Excluded area', () => {
+    const first = offsetCoordinate(end, 0, 100)
+    expect(pegRunRefusal(road, [first], 20, [area])).toBeNull()
+    expect(pegRunRefusal(road, [first, offsetCoordinate(first, 0, 100)], 20, [area])?.kind).toBe('excluded')
+  })
+
+  it('refuses a leg that turns the road back across itself, as Finish would', () => {
+    const out = offsetCoordinate(end, 90, 60)
+    const back = offsetCoordinate(start, 270, 60)
+    expect(pegRunRefusal(road, [out, offsetCoordinate(out, 180, 100), back], 20)?.kind).toBe('crossing')
+  })
+
+  it('checks nothing for an empty run', () => {
+    expect(pegRunRefusal(road, [], 20, [area])).toBeNull()
   })
 })
