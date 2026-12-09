@@ -7,6 +7,10 @@ import { SweptPathPanel, type VehicleToolsProps } from './SweptPathPanel'
 import { VEHICLE_PRESETS } from './sweptPath'
 import { DEFAULT_TEMPLATE } from './terrain'
 import type { Alignment, Coordinate, VehicleCheck } from './types'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 vi.mock('@/components/ui/info-tip', () => ({
   InfoTip: ({ children, label }: { children: ReactNode; label: string }) =>

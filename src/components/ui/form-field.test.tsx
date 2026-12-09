@@ -2,6 +2,10 @@ import { act, create } from 'react-test-renderer'
 import { describe, expect, it, vi } from 'vitest'
 import { FormField, NullableNumberField, NumberField, SelectField, StyledSelect } from './form-field'
 import { AppSelect } from './select'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 describe('shared field interactions', () => {
   it('keeps a unitless numeric input directly inside its label and deduplicates its help reference', () => {

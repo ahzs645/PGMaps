@@ -116,6 +116,10 @@ export default defineConfig(({ mode }) => {
           find: /^brandkit\/consumer$/,
           replacement: path.resolve(projectRoot, 'vendor/brandkit/src/engine/consumer.js'),
         },
+        {
+          find: /^brandkit\/artwork$/,
+          replacement: path.resolve(projectRoot, 'vendor/brandkit/src/engine/artwork.js'),
+        },
         { find: /^brandkit\/fonts$/, replacement: path.resolve(projectRoot, 'vendor/brandkit/src/fonts/provider.js') },
         { find: /^brandkit\/pack\/host$/, replacement: path.resolve(projectRoot, 'vendor/brandkit/src/pack/host.js') },
         { find: '@', replacement: path.resolve(projectRoot, 'src') },

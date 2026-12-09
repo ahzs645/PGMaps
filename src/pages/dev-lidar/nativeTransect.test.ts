@@ -7,6 +7,10 @@ import { NativeTransect, normalizeNativeProfile, startNativeTransect, refreshNat
 import { METRIC_CRS, type SourceGrid, readSourceGrid } from '@/lib/lidar/sourceGrids'
 import type { TreeIsolation } from './treeIsolation'
 import { downloadText } from '@/lib/download'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 vi.mock('@/lib/lidar/sourceGrids', async () => ({
   ...(await vi.importActual('@/lib/lidar/sourceGrids')),
   readSourceGrid: vi.fn(),

@@ -7,6 +7,10 @@ import { isolateTreeReturns } from './useTreeIsolation'
 import { downloadText } from '@/lib/download'
 import { pointKey } from './treeInspection'
 import type { TreeCrop, TreeIsolation, IsolatedPoint } from './treeIsolation'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 vi.mock('./useTreeIsolation', () => ({ isolateTreeReturns: vi.fn() }))
 vi.mock('@/lib/download', () => ({ downloadText: vi.fn(), downloadBlob: vi.fn() }))
 vi.mock('./ProfileCanvas', () => ({

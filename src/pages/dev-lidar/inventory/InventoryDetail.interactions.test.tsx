@@ -6,6 +6,10 @@ import { FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { InventoryDetail } from './InventoryDetail'
 import { treeEstimate } from './summary'
 import { DEFAULT_RULES, EMPTY_REVIEW, type InventoryData, type TreeReview } from './types'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 // The method notes sit behind an InfoTip, whose popover needs a browser window; render its text inline.
 vi.mock('@/components/ui/info-tip', () => ({

@@ -64,23 +64,6 @@ unless marked.
   (`displayedAlignment` in `DevForestryRoads.tsx`) and the road switcher still names the saved
   road. The searches now wait for **Finish road**; the header itself is unchanged.
 
-## Open: memory per edit on large projects (found 2026-11-13)
-
-- **Each edit still keeps the edited road's analysis alive (confirmed).** Measured with forced
-  garbage collection in headless Chromium on a seven-road, 9.7 km project: adding culverts to a
-  2.9 km road keeps about 23 MB per culvert, linearly past 36 culverts. Until 13 November every
-  road was copied on every commit (`snapshotActiveVerticalAlternative` returned a new road whenever
-  the road had a saved vertical alternative), so every edit re-analysed all seven roads and kept
-  about 93 MB, and a headless renderer ran out of memory after about 24 culverts. That copy now
-  returns the same road when nothing changed, and `analysisReuse.ts` keeps the analyses of roads an
-  edit did not touch. What remains is React 18: it refreshes the props it keeps on a DOM node only
-  when a DOM attribute changes (`commitUpdate`), so a wrapper whose only changing prop is its
-  children (`MarkerContent`'s div, a list row's container) keeps the child tree, and through its
-  handlers the whole render, from when it mounted. Each new culvert mounts such nodes, each pinning
-  that edit's analysis. React 19 refreshes those props on every commit; reusing unchanged
-  cross-sections between analyses would also shrink what each pinned render holds. The upgrade was tried on 9 December 2026; what it
-  needs and how to measure this afterwards is [Upgrading to React 19](../react-19-upgrade.md).
-
 ## Open
 
 - The gallery's example report (`docs/assets/forestry-roads/native-example-report.html` and
@@ -169,6 +152,37 @@ Found on 2026-11-09 while fixing the station box, imports and the hand-run specs
   messages are put on the nearest calculated station (`analyzeRoad`, `engine.ts`), so a station
   typed beside a failed control shows its own flags and grade flag only (`roadStationAt`,
   `stationAt.ts`).
+
+## Fixed on 2026-12-09
+
+- **Each edit kept the edited road's analysis alive** (found 2026-11-13). Measured with forced
+  garbage collection in headless Chromium on a seven-road, 9.7 km project: adding culverts to a
+  2.9 km road kept about 23 MB per culvert, linearly past 36 culverts. Until 13 November every
+  road was copied on every commit (`snapshotActiveVerticalAlternative` returned a new road whenever
+  the road had a saved vertical alternative), so every edit re-analysed all seven roads and kept
+  about 93 MB, and a headless renderer ran out of memory after about 24 culverts. That copy now
+  returns the same road when nothing changed, and `analysisReuse.ts` keeps the analyses of roads an
+  edit did not touch. The rest was React 18: it refreshed the props it keeps on a DOM node only
+  when a DOM attribute changed (`commitUpdate`), so a wrapper whose only changing prop is its
+  children (`MarkerContent`'s div, a list row's container) kept the child tree, and through its
+  handlers the whole render, from when it mounted. Each new culvert mounted such nodes, each
+  pinning that edit's analysis. React 19 refreshes those props on every commit, and PGMaps moved to
+  it on 9 December 2026.
+
+  `scripts/road-design/measure-edit-memory.mjs` measures it on the designer's standalone
+  production build. The seven-road project is not in the repository, so it adds culverts to the
+  training road, 15 m apart; two runs each agreed to 0.1 MB.
+
+  | React | Heap at open | After 24 culverts | Kept per culvert, from the 4th |
+  | --- | --- | --- | --- |
+  | 18.3.1 | 39.6 MB | 118.0 MB | 3.0 MB |
+  | 19.3.1 | 38.8 MB | 58.5 MB | 0.21 MB |
+
+  Both grow by about 15 MB over the first three culverts, the drainage tab's first use. On React 19
+  what is left falls to 0.14 MB per culvert once the 30 undo steps (`MAX_UNDO_STEPS`) are full (40
+  culverts: 61.2 MB): the project, its analysis and the inventory hold one more culvert each time,
+  and no edit's analysis is kept. Reusing unchanged cross-sections between analyses would still
+  shrink what one analysis holds.
 
 ## Fixed on 2026-11-09
 

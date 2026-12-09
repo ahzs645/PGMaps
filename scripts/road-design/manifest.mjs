@@ -47,6 +47,7 @@ export const ALIASED_PACKAGES = ['brandkit']
 /** The files those aliases point to, inside submodules: walked only for the npm packages they import. */
 export const ALIAS_ENTRIES = [
   'vendor/brandkit/src/engine/consumer.js',
+  'vendor/brandkit/src/engine/artwork.js',
   'vendor/brandkit/src/fonts/provider.js',
   'vendor/brandkit/src/pack/host.js',
 ]
@@ -70,6 +71,8 @@ export const EXTRAS = [
   'scripts/forestry/cost-evidence/',
   'scripts/forestry/cable-equipment/',
   'scripts/road-design/',
+  // The unit tests' setup (`vitest.config.ts`): no test imports it, so the graph never reaches it.
+  'src/lib/testing/reactAct.setup.ts',
   'docs/forestry-road-design.md',
   'docs/forestry-road-design/',
   'docs/shared-ui.md',

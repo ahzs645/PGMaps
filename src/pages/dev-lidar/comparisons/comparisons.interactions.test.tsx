@@ -6,6 +6,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ComparisonData } from './data'
 import { ModelComparisonWorkspace } from './ModelComparisonWorkspace'
 import { ComparisonPreference } from './ComparisonPreference'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 vi.mock('@/components/layout/MapSectionLayout', () => import('@/pages/dev-lidar/testing/mapSectionLayoutStub'))
 vi.mock('@/components/interfaces/RibbonTaskPane', async (importOriginal) =>
   (await import('@/pages/dev-lidar/testing/ribbonPaneColumnsStub')).ribbonPaneColumnsStub(importOriginal),
