@@ -1,0 +1,146 @@
+{
+  "windows": ["Weekdays 07:00–19:00", "Saturday 10:00–18:00", "Sunday 10:00–18:00"],
+  "count_thresholds": [48, 32, 32],
+  "feeds": [
+    {
+      "feed_version": "202610070/20261006 21:00:00/20261007 04:00:00",
+      "start": "2026-10-05",
+      "end": "2027-01-02",
+      "sha256": "9b0dbb08eed61d1a4f7839b368e855bf70a7ec54cb99188ceb168056a79414c8",
+      "feed_stops": 564,
+      "scheduled_bus_routes": 18,
+      "stop_route_pairs_with_boardable_service_in_window": 826,
+      "boardable_maxima_anywhere": [46, 17, 16],
+      "review_stops": [
+        {
+          "stop_id": "105017",
+          "stop_name": "UNBC Exch Bay A",
+          "coordinates": [-122.81364, 53.89128],
+          "route": "15",
+          "maximum_boardable_departures": [45, 16, 16],
+          "maximum_raw_arrivals": [92, 32, 32]
+        },
+        {
+          "stop_id": "105002",
+          "stop_name": "Downtown Exch Bay A",
+          "coordinates": [-122.74733, 53.91313],
+          "route": "15",
+          "maximum_boardable_departures": [46, 15, 15],
+          "maximum_raw_arrivals": [91, 30, 30]
+        },
+        {
+          "stop_id": "105016",
+          "stop_name": "Spruceland Exch Bay C",
+          "coordinates": [-122.78229, 53.91791],
+          "route": "10",
+          "maximum_boardable_departures": [24, 16, 8],
+          "maximum_raw_arrivals": [48, 32, 16]
+        }
+      ],
+      "arrival_count_candidates": [
+        {
+          "stop_id": "105017",
+          "stop_name": "UNBC Exch Bay A",
+          "coordinates": [-122.81364, 53.89128],
+          "route": "15",
+          "maximum_boardable_departures": [45, 16, 16],
+          "maximum_raw_arrivals": [92, 32, 32]
+        }
+      ],
+      "possible_boardable_candidates": [],
+      "qualifying_catchment_parcels": 0,
+      "schedule_k_overlaps_with_qualifying_catchments": 0
+    },
+    {
+      "feed_version": "202612090/20261208 21:00:00/20261209 04:00:00",
+      "start": "2026-12-07",
+      "end": "2027-04-24",
+      "sha256": "77ebbca73e34c318af1824afd862ccf030a6ffd8d42777219c9696287c40c417",
+      "feed_stops": 564,
+      "scheduled_bus_routes": 18,
+      "stop_route_pairs_with_boardable_service_in_window": 826,
+      "boardable_maxima_anywhere": [46, 17, 16],
+      "review_stops": [
+        {
+          "stop_id": "105017",
+          "stop_name": "UNBC Exch Bay A",
+          "coordinates": [-122.81364, 53.89128],
+          "route": "15",
+          "maximum_boardable_departures": [45, 16, 16],
+          "maximum_raw_arrivals": [92, 32, 32]
+        },
+        {
+          "stop_id": "105002",
+          "stop_name": "Downtown Exch Bay A",
+          "coordinates": [-122.74733, 53.91313],
+          "route": "15",
+          "maximum_boardable_departures": [46, 15, 15],
+          "maximum_raw_arrivals": [91, 30, 30]
+        },
+        {
+          "stop_id": "105016",
+          "stop_name": "Spruceland Exch Bay C",
+          "coordinates": [-122.78229, 53.91791],
+          "route": "10",
+          "maximum_boardable_departures": [24, 16, 8],
+          "maximum_raw_arrivals": [48, 32, 16]
+        }
+      ],
+      "arrival_count_candidates": [
+        {
+          "stop_id": "105017",
+          "stop_name": "UNBC Exch Bay A",
+          "coordinates": [-122.81364, 53.89128],
+          "route": "15",
+          "maximum_boardable_departures": [45, 16, 16],
+          "maximum_raw_arrivals": [92, 32, 32]
+        }
+      ],
+      "possible_boardable_candidates": [],
+      "qualifying_catchment_parcels": 0,
+      "schedule_k_overlaps_with_qualifying_catchments": 0
+    }
+  ],
+  "terminal_review_catchments": [
+    {
+      "stop_id": "105017",
+      "status": "raw_arrival_review_only",
+      "assessment_record_ids": ["D00011EVP9", "A0000MR4FE", "D00011809X", "A0000MR4FH", "A0000MR4G1", "A0000MR4G2"],
+      "unique_assessment_footprints": 4,
+      "city_cadastre_parcels": [
+        {
+          "pid": "023458178",
+          "zoning_attribute": "AF; AG",
+          "whole_parcel_area_m2": 42285.19,
+          "distance_m": 378.32,
+          "within_statutory_area_band": false
+        },
+        {
+          "pid": "015070531",
+          "zoning_attribute": "AG; AF",
+          "whole_parcel_area_m2": 201919.48,
+          "distance_m": 229.84,
+          "within_statutory_area_band": false
+        },
+        {
+          "pid": "023384697",
+          "zoning_attribute": "AG; P4",
+          "whole_parcel_area_m2": 2883094.76,
+          "distance_m": 0.0,
+          "within_statutory_area_band": false
+        },
+        {
+          "pid": "007972890",
+          "zoning_attribute": "AG; AF",
+          "whole_parcel_area_m2": 363904.75,
+          "distance_m": 324.48,
+          "within_statutory_area_band": false
+        }
+      ]
+    }
+  ],
+  "parcel_source_sha256": {
+    "pgmaps-pinned-parcels.geojson": "40c19112317051cc5cf526245495958b96d9cd153a2282b191cf0ca2a32fe99f",
+    "cadastre-audit.geojson": "e502605c03c9274e851d9d913f0415eeac9b73661eb06fd651049ed2624f3bdf"
+  }
+}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { formatCompactCurrency, formatCurrency } from '@/lib/format'
 import { ChevronDown, Clock } from 'lucide-react'
 import { StudyAreaSelector } from '@/components/StudyAreaSelector'
@@ -67,6 +67,8 @@ interface BcAssessmentSidebarProps {
   filteredProperties: Property[]
   selectedCategories: PropertyCategory[]
   selectedProperty: Property | null
+  parcelBylaws: ReactNode
+  transitEligibility: ReactNode
   selectedBoundary: BoundaryAggregate | null
   boundaryAggregates: Map<string, BoundaryAggregate>
   searchQuery: string
@@ -227,6 +229,8 @@ export function BcAssessmentSidebar({
   filteredProperties,
   selectedCategories,
   selectedProperty,
+  parcelBylaws,
+  transitEligibility,
   selectedBoundary,
   boundaryAggregates,
   searchQuery,
@@ -465,6 +469,8 @@ export function BcAssessmentSidebar({
         </div>
       </CollapsibleSection>
 
+      <SidebarSection>{transitEligibility}</SidebarSection>
+
       {/* List + selection details (all scrollable) */}
       <ListState
         loading={loading}
@@ -510,6 +516,7 @@ export function BcAssessmentSidebar({
                     {selected && !isMobile && (
                       <ResultRowDetail>
                         <PropertyDetails property={prop} />
+                        <div className="mt-3 border-t pt-3">{parcelBylaws}</div>
                       </ResultRowDetail>
                     )}
                   </>
