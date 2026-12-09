@@ -38,8 +38,8 @@
 //! - `QUANTIZE=M` rounds positions (in the output CRS) and CHM values to M metres; `DROP_OVERLAP=1`
 //!   drops overlap returns (class 12 or the overlap flag), `DROP_OVERLAP=chm` keeps them in the ground
 //!   but not in the CHM; `CELL_EDGE=up` puts a return exactly on a row's edge in the cell above, as
-//!   LAStools' `lasgrid` does; `CHM_DROP_CLASSES=2` leaves those classes out of the CHM only (CPU
-//!   path only). All are for tracing differences from FAIB.
+//!   LAStools' `lasgrid` does; `CHM_DROP_CLASSES=2` leaves those classes out of the CHM only;
+//!   `NEIGHBOUR_CHM=0` takes the neighbours' returns for the ground only (CPU path only). All are for tracing differences from FAIB.
 //! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
 //!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path,
 //!   reports how many cells agree, and traces the CHM cells more than 1 cm apart return by return. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
@@ -764,6 +764,9 @@ fn main() {
 
     // the neighbours' returns in the grid and its buffer, kept as each neighbour is read
     let mut neighbour_returns = 0usize;
+    // `NEIGHBOUR_CHM=0`: the neighbours' returns give the ground only, never a CHM cell, as FAIB's CHM
+    // holds only the tile's own returns
+    let neighbour_chm = std::env::var("NEIGHBOUR_CHM").map(|v| v != "0").unwrap_or(true);
     if let Some(list) = opt("--neighbours") {
         let t0 = Instant::now();
         let bbox = (x0 - buffer, x0 + w as f64 * res + buffer, y1 - h as f64 * res - buffer, y1 + buffer);
@@ -778,7 +781,11 @@ fn main() {
             r.x.extend_from_slice(&nr.x);
             r.y.extend_from_slice(&nr.y);
             r.z.extend_from_slice(&nr.z);
-            r.flags.extend_from_slice(&nr.flags);
+            if neighbour_chm {
+                r.flags.extend_from_slice(&nr.flags);
+            } else {
+                r.flags.extend(nr.flags.iter().map(|f| f | NOCHM));
+            }
         }
         t.push(("neighbours_s".into(), t0.elapsed().as_secs_f64()));
         note_memory("neighbours");
@@ -1025,6 +1032,7 @@ fn main() {
         "metric_height_step_m": height_step, "quantize_m": std::env::var("QUANTIZE").ok(),
         "drop_overlap": std::env::var("DROP_OVERLAP").ok(),
         "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(),
+        "neighbour_chm": std::env::var("NEIGHBOUR_CHM").ok(),
         "read_batch_points": std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(8_000_000),
         "memory": memory,
         "border_out": border_out,

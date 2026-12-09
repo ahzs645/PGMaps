@@ -53,6 +53,7 @@ def main():
     ap.add_argument("--overlap", default="keep")
     ap.add_argument("--edge", default="down")
     ap.add_argument("--chm-drop-classes", default="")
+    ap.add_argument("--one-only", action="store_true", help="sample the cells one product fills as well")
     ap.add_argument("--sample", type=int, default=30000)
     a = ap.parse_args()
 
@@ -81,7 +82,10 @@ def main():
     inside = binary_erosion(inside, iterations=30)
 
     o_has, f_has = ~np.isnan(ochm), ~np.isnan(fchm)
-    differ = inside & ((o_has != f_has) | (o_has & f_has & (np.abs(ochm - fchm) >= 0.005)))
+    one_only = inside & (o_has != f_has)
+    differ = inside & o_has & f_has & (np.abs(ochm - fchm) >= 0.005)
+    if a.one_only:
+        differ |= one_only
     rows, cols = np.nonzero(differ)
     rng = np.random.default_rng(1)
     if len(rows) > a.sample:
@@ -191,6 +195,7 @@ def main():
     att = Counter()
     sides = Counter()
     nearest = []
+    gaps = []
     for r, c in zip(rows, cols):
         f, o = fchm[r, c], ochm[r, c]
         ix = in_cell(r, c)
@@ -212,6 +217,12 @@ def main():
         if f < o and np.any(np.abs(hgt[used] - f) < TOL):
             kinds["faib_lower.top_excluded"] += 1
             above = used[hgt[used] > f + TOL]
+            top = used[np.argmax(hgt[used])]
+            dx, dy = (P["x"][top] - x0) % 1.0, (y1 - P["y"][top]) % 1.0
+            on_col = min(dx, 1 - dx) < 0.005
+            on_row = min(dy, 1 - dy) < 0.005
+            kinds["faib_lower.top_on_" + ("both_edges" if on_col and on_row else "column_edge" if on_col else "row_edge" if on_row else "no_edge")] += 1
+            gaps.append(float(o - f))
             attrs(above, "excluded_by_faib", att)
             attrs(used, "cell_all", att)
             continue
@@ -250,14 +261,16 @@ def main():
     res = {
         "sampled_cells": int(len(rows)),
         "differing_cells_inside_30m": int(differ.sum()),
+        "one_only_cells_inside_30m": {"ours": int((one_only & o_has).sum()), "faib": int((one_only & f_has).sum())},
         "kinds": dict(kinds),
         "next_cell_sides": dict(sides),
         "no_match_nearest_m": {q: round(float(np.quantile(n, v)), 3) for q, v in (("p25", 0.25), ("p50", 0.5), ("p75", 0.75), ("p90", 0.9))} if len(n) else None,
+        "faib_lower_gap_m": {q: round(float(np.quantile(gaps, v)), 3) for q, v in (("p25", 0.25), ("p50", 0.5), ("p75", 0.75), ("p90", 0.9))} if gaps else None,
         "attributes": dict(att),
         "point_format": int(fmt),
     }
     a.out.write_text(json.dumps(res, indent=1))
-    print(json.dumps({k: res[k] for k in ("sampled_cells", "differing_cells_inside_30m", "kinds", "next_cell_sides", "no_match_nearest_m")}))
+    print(json.dumps({k: res[k] for k in ("sampled_cells", "differing_cells_inside_30m", "one_only_cells_inside_30m", "kinds", "next_cell_sides", "no_match_nearest_m", "faib_lower_gap_m")}))
 
 
 if __name__ == "__main__":

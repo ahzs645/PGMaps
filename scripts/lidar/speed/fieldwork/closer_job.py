@@ -48,6 +48,7 @@ OC = {"DROP_OVERLAP": "chm"}
 E = {"CELL_EDGE": "up"}
 G = {"CHM_DROP_CLASSES": "2"}
 LATTICE = "--albers-lattice 25"
+N0 = {"NEIGHBOUR_CHM": "0"}
 VARIANTS = {
     # name: (switches, neighbours' borders[, extra arguments])
     "base": ({}, False),
@@ -61,7 +62,8 @@ VARIANTS = {
     "qog": ({**Q, **O, **G}, False),
     "qoge": ({**Q, **O, **G, **E}, False),
     "b": ({}, True),
-    "qogb": ({**Q, **O, **G}, True),
+    "qogeb": ({**Q, **O, **G, **E}, True),
+    "qogebn": ({**Q, **O, **G, **E, **N0}, True),  # the neighbours for the ground only
 }
 
 
@@ -118,8 +120,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
     ap.add_argument("--centres", required=True)
-    ap.add_argument("--variants", default=",".join(VARIANTS))
-    ap.add_argument("--trace", default="qog")
+    ap.add_argument("--variants", default="base,q,o,qo,qoe,qog,qoge,b,qogeb,qogebn")
+    ap.add_argument("--trace", default="qoge")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(exist_ok=True)
