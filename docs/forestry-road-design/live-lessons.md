@@ -47,8 +47,8 @@ The designer's **Workflow help** opens `/help?interface=<the interface in use>`.
 Tourkit comes from GitHub, pinned to a commit (`"tourkit": "github:ahzs645/tourkit#<sha>"`); its
 `prepare` script builds `dist/` on install, and `scripts/ensure-tourkit.mjs` builds it when an
 install skipped scripts (the checks job's `npm ci --ignore-scripts`). It declares React 19 as a
-peer; PGMaps runs React 18, and `overrides` gives it PGMaps' React. Its player uses no React 19
-API, and the e2e suites below run it on React 18. Move the pin only after running them.
+peer, which PGMaps runs since 9 December 2026, so it shares PGMaps' React with no `overrides`.
+Move the pin only after running the e2e suites below.
 
 The player draws its own cards with inline styles, so Tourkit's Tailwind 4 stylesheet is not
 loaded and does not meet PGMaps' Tailwind 3. `tours.css` maps Tourkit's colour variables to

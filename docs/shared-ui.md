@@ -808,6 +808,17 @@ cell for a row that opens something; rows themselves are not clickable.
 A plain `<table>` is for text laid out in a grid (a legal provision's own
 table, a key) or a picture's legend, never for data.
 
+### Hidden panels are inert
+
+A panel that stays mounted while hidden (a closed popover, an (i) bubble, a
+folded layer row, a closed `DialogShell`) is made inert so its controls take no
+focus and no clicks. In JSX that goes through `inertProps(on)`, the toolkit's
+(`@pgmaps/geo-toolkit/ui/inert-props`, re-exported as `src/lib/inertProps.ts`),
+never `inert: ''`: React 19 knows `inert` as a boolean and drops the empty string
+with only a console warning, leaving the hidden panel focusable. React 18 wrote it
+only as a string, and the toolkit still supports both. Setting the DOM property
+(`node.inert = …`) behaves the same in either and needs neither.
+
 ## Dialogs
 
 - `DialogShell` (`dialog-shell.tsx`): pinned title row with a finger-sized
