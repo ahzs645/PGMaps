@@ -47,6 +47,7 @@ export const ALIASED_PACKAGES = ['brandkit']
 /** The files those aliases point to, inside submodules: walked only for the npm packages they import. */
 export const ALIAS_ENTRIES = [
   'vendor/brandkit/src/engine/consumer.js',
+  'vendor/brandkit/src/engine/artwork.js',
   'vendor/brandkit/src/fonts/provider.js',
   'vendor/brandkit/src/pack/host.js',
 ]
