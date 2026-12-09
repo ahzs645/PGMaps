@@ -176,7 +176,7 @@ fn bind(g: &Gpu, pipe: &wgpu::ComputePipeline, entries: &[(u32, &wgpu::Buffer)])
 
 /// z from the lowest ground return, so f32 holds heights to a few micrometres
 fn z_reference(r: &Returns, ground_in: &[Vec<u32>]) -> f64 {
-    let zref = ground_in.par_iter().flat_map(|v| v.par_iter()).map(|&i| r.z[i as usize] as f64).reduce(|| f64::MAX, f64::min);
+    let zref = ground_in.par_iter().flat_map(|v| v.par_iter()).map(|&i| r.zf(i as usize)).reduce(|| f64::MAX, f64::min);
     if zref == f64::MAX {
         0.0
     } else {
@@ -212,7 +212,7 @@ fn vertex(x: f64, y: f64, z: f32) -> [u32; 4] {
 
 /// A chunk's ground TIN, as the CPU path makes it, and the same vertices as the GPU takes them.
 fn chunk_tin(r: &Returns, ground: &[u32], ox: f64, oy: f64, zref: f64) -> Option<(DelaunayTriangulation<G>, Vec<[u32; 4]>)> {
-    let pts: Vec<G> = ground.iter().map(|&i| G { p: Point2::new(r.xf(i as usize) - ox, r.yf(i as usize) - oy), z: r.z[i as usize] as f64 }).collect();
+    let pts: Vec<G> = ground.iter().map(|&i| G { p: Point2::new(r.xf(i as usize) - ox, r.yf(i as usize) - oy), z: r.zf(i as usize) }).collect();
     let tri: DelaunayTriangulation<G> = DelaunayTriangulation::bulk_load(pts).ok()?;
     let verts = tri.vertices().map(|v| vertex(v.position().x, -v.position().y, (v.data().z - zref) as f32)).collect();
     Some((tri, verts))
@@ -290,7 +290,7 @@ pub fn run(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid: &
                         // the cell as the CPU path takes it, in f64
                         let col = (lx.floor() as isize).clamp(0, cw as isize - 1) as u32;
                         let row = row_of(ly, edge_up).clamp(0, ch as isize - 1) as u32;
-                        [((lx - col as f64) as f32).to_bits(), ((ly - row as f64) as f32).to_bits(), ((r.z[i] as f64 - zref) as f32).to_bits(), b + row * cw as u32 + col]
+                        [((lx - col as f64) as f32).to_bits(), ((ly - row as f64) as f32).to_bits(), ((r.zf(i) - zref) as f32).to_bits(), b + row * cw as u32 + col]
                     })
                     .collect();
                 p.prepare_s = tt.elapsed().as_secs_f64();
@@ -410,6 +410,8 @@ pub fn run(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid: &
                     ch,
                     bem: bem[b..b + n].iter().map(|&v| (f32::from_bits(v) as f64 + zref) as f32).collect(),
                     chm: chm[b..b + n].iter().map(|&v| if v == 0 { f32::NAN } else { f32::from_bits(v - 1) }).collect(),
+                    chm_edge: vec![],
+                    bem_edge: vec![],
                     ground: ground_in[k].len(),
                     returns: returns_in[k].len(),
                     triangulate_s: 0.0,
@@ -501,8 +503,8 @@ pub fn trace(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid:
                     spade::PositionInTriangulation::OnFace(_) => "face",
                     _ => "outside",
                 };
-                let cpu_h = crate::height_at(&tri, p).map(|gz| (r.z[i] as f64 - gz) as f32);
-                let q = [(lx - c as f64) as f32, (ly - rr as f64) as f32, (r.z[i] as f64 - zref) as f32];
+                let cpu_h = crate::height_at(&tri, p).map(|gz| (r.zf(i) - gz) as f32);
+                let q = [(lx - c as f64) as f32, (ly - rr as f64) as f32, (r.zf(i) - zref) as f32];
                 let mut best = f32::NEG_INFINITY;
                 let mut hits = vec![];
                 for f in &faces {

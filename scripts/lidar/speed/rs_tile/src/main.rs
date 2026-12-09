@@ -23,7 +23,7 @@
 //! - Noise (7, 18) is dropped; withheld returns are never ground and never in the CHM; heights above
 //!   80 m are dropped and below 0 set to 0.
 //!
-//! - `--neighbours` also takes `.border` files: the 21-byte records (x, y f64; z f32; flags u8) that
+//! - `--neighbours` also takes `.border` files: the 25-byte records (x, y, z f64; flags u8) that
 //!   `--border-out FILE` writes of a tile's own returns inside its neighbours' grids grown by their
 //!   buffers (`--border-boxes "x0,y0,x1,y1;..."`), so a tile's neighbours read only that part of it,
 //!   never the whole file.
@@ -41,8 +41,12 @@
 //!   (`DROP_OVERLAP=0` keeps them, `chm` keeps them in the ground only), a return exactly on a row's
 //!   edge goes in the cell above (`CELL_EDGE=down`, the cell below), and the neighbours' returns give
 //!   the ground only (`NEIGHBOUR_CHM=1` lets them fill CHM cells). For tracing: `CHM_DROP_CLASSES=2`
-//!   leaves classes out of the CHM only; `KEEP_EDGE_SIDE=1` keeps a rounded position on the side of a
-//!   whole metre its f64 value lies (`off32`).
+//!   leaves classes out of the CHM only.
+//! - Positions and elevations are kept as integers (positions in the quantum, elevations in 0.1 mm)
+//!   and read back exactly, so a height is the f64 that LAStools computes; `EXACT=0` reads them back
+//!   as the f32s kept before 10 December 2026. `KILL_M=L` leaves out returns read from a ground
+//!   triangle with an edge over L metres, as `lasheight -kill L` does (`BEM_KILL_M` the same for the
+//!   bare earth), and `EDGE_OUT=1` writes those edges (`chm_edge.f32`, `bem_edge.f32`).
 //! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
 //!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path,
 //!   reports how many cells agree, and traces the CHM cells more than 1 cm apart return by return. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
@@ -145,24 +149,43 @@ impl Albers {
 }
 
 // ---------- reading ----------
-/// Coordinates as f32 metres from an origin near the tile's centre (`ox`, `oy`): within 2 km of it
-/// an f32 holds a position to 0.12 mm, and the arrays take 13 bytes a return rather than 21, so the
-/// largest LidarBC tiles (488 million returns) fit a 12.7 GB machine.
+/// Coordinates as i32 offsets from an origin near the tile's centre (`ox`, `oy`), in the quantum, and
+/// elevations in 0.1 mm: the arrays take 13 bytes a return rather than 25, so the largest LidarBC
+/// tiles (488 million returns) fit a 12.7 GB machine, and every value reads back exactly.
 struct Returns {
     ox: f64,
     oy: f64,
-    x: Vec<f32>,
-    y: Vec<f32>,
-    z: Vec<f32>,
+    /// offsets from (ox, oy) in units of `u` metres (the quantum, else 0.1 mm): exact for positions on
+    /// the quantum's lattice
+    x: Vec<i32>,
+    y: Vec<i32>,
+    /// elevations in units of `Z_UNIT` (0.1 mm): exact for a LAS file's 1 cm or 1 mm z
+    z: Vec<i32>,
     /// GROUND | METRIC | FIRST
     flags: Vec<u8>,
+    u: f64,
+    /// `EXACT=0`: read positions and elevations back as the f32s the engine kept before 10 December 2026
+    exact: bool,
 }
 impl Returns {
+    fn new(ox: f64, oy: f64) -> Returns {
+        Returns { ox, oy, x: vec![], y: vec![], z: vec![], flags: vec![], u: position_unit(), exact: exact() }
+    }
     fn xf(&self, i: usize) -> f64 {
-        self.ox + self.x[i] as f64
+        self.ox + self.f32_if_old(self.x[i] as f64 * self.u)
     }
     fn yf(&self, i: usize) -> f64 {
-        self.oy + self.y[i] as f64
+        self.oy + self.f32_if_old(self.y[i] as f64 * self.u)
+    }
+    fn zf(&self, i: usize) -> f64 {
+        self.f32_if_old(self.z[i] as f64 * Z_UNIT)
+    }
+    fn f32_if_old(&self, v: f64) -> f64 {
+        if self.exact { v } else { v as f32 as f64 }
+    }
+    /// an offset from the origin in metres, in this store's units
+    fn units(&self, v: f64) -> i32 {
+        (v / self.u).round() as i32
     }
     fn ground(&self, i: usize) -> bool {
         self.flags[i] & GROUND != 0
@@ -359,8 +382,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
         };
         (cx.round(), cy.round())
     });
-    let mut r = Returns { ox, oy, x: Vec::new(), y: Vec::new(), z: Vec::new(), flags: Vec::new() };
-    let keep_side = keep_edge_side();
+    let mut r = Returns::new(ox, oy);
     let (mut read_s, mut decompress_s, mut parse_s) = (t0.elapsed().as_secs_f64(), 0.0, 0.0);
     let (mut held, mut noise, mut outside) = (0usize, 0usize, 0usize);
     let mut lattice_error_m: f64 = 0.0;
@@ -389,7 +411,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
         // formats 6-10: X Y Z at 0, 4, 8; return number in byte 14's low bits; flags in byte 15
         // (withheld bit 2); class in byte 16. Formats 0-5: return number in byte 14's low 3 bits,
         // class in byte 15's low 5 bits, withheld its bit 7.
-        let parsed: Vec<Option<(f64, f64, f32, u8)>> = raw
+        let parsed: Vec<Option<(f64, f64, f64, u8)>> = raw
             .par_chunks_exact(item_size)
             .map(|p| {
                 let (cls, held, ret) = if extended { (p[16], (p[15] >> 2) & 1 == 1, p[14] & 0x0F) } else { (p[15] & 0x1F, p[15] >> 7 == 1, p[14] & 0x07) };
@@ -399,7 +421,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                 }
                 let x = i32_at(p, 0) as f64 * scale[0] + offset[0];
                 let y = i32_at(p, 4) as f64 * scale[1] + offset[1];
-                let z = (i32_at(p, 8) as f64 * scale[2] + offset[2]) as f32;
+                let z = i32_at(p, 8) as f64 * scale[2] + offset[2];
                 let (x, y) = match (&lattice, albers) {
                     (Some(l), _) => l.at(x, y),
                     (None, Some(a)) => a.from_utm(x, y, zone),
@@ -424,9 +446,10 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
             match p {
                 None => outside += 1,
                 Some((x, y, z, f)) if f & KEPT == KEPT => {
-                    r.x.push(off32(*x - ox, keep_side));
-                    r.y.push(off32(*y - oy, keep_side));
-                    r.z.push(*z);
+                    let (xu, yu) = (r.units(*x - ox), r.units(*y - oy));
+                    r.x.push(xu);
+                    r.y.push(yu);
+                    r.z.push(z_units(*z));
                     r.flags.push(f & (15 | OVER | NOCHM));
                     if f & metrics::HELD != 0 {
                         held += 1;
@@ -480,24 +503,48 @@ impl HasPosition for G {
     }
 }
 
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
 fn height_at(tri: &DelaunayTriangulation<G>, p: Point2<f64>) -> Option<f64> {
+    height_and_edge(tri, p).map(|(z, _)| z)
+}
+
+/// The TIN at `p` and the longest edge (metres) of the triangle it was read from: the edge it lies
+/// on, 0 on a vertex. `lasheight -kill L` leaves out a return read from a triangle with an edge over L.
+fn height_and_edge(tri: &DelaunayTriangulation<G>, p: Point2<f64>) -> Option<(f64, f64)> {
+    let d = |a: Point2<f64>, b: Point2<f64>| ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
     match tri.locate(p) {
-        PositionInTriangulation::OnVertex(v) => Some(tri.vertex(v).data().z),
+        PositionInTriangulation::OnVertex(v) => Some((tri.vertex(v).data().z, 0.0)),
         PositionInTriangulation::OnEdge(e) => {
             let [a, b] = tri.directed_edge(e).vertices();
             let (pa, pb) = (a.position(), b.position());
-            let len = ((pb.x - pa.x).powi(2) + (pb.y - pa.y).powi(2)).sqrt();
-            let s = ((p.x - pa.x).powi(2) + (p.y - pa.y).powi(2)).sqrt() / len;
-            Some(a.data().z * (1.0 - s) + b.data().z * s)
+            let len = d(pa, pb);
+            let s = d(pa, p) / len;
+            Some((a.data().z * (1.0 - s) + b.data().z * s, len))
         }
         PositionInTriangulation::OnFace(f) => {
             let face = tri.face(f);
             let [a, b, c] = face.vertices();
             let w = face.barycentric_interpolation(p);
-            Some(a.data().z * w[0] + b.data().z * w[1] + c.data().z * w[2])
+            let (pa, pb, pc) = (a.position(), b.position(), c.position());
+            let edge = d(pa, pb).max(d(pb, pc)).max(d(pc, pa));
+            Some((a.data().z * w[0] + b.data().z * w[1] + c.data().z * w[2], edge))
         }
         _ => None,
     }
+}
+
+/// `KILL_M=L`: returns read from a ground triangle with an edge longer than L metres are left out
+/// of the CHM and the metrics, as `lasheight -kill L` leaves them out (none by default);
+/// `BEM_KILL_M=L`: bare-earth cells read from such a triangle are left empty.
+fn kill(var: &str) -> f64 {
+    std::env::var(var).ok().and_then(|v| v.parse().ok()).unwrap_or(f64::INFINITY)
+}
+
+/// `EDGE_OUT=1`: also write `chm_edge.f32` (for each CHM cell, the shortest longest-edge among the
+/// triangles its returns were read from: the smallest `KILL_M` that still fills the cell) and
+/// `bem_edge.f32` (the longest edge of the triangle under each cell centre).
+fn edge_out() -> bool {
+    std::env::var("EDGE_OUT").map(|v| v == "1").unwrap_or(false)
 }
 
 struct ChunkOut {
@@ -507,6 +554,9 @@ struct ChunkOut {
     ch: usize,
     bem: Vec<f32>,
     chm: Vec<f32>,
+    /// with `EDGE_OUT=1` (else empty): see `edge_out`
+    chm_edge: Vec<f32>,
+    bem_edge: Vec<f32>,
     ground: usize,
     returns: usize,
     triangulate_s: f64,
@@ -518,6 +568,8 @@ struct ChunkOut {
 #[allow(clippy::too_many_arguments)]
 fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held_in: &[Vec<u32>], cells: Option<&metrics::Cells>, ncx: usize, x0: f64, y1: f64, w: usize, h: usize, res: f64) -> Vec<ChunkOut> {
     let edge_up = edge_up();
+    let (kill_chm, kill_bem, edges) = (kill("KILL_M"), kill("BEM_KILL_M"), edge_out());
+    let q = quantum();
     (0..ground_in.len())
         .into_par_iter()
         .map(|k| {
@@ -526,14 +578,15 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
             let r0 = (cy as f64 * CHUNK / res) as usize;
             let cw = ((CHUNK / res) as usize).min(w - c0);
             let ch = ((CHUNK / res) as usize).min(h - r0);
-            let mut o = ChunkOut { c0, r0, cw, ch, bem: vec![f32::NAN; cw * ch], chm: vec![f32::NAN; cw * ch], ground: ground_in[k].len(), returns: returns_in[k].len(), triangulate_s: 0.0, heights_s: 0.0, metric: vec![] };
+            let e = if edges { cw * ch } else { 0 };
+            let mut o = ChunkOut { c0, r0, cw, ch, bem: vec![f32::NAN; cw * ch], chm: vec![f32::NAN; cw * ch], chm_edge: vec![f32::INFINITY; e], bem_edge: vec![f32::NAN; e], ground: ground_in[k].len(), returns: returns_in[k].len(), triangulate_s: 0.0, heights_s: 0.0, metric: vec![] };
             if ground_in[k].len() < 3 {
                 return o;
             }
             // local coordinates round the chunk's corner, so spade works near the origin
             let (ox, oy) = (x0 + c0 as f64 * res, y1 - r0 as f64 * res);
             let tt = Instant::now();
-            let verts: Vec<G> = ground_in[k].iter().map(|&i| G { p: Point2::new(r.xf(i as usize) - ox, r.yf(i as usize) - oy), z: r.z[i as usize] as f64 }).collect();
+            let verts: Vec<G> = ground_in[k].iter().map(|&i| G { p: Point2::new(r.xf(i as usize) - ox, r.yf(i as usize) - oy), z: r.zf(i as usize) }).collect();
             let tri: DelaunayTriangulation<G> = match DelaunayTriangulation::bulk_load(verts) {
                 Ok(t) => t,
                 Err(_) => return o,
@@ -543,17 +596,26 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
             for row in 0..ch {
                 for col in 0..cw {
                     let p = Point2::new((col as f64 + 0.5) * res, -(row as f64 + 0.5) * res);
-                    if let Some(v) = height_at(&tri, p) {
-                        o.bem[row * cw + col] = v as f32;
+                    if let Some((v, edge)) = height_and_edge(&tri, p) {
+                        if edges {
+                            o.bem_edge[row * cw + col] = edge as f32;
+                        }
+                        if edge <= kill_bem {
+                            o.bem[row * cw + col] = v as f32;
+                        }
                     }
                 }
             }
             for &i in &returns_in[k] {
                 let i = i as usize;
                 let p = Point2::new(r.xf(i) - ox, r.yf(i) - oy);
-                if let Some(g) = height_at(&tri, p) {
-                    let hgt = (r.z[i] as f64 - g) as f32;
-                    if let Some(cl) = cells {
+                if let Some((g, edge)) = height_and_edge(&tri, p) {
+                    if edge > kill_chm && !edges {
+                        continue;
+                    }
+                    let h64 = r.zf(i) - g;
+                    let hgt = h64 as f32;
+                    if let Some(cl) = cells.filter(|_| edge <= kill_chm) {
                         if r.flags[i] & METRIC != 0 && hgt <= metrics::MAX_Z {
                             if let Some(cell) = cl.of(r.xf(i), r.yf(i)) {
                                 o.metric.push((metrics::key(cell, hgt), r.flags[i]));
@@ -563,13 +625,21 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                     if hgt > MAX_HEIGHT {
                         continue;
                     }
-                    let hgt = hgt.max(0.0);
+                    // rounded in f64 as `lasheight -replace_z` writes it to a LAS file at 1 cm
+                    let hgt = (if q > 0.0 { (h64 / q).round() * q } else { h64 }).max(0.0) as f32;
                     let col = ((p.x / res).floor() as isize).clamp(0, cw as isize - 1) as usize;
                     if r.flags[i] & (OVER | NOCHM) != 0 {
                         continue;
                     }
                     let down = -p.y / res;
                     let row = row_of(down, edge_up).clamp(0, ch as isize - 1) as usize;
+                    if edges {
+                        let e = &mut o.chm_edge[row * cw + col];
+                        *e = e.min(edge as f32);
+                    }
+                    if edge > kill_chm {
+                        continue;
+                    }
                     let cell = &mut o.chm[row * cw + col];
                     if cell.is_nan() || hgt > *cell {
                         *cell = hgt;
@@ -580,8 +650,9 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                 for &i in &held_in[k] {
                     let i = i as usize;
                     let p = Point2::new(r.xf(i) - ox, r.yf(i) - oy);
-                    if let Some(g) = height_at(&tri, p) {
-                        let hgt = (r.z[i] as f64 - g) as f32;
+                    if let Some((g, edge)) = height_and_edge(&tri, p).filter(|(_, e)| *e <= kill_chm) {
+                        let _ = edge;
+                        let hgt = (r.zf(i) - g) as f32;
                         if hgt <= metrics::MAX_Z {
                             if let Some(cell) = cl.of(r.xf(i), r.yf(i)) {
                                 o.metric.push((metrics::key(cell, hgt), r.flags[i]));
@@ -607,39 +678,33 @@ fn row_of(down: f64, edge_up: bool) -> isize {
     (if edge_up { down.ceil() - 1.0 } else { down.floor() }) as isize
 }
 
-/// `KEEP_EDGE_SIDE=1`: an offset in f32 that stays on the same side of a whole metre as the f64 it
-/// came from. A position rounded to the centimetre (`QUANTIZE`) is `n × 0.01` in f64, as LAStools
-/// computes it from a LAS file's integers, and lies a few 1e-10 m either side of a whole metre; in
-/// f32 it becomes the whole metre itself, which changes the cell a return on an edge falls in.
-fn off32(v: f64, keep_side: bool) -> f32 {
-    let f = v as f32;
-    if keep_side {
-        let n = v.round();
-        if (v - n).abs() < 1e-6 && v != n {
-            if v < n && f as f64 >= n {
-                return next_f32(f, false);
-            }
-            if v > n && f as f64 <= n {
-                return next_f32(f, true);
-            }
-        }
-    }
-    f
-}
-
-/// The next f32 up or down from `f` (finite, as offsets are).
-fn next_f32(f: f32, up: bool) -> f32 {
-    if f == 0.0 {
-        return if up { f32::from_bits(1) } else { -f32::from_bits(1) };
-    }
-    let b = f.to_bits();
-    f32::from_bits(if (f > 0.0) == up { b + 1 } else { b - 1 })
-}
-
 /// Positions (in the output CRS) and CHM values rounded to this many metres: FAIB's pipeline writes
 /// its BC Albers returns at 0.01 m. `QUANTIZE=0` leaves them as computed.
 fn quantum() -> f64 {
     std::env::var("QUANTIZE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.01)
+}
+
+/// Elevations are kept in units of 0.1 mm, exact for a LAS file's z at 1 cm or 1 mm.
+const Z_UNIT: f64 = 1e-4;
+
+/// A border file's record: x, y, z as f64 and the flags byte.
+const BORDER_RECORD: usize = 25;
+
+fn z_units(z: f64) -> i32 {
+    (z / Z_UNIT).round() as i32
+}
+
+/// Positions are kept in units of the quantum (exact on its lattice), else of 0.1 mm.
+fn position_unit() -> f64 {
+    let q = quantum();
+    if q > 0.0 { q } else { 1e-4 }
+}
+
+/// Positions and elevations are read back exactly, as LAStools computes them from a LAS file's
+/// integers (`EXACT=0`: as the f32s kept before 10 December 2026, which put a height within a few
+/// 0.01 mm of a half centimetre on the wrong side of it).
+fn exact() -> bool {
+    std::env::var("EXACT").map(|v| v != "0").unwrap_or(true)
 }
 
 /// Overlap returns (class 12 or the overlap flag): `drop` (the default, as FAIB's CHM leaves them out),
@@ -656,10 +721,6 @@ fn overlap_rule() -> &'static str {
 /// tile's own returns, while its ground takes the neighbours' too.
 fn neighbour_chm() -> bool {
     std::env::var("NEIGHBOUR_CHM").map(|v| v == "1").unwrap_or(false)
-}
-
-fn keep_edge_side() -> bool {
-    std::env::var("KEEP_EDGE_SIDE").map(|v| v == "1").unwrap_or(false)
 }
 
 /// How many cells two rasters share, and how closely they agree there.
@@ -699,15 +760,16 @@ fn synthetic(width: f64, height: f64, density: f64) -> Returns {
     let n_ground = (width * height * 2.0) as usize;
     let n_veg = (width * height * density) as usize;
     let (ox, oy) = (1_200_000.0, 900_000.0);
-    let mut r = Returns { ox, oy, x: vec![], y: vec![], z: vec![], flags: vec![] };
+    let mut r = Returns::new(ox, oy);
     for k in 0..n_ground + n_veg {
         let (x, y) = (rnd() * width, rnd() * height);
         let g = ground(x, y);
         let is_ground = k < n_ground;
         let z = if is_ground { g + (rnd() - 0.5) * 0.1 } else { g + rnd() * rnd() * 40.0 };
-        r.x.push(x as f32);
-        r.y.push(y as f32);
-        r.z.push(z as f32);
+        let (xu, yu) = (r.units(x), r.units(y));
+        r.x.push(xu);
+        r.y.push(yu);
+        r.z.push(z_units(z));
         r.flags.push(if is_ground { GROUND } else { METRIC | FIRST });
     }
     let mut order: Vec<u32> = (0..r.x.len() as u32).collect();
@@ -716,33 +778,30 @@ fn synthetic(width: f64, height: f64, density: f64) -> Returns {
         let (ka, kb) = (key(a), key(b));
         ka.0.cmp(&kb.0).then(ka.1.total_cmp(&kb.1))
     });
-    let pick = |v: &Vec<f32>| order.iter().map(|&i| v[i as usize]).collect::<Vec<f32>>();
+    let pick = |v: &Vec<i32>| order.iter().map(|&i| v[i as usize]).collect::<Vec<i32>>();
     Returns {
-        ox,
-        oy,
         x: pick(&r.x),
         y: pick(&r.y),
-        z: order.iter().map(|&i| r.z[i as usize]).collect(),
+        z: pick(&r.z),
         flags: order.iter().map(|&i| r.flags[i as usize]).collect(),
+        ..r
     }
 }
 
-/// The returns arrays as they are in memory: the origin, the count, then x, y, z and flags.
+/// The returns arrays as they are in memory: the origin, the count, the position unit, then x, y, z
+/// and flags.
 fn save_returns(path: &str, r: &Returns, n: usize) {
     use std::io::Write;
     let mut f = std::io::BufWriter::with_capacity(1 << 24, std::fs::File::create(path).unwrap());
     f.write_all(&r.ox.to_le_bytes()).unwrap();
     f.write_all(&r.oy.to_le_bytes()).unwrap();
     f.write_all(&(n as u64).to_le_bytes()).unwrap();
+    f.write_all(&r.u.to_le_bytes()).unwrap();
     for v in [&r.x[..n], &r.y[..n], &r.z[..n]] {
-        f.write_all(bytemuck_f32(v)).unwrap();
+        // i32 has no padding and any byte pattern is a valid u8
+        f.write_all(unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, v.len() * 4) }).unwrap();
     }
     f.write_all(&r.flags[..n]).unwrap();
-}
-
-fn bytemuck_f32(v: &[f32]) -> &[u8] {
-    // f32 has no padding and any byte pattern is a valid u8
-    unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, v.len() * 4) }
 }
 
 fn load_returns(path: &str) -> Returns {
@@ -750,25 +809,26 @@ fn load_returns(path: &str) -> Returns {
     let ox = f64_at(&b, 0);
     let oy = f64_at(&b, 8);
     let n = u64::from_le_bytes(b[16..24].try_into().unwrap()) as usize;
-    let arr = |k: usize| -> Vec<f32> { b[24 + k * 4 * n..24 + (k + 1) * 4 * n].chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect() };
+    let u = f64_at(&b, 24);
+    let arr = |k: usize| -> Vec<i32> { b[32 + k * 4 * n..32 + (k + 1) * 4 * n].chunks_exact(4).map(|c| i32::from_le_bytes(c.try_into().unwrap())).collect() };
     let (x, y, z) = (arr(0), arr(1), arr(2));
-    let flags = b[24 + 12 * n..24 + 13 * n].to_vec();
-    Returns { ox, oy, x, y, z, flags }
+    let flags = b[32 + 12 * n..32 + 13 * n].to_vec();
+    Returns { ox, oy, x, y, z, flags, u, exact: exact() }
 }
 
-/// A neighbour's border file (`--border-out`): x, y as f64, z as f32 and the flags byte, per return.
+/// A neighbour's border file (`--border-out`): x, y and z as f64 and the flags byte, per return.
 fn read_border(path: &str, (bx0, bx1, by0, by1): (f64, f64, f64, f64), (ox, oy): (f64, f64)) -> Returns {
     let b = std::fs::read(path).expect("read border");
-    let mut r = Returns { ox, oy, x: vec![], y: vec![], z: vec![], flags: vec![] };
-    let keep_side = keep_edge_side();
-    for p in b.chunks_exact(21) {
+    let mut r = Returns::new(ox, oy);
+    for p in b.chunks_exact(BORDER_RECORD) {
         let x = f64_at(p, 0);
         let y = f64_at(p, 8);
         if x >= bx0 && x < bx1 && y > by0 && y <= by1 {
-            r.x.push(off32(x - ox, keep_side));
-            r.y.push(off32(y - oy, keep_side));
-            r.z.push(f32::from_le_bytes(p[16..20].try_into().unwrap()));
-            r.flags.push(p[20]);
+            let (xu, yu) = (r.units(x - ox), r.units(y - oy));
+            r.x.push(xu);
+            r.y.push(yu);
+            r.z.push(z_units(f64_at(p, 16)));
+            r.flags.push(p[24]);
         }
     }
     r
@@ -886,7 +946,7 @@ fn main() {
             if wanted(x, y) {
                 b.extend_from_slice(&x.to_le_bytes());
                 b.extend_from_slice(&y.to_le_bytes());
-                b.extend_from_slice(&r.z[i].to_le_bytes());
+                b.extend_from_slice(&r.zf(i).to_le_bytes());
                 b.push(r.flags[i]);
                 kept += 1;
             }
@@ -1002,8 +1062,8 @@ fn main() {
         let (mut by_cpu, mut by_gpu) = (cpu.iter().collect::<Vec<_>>(), chunks.iter().collect::<Vec<_>>());
         by_cpu.sort_by_key(|c| (c.r0, c.c0));
         by_gpu.sort_by_key(|c| (c.r0, c.c0));
-        let cpu_sorted: Vec<ChunkOut> = by_cpu.into_iter().map(|c| ChunkOut { bem: c.bem.clone(), chm: c.chm.clone(), metric: vec![], ..*c }).collect();
-        let gpu_sorted: Vec<ChunkOut> = by_gpu.into_iter().map(|c| ChunkOut { bem: c.bem.clone(), chm: c.chm.clone(), metric: vec![], ..*c }).collect();
+        let cpu_sorted: Vec<ChunkOut> = by_cpu.into_iter().map(|c| ChunkOut { bem: c.bem.clone(), chm: c.chm.clone(), chm_edge: vec![], bem_edge: vec![], metric: vec![], ..*c }).collect();
+        let gpu_sorted: Vec<ChunkOut> = by_gpu.into_iter().map(|c| ChunkOut { bem: c.bem.clone(), chm: c.chm.clone(), chm_edge: vec![], bem_edge: vec![], metric: vec![], ..*c }).collect();
         // the CHM cells that differ by more than a centimetre (or are filled in one only), worst first
         let mut differ: Vec<(usize, usize, f32, f32)> = vec![];
         for (a, b) in cpu_sorted.iter().zip(&gpu_sorted) {
@@ -1051,6 +1111,22 @@ fn main() {
     let as_bytes = |v: &[f32]| v.iter().flat_map(|f| f.to_le_bytes()).collect::<Vec<u8>>();
     std::fs::write(out.join("bem.f32"), as_bytes(&bem)).unwrap();
     std::fs::write(out.join("chm.f32"), as_bytes(&chm)).unwrap();
+    if edge_out() {
+        let mut chm_edge = vec![f32::NAN; w * h];
+        let mut bem_edge = vec![f32::NAN; w * h];
+        for c in chunks.iter().filter(|c| !c.chm_edge.is_empty()) {
+            for row in 0..c.ch {
+                let dst = (c.r0 + row) * w + c.c0;
+                for k in 0..c.cw {
+                    let e = c.chm_edge[row * c.cw + k];
+                    chm_edge[dst + k] = if e.is_finite() { e } else { f32::NAN };
+                }
+                bem_edge[dst..dst + c.cw].copy_from_slice(&c.bem_edge[row * c.cw..(row + 1) * c.cw]);
+            }
+        }
+        std::fs::write(out.join("chm_edge.f32"), as_bytes(&chm_edge)).unwrap();
+        std::fs::write(out.join("bem_edge.f32"), as_bytes(&bem_edge)).unwrap();
+    }
     t.push(("write_s".into(), t0.elapsed().as_secs_f64()));
 
     let mut metrics_info = serde_json::Value::Null;
@@ -1101,7 +1177,7 @@ fn main() {
         "file": {"point_format": hdr.format, "returns": hdr.total, "withheld": hdr.held, "noise_dropped": hdr.noise},
         "metric_height_step_m": height_step, "quantize_m": quantum(),
         "overlap": overlap_rule(), "cell_edge": if edge_up { "up" } else { "down" }, "neighbour_chm": neighbour_chm,
-        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "keep_edge_side": keep_edge_side(),
+        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "exact": exact(), "kill_m": std::env::var("KILL_M").ok(), "bem_kill_m": std::env::var("BEM_KILL_M").ok(),
         "read_batch_points": std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(8_000_000),
         "memory": memory,
         "border_out": border_out,

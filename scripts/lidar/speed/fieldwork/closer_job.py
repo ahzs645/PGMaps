@@ -49,7 +49,7 @@ E = {"CELL_EDGE": "up"}
 G = {"CHM_DROP_CLASSES": "2"}
 LATTICE = "--albers-lattice 25"
 N0 = {"NEIGHBOUR_CHM": "0"}
-K = {"KEEP_EDGE_SIDE": "1"}
+NOW = {"NOW": "1"}
 VARIANTS = {
     # name: (switches, neighbours' borders[, extra arguments])
     "base": ({}, False),
@@ -65,12 +65,20 @@ VARIANTS = {
     "b": ({}, True),
     "qogeb": ({**Q, **O, **G, **E}, True),
     "qogebn": ({**Q, **O, **G, **E, **N0}, True),  # the neighbours for the ground only
-    "qoek": ({**Q, **O, **E, **K}, False),
     "qoebn": ({**Q, **O, **E, **N0}, True),
-    "qoebnk": ({**Q, **O, **E, **N0, **K}, True),
-    "now": ({"NOW": "1"}, False),  # the engine's defaults since 9 December 2026
-    "nowb": ({"NOW": "1"}, True),
+    "now": (NOW, False),  # the engine's defaults (exact storage since 10 December 2026)
+    "nowb": (NOW, True),
+    # the same with the edges of the triangles each cell was read from, for the `-kill` sweep
+    "nowe": ({**NOW, "EDGE_OUT": "1"}, False),
+    # positions and elevations read back as the f32s the engine kept before 10 December 2026
+    "nowf32": ({**NOW, "EXACT": "0"}, False),
+    # `lasheight -kill L` on the CHM, and the same rule on the bare earth
+    **{f"nowk{L}": ({**NOW, "KILL_M": str(L)}, False) for L in (5, 10, 15, 20, 25, 30, 50, 100)},
+    **{f"nowkb{L}": ({**NOW, "KILL_M": str(L), "BEM_KILL_M": str(L)}, False) for L in (5, 10, 15, 20, 25, 30, 50, 100)},
 }
+
+# the `-kill` lengths the edge rasters are swept over (metres)
+SWEEP = (2, 3, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 250, 500)
 
 
 # the engine's rules before 9 December 2026; each variant changes some of them
@@ -78,8 +86,9 @@ BEFORE = {"QUANTIZE": "0", "DROP_OVERLAP": "0", "CELL_EDGE": "down", "NEIGHBOUR_
 
 
 def run(cmd: str, env: dict) -> dict:
-    # `NOW=1`: the engine's own defaults, none of the earlier rules
-    full = " ".join(f"{k}={v}" for k, v in ({} if env.get("NOW") else {**BEFORE, **env}).items()) + " " + cmd
+    # `NOW=1`: the engine's own defaults with this variant's other switches, none of the earlier rules
+    use = {k: v for k, v in env.items() if k != "NOW"} if env.get("NOW") else {**BEFORE, **env}
+    full = " ".join(f"{k}={v}" for k, v in use.items()) + " " + cmd
     return json.loads(ar.sh(full).strip().splitlines()[-1])
 
 
@@ -124,6 +133,27 @@ def compare(ours: Path, ref: str, inside: np.ndarray) -> dict:
             "differ_inside_tile": int((both & ~same & inside).sum()),
             "differ_outside_tile": int((both & ~same & ~inside).sum()),
         }
+        d = np.abs(a - f)[both]
+        # how far apart the cells that differ are: a centimetre of rounding, or more
+        out[name]["differ_by"] = {"1cm": int(((d >= 0.005) & (d < 0.015)).sum()), "1_10cm": int(((d >= 0.015) & (d <= 0.10)).sum()),
+                                  "over_10cm": int((d > 0.10).sum())}
+        if name == "bem":
+            # FAIB's bare earth is stored to well under a millimetre, so its surface can be compared finer
+            out[name]["within_mm"] = {str(t): round(float((d <= t / 1000).sum() / max(d.size, 1)), 4) for t in (0.01, 0.1, 0.5, 1, 2, 5)}
+        edge_file = ours / f"{name}_edge.f32"
+        if edge_file.exists():
+            e = np.fromfile(edge_file, "<f4").reshape(h, w)
+            sweep = {}
+            for L in SWEEP:
+                o_k = o_has & (e <= L)
+                sweep[str(L)] = {"ours_only": int((o_k & ~f_has).sum()), "faib_only": int((~o_k & f_has).sum()),
+                                 "ours_only_inside": int((o_k & ~f_has & inside).sum()), "faib_only_inside": int((~o_k & f_has & inside).sum()),
+                                 "both": int((o_k & f_has).sum())}
+            out[name]["kill_sweep"] = sweep
+            # the edges of the cells only we fill and of those both fill
+            for k, m in (("ours_only", o_has & ~f_has), ("both", both)):
+                v = e[m & ~np.isnan(e)]
+                out[name][f"edge_{k}_pct"] = {str(q): round(float(np.percentile(v, q)), 2) for q in (1, 5, 10, 25, 50, 75, 90, 95, 99)} if v.size else {}
     return out
 
 
@@ -132,7 +162,7 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("--centres", required=True)
     ap.add_argument("--variants", default="base,q,o,qo,qoe,qog,qoge,b,qogeb,qogebn")
-    ap.add_argument("--trace", default="qoge")
+    ap.add_argument("--trace", default="none")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(exist_ok=True)
@@ -201,7 +231,7 @@ def main():
             print(centre, name, json.dumps({k: r["chm"][k] for k in ("same_share_of_both", "same_inner", "ours_only", "faib_only")}),
                   "bem", r["bem"]["same_share_of_both"], flush=True)
             if name != a.trace:
-                for f in ("chm.f32", "bem.f32"):
+                for f in ("chm.f32", "bem.f32", "chm_edge.f32", "bem_edge.f32"):
                     (out / f).unlink(missing_ok=True)
             for t in ns:
                 (t["dir"] / f"{name}.border").unlink(missing_ok=True)
