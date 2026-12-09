@@ -39,7 +39,8 @@
 //!   drops overlap returns (class 12 or the overlap flag), `DROP_OVERLAP=chm` keeps them in the ground
 //!   but not in the CHM; `CELL_EDGE=up` puts a return exactly on a row's edge in the cell above, as
 //!   LAStools' `lasgrid` does; `CHM_DROP_CLASSES=2` leaves those classes out of the CHM only;
-//!   `NEIGHBOUR_CHM=0` takes the neighbours' returns for the ground only. All are for tracing differences from FAIB.
+//!   `NEIGHBOUR_CHM=0` takes the neighbours' returns for the ground only; `KEEP_EDGE_SIDE=1` keeps a
+//!   rounded position on the side of a whole metre its f64 value lies (`off32`). All are for tracing differences from FAIB.
 //! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
 //!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path,
 //!   reports how many cells agree, and traces the CHM cells more than 1 cm apart return by return. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
@@ -357,6 +358,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
         (cx.round(), cy.round())
     });
     let mut r = Returns { ox, oy, x: Vec::new(), y: Vec::new(), z: Vec::new(), flags: Vec::new() };
+    let keep_side = keep_edge_side();
     let (mut read_s, mut decompress_s, mut parse_s) = (t0.elapsed().as_secs_f64(), 0.0, 0.0);
     let (mut held, mut noise, mut outside) = (0usize, 0usize, 0usize);
     let mut lattice_error_m: f64 = 0.0;
@@ -420,8 +422,8 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
             match p {
                 None => outside += 1,
                 Some((x, y, z, f)) if f & KEPT == KEPT => {
-                    r.x.push((*x - ox) as f32);
-                    r.y.push((*y - oy) as f32);
+                    r.x.push(off32(*x - ox, keep_side));
+                    r.y.push(off32(*y - oy, keep_side));
                     r.z.push(*z);
                     r.flags.push(f & (15 | OVER | NOCHM));
                     if f & metrics::HELD != 0 {
@@ -603,6 +605,39 @@ fn row_of(down: f64, edge_up: bool) -> isize {
     (if edge_up { down.ceil() - 1.0 } else { down.floor() }) as isize
 }
 
+/// `KEEP_EDGE_SIDE=1`: an offset in f32 that stays on the same side of a whole metre as the f64 it
+/// came from. A position rounded to the centimetre (`QUANTIZE`) is `n × 0.01` in f64, as LAStools
+/// computes it from a LAS file's integers, and lies a few 1e-10 m either side of a whole metre; in
+/// f32 it becomes the whole metre itself, which changes the cell a return on an edge falls in.
+fn off32(v: f64, keep_side: bool) -> f32 {
+    let f = v as f32;
+    if keep_side {
+        let n = v.round();
+        if (v - n).abs() < 1e-6 && v != n {
+            if v < n && f as f64 >= n {
+                return next_f32(f, false);
+            }
+            if v > n && f as f64 <= n {
+                return next_f32(f, true);
+            }
+        }
+    }
+    f
+}
+
+/// The next f32 up or down from `f` (finite, as offsets are).
+fn next_f32(f: f32, up: bool) -> f32 {
+    if f == 0.0 {
+        return if up { f32::from_bits(1) } else { -f32::from_bits(1) };
+    }
+    let b = f.to_bits();
+    f32::from_bits(if (f > 0.0) == up { b + 1 } else { b - 1 })
+}
+
+fn keep_edge_side() -> bool {
+    std::env::var("KEEP_EDGE_SIDE").map(|v| v == "1").unwrap_or(false)
+}
+
 /// How many cells two rasters share, and how closely they agree there.
 fn agreement(a: &[f32], b: &[f32]) -> serde_json::Value {
     let (mut both, mut only_a, mut only_b, mut same, mut mm, mut cm, mut worst) = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize, 0f64);
@@ -701,12 +736,13 @@ fn load_returns(path: &str) -> Returns {
 fn read_border(path: &str, (bx0, bx1, by0, by1): (f64, f64, f64, f64), (ox, oy): (f64, f64)) -> Returns {
     let b = std::fs::read(path).expect("read border");
     let mut r = Returns { ox, oy, x: vec![], y: vec![], z: vec![], flags: vec![] };
+    let keep_side = keep_edge_side();
     for p in b.chunks_exact(21) {
         let x = f64_at(p, 0);
         let y = f64_at(p, 8);
         if x >= bx0 && x < bx1 && y > by0 && y <= by1 {
-            r.x.push((x - ox) as f32);
-            r.y.push((y - oy) as f32);
+            r.x.push(off32(x - ox, keep_side));
+            r.y.push(off32(y - oy, keep_side));
             r.z.push(f32::from_le_bytes(p[16..20].try_into().unwrap()));
             r.flags.push(p[20]);
         }

@@ -38,7 +38,7 @@ import area_rs_job as ar  # noqa: E402
 from reproject import to_bc_albers  # noqa: E402
 
 WORK = Path("/content/closer")
-BIN = ar.BIN
+BIN = os.environ.get("RS_TILE_BIN", ar.BIN)
 # --albers alone (the exact formula): the 25 m lattice is within 2 µm, enough to move a return across
 # a half-centimetre when positions are rounded to the centimetre
 COMMON = "--albers"
@@ -49,6 +49,7 @@ E = {"CELL_EDGE": "up"}
 G = {"CHM_DROP_CLASSES": "2"}
 LATTICE = "--albers-lattice 25"
 N0 = {"NEIGHBOUR_CHM": "0"}
+K = {"KEEP_EDGE_SIDE": "1"}
 VARIANTS = {
     # name: (switches, neighbours' borders[, extra arguments])
     "base": ({}, False),
@@ -64,6 +65,9 @@ VARIANTS = {
     "b": ({}, True),
     "qogeb": ({**Q, **O, **G, **E}, True),
     "qogebn": ({**Q, **O, **G, **E, **N0}, True),  # the neighbours for the ground only
+    "qoek": ({**Q, **O, **E, **K}, False),
+    "qoebn": ({**Q, **O, **E, **N0}, True),
+    "qoebnk": ({**Q, **O, **E, **N0, **K}, True),
 }
 
 
