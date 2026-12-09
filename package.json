@@ -176,7 +176,9 @@
     "example:access-history": "node --import tsx scripts/forestry/generate-access-history-example.ts",
     "check:access-history": "tsc --project scripts/forestry/tsconfig.access-history.json",
     "legal:coverage-book": "tsx scripts/legal-rules/coverage-book.ts",
-    "legal:coverage-book:check": "tsx scripts/legal-rules/coverage-book.ts --check"
+    "legal:coverage-book:check": "tsx scripts/legal-rules/coverage-book.ts --check",
+    "legal:thresholds": "tsx scripts/legal-rules/check-thresholds.mts",
+    "legal:thresholds:seed": "tsx scripts/legal-rules/check-thresholds.mts --seed"
   },
   "dependencies": {
     "@ahzs645/legalkit": "file:vendor/legalkit",

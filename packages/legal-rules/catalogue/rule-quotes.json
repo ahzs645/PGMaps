@@ -1523,6 +1523,11 @@
           "source": "bc.robson-valley.ogma-kinbasket.2005",
           "provision": "Objective 1.0(b)",
           "quote": "less than 50 hectares in size, or, where more than 5% of an OGMA is proposed for"
+        },
+        {
+          "source": "bc.robson-valley.ogma-kinbasket.2005",
+          "provision": "Objective 1.0(b)",
+          "quote": "where the OGMA is more than 50 hectares in size"
         }
       ],
       "rv-kinbasket-road": [
@@ -1549,6 +1554,11 @@
           "source": "bc.robson-valley.ogma-kiwa-canoe.2006",
           "provision": "Objective 1.0(b)",
           "quote": "than 50 hectares in size, or, where more than 5% of an OGMA is proposed for removal"
+        },
+        {
+          "source": "bc.robson-valley.ogma-kiwa-canoe.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "where the OGMA is more than 50 hectares in size"
         }
       ],
       "rv-kiwa-canoe-road": [
@@ -1575,6 +1585,11 @@
           "source": "bc.robson-valley.ogma-north.2006",
           "provision": "Objective 1.0(b)",
           "quote": "than 50 hectares in size, or, where more than 5% of an OGMA is proposed for removal"
+        },
+        {
+          "source": "bc.robson-valley.ogma-north.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "where the OGMA is more than 50 hectares in size"
         }
       ],
       "rv-north-road": [

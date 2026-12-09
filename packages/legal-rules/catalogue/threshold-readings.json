@@ -1,0 +1,487 @@
+{
+  "format": "pgmaps-threshold-readings/v1",
+  "notice": "Where a pack threshold and the words the law prints around its number disagree about the boundary value itself, or the law places it on neither side. `npx tsx scripts/legal-rules/check-thresholds.ts --seed` adds each new one as `open`; a reviewer changes it to `read` with the reading (which side the value falls on, and why), readBy and readOn. A changed rule or text reopens it. src/lib/legal/thresholds.test.ts fails when one is missing or stale. A reading is not a legal opinion.",
+  "thresholds": [
+    {
+      "key": "bc.crown-grazing:permanent-grazing-opening:when:opening-largest@1",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 1 with comparator words. The rule cites FRPA s. 29 (free-growing stands), which prints none of these numbers. Find the provision the 1 ha, 2 ha and 5% values come from and cite it."
+    },
+    {
+      "key": "bc.crown-grazing:permanent-grazing-opening:when:opening-largest@2",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 2 with comparator words. The rule cites FRPA s. 29 (free-growing stands), which prints none of these numbers. Find the provision the 1 ha, 2 ha and 5% values come from and cite it."
+    },
+    {
+      "key": "bc.crown-grazing:permanent-grazing-opening:when:opening-share@5",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 5 with comparator words. The rule cites FRPA s. 29 (free-growing stands), which prints none of these numbers. Find the provision the 1 ha, 2 ha and 5% values come from and cite it."
+    },
+    {
+      "key": "bc.forest-operations:public-review:when:review-days@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.forest-operations:public-review:when:review-days@60",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 60 with comparator words."
+    },
+    {
+      "key": "bc.forest-permits:bcts-fom-review:when:bcts-fom-review-days@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.forest-permits:fom-review:when:fom-review-days@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.fppr-reporting:holder-reserve-report:exception:small-cutblock:reporting-cutblock-ha@1",
+      "rule": "above",
+      "words": "gap",
+      "status": "open",
+      "note": "The cited text prints 1 with comparators pointing both ways; read which one this rule's fact follows. FPPR s. 86.1(3) prints 1 ha both as \"a cutblock of less than 1 ha\" (the exception, which this fact follows) and as \"the combined area of both cutblocks exceeds 1 ha\" (the proviso). The exception's own words are \"less than 1 ha\", which agrees with the rule (lt). The proviso is a separate fact."
+    },
+    {
+      "key": "bc.fppr-reporting:manager-reserve-report:exception:small-cutblock:reporting-cutblock-ha@1",
+      "rule": "above",
+      "words": "gap",
+      "status": "open",
+      "note": "The cited text prints 1 with comparators pointing both ways; read which one this rule's fact follows. FPPR s. 86.1(3) prints 1 ha both as \"a cutblock of less than 1 ha\" (the exception, which this fact follows) and as \"the combined area of both cutblocks exceeds 1 ha\" (the proviso). The exception's own words are \"less than 1 ha\", which agrees with the rule (lt). The proviso is a separate fact."
+    },
+    {
+      "key": "bc.fppr-roads:road-in-rma:when:rma-alongside@0",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 0 with comparator words."
+    },
+    {
+      "key": "bc.fppr-roads:surface-drainage:when:unrelieved-cross-drains@0",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 0 with comparator words."
+    },
+    {
+      "key": "bc.fppr:adjacency:when:basal-retained@40",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 40 with comparator words. The 40 ha and 60 ha limits are printed in FPPR s. 64 (cutblock size). The cited s. 65(2)–(3) only refers to s. 64 (2)-(4), so the number is not in the cited text. Either cite s. 64 as well, or read it through the cross-reference."
+    },
+    {
+      "key": "bc.fppr:adjacency:when:combined-area@40",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 40 with comparator words. The 40 ha and 60 ha limits are printed in FPPR s. 64 (cutblock size). The cited s. 65(2)–(3) only refers to s. 64 (2)-(4), so the number is not in the cited text. Either cite s. 64 as well, or read it through the cross-reference."
+    },
+    {
+      "key": "bc.fppr:adjacency:when:combined-area@60",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 60 with comparator words. The 40 ha and 60 ha limits are printed in FPPR s. 64 (cutblock size). The cited s. 65(2)–(3) only refers to s. 64 (2)-(4), so the number is not in the cited text. Either cite s. 64 as well, or read it through the cross-reference."
+    },
+    {
+      "key": "bc.fppr:amendment:when:amendment-days@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.fppr:basal-retention:when:basal-pct@10",
+      "rule": "above",
+      "words": "below",
+      "status": "open",
+      "note": "The rule puts exactly 10 on the upper side; the words put it on the lower side. First raised by bc.fppr 1.3.2014063001. B.C. Laws printed the s. 52(1) Column 2 cells as \">20\" and \">10\" in these consolidations and as \"≥ 20\" / \"≥ 10\" from the 2018-12-31 consolidation on. This release reads the cells as ≥. Check the B.C. Reg. 14/2004 Gazette text (and any amending regulation) to see whether \">\" was the law or a rendering of \"≥\"; release 1.3.20140630 read them as >."
+    },
+    {
+      "key": "bc.fppr:basal-retention:when:basal-pct@20",
+      "rule": "above",
+      "words": "below",
+      "status": "open",
+      "note": "The rule puts exactly 20 on the upper side; the words put it on the lower side. First raised by bc.fppr 1.3.2014063001. B.C. Laws printed the s. 52(1) Column 2 cells as \">20\" and \">10\" in these consolidations and as \"≥ 20\" / \"≥ 10\" from the 2018-12-31 consolidation on. This release reads the cells as ≥. Check the B.C. Reg. 14/2004 Gazette text (and any amending regulation) to see whether \">\" was the law or a rendering of \"≥\"; release 1.3.20140630 read them as >."
+    },
+    {
+      "key": "bc.fppr:basal-retention:when:basal-pct@20",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 20 with comparator words. First raised by bc.fppr 1.3.20180625."
+    },
+    {
+      "key": "bc.fppr:short-review:when:review-days@60",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 60 with comparator words."
+    },
+    {
+      "key": "bc.fppr:size-exception:when:nar@40",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 40 with comparator words. The cited exception text prints 40% (basal area retained), not 40 ha. The 40 ha and 60 ha limits are in s. 64 (1); add that provision to the citation."
+    },
+    {
+      "key": "bc.fppr:size-exception:when:nar@60",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 60 with comparator words. The cited exception text prints 40% (basal area retained), not 40 ha. The 40 ha and 60 ha limits are in s. 64 (1); add that provision to the citation."
+    },
+    {
+      "key": "bc.fppr:width-47-area:when:riparian-area-width@100",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 100 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-area:when:riparian-area-width@20",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 20 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-area:when:riparian-area-width@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-area:when:riparian-area-width@40",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 40 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-area:when:riparian-area-width@50",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 50 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-area:when:riparian-area-width@70",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 70 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-management:when:riparian-management-width@100",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 100 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-management:when:riparian-management-width@20",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 20 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-management:when:riparian-management-width@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-reserve:when:riparian-reserve-width@20",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 20 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-reserve:when:riparian-reserve-width@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-47-reserve:when:riparian-reserve-width@50",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 50 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-48-area:when:riparian-area-width@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-48-area:when:riparian-area-width@50",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 50 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-48-management:when:riparian-management-width@20",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 20 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-48-management:when:riparian-management-width@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-48-management:when:riparian-management-width@40",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 40 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-48-reserve:when:riparian-reserve-width@10",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 10 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-49-area:when:riparian-area-width@10",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 10 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-49-area:when:riparian-area-width@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-49-management:when:riparian-management-width@20",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 20 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-49-management:when:riparian-management-width@30",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.fppr:width-49-reserve:when:riparian-reserve-width@10",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 10 with comparator words."
+    },
+    {
+      "key": "bc.mackenzie.biodiversity:interior-shortfall:when:interior-margin@0",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 0 with comparator words."
+    },
+    {
+      "key": "bc.mackenzie.biodiversity:old-shortfall:when:old-margin@0",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 0 with comparator words."
+    },
+    {
+      "key": "bc.mackenzie.biodiversity:younger-allowance:when:younger-share@0",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 0 with comparator words."
+    },
+    {
+      "key": "bc.mackenzie.biodiversity:younger-allowance:when:younger-share@20",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 20 with comparator words."
+    },
+    {
+      "key": "bc.omineca.old-growth:mackenzie-ceiling:when:ogma-disturbed-ha@40",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 40 with comparator words."
+    },
+    {
+      "key": "bc.omineca.old-growth:mackenzie-ceiling:when:ogma-disturbed-percent@10",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 10 with comparator words."
+    },
+    {
+      "key": "bc.omineca.old-growth:mackenzie-ceiling:when:ogma-disturbed-percent@5",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 5 with comparator words."
+    },
+    {
+      "key": "bc.omineca.old-growth:mackenzie-notice:when:ogma-disturbed-percent@0",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 0 with comparator words."
+    },
+    {
+      "key": "bc.omineca.old-growth:mackenzie-retain:when:ogma-disturbed-percent@0",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 0 with comparator words."
+    },
+    {
+      "key": "bc.omineca.old-growth:rv-kinbasket-removal:when:ogma-area@50",
+      "rule": "gap",
+      "words": "gap",
+      "status": "open",
+      "note": "The words leave exactly 50 on neither side, and the rule copies that: at 50 it cannot trigger. Verified against the signed order PDF, Objective 1.0(b): \"less than 50 hectares\" and \"more than 50 hectares\". The order itself says nothing about an OGMA of exactly 50 ha, so the rule cannot trigger there (it returns condition_not_triggered at 50, review_required at 49.9 and 50.1). Reading needed: which notice an exactly-50-ha removal gets."
+    },
+    {
+      "key": "bc.omineca.old-growth:rv-kiwa-canoe-removal:when:ogma-area@50",
+      "rule": "gap",
+      "words": "gap",
+      "status": "open",
+      "note": "The words leave exactly 50 on neither side, and the rule copies that: at 50 it cannot trigger. Same words as the Kinbasket order, verified against the signed PDF. Exactly 50 ha is on neither side."
+    },
+    {
+      "key": "bc.omineca.old-growth:rv-north-removal:when:ogma-area@50",
+      "rule": "gap",
+      "words": "gap",
+      "status": "open",
+      "note": "The words leave exactly 50 on neither side, and the rule copies that: at 50 it cannot trigger. Same words as the Kinbasket order, verified against the signed PDF. Exactly 50 ha is on neither side."
+    },
+    {
+      "key": "bc.omineca.visual-quality:over-maximum-modification:when:perspective@30",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 30 with comparator words."
+    },
+    {
+      "key": "bc.omineca.visual-quality:over-modification:when:perspective@18",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 18 with comparator words."
+    },
+    {
+      "key": "bc.omineca.visual-quality:over-partial-retention:when:perspective@7",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 7 with comparator words."
+    },
+    {
+      "key": "bc.omineca.visual-quality:over-preservation:when:perspective@0",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 0 with comparator words."
+    },
+    {
+      "key": "bc.omineca.visual-quality:over-retention:when:perspective@1.5",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 1.5 with comparator words."
+    },
+    {
+      "key": "bc.pgtsa.biodiversity:distribution-trend:when:patch-distance-growth@0",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 0 with comparator words."
+    },
+    {
+      "key": "bc.water-crossings:culvert-size:when:culvert-diameter@600",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 600 with comparator words."
+    },
+    {
+      "key": "bc.woodlot-practices:access-cutblock:when:access-block@10",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 10 with comparator words."
+    },
+    {
+      "key": "bc.woodlot-practices:access-cutblock:when:access-block@7",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 7 with comparator words."
+    },
+    {
+      "key": "bc.woodlot-practices:access-licence-area:when:access-area@7",
+      "rule": "below",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 7 with comparator words."
+    },
+    {
+      "key": "bc.woodlot-practices:wildlife-tree-area:when:wtra-share@8",
+      "rule": "above",
+      "words": null,
+      "status": "open",
+      "note": "The cited text does not print 8 with comparator words."
+    }
+  ],
+  "classTables": [
+    {
+      "key": "rules/bc/prince-george/2004-biodiversity-order.json.youngForestPatchDistribution.classLimitsHa:between51and100ha|between101and1000ha:gap",
+      "status": "open",
+      "note": "A gap between between51and100ha and between101and1000ha: (100, 101) belongs to neither."
+    },
+    {
+      "key": "rules/bc/prince-george/2004-biodiversity-order.json.youngForestPatchDistribution.classLimitsHa:under50ha|between51and100ha:gap",
+      "status": "open",
+      "note": "A gap between under50ha and between51and100ha: [50, 51) belongs to neither."
+    }
+  ]
+}
