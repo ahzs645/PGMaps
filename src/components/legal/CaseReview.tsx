@@ -1,5 +1,5 @@
 import { reviewOutcome } from '@/lib/legal/review/outcome'
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -99,6 +99,7 @@ export function CaseReview({
 }: CaseReviewProps) {
   const [view, setView] = useState<ReviewView>(defaultView)
   const [filter, setFilter] = useState<WorkFilter | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const packs = library.filter((p) => instruments.includes(p.id) && review.selected.includes(releaseKey(p)))
   const inputs = caseInputs(packs, review, measurements, { measures, enteredIn })
   let report: ReturnType<typeof assess> | undefined
@@ -229,8 +230,18 @@ export function CaseReview({
     className: 'px-1',
     pressed: view === 'todo' && filter === part,
     onToggle: () => {
-      setFilter(view === 'todo' && filter === part ? null : part)
+      const activating = !(view === 'todo' && filter === part)
+      setFilter(activating ? part : null)
       setView('todo')
+      // A tile filters the list below it: bring the list into view, or the click looks like it did nothing.
+      if (activating) {
+        window.requestAnimationFrame(() => {
+          const list = rootRef.current?.querySelector<HTMLElement>('[data-testid="review-worklist"]')
+          if (!list || list.getBoundingClientRect().top < window.innerHeight * 0.6) return
+          const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          list.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
+        })
+      }
     },
   })
   const settled = counts.notTriggered + counts.notApplicable
@@ -266,7 +277,7 @@ export function CaseReview({
   ]
   const used = instruments.filter((i) => review.selected.some((k) => instrumentOf(k) === i)).length
   return (
-    <div className="space-y-3" data-testid={testId} data-review-view={view}>
+    <div ref={rootRef} className="space-y-3" data-testid={testId} data-review-view={view}>
       {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
       {report && (
         <div className="space-y-2">

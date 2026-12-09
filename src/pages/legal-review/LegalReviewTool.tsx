@@ -73,7 +73,7 @@ const failure = (e: unknown) => (e instanceof Error ? e.message : 'The file coul
  * changes again (an answer, a case edited, added or removed); an `error` stays until another notice replaces it or the
  * reviewer dismisses it. No timer clears either.
  */
-type Notice = { text: string; tone: 'info'; at: ReviewFile } | { text: string; tone: 'error' }
+type Notice = { text: string; tone: 'info'; at: ReviewFile; undo?: () => void } | { text: string; tone: 'error' }
 const nameOf = (file: ReviewFile, id: string) => file.cases.find((c) => c.id === id)?.name ?? 'the case'
 const SCOPE_COMMAND: Partial<Record<ReviewCommand, ReviewScopeId>> = {
   addBlock: 'block',
@@ -124,7 +124,7 @@ export default function LegalReviewTool({
   )
   const [saving, setSaving] = useState(!storageBroken)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const inform = (text: string, at: ReviewFile) => setNotice({ text, tone: 'info', at })
+  const inform = (text: string, at: ReviewFile, undo?: () => void) => setNotice({ text, tone: 'info', at, undo })
   const fail = (e: unknown) => setNotice({ text: failure(e), tone: 'error' })
   const shownNotice = notice && (notice.tone === 'error' || notice.at === file) ? notice : null
   const library = useLibrary(defaults)
@@ -539,36 +539,55 @@ export default function LegalReviewTool({
       icon: workspaceRoot.fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />,
     },
   }
-  const status: { text: string; tone: Notice['tone']; dismiss?: () => void } | null = shownNotice
-    ? { ...shownNotice, dismiss: shownNotice.tone === 'error' ? () => setNotice(null) : undefined }
+  const status: { text: string; tone: Notice['tone']; undo?: () => void; dismiss?: () => void } | null = shownNotice
+    ? {
+        ...shownNotice,
+        undo: shownNotice.tone === 'info' ? shownNotice.undo : undefined,
+        dismiss: shownNotice.tone === 'error' ? () => setNotice(null) : undefined,
+      }
     : saveError
       ? { text: saveError, tone: 'error' }
       : null
-  const statusLine = status && (
-    <span className="flex min-w-0 items-center gap-1">
-      <span
-        role={status.tone === 'error' ? 'alert' : 'status'}
-        className={cn('truncate text-2xs', status.tone === 'error' ? 'text-danger' : 'text-foreground')}
-        title={status.text}
-        data-testid="legal-review-notice"
-      >
-        {status.text}
-      </span>
-      {status.dismiss && (
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
-          className="shrink-0 text-muted-foreground"
-          aria-label="Dismiss the message"
-          title="Dismiss"
-          onClick={status.dismiss}
+  /** The notice with its Undo or Dismiss; `phone` is the copy under the steps' tabs, where a phone shows it. */
+  const statusLineFor = (phone = false) =>
+    status && (
+      <span className="flex min-w-0 items-center gap-1">
+        <span
+          role={status.tone === 'error' ? 'alert' : 'status'}
+          className={cn('truncate text-2xs', status.tone === 'error' ? 'text-danger' : 'text-foreground')}
+          title={status.text}
+          data-testid={phone ? 'legal-review-notice-phone' : 'legal-review-notice'}
         >
-          <X className="size-3.5" aria-hidden="true" />
-        </Button>
-      )}
-    </span>
-  )
+          {status.text}
+        </span>
+        {status.undo && (
+          <Button
+            type="button"
+            size="2xs"
+            variant="outline"
+            className="shrink-0"
+            onClick={status.undo}
+            data-testid={phone ? 'legal-review-undo-phone' : 'legal-review-undo'}
+          >
+            Undo
+          </Button>
+        )}
+        {status.dismiss && (
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            className="shrink-0 text-muted-foreground"
+            aria-label="Dismiss the message"
+            title="Dismiss"
+            onClick={status.dismiss}
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </Button>
+        )}
+      </span>
+    )
+  const statusLine = statusLineFor()
   const headerChrome = toolbar ? (
     <>
       <WorkspaceTools
@@ -622,13 +641,21 @@ export default function LegalReviewTool({
   const header = (
     <div className="px-3">
       <WorkspaceHeader
+        // On a phone the site's floating menu covers the header's start, so the menu stands in for the way back and
+        // the title (as the road designer's brand does), and the review's title is in the More panel.
         heading={
           <div className="flex min-w-0 items-center gap-1">
-            <ForestryBackLink />
-            <h1 className="truncate text-sm font-semibold">Legal review</h1>
+            <span className="hidden md:contents">
+              <ForestryBackLink />
+            </span>
+            <h1 className="truncate text-sm font-semibold max-md:sr-only">Legal review</h1>
           </div>
         }
-        crumb={file.title && <span className="min-w-0 truncate text-sm text-muted-foreground">{file.title}</span>}
+        crumb={
+          file.title && (
+            <span className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline">{file.title}</span>
+          )
+        }
         status={
           statusLine || (
             <span className="truncate text-2xs text-muted-foreground">
@@ -636,7 +663,7 @@ export default function LegalReviewTool({
             </span>
           )
         }
-        projectInfo={<span className="text-xs">Legal review</span>}
+        projectInfo={<span className="text-xs">Legal review{file.title ? ` · ${file.title}` : ''}</span>}
         tools={active.headerTools ?? DEFAULT_REVIEW_HEADER_TOOLS}
         widgets={widgets}
         states={commandStates}
@@ -691,6 +718,8 @@ export default function LegalReviewTool({
           }))}
           getTabProps={(option) => ({ title: REVIEW_STEPS.find((s) => s.id === option.value)?.title })}
         />
+        {/* A phone's header shows no notice, so it sits here, under the tabs that stay at the top of the sheet. */}
+        {status && <div className="px-1 pt-1 md:hidden">{statusLineFor(true)}</div>}
       </div>
       {REVIEW_STEPS.map((s) => (
         <section
@@ -713,8 +742,23 @@ export default function LegalReviewTool({
               onRename={(id, name) => setFile((f) => updateCase(f, id, { name: name.slice(0, 200) }))}
               onNote={(id, note) => setFile((f) => updateCase(f, id, { note: note.slice(0, 4000) || undefined }))}
               onRemove={(id) => {
-                setFile((f) => removeCase(f, id))
-                setSelected(file.cases.find((c) => c.id !== id)?.id ?? null)
+                const idx = file.cases.findIndex((c) => c.id === id)
+                const target = idx >= 0 ? file.cases[idx] : undefined
+                const next = removeCase(file, id)
+                setFile(next)
+                if (selected === id) setSelected(next.cases[Math.min(idx, next.cases.length - 1)]?.id ?? null)
+                if (target) {
+                  inform(`Removed “${target.name}”.`, next, () => {
+                    setFile((cur) => {
+                      if (cur.cases.some((c) => c.id === target.id)) return cur
+                      const restored = [...cur.cases]
+                      restored.splice(Math.min(idx, restored.length), 0, target)
+                      return { ...cur, cases: restored }
+                    })
+                    setSelected(target.id)
+                    setNotice(null)
+                  })
+                }
               }}
               onReview={() => selectWorkflow('review')}
               onTitle={(title) => setFile((f) => ({ ...f, title: title.slice(0, 200) || undefined }))}
@@ -745,6 +789,14 @@ export default function LegalReviewTool({
               onGroundRead={(read) => setFile((f) => saveCaseGroundRead(f, read))}
               landscape={current ? landscapeOf(file, current, library) : undefined}
               shapeCommands={sidebarCommand}
+              caseIndex={current ? file.cases.findIndex((c) => c.id === current.id) : undefined}
+              caseCount={file.cases.length}
+              onStepCase={(delta) => {
+                if (!file.cases.length) return
+                const idx = current ? file.cases.findIndex((c) => c.id === current.id) : 0
+                const next = file.cases[(idx + delta + file.cases.length) % file.cases.length]
+                if (next) setSelected(next.id)
+              }}
               onAddCase={(scope) => {
                 if (!current?.shape) return
                 try {

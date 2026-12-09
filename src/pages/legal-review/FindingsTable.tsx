@@ -151,7 +151,9 @@ export function FindingsTable({
                           flex: 'none',
                         }}
                       />
-                      <b className="min-w-0">{s.name}</b>
+                      <b className="min-w-0 line-clamp-2" title={s.name}>
+                        {s.name}
+                      </b>
                       <span className="sr-only">{CASE_STANDING_WORDS[standing]}</span>
                       {chosen && (
                         <Button

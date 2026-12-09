@@ -34,8 +34,8 @@ export const REVIEW_COLUMNS: TileColumnSpec<ReviewPane>[] = [
     size: 1.2,
     min: 320,
     panes: [
-      { id: 'summary', label: 'findings by case', size: 0.8, min: 140 },
-      { id: 'packages', label: 'releases', size: 1.4, min: 200 },
+      { id: 'summary', label: 'findings by case', size: 1.1, min: 180 },
+      { id: 'packages', label: 'releases', size: 1.1, min: 200 },
     ],
   },
 ]

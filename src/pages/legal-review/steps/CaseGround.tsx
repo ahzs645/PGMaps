@@ -107,12 +107,17 @@ export function CaseGround({
   if (!footprint)
     return (
       <div
-        className="space-y-2 rounded-md border border-border bg-card p-2.5 text-xs text-muted-foreground"
+        className="space-y-1.5 rounded-md border border-border bg-card p-2 text-xs text-muted-foreground"
         data-testid="case-ground-none"
       >
-        <p>
-          This case has no shape, so there is no ground to read under it. A block you draw, or the shapes in a GeoJSON
-          file (in the scope chosen in Cases), become new cases with their own answers; this case keeps its own.
+        <p className="flex items-start gap-1">
+          <span className="min-w-0 flex-1">
+            No shape, so no ground to read. A drawn or imported shape becomes a new case.
+          </span>
+          <InfoTip label="About adding a shape">
+            A block you draw, or the shapes in a GeoJSON file (in the scope chosen in Cases), become new cases with
+            their own answers; this case keeps its own.
+          </InfoTip>
         </p>
         {shapeCommands && (
           <div className="grid grid-cols-2 gap-1.5">
