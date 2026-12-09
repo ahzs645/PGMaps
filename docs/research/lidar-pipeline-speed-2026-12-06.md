@@ -39,6 +39,17 @@ and a 3 × 3 block of Eaglet's tiles. FAIB's products were read from its own dis
   within 1 m of a tile's edge differ from it in 41 % of cells (up to 3.6 m), and slope classes within
   10 m of an edge in 1.2 %. Reading every neighbour whole made the runs 3.65 times longer; the border
   is only 16.5 % of a tile's returns.
+- **Field tests on 21 more of FAIB's finished tiles and a 120-tile area (8 December, below):** the
+  CHM is FAIB's to the centimetre in a median 89.5 % of cells (74–95 %), the bare earth in 95.2 %
+  (99.96 % within 5 cm); half the CHM cells that differ come from FAIB's centimetre lattice in BC
+  Albers and an eighth from overlap returns, and with both the median tile reaches 95.6 %. FAIB's height,
+  share and summary bands agree in a median 98–99 % of cells, 96 % of its treetops are found (the
+  treetop bands follow them, 80 %), and every file property matches FAIB's. The largest tile in the
+  province's header sample (487 million returns) peaks at 8.1 GB. Handing each
+  neighbour only its border made a tile 4 times faster than reading neighbours whole, with the same
+  products. Per 100 million returns: 17 s on an L4 GPU, 30 s on 8 vCPUs (the cheapest, $0.004), 65 s
+  on a T4 GPU with 2 vCPUs. 120 tiles (9.3 billion returns) took 77 minutes on one L4, held by
+  downloads at 11 MB/s.
 
 ## Downloads
 
@@ -292,6 +303,174 @@ From the figures above (arithmetic, not a measured run):
 - With 20 m borders handed from tile to tile, the products are those of one triangulation of the
   whole area, and the area's rasters are the tiles' own COGs and an index: the 51 GB high-memory
   mosaic step, its seam filling and its memory limit go.
+
+## Field tests (8 December 2026)
+
+Ten tests of the Rust engine against FAIB on more than its two reference tiles, and of how fast a
+whole area goes, run with `scripts/lidar/speed/fieldwork/` (README there) on three VMs: a T4 GPU with
+2 vCPUs, an L4 GPU with 12 vCPUs, and 8 vCPUs with no GPU. As before, no point cloud left the VMs.
+
+### 1. Twenty-one finished tiles
+
+`pick_tiles.py` drew 24 of FAIB's finished sheets across flight years, densities, canopy heights and
+BEC zones. For the three of 2019 (all on 102I, the sparsest tiles picked) FAIB's index gives a ZIP
+name with no flight dates, and the distribution has no file there (404), so 21 were compared:
+flights of 2023, 2024 and 2025, eight BEC zones (BWBS, CDF, CWH, ESSF, IDF, MS, SBPS, SBS), 33–309
+million returns. Older and sparser flights are still untested. Each tile was made from its own
+returns, as FAIB's are.
+
+| | lowest tile | median | highest tile |
+|---|---:|---:|---:|
+| CHM cells the same to the centimetre | 74.0 % | 89.5 % | 95.3 % |
+| CHM within 10 cm | 94.2 % | 97.1 % | 99.8 % |
+| CHM, 99th percentile of the difference | 0.02 m | 0.64 m | 2.05 m |
+| Bare earth the same to the centimetre | 85.2 % | 95.2 % | 97.9 % |
+| Bare earth within 5 cm | 99.62 % | 99.96 % | 99.99 % |
+
+The two FAIB tiles of the earlier comparisons (90–91 % of CHM cells) sit at the median. The lowest
+CHM figures are two coastal CWH tiles of tall timber.
+
+### 2. Why a cell is not FAIB's
+
+`residuals.py` takes each CHM cell that is not FAIB's to the centimetre (14.5 % of the inner cells of
+the 21 tiles) and puts it down to the first cause that explains it:
+
+| Cause | Share of the cells that differ |
+|---|---:|
+| Fixed by putting positions and heights on FAIB's centimetre lattice in BC Albers (`QUANTIZE=1`) | 49.5 % |
+| Fixed by leaving out returns flagged as overlap (`DROP_OVERLAP=1`) | 12.0 % |
+| Fixed only by both | 1.0 % |
+| The bare earth under the cell differs | 7.4 % |
+| A value in one product only (mostly cells along the tile's rotated edge) | 17.6 % |
+| Other, within 2 cm / 2–10 cm / 0.1–1 m / over 1 m | 4.6 / 2.7 / 3.7 / 1.5 % |
+
+With both changes the median tile goes from 87.6 % of inner CHM cells the same to 95.6 %, and every
+tile gains; three tiles (two CWH, one SBPS) stay at 78–82 %. FAIB rounds coordinates to its
+centimetre lattice when it reprojects, and its CHM leaves the overlap returns out: making both the
+engine's default is the change these figures argue for. They are options for now.
+
+### 3. Metric bands and treetops
+
+`rs_tile --metrics` makes FAIB's 60 bands on its 20 m grid and its treetops in the same run, in 1–3 s on
+tiles of 36–70 million returns and 26 s on the largest (309 million), on 8 vCPUs. A band is counted
+the same when within one rounding step (1 cm, 0.001 for fractions, one return for counts), on the
+inner cells where both runs counted the same returns (`chm_all` within 0.1 %):
+
+- **Height percentiles** (`chm_p02`…`p98`): median 98.4 % of cells a tile; the worst band on any tile
+  90 %.
+- **Shares below a height** (`chm_b02`…`b98`): median 98.8 %. They are counted at or below p % of the
+  cell's highest return in whole centimetres, as FAIB's are; in cells of standing timber (highest return
+  10 m or more) 97–99.9 %, but in bare cells (under 0.5 m) a 1 cm difference in a height moves a return
+  across the threshold, and there they agree in as few as 29 % of cells.
+- **Mean, maximum, deviation, gaps, vertical complexity, quadratic mean**: median 99.1 %.
+- **Treetops**: 92.3–97.3 % of FAIB's treetops found (median 96.2 %), 93–97 % of ours in FAIB's. The
+  treetop bands (`TT…`) follow them: a cell with one treetop more or less differs, so 62–97 % of cells
+  are the same to the centimetre (median 80 %) and 97–99 % within a metre.
+
+### 4. Files as FAIB writes them
+
+`products_to_tif.py` and `compare_products.py`: on all 21 tiles both files match FAIB's in every
+property read: CRS (BC Albers with CGVD2013), size, transform, float32, 512 × 512 tiles, deflate, no
+predictor, NaN as no data, pixel interleave, overviews at 2 and 4, band names. Our bare earth and CHM
+file was 1.26–2.29 times the size of FAIB's (median 1.33): every cell of FAIB's CHM is on the
+centimetre, and ours was not. `products_to_tif.py` now writes the CHM to the centimetre, which makes
+the file 0.7–0.8 times FAIB's on the three tiles tried and changes no cell by more than 5 mm.
+
+### 5. The CHM summarised to VRI polygons
+
+`vri_summary.py` reads the treed VRI polygons with 80 % or more inside each tile from DataBC's WFS
+(331 polygons in the 21 tiles, heights projected to 31 December 2025) and sets each candidate
+summary of the CHM against `PROJ_HEIGHT_1`:
+
+| Summary of the polygon | Bias | Mean abs. difference | Median abs. | r | Within 3 m |
+|---|---:|---:|---:|---:|---:|
+| Mean of cells 2 m or more | −8.2 m | 8.6 m | 8.0 m | 0.67 | 17 % |
+| 90th percentile | −1.4 m | 3.8 m | 3.0 m | 0.79 | 50 % |
+| 95th percentile | +0.3 m | 3.7 m | 2.9 m | 0.79 | 53 % |
+| 99th percentile | +3.5 m | 4.9 m | 3.8 m | 0.72 | 41 % |
+| Treetops, 75th percentile | −0.5 m | 3.7 m | 2.9 m | 0.79 | 52 % |
+
+The 95th percentile of the CHM and the 75th percentile of the treetops sit on the inventory's height
+with no bias; the spread is the inventory's against the LiDAR, not ours against FAIB's: every summary
+made from our CHM is within 0.1 m of the same summary from FAIB's CHM in each tile's mean (0.00–0.09 m,
+one tile's 99th percentile 0.28 m). Which summary FAIB uses for Tier 1 is not stated in its
+specification.
+
+### 6. The largest tiles
+
+The two largest files in the province's header sample (487 and 469 million returns): the engine
+before reading in pieces peaked at 24.7 and 23.8 GB; reading in pieces, 8.1 and 8.3 GB, in 132 and
+128 s on 8 vCPUs, so the largest tile fits on the T4 VM (12.7 GB). On tiles of 36–185 million returns
+the peak is 1.4–3.6 GB on 8 vCPUs and 3.7–6.1 GB with the T4.
+
+### 7, 9 and 10. An area run
+
+`area_rs_job.py` on the L4 VM: the 120 sheets FAIB has finished nearest one sheet (`--centre`),
+59–114 million returns each, 9.3 billion in all and 49.4 GB of LAZ, downloads
+included. It runs three stages at once: 4 downloads, a reader that decodes each tile once
+(`--read-only`), keeps its returns on disk and writes the borders its neighbours need, and a worker
+that makes a tile's products with the GPU as soon as its own returns and every neighbour's border are
+there.
+
+**Border hand-over (test 9).** FAIB's grids are boxes in BC Albers round tiles that are turned in it,
+so neighbouring grids overlap: what a tile hands each neighbour is its returns inside that neighbour's
+grid and 20 m round it (`--border-boxes`). That is 4.7–13.9 % of a tile's returns (median 11.4 %).
+For the tile with eight neighbours, borders gave its products in 13.8 s against 55.0 s with the eight
+neighbours read whole, from the same returns (10,109,459 against 10,109,456). The two runs' products
+are not bit for bit the same: 18,823 CHM and 336 bare earth cells differ, 99 % of them by less than
+0.02 mm, from the 32-bit offsets the GPU heights take from a slightly different origin; three CHM
+cells differ by more than 1 mm (the most 2.1 cm) and no bare earth cell by more than 6 mm.
+
+**Decompression hidden (test 7).** The reader took 10 s a tile (median; 0.13 s per million returns)
+and the worker 13 s (0.16 s per million), in parallel, so the products of one tile come out about
+every 13 s once the returns are there: no tile waited for its own decoding.
+
+**The run (test 10).**
+
+| | |
+|---|---:|
+| Wall time, 120 tiles | 77.2 min (38.6 s a tile) |
+| The worker busy | 47.0 min (61 % of the wall time) |
+| Downloads | 49.4 GB at 10.7 MB/s in all (a tile's download 29–345 s, median 41 s) |
+| 8 tiles first, one at a time (download, then products from the LAZ alone) | 55.5 s a tile |
+| CHM the same as FAIB's to the centimetre, all cells / inner cells | 89.3 % / 89.5 % (median tile; 85–93 %) |
+| Bare earth the same to the centimetre | 96.3 % (93–98 %) |
+
+The run was held by its downloads: LidarBC's store gave 10.7 MB/s through 4 streams that evening,
+against 85–110 MB/s through 24 streams in the download test, and the worker waited for returns 39 % of
+the time. With the borders in, a tile's edge cells agree with FAIB's as well as its inner cells (89.3
+and 89.5 %). The cells filled in our products and empty in FAIB's (a median of 157,666 a tile) lie in
+FAIB's grid outside the tile's own footprint, which FAIB leaves empty and the borders fill (the
+edge test above found 244,861 such cells in one tile's grid).
+
+A second run of 40 tiles with 16 streams, to see the worker kept busy, did not finish: its VM was
+reclaimed before the first tile was done, and it was not repeated. By the download test's figures
+(arithmetic, not measured), at 85 MB/s a tile of this area downloads in about 5 s, so with about 24
+streams the worker (13 s a tile on the L4) rather than the store would set the pace.
+
+### 8. Cost per tile
+
+`faib_sample_job.sh timing`: the same five forested tiles (36–185 million returns, 404 million in all)
+each run twice on each VM, products only, downloads apart. Prices are Google Cloud's on-demand rates in
+us-central1 for the matching machine types, December 2026.
+
+| VM | Price an hour | Time for the five (mean of two runs) | Per 100 million returns | Cost per 100 million returns |
+|---|---:|---:|---:|---:|
+| L4 GPU, 12 vCPUs (g2-standard-12), GPU heights | $1.000 | 69.5 s | 17.2 s | $0.0048 |
+| The same, CPUs only | $1.000 | 80.2 s | 19.8 s | $0.0055 |
+| 8 vCPUs, no GPU (n1-highmem-8) | $0.473 | 121.6 s | 30.1 s | $0.0040 |
+| T4 GPU, 2 vCPUs (n1-highmem-2 + T4), GPU heights | $0.468 | 262.8 s | 65.0 s | $0.0085 |
+| The same, CPUs only | $0.468 | 379.7 s | 93.9 s | $0.0122 |
+
+The 8-vCPU VM makes the products at the lowest cost a return and the L4 at the lowest time; on the T4's
+2 vCPUs what is left is the CPU's triangulation, so it is slower than 8 vCPUs with no GPU and costs
+twice as much. The 120-tile area run (9.3 billion returns) kept its L4 busy for 47 minutes ($0.78)
+and ran for 77 ($1.29): the downloads, not the products, set the bill. Peak
+memory with the GPU was 4.0–7.4 GB on the L4.
+
+Prices: the L4 VM from Google's accelerator-optimised price list; n1-highmem-2 ($0.1183) and
+n1-highmem-8 ($0.4732) from third-party price lists of Google's rates; the T4 at $0.35 an hour from
+Google's GPU price list. Spot and committed-use rates are lower and were not used.
 
 ## Files
 

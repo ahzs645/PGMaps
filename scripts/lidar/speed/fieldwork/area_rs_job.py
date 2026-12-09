@@ -124,6 +124,15 @@ def touches(a, b, m=25.0):
     return ax0 - m < bx0 + bw and bx0 - m < ax0 + aw and ay1 - ah - m < by1 and by1 - bh - m < ay1
 
 
+def border_boxes(t, by, m=20.0) -> str:
+    """Each neighbour's grid grown by its buffer: the part of this tile the neighbours read."""
+    boxes = []
+    for s in t["neighbours"]:
+        x0, y1, w, h = by[s]["grid"]
+        boxes.append(f"{x0 - m},{y1 - h - m},{x0 + w + m},{y1 + m}")
+    return '"' + ";".join(boxes) + '"'
+
+
 def compare(ours_dir: Path, ref) -> dict:
     import rasterio
 
@@ -221,7 +230,7 @@ def main():
         reads = []
         for t in ns:
             tg = ",".join(str(v) for v in t["grid"])
-            reads.append(json.loads(sh(f"{BIN} {t['dir'] / Path(t['laz']).name} {t['dir']}/rd {common} --grid {tg} --border-out {t['dir']}/b.border --read-only").strip().splitlines()[-1]))
+            reads.append(json.loads(sh(f"{BIN} {t['dir'] / Path(t['laz']).name} {t['dir']}/rd {common} --grid {tg} --border-out {t['dir']}/b.border --border-boxes {border_boxes(t, by)} --read-only").strip().splitlines()[-1]))
         border = json.loads(sh(f"{BIN} {centre['dir'] / Path(centre['laz']).name} {centre['dir']}/border {common} --grid {g} --gpu "
                                f"--neighbours {','.join(str(t['dir'] / 'b.border') for t in ns)}").strip().splitlines()[-1])
         a_chm = np.fromfile(centre["dir"] / "whole" / "chm.f32", "<f4")
@@ -267,7 +276,7 @@ def main():
             for t in ex.map(download, order):
                 laz = t["dir"] / Path(t["laz"]).name
                 g = ",".join(str(v) for v in t["grid"])
-                j = json.loads(sh(f"{BIN} {laz} {t['dir']}/read {common} --grid {g} --border-out {t['dir']}/b.border "
+                j = json.loads(sh(f"{BIN} {laz} {t['dir']}/read {common} --grid {g} --border-out {t['dir']}/b.border --border-boxes {border_boxes(t, by)} "
                                   f"--dump-returns {t['dir']}/r.ret --read-only {threads}").strip().splitlines()[-1])
                 laz.unlink()
                 t["read"] = j

@@ -9,6 +9,11 @@ NAD83(CSRS) BC Albers with CGVD2013 heights as a compound CRS, float32, tiled 51
 NaN as no-data, overviews at 2 and 4 on the 1 m file. Writes `<name>_bem_chm.tif`,
 `<name>_csm.tif` and `<name>_treetops.shp` (fields CHM, BEM and DSM; DSM here is BEM + CHM, which
 FAIB's is not quite: its DSM comes from a surface its specification does not name).
+
+The CHM is written to the centimetre, as FAIB's is: every one of its CHM cells sits on the
+centimetre (heights from `lasheight -replace_z` on the LAS z lattice), while its bare earth does not.
+Rounded, our file is 0.7-0.8 times the size of FAIB's on three tiles instead of 1.3-2.3 times; the bare earth is
+written as computed.
 """
 
 import argparse
@@ -66,7 +71,7 @@ def main():
     g = info["grid"]
     w, h = g["width"], g["height"]
     bem = np.fromfile(a.src / "bem.f32", dtype="<f4").reshape(h, w)
-    chm = np.fromfile(a.src / "chm.f32", dtype="<f4").reshape(h, w)
+    chm = np.round(np.fromfile(a.src / "chm.f32", dtype="<f4").reshape(h, w).astype(np.float64), 2)
     if a.like:
         layout, levels, _ = layout_of(a.like[0])
     else:
