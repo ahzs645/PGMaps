@@ -39,7 +39,7 @@
 //!   drops overlap returns (class 12 or the overlap flag), `DROP_OVERLAP=chm` keeps them in the ground
 //!   but not in the CHM; `CELL_EDGE=up` puts a return exactly on a row's edge in the cell above, as
 //!   LAStools' `lasgrid` does; `CHM_DROP_CLASSES=2` leaves those classes out of the CHM only;
-//!   `NEIGHBOUR_CHM=0` takes the neighbours' returns for the ground only (CPU path only). All are for tracing differences from FAIB.
+//!   `NEIGHBOUR_CHM=0` takes the neighbours' returns for the ground only. All are for tracing differences from FAIB.
 //! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
 //!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path,
 //!   reports how many cells agree, and traces the CHM cells more than 1 cm apart return by return. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
@@ -513,9 +513,7 @@ struct ChunkOut {
 
 #[allow(clippy::too_many_arguments)]
 fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held_in: &[Vec<u32>], cells: Option<&metrics::Cells>, ncx: usize, x0: f64, y1: f64, w: usize, h: usize, res: f64) -> Vec<ChunkOut> {
-    // `CELL_EDGE=up`: a return exactly on a row's edge goes in the cell above it, as LAStools'
-    // `lasgrid` counts rows up from the bottom; by default it goes in the cell below
-    let edge_up = std::env::var("CELL_EDGE").map(|v| v == "up").unwrap_or(false);
+    let edge_up = edge_up();
     (0..ground_in.len())
         .into_par_iter()
         .map(|k| {
@@ -567,7 +565,7 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                         continue;
                     }
                     let down = -p.y / res;
-                    let row = (if edge_up { down.ceil() - 1.0 } else { down.floor() } as isize).clamp(0, ch as isize - 1) as usize;
+                    let row = row_of(down, edge_up).clamp(0, ch as isize - 1) as usize;
                     let cell = &mut o.chm[row * cw + col];
                     if cell.is_nan() || hgt > *cell {
                         *cell = hgt;
@@ -592,6 +590,17 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
             o
         })
         .collect()
+}
+
+/// `CELL_EDGE=up`: a return exactly on a row's edge goes in the cell above it, as LAStools' `lasgrid`
+/// counts rows up from the bottom; `CELL_EDGE=down`, in the cell below.
+fn edge_up() -> bool {
+    std::env::var("CELL_EDGE").map(|v| v == "up").unwrap_or(false)
+}
+
+/// The row (or chunk) `down` metres below the grid's top falls in, by the edge rule, before clamping.
+fn row_of(down: f64, edge_up: bool) -> isize {
+    (if edge_up { down.ceil() - 1.0 } else { down.floor() }) as isize
 }
 
 /// How many cells two rasters share, and how closely they agree there.
@@ -870,6 +879,7 @@ fn main() {
     let mut ground_in: Vec<Vec<u32>> = vec![vec![]; nchunks];
     let mut returns_in: Vec<Vec<u32>> = vec![vec![]; nchunks];
     let mut held_in: Vec<Vec<u32>> = vec![vec![]; nchunks];
+    let edge_up = edge_up();
     for i in 0..r.x.len() {
         let lx = r.xf(i) - x0;
         let ly = y1 - r.yf(i);
@@ -888,7 +898,8 @@ fn main() {
         }
         if lx >= 0.0 && ly > 0.0 && lx < w as f64 * res && ly <= h as f64 * res {
             let cx = (lx / CHUNK) as usize;
-            let cy = (ly / CHUNK) as usize;
+            // a return on a chunk's edge goes with its row, by the same edge rule
+            let cy = row_of(ly / CHUNK, edge_up).max(0) as usize;
             if cx < ncx && cy < ncy {
                 if r.flags[i] & metrics::HELD == 0 {
                     returns_in[cy * ncx + cx].push(i as u32);
