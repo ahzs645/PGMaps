@@ -25,6 +25,16 @@ class IndexerTest(unittest.TestCase):
         self.assertEqual(sections[0]["title"],"Maximum cutblock size")
         self.assertEqual(sections[0]["hierarchy"][0]["number"],"4")
         self.assertEqual(len(sections[0]["canonicalTextSha256"]),64)
+    def test_underlined_comparison_signs_read_as_inclusive(self):
+        xml = """<?xml version='1.0' encoding='utf-8'?>
+        <act:act xmlns:act='http://www.gov.bc.ca/2013/legislation/act'
+                 xmlns:bcl='http://www.gov.bc.ca/2013/bclegislation'
+                 xmlns:in='http://www.qp.gov.bc.ca/2013/inline'>
+          <act:content><bcl:section><bcl:num>52</bcl:num>
+            <bcl:text>S1 stream <in:u>&gt;</in:u>20, S4 stream <u> &lt; </u>10, plain &gt; 5, 2 ≥ 1</bcl:text>
+          </bcl:section></act:content></act:act>""".encode("utf-8")
+        text = mod.index_xml(xml, "bc.fppr")[0]["blocks"][0]["text"]
+        self.assertEqual(text, "S1 stream \u226520, S4 stream \u226410, plain > 5, 2 \u2265 1")
     def test_archive_form_wrappers_remain_text_in_the_schedule(self):
         xml = b"""<root>
           <section><num>44</num><text>Example rule.</text></section>

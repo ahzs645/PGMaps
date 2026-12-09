@@ -111,9 +111,19 @@ def section_blocks(node: ET.Element, lines: bool = False) -> list[dict]:
     walk(node, "", 0)
     return out
 
+# Older BC Laws text prints "at least" and "at most" as an underlined greater-than or less-than sign
+# (the Gazette HTML of B.C. Reg. 14/2004 has <u>&gt;</u>20; the signed order shows ≥ 20). As plain
+# text the underline is lost and "≥ 20" reads as "> 20", so an underlined sign becomes ≥ or ≤.
+UNDERLINED_SIGN = re.compile(
+    rb"<((?:[A-Za-z]+:)?(?:u|underline))(?:\s[^>]*)?>\s*(&gt;|>|&lt;)\s*</\1\s*>")
+
+def underlined_signs(data: bytes) -> bytes:
+    return UNDERLINED_SIGN.sub(
+        lambda m: ("\u2265" if m.group(2) in (b"&gt;", b">") else "\u2264").encode("utf-8"), data)
+
 def index_xml(data: bytes, source_id: str) -> list[dict]:
     parser = ET.XMLParser()
-    root = ET.fromstring(data, parser=parser)
+    root = ET.fromstring(underlined_signs(data), parser=parser)
     result: list[dict] = []
     def visit(node: ET.Element, hierarchy: list[dict], prefix: str = "") -> None:
         kind = local(node.tag)
