@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode, RefObject } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ActionMenu } from '@/components/ui/action-menu'
@@ -50,6 +50,7 @@ import {
   type MapFeatureTableColumnType,
   type MapFeatureTableSortDirection,
 } from './mapTableModel'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 
 export type { MapFeatureTableColumn, MapFeatureTableColumnType, MapFeatureTableSortDirection } from './mapTableModel'
 
@@ -1340,7 +1341,7 @@ function LayerPicker<TLayerId extends string>({
   onLayerChange,
   onShowOnlyInViewChange,
 }: {
-  anchorRef: RefObject<HTMLButtonElement>
+  anchorRef: ReadonlyRef<HTMLButtonElement>
   layers: Array<MapFeatureTableLayer<TLayerId>>
   selectedLayer: TLayerId
   showOnlyInView: boolean

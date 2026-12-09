@@ -28,6 +28,7 @@ import { applyLocalDefaultStyle } from './data/styleLibrary'
 import { PortalVectorStyleEditor } from './PortalVectorStyleEditor'
 import { PortalStyleLibrary } from './PortalStyleLibrary'
 import { splitPolygon } from './data/polygonSplit'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 
 function featureCollection(features: Feature[]): FeatureCollection {
   return { type: 'FeatureCollection', features }
@@ -216,7 +217,7 @@ export function PortalVectors({
 }: {
   vectors: VectorData[]
   setVectors: (value: VectorData[]) => void
-  map: React.RefObject<MapLibreMap>
+  map: ReadonlyRef<MapLibreMap>
   onDrawing: (active: boolean) => void
   onSketch: (sketch: FeatureCollection) => void
   picked?: { id: string; index: number }

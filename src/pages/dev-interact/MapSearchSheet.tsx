@@ -2,12 +2,12 @@ import { X } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MOTION_DURATION, MOTION_EASING, useMotionPresence, useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import type { RefObject } from 'react'
 import { cn } from '@/lib/utils'
 import { SearchInput } from '@/components/ui/map-panels'
 import { neighbourhoodFeatures, parkFeatures, routeFeatures } from './data'
 import { featureMatchesYearRange, layerLabel } from './geo'
 import type { InteractFeature, LayerId, YearRange } from './types'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 
 const layerOrder: LayerId[] = ['neighbourhoods', 'parks', 'routes']
 
@@ -266,7 +266,7 @@ function SearchBody({
 }: {
   query: string
   groupedRows: Array<{ layer: LayerId; rows: InteractFeature[] }>
-  inputRef: RefObject<HTMLInputElement>
+  inputRef: ReadonlyRef<HTMLInputElement>
   onQueryChange: (query: string) => void
   onSelect: (feature: InteractFeature) => void
   mobilePrimary?: boolean

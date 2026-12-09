@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { MOTION_DURATION, useMotionPresence } from '@pgmaps/geo-toolkit/ui/motion'
 import { usePanelPortalContainer } from '@pgmaps/geo-toolkit/ui/panel-portal'
 import { useDismissLayer, type DismissReason } from '@/components/ui/dismiss-layer'
+import { inertProps } from '@/lib/inertProps'
 import { cn } from '@/lib/utils'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 
 const GAP = 6,
   MARGIN = 8
@@ -72,7 +74,7 @@ export function AnchoredPopover({
   container,
   initialFocus = false,
 }: {
-  anchorRef: RefObject<HTMLElement>
+  anchorRef: ReadonlyRef<HTMLElement>
   open: boolean
   onClose: () => void
   children: ReactNode
@@ -83,7 +85,7 @@ export function AnchoredPopover({
   className?: string
   role?: string
   ariaLabel?: string
-  panelRef?: RefObject<HTMLDivElement>
+  panelRef?: ReadonlyRef<HTMLDivElement>
   /** Portal target when `document.body` will not do, such as an expanded `FullscreenPanel`. */
   container?: Element | null
   /**
@@ -156,7 +158,7 @@ export function AnchoredPopover({
       role={role}
       aria-label={ariaLabel}
       aria-hidden={!open || undefined}
-      {...(!open ? { inert: '' } : {})}
+      {...inertProps(!open)}
       data-motion-state={open && visible ? 'open' : 'closed'}
       className={cn(
         'geo-motion-popover fixed z-[100] overflow-auto rounded-md border border-border bg-popover text-popover-foreground shadow-xl',

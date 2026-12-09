@@ -1,14 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useId,
-  useLayoutEffect,
-  useRef,
-  type ReactNode,
-  type Ref,
-  type RefObject,
-} from 'react'
+import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -16,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { PanelCorner } from '@/components/ui/panel-corner'
 import { ResizableSplit } from '@/components/ui/resizable-split'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 import './ribbonTaskPane.css'
 
 export const RibbonPaneHost = createContext<{
@@ -94,8 +85,8 @@ export function RibbonTaskPane({
   /** Icon buttons in the title bar, before Close: what acts on the whole pane (the Layers pane's *Hide all*). */
   actions?: ReactNode
   onClose: () => void
-  initialFocusRef?: RefObject<HTMLElement>
-  returnFocusRef?: RefObject<HTMLElement>
+  initialFocusRef?: ReadonlyRef<HTMLElement>
+  returnFocusRef?: ReadonlyRef<HTMLElement>
   focusKey?: string
   children: ReactNode
 }) {

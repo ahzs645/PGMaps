@@ -28,6 +28,7 @@ import { type ProjectPackage, type ProjectSceneDef, type ProjectStoryWorkspaceDe
 import { useStoryMapWebMCP } from '@/lib/projectWebMCP'
 import { cn } from '@/lib/utils'
 import { buildLegend, paneZoomOffset, resolveLayer, sameLayerSet, sameStoryCamera } from './storyScene'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 
 /** Crossfade duration when scene changes swap map layers. */
 const LAYER_FADE_MS = 300
@@ -109,7 +110,7 @@ function StoryNarrative({
   scenes: ProjectSceneDef[]
   activeSceneIndex: number
   accent: string
-  scrollRef: React.RefObject<HTMLDivElement>
+  scrollRef: ReadonlyRef<HTMLDivElement>
   cardRefs: React.MutableRefObject<Array<HTMLElement | null>>
   onBack: () => void
   onSelectScene: (index: number) => void
@@ -220,7 +221,7 @@ function ScrollyStory({
   onBack: () => void
   onSelectScene: (index: number) => void
   onStepScene: (direction: number) => void
-  scrollRef: React.RefObject<HTMLDivElement>
+  scrollRef: ReadonlyRef<HTMLDivElement>
   cardRefs: React.MutableRefObject<Array<HTMLElement | null>>
   exploringMap: boolean
   onExploreMap: (exploring: boolean) => void

@@ -137,7 +137,7 @@ describe('Source-image selection and detail viewing', () => {
     }
     await act(async () => {
       renderer = create(<SourceImageViewer variant={original} />, {
-        createNodeMock: (node) => (node.props['data-image-viewport'] ? element : null),
+        createNodeMock: (node) => ((node.props as Record<string, unknown>)['data-image-viewport'] ? element : null),
       })
     })
     expect(button('Zoom in source image')).toBeDefined()

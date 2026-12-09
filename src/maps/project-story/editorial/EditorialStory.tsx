@@ -1,5 +1,5 @@
 import { validateImportedStory } from './model/validateImport.mjs'
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ProjectPackage } from '@/lib/projectPackages'
 import { withBase } from '@/lib/dataUrl'
 import { EditorialBasemapContext } from './editorialBasemap'
@@ -13,6 +13,7 @@ import { StorySidecar } from './components/StorySidecar'
 import { StoryTour } from './components/StoryTour'
 import { ExpandableMedia } from './components/StoryMedia'
 import { useStoryFonts, type StoryFontFace } from './components/useStoryFonts'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 import './EditorialStory.css'
 
 type Data = Record<string, unknown>
@@ -30,7 +31,7 @@ interface StoryDocument {
 }
 interface ContextValue {
   document: StoryDocument
-  scrollRoot: RefObject<HTMLDivElement>
+  scrollRoot: ReadonlyRef<HTMLDivElement>
   onAction: (id: string) => void
   actions: Record<string, Data>
 }

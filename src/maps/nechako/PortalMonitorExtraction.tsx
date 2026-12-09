@@ -31,7 +31,7 @@ export function PortalMonitorExtraction({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const controller = useRef<AbortController>()
+  const controller = useRef<AbortController | undefined>(undefined)
   const scope = JSON.stringify(params)
   useEffect(() => {
     const clear = () => {

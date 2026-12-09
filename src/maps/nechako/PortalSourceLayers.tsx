@@ -62,7 +62,7 @@ export function PortalSourceLayers({
   const [wfsLimit, setWfsLimit] = useState(100000)
   const [progress, setProgress] = useState('')
   const [queryVectorId, setQueryVectorId] = useState('')
-  const controller = useRef<AbortController>()
+  const controller = useRef<AbortController | undefined>(undefined)
   const cached = useLocalWorkbenchRecords('layer')
   const cachedLayers = useMemo(
     () =>
