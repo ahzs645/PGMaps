@@ -23,7 +23,7 @@ export function PortalMapExport({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [preview, setPreview] = useState<ComposedMapImage & { url: string; optionsKey: string; workspace: Workspace }>()
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController | undefined>(undefined)
   const widthInput = useRef<HTMLInputElement>(null)
   const optionsKey = JSON.stringify(options)
   const stale = preview && (preview.optionsKey !== optionsKey || preview.workspace !== workspace)

@@ -6,7 +6,8 @@
  */
 import { distance, offsetCoordinate } from './engine'
 import { findGradePeg, measurePeg, pegBearing, type PegMeasurement } from './pegging'
-import type { Coordinate, TerrainSource } from './types'
+import { checkPlanEdit, type PlanEditRefusal } from './planEditCheck'
+import type { Alignment, ContextFeature, Coordinate, TerrainSource } from './types'
 
 /** Step between pegs. `findGradePeg` itself accepts 0.2–1,000 m. */
 export const MIN_PEG_STEP_M = 1
@@ -307,4 +308,22 @@ export function pegChainFeatures(
       properties: { role: 'peg-preview', color: PEG_LEG_COLORS[preview.legClass] },
     })
   return { type: 'FeatureCollection', features }
+}
+
+/**
+ * The check Finish makes (`checkPlanEdit`), made for the run as it would stand with `ends` added to
+ * the road's end as angle points, so a leg is refused when it is placed rather than the whole run at
+ * Finish. Every check is on what the legs alone decide (a crossing, a corner already closed by the
+ * next leg, the running surface, an Excluded area), so a run each of whose legs passed here passes
+ * at Finish. The pegs take stable ids so the road's baseline stays cached between cursor moves.
+ */
+export function pegRunRefusal(
+  alignment: Alignment,
+  ends: readonly Coordinate[],
+  minRadiusM: number,
+  context?: readonly ContextFeature[],
+): PlanEditRefusal | null {
+  if (!ends.length) return null
+  const pegs = ends.map((coordinate, i) => ({ id: `peg-run-${i}`, coordinate, radiusM: 0 }))
+  return checkPlanEdit(alignment, { ...alignment, points: [...alignment.points, ...pegs] }, minRadiusM, { context })
 }

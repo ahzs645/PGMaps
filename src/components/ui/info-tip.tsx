@@ -14,6 +14,7 @@ import { Info, TriangleAlert } from 'lucide-react'
 import { MOTION_DURATION, useMotionPresence } from '@pgmaps/geo-toolkit/ui/motion'
 import { usePanelPortalContainer } from '@pgmaps/geo-toolkit/ui/panel-portal'
 import { useDismissLayer } from '@/components/ui/dismiss-layer'
+import { inertProps } from '@/lib/inertProps'
 import { cn } from '@/lib/utils'
 
 const GAP = 6,
@@ -174,7 +175,7 @@ export function InfoTip({
             id={id}
             data-floating-layer=""
             aria-hidden={!open || undefined}
-            {...(!open ? { inert: '' } : {})}
+            {...inertProps(!open)}
             data-motion-state={open && visible ? 'open' : 'closed'}
             style={{ left: 0, top: 0, visibility: 'hidden', pointerEvents: open ? undefined : 'none' }}
             className={cn(BUBBLE_CLASS, bubbleClassName)}

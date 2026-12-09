@@ -56,7 +56,7 @@ export function StationBox({
     onStep(direction)
   }
   const latestStep = useRef(step)
-  const repeatTimer = useRef<number>()
+  const repeatTimer = useRef<number | undefined>(undefined)
   const didRepeat = useRef(false)
   useLayoutEffect(() => {
     latestStep.current = step

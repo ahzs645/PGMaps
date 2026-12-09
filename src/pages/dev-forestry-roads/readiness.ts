@@ -60,6 +60,7 @@ import type {
 import { readMinimumElevations, type VerticalCurveInfo } from './verticalStandards'
 import { bestSlopeSheetCheck, SLOPE_SHEET_CHECK, slopeSheets, type SlopeSheetCheck } from './slopeSheetCheck'
 import { ICESAT2_CHECK, icesat2Measured, type Icesat2CheckResult } from './canopy/icesat2Check'
+import { footprintReach } from './footprintEncroachment'
 
 export type ReadinessState = 'met' | 'attention' | 'not-assessed'
 export type ReadinessGroup = 'inputs' | 'terrain' | 'alignment' | 'earthwork' | 'water' | 'cost'
@@ -1994,6 +1995,27 @@ function assessReadinessInChainage(input: ReadinessInput): ReadinessRow[] {
       if (seen) seen.end = s.chainage
       else entered.set(name, { start: s.chainage, end: s.chainage })
     }
+  // The built footprint between stations (batters, ditches, clearing), not only the centreline at them.
+  const footprint = calculated
+    ? footprintReach(
+        stations,
+        areas.map((area) => ({
+          id: area.id,
+          name: area.name,
+          rings: (area.geometry as GeoJSON.Polygon).coordinates,
+        })),
+        settings.crossSectionHalfWidth,
+      )
+    : { hits: [], untested: [] }
+  const footprintOnly = new Map<string, { start: number; end: number }>()
+  for (const hit of footprint.hits) {
+    if (entered.has(hit.name)) continue
+    const seen = footprintOnly.get(hit.name)
+    if (seen) seen.end = Math.max(seen.end, hit.end)
+    else footprintOnly.set(hit.name, { start: hit.start, end: hit.end })
+  }
+  const CONSTRAINTS_JUDGED_ON =
+    'The clearing footprint between sampled stations (the catch points where no clearing margin is entered), and the centreline at every station, outside each excluded or unreviewed area'
   if (!areas.length)
     add({
       id: 'constraints',
@@ -2001,7 +2023,7 @@ function assessReadinessInChainage(input: ReadinessInput): ReadinessRow[] {
       check: 'Excluded and conditional areas kept clear',
       state: 'not-assessed',
       result: 'No constraint areas are in the project',
-      judgedOn: 'Every sampled centreline station outside each excluded or unreviewed area',
+      judgedOn: CONSTRAINTS_JUDGED_ON,
       action: { label: 'Constraints', target: 'constraints' },
     })
   else if (!calculated)
@@ -2011,17 +2033,24 @@ function assessReadinessInChainage(input: ReadinessInput): ReadinessRow[] {
       check: 'Excluded and conditional areas kept clear',
       state: 'not-assessed',
       result: 'No sections were calculated, so the areas were not tested',
-      judgedOn: 'Every sampled centreline station outside each excluded or unreviewed area',
+      judgedOn: CONSTRAINTS_JUDGED_ON,
     })
-  else if (entered.size) {
-    const hits = [...entered.entries()].map(([name, range]) => {
-      // Several areas can share a name; judge on the most restrictive.
-      const resolved = areas.filter((area) => area.name === name).map(resolveConstraint)
-      const blocked = resolved.some((item) => item.blocked) || !resolved.length
-      const treatment = resolved.find((item) => item.blocked)?.policy.treatment ?? resolved[0]?.policy.treatment
-      return { name, range, blocked, treatment }
-    })
+  else if (entered.size || footprintOnly.size) {
+    const hits = [
+      ...[...entered.entries()].map(([name, range]) => ({ name, range, footprint: false })),
+      ...[...footprintOnly.entries()].map(([name, range]) => ({ name, range, footprint: true })),
+    ]
+      .map((hit) => {
+        // Several areas can share a name; judge on the most restrictive.
+        const resolved = areas.filter((area) => area.name === hit.name).map(resolveConstraint)
+        const blocked = resolved.some((item) => item.blocked) || !resolved.length
+        const treatment = resolved.find((item) => item.blocked)?.policy.treatment ?? resolved[0]?.policy.treatment
+        return { ...hit, blocked, treatment }
+      })
+      .sort((a, b) => a.range.start - b.range.start)
     const blocked = hits.filter((hit) => hit.blocked)
+    const onlyFootprint = hits.every((hit) => hit.footprint)
+    const what = onlyFootprint ? "The road's footprint reaches" : 'The road enters'
     add({
       id: 'constraints',
       group: 'water',
@@ -2029,17 +2058,30 @@ function assessReadinessInChainage(input: ReadinessInput): ReadinessRow[] {
       state: 'attention',
       severity: blocked.length ? 'limit' : 'todo',
       result: blocked.length
-        ? `The road enters ${plural(blocked.length, 'excluded or unreviewed area')}`
-        : `The road enters ${plural(hits.length, 'area')} that ${hits.length === 1 ? 'carries' : 'carry'} a cost or condition`,
+        ? `${what} ${plural(blocked.length, 'excluded or unreviewed area')}`
+        : `${what} ${plural(hits.length, 'area')} that ${hits.length === 1 ? 'carries' : 'carry'} a cost or condition`,
       measured: hits
         .slice(0, 3)
         .map(
           (hit) =>
-            `${hit.name} (${hit.treatment ? CONSTRAINT_LABELS[hit.treatment].toLowerCase() : 'excluded'}) at ${span(hit.range)}`,
+            `${hit.name} (${hit.treatment ? CONSTRAINT_LABELS[hit.treatment].toLowerCase() : 'excluded'}${hit.footprint ? ', batter, ditch or clearing only' : ''}) at ${span(hit.range)}`,
         )
         .join(' · '),
-      judgedOn: 'Every sampled centreline station outside each excluded or unreviewed area',
+      judgedOn: CONSTRAINTS_JUDGED_ON,
       action: { label: `Go to ${station(hits[0].range.start)}`, target: 'constraints', chainage: hits[0].range.start },
+    })
+  } else if (footprint.untested.length) {
+    const first = footprint.untested.reduce((a, b) => (b.start < a.start ? b : a))
+    const names = [...new Set(footprint.untested.map((item) => item.name))]
+    add({
+      id: 'constraints',
+      group: 'water',
+      check: 'Excluded and conditional areas kept clear',
+      state: 'not-assessed',
+      result: `The centreline is clear, but the footprint near ${names.length === 1 ? names[0] : `${names.length} areas`} was not tested`,
+      measured: `Sections do not close from ${station(first.start)}; their batters and clearing have no edge to test`,
+      judgedOn: CONSTRAINTS_JUDGED_ON,
+      action: { label: `Go to ${station(first.start)}`, target: 'constraints', chainage: first.start },
     })
   } else
     add({
@@ -2049,9 +2091,9 @@ function assessReadinessInChainage(input: ReadinessInput): ReadinessRow[] {
       state: 'met',
       result:
         areas.length === 1
-          ? 'The centreline is clear of the 1 constraint area'
-          : `The centreline is clear of all ${areas.length} constraint areas`,
-      judgedOn: 'Every sampled centreline station outside each excluded or unreviewed area',
+          ? 'The footprint is clear of the 1 constraint area'
+          : `The footprint is clear of all ${areas.length} constraint areas`,
+      judgedOn: CONSTRAINTS_JUDGED_ON,
     })
 
   // ---- Cost ----------------------------------------------------------------------------------

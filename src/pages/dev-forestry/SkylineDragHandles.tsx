@@ -5,13 +5,14 @@
  * (`skylineAlign.ts`), set as the reviewer's, and the skyline is drawn again for the new camera. The search can then
  * refine it from there (*Adjust* → *Search near this camera*).
  */
-import { useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
 import { Move, RotateCw } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
 import type { PhotoPose } from './photoPose'
 import { alignPixel, rollAbout, screenAngle, skylineHandles, wrapSigned } from './skylineAlign'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 
 type Pixel = { x: number; y: number }
 type Drag = { kind: 'move' | 'turn'; start: Pixel; centre: Pixel; pointer: number }
@@ -24,7 +25,7 @@ export function SkylineDragHandles({
   onAlign,
 }: {
   /** The photo's frame: client pixels are read against its box. */
-  frame: RefObject<HTMLElement>
+  frame: ReadonlyRef<HTMLElement>
   /** The camera the skyline is drawn for, in the photo's pixels. */
   pose: PhotoPose
   skyline: ReadonlyArray<{ x: number; y: number } | null>

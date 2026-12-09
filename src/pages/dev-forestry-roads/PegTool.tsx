@@ -35,6 +35,7 @@ import {
   pegChainSummary,
   pegGradeError,
   pegLegLabel,
+  pegRunRefusal,
   pegStepError,
   removeLastPegLeg,
   solvePegCursor,
@@ -111,6 +112,11 @@ export function PegTool({
     })
   }
   const preview = solve(aim)
+  // The plan-edit check Finish makes, run on each leg as it is placed (and on the leg under the cursor).
+  const held = chain?.legs.map((leg) => leg.end) ?? []
+  const refusalWith = (end: Coordinate) =>
+    pegRunRefusal(alignment, [...held, end], project.settings.minRadius, project.context)
+  const previewRefusal = preview?.ok ? refusalWith(preview.leg.end) : null
   const aimPoint =
     aim && from ? (aim.kind === 'cursor' ? aim.coordinate : offsetCoordinate(from, aim.bearing, settings.stepM)) : null
   const aimBearing =
@@ -134,6 +140,11 @@ export function PegTool({
     }
     if (!result.ok) {
       setNote(`No leg added. ${result.message}`)
+      return
+    }
+    const refusal = refusalWith(result.leg.end)
+    if (refusal) {
+      setNote(`No leg added. ${refusal.message.replace(/^Not applied: /, '')}`)
       return
     }
     if (chain.legs.length >= MAX_PEG_TOOL_LEGS) {
@@ -268,9 +279,12 @@ export function PegTool({
   const summary = chain ? pegChainSummary(chain) : { legs: 0, lengthM: 0, gradePercent: null }
   const status = preview
     ? preview.ok
-      ? pegLegLabel(preview, limit)
+      ? previewRefusal
+        ? `${previewRefusal.label}: this leg would not be added`
+        : pegLegLabel(preview, limit)
       : preview.message
     : 'Aim with the cursor, or enter an aim.'
+  const statusOk = !!preview?.ok && !previewRefusal
   return (
     <>
       {aim?.kind === 'cursor' && labelAt && preview && (
@@ -283,14 +297,14 @@ export function PegTool({
           <MarkerContent>
             <div
               className={`pointer-events-none max-w-56 rounded-sm border px-1.5 py-0.5 text-3xs font-medium shadow ${
-                preview.ok
+                statusOk
                   ? 'bg-background/95 text-foreground'
                   : 'border-warning-border bg-warning-surface text-warning-foreground'
               }`}
               data-testid="road-peg-cursor-label"
               data-side={labelSide}
             >
-              {preview.ok && (
+              {statusOk && preview.ok && (
                 <span
                   className="mr-1 inline-block size-2 rounded-full"
                   style={{ backgroundColor: PEG_LEG_COLORS[preview.legClass] }}
@@ -310,7 +324,7 @@ export function PegTool({
             aimBearing={aimBearing}
             onAimBearing={(bearing) => setAim({ kind: 'bearing', bearing })}
             status={status}
-            statusOk={!!preview?.ok}
+            statusOk={statusOk}
             note={note}
             legs={summary.legs}
             lengthM={summary.lengthM}

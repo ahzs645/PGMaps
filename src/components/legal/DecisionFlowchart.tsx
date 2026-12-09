@@ -11,6 +11,7 @@ import { exceptionKey, loadRuleQuotes, quotesFor, type RuleQuotesFile } from '@/
 import { cn } from '@/lib/utils'
 import type { Pack, Scalar } from '../../../packages/legal-rules/src/contract'
 import { ProvisionLink, ProvisionText } from './ProvisionPreview'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 
 /** What a map read would answer, by fact id, with what it rests on (`suggestedAnswers`). */
 export type FlowchartSuggestions = Record<string, { value: Scalar; evidence: string }>
@@ -158,7 +159,7 @@ function TreeSvg({
   suggest: boolean
   selected: string | null
   onSelect: (n: TreeNode) => void
-  svgRef: React.RefObject<SVGSVGElement>
+  svgRef: ReadonlyRef<SVGSVGElement>
   laid: ReturnType<typeof layout>
   /** Draw the whole tree at this width when it is wider. */
   fitWidth: number | null

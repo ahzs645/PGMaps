@@ -243,7 +243,7 @@ import { dLineExtras } from './dev-forestry-roads/dline/outputs'
 import { dLineSheetUnavailable } from './dev-forestry-roads/dline/sheetExport'
 import { dLineSupportPlanFeatures, supportStakeoutCsv } from './dev-forestry-roads/dline/supports'
 import { DesignSidebar, type FileKind } from './dev-forestry-roads/DesignSidebar'
-import { RoadStationProvider } from './dev-forestry-roads/roadStation'
+import { createStationScope } from './dev-forestry-roads/roadStation'
 import { memoWithLatestHandlers } from '@/lib/memoWithLatestHandlers'
 import { SpatialImportDialog } from './dev-forestry-roads/SpatialImportDialog'
 import { TerrainImportDialog } from './dev-forestry-roads/TerrainImportDialog'
@@ -333,7 +333,7 @@ import { projectProfileJunctions, withVerticalControl } from './dev-forestry-roa
 import { shownSearchBand } from './dev-forestry-roads/profileSearchBand'
 import { roadSheets } from './dev-forestry-roads/sheetBands'
 import { minimumControlExportNotes } from './dev-forestry-roads/verticalStandards'
-import { DEFAULT_DESIGN_STANDARDS, gradeRule } from './dev-forestry-roads/designStandards'
+import { DEFAULT_DESIGN_STANDARDS, gradeRule, searchHaulGrades } from './dev-forestry-roads/designStandards'
 import {
   applyJobStandardsToNewProject,
   startingJobStandards,
@@ -435,7 +435,7 @@ import { refreshExistingRoadFeature } from './dev-forestry-roads/existingRoadEvi
 import { calculatedAlignment, safeAnalyzeRoad } from './dev-forestry-roads/analysisResult'
 import { invalidInputNotice, invalidInputRefusal, refuseInvalidResults } from './dev-forestry-roads/inputErrors'
 import { incompleteReasonSummary } from './dev-forestry-roads/sectionCompleteness'
-import { unpricedQuantities } from './dev-forestry-roads/costReadiness'
+import { costExclusions } from './dev-forestry-roads/costReadiness'
 import { useRoadWorkspace } from './dev-forestry-roads/useRoadWorkspace'
 import { landXml, roadShapefileLayers, stakeoutCsv } from './dev-forestry-roads/designExports'
 import { designSurfaceLandXml } from './dev-forestry-roads/designSurfaceExport'
@@ -456,6 +456,7 @@ import type {
   ContextFeature,
   Coordinate,
   RoadAnalysis,
+  RoadStation,
   RoadProject,
   RoadTemplate,
   TerrainMetadata,
@@ -594,7 +595,23 @@ function RecoverablePlanView({
 function OpenedSidebar(props: ComponentProps<typeof DesignSidebar>) {
   return props.workspace.opening ? null : <DesignSidebar {...props} />
 }
-/** The sidebar skips the page's renders that change only the station (a hover along the road); see roadStation.tsx. */
+/** The page's view of the selected station, derived once a step by `PageStation.Root` (`stationViewOf`). */
+interface PageStationView {
+  /** The station asked for: typed or jumped to exactly, not snapped to a calculated station. */
+  selected: number
+  /** The section shown: the calculated station nearest `selected`, or the typed station evaluated. */
+  at: RoadStation | undefined
+  /** `at`'s chainage (0 without a road). */
+  station: number
+  readout: { station: string; elevation: string; grade: string }
+  /** Why a typed station is not the one shown, while it is the selection. */
+  typedNote: string | null
+  /** A design-only road's ground from its design file ('none' without one); null on a road with terrain. */
+  designOnlyGround: number | 'none' | null
+}
+/** The selected station's scope: only what renders inside `PageStation.View` follows a hover. */
+const PageStation = createStationScope<PageStationView>('PageStation')
+/** The sidebar takes no station from the page (a hover along the road); see roadStation.tsx. */
 const StationIndependentSidebar = memoWithLatestHandlers(OpenedSidebar, { bags: ['workspace'] })
 
 /** The ribbon's icon for each drawing mode, on the drawing card. */
@@ -948,6 +965,7 @@ export default function DevForestryRoads({
     guide: Alignment
     source: TerrainSource
     settings: RoadProject['settings']
+    standards: RoadProject['standards']
     context: RoadProject['context']
     options: RoadProject['routeSearch']
     route?: ReturnType<typeof suggestRoutes>['routes'][number]
@@ -963,6 +981,7 @@ export default function DevForestryRoads({
         guide: alignment,
         source,
         settings: project.settings,
+        standards: project.standards,
         context: project.context,
         options: project.routeSearch,
       }
@@ -975,6 +994,7 @@ export default function DevForestryRoads({
           project.context,
           {
             ...options,
+            haulGrades: searchHaulGrades(options.haulGrades, project.settings, project.standards).haul,
             alternatives: 1,
             groundWindowM: resolvedGroundWindow(options, project.terrain.resolutionM),
           },
@@ -984,12 +1004,21 @@ export default function DevForestryRoads({
         setRoutePreviewState({ ...inputs, error: cause instanceof Error ? cause.message : 'No route preview found.' })
       }
     },
-    [alignment, source, project.settings, project.context, project.routeSearch, project.terrain.resolutionM],
+    [
+      alignment,
+      source,
+      project.settings,
+      project.standards,
+      project.context,
+      project.routeSearch,
+      project.terrain.resolutionM,
+    ],
   )
   const routePreview =
     routePreviewState?.guide === alignment &&
     routePreviewState.source === source &&
     routePreviewState.settings === project.settings &&
+    routePreviewState.standards === project.standards &&
     routePreviewState.context === project.context &&
     routePreviewState.options === project.routeSearch
       ? routePreviewState
@@ -1549,18 +1578,27 @@ export default function DevForestryRoads({
     planDisplay.setLegendOpen(true)
     setCostOpen(false)
   }
-  const unpricedCount = useMemo(
-    () =>
-      displayedAnalysis.stations.length
-        ? unpricedQuantities(displayedAnalysis, displayedAlignment, project.settings).length
-        : 0,
+  // What the headline estimate leaves out, read from the same rules as Review's cost prompts.
+  const exclusions = useMemo(
+    () => costExclusions(displayedAnalysis, displayedAlignment, project.settings),
     [displayedAnalysis, displayedAlignment, project.settings],
   )
+  const unpricedCount = exclusions.unpriced.length
+  // The selected station is in `w.stationStore`, never this page's state: a hover changes it every
+  // frame, and only the panes inside `PageStation.View` follow it (`roadStation.tsx`). Handlers read
+  // the committed view (`readAt`, `readStation`) when they run.
+  const { stationStore } = w
   // Any other selection (a chart, the slider, a table row) takes a calculated station again.
-  if (typedStation && typedStation.station !== w.station) setTypedStation(null)
-  const typedHere = typedStation?.station === w.station ? typedStation : null
+  useEffect(() => {
+    if (!typedStation) return
+    // Against the typed station as it is when the update runs: the next keystroke may already have
+    // replaced the one this listener was added for.
+    const release = () => setTypedStation((typed) => (typed && typed.station !== stationStore.get() ? null : typed))
+    release()
+    return stationStore.subscribe(release)
+  }, [typedStation, stationStore])
   // A terrain profile has ground at its calculated stations only, so a typed station takes the nearest.
-  const evaluatesTyped = !!typedHere && !terrainProfile
+  const evaluatesTyped = !!typedStation && !terrainProfile
   // The road the displayed analysis was calculated from: its last valid inputs while one is invalid.
   const sampledAlignment = displayedAlignment === alignment ? w.calculatedAlignment : displayedAlignment
   const stationSampler = useMemo(() => {
@@ -1584,23 +1622,58 @@ export default function DevForestryRoads({
     project.terrain.verticalReference,
     w.referenceSurfaces,
   ])
-  const at = useMemo(
-    () => roadStationAt(displayedAnalysis, w.station, stationSampler ? (s) => stationSampler.at(s) : undefined),
-    [displayedAnalysis, w.station, stationSampler],
+  // A road with no terrain ground anywhere is a design-only road: its station bar reads the
+  // design file's centreline ground where there is one ('none' without), never a missing-data warning.
+  const groundless = useMemo(
+    () => !displayedAnalysis.stations.some((s) => s.groundElevation !== null),
+    [displayedAnalysis.stations],
   )
-  const station = at?.chainage ?? 0
-  const stationReadout = {
-    station: formatRoadStation(station),
-    elevation: formatNumber(at?.groundElevation, { minimumFractionDigits: 1, maximumFractionDigits: 1, fallback: '—' }),
-    grade: formatNumber(at?.gradePercent, { minimumFractionDigits: 1, maximumFractionDigits: 1, fallback: '—' }),
-  }
-  // The memoized sidebar reads the station through RoadStationProvider: live for what it shows,
-  // and through this reader for what a click does.
-  const committedStation = useRef(station)
-  useLayoutEffect(() => {
-    committedStation.current = station
-  }, [station])
-  const readStation = useCallback(() => committedStation.current, [])
+  const fileGroundPoints = alignment.fileGround?.points
+  const stationViewOf = useCallback(
+    (selected: number): PageStationView => {
+      const typedHere = typedStation?.station === selected ? typedStation : null
+      const at = roadStationAt(
+        displayedAnalysis,
+        selected,
+        typedHere && stationSampler ? (s) => stationSampler.at(s) : undefined,
+      )
+      const station = at?.chainage ?? 0
+      return {
+        selected,
+        at,
+        station,
+        readout: {
+          station: formatRoadStation(station),
+          elevation: formatNumber(at?.groundElevation, {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+            fallback: '—',
+          }),
+          grade: formatNumber(at?.gradePercent, { minimumFractionDigits: 1, maximumFractionDigits: 1, fallback: '—' }),
+        },
+        // A value outside the line is explained at once; the nearest station only once the entry is finished.
+        typedNote:
+          typedHere && (typedHere.committed || typedHere.entered !== typedHere.station)
+            ? typedStationNote(
+                typedHere.entered,
+                at?.chainage ?? null,
+                displayedAnalysis.length,
+                terrainProfile ? 'terrain profile' : 'road',
+                { value: number, station: formatRoadStation },
+                shownStationing,
+              )
+            : null,
+        designOnlyGround: groundless ? (groundAlong(fileGroundPoints ?? [], station) ?? 'none') : null,
+      }
+    },
+    [typedStation, displayedAnalysis, stationSampler, terrainProfile, shownStationing, groundless, fileGroundPoints],
+  )
+  const stationViewRef = useRef<PageStationView | null>(null)
+  /** The section at the selected station as last committed, for a handler; never read it while rendering. */
+  const readAt = useCallback(() => stationViewRef.current?.at, [])
+  const readStation = useCallback(() => stationViewRef.current?.station ?? 0, [])
+  // Whether the road has any calculated station: the selected section exists exactly then.
+  const hasSection = displayedAnalysis.stations.length > 0
   // The header subtitle shows the latest notice briefly, in place of a status row.
   const { notice, setNotice } = w
   useEffect(() => {
@@ -1633,24 +1706,12 @@ export default function DevForestryRoads({
     // A station name goes to its chainage: the occurrence nearest the selected station where an
     // equation names it twice, the nearest place where an equation skips it.
     const bounded = hasStationing(shownStationing)
-      ? resolveTypedStation(entered, shownStationing, displayedAnalysis.length, { near: station }).chainage
+      ? resolveTypedStation(entered, shownStationing, displayedAnalysis.length, { near: readStation() }).chainage
       : Math.max(0, Math.min(displayedAnalysis.length, entered))
     setTypedStation({ station: bounded, entered, committed: false })
     selectStation(bounded)
     return bounded
   }
-  // A value outside the line is explained at once; the nearest station only once the entry is finished.
-  const typedNote =
-    typedHere && (typedHere.committed || typedHere.entered !== typedHere.station)
-      ? typedStationNote(
-          typedHere.entered,
-          at?.chainage ?? null,
-          displayedAnalysis.length,
-          terrainProfile ? 'terrain profile' : 'road',
-          { value: number, station: formatRoadStation },
-          shownStationing,
-        )
-      : null
   const selectCulvert = (id: string) => {
     setSelectedCulvertId(id)
     const culvert = displayedAlignment.engineering?.culverts.find((c) => c.id === id)
@@ -1742,6 +1803,7 @@ export default function DevForestryRoads({
     }
   }
   const saveSection = () => {
+    const at = readAt()
     if (!at) return
     try {
       if (draftAlignment || numericPegAlignment || templatePreview || costPreview)
@@ -5278,6 +5340,8 @@ export default function DevForestryRoads({
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
       // A search replaces the roads of an earlier one that nobody changed, so those leave room for it.
       const replaceable = replaceableRouteAlternatives(project.alignments, alignment.id).length
+      // The job's adverse limit is held by the search too, so Review does not flag what it finds.
+      const held = searchHaulGrades(options.haulGrades, project.settings, project.standards)
       const result = suggestRoutes(
         alignment.points[0].coordinate,
         alignment.points[alignment.points.length - 1].coordinate,
@@ -5286,6 +5350,7 @@ export default function DevForestryRoads({
         project.context,
         {
           ...options,
+          haulGrades: held.haul,
           alternatives: Math.min(options.alternatives, 20 - project.alignments.length + replaceable),
           groundWindowM: resolvedGroundWindow(options, project.terrain.resolutionM),
         },
@@ -5303,7 +5368,7 @@ export default function DevForestryRoads({
       w.commit(parseProject({ ...project, alignments: found.roads, activeAlignmentId: found.created[0].id }))
       setActiveProfile(null)
       setFitRevision((n) => n + 1)
-      w.setNotice([result.message, ...found.notes].join(' '))
+      w.setNotice([result.message, ...(held.note ? [held.note] : []), ...found.notes].join(' '))
     })
   const findFsrContext = async (origin: Coordinate, signal: AbortSignal, minimumCandidates = 1) => {
     let context = project.context
@@ -5337,6 +5402,7 @@ export default function DevForestryRoads({
   /** The access review's FSR loading: bounded BC FSR discovery around its end. */
   const loadFsrsNear = (at: Coordinate, signal: AbortSignal) => findFsrContext(at, signal, 3)
   const shiftSection = (metres: number) => {
+    const at = readAt()
     if (busy || !at || terrainProfile || draftAlignment) return
     const target = offsetCoordinate(at.coordinate, at.bearing + 90, metres)
     const nearest = alignment.points.reduce((a, b) =>
@@ -5376,6 +5442,7 @@ export default function DevForestryRoads({
     }
   }
   const shiftFormation = (delta: number) => {
+    const at = readAt()
     if (
       busy ||
       !at ||
@@ -5662,35 +5729,39 @@ export default function DevForestryRoads({
   // One schedule element serves the detail pane's Stations view and the four-pane data region,
   // so curve review and vertical controls are reachable beside plan, profile and section.
   const designSchedules = (
-    <DesignSchedules
-      alignment={displayedAlignment}
-      analysis={displayedAnalysis}
-      terrain={project.terrain}
-      station={station}
-      onStation={selectStation}
-      terrainOnly={!!terrainProfile}
-      swept={swept}
-      clearingLimitM={project.standards?.maxClearingWidthM ?? null}
-      onVerticalChange={
-        busy || draftAlignment || numericPegAlignment || terrainProfile || templatePreview || costPreview
-          ? undefined
-          : (vertical) =>
-              commitValidated({
-                ...project,
-                alignments: project.alignments.map((a) => (a.id === alignment.id ? { ...a, vertical } : a)),
-              })
-      }
-    >
-      <StationTable
-        terrainOnly={!!terrainProfile}
-        roadName={displayedAlignment.name}
-        alignment={displayedAlignment}
-        terrain={project.terrain}
-        analysis={displayedAnalysis}
-        station={station}
-        onStation={selectStation}
-      />
-    </DesignSchedules>
+    <PageStation.View>
+      {({ station }) => (
+        <DesignSchedules
+          alignment={displayedAlignment}
+          analysis={displayedAnalysis}
+          terrain={project.terrain}
+          station={station}
+          onStation={selectStation}
+          terrainOnly={!!terrainProfile}
+          swept={swept}
+          clearingLimitM={project.standards?.maxClearingWidthM ?? null}
+          onVerticalChange={
+            busy || draftAlignment || numericPegAlignment || terrainProfile || templatePreview || costPreview
+              ? undefined
+              : (vertical) =>
+                  commitValidated({
+                    ...project,
+                    alignments: project.alignments.map((a) => (a.id === alignment.id ? { ...a, vertical } : a)),
+                  })
+          }
+        >
+          <StationTable
+            terrainOnly={!!terrainProfile}
+            roadName={displayedAlignment.name}
+            alignment={displayedAlignment}
+            terrain={project.terrain}
+            analysis={displayedAnalysis}
+            station={station}
+            onStation={selectStation}
+          />
+        </DesignSchedules>
+      )}
+    </PageStation.View>
   )
   function showPane(pane: RoadPaneId) {
     if (hiddenPanels.includes(pane)) setHiddenPanels(hiddenPanels.filter((id) => id !== pane))
@@ -5804,6 +5875,7 @@ export default function DevForestryRoads({
         record: completeCostRecord,
         recordCurrent: completeCostCurrent,
         unpriced: unpricedCount,
+        exclusions: exclusions.phrases,
         incomplete: incompleteReasons,
         costOpen: costPreview || completeCostRecord ? completeCostOpen : costOpen,
         curveNote: summaryControls.preferences.curveNote,
@@ -6108,11 +6180,6 @@ export default function DevForestryRoads({
   // The first visit's example road is the one wait that opening or starting a project ends (`skipExampleLoad`).
   const projectBusy = !!busy && !w.loadingExample
   const projectBusyReason = projectBusy ? busyReason : undefined
-  // A road with no terrain ground anywhere is a design-only road: its station bar reads the
-  // design file's centreline ground where there is one ('none' without), never a missing-data warning.
-  const designOnlyGround: number | 'none' | null = displayedAnalysis.stations.some((s) => s.groundElevation !== null)
-    ? null
-    : (groundAlong(alignment.fileGround?.points ?? [], station) ?? 'none')
   // A project opened from a design without a coordinate system: on the flat plane until placed.
   const onFlatPlane = project.terrain.epsg === LOCAL_PLANE_EPSG && !!project.terrain.localPlane
   const lockedReason = busyReason ?? (costPreview ? 'Close the cost preview first.' : undefined)
@@ -6203,7 +6270,7 @@ export default function DevForestryRoads({
     traceRoad: { pressed: mode === 'trace' },
     inspect: { pressed: mode === 'inspect' },
     sectionCsv: {
-      disabled: designResultsUnavailable || !at || !!(draftAlignment || numericPegAlignment || templatePreview),
+      disabled: designResultsUnavailable || !hasSection || !!(draftAlignment || numericPegAlignment || templatePreview),
       reason: resultsReason,
     },
     templates: { disabled: editLocked || noRoad, reason: lockedReason ?? noRoadReason },
@@ -6342,7 +6409,7 @@ export default function DevForestryRoads({
   const interfaceSwitcher = quietHeader ? interfaceSwitch('lg', 'toolbar') : interfaceSwitch('2xl')
   const helpLayout = workspaceHelpSearch(active)
   const toggleStationPlayback = () => {
-    if (station >= displayedAnalysis.length) w.setStation(0)
+    if (readStation() >= displayedAnalysis.length) w.setStation(0)
     setPlaying(!playing)
   }
   const workflowHelpHref = `${import.meta.env.BASE_URL}help?${helpLayout}`
@@ -7120,56 +7187,65 @@ export default function DevForestryRoads({
       )}
       {tourLaunch && w.ready && (
         <Suspense fallback={null}>
-          <RoadLessonPlayer
-            launch={tourLaunch}
-            snapshot={tourSnapshot({
-              training: w.training,
-              interfaceId: active.id,
-              roadName: displayedAlignment.name,
-              roadLength: displayedAnalysis.length,
-              station: w.station,
-              visiblePanes: focusMode ? (focusedPane ? [focusedPane] : []) : focusOptions.map((option) => option.value),
-              detail,
-              workflow: { editor: workflowTab, shown: inlineWorkflow ? !folded && !minimized : controlsShown },
-              toolMode: mode,
-              roadId: alignment.id,
-              roadCount: project.alignments.length,
-              groundShare: displayedAnalysis.stations.length
-                ? (100 * displayedAnalysis.stations.filter((s) => Number.isFinite(s.groundElevation ?? NaN)).length) /
-                  displayedAnalysis.stations.length
-                : 0,
-              pviLevels: alignment.vertical.map((v) => v.elevation),
-              template: { leftWidth: alignment.template.leftWidth, rightWidth: alignment.template.rightWidth },
-              section: at
-                ? {
-                    formationZ: at.designElevation,
-                    groundZ: at.groundElevation,
-                    widthLeft: at.leftWidth,
-                    widthRight: at.rightWidth,
-                  }
-                : null,
-              terrain: {
-                name: project.terrain.name,
-                kind: project.terrain.kind,
-                cellM: project.terrain.resolutionM ?? null,
-                epsg: project.terrain.epsg ?? null,
-                verticalReference: project.terrain.verticalReference ?? '',
-              },
-              importDatum: verticalReference,
-              busy: !!busy,
-              layoutPreset: layoutSelection,
-              dialog: choosingInterface ? 'interface' : filesDialogState.output !== null ? 'files' : null,
-              filesOutput: filesDialogState.selected,
-              fileSaved: !!w.fileSave,
-              lastExport,
-              openedFromFile,
-              openSections: [...openSections],
-              crossingRecords: alignment.crossingRecords?.length ?? 0,
-            })}
-            execute={executeTourAction}
-            actions={roadTourActions}
-            onEnd={endTour}
-          />
+          <PageStation.View>
+            {({ selected, at }) => (
+              <RoadLessonPlayer
+                launch={tourLaunch}
+                snapshot={tourSnapshot({
+                  training: w.training,
+                  interfaceId: active.id,
+                  roadName: displayedAlignment.name,
+                  roadLength: displayedAnalysis.length,
+                  station: selected,
+                  visiblePanes: focusMode
+                    ? focusedPane
+                      ? [focusedPane]
+                      : []
+                    : focusOptions.map((option) => option.value),
+                  detail,
+                  workflow: { editor: workflowTab, shown: inlineWorkflow ? !folded && !minimized : controlsShown },
+                  toolMode: mode,
+                  roadId: alignment.id,
+                  roadCount: project.alignments.length,
+                  groundShare: displayedAnalysis.stations.length
+                    ? (100 *
+                        displayedAnalysis.stations.filter((s) => Number.isFinite(s.groundElevation ?? NaN)).length) /
+                      displayedAnalysis.stations.length
+                    : 0,
+                  pviLevels: alignment.vertical.map((v) => v.elevation),
+                  template: { leftWidth: alignment.template.leftWidth, rightWidth: alignment.template.rightWidth },
+                  section: at
+                    ? {
+                        formationZ: at.designElevation,
+                        groundZ: at.groundElevation,
+                        widthLeft: at.leftWidth,
+                        widthRight: at.rightWidth,
+                      }
+                    : null,
+                  terrain: {
+                    name: project.terrain.name,
+                    kind: project.terrain.kind,
+                    cellM: project.terrain.resolutionM ?? null,
+                    epsg: project.terrain.epsg ?? null,
+                    verticalReference: project.terrain.verticalReference ?? '',
+                  },
+                  importDatum: verticalReference,
+                  busy: !!busy,
+                  layoutPreset: layoutSelection,
+                  dialog: choosingInterface ? 'interface' : filesDialogState.output !== null ? 'files' : null,
+                  filesOutput: filesDialogState.selected,
+                  fileSaved: !!w.fileSave,
+                  lastExport,
+                  openedFromFile,
+                  openSections: [...openSections],
+                  crossingRecords: alignment.crossingRecords?.length ?? 0,
+                })}
+                execute={executeTourAction}
+                actions={roadTourActions}
+                onEnd={endTour}
+              />
+            )}
+          </PageStation.View>
         </Suspense>
       )}
       {placingOnMap && project.terrain.localPlane && (
@@ -7358,107 +7434,103 @@ export default function DevForestryRoads({
                       <>
                         {!inlineWorkflow && <div className="contents" ref={attachEditor} />}
                         {createPortal(
-                          <RoadStationProvider station={station} read={readStation}>
-                            <StationIndependentSidebar
-                              embedded={inlineWorkflow}
-                              // NaN, not the station: a sidebar part that read it here would go stale.
-                              workspace={{ ...w, station: Number.NaN }}
-                              workflowTab={workflowTab}
-                              onWorkflowTabChange={showControls}
-                              roadReviewRequest={roadReviewRequest}
-                              onCompareCompleteCosts={openCompleteCosts}
-                              onPlanNetwork={() => setNetworkOpen(true)}
-                              readOnlyPreview={!!costPreview}
-                              mode={mode}
-                              onMode={(next) => {
-                                beginMode(next)
-                                if (inlineWorkflow) showPane('plan')
-                                if (focusMode) setControlsOpen(false)
-                              }}
-                              drawing={
-                                mode === 'road' || mode === 'extend'
-                                  ? {
-                                      kind: mode,
-                                      points: draft.length,
-                                      canFinish: draft.length >= minimumDraftPoints(mode),
-                                      onFinish: finishDraw,
-                                    }
-                                  : null
-                              }
-                              onFile={requestFile}
-                              onTerrain={requestTerrain}
-                              verticalReference={verticalReference}
-                              onVerticalReference={setVerticalReference}
-                              pointCloud={pointCloud}
-                              onPointCloud={setPointCloud}
-                              breaklines={breaklines?.name ?? null}
-                              onClearBreaklines={() => setBreaklines(null)}
-                              onDrawCropArea={() => drawArea('crop')}
-                              lastCrop={cropFootprint?.message ?? null}
-                              selectedPoint={selectedPoint}
-                              onPoint={setSelectedPoint}
-                              onProfile={selectProfile}
-                              commandStates={commandStates}
-                              onCommand={runCommand}
-                              onFindTerrain={(id) => openDetailArea({ source: 'lidarbc', areaId: `road:${id}` })}
-                              onFillTerrainFromRegional={fillTerrainFromRegional}
-                              onRemoveAlignment={deleteRoad}
-                              onSuggest={suggest}
-                              onLoadMappedRoad={loadMappedRoad}
-                              onLoadMappedRoadsInView={loadMappedRoadsInView}
-                              onCopyMappedRoad={copyMappedRoad}
-                              onPreviewTerrainRoad={setTerrainRoadOverlay}
-                              onPreviewTerrainRoads={setTerrainRoadsOverlay}
-                              onLocateActiveRoad={() =>
-                                locateHistory(alignment.points.map((point) => point.coordinate))
-                              }
-                              onLoadTerrainAroundRoad={() => loadTerrain('regional')}
-                              onLocateRoad={locateRoad}
-                              onOpenRoadHistory={openRoadReview}
-                              onLocateConstraint={locateConstraint}
-                              onLocateHistory={locateHistory}
-                              historySelection={historySelection}
-                              onInspectHistoryRecord={(kind, id) => inspectHistoryEvidence({ kind, id })}
-                              onSelectHistoryBlock={(id) => inspectHistoryEvidence({ kind: 'block', id })}
-                              focusedConstraintId={focusedConstraintId}
-                              onImportSpatial={importSpatial}
-                              onAskTerrain={askTerrain}
-                              cutblockReviewRequest={cutblockReviewRequest}
-                              onReviewRoad={reviewRoad}
-                              onPreviewRoute={previewRoute}
-                              onPreviewRoutes={setRouteLines}
-                              onPickOnPlan={pickOnPlan}
-                              onLoadFsrsNear={loadFsrsNear}
-                              onPreviewAccessMarks={setAccessMarks}
-                              onPreviewSkidReach={setSkidReachFeatures}
-                              onPreviewRefineBoxes={setRefineBoxes}
-                              onDrawBlock={() => drawArea('harvest')}
-                              onShowCompare={() => showDetailPane('compare')}
-                              onShowDrainage={() => showDetailPane('drainage')}
-                              onSelectRoad={selectAlignment}
-                              onShowCulverts={showCulverts}
-                              onFieldPackPdf={downloadFieldPackPdf}
-                              onShowSwept={() => showDetailPane('swept')}
-                              vehicleFit={vehicleFitOnRoad}
-                              engineeringRequest={engineeringRequest}
-                              selectedCulvertId={currentCulvertId}
-                              onSelectCulvert={selectCulvert}
-                              engineeringInputsRequest={engineeringInputsRequest}
-                              onEngineeringInputs={showEngineeringInputs}
-                              drainageStale={drainageStale}
-                              templatePreviewActive={!!templatePreview}
-                              onPreviewTemplate={(template, name) => {
-                                setPegPreview(null)
-                                setTemplatePreview({ template: structuredClone(template), name })
-                                setActiveProfile(null)
-                                setDetail('section')
-                                setMode('inspect')
-                                setDraft([])
-                              }}
-                              onCloseTemplatePreview={() => setTemplatePreview(null)}
-                              onQuantities={() => showDetailPane('engineering')}
-                            />
-                          </RoadStationProvider>,
+                          <StationIndependentSidebar
+                            embedded={inlineWorkflow}
+                            // The workspace carries no station: the sidebar reads it from PageStation.Root.
+                            workspace={w}
+                            workflowTab={workflowTab}
+                            onWorkflowTabChange={showControls}
+                            roadReviewRequest={roadReviewRequest}
+                            onCompareCompleteCosts={openCompleteCosts}
+                            onPlanNetwork={() => setNetworkOpen(true)}
+                            readOnlyPreview={!!costPreview}
+                            mode={mode}
+                            onMode={(next) => {
+                              beginMode(next)
+                              if (inlineWorkflow) showPane('plan')
+                              if (focusMode) setControlsOpen(false)
+                            }}
+                            drawing={
+                              mode === 'road' || mode === 'extend'
+                                ? {
+                                    kind: mode,
+                                    points: draft.length,
+                                    canFinish: draft.length >= minimumDraftPoints(mode),
+                                    onFinish: finishDraw,
+                                  }
+                                : null
+                            }
+                            onFile={requestFile}
+                            onTerrain={requestTerrain}
+                            verticalReference={verticalReference}
+                            onVerticalReference={setVerticalReference}
+                            pointCloud={pointCloud}
+                            onPointCloud={setPointCloud}
+                            breaklines={breaklines?.name ?? null}
+                            onClearBreaklines={() => setBreaklines(null)}
+                            onDrawCropArea={() => drawArea('crop')}
+                            lastCrop={cropFootprint?.message ?? null}
+                            selectedPoint={selectedPoint}
+                            onPoint={setSelectedPoint}
+                            onProfile={selectProfile}
+                            commandStates={commandStates}
+                            onCommand={runCommand}
+                            onFindTerrain={(id) => openDetailArea({ source: 'lidarbc', areaId: `road:${id}` })}
+                            onFillTerrainFromRegional={fillTerrainFromRegional}
+                            onRemoveAlignment={deleteRoad}
+                            onSuggest={suggest}
+                            onLoadMappedRoad={loadMappedRoad}
+                            onLoadMappedRoadsInView={loadMappedRoadsInView}
+                            onCopyMappedRoad={copyMappedRoad}
+                            onPreviewTerrainRoad={setTerrainRoadOverlay}
+                            onPreviewTerrainRoads={setTerrainRoadsOverlay}
+                            onLocateActiveRoad={() => locateHistory(alignment.points.map((point) => point.coordinate))}
+                            onLoadTerrainAroundRoad={() => loadTerrain('regional')}
+                            onLocateRoad={locateRoad}
+                            onOpenRoadHistory={openRoadReview}
+                            onLocateConstraint={locateConstraint}
+                            onLocateHistory={locateHistory}
+                            historySelection={historySelection}
+                            onInspectHistoryRecord={(kind, id) => inspectHistoryEvidence({ kind, id })}
+                            onSelectHistoryBlock={(id) => inspectHistoryEvidence({ kind: 'block', id })}
+                            focusedConstraintId={focusedConstraintId}
+                            onImportSpatial={importSpatial}
+                            onAskTerrain={askTerrain}
+                            cutblockReviewRequest={cutblockReviewRequest}
+                            onReviewRoad={reviewRoad}
+                            onPreviewRoute={previewRoute}
+                            onPreviewRoutes={setRouteLines}
+                            onPickOnPlan={pickOnPlan}
+                            onLoadFsrsNear={loadFsrsNear}
+                            onPreviewAccessMarks={setAccessMarks}
+                            onPreviewSkidReach={setSkidReachFeatures}
+                            onPreviewRefineBoxes={setRefineBoxes}
+                            onDrawBlock={() => drawArea('harvest')}
+                            onShowCompare={() => showDetailPane('compare')}
+                            onShowDrainage={() => showDetailPane('drainage')}
+                            onSelectRoad={selectAlignment}
+                            onShowCulverts={showCulverts}
+                            onFieldPackPdf={downloadFieldPackPdf}
+                            onShowSwept={() => showDetailPane('swept')}
+                            vehicleFit={vehicleFitOnRoad}
+                            engineeringRequest={engineeringRequest}
+                            selectedCulvertId={currentCulvertId}
+                            onSelectCulvert={selectCulvert}
+                            engineeringInputsRequest={engineeringInputsRequest}
+                            onEngineeringInputs={showEngineeringInputs}
+                            drainageStale={drainageStale}
+                            templatePreviewActive={!!templatePreview}
+                            onPreviewTemplate={(template, name) => {
+                              setPegPreview(null)
+                              setTemplatePreview({ template: structuredClone(template), name })
+                              setActiveProfile(null)
+                              setDetail('section')
+                              setMode('inspect')
+                              setDraft([])
+                            }}
+                            onCloseTemplatePreview={() => setTemplatePreview(null)}
+                            onQuantities={() => showDetailPane('engineering')}
+                          />,
                           editorHost,
                         )}
                       </>
@@ -7708,8 +7780,6 @@ export default function DevForestryRoads({
                                   analyses={displayAnalyses}
                                   costColours={planCostColours}
                                   source={source}
-                                  station={station}
-                                  selectedStation={at}
                                   onStation={selectStation}
                                   stationHover={!playing}
                                   onSelectAlignment={selectAlignment}
@@ -7918,69 +7988,80 @@ export default function DevForestryRoads({
                                             : 'min-h-0 flex-1'
                                         }
                                       >
-                                        <ProfileChart
-                                          sheets={profileSheets}
-                                          sharedXAxis={profileView === 'profile-grade'}
-                                          sharedMeasurement={
-                                            profileView === 'profile-grade' ? profileGradeMeasurement : undefined
-                                          }
-                                          selectedRange={terrainProfile ? undefined : selectedRange}
-                                          onViewRangeChange={onProfileRange}
-                                          selectedCulvertId={currentCulvertId}
-                                          onSelectCulvert={selectCulvert}
-                                          terrainOnly={!!terrainProfile}
-                                          emptyNote={
-                                            roadlessView
-                                              ? 'No road yet · peg or sketch the first road on the plan'
-                                              : undefined
-                                          }
-                                          sight={sightBand}
-                                          searchBand={
-                                            terrainProfile
-                                              ? null
-                                              : shownSearchBand(w.profileSearchBand, displayedAlignment, source)
-                                          }
-                                          onClearSearchBand={() => w.setProfileSearchBand(null)}
-                                          gradeLimits={profileGradeLimits}
-                                          analysis={profileAnalysis}
-                                          alignment={displayedAlignment}
-                                          station={station}
-                                          selectedStation={terrainProfile ? undefined : at}
-                                          onStation={selectStation}
-                                          rangePick={terrainProfile ? undefined : sectionTools.rangePick}
-                                          onVerticalChange={
-                                            busy ||
-                                            terrainProfile ||
-                                            draftAlignment ||
-                                            numericPegAlignment ||
-                                            templatePreview ||
-                                            costPreview
-                                              ? undefined
-                                              : (vertical) => w.updateAlignment((a) => ({ ...a, vertical }))
-                                          }
-                                          onEditGesture={w.editGesture}
-                                          junctions={profileJunctions}
-                                          onAddControl={(control) =>
-                                            w.updateAlignment((a) => {
-                                              const verticalControls = withVerticalControl(a.verticalControls, control)
-                                              return verticalControls ? { ...a, verticalControls } : a
-                                            })
-                                          }
-                                        />
+                                        <PageStation.View>
+                                          {({ station, at }) => (
+                                            <ProfileChart
+                                              sheets={profileSheets}
+                                              sharedXAxis={profileView === 'profile-grade'}
+                                              sharedMeasurement={
+                                                profileView === 'profile-grade' ? profileGradeMeasurement : undefined
+                                              }
+                                              selectedRange={terrainProfile ? undefined : selectedRange}
+                                              onViewRangeChange={onProfileRange}
+                                              selectedCulvertId={currentCulvertId}
+                                              onSelectCulvert={selectCulvert}
+                                              terrainOnly={!!terrainProfile}
+                                              emptyNote={
+                                                roadlessView
+                                                  ? 'No road yet · peg or sketch the first road on the plan'
+                                                  : undefined
+                                              }
+                                              sight={sightBand}
+                                              searchBand={
+                                                terrainProfile
+                                                  ? null
+                                                  : shownSearchBand(w.profileSearchBand, displayedAlignment, source)
+                                              }
+                                              onClearSearchBand={() => w.setProfileSearchBand(null)}
+                                              gradeLimits={profileGradeLimits}
+                                              analysis={profileAnalysis}
+                                              alignment={displayedAlignment}
+                                              station={station}
+                                              selectedStation={terrainProfile ? undefined : at}
+                                              onStation={selectStation}
+                                              rangePick={terrainProfile ? undefined : sectionTools.rangePick}
+                                              onVerticalChange={
+                                                busy ||
+                                                terrainProfile ||
+                                                draftAlignment ||
+                                                numericPegAlignment ||
+                                                templatePreview ||
+                                                costPreview
+                                                  ? undefined
+                                                  : (vertical) => w.updateAlignment((a) => ({ ...a, vertical }))
+                                              }
+                                              onEditGesture={w.editGesture}
+                                              junctions={profileJunctions}
+                                              onAddControl={(control) =>
+                                                w.updateAlignment((a) => {
+                                                  const verticalControls = withVerticalControl(
+                                                    a.verticalControls,
+                                                    control,
+                                                  )
+                                                  return verticalControls ? { ...a, verticalControls } : a
+                                                })
+                                              }
+                                            />
+                                          )}
+                                        </PageStation.View>
                                       </div>
                                     )}
                                     {profileView === 'profile-mass' && !terrainProfile && (
                                       // The mass haul under the profile follows the profile's zoom, as RoadEng's
                                       // profile and mass-haul windows do.
                                       <div className="min-h-32 flex-[2] border-t" data-testid="road-profile-mass-strip">
-                                        <MassHaulChart
-                                          selectedRange={selectedRange}
-                                          viewRange={sharedProfileRange}
-                                          analysis={displayedAnalysis}
-                                          engineeringInputs={displayedAlignment.engineering}
-                                          station={station}
-                                          onStation={selectStation}
-                                        />
+                                        <PageStation.View>
+                                          {({ station }) => (
+                                            <MassHaulChart
+                                              selectedRange={selectedRange}
+                                              viewRange={sharedProfileRange}
+                                              analysis={displayedAnalysis}
+                                              engineeringInputs={displayedAlignment.engineering}
+                                              station={station}
+                                              onStation={selectStation}
+                                            />
+                                          )}
+                                        </PageStation.View>
                                       </div>
                                     )}
                                     {(profileView === 'profile-grade' || profileView === 'grade') && (
@@ -7994,22 +8075,26 @@ export default function DevForestryRoads({
                                           profileView === 'profile-grade' ? 'road-profile-grade-strip' : undefined
                                         }
                                       >
-                                        <GradeChart
-                                          strip={profileView === 'profile-grade'}
-                                          sharedMeasurement={
-                                            profileView === 'profile-grade' ? profileGradeMeasurement : undefined
-                                          }
-                                          selectedRange={terrainProfile ? undefined : selectedRange}
-                                          viewRange={sharedProfileRange}
-                                          analysis={profileAnalysis}
-                                          alignment={displayedAlignment}
-                                          rule={profileGradeLimits.rule}
-                                          terrainOnly={!!terrainProfile}
-                                          station={station}
-                                          onStation={selectStation}
-                                          average={gradeAverage}
-                                          onAverageChange={setGradeAverage}
-                                        />
+                                        <PageStation.View>
+                                          {({ station }) => (
+                                            <GradeChart
+                                              strip={profileView === 'profile-grade'}
+                                              sharedMeasurement={
+                                                profileView === 'profile-grade' ? profileGradeMeasurement : undefined
+                                              }
+                                              selectedRange={terrainProfile ? undefined : selectedRange}
+                                              viewRange={sharedProfileRange}
+                                              analysis={profileAnalysis}
+                                              alignment={displayedAlignment}
+                                              rule={profileGradeLimits.rule}
+                                              terrainOnly={!!terrainProfile}
+                                              station={station}
+                                              onStation={selectStation}
+                                              average={gradeAverage}
+                                              onAverageChange={setGradeAverage}
+                                            />
+                                          )}
+                                        </PageStation.View>
                                       </div>
                                     )}
                                   </div>
@@ -8064,7 +8149,7 @@ export default function DevForestryRoads({
                                         className="shrink-0 px-2 [@container(min-width:34rem)]:px-3"
                                         aria-label="Section CSV"
                                         title="Download section CSV"
-                                        disabled={!at || !!busy}
+                                        disabled={!hasSection || !!busy}
                                         onClick={saveSection}
                                       >
                                         {/* A narrow panel keeps room for the view picker beside the chart controls:
@@ -8093,92 +8178,108 @@ export default function DevForestryRoads({
                                       className={`${detail === 'section' && !tinyHeight ? 'min-h-28' : 'min-h-0'} flex-1`}
                                     >
                                       {detail === 'section' && (
-                                        <CrossSectionChart
-                                          grid={terrainProfile ? undefined : sectionGrid}
-                                          holdScale={sectionTools.holdScale}
-                                          roadScale={sectionTools.roadScale}
-                                          showSideSlopes={sectionTools.sideSlopes}
-                                          pinnedStation={sectionTools.pinnedStation}
-                                          selectedCulvertId={currentCulvertId}
-                                          onSelectCulvert={selectCulvert}
-                                          alignment={displayedAlignment}
-                                          analysis={displayedAnalysis}
-                                          terrainOnly={!!terrainProfile}
-                                          station={
-                                            terrainProfile && at
-                                              ? {
-                                                  ...at,
-                                                  section: at.section.map((s) => ({ ...s, design: null })),
-                                                  cutAreaM2: null,
-                                                  fillAreaM2: null,
-                                                  leftDaylightM: null,
-                                                  rightDaylightM: null,
-                                                }
-                                              : at
-                                          }
-                                          onShift={
-                                            busy ||
-                                            terrainProfile ||
-                                            draftAlignment ||
-                                            numericPegAlignment ||
-                                            templatePreview ||
-                                            costPreview
-                                              ? undefined
-                                              : shiftSection
-                                          }
-                                          onVerticalShift={
-                                            busy ||
-                                            terrainProfile ||
-                                            draftAlignment ||
-                                            numericPegAlignment ||
-                                            templatePreview ||
-                                            costPreview
-                                              ? undefined
-                                              : shiftFormation
-                                          }
-                                        />
+                                        <PageStation.View>
+                                          {({ at }) => (
+                                            <CrossSectionChart
+                                              grid={terrainProfile ? undefined : sectionGrid}
+                                              holdScale={sectionTools.holdScale}
+                                              roadScale={sectionTools.roadScale}
+                                              showSideSlopes={sectionTools.sideSlopes}
+                                              pinnedStation={sectionTools.pinnedStation}
+                                              selectedCulvertId={currentCulvertId}
+                                              onSelectCulvert={selectCulvert}
+                                              alignment={displayedAlignment}
+                                              analysis={displayedAnalysis}
+                                              terrainOnly={!!terrainProfile}
+                                              station={
+                                                terrainProfile && at
+                                                  ? {
+                                                      ...at,
+                                                      section: at.section.map((s) => ({ ...s, design: null })),
+                                                      cutAreaM2: null,
+                                                      fillAreaM2: null,
+                                                      leftDaylightM: null,
+                                                      rightDaylightM: null,
+                                                    }
+                                                  : at
+                                              }
+                                              onShift={
+                                                busy ||
+                                                terrainProfile ||
+                                                draftAlignment ||
+                                                numericPegAlignment ||
+                                                templatePreview ||
+                                                costPreview
+                                                  ? undefined
+                                                  : shiftSection
+                                              }
+                                              onVerticalShift={
+                                                busy ||
+                                                terrainProfile ||
+                                                draftAlignment ||
+                                                numericPegAlignment ||
+                                                templatePreview ||
+                                                costPreview
+                                                  ? undefined
+                                                  : shiftFormation
+                                              }
+                                            />
+                                          )}
+                                        </PageStation.View>
                                       )}
                                       {detail === 'terrain' && (
-                                        <TerrainPreview
-                                          alignment={displayedAlignment}
-                                          terrainMetadata={project.terrain}
-                                          selectedRange={terrainProfile ? undefined : selectedRange}
-                                          selectedCulvertId={currentCulvertId}
-                                          onSelectCulvert={selectCulvert}
-                                          culvertDesigns={displayedAlignment.engineering?.culverts}
-                                          terrainOnly={!!terrainProfile}
-                                          sourceLabel={project.terrain.name}
-                                          analysis={displayedAnalysis}
-                                          terrain={source}
-                                          station={station}
-                                          onStation={selectStation}
-                                          playing={playing}
-                                          maxGradePercent={project.settings.maxGradePercent}
-                                        />
+                                        <PageStation.View>
+                                          {({ station }) => (
+                                            <TerrainPreview
+                                              alignment={displayedAlignment}
+                                              terrainMetadata={project.terrain}
+                                              selectedRange={terrainProfile ? undefined : selectedRange}
+                                              selectedCulvertId={currentCulvertId}
+                                              onSelectCulvert={selectCulvert}
+                                              culvertDesigns={displayedAlignment.engineering?.culverts}
+                                              terrainOnly={!!terrainProfile}
+                                              sourceLabel={project.terrain.name}
+                                              analysis={displayedAnalysis}
+                                              terrain={source}
+                                              station={station}
+                                              onStation={selectStation}
+                                              playing={playing}
+                                              maxGradePercent={project.settings.maxGradePercent}
+                                            />
+                                          )}
+                                        </PageStation.View>
                                       )}
                                       {detail === 'mass' && !terrainProfile && (
-                                        <MassHaulChart
-                                          selectedRange={selectedRange}
-                                          viewRange={sharedProfileRange}
-                                          analysis={displayedAnalysis}
-                                          engineeringInputs={displayedAlignment.engineering}
-                                          station={station}
-                                          onStation={selectStation}
-                                        />
+                                        <PageStation.View>
+                                          {({ station }) => (
+                                            <MassHaulChart
+                                              selectedRange={selectedRange}
+                                              viewRange={sharedProfileRange}
+                                              analysis={displayedAnalysis}
+                                              engineeringInputs={displayedAlignment.engineering}
+                                              station={station}
+                                              onStation={selectStation}
+                                            />
+                                          )}
+                                        </PageStation.View>
                                       )}
                                       {detail === 'grade' && (
-                                        <GradeChart
-                                          selectedRange={terrainProfile ? undefined : selectedRange}
-                                          viewRange={sharedProfileRange}
-                                          analysis={displayedAnalysis}
-                                          alignment={displayedAlignment}
-                                          rule={profileGradeLimits.rule}
-                                          terrainOnly={!!terrainProfile}
-                                          station={station}
-                                          onStation={selectStation}
-                                          average={gradeAverage}
-                                          onAverageChange={setGradeAverage}
-                                        />
+                                        <PageStation.View>
+                                          {({ station }) => (
+                                            <GradeChart
+                                              selectedRange={terrainProfile ? undefined : selectedRange}
+                                              viewRange={sharedProfileRange}
+                                              analysis={displayedAnalysis}
+                                              alignment={displayedAlignment}
+                                              rule={profileGradeLimits.rule}
+                                              terrainOnly={!!terrainProfile}
+                                              station={station}
+                                              onStation={selectStation}
+                                              average={gradeAverage}
+                                              onAverageChange={setGradeAverage}
+                                            />
+                                          )}
+                                        </PageStation.View>
                                       )}
                                       {detail === 'table' && designSchedules}
                                       {detail === 'pegs' && !terrainProfile && (
@@ -8200,70 +8301,82 @@ export default function DevForestryRoads({
                                         />
                                       )}
                                       {detail === 'engineering' && !terrainProfile && (
-                                        <EngineeringSummary
-                                          alignment={displayedAlignment}
-                                          equipment={project.standards?.equipment}
-                                          onEquipmentChange={
-                                            busy
-                                              ? undefined
-                                              : (equipment) =>
-                                                  commitValidated({
-                                                    ...project,
-                                                    standards: (({ equipment: _old, ...rest }) => {
-                                                      void _old
-                                                      return equipment.length ? { ...rest, equipment } : rest
-                                                    })(project.standards ?? DEFAULT_DESIGN_STANDARDS),
-                                                  })
-                                          }
-                                          selectedCulvertId={currentCulvertId}
-                                          onSelectCulvert={selectCulvert}
-                                          analysis={displayedAnalysis}
-                                          settings={project.settings}
-                                          station={station}
-                                          onStation={selectStation}
-                                          onExport={() => {
-                                            try {
-                                              parseProject(project)
-                                              if (
-                                                draftAlignment ||
-                                                numericPegAlignment ||
-                                                templatePreview ||
-                                                costPreview
-                                              )
-                                                throw Error(
-                                                  'Finish or close the design preview before exporting calculated results.',
-                                                )
-                                              downloadText(
-                                                engineeringCsv(displayedAnalysis, project.terrain),
-                                                'road-engineering-quantities.csv',
-                                                'text/csv;charset=utf-8',
-                                              )
-                                            } catch (error) {
-                                              w.setError(
-                                                error instanceof Error ? error.message : 'Could not export quantities.',
-                                              )
-                                            }
-                                          }}
-                                        />
+                                        <PageStation.View>
+                                          {({ station }) => (
+                                            <EngineeringSummary
+                                              alignment={displayedAlignment}
+                                              equipment={project.standards?.equipment}
+                                              onEquipmentChange={
+                                                busy
+                                                  ? undefined
+                                                  : (equipment) =>
+                                                      commitValidated({
+                                                        ...project,
+                                                        standards: (({ equipment: _old, ...rest }) => {
+                                                          void _old
+                                                          return equipment.length ? { ...rest, equipment } : rest
+                                                        })(project.standards ?? DEFAULT_DESIGN_STANDARDS),
+                                                      })
+                                              }
+                                              selectedCulvertId={currentCulvertId}
+                                              onSelectCulvert={selectCulvert}
+                                              analysis={displayedAnalysis}
+                                              settings={project.settings}
+                                              station={station}
+                                              onStation={selectStation}
+                                              onExport={() => {
+                                                try {
+                                                  parseProject(project)
+                                                  if (
+                                                    draftAlignment ||
+                                                    numericPegAlignment ||
+                                                    templatePreview ||
+                                                    costPreview
+                                                  )
+                                                    throw Error(
+                                                      'Finish or close the design preview before exporting calculated results.',
+                                                    )
+                                                  downloadText(
+                                                    engineeringCsv(displayedAnalysis, project.terrain),
+                                                    'road-engineering-quantities.csv',
+                                                    'text/csv;charset=utf-8',
+                                                  )
+                                                } catch (error) {
+                                                  w.setError(
+                                                    error instanceof Error
+                                                      ? error.message
+                                                      : 'Could not export quantities.',
+                                                  )
+                                                }
+                                              }}
+                                            />
+                                          )}
+                                        </PageStation.View>
                                       )}
                                       {detail === 'landing' && (
-                                        <RadialDeflectionPanel
-                                          source={source}
-                                          center={at?.coordinate ?? null}
-                                          centerLabel={formatRoadStation(at?.chainage ?? 0)}
-                                          sourceLabel={project.terrain.name}
-                                          onPreview={setOverlay}
-                                          selectedSpokeId={selectedSpokeId}
-                                          onSelectSpoke={setSelectedSpokeId}
-                                          onAdopt={(line) => {
-                                            if (commitValidated({ ...project, cables: [...project.cables, line] })) {
-                                              selectCable(line.id)
-                                              w.setNotice(
-                                                'Selected landing spoke saved as an editable D-line. Its map and profile now share the same span cursor.',
-                                              )
-                                            }
-                                          }}
-                                        />
+                                        <PageStation.View>
+                                          {({ at }) => (
+                                            <RadialDeflectionPanel
+                                              source={source}
+                                              center={at?.coordinate ?? null}
+                                              centerLabel={formatRoadStation(at?.chainage ?? 0)}
+                                              sourceLabel={project.terrain.name}
+                                              onPreview={setOverlay}
+                                              selectedSpokeId={selectedSpokeId}
+                                              onSelectSpoke={setSelectedSpokeId}
+                                              onAdopt={(line) => {
+                                                if (
+                                                  commitValidated({ ...project, cables: [...project.cables, line] })
+                                                ) {
+                                                  selectCable(line.id)
+                                                  w.setNotice(
+                                                    'Selected landing spoke saved as an editable D-line. Its map and profile now share the same span cursor.',
+                                                  )
+                                                }
+                                              }}
+                                            />
+                                          )}
+                                        </PageStation.View>
                                       )}
                                       {detail === 'drainage' && !terrainProfile && (
                                         <DrainagePanel
@@ -8472,22 +8585,26 @@ export default function DevForestryRoads({
                                         ))}
                                     </div>
                                     {detail === 'section' && (
-                                      <SectionPaneTools
-                                        tools={sectionTools}
-                                        station={at}
-                                        terrainOnly={!!terrainProfile}
-                                        editable={
-                                          !busy &&
-                                          !terrainProfile &&
-                                          !draftAlignment &&
-                                          !numericPegAlignment &&
-                                          !templatePreview &&
-                                          !costPreview
-                                        }
-                                        updateAlignment={w.updateAlignment}
-                                        onStation={selectStation}
-                                        onNotice={w.setNotice}
-                                      />
+                                      <PageStation.View>
+                                        {({ at }) => (
+                                          <SectionPaneTools
+                                            tools={sectionTools}
+                                            station={at}
+                                            terrainOnly={!!terrainProfile}
+                                            editable={
+                                              !busy &&
+                                              !terrainProfile &&
+                                              !draftAlignment &&
+                                              !numericPegAlignment &&
+                                              !templatePreview &&
+                                              !costPreview
+                                            }
+                                            updateAlignment={w.updateAlignment}
+                                            onStation={selectStation}
+                                            onNotice={w.setNotice}
+                                          />
+                                        )}
+                                      </PageStation.View>
                                     )}
                                   </div>
                                 )}
@@ -8547,180 +8664,186 @@ export default function DevForestryRoads({
                         </div>
                       )}
                       {!investigation && !roadlessView && !(shortPanePicker && isDrawing && focusedPane === 'plan') && (
-                        <div
-                          className="road-station-controller flex shrink-0 flex-wrap items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-card-foreground sm:gap-2"
-                          data-testid="road-station-controller"
-                        >
-                          {focusMode && shortPanePicker && (
-                            <RoadSelect
-                              ariaLabel="Visible road pane"
-                              title="Switch the visible road pane"
-                              className="w-20"
-                              value={focusedPane ?? 'plan'}
-                              onValueChange={(value) => showPane(value as RoadPaneId)}
-                              options={focusOptions}
-                            />
-                          )}
-                          <Button
-                            size="icon-xs"
-                            variant="outline"
-                            className="road-station-icon max-md:hidden"
-                            aria-label={playing ? 'Pause station playback' : 'Play station playback'}
-                            onClick={toggleStationPlayback}
-                          >
-                            {playing ? <Pause className="size-3" /> : <Play className="size-3" />}
-                          </Button>
-                          <StationBox
-                            selected={w.station}
-                            shown={station}
-                            length={displayedAnalysis.length}
-                            stationing={shownStationing}
-                            onType={selectTypedStation}
-                            onCommit={() => {
-                              setTypedStation((typed) => (typed ? { ...typed, committed: true } : typed))
-                              roadTourActions.observe(ROAD_TOUR_ACTIONS.station, {
-                                chainage: Math.round(w.station * 10) / 10,
-                              })
-                            }}
-                            onStep={(direction) =>
-                              selectStation(
-                                direction > 0
-                                  ? (displayedAnalysis.stations.find((s) => s.chainage > station + 0.001)?.chainage ??
-                                      displayedAnalysis.length)
-                                  : ([...displayedAnalysis.stations].reverse().find((s) => s.chainage < station - 0.001)
-                                      ?.chainage ?? 0),
-                              )
-                            }
-                          />
-                          <StationJumpMenu
-                            project={project}
-                            alignment={displayedAlignment}
-                            analysis={displayedAnalysis}
-                            station={w.station}
-                            onJump={(target) =>
-                              target.culvertId ? selectCulvert(target.culvertId) : selectStation(target.chainage)
-                            }
-                            onNotice={w.setNotice}
-                            mobileTools={
-                              mobileWorkspace
-                                ? {
-                                    playing,
-                                    onPlayback: toggleStationPlayback,
-                                    readout: `${stationReadout.station} · Z ${stationReadout.elevation} m · ${stationReadout.grade}%`,
-                                  }
-                                : undefined
-                            }
-                          />
-                          {/* A selected feature reads beside the station it spans, in the plan's selection colour,
-                              rather than as a full-width row above the panes. */}
-                          {selectedRange && !terrainProfile && (
+                        <PageStation.View>
+                          {({ selected, station, at, readout, typedNote, designOnlyGround }) => (
                             <div
-                              role="status"
-                              data-testid="road-feature-selection"
-                              className="flex min-w-0 max-w-[24rem] shrink items-center gap-1 rounded-full border border-rose-500/50 bg-rose-500/10 py-0.5 pl-2 pr-0.5 text-xs"
+                              className="road-station-controller flex shrink-0 flex-wrap items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-card-foreground sm:gap-2"
+                              data-testid="road-station-controller"
                             >
-                              <span className="size-2 shrink-0 rounded-full bg-rose-500" aria-hidden="true" />
-                              <button
-                                type="button"
-                                className="min-w-0 truncate rounded-sm text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                title={`Go to the start of ${selectedRange.label}`}
-                                onClick={() => selectStation(selectedRange.start)}
-                              >
-                                <span className="font-medium">{selectedRange.label}</span>
-                                <span className="tabular-nums text-muted-foreground">
-                                  {' · '}
-                                  {formatRoadStation(selectedRange.start)}
-                                  {selectedRange.end !== selectedRange.start
-                                    ? `–${formatRoadStation(selectedRange.end)}`
-                                    : ''}
-                                </span>
-                              </button>
+                              {focusMode && shortPanePicker && (
+                                <RoadSelect
+                                  ariaLabel="Visible road pane"
+                                  title="Switch the visible road pane"
+                                  className="w-20"
+                                  value={focusedPane ?? 'plan'}
+                                  onValueChange={(value) => showPane(value as RoadPaneId)}
+                                  options={focusOptions}
+                                />
+                              )}
                               <Button
-                                size="icon-2xs"
-                                variant="ghost"
-                                className="shrink-0 rounded-full"
-                                aria-label="Clear selection"
-                                title="Clear selection"
-                                onClick={() => w.setFeatureSelection(null)}
+                                size="icon-xs"
+                                variant="outline"
+                                className="road-station-icon max-md:hidden"
+                                aria-label={playing ? 'Pause station playback' : 'Play station playback'}
+                                onClick={toggleStationPlayback}
                               >
-                                <X className="size-3" />
+                                {playing ? <Pause className="size-3" /> : <Play className="size-3" />}
                               </Button>
-                            </div>
-                          )}
-                          <input
-                            aria-label="Linked road station"
-                            type="range"
-                            min={0}
-                            max={Math.max(1, displayedAnalysis.length)}
-                            step={1}
-                            value={station}
-                            className="min-w-16 flex-1 accent-primary focus-visible:outline-ring sm:min-w-24"
-                            onChange={(e) => selectStation(Number(e.target.value))}
-                          />
-                          {typedNote && (
-                            <span role="status" className="text-xs text-warning" data-testid="road-station-limited">
-                              {typedNote}
-                            </span>
-                          )}
-                          {/* Reserve the readout's width, including grouping commas and a minus sign, so changing digits cannot resize the slider. */}
-                          <output
-                            className="w-[34ch] shrink-0 text-left font-mono text-xs tabular-nums"
-                            data-testid="road-selected-station"
-                          >
-                            {at && at.groundElevation === null && designOnlyGround !== null ? (
-                              // A design without terrain is a mode: its ground, if the file gave any, is shown plainly.
-                              <span
-                                className="block text-left font-sans text-muted-foreground"
-                                data-testid="road-station-design-only"
-                              >
-                                {designOnlyGround === 'none'
-                                  ? `Design only at ${formatRoadStation(station)}: no terrain under this road.`
-                                  : `${formatRoadStation(station)} · ground ${designOnlyGround.toFixed(2)} m, from the design file`}
-                              </span>
-                            ) : (
-                              <span className="grid grid-cols-[9ch_15ch_10ch] whitespace-nowrap">
-                                <span className="truncate" data-station-reading="station" title="Station">
-                                  {stationReadout.station}
-                                </span>
-                                {at && (at.groundElevation === null || at.section.some((p) => p.ground === null)) ? (
-                                  // A terrain gap keeps the readout to one line: a triangle in the elevation slot,
-                                  // with the full sentence for screen readers.
-                                  <span
-                                    className="flex items-center gap-1 truncate border-l border-border pl-2 text-warning"
-                                    data-station-reading="elevation"
-                                    data-testid="road-station-terrain-gap"
+                              <StationBox
+                                selected={selected}
+                                shown={station}
+                                length={displayedAnalysis.length}
+                                stationing={shownStationing}
+                                onType={selectTypedStation}
+                                onCommit={() => {
+                                  setTypedStation((typed) => (typed ? { ...typed, committed: true } : typed))
+                                  roadTourActions.observe(ROAD_TOUR_ACTIONS.station, {
+                                    chainage: Math.round(selected * 10) / 10,
+                                  })
+                                }}
+                                onStep={(direction) =>
+                                  selectStation(
+                                    direction > 0
+                                      ? (displayedAnalysis.stations.find((s) => s.chainage > station + 0.001)
+                                          ?.chainage ?? displayedAnalysis.length)
+                                      : ([...displayedAnalysis.stations]
+                                          .reverse()
+                                          .find((s) => s.chainage < station - 0.001)?.chainage ?? 0),
+                                  )
+                                }
+                              />
+                              <StationJumpMenu
+                                project={project}
+                                alignment={displayedAlignment}
+                                analysis={displayedAnalysis}
+                                station={selected}
+                                onJump={(target) =>
+                                  target.culvertId ? selectCulvert(target.culvertId) : selectStation(target.chainage)
+                                }
+                                onNotice={w.setNotice}
+                                mobileTools={
+                                  mobileWorkspace
+                                    ? {
+                                        playing,
+                                        onPlayback: toggleStationPlayback,
+                                        readout: `${readout.station} · Z ${readout.elevation} m · ${readout.grade}%`,
+                                      }
+                                    : undefined
+                                }
+                              />
+                              {/* A selected feature reads beside the station it spans, in the plan's selection colour,
+                              rather than as a full-width row above the panes. */}
+                              {selectedRange && !terrainProfile && (
+                                <div
+                                  role="status"
+                                  data-testid="road-feature-selection"
+                                  className="flex min-w-0 max-w-[24rem] shrink items-center gap-1 rounded-full border border-rose-500/50 bg-rose-500/10 py-0.5 pl-2 pr-0.5 text-xs"
+                                >
+                                  <span className="size-2 shrink-0 rounded-full bg-rose-500" aria-hidden="true" />
+                                  <button
+                                    type="button"
+                                    className="min-w-0 truncate rounded-sm text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                    title={`Go to the start of ${selectedRange.label}`}
+                                    onClick={() => selectStation(selectedRange.start)}
                                   >
-                                    <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-                                    <span aria-hidden className="truncate">
-                                      {at.groundElevation === null ? 'No ground' : `Z ${stationReadout.elevation} m`}
+                                    <span className="font-medium">{selectedRange.label}</span>
+                                    <span className="tabular-nums text-muted-foreground">
+                                      {' · '}
+                                      {formatRoadStation(selectedRange.start)}
+                                      {selectedRange.end !== selectedRange.start
+                                        ? `–${formatRoadStation(selectedRange.end)}`
+                                        : ''}
                                     </span>
-                                    <span className="sr-only">
-                                      {at.groundElevation === null
-                                        ? 'No ground elevation'
-                                        : 'Terrain gaps in the cross-section'}{' '}
-                                      at {formatRoadStation(station)}. Import a DEM with coverage here in Terrain.
-                                    </span>
+                                  </button>
+                                  <Button
+                                    size="icon-2xs"
+                                    variant="ghost"
+                                    className="shrink-0 rounded-full"
+                                    aria-label="Clear selection"
+                                    title="Clear selection"
+                                    onClick={() => w.setFeatureSelection(null)}
+                                  >
+                                    <X className="size-3" />
+                                  </Button>
+                                </div>
+                              )}
+                              <input
+                                aria-label="Linked road station"
+                                type="range"
+                                min={0}
+                                max={Math.max(1, displayedAnalysis.length)}
+                                step={1}
+                                value={station}
+                                className="min-w-16 flex-1 accent-primary focus-visible:outline-ring sm:min-w-24"
+                                onChange={(e) => selectStation(Number(e.target.value))}
+                              />
+                              {typedNote && (
+                                <span role="status" className="text-xs text-warning" data-testid="road-station-limited">
+                                  {typedNote}
+                                </span>
+                              )}
+                              {/* Reserve the readout's width, including grouping commas and a minus sign, so changing digits cannot resize the slider. */}
+                              <output
+                                className="w-[34ch] shrink-0 text-left font-mono text-xs tabular-nums"
+                                data-testid="road-selected-station"
+                              >
+                                {at && at.groundElevation === null && designOnlyGround !== null ? (
+                                  // A design without terrain is a mode: its ground, if the file gave any, is shown plainly.
+                                  <span
+                                    className="block text-left font-sans text-muted-foreground"
+                                    data-testid="road-station-design-only"
+                                  >
+                                    {designOnlyGround === 'none'
+                                      ? `Design only at ${formatRoadStation(station)}: no terrain under this road.`
+                                      : `${formatRoadStation(station)} · ground ${designOnlyGround.toFixed(2)} m, from the design file`}
                                   </span>
                                 ) : (
-                                  <span
-                                    className="truncate border-l border-border pl-2"
-                                    data-station-reading="elevation"
-                                    title="Ground elevation"
-                                  >
-                                    Z {stationReadout.elevation} m
+                                  <span className="grid grid-cols-[9ch_15ch_10ch] whitespace-nowrap">
+                                    <span className="truncate" data-station-reading="station" title="Station">
+                                      {readout.station}
+                                    </span>
+                                    {at &&
+                                    (at.groundElevation === null || at.section.some((p) => p.ground === null)) ? (
+                                      // A terrain gap keeps the readout to one line: a triangle in the elevation slot,
+                                      // with the full sentence for screen readers.
+                                      <span
+                                        className="flex items-center gap-1 truncate border-l border-border pl-2 text-warning"
+                                        data-station-reading="elevation"
+                                        data-testid="road-station-terrain-gap"
+                                      >
+                                        <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+                                        <span aria-hidden className="truncate">
+                                          {at.groundElevation === null ? 'No ground' : `Z ${readout.elevation} m`}
+                                        </span>
+                                        <span className="sr-only">
+                                          {at.groundElevation === null
+                                            ? 'No ground elevation'
+                                            : 'Terrain gaps in the cross-section'}{' '}
+                                          at {formatRoadStation(station)}. Import a DEM with coverage here in Terrain.
+                                        </span>
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className="truncate border-l border-border pl-2"
+                                        data-station-reading="elevation"
+                                        title="Ground elevation"
+                                      >
+                                        Z {readout.elevation} m
+                                      </span>
+                                    )}
+                                    <span
+                                      className="truncate border-l border-border pl-2"
+                                      data-station-reading="grade"
+                                      title="Grade"
+                                    >
+                                      {readout.grade}%
+                                    </span>
                                   </span>
                                 )}
-                                <span
-                                  className="truncate border-l border-border pl-2"
-                                  data-station-reading="grade"
-                                  title="Grade"
-                                >
-                                  {stationReadout.grade}%
-                                </span>
-                              </span>
-                            )}
-                          </output>
-                        </div>
+                              </output>
+                            </div>
+                          )}
+                        </PageStation.View>
                       )}
                     </main>
                   </MetricSummaryLayout>
@@ -8863,7 +8986,10 @@ export default function DevForestryRoads({
       >
         {/* Only a running lesson listens to which sections are open (`section-open-reporter.ts`). */}
         <SectionOpenReporterContext.Provider value={tourLaunch ? reportSection : null}>
-          {workspace}
+          {/* The selected station: only the panes inside PageStation.View re-render when it moves. */}
+          <PageStation.Root store={stationStore} view={stationViewOf} viewRef={stationViewRef}>
+            {workspace}
+          </PageStation.Root>
         </SectionOpenReporterContext.Provider>
       </RibbonPaneHost.Provider>
     </PanelWindowProvider>

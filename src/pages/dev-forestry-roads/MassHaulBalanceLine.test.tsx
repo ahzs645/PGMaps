@@ -171,7 +171,7 @@ describe('what-if totals with a loop at a road end', () => {
     await act(async () => {
       renderer = create(createElement(BalanceWhatIfPanel, { ...props, result: balanceWhatIf(curve, 0, null) }), {
         createNodeMock: (element) => ({
-          focus: () => focused.push(String(element.props['data-testid'] ?? element.type)),
+          focus: () => focused.push(String((element.props as Record<string, unknown>)['data-testid'] ?? element.type)),
         }),
       })
     })

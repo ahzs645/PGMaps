@@ -575,20 +575,23 @@ export function TerrainPreview({
   const [detail, setDetail] = useState<number[] | null>(null)
   const [interacted, setInteracted] = useState(false)
   const [wheelSvg, setWheelSvg] = useState<SVGSVGElement | null>(null)
-  const dragFrame = useRef<number>()
-  const pointerStart = useRef<[number, number]>()
-  const cameraView = useRef<CameraView>()
+  const dragFrame = useRef<number | undefined>(undefined)
+  const pointerStart = useRef<[number, number] | undefined>(undefined)
+  const cameraView = useRef<CameraView | undefined>(undefined)
   // The depth test and the batters it lets through, kept while the camera and geometry hold still, so
   // a station scrub neither rebuilds the buffer nor repaints the ground.
-  const occlusionCache = useRef<{
-    key: string
-    occluders: unknown
-    showEarthwork: boolean
-    visible: ReturnType<typeof occlusionTest>['visible']
-    earthwork: Face[]
-    road: Face[]
-    cover: OcclusionCover | null
-  }>()
+  const occlusionCache = useRef<
+    | {
+        key: string
+        occluders: unknown
+        showEarthwork: boolean
+        visible: ReturnType<typeof occlusionTest>['visible']
+        earthwork: Face[]
+        road: Face[]
+        cover: OcclusionCover | null
+      }
+    | undefined
+  >(undefined)
   const groundLayer = useRef<HTMLCanvasElement | null>(null)
   // Wheel events can arrive several times per frame; each builds on the last one, not the last render.
   const live = useRef({ zoom, look })

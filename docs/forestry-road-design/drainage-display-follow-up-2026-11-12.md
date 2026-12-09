@@ -129,9 +129,9 @@ emulating a viewport, not work; measure the pane with long-animation-frame entri
 1. **Unattributed timer work after a station click.** About 45 ms (dev) runs in a `setTimeout`
    after each click; long-animation-frame entries do not name its source. A CPU profile of a
    station click would say which effect it is.
-2. **The page re-renders on every station change.** `station` is page state, so every pane that
-   is not memoized reconciles on each click (40–85 ms in dev). The design sidebar already reads
-   the station through `useLiveStation`; the profile and detail panes could follow.
+2. **The page re-renders on every station change.** Done 9 December 2026: the station is held in
+   a store outside page state and each pane subscribes (`stationStore.ts`, `roadStation.tsx`;
+   measured in `station-scrub-2026-12-09.md`).
 3. **Zoom stops on LiDAR.** `STREAM_ZOOM_STOPS` was chosen on one 22.4 m road. On 1 m terrain
    sheet-flow strips are rare and widths run larger, so the stops should be checked on the
    published LiDAR road before they are relied on there.

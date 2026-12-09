@@ -364,3 +364,54 @@ export function assessCostReadiness(
     flags,
   }
 }
+
+/** What a headline estimate leaves out, as short phrases for the line beside the total. */
+export interface CostExclusions {
+  /** The same list `unpricedQuantities` gives, so a caller that counts it does not compute it twice. */
+  unpriced: UnpricedQuantity[]
+  /**
+   * Plain phrases, most consequential first, such as "3 culverts unpriced" or "haul not allocated".
+   * Empty when the estimate leaves nothing out that the model can name; that is not a statement
+   * that the estimate is complete (the project-scope prompt in Review still stands).
+   */
+  phrases: string[]
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-CA')} ${n === 1 ? one : many}`
+
+/**
+ * The short form of what `assessCostReadiness` flags, read from the same analysis, so the total and
+ * Review never disagree about what is left out. Nothing here adds a cost or judges a rate.
+ */
+export function costExclusions(analysis: RoadAnalysis, alignment: Alignment, settings: RoadSettings): CostExclusions {
+  if (!analysis.stations.length) return { unpriced: [], phrases: [] }
+  const unpriced = unpricedQuantities(analysis, alignment, settings)
+  const result = analysis.engineering
+  const engineering = alignment.engineering
+  const phrases: string[] = []
+  if (analysis.invalidInput) phrases.push('invalid input left out')
+  const haul = result?.haul.optimizationStatus
+  if (haul === 'infeasible') phrases.push('material plan infeasible')
+  else if (haul === 'unsolved') phrases.push('material plan not solved')
+  if (!hasCompleteCoverage(analysis)) {
+    const missing = Math.max(0, analysis.length - analysis.completeLength)
+    phrases.push(`${Math.round(missing).toLocaleString('en-CA')} m without complete sections`)
+  }
+  const culverts = unpriced.filter((item) => item.rowId === 'structures').length
+  if (culverts) phrases.push(`${plural(culverts, 'culvert')} unpriced`)
+  const others = unpriced.length - culverts
+  if (others) phrases.push(`${plural(others, 'other item')} unpriced`)
+  const hasEarthwork = analysis.cutVolumeM3 > EPS || analysis.fillVolumeM3 > EPS
+  if (hasEarthwork && !engineering?.haul.enabled) phrases.push('haul not allocated')
+  else if (
+    result?.haul.enabled &&
+    !materialPlanMissing(result.haul) &&
+    (result.haul.unallocatedBorrowM3 > EPS || result.haul.unallocatedWasteM3 > EPS)
+  )
+    phrases.push('some borrow or waste has no site')
+  const crossings = crossingsWithoutStructure(analysis, engineering).length
+  if (crossings) phrases.push(`${plural(crossings, 'stream crossing')} without a structure`)
+  const beyond = (engineering?.culverts ?? []).filter((culvert) => culvert.chainage > analysis.length + EPS).length
+  if (beyond) phrases.push(`${plural(beyond, 'culvert')} past the road end`)
+  return { unpriced, phrases }
+}

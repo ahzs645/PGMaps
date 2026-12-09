@@ -20,6 +20,7 @@ import {
   type ConnectorCheckOptions,
 } from './connectorCheckOptions'
 import { sectionCrossfall, templateAt } from './templates'
+import { convexHull, footprintHalfWidth } from './footprintEncroachment'
 import { resolveConstraint } from './constraints'
 import { conservativeRiparianRadiusM, riparianArea } from './riparian'
 import type {
@@ -98,22 +99,6 @@ const boxOf = (points: XY[]): Box => [
 ]
 const overlaps = (a: Box, b: Box, padding: number) =>
   a[0] <= b[2] + padding && a[2] >= b[0] - padding && a[1] <= b[3] + padding && a[3] >= b[1] - padding
-function convexHull(points: XY[]): XY[] {
-  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
-  const cross = (a: XY, b: XY, c: XY) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-  const half = (items: XY[]) => {
-    const out: XY[] = []
-    for (const point of items) {
-      while (out.length > 1 && cross(out[out.length - 2], out[out.length - 1], point) <= 1e-10) out.pop()
-      out.push(point)
-    }
-    return out
-  }
-  const lower = half(sorted),
-    upper = half([...sorted].reverse())
-  const ring = [...lower.slice(0, -1), ...upper.slice(0, -1)]
-  return ring.length >= 3 ? [...ring, ring[0]] : []
-}
 /** Tangent directions from the compiled pieces, including linearly varying clothoid curvature. */
 function pieceHeadings(
   piece: ReturnType<typeof horizontalGeometry>[number],
@@ -631,11 +616,7 @@ function checkConnectorInChainage({
     // Each convex strip covers the entire interpolated daylight prism, not only its sample points.
     // An additional bounded curvature envelope covers the swept offsets between dense sections.
     const side = (station: RoadStation, name: 'left' | 'right') =>
-      Math.max(
-        name === 'left' ? station.leftWidth : station.rightWidth,
-        Math.abs((name === 'left' ? station.leftDaylightM : station.rightDaylightM) ?? 0),
-        (name === 'left' ? station.leftClearingM : station.rightClearingM) ?? 0,
-      ) + options.clearingExtraM
+      footprintHalfWidth(station, name) + options.clearingExtraM
     const maxK = Math.max(
       0,
       ...geometry.flatMap((piece) =>

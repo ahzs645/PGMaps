@@ -48,7 +48,7 @@ export function PortalDraftReview({
   const [error, setError] = useState(''),
     [loading, setLoading] = useState(false),
     [page, setPage] = useState(0)
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController | undefined>(undefined)
   const localSchemas = useLocalWorkbenchRecords('schema')
   const localPresets = useLocalWorkbenchRecords('match-preset')
   const [cacheBusy, setCacheBusy] = useState(false)
