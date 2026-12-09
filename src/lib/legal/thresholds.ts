@@ -399,7 +399,8 @@ export function unitProblems(p: Pack): string[] {
         const rhs = c.value
         const parameter =
           typeof rhs === 'object' && !Array.isArray(rhs) ? p.parameters.find((x) => x.id === rhs.parameter) : undefined
-        if (!fact.unit) problems.push(`${p.id}@${p.version} ${rule} ${where}: ${fact.id} is compared with a number but has no unit.`)
+        if (!fact.unit)
+          problems.push(`${p.id}@${p.version} ${rule} ${where}: ${fact.id} is compared with a number but has no unit.`)
         else if (parameter && parameter.unit !== fact.unit)
           problems.push(
             `${p.id}@${p.version} ${rule} ${where}: ${fact.id} is in ${fact.unit}, parameter ${parameter.id} in ${parameter.unit ?? 'no unit'}.`,
