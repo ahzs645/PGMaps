@@ -1,0 +1,206 @@
+"""How close each change to the engine brings a tile's CHM and bare earth to FAIB's (README.md,
+"Closer to FAIB"). Runs on a VM with `rs_tile` built; only figures come back.
+
+    python3 closer_job.py OUT --centres 092L072444,094A072114 [--variants base,q,qo,qob] [--trace qob]
+
+For each centre sheet: FAIB's finished sheets round it (its product index), the centre's LidarBC
+file and those of the sheets whose grids touch its grid, FAIB's ZIP for each grid. Then the centre's
+products made several ways (`VARIANTS`: each a set of the engine's switches, alone or with the
+neighbours' 20 m borders), each compared with FAIB's on every cell of FAIB's grid:
+
+- **same**: both have the cell, within 0.5 cm (the CHM) or 0.5 cm (the bare earth);
+- **ours only** / **FAIB's only**: one has the cell and the other has not, split into cells inside
+  the centre's own LidarBC tile (its header's extent moved to BC Albers) and outside it;
+- the same figures on the inner cells (50 m in from the grid's edge), as the first field tests counted.
+
+`--trace` names the variant whose remaining differences `trace_faib.py` follows return by return.
+Writes OUT/<centre>.json and prints one line a variant.
+"""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import json
+import os
+import re
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(HERE.parent))
+import area_rs_job as ar  # noqa: E402
+from reproject import to_bc_albers  # noqa: E402
+
+WORK = Path("/content/closer")
+BIN = ar.BIN
+# --albers alone (the exact formula): the 25 m lattice is within 2 µm, enough to move a return across
+# a half-centimetre when positions are rounded to the centimetre
+COMMON = "--albers"
+Q = {"QUANTIZE": "0.01"}
+O = {"DROP_OVERLAP": "1"}
+OC = {"DROP_OVERLAP": "chm"}
+E = {"CELL_EDGE": "up"}
+VARIANTS = {
+    # name: (switches, neighbours' borders)
+    "base": ({}, False),
+    "q": (Q, False),
+    "o": (O, False),
+    "qo": ({**Q, **O}, False),
+    "qoc": ({**Q, **OC}, False),
+    "qoe": ({**Q, **O, **E}, False),
+    "b": ({}, True),
+    "qob": ({**Q, **O}, True),
+    "qocb": ({**Q, **OC}, True),
+    "qoeb": ({**Q, **O, **E}, True),
+}
+
+
+def run(cmd: str, env: dict) -> dict:
+    full = " ".join(f"{k}={v}" for k, v in env.items()) + " " + cmd
+    return json.loads(ar.sh(full).strip().splitlines()[-1])
+
+
+def footprint(laz: Path, transform, shape) -> np.ndarray:
+    """The tile's own extent (its header's box in UTM, moved to BC Albers) as a mask on FAIB's grid."""
+    import laspy
+    from rasterio.features import rasterize
+    from shapely.geometry import Polygon
+
+    with laspy.open(laz) as f:
+        (x0, y0), (x1, y1) = f.header.mins[:2], f.header.maxs[:2]
+    zone = int(re.search(r"utm(\d\d)", laz.name).group(1))
+    t = np.linspace(0, 1, 200)
+    xs = np.concatenate([x0 + (x1 - x0) * t, np.full(200, x1), x1 - (x1 - x0) * t, np.full(200, x0)])
+    ys = np.concatenate([np.full(200, y0), y0 + (y1 - y0) * t, np.full(200, y1), y1 - (y1 - y0) * t])
+    ax, ay = to_bc_albers(np, xs, ys, zone)
+    return rasterize([(Polygon(zip(ax, ay)), 1)], out_shape=shape, transform=transform, fill=0).astype(bool)
+
+
+def compare(ours: Path, ref: str, inside: np.ndarray) -> dict:
+    import rasterio
+
+    with rasterio.open(ref) as s:
+        fbem, fchm = s.read().astype(np.float64)
+        h, w = s.height, s.width
+    inner = np.zeros((h, w), bool)
+    inner[50:-50, 50:-50] = True
+    out = {}
+    for name, f, a in (("chm", fchm, np.fromfile(ours / "chm.f32", "<f4").reshape(h, w)), ("bem", fbem, np.fromfile(ours / "bem.f32", "<f4").reshape(h, w))):
+        o_has, f_has = ~np.isnan(a), ~np.isnan(f)
+        both = o_has & f_has
+        same = both & (np.abs(a - f) < 0.005)
+        filled = int((o_has | f_has).sum())
+        out[name] = {
+            "cells_filled_in_either": filled,
+            "same_share_of_either": round(float(same.sum() / max(filled, 1)), 4),
+            "same_share_of_both": round(float(same.sum() / max(both.sum(), 1)), 4),
+            "same_inner": round(float((same & inner).sum() / max((both & inner).sum(), 1)), 4),
+            "within_10cm_of_both": round(float((both & (np.abs(a - f) <= 0.10)).sum() / max(both.sum(), 1)), 4),
+            "ours_only": {"inside_tile": int((o_has & ~f_has & inside).sum()), "outside_tile": int((o_has & ~f_has & ~inside).sum())},
+            "faib_only": {"inside_tile": int((~o_has & f_has & inside).sum()), "outside_tile": int((~o_has & f_has & ~inside).sum())},
+            "differ_inside_tile": int((both & ~same & inside).sum()),
+            "differ_outside_tile": int((both & ~same & ~inside).sum()),
+        }
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--centres", required=True)
+    ap.add_argument("--variants", default=",".join(VARIANTS))
+    ap.add_argument("--trace", default="qob")
+    a = ap.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
+    WORK.mkdir(exist_ok=True)
+    ar.WORK = WORK
+    for centre in a.centres.split(","):
+        t0 = time.time()
+        tiles = ar.choose(16, centre)
+        if not tiles or tiles[0]["sheet"] != centre:
+            print(centre, "not among FAIB's finished sheets with a LidarBC file", flush=True)
+            continue
+
+        def get_grid(t):
+            d = WORK / t["sheet"]
+            d.mkdir(exist_ok=True)
+            z = d / "faib.zip"
+            ar.fetch(t["zip"], z)
+            with zipfile.ZipFile(z) as zf:
+                for name in zf.namelist():
+                    if "bem_chm" in name and name.endswith(".tif"):
+                        zf.extract(name, d)
+                        t["ref"] = str(d / name)
+            t["grid"] = ar.grid_of(t["ref"])
+            t["dir"] = d
+            return t
+
+        with cf.ThreadPoolExecutor(16) as ex:
+            tiles = [t for t in ex.map(get_grid, tiles) if "ref" in t]
+        c = tiles[0]
+        ns = [t for t in tiles[1:] if ar.touches(c["grid"], t["grid"])]
+        by = {t["sheet"]: t for t in tiles}
+        for t in ns:
+            t["neighbours"] = [c["sheet"]]
+        c["neighbours"] = [t["sheet"] for t in ns]
+
+        def get_laz(t):
+            t["path"] = t["dir"] / Path(t["laz"]).name
+            ar.fetch(t["laz"], t["path"])
+            return t
+
+        with cf.ThreadPoolExecutor(12) as ex:
+            list(ex.map(get_laz, [c, *ns]))
+        import rasterio
+
+        with rasterio.open(c["ref"]) as s:
+            inside = footprint(c["path"], s.transform, (s.height, s.width))
+        g = ",".join(str(v) for v in c["grid"])
+        summary = {"centre": centre, "neighbours": len(ns), "inside_tile_cells": int(inside.sum()), "variants": {}}
+        for name in a.variants.split(","):
+            env, borders = VARIANTS[name]
+            out = c["dir"] / name
+            nb = ""
+            if borders:
+                for t in ns:
+                    tg = ",".join(str(v) for v in t["grid"])
+                    run(f"{BIN} {t['path']} {t['dir']}/rd {COMMON} --grid {tg} --border-out {t['dir']}/{name}.border "
+                        f"--border-boxes {ar.border_boxes(t, by)} --read-only", env)
+                nb = "--neighbours " + ",".join(f"{t['dir']}/{name}.border" for t in ns)
+            j = run(f"{BIN} {c['path']} {out} {COMMON} --grid {g} {nb}", env)
+            r = compare(out, c["ref"], inside)
+            r["env"], r["borders"], r["total_s"] = env, borders, j["timings_s"]["total_s"]
+            summary["variants"][name] = r
+            print(centre, name, json.dumps({k: r["chm"][k] for k in ("same_share_of_both", "same_inner", "ours_only", "faib_only")}),
+                  "bem", r["bem"]["same_share_of_both"], flush=True)
+            if name != a.trace:
+                for f in ("chm.f32", "bem.f32"):
+                    (out / f).unlink(missing_ok=True)
+            for t in ns:
+                (t["dir"] / f"{name}.border").unlink(missing_ok=True)
+        if a.trace in summary["variants"]:
+            env, _ = VARIANTS[a.trace]
+            zone = re.search(r"utm(\d\d)", c["path"].name).group(1)
+            try:
+                tr = ar.sh(f"python3 -I {HERE / 'trace_faib.py'} {c['path']} {c['ref']} {c['dir'] / a.trace} {zone} {a.out / (centre + '_trace.json')} "
+                           f"--quantize {env.get('QUANTIZE', 0)} --overlap {env.get('DROP_OVERLAP', 'keep')} --edge {env.get('CELL_EDGE', 'down')}")
+                summary["trace"] = json.loads(tr.strip().splitlines()[-1])
+                print(centre, "trace", json.dumps(summary["trace"])[:3000], flush=True)
+            except RuntimeError as e:
+                print(centre, "trace failed", str(e)[-1500:], flush=True)
+        summary["wall_s"] = round(time.time() - t0, 1)
+        (a.out / f"{centre}.json").write_text(json.dumps(summary, indent=1))
+        for t in [c, *ns]:
+            t["path"].unlink(missing_ok=True)
+    print("CLOSER DONE", flush=True)
+
+
+if __name__ == "__main__":
+    os.environ.setdefault("PYTHONUNBUFFERED", "1")
+    main()

@@ -36,7 +36,9 @@
 //!   Heights for the metrics are rounded to the file's z scale first, as FAIB's `lasheight -replace_z` stores
 //!   them (`HEIGHT_STEP=0` leaves them unrounded).
 //! - `QUANTIZE=M` rounds positions (in the output CRS) and CHM values to M metres; `DROP_OVERLAP=1`
-//!   drops overlap returns (class 12 or the overlap flag). Both are for tracing differences from FAIB.
+//!   drops overlap returns (class 12 or the overlap flag), `DROP_OVERLAP=chm` keeps them in the ground
+//!   but not in the CHM; `CELL_EDGE=up` puts a return exactly on a row's edge in the cell above, as
+//!   LAStools' `lasgrid` does (CPU path only). All are for tracing differences from FAIB.
 //! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
 //!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path,
 //!   reports how many cells agree, and traces the CHM cells more than 1 cm apart return by return. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
@@ -256,6 +258,7 @@ const GROUND: u8 = 1; // class 2, not withheld
 const METRIC: u8 = 2; // classes 1, 3, 4, 5: what FAIB's lascanopy commands keep
 const FIRST: u8 = 4; // return number 1
 const KEPT: u8 = 16; // while reading only: the return is kept (never stored; metrics::HELD is 8)
+const OVER: u8 = 32; // the overlap flag or class 12, kept when `DROP_OVERLAP=chm`
 
 fn read_bytes(f: &mut std::fs::File, at: u64, len: usize) -> Vec<u8> {
     use std::io::{Read, Seek, SeekFrom};
@@ -338,6 +341,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
     // pipeline reprojects to BC Albers at 0.01 m); `DROP_OVERLAP=1`: the overlap flag or class 12 dropped
     let quantum: f64 = std::env::var("QUANTIZE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
     let drop_overlap = std::env::var("DROP_OVERLAP").map(|v| v == "1").unwrap_or(false);
+    let mark_overlap = std::env::var("DROP_OVERLAP").map(|v| v == "chm").unwrap_or(false);
     let batch_points: usize = std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse().ok()).unwrap_or(8_000_000);
     // the origin: given (a neighbour takes the tile's), else the centre of the header's extent
     let (ox, oy) = origin.unwrap_or_else(|| {
@@ -381,7 +385,8 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
             .par_chunks_exact(item_size)
             .map(|p| {
                 let (cls, held, ret) = if extended { (p[16], (p[15] >> 2) & 1 == 1, p[14] & 0x0F) } else { (p[15] & 0x1F, p[15] >> 7 == 1, p[14] & 0x07) };
-                if cls == 7 || cls == 18 || (drop_overlap && (cls == 12 || (extended && (p[15] >> 3) & 1 == 1))) {
+                let over = cls == 12 || (extended && (p[15] >> 3) & 1 == 1);
+                if cls == 7 || cls == 18 || (drop_overlap && over) {
                     return Some((f64::NAN, 0.0, 0.0, 1));
                 }
                 let x = i32_at(p, 0) as f64 * scale[0] + offset[0];
@@ -401,7 +406,8 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                 let f = if cls == 2 && !held { GROUND } else { 0 }
                     | if matches!(cls, 1 | 3 | 4 | 5) { METRIC } else { 0 }
                     | if ret == 1 { FIRST } else { 0 }
-                    | if held { metrics::HELD } else { 0 };
+                    | if held { metrics::HELD } else { 0 }
+                    | if mark_overlap && over { OVER } else { 0 };
                 Some((x, y, z, f | KEPT))
             })
             .collect();
@@ -412,7 +418,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                     r.x.push((*x - ox) as f32);
                     r.y.push((*y - oy) as f32);
                     r.z.push(*z);
-                    r.flags.push(f & 15);
+                    r.flags.push(f & (15 | OVER));
                     if f & metrics::HELD != 0 {
                         held += 1;
                     }
@@ -502,6 +508,9 @@ struct ChunkOut {
 
 #[allow(clippy::too_many_arguments)]
 fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held_in: &[Vec<u32>], cells: Option<&metrics::Cells>, ncx: usize, x0: f64, y1: f64, w: usize, h: usize, res: f64) -> Vec<ChunkOut> {
+    // `CELL_EDGE=up`: a return exactly on a row's edge goes in the cell above it, as LAStools'
+    // `lasgrid` counts rows up from the bottom; by default it goes in the cell below
+    let edge_up = std::env::var("CELL_EDGE").map(|v| v == "up").unwrap_or(false);
     (0..ground_in.len())
         .into_par_iter()
         .map(|k| {
@@ -549,7 +558,11 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                     }
                     let hgt = hgt.max(0.0);
                     let col = ((p.x / res).floor() as isize).clamp(0, cw as isize - 1) as usize;
-                    let row = ((-p.y / res).floor() as isize).clamp(0, ch as isize - 1) as usize;
+                    if r.flags[i] & OVER != 0 {
+                        continue;
+                    }
+                    let down = -p.y / res;
+                    let row = (if edge_up { down.ceil() - 1.0 } else { down.floor() } as isize).clamp(0, ch as isize - 1) as usize;
                     let cell = &mut o.chm[row * cw + col];
                     if cell.is_nan() || hgt > *cell {
                         *cell = hgt;
