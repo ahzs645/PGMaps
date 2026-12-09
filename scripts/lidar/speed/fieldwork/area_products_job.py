@@ -381,9 +381,13 @@ def finish(a, order: list[dict], poly, listed: int):
     parts = [json.loads(p.read_text()) for p in sorted(a.out.glob("run_part*.json"))]
     run = {"tiles": len(order), "tiles_made": len(have), "missing": missing, "files_listed": listed, "area_ha": round(poly.area / 1e4, 1),
            "buffer_m": a.buffer_m, "rs_tile_flags": COMMON, "parts": parts,
-           "returns": sum(int(r["returns"]) for r in rows), "machine_s": round(sum(float(r["products_s"]) + float(r["read_s"]) for r in rows), 1)}
+           "machine_s": round(sum(float(r["products_s"]) + float(r["read_s"]) for r in rows), 1)}
+    # a tile two machines both made (one sharing a slow part's tiles) counts once; its processor time stays in machine_s
     seen = set()
-    rows = [r for r in rows if not (r["tile"] in seen or seen.add(r["tile"]))]
+    once = [r for r in rows if not (r["tile"] in seen or seen.add(r["tile"]))]
+    run["made_twice"] = len(rows) - len(once)
+    rows = once
+    run["returns"] = sum(int(r["returns"]) for r in rows)
     with open(WORK / "tiles.csv", "w", newline="") as f:
         if rows:
             w = csv.DictWriter(f, fieldnames=list(rows[0]))
