@@ -50,6 +50,12 @@ and a 3 × 3 block of Eaglet's tiles. FAIB's products were read from its own dis
   products. Per 100 million returns: 17 s on an L4 GPU, 30 s on 8 vCPUs (the cheapest, $0.004), 65 s
   on a T4 GPU with 2 vCPUs. 120 tiles (9.3 billion returns) took 77 minutes on one L4, held by
   downloads at 11 MB/s.
+- **Getting closer to FAIB (9 December, below):** with positions on FAIB's centimetre lattice, overlap
+  returns left out, a return on a row's edge put in the row above, and only the tile's own returns in
+  the CHM (now the engine's defaults), the CHM is FAIB's to the centimetre on a median 98.9 % of the
+  cells both fill (98.0–99.5 %) and within 10 cm on 99.91 %, at the same speed. The three tiles that
+  stayed near 80 % were water: FAIB leaves sea, lakes and open wetland water out of its CHM. What is
+  left is mostly 1 cm of height where the two ground TINs differ by millimetres.
 
 ## Downloads
 
@@ -347,7 +353,8 @@ the 21 tiles) and puts it down to the first cause that explains it:
 With both changes the median tile goes from 87.6 % of inner CHM cells the same to 95.6 %, and every
 tile gains; three tiles (two CWH, one SBPS) stay at 78–82 %. FAIB rounds coordinates to its
 centimetre lattice when it reprojects, and its CHM leaves the overlap returns out: making both the
-engine's default is the change these figures argue for. They are options for now.
+engine's default is the change these figures argue for. Both are the defaults since 9 December, with
+a third rule found after (see _Getting closer to FAIB_); the three low tiles were water.
 
 ### 3. Metric bands and treetops
 
@@ -439,9 +446,11 @@ every 13 s once the returns are there: no tile waited for its own decoding.
 The run was held by its downloads: LidarBC's store gave 10.7 MB/s through 4 streams that evening,
 against 85–110 MB/s through 24 streams in the download test, and the worker waited for returns 39 % of
 the time. With the borders in, a tile's edge cells agree with FAIB's as well as its inner cells (89.3
-and 89.5 %). The cells filled in our products and empty in FAIB's (a median of 157,666 a tile) lie in
-FAIB's grid outside the tile's own footprint, which FAIB leaves empty and the borders fill (the
-edge test above found 244,861 such cells in one tile's grid).
+and 89.5 %). The cells filled in our products and empty in FAIB's (a median of 157,666 a tile) were
+put down here to FAIB's grid outside the tile's footprint. That was wrong: FAIB's CHM holds only the
+tile's own returns, so the neighbours' borders filled cells FAIB leaves empty; with the CHM made from
+the tile's own returns (the default since 9 December) they are 0–7,233 a tile, except where FAIB
+leaves water out (see _Getting closer to FAIB_).
 
 A second run of 40 tiles with 16 streams, to see the worker kept busy, did not finish: its VM was
 reclaimed before the first tile was done, and it was not repeated. By the download test's figures
@@ -471,6 +480,101 @@ memory with the GPU was 4.0–7.4 GB on the L4.
 Prices: the L4 VM from Google's accelerator-optimised price list; n1-highmem-2 ($0.1183) and
 n1-highmem-8 ($0.4732) from third-party price lists of Google's rates; the T4 at $0.35 an hour from
 Google's GPU price list. Spot and committed-use rates are lower and were not used.
+
+## Getting closer to FAIB (9 December 2026)
+
+Every change test 2 pointed at, and the two it could not explain (the cells one product fills, and the
+three tiles that stayed at 78–82 %), tried one at a time with `fieldwork/closer_job.py` on 8 vCPUs:
+the three lowest tiles of test 1 (two coastal CWH, one SBPS) and three typical ones, each made with and
+without its neighbours' borders and compared with FAIB's on every cell of FAIB's grid. `trace_faib.py`
+then followed each cell still different back to the return FAIB's value came from, and the winning
+rules were run again on all 21 tiles of test 1. Positions were moved to BC Albers by the exact formula
+here; the 25 m lattice of test 1 gave the same cells to within 0.01 point.
+
+### What each change does
+
+CHM cells the same to the centimetre, of the cells both products fill (the first tile's figures in the
+first four rows are from a first run of the same job):
+
+| Change | 092L072444 | 092L074131 | 092O073423 | 093B062211 | 093N048312 | 094A072114 |
+|---|---:|---:|---:|---:|---:|---:|
+| The rules of test 1 | 78.9 % | 88.8 % | 91.3 % | 89.5 % | 89.7 % | 90.7 % |
+| Positions rounded to the centimetre in BC Albers | 94.2 % | 95.2 % | 93.8 % | 94.7 % | 94.2 % | 94.4 % |
+| Overlap returns left out | 79.1 % | 89.6 % | 93.4 % | 91.1 % | 91.0 % | 92.7 % |
+| Both | 94.4 % | 96.0 % | 96.0 % | 96.4 % | 95.5 % | 96.5 % |
+| Both, and a return on a row's edge in the cell above | 98.0 % | 98.9 % | 99.1 % | 98.8 % | 98.7 % | 99.1 % |
+| … with the neighbours' borders, for the ground only | 98.2 % | 94.5 % | 99.2 % | 98.9 % | 98.8 % | 99.2 % |
+
+- **The centimetre**: rounding each return's position in BC Albers to 0.01 m, as FAIB's files store
+  it, is the largest change (+2.5 to +15 points). Doing so after the 25 m lattice instead of the exact
+  formula changed nothing.
+- **Overlap returns**: +0.2 to +2.1 points; the bare earth does not change.
+- **A row's edge**: a return exactly on the line between two rows (common once positions are on the
+  centimetre) went in the row below; LAStools' `lasgrid` counts rows up from the bottom and puts it in
+  the row above. Changing that adds another 2.4–3.6 points, more than overlap.
+- **The neighbours**: FAIB's CHM holds only the tile's own returns. With the neighbours' borders in the
+  CHM, 23,000–183,000 cells in FAIB's grid outside the tile were filled in ours and empty in FAIB's (the
+  cells test 7 put down to FAIB's footprint); taken for the ground only, none are. The borders raised
+  the bare earth by 0.1 point on five tiles and lowered both products on 092L074131 (98.2 to 98.0 % for
+  the bare earth); FAIB's products for that tile are dated January 2025 and some of its neighbours'
+  June 2026.
+- **Two rules tried and not kept**: leaving ground returns out of the CHM made 12–11,900 cells FAIB
+  fills and we no longer did, and one tile's CHM has 12,657 cells at exactly 0, which only ground returns
+  give; keeping a rounded position on its own side of a whole metre in single precision
+  (`KEEP_EDGE_SIDE=1`) changed no cell.
+
+### The three low tiles: water
+
+They were low because test 1 counted every cell one product fills as different. Our CHM fills
+373,000–436,000 cells of each that FAIB's leaves empty, in one block each: on the two coastal tiles the
+sea (FAIB's bare earth there a flat 2.1 m on one, empty on the other), and on the SBPS tile lakes and
+wetlands (36 % of those cells in the Freshwater Atlas's lakes, of which FAIB fills 1,365 of 276,151
+cells, and 51 % in its wetlands, of which FAIB fills 12 %). The returns there are classes 1 and 2, as
+elsewhere, so FAIB's CHM leaves out water it finds itself, by a rule not in its specification; ours
+cannot follow it without that rule or a water layer. Of the cells both fill, the three agree in 98–99 %.
+
+### What is left
+
+`trace_faib.py` on the cells still different, 30 m or more inside each of the six tiles (112,686
+cells):
+
+| Where FAIB's value comes from | Share |
+|---|---:|
+| A height 1 cm below our highest, the return not on a cell edge | 36.8 % |
+| No return within 1.1 cm of FAIB's value: FAIB 1 cm higher (nearest return 1 cm off in a median cell) | 38.6 % |
+| … FAIB lower | 1.9 % |
+| A return on the cell's edge that FAIB put in the next cell, or our top return on an edge | 9.2 % |
+| A return we drop (an overlap return) | 0.3 % |
+| Not settled: the trace's own TIN did not give our highest return | 13.3 % |
+
+Most of what is left is a centimetre either way: the same returns, their heights rounded to the other
+side of a half centimetre. The bare earth shows why: on the first tile ours is within 6.4 mm of FAIB's in
+98 % of cells (1st to 99th percentile of the difference −6.1 to +6.4 mm), so the two TINs interpolate a
+few millimetres apart; on the centimetre lattice many ground returns lie on one circle, where two
+triangulations may each be right and still differ. The cells on an edge are those where FAIB puts a
+return on the other side of the line by a rule not found: keeping each position on its own side of the
+metre, as double precision leaves it, changed no cell.
+
+### All 21 tiles with the new rules
+
+`rs_tile` now makes its CHM this way by default: positions and heights rounded to the centimetre,
+overlap returns dropped, a return on a row's edge in the row above, the neighbours for the ground only,
+on the CPU and GPU paths alike (`QUANTIZE=0`, `DROP_OVERLAP=0`, `CELL_EDGE=down`, `NEIGHBOUR_CHM=1` set
+each back). On the 21 tiles of test 1, each from its own returns:
+
+| | Lowest tile | Median | Highest tile |
+|---|---:|---:|---:|
+| CHM the same to the centimetre, cells both fill: rules of test 1 | 74.0 % | 89.5 % | 95.3 % |
+| The same, new rules | 98.0 % | 98.9 % | 99.5 % |
+| CHM within 10 cm: rules of test 1 | 94.2 % | 97.1 % | 99.8 % |
+| The same, new rules | 99.75 % | 99.91 % | 99.98 % |
+| Bare earth the same to the centimetre: rules of test 1 | 85.2 % | 95.2 % | 97.9 % |
+| The same, new rules | 91.6 % | 97.4 % | 98.6 % |
+| CHM the same, of the cells either fills (water counted against): new rules | 58.7 % | 98.4 % | 99.3 % |
+
+The cells our CHM fills and FAIB's does not are now 0–7,233 a tile on 13 tiles and 15,755–435,995 on
+eight, three of them the water checked above; the other five were not checked. The time is the same
+(7.8–44 s a tile on 8 vCPUs for both rules on 20 tiles; one tile took 92 s against 66 s).
 
 ## Files
 

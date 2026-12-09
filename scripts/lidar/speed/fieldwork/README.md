@@ -35,6 +35,21 @@ summary figures come back. The results are written up in
 - Test 8: per 100 million returns, 17 s on an L4, 30 s on 8 vCPUs (the cheapest), 65 s on a T4 with
   2 vCPUs.
 
+## Getting closer to FAIB (9 December 2026)
+
+- Positions on FAIB's centimetre lattice (`QUANTIZE`, default 0.01), overlap returns left out
+  (`DROP_OVERLAP`, default on), a return on a row's edge in the row above (`CELL_EDGE`, default up)
+  and only the tile's own returns in the CHM (`NEIGHBOUR_CHM`, default off) are now `rs_tile`'s
+  defaults. On the 21 tiles the CHM is FAIB's to the centimetre on a median 98.9 % of the cells both
+  fill (98.0–99.5 %, was 74–95 %), within 10 cm on 99.91 %; the bare earth 97.4 % (was 95.2 %).
+- The three tiles that stayed at 78–82 % were water: FAIB leaves sea, lakes and open wetland water out
+  of its CHM, which we fill (373,000–436,000 cells a tile).
+- Not kept: leaving ground returns out of the CHM (FAIB keeps them), keeping a position on its own side
+  of the metre (no change).
+- Left: 1 cm of height where the two ground TINs differ by millimetres (about three quarters of the
+  cells that still differ).
+- `faib_sample_job.sh` sets the old rules explicitly, so the 8 December figures stay reproducible.
+
 ## Files
 
 - `pick_tiles.py OUT_DIR`: the province's tile sizes from a sample of LAS headers (`sizes.json`),
@@ -56,6 +71,12 @@ summary figures come back. The results are written up in
 - `area_rs_job.py OUT`: an area run with downloads, decoding and products overlapped and borders
   handed over, against FAIB on every tile; `--sequential N` first times N tiles the plain way and
   the centre tile with whole neighbours against borders.
+- `closer_job.py OUT --centres A,B --variants ... --trace NAME`: each rule above on and off for the
+  named tiles (with their borders where a variant needs them), against FAIB; `--trace` runs
+  `trace_faib.py` on one variant.
+- `trace_faib.py`: each CHM cell that still differs, traced to the returns under it (FAIB's top return
+  left out, on a cell's edge, in the next cell, or no return that matches).
+- `closer_summary.py OUT`: Markdown tables from `closer_job.py`'s files.
 
 ## Running them
 
