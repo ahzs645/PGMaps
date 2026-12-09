@@ -1,12 +1,32 @@
 # BC law in Lean: what the Lexifina method would add to PGMaps
 
-Draft, 9 December 2026. This note compares the published Lean law projects with the PGMaps legal-rules
-pipeline. It proposes a pipeline for British Columbia law and records two spikes run on real data. Nothing here
-is a legal opinion.
+Draft, 9 December 2026, updated the same day with the decisions below and the first checks built from it. This
+note compares the published Lean law projects with the PGMaps legal-rules pipeline, records what was decided,
+and reports the checks and spikes run on real data. Nothing here is a legal opinion.
+
+## Decisions (9 December 2026)
+
+1. **Keep the pack framework.** Rules stay in the JSON packs (`pgmaps-legal-pack/v1`), evaluated by the
+   TypeScript engine with its three-valued facts, claims, exceptions and dated releases. No new rule framework
+   is adopted (Catala, Legalis, Lean-as-source and the rest were compared), and nothing in the build needs a
+   new toolchain.
+2. **Checks are TypeScript or Python over the packs and the stored law, with readings recorded beside them.**
+   A finding the check cannot settle is written down as a reading, the way exceptions and rule quotes already
+   are. The first such check is the threshold check below.
+3. **Hold off** on committing the official XML in a repository of its own, and on paragraph-level anchors for
+   each rule and exception. Revisit both once King's Printer bulk access is settled (see
+   `docs/bc-law-upstream-drafts.md`, item 4).
+4. **Catala only for a future tax calculator,** and only if PGMaps needs one. Until then, BC tax and benefit
+   errors found in PolicyEngine-Canada are reported upstream with the provision that settles them (the
+   owner's call to file). Fixes come from the statute, never from a referee.
+5. **Lean stays optional, for research.** The data the checks write (threshold findings, reference
+   candidates) is what a Lean layer would prove over. A proof is added only where a checked theorem is worth
+   more than a recorded reading.
 
 ## Short answer
 
-Lean suits three of the jobs and not the fourth.
+Lean suits three of the jobs and not the fourth. Under the decisions above, the second job is now done in
+TypeScript with recorded readings, and the others wait.
 
 | Job | Use Lean? | Why |
 | --- | --- | --- |
@@ -69,7 +89,8 @@ regulation whose enabling sections are all repealed). Triage then sorts every ca
 *intended* (transitional "as it read before its repeal") or *fault*, and measured precision is published.
 
 **L2. Pack soundness (the PGMaps-specific part).**
-A script exports each pack release (`packs/*.json`) to Lean, and the following are proved for every release:
+Each of these is first a check over the packs with recorded readings (decision 2). Exporting each release to Lean
+and proving them is the optional research layer (decision 5). For every release:
 * threshold families partition their range, with no gap and no overlap at the printed boundaries;
 * every rule's and exception's provision exists and is in force across the release's whole date window, in the
   stored consolidation for that window;
@@ -77,15 +98,11 @@ A script exports each pack release (`packs/*.json`) to Lean, and the following a
   a record);
 * each dated release differs from the one before only where a consolidation changed.
 
-These are found where the law's copies meet. Two candidates are already in the packs' own sources:
-* The 2004 Prince George biodiversity order's Table 7 prints "<50, 51–100, 101–1,000, >1,000 ha", and
-  `2004-biodiversity-order.json` notes that boundaries are unresolved. A 50.5 ha patch falls in no class.
-* The Omineca OGMA orders cover "an OGMA under 50 ha" and "one over 50 ha". An OGMA of exactly 50 ha is in
-  neither tier (`rules/bc/omineca/old-growth.json`). The Québec project counts this kind of gap as an L2 fault
-  (`N-1.1, a. 82`).
+The first is built (see **Threshold check** below). The second is next.
 
-**L3. BC tax and benefits model.** `BcTax` on Lexifina's TaxKernel, alongside their `CaGlobal`, which already
-models the BC Property Transfer Tax, the Speculation and Vacancy Tax and the T4127 BC payroll formula. Add the
+**L3. BC tax and benefits model.** Deferred (decision 4). If it is built, it would be written in Catala, or as
+`BcTax` on Lexifina's TaxKernel beside their `CaGlobal`, which already models the BC Property Transfer Tax, the
+Speculation and Vacancy Tax and the T4127 BC payroll formula. It would cover the
 Income Tax Act (BC) ss. 4.1–4.84 (rates, indexing, credits, the BC tax reduction), the BC family benefit
 and the climate action credit history. Theorems: marginal rate bounded except where a benefit withdraws, and no
 cliff that is not a benefit ending.
@@ -93,8 +110,41 @@ cliff that is not a benefit ending.
 **L4. Referees and rounds.** Register the datasets first (CRA T4127, BC428 worked examples, the OECD
 Taxing Wages Canada lines, PolicyEngine-Canada grids), freeze, score, and fix only from the statute.
 
-**L5. Findings out.** Each verified finding becomes a `legalkit-findings/v1` record with its Lean declaration
-name. PGMaps and Societyer can then show it beside the provision.
+**L5. Findings out.** Each finding becomes a `legalkit-findings/v1` record, which PGMaps and Societyer can show
+beside the provision. The threshold check already writes one (`--findings`, below).
+
+## Threshold check
+
+`src/lib/legal/thresholds.ts`, run by `npm run legal:thresholds` (`scripts/legal-rules/check-thresholds.mts`)
+and held by `src/lib/legal/thresholds.test.ts`.
+
+For every numeric threshold in every shipped and dated release, it works out which side of the boundary the
+rule puts the boundary value itself (`lt`/`gte` put it above, `gt`/`lte` below, mixed operators a gap or an
+overlap). It then reads the comparator words the cited provision prints around that number: "less than",
+"50 hectares or greater", "at least five years", "≥ 20" in a table cell, "not to exceed the following limits:
+… 5%". The cited text is the stored consolidation for the release's window, or the order transcription, and a
+list item is read with its chapeau. A threshold agrees when both put the value on the same side. Size-class
+tables in `rules/` are checked for gaps and overlaps the same way.
+
+Everything else is one entry per finding in `packages/legal-rules/catalogue/threshold-readings.json`. The test
+fails on any finding not recorded. `npm run legal:thresholds:seed` records new findings as `open` and never
+marks one `read`, which only a reviewer does, with the reading, who and when. `--findings <file>` writes the
+findings as `legalkit-findings/v1`. Each is evaluated at exactly its boundary value, so the trace shows which
+comparisons hold there.
+
+First run, 9 December 2026: 116 distinct thresholds across 96 releases, 49 agreeing with the printed words.
+
+| Finding | What the law prints | Status |
+| --- | --- | --- |
+| Robson Valley OGMA orders (Kinbasket 2005, Kiwa-Canoe 2006, North 2006), Objective 1.0(b) | "less than 50 hectares" and "more than 50 hectares", verified on the signed PDFs. The "more than" lines were missing from the transcriptions and have been added. | An OGMA of exactly 50 ha is on neither side, so the rules return *condition not triggered* at 50 and *review required* at 49.9 and 50.1. Open: which notice applies at 50 ha is a reading of the order, not something the pack can fix. |
+| 2004 Prince George biodiversity order, Table 7 (`classLimitsHa`) | "<50, 51–100, 101–1,000, >1,000 ha" | Gaps at [50, 51) and (100, 101). `analysis.ts` reports a patch there as unclassified. Open. |
+| FPPR s. 52 (1) minor tenure riparian basal area | B.C. Laws printed the Column 2 cells as ">20" and ">10" until the 2018 consolidations, then "≥ 20" and "≥ 10" | Releases 1.3.2014063001 and 1.3.20180101 read the old cells as ≥. Open: check the Gazette text. |
+| FPPR s. 86.1 (3) small-cutblock exception | "a cutblock of less than 1 ha" and "the combined area … exceeds 1 ha" | The exception's own words agree with the rule (`lt`). The proviso is a separate fact. Open, for a reviewer to mark read. |
+| Mackenzie OGMA tiers | "less than 50 hectares" / "50 hectares or greater" | Agrees. (An earlier note here said "under 50 / over 50". That was wrong.) |
+| 60 thresholds whose cited text does not print the number with comparator words | Mostly table widths (riparian zones) and periods worded "for a period of 60 days" | A work queue. Some point at a citation gap: FPPR s. 65 adjacency cites 65 (2)–(3), but the 40 ha and 60 ha limits are printed in s. 64 (1). Crown-grazing `permanent-grazing-opening` cites FRPA s. 29, which prints none of its 1 ha, 2 ha or 5% values. |
+
+This is item 2 of the plan as well ("check that each threshold is still printed in the law"): a number the
+cited text stops printing becomes an unrecorded finding the next time the law is imported.
 
 ## PolicyEngine-Canada support
 
@@ -120,43 +170,71 @@ name. PGMaps and Societyer can then show it beside the provision.
 
 PolicyEngine returns identical figures for 2022, 2025 and 2026. Its `bc/tax/income/rate.yaml` has one entry,
 dated 2022-01-01, so the brackets (43,070 to 227,091) are never indexed. The T4127 figures are the table carried
-in Lexifina's `CaGlobal/Cover.lean` (`srcProvince26`). Before this is reported upstream, confirm the 2025 and 2026
-thresholds against the Income Tax Act (BC) s. 4.1 and its indexing provision. T4127 is a payroll publication.
+in Lexifina's `CaGlobal/Cover.lean` (`srcProvince26`).
 
-Two more candidates turned up in the same files, both unconfirmed:
-* `bccatc/amount.yaml` pays the climate action tax credit at its July 2022 amounts with no end date. Check
-  Income Tax Act (BC) s. 8.1 as amended for when the credit stopped.
-* `bc_taxable_income.py` cites a Pennsylvania PA-40 instruction PDF as its reference.
+Read against the Act (a2aj snapshot of 28 November 2026; drafts in `docs/bc-law-upstream-drafts.md`):
 
-## Spike: the L1 reference layer on a2aj
+* **Indexing, confirmed from the statute.** s. 4.52 (2) adjusts every dollar amount in s. 4.1 (1) each year by
+  the BC CPI. s. 4.52 (4.25) then freezes them for 2027 to 2030. PolicyEngine indexes neither.
+* **Climate action tax credit, confirmed.** s. 8.1 (3) pays only for months specified for taxation years
+  before 2024. The Climate Action Tax Credit Regulation, B.C. Reg. 135/2008, prescribes \$447/\$223.50/\$111.50
+  for 2022 and \$504/\$252/\$126 for 2023, with thresholds of \$39 115/\$50 170 and \$41 071/\$57 288.
+  PolicyEngine holds only the July 2022 values (two of them mistyped as 193.4) and no end date.
+* **Pennsylvania reference, confirmed** in `bc_taxable_income.py`. Income Tax Act (BC) s. 1 (1) takes
+  *taxable income* from the federal Act.
+* **Open: the lowest rate.** The snapshot prints s. 4.1 (1) (a) as 5.6%, where PolicyEngine and T4127 use
+  5.06%. This needs the official point-in-time text before anyone claims a 2026 rate change.
 
-`scripts/legal-rules/lean-spike/bc_refs.py` over 564 BC Acts (Python only, no Lean yet):
+## Corpus reference check (L1) on a2aj
 
-* 34,684 internal "section N" citations: 33,249 resolve, 1,280 name no section and 155 name a repealed section.
-* 3,710 citations of another BC Act by name: 3,582 resolve, 88 name no section and 40 name a repealed section.
-  A further 622 name an Act outside the BC corpus (mostly federal) and 1,385 depend on context ("of that Act").
+`scripts/legal-rules/lean-spike/bc_refs.py` over 564 BC Acts (Python only, no Lean).
 
-These are **candidates, not faults**. A hand reading of the forestry ones shows why triage is needed:
-* FRPA s. 140.2 "sections 47.1 and 47.2" and "section 59.1" refer to the Administrative Tribunals Act named in
-  the chapeau. That is a misreading by the finder.
-* Forest Act ss. 1, 109 and 280 cite sections "as they read immediately before their repeal". Those citations
-  are intended (transitional).
-* Treaty Acts (Nisg̱a'a, Tsawwassen, Maa-nulth) cite the agreement's own numbering.
+The first pass counted 34,684 internal citations and 3,710 citations of other Acts by name, and left 1,435
+candidates. Reading the forestry ones showed why triage is needed: FRPA s. 140.2's "sections 47.1 and 47.2" are
+in the Administrative Tribunals Act its chapeau names, and Forest Act ss. 1, 109 and 280 cite sections "as they
+read immediately before their repeal".
 
-Context resolution in the Québec style (chapeau, "that Act", enabling Act, "as it read before") is the next
-piece of the generator. The precision goal is the ≥95% bar that `lean-canadian-law` set.
+The check now decides which instrument a citation points into before counting it. It reads, in order: a
+named Act; "that Act"; a list's chapeau ("the following provisions of the Administrative Tribunals Act …:");
+inline lists; "the X Act except sections …"; the federal Act; and other instruments (agreements, regulations,
+appendices printing an agreement's own numbering). Citations inside quotations, "the reference to section …",
+repeal powers, earlier revisions ("the Insurance Act, R.S.B.C. 1979") and transitional wording are classed
+*intended*. a2aj keys a repealed run ("60-60.95 [Repealed 2021-38-34.]") by its two ends only, so a section
+inside a run counts as repealed, not missing.
+
+Result: 163 candidates (98 missing, 65 repealed), from 1,435. A random sample of 60, read by hand
+(`scripts/legal-rules/lean-spike/bc-refs-sample-2026-12-09.csv`):
+
+| Verdict | Count | Examples |
+| --- | ---: | --- |
+| Misread by the finder | 30 | Unmarked "section 326 ;" lists under another Act's chapeau, "of the Code", "section 51 (2) and (3), of the Security Services Act", revision citations past the tail cut, table cells of federal provisions |
+| Intended | 14 | Great Bear Rainforest Act reading repealed Forest Act s. 60.x for old deletions (kept by Forest Act s. 280), licences "entered into under" former sections, spent commencement and validation |
+| Plausible fault | 15 | Motor Vehicle Act ss. 67, 224, 226; Trustee Act s. 15 (University Act, University Foundations Act); Railway Act ss. 29, 31; Land Title Act s. 265; SCBCTA s. 204; Clean Energy Act s. 31; Agricultural Land Commission Act s. 16 |
+| Unknown | 1 | A section absent from a2aj that may not be in force yet |
+
+So **half the remaining candidates are still finder misreads**, well short of the ≥95% precision bar
+`lean-canadian-law` set. The sample also measures the finder on the same data it was tuned on, so a fresh
+sample (or the regulations as a holdout) is the honest score once the listed patterns are fixed. Only one
+fault has been checked against official text: ALC Act s. 16 is "[Repealed 2018-56-7.]" in PGMaps' CiviX copy,
+and the Tla'amin Final Agreement Act s. 9 (1) still reads "Despite sections 2 and 16 of the Agricultural Land
+Commission Act". The others need the official consolidations, which is what the King's Printer request is for.
+
+The a2aj text also differs from CiviX in shape. Compared with PGMaps' official copies of 17 Acts, every section
+CiviX prints is in a2aj except repealed runs, which a2aj keys by their end points, and the Park Act's schedule.
 
 ## Phased plan
 
-1. **Pack soundness (L2)**. Export the packs to Lean, add the partition and in-force theorems, and
-   triage the 50 ha and Table 7 boundaries with a reviewer. This needs no new data and gives findings the planner
-   can use directly.
-2. **Corpus references (L1)** on a2aj: generator, triage and Lean shards. Switch to CiviX if bulk access is
-   granted.
-3. **BC tax (L3/L4)** on TaxKernel with the PolicyEngine harness. Open the PolicyEngine issues once each is
-   confirmed against the statute.
+1. **Done: pack soundness, as a TypeScript check.** The threshold check above, its readings file and its
+   LegalKit export. Next: a reviewer reads the open entries, starting with the Robson Valley 50 ha tier, Table 7
+   and FPPR s. 52 (1). Add the missing citations (FPPR s. 64 for adjacency, the source of the crown-grazing
+   opening sizes) and the in-force check: every cited provision exists across its release's window.
+2. **Corpus references (L1).** Fix the misread patterns the sample lists, draw a fresh sample, and publish the
+   precision. Move to CiviX if bulk access is granted. A finding goes out as `legalkit-findings/v1` only once it
+   is checked against the official text.
+3. **PolicyEngine-Canada.** The owner decides whether to file the three drafts in `docs/bc-law-upstream-drafts.md`.
+   A calculator of our own (Catala or TaxKernel) only if PGMaps needs one.
 4. **Dated history.** A BC git history from the stored consolidations, so "what did FPPR say on date X" becomes a
-   lookup shared by the packs and the proofs.
+   lookup shared by the packs and the checks.
 
 ## Limits
 
