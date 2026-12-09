@@ -138,10 +138,10 @@ First run, 9 December 2026: 116 distinct thresholds across 96 releases, 49 agree
 | --- | --- | --- |
 | Robson Valley OGMA orders (Kinbasket 2005, Kiwa-Canoe 2006, North 2006), Objective 1.0(b) | "less than 50 hectares" and "more than 50 hectares", checked against the signed PDFs by Claude (an AI model), not yet by a person. The "more than" lines were missing from the transcriptions and have been added. | An OGMA of exactly 50 ha is on neither side, so the rules return *condition not triggered* at 50 and *review required* at 49.9 and 50.1. Open: which notice applies at 50 ha is a reading of the order, not something the pack can fix. |
 | 2004 Prince George biodiversity order, Table 7 (`classLimitsHa`) | "<50, 51–100, 101–1,000, >1,000 ha" | Gaps at [50, 51) and (100, 101). `analysis.ts` reports a patch there as unclassified. Open. |
-| FPPR s. 52 (1) minor tenure riparian basal area | B.C. Laws printed the Column 2 cells as ">20" and ">10" until the 2018 consolidations, then "≥ 20" and "≥ 10" | Releases 1.3.2014063001 and 1.3.20180101 read the old cells as ≥. Open: check the Gazette text. |
+| FPPR s. 52 (1) minor tenure riparian basal area | B.C. Laws printed the Column 2 cells as ">20" and ">10" until the 2018 consolidations, then "≥ 20" and "≥ 10" | Settled from the sources the owner downloaded on 2026-12-09: the signed OIC 17/2004 (p. 34) prints ≥; the Gazette HTML encodes it as an underlined ">" that plain text loses; B.C. Reg. 580/2004 replaced only s. 52 (2). Releases 1.3.2014063001 and 1.3.20180101 read ≥ and are right; 1.3.20140630 is superseded. A person still marks the reading. |
 | FPPR s. 86.1 (3) small-cutblock exception | "a cutblock of less than 1 ha" and "the combined area … exceeds 1 ha" | The exception's own words agree with the rule (`lt`). The proviso is a separate fact. Open, for a reviewer to mark read. |
 | Mackenzie OGMA tiers | "less than 50 hectares" / "50 hectares or greater" | Agrees. (An earlier note here said "under 50 / over 50". That was wrong.) |
-| 60 thresholds whose cited text does not print the number with comparator words | Mostly table widths (riparian zones) and periods worded "for a period of 60 days" | A work queue. Some point at a citation gap: FPPR s. 65 adjacency cites 65 (2)–(3), but the 40 ha and 60 ha limits are printed in s. 64 (1). Crown-grazing `permanent-grazing-opening` cites FRPA s. 29, which prints none of its 1 ha, 2 ha or 5% values. |
+| 60 thresholds whose cited text does not print the number with comparator words | Mostly table widths (riparian zones) and periods worded "for a period of 60 days" | A work queue. Some point at a citation gap: FPPR s. 65 adjacency cites 65 (2)–(3), but the 40 ha and 60 ha limits are printed in s. 64 (1). Crown-grazing `permanent-grazing-opening` 1.1.0 cites FRPA s. 29, which prints none of its 1 ha, 2 ha or 5% values; they come from FPPR s. 46.11 (2), which 1.2.0 and later already cite in the small-openings exception. |
 
 This is item 2 of the plan as well ("check that each threshold is still printed in the law"): a number the
 cited text stops printing becomes an unrecorded finding the next time the law is imported.
@@ -182,8 +182,11 @@ Read against the Act (a2aj snapshot of 28 November 2026; drafts in `docs/bc-law-
   PolicyEngine holds only the July 2022 values (two of them mistyped as 193.4) and no end date.
 * **Pennsylvania reference, confirmed** in `bc_taxable_income.py`. Income Tax Act (BC) s. 1 (1) takes
   *taxable income* from the federal Act.
-* **Open: the lowest rate.** The snapshot prints s. 4.1 (1) (a) as 5.6%, where PolicyEngine and T4127 use
-  5.06%. This needs the official point-in-time text before anyone claims a 2026 rate change.
+* **The lowest rate is 5.6% from 2026, confirmed.** S.B.C. 2026, c. 5, s. 37 (2026-5-37) replaced 5.06% in
+  s. 4.1 (1) (a), in force 1 January 2026 (Royal Assent 16 April 2026, retroactive). s. 38 raised the s. 4.301
+  tax reduction credit from \$436 to \$690. Checked against Bill 2 as passed, the BC Laws point-in-time history
+  and table of legislative changes the owner downloaded on 2026-12-09. PolicyEngine and the January T4127 still
+  use 5.06%; the July payroll guide withholds a prorated 6.14% for the rest of the year. Added to draft 1.
 
 ## Corpus reference check (L1) on a2aj
 
@@ -208,16 +211,21 @@ Result: 163 candidates (98 missing, 65 repealed), from 1,435. A random sample of
 | Verdict | Count | Examples |
 | --- | ---: | --- |
 | Misread by the finder | 30 | Unmarked "section 326 ;" lists under another Act's chapeau, "of the Code", "section 51 (2) and (3), of the Security Services Act", revision citations past the tail cut, table cells of federal provisions |
-| Intended | 14 | Great Bear Rainforest Act reading repealed Forest Act s. 60.x for old deletions (kept by Forest Act s. 280), licences "entered into under" former sections, spent commencement and validation |
-| Plausible fault | 15 | Motor Vehicle Act ss. 67, 224, 226; Trustee Act s. 15 (University Act, University Foundations Act); Railway Act ss. 29, 31; Land Title Act s. 265; SCBCTA s. 204; Clean Energy Act s. 31; Agricultural Land Commission Act s. 16 |
+| Intended | 15 | Great Bear Rainforest Act reading repealed Forest Act s. 60.x for old deletions (kept by Forest Act s. 280), licences "entered into under" former sections, spent commencement and validation, Insurance (Vehicle) Act s. 93.1 citing Motor Vehicle Act s. 226 "as it then was" |
+| Fault, checked against CiviX | 13 | Motor Vehicle Act ss. 67, 224; Trustee Act s. 15 (University Act, University Foundations Act); Railway Act ss. 29, 31; Land Title Act s. 265; SCBCTA s. 204 (twice); Health Authorities Act s. 19.7; Clean Energy Act s. 31; Agricultural Land Commission Act s. 16; Vancouver Charter s. 562 |
+| Plausible fault, unchecked | 1 | Logging Tax Act s. 2.1 citing "section 15 of the Income Tax Act" (which Income Tax Act is meant needs reading) |
 | Unknown | 1 | A section absent from a2aj that may not be in force yet |
 
 So **half the remaining candidates are still finder misreads**, well short of the ≥95% precision bar
 `lean-canadian-law` set. The sample also measures the finder on the same data it was tuned on, so a fresh
-sample (or the regulations as a holdout) is the honest score once the listed patterns are fixed. Only one
-fault has been checked against official text: ALC Act s. 16 is "[Repealed 2018-56-7.]" in PGMaps' CiviX copy,
-and the Tla'amin Final Agreement Act s. 9 (1) still reads "Despite sections 2 and 16 of the Agricultural Land
-Commission Act". The others need the official consolidations, which is what the King's Printer request is for.
+sample (or the regulations as a holdout) is the honest score once the listed patterns are fixed. Every fault but one is now
+checked against the official CiviX XML for the 15 Acts the owner downloaded on 2026-12-09: the target is
+repealed in CiviX and the citing section is in force and still names it. Checking moved one candidate to
+*intended* (Insurance (Vehicle) Act s. 93.1 says "as it then was"). One is odd enough to ask about: CiviX
+prints Vancouver Charter "562. [Repealed 1953-55-562 (5).]", a note that cites the Charter itself, while the
+Housing Supply Act (2023) lists "section 562 (1) [Council powers respecting official development plan]".
+Either the 2023 list is stale or the consolidation mislabels s. 562; the King's Printer email asks. These
+checks were made by Claude (an AI model) and still need a person before any finding goes out.
 
 The a2aj text also differs from CiviX in shape. Compared with PGMaps' official copies of 17 Acts, every section
 CiviX prints is in a2aj except repealed runs, which a2aj keys by their end points, and the Park Act's schedule.
@@ -226,8 +234,8 @@ CiviX prints is in a2aj except repealed runs, which a2aj keys by their end point
 
 1. **Done: pack soundness, as a TypeScript check.** The threshold check above, its readings file and its
    LegalKit export. Next: a reviewer reads the open entries, starting with the Robson Valley 50 ha tier, Table 7
-   and FPPR s. 52 (1). Add the missing citations (FPPR s. 64 for adjacency, the source of the crown-grazing
-   opening sizes) and the in-force check: every cited provision exists across its release's window.
+   and FPPR s. 52 (1) (now settled from the signed order; it needs only a person's mark). Add the missing
+   citation (FPPR s. 64 for adjacency) and the in-force check: every cited provision exists across its release's window.
 2. **Corpus references (L1).** Fix the misread patterns the sample lists, draw a fresh sample, and publish the
    precision. Move to CiviX if bulk access is granted. A finding goes out as `legalkit-findings/v1` only once it
    is checked against the official text.

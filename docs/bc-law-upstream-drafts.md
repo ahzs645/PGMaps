@@ -31,10 +31,16 @@ Finance publishes. Then leave 2027 to 2030 at the 2026 values, with a reference 
 uprating them. The same freeze applies to the other relevant provisions s. 4.52 (1) lists: ss. 4.3 (1), 4.301,
 4.31, 4.5 (1) "C" and "F", and 4.51.
 
-**Check before filing:** the a2aj snapshot prints s. 4.1 (1) (a) as "5.6% of the taxable income", while
-PolicyEngine and T4127 (January 2026) use 5.06%. The snapshot also says "for the 2008 and subsequent taxation
-years". This may be a 2026 rate change consolidated in place, or an extraction error. Read the official
-point-in-time text of s. 4.1 and the amending Act before saying anything about the lowest rate.
+**The lowest rate also changed for 2026** (confirmed from the sources the owner downloaded on 2026-12-09).
+The *Budget Measures Implementation Act, 2026*, S.B.C. 2026, c. 5 (Bill 2, Royal Assent 16 April 2026), s. 37
+strikes "5.06%" and substitutes "5.6%" in s. 4.1 (1) (a). Its commencement table puts ss. 37 to 40 in force on
+1 January 2026, and the BC Laws point-in-time history records it as 2026-5-37, retroactive to 1 January 2026.
+The same Act changes s. 4.301 (BC tax reduction credit) "A" from \$436 to \$690 (s. 38), s. 4.37 (1) from
+\$3 000 to \$6 000 (s. 39), and adds s. 4.52 (4.24) (s. 40) and (4.25) (s. 41). The issue should ask for a
+2026-01-01 value of 0.056 for the first bracket and \$690 for the tax reduction credit, citing 2026-5-37 and
+2026-5-38. T4127 for January 2026 still shows 5.06% because it predates Royal Assent; the July 2026 payroll
+guide applies a prorated 6.14% from the first July payroll so that the year's withholding comes out at 5.6%.
+Payroll rates are not the statutory rate, so the parameter should be 5.6% for the whole 2026 year.
 
 ## 2. PolicyEngine-Canada: BC climate action tax credit amounts and end date
 
@@ -78,8 +84,7 @@ the reference with the BC Act provision.
 
 ## 4. Email to the King's Printer: automated access to BC Laws
 
-**To:** the BC Laws contact address on bclaws.gov.bc.ca (check the site's Contact page; this draft does not
-guess it)
+**To:** BC.Laws@gov.bc.ca (the King's Printer address for BC Laws feedback, from the BC Laws Contact Us page)
 **Subject:** Request for permission and limits for automated access to BC Laws (CiviX) for an open-source
 legal-reference project
 
@@ -104,6 +109,11 @@ legal-reference project
 >    early example: the Tla'amin Final Agreement Act s. 9 (1) still refers to section 16 of the Agricultural
 >    Land Commission Act, which was repealed in 2018 (2018-56-7). We would be glad to send you the full list once
 >    it has been checked against the official text.
+>
+> One question from that check. The consolidated Vancouver Charter shows section 562 as "[Repealed 1953-55-562
+> (5).]", a note that cites the Charter itself, while the Housing Supply Act (2023), s. 1, lists "section 562 (1)
+> [Council powers respecting official development plan]" as a Vancouver land use provision. Could you confirm
+> whether section 562 is repealed, or whether the consolidation labels it in error?
 >
 > I would also like to confirm that the King's Printer Licence – British Columbia allows us to publish, in a public GitHub
 > repository, section-level extracts of the official text that our rules cite, with their hashes and a link to
