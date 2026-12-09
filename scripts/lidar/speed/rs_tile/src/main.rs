@@ -384,6 +384,15 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
     // pipeline reprojects to BC Albers at 0.01 m); `DROP_OVERLAP=1`: the overlap flag or class 12 dropped
     let quantum = quantum();
     let after = round_after();
+    // `ALBERS_SHIFT=dx,dy` (metres): added to every reprojected position before rounding, to test a
+    // reprojection that differs from ours by a constant
+    let shift: (f64, f64) = std::env::var("ALBERS_SHIFT")
+        .ok()
+        .and_then(|v| {
+            let p: Vec<f64> = v.split(',').filter_map(|t| t.parse().ok()).collect();
+            (p.len() == 2).then(|| (p[0], p[1]))
+        })
+        .unwrap_or((0.0, 0.0));
     let zq = z_quantum();
     let drop_overlap = overlap_rule() == "drop";
     let mark_overlap = overlap_rule() == "chm";
@@ -445,6 +454,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                     (None, Some(a)) => a.from_utm(x, y, zone),
                     (None, None) => (x, y),
                 };
+                let (x, y) = (x + shift.0, y + shift.1);
                 let (xq, yq) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
                 let (x, y) = if after { (x, y) } else { (xq, yq) };
                 if let Some((bx0, bx1, by0, by1)) = keep {
@@ -1232,7 +1242,7 @@ fn main() {
         "file": {"point_format": hdr.format, "returns": hdr.total, "withheld": hdr.held, "noise_dropped": hdr.noise},
         "metric_height_step_m": height_step, "quantize_m": quantum(),
         "overlap": overlap_rule(), "cell_edge": if edge_up { "up" } else { "down" }, "neighbour_chm": neighbour_chm,
-        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "exact": exact(), "round_after": round_after(), "quantize_z_m": z_quantum(), "kill_m": std::env::var("KILL_M").ok(), "bem_kill_m": std::env::var("BEM_KILL_M").ok(),
+        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "exact": exact(), "round_after": round_after(), "quantize_z_m": z_quantum(), "albers_shift": std::env::var("ALBERS_SHIFT").ok(), "kill_m": std::env::var("KILL_M").ok(), "bem_kill_m": std::env::var("BEM_KILL_M").ok(),
         "read_batch_points": std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(8_000_000),
         "memory": memory,
         "border_out": border_out,

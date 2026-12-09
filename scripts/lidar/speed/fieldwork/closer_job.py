@@ -80,6 +80,9 @@ VARIANTS = {
     "nowzb": ({**NOW, "QUANTIZE_Z": "0.01"}, True),
     # the TIN's positions as f32s of the whole coordinate, as a tool keeping absolute f32s would
     "nowf": ({**NOW, "TIN_F32_ABS": "1"}, False),
+    # every reprojected position moved by a constant (millimetres east, north) before rounding
+    **{f"nows{dx}_{dy}": ({**NOW, "ALBERS_SHIFT": f"{dx / 1000},{dy / 1000}"}, False)
+       for dx, dy in ((0, 0.1), (0, 0.2), (0, 0.3), (0, 0.5), (0, 1), (0, -0.2), (0.2, 0), (-0.2, 0), (0.2, 0.2), (-0.2, 0.2))},
     # `lasheight -kill L` on the CHM, and the same rule on the bare earth
     **{f"nowk{L}": ({**NOW, "KILL_M": str(L)}, False) for L in (5, 10, 15, 20, 25, 30, 50, 100)},
     **{f"nowkb{L}": ({**NOW, "KILL_M": str(L), "BEM_KILL_M": str(L)}, False) for L in (5, 10, 15, 20, 25, 30, 50, 100)},
