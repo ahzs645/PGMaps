@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OriginalImagePanel, SourceImageViewer } from './SourceImageViewer'
 import type { ImagePyramid, ImageVariant, RasterRecord } from './catalogue'
 import type { ImageTile, ImageTileReader } from './imagePyramid'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 const io = vi.hoisted(() => ({ create: vi.fn() }))
 vi.mock('./imagePyramid', async (original) => ({

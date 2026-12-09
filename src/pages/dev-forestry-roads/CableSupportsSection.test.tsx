@@ -9,6 +9,10 @@ import { CableSupportsSection } from './CableSupportsSection'
 import { CableChart } from './Charts'
 import { analyzeCable, offsetCoordinate } from './engine'
 import type { CableLine, Coordinate, TerrainSource } from './types'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 vi.mock('@/lib/download', () => ({ downloadText: vi.fn() }))
 vi.mock('@/components/ui/info-tip', () => ({

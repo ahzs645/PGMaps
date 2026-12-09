@@ -15,6 +15,10 @@ import { CableChart } from './Charts'
 import { NumberField } from './Controls'
 import { analyzeCable, offsetCoordinate } from './engine'
 import type { CableLine, Coordinate, TerrainSource } from './types'
+import { provideWindowTimers, withWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 vi.mock('@/lib/download', () => ({ downloadText: vi.fn() }))
 vi.mock('./cableLayout/cableLayoutClient', () => ({ analyzeCableLayout: vi.fn() }))
@@ -316,7 +320,7 @@ describe('editing on the D-line chart', () => {
     expect(commits[3][0].supports).toEqual([])
 
     // A drag past the threshold picks its axis: sideways moves the support, the plan cursor follows.
-    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() })
+    vi.stubGlobal('window', withWindowTimers({ addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     const svg = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 700, height: 260 }) }
     const pointer = (clientX: number, clientY: number) => ({
       button: 0,

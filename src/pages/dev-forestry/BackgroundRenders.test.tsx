@@ -232,9 +232,12 @@ describe('background renders', () => {
       // An engine that stays silent fails the job after the same two retries a bridge reset gets.
       await act(async () => seen.current!.restartEngine())
       await act(async () => seen.current!.enqueue([{ ...job, key: 'mute' }]))
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(3 * 31_000)
-      })
+      // One wait per act: each restart needs a render to set its next wait, and React 19 holds renders until the act ends.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(31_000)
+        })
+      }
       expect(seen.current!.jobs.find((entry) => entry.job.key === 'mute')).toMatchObject({ status: 'error' })
       expect(ran).toEqual(['silent'])
       await act(async () => renderer.unmount())

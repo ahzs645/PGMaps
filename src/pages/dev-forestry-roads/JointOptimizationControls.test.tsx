@@ -6,6 +6,10 @@ import { refinePlanAndProfile, type JointOptimizationResult } from './jointOptim
 import { createDemoProject, demoTerrain } from './terrain'
 import type { RoadProject, TerrainSource } from './types'
 import type { RoadWorkspace } from './useRoadWorkspace'
+import { provideWindowTimers, withWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 vi.mock('./jointOptimizer', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./jointOptimizer')>()),
@@ -125,9 +129,12 @@ async function mounted(onPreviewBoxes?: (boxes: GeoJSON.FeatureCollection | null
 beforeEach(() => {
   vi.mocked(refinePlanAndProfile).mockReset()
   // The fields' (i) tips read the viewport and animate; this renderer has neither.
-  vi.stubGlobal('window', {
-    matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
-  })
+  vi.stubGlobal(
+    'window',
+    withWindowTimers({
+      matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+    }),
+  )
   vi.stubGlobal('requestAnimationFrame', () => 0)
   vi.stubGlobal('cancelAnimationFrame', () => {})
 })

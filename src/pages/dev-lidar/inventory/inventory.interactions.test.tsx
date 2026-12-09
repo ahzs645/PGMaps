@@ -7,6 +7,10 @@ import { TabBar } from '@/components/ui/tab-bar'
 import { InventoryViews } from './InventoryWorkspace'
 import { downloadText } from '@/lib/download'
 import type { InventoryData } from './types'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 vi.mock('@/components/layout/MapSectionLayout', () => import('@/pages/dev-lidar/testing/mapSectionLayoutStub'))
 vi.mock('@/components/interfaces/RibbonTaskPane', async (importOriginal) =>
   (await import('@/pages/dev-lidar/testing/ribbonPaneColumnsStub')).ribbonPaneColumnsStub(importOriginal),

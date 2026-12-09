@@ -213,6 +213,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    setupFiles: ['src/lib/testing/reactAct.setup.ts'],
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'src/**/*.test.mjs'],
   },
 })

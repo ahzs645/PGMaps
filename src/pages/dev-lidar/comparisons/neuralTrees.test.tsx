@@ -12,6 +12,10 @@ import {
 } from './neuralTrees'
 import type { NeuralSnapshot } from './neuralData'
 import type { TreeCrop } from '../treeIsolation'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 vi.mock('./ComparisonMap', () => ({
   ComparisonMap: (p: {
     label: string
