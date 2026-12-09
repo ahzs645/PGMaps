@@ -43,7 +43,7 @@ BIN = os.environ.get("RS_TILE_BIN", ar.BIN)
 # a half-centimetre when positions are rounded to the centimetre
 COMMON = "--albers"
 Q = {"QUANTIZE": "0.01"}
-O = {"DROP_OVERLAP": "1"}
+O = {"DROP_OVERLAP": "drop"}
 OC = {"DROP_OVERLAP": "chm"}
 E = {"CELL_EDGE": "up"}
 G = {"CHM_DROP_CLASSES": "2"}
@@ -71,8 +71,12 @@ VARIANTS = {
 }
 
 
+# the engine's rules before 9 December 2026; each variant changes some of them
+BEFORE = {"QUANTIZE": "0", "DROP_OVERLAP": "0", "CELL_EDGE": "down", "NEIGHBOUR_CHM": "1"}
+
+
 def run(cmd: str, env: dict) -> dict:
-    full = " ".join(f"{k}={v}" for k, v in env.items()) + " " + cmd
+    full = " ".join(f"{k}={v}" for k, v in {**BEFORE, **env}.items()) + " " + cmd
     return json.loads(ar.sh(full).strip().splitlines()[-1])
 
 
