@@ -638,6 +638,71 @@ The cells our CHM fills and FAIB's does not are now 0–7,233 a tile on 13 tiles
 eight, three of them the water checked above; the other five were not checked. The time is the same
 (7.8–44 s a tile on 8 vCPUs for both rules on 20 tiles; one tile took 92 s against 66 s).
 
+## A second operating area: GPU against CPU, and storage (9 December 2026)
+
+A second operating area of 61 tiles from a 2025 flight, made with `area_products_job.py` on cloud VMs.
+Its first 20 tiles (1.1 billion returns with their neighbours' borders) were then made again three
+ways to compare them, and `storage_formats.py` wrote those 20 tiles' products in every way below.
+
+### Keeping a GPU VM
+
+Three L4 VMs were started for this area and the test. Each was reclaimed by the provider within about
+an hour; the two meant for the area had copied nothing to Drive, waiting for its sign-in. An A100 was
+lost the same way on the first area. A share of an area on a GPU VM must copy each tile off the VM as it finishes, and
+a CPU VM must stand by to take its last tiles (`--only`, `--label`).
+
+### Time and cost on the same 20 tiles
+
+| VM | Tiles made | Wall time | Products, seconds per 100 million returns | Decode, per 100 million | Cost per tile |
+|---|---:|---:|---:|---:|---:|
+| L4 GPU, 12 vCPUs, GPU heights | 20 | 9.5 min | 39.5 | 19.8 | $0.0079 |
+| The same VM, CPUs only | 9 (VM reclaimed) | | 61.1 | 21.0 | |
+| 8 vCPUs, no GPU | 20 | 16.9 min | 70.4 | 42.9 | $0.0067 |
+
+Cost per tile is wall time at the prices in test 8 ($1.000 and $0.473 an hour), downloads included.
+On the nine tiles both paths made on the L4, the GPU path took 18–28 s a tile against 30–42 s on its
+CPUs (the first tile, 44 s, also ran `--gpu-check`). The GPU VM made the 20 tiles 1.8 times as fast
+and cost 18 % more a tile; the 8-vCPU VM stays the cheaper way. The check that the GPU and CPU paths
+write the same file to the centimetre (`compare_tile_dirs.py`) did not run: the VM was reclaimed
+first.
+
+### Storage
+
+Each band of the 20 tiles written again as a tiled GeoTIFF with 512 px blocks and five average
+overviews (GDAL 3.12.2). Size against today's mosaics' way (float32, DEFLATE, floating-point
+predictor), the seconds to write all 20 (overviews included) and to read them, and the largest change
+to any value. Empty cells stayed empty in every way.
+
+| Way | Bare earth | Canopy height | Write (bare earth) | Read | Largest change |
+|---|---:|---:|---:|---:|---:|
+| Float32, no compression | 3.31 | 2.36 | 1.3 s | 0.2 s | 0 |
+| Float32, PackBits | 2.11 | 1.50 | 2.4 s | 0.2 s | 0 |
+| Float32, LZW, predictor 3 | 1.28 | 1.26 | 7.8 s | 1.4 s | 0 |
+| Float32, DEFLATE, no predictor | 1.46 | 0.79 | 8.9 s | 1.2 s | 0 |
+| **Float32, DEFLATE, predictor 3 (today)** | **1.00 (127 MB)** | **1.00 (178 MB)** | 8.0 s | 1.1 s | 0 |
+| Float32, DEFLATE level 9, predictor 3 | 0.99 | 0.99 | 41.1 s | 1.2 s | 0 |
+| Float32, ZSTD level 1 / 9 / 19, predictor 3 | 0.99 / 0.98 / 0.97 | 0.99 / 0.98 / 0.97 | 3.5 / 8.6 / 94.8 s | 0.8 s | 0 |
+| Float32, LZMA, predictor 3 | 1.54 | 0.74 | 106.1 s | 7.9 s | 0 |
+| Float32, LERC lossless | 2.04 | 1.34 | 3.6 s | 0.7 s | 0 |
+| Float32, LERC within 5 mm | 0.54 | 0.49 | 3.5 s | 0.6 s | 5 mm (bare earth), 0 (CHM) |
+| Float32, LERC + DEFLATE within 5 mm | 0.52 | 0.47 | 5.1 s | 0.7 s | 5 mm, 0 |
+| Float32, LERC + ZSTD within 5 mm | 0.52 | 0.47 | 5.0 s | 0.6 s | 5 mm, 0 |
+| Whole centimetres, DEFLATE, predictor 2 | 0.57 | 0.51 | 19.0 s | 1.0 s | 5 mm, 0 |
+| Whole centimetres, ZSTD level 9, predictor 2 | 0.55 | 0.49 | 10.7 s | 0.9 s | 5 mm, 0 |
+| Whole centimetres, LERC + ZSTD lossless | 0.52 | 0.47 | 4.7 s | 0.7 s | 5 mm, 0 |
+| JPEG-XL lossless | not built into this GDAL | | | | |
+
+- The CHM is stored to the centimetre, so LERC with a 5 mm bound keeps every CHM value exactly and
+  halves the file. The bare earth keeps the TIN's full float, and the same bound rounds it to the
+  centimetre: at most 5 mm, well under the survey's vertical accuracy.
+- Float32 LERC + DEFLATE within 5 mm is about half today's size, writes faster and reads faster,
+  stays in metres (whole centimetres need a reader that applies the file's 0.01 scale), and LERC is
+  Esri's own codec. LERC + ZSTD is the same size; whether a given ArcGIS release reads ZSTD inside
+  LERC is not yet checked, so LERC + DEFLATE is the safer default.
+- The floating-point predictor helps the bare earth and hurts the CHM, whose many equal values and
+  empty cells DEFLATE takes better without it. Higher DEFLATE and ZSTD levels and LZMA cost far more
+  time for 1–3 %, or come out larger.
+
 ## Files
 
 `scripts/lidar/speed/`: `speed_job.py` (downloads, decode, where), `reproject.py` (closed-form UTM to
