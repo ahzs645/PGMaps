@@ -68,6 +68,8 @@ VARIANTS = {
     "qoek": ({**Q, **O, **E, **K}, False),
     "qoebn": ({**Q, **O, **E, **N0}, True),
     "qoebnk": ({**Q, **O, **E, **N0, **K}, True),
+    "now": ({"NOW": "1"}, False),  # the engine's defaults since 9 December 2026
+    "nowb": ({"NOW": "1"}, True),
 }
 
 
@@ -76,7 +78,8 @@ BEFORE = {"QUANTIZE": "0", "DROP_OVERLAP": "0", "CELL_EDGE": "down", "NEIGHBOUR_
 
 
 def run(cmd: str, env: dict) -> dict:
-    full = " ".join(f"{k}={v}" for k, v in {**BEFORE, **env}.items()) + " " + cmd
+    # `NOW=1`: the engine's own defaults, none of the earlier rules
+    full = " ".join(f"{k}={v}" for k, v in ({} if env.get("NOW") else {**BEFORE, **env}).items()) + " " + cmd
     return json.loads(ar.sh(full).strip().splitlines()[-1])
 
 
@@ -136,7 +139,8 @@ def main():
     ar.WORK = WORK
     for centre in a.centres.split(","):
         t0 = time.time()
-        tiles = ar.choose(16, centre)
+        borders = any(VARIANTS[v][1] for v in a.variants.split(","))
+        tiles = ar.choose(16 if borders else 1, centre)
         if not tiles or tiles[0]["sheet"] != centre:
             print(centre, "not among FAIB's finished sheets with a LidarBC file", flush=True)
             continue
@@ -169,6 +173,8 @@ def main():
             ar.fetch(t["laz"], t["path"])
             return t
 
+        if not borders:
+            ns = []  # no variant reads the neighbours
         with cf.ThreadPoolExecutor(12) as ex:
             list(ex.map(get_laz, [c, *ns]))
         import rasterio
@@ -203,8 +209,9 @@ def main():
             env = VARIANTS[a.trace][0]
             zone = re.search(r"utm(\d+)_", c["path"].name).group(1)
             try:
-                tr = ar.sh(f"python3 -I {HERE / 'trace_faib.py'} {c['path']} {c['ref']} {c['dir'] / a.trace} {zone} {a.out / (centre + '_trace.json')} "
-                           f"--quantize {env.get('QUANTIZE', 0)} --overlap {env.get('DROP_OVERLAP', 'keep')} --edge {env.get('CELL_EDGE', 'down')}"
+                tr = ar.sh(f"python3 -I {HERE / 'trace_faib.py'} {c['path']} {c['ref']} {c['dir'] / a.trace} {zone} {a.out / (centre + '_trace.json')}"
+                           + (" --quantize 0.01 --overlap drop --edge up" if env.get("NOW") else
+                            f" --quantize {env.get('QUANTIZE', 0)} --overlap {env.get('DROP_OVERLAP', 'keep')} --edge {env.get('CELL_EDGE', 'down')}")
                            + (f" --chm-drop-classes {env['CHM_DROP_CLASSES']}" if "CHM_DROP_CLASSES" in env else ""))
                 summary["trace"] = json.loads(tr.strip().splitlines()[-1])
                 print(centre, "trace", json.dumps(summary["trace"])[:3000], flush=True)
