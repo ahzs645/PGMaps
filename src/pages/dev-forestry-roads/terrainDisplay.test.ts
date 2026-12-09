@@ -241,16 +241,22 @@ describe('joining contour ends', () => {
         values.push(below, above)
       }
     }
+    // Mismatches are gathered and asserted once: an `expect` per value made 200,000 of them, which took the test
+    // past its time limit on a loaded CI runner. The comparison is `toBe`'s own (`Object.is`, so -0 is not 0).
     const printed = new Map<string, number>(),
-      keyed = new Map<number, string>()
+      keyed = new Map<number, string>(),
+      mismatches: string[] = []
     for (const value of values) {
       const text = value.toFixed(9),
         key = ninthDecimalKey(value)
-      if (printed.has(text)) expect(printed.get(text)).toBe(key)
-      else printed.set(text, key)
-      if (keyed.has(key)) expect(keyed.get(key)).toBe(text)
-      else keyed.set(key, text)
+      if (!printed.has(text)) printed.set(text, key)
+      else if (!Object.is(printed.get(text), key))
+        mismatches.push(`${value}: ${text} keyed ${key}, earlier ${printed.get(text)}`)
+      if (!keyed.has(key)) keyed.set(key, text)
+      else if (keyed.get(key) !== text)
+        mismatches.push(`${value}: key ${key} prints ${text}, earlier ${keyed.get(key)}`)
     }
+    expect(mismatches.slice(0, 10)).toEqual([])
     expect(ninthDecimalKey(-1e-12)).not.toBe(ninthDecimalKey(1e-12))
     expect(ninthDecimalKey(-0)).toBe(ninthDecimalKey(0))
   })
