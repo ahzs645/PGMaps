@@ -72,6 +72,9 @@ VARIANTS = {
     "nowe": ({**NOW, "EDGE_OUT": "1"}, False),
     # positions and elevations read back as the f32s the engine kept before 10 December 2026
     "nowf32": ({**NOW, "EXACT": "0"}, False),
+    # heights read at each return's position as reprojected, rounded only to find its cell
+    "nowra": ({**NOW, "ROUND_AFTER": "1"}, False),
+    "nowrab": ({**NOW, "ROUND_AFTER": "1"}, True),
     # `lasheight -kill L` on the CHM, and the same rule on the bare earth
     **{f"nowk{L}": ({**NOW, "KILL_M": str(L)}, False) for L in (5, 10, 15, 20, 25, 30, 50, 100)},
     **{f"nowkb{L}": ({**NOW, "KILL_M": str(L), "BEM_KILL_M": str(L)}, False) for L in (5, 10, 15, 20, 25, 30, 50, 100)},

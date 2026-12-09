@@ -47,6 +47,8 @@
 //!   as the f32s kept before 10 December 2026. `KILL_M=L` leaves out returns read from a ground
 //!   triangle with an edge over L metres, as `lasheight -kill L` does (`BEM_KILL_M` the same for the
 //!   bare earth), and `EDGE_OUT=1` writes those edges (`chm_edge.f32`, `bem_edge.f32`).
+//!   `ROUND_AFTER=1` reads each height at the position as reprojected and rounds it to the quantum
+//!   only to find its cell.
 //! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
 //!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path,
 //!   reports how many cells agree, and traces the CHM cells more than 1 cm apart return by return. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
@@ -164,18 +166,31 @@ struct Returns {
     /// GROUND | METRIC | FIRST
     flags: Vec<u8>,
     u: f64,
+    /// `ROUND_AFTER=1`: positions are kept as read and rounded to the quantum only to find their cell
+    round_after: bool,
     /// `EXACT=0`: read positions and elevations back as the f32s the engine kept before 10 December 2026
     exact: bool,
 }
 impl Returns {
     fn new(ox: f64, oy: f64) -> Returns {
-        Returns { ox, oy, x: vec![], y: vec![], z: vec![], flags: vec![], u: position_unit(), exact: exact() }
+        Returns { ox, oy, x: vec![], y: vec![], z: vec![], flags: vec![], u: position_unit(), round_after: round_after(), exact: exact() }
     }
     fn xf(&self, i: usize) -> f64 {
         self.ox + self.f32_if_old(self.x[i] as f64 * self.u)
     }
     fn yf(&self, i: usize) -> f64 {
         self.oy + self.f32_if_old(self.y[i] as f64 * self.u)
+    }
+    /// the position that decides a return's cell: the quantum's, also with `ROUND_AFTER=1`
+    fn cell_x(&self, i: usize) -> f64 {
+        self.on_quantum(self.xf(i))
+    }
+    fn cell_y(&self, i: usize) -> f64 {
+        self.on_quantum(self.yf(i))
+    }
+    fn on_quantum(&self, v: f64) -> f64 {
+        let q = quantum();
+        if self.round_after && q > 0.0 { (v / q).round() * q } else { v }
     }
     fn zf(&self, i: usize) -> f64 {
         self.f32_if_old(self.z[i] as f64 * Z_UNIT)
@@ -368,6 +383,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
     // `QUANTIZE` (metres): positions in the output CRS rounded as a LAS file there stores them (FAIB's
     // pipeline reprojects to BC Albers at 0.01 m); `DROP_OVERLAP=1`: the overlap flag or class 12 dropped
     let quantum = quantum();
+    let after = round_after();
     let drop_overlap = overlap_rule() == "drop";
     let mark_overlap = overlap_rule() == "chm";
     // `CHM_DROP_CLASSES=2,9`: classes kept in the ground and the metrics but not gridded in the CHM
@@ -427,9 +443,10 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                     (None, Some(a)) => a.from_utm(x, y, zone),
                     (None, None) => (x, y),
                 };
-                let (x, y) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
+                let (xq, yq) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
+                let (x, y) = if after { (x, y) } else { (xq, yq) };
                 if let Some((bx0, bx1, by0, by1)) = keep {
-                    if !(x >= bx0 && x < bx1 && y > by0 && y <= by1) {
+                    if !(xq >= bx0 && xq < bx1 && yq > by0 && yq <= by1) {
                         return None;
                     }
                 }
@@ -617,7 +634,7 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                     let hgt = h64 as f32;
                     if let Some(cl) = cells.filter(|_| edge <= kill_chm) {
                         if r.flags[i] & METRIC != 0 && hgt <= metrics::MAX_Z {
-                            if let Some(cell) = cl.of(r.xf(i), r.yf(i)) {
+                            if let Some(cell) = cl.of(r.cell_x(i), r.cell_y(i)) {
                                 o.metric.push((metrics::key(cell, hgt), r.flags[i]));
                             }
                         }
@@ -627,11 +644,11 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                     }
                     // rounded in f64 as `lasheight -replace_z` writes it to a LAS file at 1 cm
                     let hgt = (if q > 0.0 { (h64 / q).round() * q } else { h64 }).max(0.0) as f32;
-                    let col = ((p.x / res).floor() as isize).clamp(0, cw as isize - 1) as usize;
+                    let col = (((r.cell_x(i) - ox) / res).floor() as isize).clamp(0, cw as isize - 1) as usize;
                     if r.flags[i] & (OVER | NOCHM) != 0 {
                         continue;
                     }
-                    let down = -p.y / res;
+                    let down = (oy - r.cell_y(i)) / res;
                     let row = row_of(down, edge_up).clamp(0, ch as isize - 1) as usize;
                     if edges {
                         let e = &mut o.chm_edge[row * cw + col];
@@ -654,7 +671,7 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                         let _ = edge;
                         let hgt = (r.zf(i) - g) as f32;
                         if hgt <= metrics::MAX_Z {
-                            if let Some(cell) = cl.of(r.xf(i), r.yf(i)) {
+                            if let Some(cell) = cl.of(r.cell_x(i), r.cell_y(i)) {
                                 o.metric.push((metrics::key(cell, hgt), r.flags[i]));
                             }
                         }
@@ -694,10 +711,18 @@ fn z_units(z: f64) -> i32 {
     (z / Z_UNIT).round() as i32
 }
 
-/// Positions are kept in units of the quantum (exact on its lattice), else of 0.1 mm.
+/// Positions are kept in units of the quantum (exact on its lattice), else (unrounded, or with
+/// `ROUND_AFTER=1`) of 0.01 mm, which leaves a return within 21 km of the origin.
 fn position_unit() -> f64 {
     let q = quantum();
-    if q > 0.0 { q } else { 1e-4 }
+    if q > 0.0 && !round_after() { q } else { 1e-5 }
+}
+
+/// `ROUND_AFTER=1`: heights are read from the TIN at each return's position as reprojected, and the
+/// position is rounded to the quantum only to put the return in its cell, as a pipeline that computes
+/// heights in the file's own CRS and only then reprojects to BC Albers would.
+fn round_after() -> bool {
+    std::env::var("ROUND_AFTER").map(|v| v == "1").unwrap_or(false)
 }
 
 /// Positions and elevations are read back exactly, as LAStools computes them from a LAS file's
@@ -813,7 +838,7 @@ fn load_returns(path: &str) -> Returns {
     let arr = |k: usize| -> Vec<i32> { b[32 + k * 4 * n..32 + (k + 1) * 4 * n].chunks_exact(4).map(|c| i32::from_le_bytes(c.try_into().unwrap())).collect() };
     let (x, y, z) = (arr(0), arr(1), arr(2));
     let flags = b[32 + 12 * n..32 + 13 * n].to_vec();
-    Returns { ox, oy, x, y, z, flags, u, exact: exact() }
+    Returns { ox, oy, x, y, z, flags, u, round_after: round_after(), exact: exact() }
 }
 
 /// A neighbour's border file (`--border-out`): x, y and z as f64 and the flags byte, per return.
@@ -1000,9 +1025,10 @@ fn main() {
     let mut held_in: Vec<Vec<u32>> = vec![vec![]; nchunks];
     let edge_up = edge_up();
     for i in 0..r.x.len() {
-        let lx = r.xf(i) - x0;
-        let ly = y1 - r.yf(i);
+        let (lx, ly) = (r.cell_x(i) - x0, y1 - r.cell_y(i));
+        let (gx, gy) = (r.xf(i) - x0, y1 - r.yf(i));
         if r.ground(i) {
+            let (lx, ly) = (gx, gy);
             let c_lo = (((lx - buffer) / CHUNK).floor().max(0.0)) as usize;
             let c_hi = (((lx + buffer) / CHUNK).floor() as i64).min(ncx as i64 - 1);
             let r_lo = (((ly - buffer) / CHUNK).floor().max(0.0)) as usize;
@@ -1177,7 +1203,7 @@ fn main() {
         "file": {"point_format": hdr.format, "returns": hdr.total, "withheld": hdr.held, "noise_dropped": hdr.noise},
         "metric_height_step_m": height_step, "quantize_m": quantum(),
         "overlap": overlap_rule(), "cell_edge": if edge_up { "up" } else { "down" }, "neighbour_chm": neighbour_chm,
-        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "exact": exact(), "kill_m": std::env::var("KILL_M").ok(), "bem_kill_m": std::env::var("BEM_KILL_M").ok(),
+        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "exact": exact(), "round_after": round_after(), "kill_m": std::env::var("KILL_M").ok(), "bem_kill_m": std::env::var("BEM_KILL_M").ok(),
         "read_batch_points": std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(8_000_000),
         "memory": memory,
         "border_out": border_out,
