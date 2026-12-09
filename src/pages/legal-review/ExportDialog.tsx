@@ -139,7 +139,8 @@ export function ExportDialog({
         <section className="space-y-1">
           <h3 className="font-medium">Review file</h3>
           <p className="text-xs text-muted-foreground">
-            Every case, its shape and its answers, to open here again (`pgmaps-legal-review/v1`).
+            Every case, its shape and its answers, to open here again (
+            <code className="break-all text-2xs text-foreground">pgmaps-legal-review/v1</code>).
           </p>
           <Button type="button" size="sm" onClick={() => json(file, `${base}.legal-review.json`)}>
             Download review file
@@ -178,7 +179,8 @@ export function ExportDialog({
         <section className="space-y-1">
           <h3 className="font-medium">Selected case for the rules workbench</h3>
           <p className="text-xs text-muted-foreground">
-            The case as a `pgmaps-legal-assessment/v1` file, which the legal rules workbench reopens and recalculates.
+            The case as a <code className="break-all text-2xs text-foreground">pgmaps-legal-assessment/v1</code> file,
+            which the legal rules workbench reopens and recalculates.
           </p>
           <Button
             type="button"

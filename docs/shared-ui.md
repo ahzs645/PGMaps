@@ -798,6 +798,8 @@ Two kinds of table, one look:
 - **Name:** `label` names the scroll box, makes it reachable from the keyboard
   and names the CSV button. Give it whenever the box scrolls.
 - Keep a `data-testid` on the frame: it is passed to the scroll box.
+- **Selected row:** `EngineeringTable` tints an `aria-selected` row rose; pass
+  `selectedTone="primary"` where the row is a choice (the legal review's findings).
 
 `DataTable` takes `rows`, `columns` (`key`, `label`, `unit`, `value`, optional
 `render`, `align`) and `rowKey`, renders the header with units, aligns numbers

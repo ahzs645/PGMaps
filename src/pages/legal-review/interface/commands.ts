@@ -96,9 +96,9 @@ export const reviewCommands = {
   drawBlock: {
     label: 'Draw block',
     icon: PenLine,
-    altLabels: ['Finish block'],
+    altLabels: ['Finish block', 'Cancel block'],
     description:
-      'Draw a block on the map; it becomes a new block case. Click corners; click the first or double-click to finish.',
+      'Draw a block on the map; it becomes a new block case. Click corners; click the first, double-click or press Finish block to finish. Before three corners the button cancels.',
   },
   importShapes: {
     label: 'Import shapes',

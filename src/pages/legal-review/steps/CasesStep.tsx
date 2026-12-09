@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { CASE_COLOURS, CASE_STANDING_WORDS } from '../colors'
 import { caseScenario, type CaseSummary, type ReviewFile } from '../reviewFile'
 import { caseStanding } from '../standing'
+import type { ShapeCommands } from './CaseGround'
 import { ScenarioSection } from './ScenarioSection'
 
 export interface CasesStepProps {
@@ -19,7 +20,8 @@ export interface CasesStepProps {
   scope: ReviewScopeId
   onScope: (scope: ReviewScopeId) => void
   onAdd: (scope: ReviewScopeId) => void
-  onImport: () => void
+  /** Draw block and Import GeoJSON, the tool's own commands. */
+  shapeCommands: ShapeCommands
   onRename: (id: string, name: string) => void
   onNote: (id: string, note: string) => void
   onRemove: (id: string) => void
@@ -45,7 +47,7 @@ export function CasesStep({
   scope,
   onScope,
   onAdd,
-  onImport,
+  shapeCommands,
   onRename,
   onNote,
   onRemove,
@@ -99,8 +101,8 @@ export function CasesStep({
           </ul>
         ) : (
           <p className="text-xs text-muted-foreground">
-            No cases yet. Add one or an example scenario above, draw a block on the map, or import a GeoJSON file of
-            shapes.
+            No cases yet. Add one below, draw a block on the map, import a GeoJSON file of shapes, or add an example
+            scenario.
           </p>
         )}
       </ToolSection>
@@ -157,9 +159,8 @@ export function CasesStep({
             <Button type="button" size="sm" onClick={() => onAdd(scope)} disabled={!!unavailable[scope]}>
               Add {REVIEW_SCOPES[scope].label.toLowerCase()}
             </Button>
-            <Button type="button" size="sm" variant="outline" onClick={onImport} disabled={!!unavailable[scope]}>
-              Import GeoJSON…
-            </Button>
+            {shapeCommands('importShapes', { caption: 'Import GeoJSON…' })}
+            <div className="col-span-2 grid">{shapeCommands('drawBlock')}</div>
           </div>
           {unavailable[scope] && <p className="text-xs text-muted-foreground">{unavailable[scope]}</p>}
         </div>

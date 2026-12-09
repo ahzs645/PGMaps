@@ -13,11 +13,12 @@ import type { ReviewCase } from '@/lib/legal/review/reviewCase'
 import { REVIEW_SCOPES, scopeInstruments, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import type { LegalScenario } from '@/lib/legal/scenarios/scenarios'
-import { approvalFootprintOf, caseGroundState, ENTERED_IN, type LegalCase } from '../reviewFile'
+import { approvalFootprintOf, caseFootprint, caseGroundState, ENTERED_IN, type LegalCase } from '../reviewFile'
 import { CaseGround } from './CaseGround'
 import { CasePlans } from './CasePlans'
 import { CaseScenarioPanel } from './ScenarioSection'
 import { CaseSiteEvidence } from '../site-evidence/CaseSiteEvidence'
+import type { ShapeCommands } from './CaseGround'
 
 /**
  * Step 2: the shared review over the selected case. It asks for any figure its forestry rules read
@@ -32,6 +33,7 @@ export function CaseReviewStep({
   onGroundRead,
   onAddCase,
   landscape,
+  shapeCommands,
 }: {
   legalCase: LegalCase | undefined
   library: Pack[]
@@ -45,6 +47,8 @@ export function CaseReviewStep({
   onAddCase?: (scope: ReviewScopeId) => void
   /** A landscape case on the same shape, whose figures a claim may cite (`landscapeOf`). */
   landscape?: LandscapeReview
+  /** Draw block and Import GeoJSON, offered where the case has no shape (`CaseGround`). */
+  shapeCommands?: ShapeCommands
 }) {
   // The plans mapped over the shape, whose catalogued text a §12.4 or §12.5 claim may cite (`fspSignals`).
   const shownRead = legalCase ? currentRead(caseGroundState(legalCase)) : undefined
@@ -84,8 +88,16 @@ export function CaseReviewStep({
           onReplay={(date) => onReplay?.(legalCase.id, date)}
         />
       )}
-      <CaseSiteEvidence key={legalCase.id} legalCase={legalCase} />
-      <CaseGround legalCase={legalCase} offers={offers} onRead={onGroundRead} onUse={use} onAddCase={onAddCase} />
+      {/* Measured on an area only, so a case without one is not offered it. */}
+      {caseFootprint(legalCase) && <CaseSiteEvidence key={`site-evidence:${legalCase.id}`} legalCase={legalCase} />}
+      <CaseGround
+        legalCase={legalCase}
+        offers={offers}
+        onRead={onGroundRead}
+        onUse={use}
+        onAddCase={onAddCase}
+        shapeCommands={shapeCommands}
+      />
       <CasePlans read={ground.kind === 'current' ? ground.read : undefined} />
       <CaseReview
         key={legalCase.id}
