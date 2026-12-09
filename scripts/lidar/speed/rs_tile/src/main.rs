@@ -526,11 +526,24 @@ fn height_at(tri: &DelaunayTriangulation<G>, p: Point2<f64>) -> Option<f64> {
 }
 
 /// The TIN at `p` and the longest edge (metres) of the triangle it was read from: the edge it lies
-/// on, 0 on a vertex. `lasheight -kill L` leaves out a return read from a triangle with an edge over L.
+/// on, and on a vertex the shortest longest edge of the triangles round it. `lasheight -kill L` leaves out a return read from a triangle with an edge over L.
 fn height_and_edge(tri: &DelaunayTriangulation<G>, p: Point2<f64>) -> Option<(f64, f64)> {
     let d = |a: Point2<f64>, b: Point2<f64>| ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
     match tri.locate(p) {
-        PositionInTriangulation::OnVertex(v) => Some((tri.vertex(v).data().z, 0.0)),
+        PositionInTriangulation::OnVertex(v) => {
+            // a point on a vertex is read from one of the triangles round it: the one with the
+            // shortest longest edge, so it is left out only when every triangle round it is long
+            let vx = tri.vertex(v);
+            let edge = vx
+                .out_edges()
+                .filter_map(|e| e.face().as_inner())
+                .map(|f| {
+                    let [a, b, c] = f.vertices().map(|x| x.position());
+                    d(a, b).max(d(b, c)).max(d(c, a))
+                })
+                .fold(f64::INFINITY, f64::min);
+            Some((vx.data().z, edge))
+        }
         PositionInTriangulation::OnEdge(e) => {
             let [a, b] = tri.directed_edge(e).vertices();
             let (pa, pb) = (a.position(), b.position());
