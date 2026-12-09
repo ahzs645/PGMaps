@@ -13,7 +13,7 @@
 //! returns written in cell order, and one thread per triangle tests the returns of the cells its box
 //! touches. One submission and one read-back a batch.
 
-use crate::{ChunkOut, Returns, G, MAX_HEIGHT};
+use crate::{row_of, ChunkOut, Returns, G, MAX_HEIGHT, NOCHM, OVER};
 use rayon::prelude::*;
 use spade::{DelaunayTriangulation, Point2, Triangulation};
 use std::time::Instant;
@@ -279,14 +279,17 @@ pub fn run(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], grid: &
                 p.triangulate_s = tt.elapsed().as_secs_f64();
                 let tt = Instant::now();
                 let b = bases[slot];
+                let edge_up = crate::edge_up();
                 p.rets = returns_in[k]
                     .iter()
+                    // returns kept out of the CHM (`DROP_OVERLAP=chm`, `CHM_DROP_CLASSES`, `NEIGHBOUR_CHM=0`)
+                    .filter(|&&i| r.flags[i as usize] & (OVER | NOCHM) == 0)
                     .map(|&i| {
                         let i = i as usize;
                         let (lx, ly) = (r.xf(i) - ox, oy - r.yf(i));
                         // the cell as the CPU path takes it, in f64
                         let col = (lx.floor() as isize).clamp(0, cw as isize - 1) as u32;
-                        let row = (ly.floor() as isize).clamp(0, ch as isize - 1) as u32;
+                        let row = row_of(ly, edge_up).clamp(0, ch as isize - 1) as u32;
                         [((lx - col as f64) as f32).to_bits(), ((ly - row as f64) as f32).to_bits(), ((r.z[i] as f64 - zref) as f32).to_bits(), b + row * cw as u32 + col]
                     })
                     .collect();
