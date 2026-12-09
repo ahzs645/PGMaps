@@ -54,8 +54,10 @@ and a 3 × 3 block of Eaglet's tiles. FAIB's products were read from its own dis
   returns left out, a return on a row's edge put in the row above, and only the tile's own returns in
   the CHM (now the engine's defaults), the CHM is FAIB's to the centimetre on a median 98.9 % of the
   cells both fill (98.0–99.5 %) and within 10 cm on 99.91 %, at the same speed. The three tiles that
-  stayed near 80 % were water: FAIB leaves sea, lakes and open wetland water out of its CHM. What is
-  left is mostly 1 cm of height where the two ground TINs differ by millimetres.
+  stayed near 80 % were water: FAIB masks sea, lakes and open wetland water out of its CHM, by no rule
+  the returns give (not adopted). What is left is 1 cm of height where FAIB's returns sit about 0.2 mm
+  south of ours, two thirds of it the older inverse UTM series; moving ours to match gives a median
+  99.5 %, kept as a setting for comparisons rather than the default.
 
 ## Downloads
 
@@ -530,10 +532,25 @@ They were low because test 1 counted every cell one product fills as different. 
 sea (FAIB's bare earth there a flat 2.1 m on one, empty on the other), and on the SBPS tile lakes and
 wetlands (36 % of those cells in the Freshwater Atlas's lakes, of which FAIB fills 1,365 of 276,151
 cells, and 51 % in its wetlands, of which FAIB fills 12 %). The returns there are classes 1 and 2, as
-elsewhere, so FAIB's CHM leaves out water it finds itself, by a rule not in its specification; ours
-cannot follow it without that rule or a water layer. Of the cells both fill, the three agree in 98–99 %.
+elsewhere. Of the cells both fill, the three agree in 98–99 %.
 
-### What is left
+Two ways FAIB could leave water out were tried, and neither is it:
+
+- **Long triangles (`lasheight -kill`)**: leaving out a return whose ground triangle has an edge longer
+  than 50 or 100 m emptied 2–7 of 435,995 water cells on the first tile; at 10 m it emptied 78 and
+  also emptied 6,700 cells FAIB fills; at 5 m, 61,000. The same on the bare earth changed nothing. Water
+  in these tiles has ground returns close enough that no length separates it from land.
+- **A rule read from the returns**: `water_probe.py` searched each tile for the one threshold (returns
+  in the cell, share of single returns, our CHM, unclassified share) that best told the cells FAIB
+  leaves empty from the shore cells it fills. Each tile's best rule is a different one, and the best
+  on one tile (single returns above 97 %) is right on 73 % of another tile's shore cells.
+
+So FAIB's CHM leaves water out by a mask, very likely a water layer cut from the CHM after it is made;
+its specification does not say which. **Decision: not adopted.** Our CHM keeps water at about 0 m,
+which is what the returns say; a user who wants FAIB's footprint can mask with the Freshwater Atlas
+and the coastline, and the comparisons here count only the cells both products fill.
+
+### What is left: 1 cm, and a fifth of a millimetre
 
 `trace_faib.py` on the cells still different, 30 m or more inside each of the six tiles (112,686
 cells):
@@ -547,13 +564,58 @@ cells):
 | A return we drop (an overlap return) | 0.3 % |
 | Not settled: the trace's own TIN did not give our highest return | 13.3 % |
 
-Most of what is left is a centimetre either way: the same returns, their heights rounded to the other
-side of a half centimetre. The bare earth shows why: on the first tile ours is within 6.4 mm of FAIB's in
-98 % of cells (1st to 99th percentile of the difference −6.1 to +6.4 mm), so the two TINs interpolate a
-few millimetres apart; on the centimetre lattice many ground returns lie on one circle, where two
-triangulations may each be right and still differ. The cells on an edge are those where FAIB puts a
-return on the other side of the line by a rule not found: keeping each position on its own side of the
-metre, as double precision leaves it, changed no cell.
+Most of what is left is a centimetre either way: the same returns, a height rounded to the other side of
+a half centimetre. FAIB's bare earth is itself on the centimetre (every cell of its files), and ours,
+rounded, is 1 cm off in 1.4–5.6 % of cells, a median 0.2–0.5 mm from the half centimetre. So the two
+ground surfaces are a fraction of a millimetre apart. Each way that could happen was tried on the six
+tiles (CHM cells the same, of the cells both fill; first tile shown, the others moved the same way):
+
+| Tried | 092L072444 | Result |
+|---|---:|---|
+| Today's rules | 98.04 % | |
+| Positions and heights kept as doubles to the end (now the default, `EXACT=1`) | 98.04 % | no change |
+| The same as single precision, as before 10 December (`EXACT=0`) | 98.05 % | no change |
+| Heights read at the reprojected position, rounded only to find the cell (`ROUND_AFTER=1`) | 82.1 % | worse on all six (92–96 %) |
+| Elevations rounded to the centimetre before the TIN (`QUANTIZE_Z=0.01`) | 98.04 % | no change: they already are |
+| The TIN's positions as single-precision whole coordinates (`TIN_F32_ABS=1`) | 37.7 % | far worse |
+| Another triangulation (SciPy's Qhull) on the same returns | | agrees with ours to 0.1 mm in all but 1–3 cells in 100,000, and is as far from FAIB (1.8–6.2 % of cells on another centimetre for both) |
+
+What moves it is **where the returns are**: every return moved by the same small distance before it is
+rounded to FAIB's centimetre (`ALBERS_SHIFT=dx,dy`, metres). North, east and west are all worse; south
+is better on every tile, best at 0.2–0.25 mm:
+
+| Tile | Today | 0.05 mm S | 0.1 mm S | 0.15 mm S | 0.2 mm S | 0.25 mm S | 0.3 mm S | 0.4 mm S |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 092L072444 | 98.04 | 98.41 | 98.79 | 99.17 | 99.54 | 99.16 | 98.79 | 98.02 |
+| 092O073423 | 99.05 | 99.13 | 99.22 | 99.30 | 99.39 | 99.34 | 99.25 | 99.09 |
+| 093N048312 | 98.65 | 98.78 | 98.91 | 99.05 | 99.19 | 99.28 | 99.14 | 98.87 |
+| 094A072114 | 99.10 | 99.20 | 99.32 | 99.43 | 99.54 | 99.63 | 99.52 | 99.29 |
+| 093B062211 | 98.81 | 98.95 | 99.10 | 99.25 | 99.39 | 99.36 | 99.21 | 98.93 |
+| 092L074131 | 98.94 | 99.12 | 99.32 | 99.50 | 99.68 | 99.49 | 99.32 | 98.97 |
+
+The bare earth follows (0.2 mm south: +0.1 to +0.45 points on each tile). A fifth
+of a millimetre is what two ways of computing the inverse UTM differ by. Ours is Krüger's series, which
+agrees with PROJ to 0.000015 mm; Snyder's older series (USGS Professional Paper 1395, eqs 8-17 to
+8-25), which many tools still use, puts the same returns 0.12–0.14 mm south of it here, more the further
+north. With Snyder's series (`TM=snyder`) and the rest of the shift:
+
+| Tile | Today | Snyder | Snyder + 0.05 mm S | Snyder + 0.1 mm S | Snyder + 0.15 mm S | 0.2 mm S alone |
+|---|---:|---:|---:|---:|---:|---:|
+| 092L072444 | 98.04 | 98.99 | 99.37 | 99.40 | 99.02 | 99.54 |
+| 092O073423 | 99.05 | 99.27 | 99.35 | 99.39 | 99.30 | 99.39 |
+| 093N048312 | 98.65 | 99.01 | 99.15 | 99.29 | 99.19 | 99.19 |
+| 094A072114 | 99.10 | 99.41 | 99.52 | 99.63 | 99.57 | 99.54 |
+| 093B062211 | 98.81 | 99.19 | 99.34 | 99.45 | 99.30 | 99.39 |
+| 092L074131 | 98.94 | 99.40 | 99.58 | 99.60 | 99.42 | 99.68 |
+
+Median of the six: today 98.9 %, Snyder 99.2 %, Snyder + 0.1 mm 99.4 %, 0.2 mm alone 99.5 %. Snyder's
+series explains about two thirds of the offset; the remaining 0.1 mm was not traced (a datum or ellipsoid
+constant rounded differently would do it).
+
+**Decision: keep the exact reprojection as the default.** The offset is FAIB's tool, not the ground:
+0.2 mm is a thousandth of the returns' own accuracy, it moves 0.5 % of cells by 1 cm, and the shift was
+fitted on the same six tiles it is measured on. To compare with FAIB cell for cell, run with
+`ALBERS_SHIFT=0,-0.0002` (or `TM=snyder ALBERS_SHIFT=0,-0.0001`); neither changes the time.
 
 ### All 21 tiles with the new rules
 

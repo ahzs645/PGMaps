@@ -42,12 +42,17 @@ summary figures come back. The results are written up in
   and only the tile's own returns in the CHM (`NEIGHBOUR_CHM`, default off) are now `rs_tile`'s
   defaults. On the 21 tiles the CHM is FAIB's to the centimetre on a median 98.9 % of the cells both
   fill (98.0–99.5 %, was 74–95 %), within 10 cm on 99.91 %; the bare earth 97.4 % (was 95.2 %).
-- The three tiles that stayed at 78–82 % were water: FAIB leaves sea, lakes and open wetland water out
-  of its CHM, which we fill (373,000–436,000 cells a tile).
+- The three tiles that stayed at 78–82 % were water: FAIB masks sea, lakes and open wetland water out
+  of its CHM, which we fill (373,000–436,000 cells a tile). Neither `-kill` on long triangles nor any
+  threshold read from the returns (`water_probe.py`) reproduces it. Not adopted.
 - Not kept: leaving ground returns out of the CHM (FAIB keeps them), keeping a position on its own side
-  of the metre (no change).
-- Left: 1 cm of height where the two ground TINs differ by millimetres (about three quarters of the
-  cells that still differ).
+  of the metre (no change), heights read before rounding (`ROUND_AFTER`, worse), single-precision TIN
+  positions (`TIN_F32_ABS`, far worse). Exact storage (`EXACT`, `QUANTIZE_Z`) and another
+  triangulation (`tin_variance.py`) change nothing.
+- Left: 1 cm of height where FAIB's returns sit about 0.2 mm south of ours. `ALBERS_SHIFT=0,-0.0002`
+  (metres) or `TM=snyder ALBERS_SHIFT=0,-0.0001` (Snyder's inverse UTM, two thirds of the offset)
+  raise the median tile to 99.4–99.5 %; kept as settings for comparing with FAIB, not the default.
+- `closer_job.py --variants` names every rule tried (`nows…` shifts, `nowtm…` Snyder, `nowk…` kill).
 - `faib_sample_job.sh` sets the old rules explicitly, so the 8 December figures stay reproducible.
 
 ## Files
@@ -71,6 +76,14 @@ summary figures come back. The results are written up in
 - `area_rs_job.py OUT`: an area run with downloads, decoding and products overlapped and borders
   handed over, against FAIB on every tile; `--sequential N` first times N tiles the plain way and
   the centre tile with whole neighbours against borders.
+- `area_products_job.py OUT --shp FILE --field F --value V`: the bare earth and CHM of every LidarBC
+  tile under one polygon of a shapefile (the latest flight of each tile, neighbours' 20 m borders for
+  the ground), each tile written to OUT as it finishes, then mosaics clipped to the polygon plus
+  `--buffer-m`. `--part I/N` makes one N-th of the tiles, so N machines share a run and a lost machine
+  loses one tile; tiles already in OUT are skipped. `--mosaic-only` joins the parts' `tiles_part*.csv`
+  and `run_part*.json` (download, read and product seconds per tile, the machine) into `tiles.csv`,
+  `run.json` and a README, and builds `bem.tif` and `chm.tif`. Keep the shapefile, its values and OUT
+  outside the repository.
 - `closer_job.py OUT --centres A,B --variants ... --trace NAME`: each rule above on and off for the
   named tiles (with their borders where a variant needs them), against FAIB; `--trace` runs
   `trace_faib.py` on one variant.
