@@ -565,6 +565,12 @@ fn height_and_edge(tri: &DelaunayTriangulation<G>, p: Point2<f64>) -> Option<(f6
     }
 }
 
+/// `TIN_F32_ABS=1`: the TIN and the points read from it take positions as f32s of the whole
+/// coordinate (a few centimetres in BC Albers), as a tool keeping absolute f32 coordinates would.
+fn f32abs(v: f64, on: bool) -> f64 {
+    if on { v as f32 as f64 } else { v }
+}
+
 /// `KILL_M=L`: returns read from a ground triangle with an edge longer than L metres are left out
 /// of the CHM and the metrics, as `lasheight -kill L` leaves them out (none by default);
 /// `BEM_KILL_M=L`: bare-earth cells read from such a triangle are left empty.
@@ -602,6 +608,7 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
     let edge_up = edge_up();
     let (kill_chm, kill_bem, edges) = (kill("KILL_M"), kill("BEM_KILL_M"), edge_out());
     let q = quantum();
+    let f32_abs = std::env::var("TIN_F32_ABS").map(|v| v == "1").unwrap_or(false);
     (0..ground_in.len())
         .into_par_iter()
         .map(|k| {
@@ -618,7 +625,7 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
             // local coordinates round the chunk's corner, so spade works near the origin
             let (ox, oy) = (x0 + c0 as f64 * res, y1 - r0 as f64 * res);
             let tt = Instant::now();
-            let verts: Vec<G> = ground_in[k].iter().map(|&i| G { p: Point2::new(r.xf(i as usize) - ox, r.yf(i as usize) - oy), z: r.zf(i as usize) }).collect();
+            let verts: Vec<G> = ground_in[k].iter().map(|&i| G { p: Point2::new(f32abs(r.xf(i as usize), f32_abs) - ox, f32abs(r.yf(i as usize), f32_abs) - oy), z: r.zf(i as usize) }).collect();
             let tri: DelaunayTriangulation<G> = match DelaunayTriangulation::bulk_load(verts) {
                 Ok(t) => t,
                 Err(_) => return o,
@@ -628,6 +635,7 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
             for row in 0..ch {
                 for col in 0..cw {
                     let p = Point2::new((col as f64 + 0.5) * res, -(row as f64 + 0.5) * res);
+                    let p = Point2::new(f32abs(ox + p.x, f32_abs) - ox, f32abs(oy + p.y, f32_abs) - oy);
                     if let Some((v, edge)) = height_and_edge(&tri, p) {
                         if edges {
                             o.bem_edge[row * cw + col] = edge as f32;
@@ -640,7 +648,7 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
             }
             for &i in &returns_in[k] {
                 let i = i as usize;
-                let p = Point2::new(r.xf(i) - ox, r.yf(i) - oy);
+                let p = Point2::new(f32abs(r.xf(i), f32_abs) - ox, f32abs(r.yf(i), f32_abs) - oy);
                 if let Some((g, edge)) = height_and_edge(&tri, p) {
                     if edge > kill_chm && !edges {
                         continue;
@@ -681,7 +689,7 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
             if let Some(cl) = cells {
                 for &i in &held_in[k] {
                     let i = i as usize;
-                    let p = Point2::new(r.xf(i) - ox, r.yf(i) - oy);
+                    let p = Point2::new(f32abs(r.xf(i), f32_abs) - ox, f32abs(r.yf(i), f32_abs) - oy);
                     if let Some((g, edge)) = height_and_edge(&tri, p).filter(|(_, e)| *e <= kill_chm) {
                         let _ = edge;
                         let hgt = (r.zf(i) - g) as f32;

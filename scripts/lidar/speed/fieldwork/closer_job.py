@@ -78,6 +78,8 @@ VARIANTS = {
     # elevations rounded to the centimetre, as a copy reprojected at FAIB's 0.01 m scales stores them
     "nowz": ({**NOW, "QUANTIZE_Z": "0.01"}, False),
     "nowzb": ({**NOW, "QUANTIZE_Z": "0.01"}, True),
+    # the TIN's positions as f32s of the whole coordinate, as a tool keeping absolute f32s would
+    "nowf": ({**NOW, "TIN_F32_ABS": "1"}, False),
     # `lasheight -kill L` on the CHM, and the same rule on the bare earth
     **{f"nowk{L}": ({**NOW, "KILL_M": str(L)}, False) for L in (5, 10, 15, 20, 25, 30, 50, 100)},
     **{f"nowkb{L}": ({**NOW, "KILL_M": str(L), "BEM_KILL_M": str(L)}, False) for L in (5, 10, 15, 20, 25, 30, 50, 100)},
