@@ -22,6 +22,10 @@ and reports the checks and spikes run on real data. Nothing here is a legal opin
 5. **Lean stays optional, for research.** The data the checks write (threshold findings, reference
    candidates) is what a Lean layer would prove over. A proof is added only where a checked theorem is worth
    more than a recorded reading.
+6. **Axeyum is a re-checker, not the framework** (added 9 December 2026, after building it and running it on
+   every pack; see *Solver checks* below). PGMaps writes its own solver questions as plain SMT-LIB, z3 decides
+   them in the check, and Axeyum can re-decide the same files and certify the answers. No fork, and no
+   dependency in the app or the build.
 
 ## Short answer
 
@@ -188,6 +192,60 @@ Read against the Act (a2aj snapshot of 28 November 2026; drafts in `docs/bc-law-
   and table of legislative changes the owner downloaded on 2026-12-09. PolicyEngine and the January T4127 still
   use 5.06%; the July payroll guide withholds a prorated 6.14% for the rest of the year. Added to draft 1.
 
+## Solver checks (L3)
+
+`npm run legal:solver` (`src/lib/legal/solverChecks.ts`, `scripts/legal-rules/check-solver.mts`) compiles
+every release to QF_LRA: a boolean fact is a Bool, a number fact a Real within its min and max, a choice fact
+one Bool per choice with exactly one true. It asks, for answered cases:
+
+| Question | Expected | A fault means |
+| --- | --- | --- |
+| `fires`: can scope ∧ when hold? | sat | the rule can never raise a finding |
+| `supportable`: can an exception's conditions hold while its rule fires? | sat | a claim of it is always "not supported" |
+| `swallowed`: can a by-law exception fail while its rule fires? | sat | the exception excuses every finding, so the rule never reaches a reviewer |
+| `changed` (`--changes`): does a case flip the rule between a release and the one before it? | either | not a fault: a change log with a concrete case for the reviewer |
+
+Result on 9 December 2026: 1,620 queries over 96 releases (1,327 rules, 147 exceptions with conditions),
+**no faults**. With `--changes`, 52 rules changed between consecutive releases, each with a case that flips.
+One shows the method working: between FPPR 1.3.20140630 and 1.3.2014063001 the only basal-retention case that
+flips is `basal-pct` = exactly 10 (W3 wetland), the ">" versus "≥" reading the signed order settled. Dated
+releases are compared within their own line, in window order. Every number fact compared with a number has a
+unit, and every parameter carries its fact's unit (`unitProblems` in `src/lib/legal/thresholds.ts`, tested).
+
+z3 (`z3-solver`, WebAssembly, a dev dependency only) decides the queries. `--emit DIR` writes each as a
+`.smt2` file; `--axeyum BIN` runs Axeyum's `rules_check` over them and compares. The check exits 1 on a
+fault that `packages/legal-rules/catalogue/solver-readings.json` does not record (none exists yet; a reviewer
+adds an entry, keyed `<pack>:<rule>[:<exception>]:<question>`, only for a fault that is the law's own).
+`src/lib/legal/solverChecks.test.ts` runs the shipped releases and broken test packs.
+
+### Axeyum: tried, and kept outside
+
+Built from source (commit 5a9a7018, 9 November 2026; `cargo build --release -p axeyum-solver --features full
+--example rules_check`, about 15 minutes, a 44 MB binary). On the 1,620 PGMaps queries it agrees with z3 on
+every answer and re-checked every model (all are sat). On deliberately broken test packs it certified each
+unsat: Farkas certificates for the impossible rule and the dead and swallowing exceptions, a term-level proof
+for the contradictory choices, and an LRA proof that two differently written releases raise the same findings.
+
+Why not fork it or make it the framework:
+
+* **What Axeyum is.** A general solver and proof stack: 27 Rust crates, about 2 million lines, a 950 MB
+  source tree, version 0.1.0, unreleased, one author. Its law part is about 1,000 lines of Python
+  (`uscode_lift.py`, `rules_ir.py`) and one real-statute pack, opened as work in progress on 9 November
+  2026. A fork would mean maintaining a research SMT solver to get ideas PGMaps already has.
+* **Its rule model is smaller than ours.** `rules.json` is two-valued facts and expressions over one
+  section. PGMaps needs what its engine already does: unanswered facts, review rather than verdicts,
+  exceptions that wait on a named decision-maker, claims, evidence, and dated releases with source windows.
+* **It cannot run in the app.** PGMaps evaluates in the browser in TypeScript. Axeyum's WebAssembly build
+  covers scalar bit-vectors (QF_BV); these questions are linear real arithmetic.
+* **Its gates map onto checks PGMaps has:** Anchor ≈ the verbatim-quote check, Literal ≈ the threshold check
+  (now with units), Reference ≈ the corpus reference check. Dependency (every fact a rule reads is defined) is
+  enforced by `parsePack`.
+
+What PGMaps takes from it: an expected answer for every question, unsat answers that carry a certificate,
+and an honest `unknown`. Because the queries are plain SMT-LIB, Axeyum (or cvc5) can re-check them at any
+time without any coupling. Revisit if Axeyum publishes a crate or an npm/WebAssembly build with linear
+arithmetic, or if someone outside the project needs a certificate rather than a test result.
+
 ## Corpus reference check (L1) on a2aj
 
 `scripts/legal-rules/lean-spike/bc_refs.py` over 564 BC Acts (Python only, no Lean).
@@ -213,7 +271,7 @@ Result: 163 candidates (98 missing, 65 repealed), from 1,435. A random sample of
 | Misread by the finder | 30 | Unmarked "section 326 ;" lists under another Act's chapeau, "of the Code", "section 51 (2) and (3), of the Security Services Act", revision citations past the tail cut, table cells of federal provisions |
 | Intended | 15 | Great Bear Rainforest Act reading repealed Forest Act s. 60.x for old deletions (kept by Forest Act s. 280), licences "entered into under" former sections, spent commencement and validation, Insurance (Vehicle) Act s. 93.1 citing Motor Vehicle Act s. 226 "as it then was" |
 | Fault, checked against CiviX | 13 | Motor Vehicle Act ss. 67, 224; Trustee Act s. 15 (University Act, University Foundations Act); Railway Act ss. 29, 31; Land Title Act s. 265; SCBCTA s. 204 (twice); Health Authorities Act s. 19.7; Clean Energy Act s. 31; Agricultural Land Commission Act s. 16; Vancouver Charter s. 562 |
-| Plausible fault, unchecked | 1 | Logging Tax Act s. 2.1 citing "section 15 of the Income Tax Act" (which Income Tax Act is meant needs reading) |
+| Plausible fault, unofficial text only | 1 | Logging Tax Act s. 2.1 citing BC Income Tax Act s. 15, "[Repealed 2000-15-15.]" in a2aj; the official BC ITA was not in the download |
 | Unknown | 1 | A section absent from a2aj that may not be in force yet |
 
 So **half the remaining candidates are still finder misreads**, well short of the ≥95% precision bar
@@ -236,12 +294,14 @@ CiviX prints is in a2aj except repealed runs, which a2aj keys by their end point
    LegalKit export. Next: a reviewer reads the open entries, starting with the Robson Valley 50 ha tier, Table 7
    and FPPR s. 52 (1) (now settled from the signed order; it needs only a person's mark). Add the missing
    citation (FPPR s. 64 for adjacency) and the in-force check: every cited provision exists across its release's window.
-2. **Corpus references (L1).** Fix the misread patterns the sample lists, draw a fresh sample, and publish the
+2. **Done: solver checks (L3).** Above. Next: run `--changes` when a release is cut and keep the flipping
+   cases with the release notes; add Axeyum's re-check to a scheduled job only if a certificate is wanted.
+3. **Corpus references (L1).** Fix the misread patterns the sample lists, draw a fresh sample, and publish the
    precision. Move to CiviX if bulk access is granted. A finding goes out as `legalkit-findings/v1` only once it
    is checked against the official text.
-3. **PolicyEngine-Canada.** The owner decides whether to file the three drafts in `docs/bc-law-upstream-drafts.md`.
+4. **PolicyEngine-Canada.** The owner decides whether to file the three drafts in `docs/bc-law-upstream-drafts.md`.
    A calculator of our own (Catala or TaxKernel) only if PGMaps needs one.
-4. **Dated history.** A BC git history from the stored consolidations, so "what did FPPR say on date X" becomes a
+5. **Dated history.** A BC git history from the stored consolidations, so "what did FPPR say on date X" becomes a
    lookup shared by the packs and the checks.
 
 ## Limits

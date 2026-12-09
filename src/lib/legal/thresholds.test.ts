@@ -14,6 +14,7 @@ import {
   thresholdKey,
   thresholdUses,
   type ThresholdUse,
+  unitProblems,
 } from './thresholds'
 
 const placed = (text: string, value: number, unit?: string) => printedPlacement(printedComparisons(text, value, unit))
@@ -148,6 +149,21 @@ describe('thresholds in the shipped packs', () => {
   it('has a reading for every threshold the words do not settle, and for every class-table gap or overlap', () => {
     // Run `npx tsx scripts/legal-rules/check-thresholds.mts --seed` to record new findings as `open`.
     expect(compareReadings(verdicts, classTables, readings)).toEqual([])
+  })
+
+  it('compares every number fact in one unit', () => {
+    expect(packs.flatMap(unitProblems)).toEqual([])
+    const [p] = packs.filter((x) => x.parameters.some((q) => q.unit === 'ha'))
+    const ha = p.parameters.find((q) => q.unit === 'ha')!
+    const fact = p.facts.find((f) => f.type === 'number' && f.unit === 'ha')!
+    const broken = {
+      ...p,
+      parameters: p.parameters.map((q) => (q.id === ha.id ? { ...q, unit: '%' } : q)),
+      rules: [{ ...p.rules[0], when: [[{ fact: fact.id, op: 'gt' as const, value: { parameter: ha.id } }]] }],
+    }
+    expect(unitProblems(broken)).toEqual([
+      `${p.id}@${p.version} ${p.rules[0].id} when: ${fact.id} is in ha, parameter ${ha.id} in %.`,
+    ])
   })
 })
 

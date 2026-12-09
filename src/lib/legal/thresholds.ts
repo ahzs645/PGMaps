@@ -383,3 +383,33 @@ export function compareReadings(
   }
   return problems
 }
+
+/**
+ * Units a rule compares across. A number fact compared with a number must carry a unit, and a
+ * parameter must carry the fact's unit (a 5% parameter against a hectare fact is a unit bug, the
+ * $3,000-for-$300,000 kind). The words check above then requires that unit beside the printed number.
+ */
+export function unitProblems(p: Pack): string[] {
+  const problems: string[] = []
+  const check = (rule: string, where: string, e: Expression | undefined) => {
+    for (const group of e ?? [])
+      for (const c of group) {
+        const fact = p.facts.find((f) => f.id === c.fact)
+        if (fact?.type !== 'number') continue
+        const rhs = c.value
+        const parameter =
+          typeof rhs === 'object' && !Array.isArray(rhs) ? p.parameters.find((x) => x.id === rhs.parameter) : undefined
+        if (!fact.unit) problems.push(`${p.id}@${p.version} ${rule} ${where}: ${fact.id} is compared with a number but has no unit.`)
+        else if (parameter && parameter.unit !== fact.unit)
+          problems.push(
+            `${p.id}@${p.version} ${rule} ${where}: ${fact.id} is in ${fact.unit}, parameter ${parameter.id} in ${parameter.unit ?? 'no unit'}.`,
+          )
+      }
+  }
+  for (const r of p.rules) {
+    check(r.id, 'scope', r.scope)
+    check(r.id, 'when', r.when)
+    for (const x of r.exceptions ?? []) check(r.id, `exception:${x.id}`, x.when)
+  }
+  return problems
+}

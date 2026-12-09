@@ -178,7 +178,8 @@
     "legal:coverage-book": "tsx scripts/legal-rules/coverage-book.ts",
     "legal:coverage-book:check": "tsx scripts/legal-rules/coverage-book.ts --check",
     "legal:thresholds": "tsx scripts/legal-rules/check-thresholds.mts",
-    "legal:thresholds:seed": "tsx scripts/legal-rules/check-thresholds.mts --seed"
+    "legal:thresholds:seed": "tsx scripts/legal-rules/check-thresholds.mts --seed",
+    "legal:solver": "tsx scripts/legal-rules/check-solver.mts"
   },
   "dependencies": {
     "@ahzs645/legalkit": "file:vendor/legalkit",
@@ -277,7 +278,8 @@
     "typescript": "^5.4.0",
     "typescript-eslint": "^8.58.1",
     "vite": "^8.0.3",
-    "vitest": "^4.1.8"
+    "vitest": "^4.1.8",
+    "z3-solver": "5.5.0"
   },
   "workspaces": [
     "packages/geo-toolkit"
