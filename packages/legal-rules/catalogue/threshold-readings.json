@@ -1,6 +1,6 @@
 {
   "format": "pgmaps-threshold-readings/v1",
-  "notice": "Where a pack threshold and the words the law prints around its number disagree about the boundary value itself, or the law places it on neither side. `npx tsx scripts/legal-rules/check-thresholds.ts --seed` adds each new one as `open`; a reviewer changes it to `read` with the reading (which side the value falls on, and why), readBy and readOn. A changed rule or text reopens it. src/lib/legal/thresholds.test.ts fails when one is missing or stale. A reading is not a legal opinion.",
+  "notice": "Where a pack threshold and the words the law prints around its number disagree about the boundary value itself, or the law places it on neither side. `npm run legal:thresholds:seed` adds each new one as `open`; a reviewer changes it to `read` with the reading (which side the value falls on, and why), readBy and readOn. A changed rule or text reopens it. src/lib/legal/thresholds.test.ts fails when one is missing or stale. A reading is not a legal opinion. Notes saying who checked what were written by whoever raised the entry; only a `read` entry carries a person's reading.",
   "thresholds": [
     {
       "key": "bc.crown-grazing:permanent-grazing-opening:when:opening-largest@1",
@@ -378,21 +378,21 @@
       "rule": "gap",
       "words": "gap",
       "status": "open",
-      "note": "The words leave exactly 50 on neither side, and the rule copies that: at 50 it cannot trigger. Verified against the signed order PDF, Objective 1.0(b): \"less than 50 hectares\" and \"more than 50 hectares\". The order itself says nothing about an OGMA of exactly 50 ha, so the rule cannot trigger there (it returns condition_not_triggered at 50, review_required at 49.9 and 50.1). Reading needed: which notice an exactly-50-ha removal gets."
+      "note": "The words leave exactly 50 on neither side, and the rule copies that: at 50 it cannot trigger. Checked by Claude (an AI model) against the signed order PDF, not yet by a person, Objective 1.0(b): \"less than 50 hectares\" and \"more than 50 hectares\". The order itself says nothing about an OGMA of exactly 50 ha, so the rule cannot trigger there (it returns condition_not_triggered at 50, review_required at 49.9 and 50.1). Reading needed: which notice an exactly-50-ha removal gets."
     },
     {
       "key": "bc.omineca.old-growth:rv-kiwa-canoe-removal:when:ogma-area@50",
       "rule": "gap",
       "words": "gap",
       "status": "open",
-      "note": "The words leave exactly 50 on neither side, and the rule copies that: at 50 it cannot trigger. Same words as the Kinbasket order, verified against the signed PDF. Exactly 50 ha is on neither side."
+      "note": "The words leave exactly 50 on neither side, and the rule copies that: at 50 it cannot trigger. Same words as the Kinbasket order, checked by Claude against the signed PDF, not yet by a person. Exactly 50 ha is on neither side."
     },
     {
       "key": "bc.omineca.old-growth:rv-north-removal:when:ogma-area@50",
       "rule": "gap",
       "words": "gap",
       "status": "open",
-      "note": "The words leave exactly 50 on neither side, and the rule copies that: at 50 it cannot trigger. Same words as the Kinbasket order, verified against the signed PDF. Exactly 50 ha is on neither side."
+      "note": "The words leave exactly 50 on neither side, and the rule copies that: at 50 it cannot trigger. Same words as the Kinbasket order, checked by Claude against the signed PDF, not yet by a person. Exactly 50 ha is on neither side."
     },
     {
       "key": "bc.omineca.visual-quality:over-maximum-modification:when:perspective@30",

@@ -136,7 +136,7 @@ First run, 9 December 2026: 116 distinct thresholds across 96 releases, 49 agree
 
 | Finding | What the law prints | Status |
 | --- | --- | --- |
-| Robson Valley OGMA orders (Kinbasket 2005, Kiwa-Canoe 2006, North 2006), Objective 1.0(b) | "less than 50 hectares" and "more than 50 hectares", verified on the signed PDFs. The "more than" lines were missing from the transcriptions and have been added. | An OGMA of exactly 50 ha is on neither side, so the rules return *condition not triggered* at 50 and *review required* at 49.9 and 50.1. Open: which notice applies at 50 ha is a reading of the order, not something the pack can fix. |
+| Robson Valley OGMA orders (Kinbasket 2005, Kiwa-Canoe 2006, North 2006), Objective 1.0(b) | "less than 50 hectares" and "more than 50 hectares", checked against the signed PDFs by Claude (an AI model), not yet by a person. The "more than" lines were missing from the transcriptions and have been added. | An OGMA of exactly 50 ha is on neither side, so the rules return *condition not triggered* at 50 and *review required* at 49.9 and 50.1. Open: which notice applies at 50 ha is a reading of the order, not something the pack can fix. |
 | 2004 Prince George biodiversity order, Table 7 (`classLimitsHa`) | "<50, 51–100, 101–1,000, >1,000 ha" | Gaps at [50, 51) and (100, 101). `analysis.ts` reports a patch there as unclassified. Open. |
 | FPPR s. 52 (1) minor tenure riparian basal area | B.C. Laws printed the Column 2 cells as ">20" and ">10" until the 2018 consolidations, then "≥ 20" and "≥ 10" | Releases 1.3.2014063001 and 1.3.20180101 read the old cells as ≥. Open: check the Gazette text. |
 | FPPR s. 86.1 (3) small-cutblock exception | "a cutblock of less than 1 ha" and "the combined area … exceeds 1 ha" | The exception's own words agree with the rule (`lt`). The proviso is a separate fact. Open, for a reviewer to mark read. |
@@ -202,7 +202,7 @@ repeal powers, earlier revisions ("the Insurance Act, R.S.B.C. 1979") and transi
 *intended*. a2aj keys a repealed run ("60-60.95 [Repealed 2021-38-34.]") by its two ends only, so a section
 inside a run counts as repealed, not missing.
 
-Result: 163 candidates (98 missing, 65 repealed), from 1,435. A random sample of 60, read by hand
+Result: 163 candidates (98 missing, 65 repealed), from 1,435. A random sample of 60, read by Claude (an AI model) and not yet checked by a person
 (`scripts/legal-rules/lean-spike/bc-refs-sample-2026-12-09.csv`):
 
 | Verdict | Count | Examples |

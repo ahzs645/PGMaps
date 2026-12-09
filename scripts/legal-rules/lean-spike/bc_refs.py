@@ -14,7 +14,7 @@ A citation "as it read immediately before its repeal", or similar, is intended (
 
 Classes written: ok, candidate:missing, candidate:repealed, intended:transitional, external,
 other-instrument, unresolved. A candidate is not a fault: it still needs the triage reading in
-docs/bc-law-lean-pipeline.md, and `--sample N` writes a random sample of candidates to read by hand.
+docs/bc-law-lean-pipeline.md, and `--sample N` writes a random sample of candidates for a person to read.
 
     pip install pandas pyarrow
     python3 -I scripts/legal-rules/lean-spike/bc_refs.py /path/to/a2aj out.csv [--sample 60 sample.csv]
