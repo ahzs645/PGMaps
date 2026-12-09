@@ -1742,6 +1742,12 @@ press on a bar never counts as a press outside a dialog or a menu. A touch-only
 device keeps its own overlay scrollbars (`(any-pointer: fine)` decides), and
 nothing is drawn in print.
 
+While a bar shows, it follows its scroller every frame, so that loop writes to
+the DOM only what has changed. Setting `hidden` to `true` again is a mutation
+each time. At 60 a second it kept the lesson player, which watches the page for
+changes, from ever placing its card (9 December 2026: the terrain lesson's
+Finish button stayed below the screen).
+
 Two ways out, both in CSS or markup:
 
 - A scroller that shows **no bar on purpose** (a tab strip, the ribbon's band, a

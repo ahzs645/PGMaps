@@ -115,7 +115,9 @@ export function installOverlayScrollbars(): () => void {
             track,
           })
         : null
-      bar.track.hidden = !bar.geometry
+      // Only on a change: this runs every frame, and setting `hidden` to true again is a DOM mutation each time,
+      // which kept anything watching the page for changes (the lesson player) recomputing without end.
+      if (bar.track.hidden !== !bar.geometry) bar.track.hidden = !bar.geometry
       if (!bar.geometry) continue
       const s = bar.track.style
       if (vertical) {
