@@ -46,18 +46,22 @@ Q = {"QUANTIZE": "0.01"}
 O = {"DROP_OVERLAP": "1"}
 OC = {"DROP_OVERLAP": "chm"}
 E = {"CELL_EDGE": "up"}
+G = {"CHM_DROP_CLASSES": "2"}
+LATTICE = "--albers-lattice 25"
 VARIANTS = {
-    # name: (switches, neighbours' borders)
+    # name: (switches, neighbours' borders[, extra arguments])
     "base": ({}, False),
     "q": (Q, False),
+    "ql": (Q, False, LATTICE),  # rounded after the 25 m lattice, as the first field tests ran
     "o": (O, False),
     "qo": ({**Q, **O}, False),
     "qoc": ({**Q, **OC}, False),
     "qoe": ({**Q, **O, **E}, False),
+    "qg": ({**Q, **G}, False),
+    "qog": ({**Q, **O, **G}, False),
+    "qoge": ({**Q, **O, **G, **E}, False),
     "b": ({}, True),
-    "qob": ({**Q, **O}, True),
-    "qocb": ({**Q, **OC}, True),
-    "qoeb": ({**Q, **O, **E}, True),
+    "qogb": ({**Q, **O, **G}, True),
 }
 
 
@@ -74,7 +78,7 @@ def footprint(laz: Path, transform, shape) -> np.ndarray:
 
     with laspy.open(laz) as f:
         (x0, y0), (x1, y1) = f.header.mins[:2], f.header.maxs[:2]
-    zone = int(re.search(r"utm(\d\d)", laz.name).group(1))
+    zone = int(re.search(r"utm(\d+)_", laz.name).group(1))
     t = np.linspace(0, 1, 200)
     xs = np.concatenate([x0 + (x1 - x0) * t, np.full(200, x1), x1 - (x1 - x0) * t, np.full(200, x0)])
     ys = np.concatenate([np.full(200, y0), y0 + (y1 - y0) * t, np.full(200, y1), y1 - (y1 - y0) * t])
@@ -115,7 +119,7 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("--centres", required=True)
     ap.add_argument("--variants", default=",".join(VARIANTS))
-    ap.add_argument("--trace", default="qob")
+    ap.add_argument("--trace", default="qog")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(exist_ok=True)
@@ -164,16 +168,17 @@ def main():
         g = ",".join(str(v) for v in c["grid"])
         summary = {"centre": centre, "neighbours": len(ns), "inside_tile_cells": int(inside.sum()), "variants": {}}
         for name in a.variants.split(","):
-            env, borders = VARIANTS[name]
+            env, borders, *extra = VARIANTS[name]
+            args = f"{COMMON} {' '.join(extra)}"
             out = c["dir"] / name
             nb = ""
             if borders:
                 for t in ns:
                     tg = ",".join(str(v) for v in t["grid"])
-                    run(f"{BIN} {t['path']} {t['dir']}/rd {COMMON} --grid {tg} --border-out {t['dir']}/{name}.border "
+                    run(f"{BIN} {t['path']} {t['dir']}/rd {args} --grid {tg} --border-out {t['dir']}/{name}.border "
                         f"--border-boxes {ar.border_boxes(t, by)} --read-only", env)
                 nb = "--neighbours " + ",".join(f"{t['dir']}/{name}.border" for t in ns)
-            j = run(f"{BIN} {c['path']} {out} {COMMON} --grid {g} {nb}", env)
+            j = run(f"{BIN} {c['path']} {out} {args} --grid {g} {nb}", env)
             r = compare(out, c["ref"], inside)
             r["env"], r["borders"], r["total_s"] = env, borders, j["timings_s"]["total_s"]
             summary["variants"][name] = r
@@ -185,11 +190,12 @@ def main():
             for t in ns:
                 (t["dir"] / f"{name}.border").unlink(missing_ok=True)
         if a.trace in summary["variants"]:
-            env, _ = VARIANTS[a.trace]
-            zone = re.search(r"utm(\d\d)", c["path"].name).group(1)
+            env = VARIANTS[a.trace][0]
+            zone = re.search(r"utm(\d+)_", c["path"].name).group(1)
             try:
                 tr = ar.sh(f"python3 -I {HERE / 'trace_faib.py'} {c['path']} {c['ref']} {c['dir'] / a.trace} {zone} {a.out / (centre + '_trace.json')} "
-                           f"--quantize {env.get('QUANTIZE', 0)} --overlap {env.get('DROP_OVERLAP', 'keep')} --edge {env.get('CELL_EDGE', 'down')}")
+                           f"--quantize {env.get('QUANTIZE', 0)} --overlap {env.get('DROP_OVERLAP', 'keep')} --edge {env.get('CELL_EDGE', 'down')}"
+                           + (f" --chm-drop-classes {env['CHM_DROP_CLASSES']}" if "CHM_DROP_CLASSES" in env else ""))
                 summary["trace"] = json.loads(tr.strip().splitlines()[-1])
                 print(centre, "trace", json.dumps(summary["trace"])[:3000], flush=True)
             except RuntimeError as e:

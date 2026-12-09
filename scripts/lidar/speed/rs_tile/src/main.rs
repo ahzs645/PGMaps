@@ -38,7 +38,8 @@
 //! - `QUANTIZE=M` rounds positions (in the output CRS) and CHM values to M metres; `DROP_OVERLAP=1`
 //!   drops overlap returns (class 12 or the overlap flag), `DROP_OVERLAP=chm` keeps them in the ground
 //!   but not in the CHM; `CELL_EDGE=up` puts a return exactly on a row's edge in the cell above, as
-//!   LAStools' `lasgrid` does (CPU path only). All are for tracing differences from FAIB.
+//!   LAStools' `lasgrid` does; `CHM_DROP_CLASSES=2` leaves those classes out of the CHM only (CPU
+//!   path only). All are for tracing differences from FAIB.
 //! - `--gpu` (built with `--features gpu`) computes the heights and the highest return per cell on the
 //!   GPU (`gpu.rs`, `heights.wgsl`) from the same chunk TINs; `--gpu-check` also runs the CPU path,
 //!   reports how many cells agree, and traces the CHM cells more than 1 cm apart return by return. `--synthetic WxH[xD]` makes a test tile (W by H metres, D returns a square
@@ -259,6 +260,7 @@ const METRIC: u8 = 2; // classes 1, 3, 4, 5: what FAIB's lascanopy commands keep
 const FIRST: u8 = 4; // return number 1
 const KEPT: u8 = 16; // while reading only: the return is kept (never stored; metrics::HELD is 8)
 const OVER: u8 = 32; // the overlap flag or class 12, kept when `DROP_OVERLAP=chm`
+const NOCHM: u8 = 64; // a class `CHM_DROP_CLASSES` leaves out of the CHM (kept in the ground)
 
 fn read_bytes(f: &mut std::fs::File, at: u64, len: usize) -> Vec<u8> {
     use std::io::{Read, Seek, SeekFrom};
@@ -342,6 +344,8 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
     let quantum: f64 = std::env::var("QUANTIZE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
     let drop_overlap = std::env::var("DROP_OVERLAP").map(|v| v == "1").unwrap_or(false);
     let mark_overlap = std::env::var("DROP_OVERLAP").map(|v| v == "chm").unwrap_or(false);
+    // `CHM_DROP_CLASSES=2,9`: classes kept in the ground and the metrics but not gridded in the CHM
+    let chm_drop: Vec<u8> = std::env::var("CHM_DROP_CLASSES").map(|v| v.split(',').filter_map(|c| c.trim().parse().ok()).collect()).unwrap_or_default();
     let batch_points: usize = std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse().ok()).unwrap_or(8_000_000);
     // the origin: given (a neighbour takes the tile's), else the centre of the header's extent
     let (ox, oy) = origin.unwrap_or_else(|| {
@@ -407,7 +411,8 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                     | if matches!(cls, 1 | 3 | 4 | 5) { METRIC } else { 0 }
                     | if ret == 1 { FIRST } else { 0 }
                     | if held { metrics::HELD } else { 0 }
-                    | if mark_overlap && over { OVER } else { 0 };
+                    | if mark_overlap && over { OVER } else { 0 }
+                    | if chm_drop.contains(&cls) { NOCHM } else { 0 };
                 Some((x, y, z, f | KEPT))
             })
             .collect();
@@ -418,7 +423,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                     r.x.push((*x - ox) as f32);
                     r.y.push((*y - oy) as f32);
                     r.z.push(*z);
-                    r.flags.push(f & (15 | OVER));
+                    r.flags.push(f & (15 | OVER | NOCHM));
                     if f & metrics::HELD != 0 {
                         held += 1;
                     }
@@ -558,7 +563,7 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                     }
                     let hgt = hgt.max(0.0);
                     let col = ((p.x / res).floor() as isize).clamp(0, cw as isize - 1) as usize;
-                    if r.flags[i] & OVER != 0 {
+                    if r.flags[i] & (OVER | NOCHM) != 0 {
                         continue;
                     }
                     let down = -p.y / res;
@@ -1019,6 +1024,7 @@ fn main() {
         "file": {"point_format": hdr.format, "returns": hdr.total, "withheld": hdr.held, "noise_dropped": hdr.noise},
         "metric_height_step_m": height_step, "quantize_m": std::env::var("QUANTIZE").ok(),
         "drop_overlap": std::env::var("DROP_OVERLAP").ok(),
+        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(),
         "read_batch_points": std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(8_000_000),
         "memory": memory,
         "border_out": border_out,

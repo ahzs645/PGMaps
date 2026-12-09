@@ -2,7 +2,7 @@
 "Closer to FAIB"). Run by `closer_job.py` on the VM.
 
     python3 -I trace_faib.py <tile.laz> <FAIB bem_chm.tif> <our run dir> <utm zone> <out.json>
-        [--quantize 0.01] [--overlap keep|1|chm] [--edge down|up] [--sample 30000]
+        [--quantize 0.01] [--overlap keep|1|chm] [--edge down|up] [--chm-drop-classes 2] [--sample 30000]
 
 Only cells inside the tile's own extent and at least 30 m in from its edge are traced, where the
 neighbours' returns cannot reach (the TIN's buffer is 20 m). The returns are read again here with
@@ -52,6 +52,7 @@ def main():
     ap.add_argument("--quantize", type=float, default=0.0)
     ap.add_argument("--overlap", default="keep")
     ap.add_argument("--edge", default="down")
+    ap.add_argument("--chm-drop-classes", default="")
     ap.add_argument("--sample", type=int, default=30000)
     a = ap.parse_args()
 
@@ -163,6 +164,8 @@ def main():
     dropped = P["held"].copy()
     if a.overlap in ("1", "chm"):
         dropped |= P["over"]
+    if a.chm_drop_classes:
+        dropped |= np.isin(P["cls"], [int(c) for c in a.chm_drop_classes.split(",")])
     order = np.lexsort((pc, pr))
     keys = pr[order] * w + pc[order]
     uniq, first = np.unique(keys, return_index=True)
