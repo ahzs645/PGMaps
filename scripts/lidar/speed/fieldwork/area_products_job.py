@@ -181,9 +181,24 @@ def mosaic(tiles: list[dict], tif_dir: Path, poly, buffer_m: float, out: Path) -
     return stats
 
 
+def keep(src: Path, out: Path, sub: str = "") -> bool:
+    """Copy a finished file into OUT; a Drive folder only once Drive is mounted (until then it stays local:
+    a folder made under the mount point before the mount would stop the mount)."""
+    import shutil
+
+    if str(out).startswith("/content/drive") and not os.path.ismount("/content/drive"):
+        return False
+    d = out / sub if sub else out
+    d.mkdir(parents=True, exist_ok=True)
+    tmp = d / (src.name + ".part")
+    shutil.copyfile(src, tmp)
+    tmp.rename(d / src.name)
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("out", type=Path)
+    ap.add_argument("out", type=Path, help="where the products go (a Drive folder is fine: tiles wait locally until it is mounted)")
     ap.add_argument("--shp", required=True)
     ap.add_argument("--field", required=True)
     ap.add_argument("--value", required=True)
@@ -192,37 +207,49 @@ def main():
     ap.add_argument("--ahead", type=int, default=12)
     ap.add_argument("--cpu", action="store_true", help="products on the CPU path (default: --gpu)")
     ap.add_argument("--limit", type=int, default=0, help="only the first N tiles in raster order (a trial)")
+    ap.add_argument("--part", default="1/1", help="I/N: this machine's share of the tiles, a band in raster order")
+    ap.add_argument("--mosaic-only", action="store_true", help="every part done: mosaic OUT/tiles and write the summary")
     a = ap.parse_args()
-    a.out.mkdir(parents=True, exist_ok=True)
-    tif_dir = a.out / "tiles"
-    tif_dir.mkdir(exist_ok=True)
-    WORK.mkdir(exist_ok=True)
+    local = WORK / "out"
+    (local / "tiles").mkdir(parents=True, exist_ok=True)
     poly = area_polygon(a.shp, a.field, a.value)
     tiles, listed = index_tiles(poly, a.buffer_m + 25.0)
     order = sorted(tiles, key=lambda t: (-round(t["grid"][1] / 500), t["grid"][0]))
     if a.limit:
-        keep = {t["sheet"] for t in order[: a.limit]}
-        order = [t for t in order if t["sheet"] in keep]
+        keep_ = {t["sheet"] for t in order[: a.limit]}
+        order = [t for t in order if t["sheet"] in keep_]
         tiles = order
     print("area_ha", round(poly.area / 1e4), "files listed", listed, "tiles", len(tiles), flush=True)
+    if a.mosaic_only:
+        return finish(a, order, poly, listed)
     by = {t["sheet"]: t for t in tiles}
     for t in tiles:
         t["dir"] = WORK / t["sheet"]
         t["dir"].mkdir(exist_ok=True)
         t["neighbours"] = [u["sheet"] for u in tiles if u is not t and ar.touches(t["grid"], u["grid"])]
-    pos = {t["sheet"]: i for i, t in enumerate(order)}
-    need = max(max([pos[s] for s in t["neighbours"]] + [i]) - i for i, t in enumerate(order)) + 2
+    # this part's band of tiles, less those already in OUT/tiles; its neighbours outside are read for their borders only
+    i_part, n_part = (int(v) for v in a.part.split("/"))
+    band = order[(i_part - 1) * len(order) // n_part: i_part * len(order) // n_part]
+    have = {p.name.split("_bem_chm")[0] for p in (a.out / "tiles").glob("*_bem_chm.tif")} if (a.out / "tiles").exists() else set()
+    todo = [t for t in band if t["sheet"] not in have]
+    todo_set = {t["sheet"] for t in todo}
+    needed_set = todo_set | {s for t in todo for s in t["neighbours"]}
+    needed = [t for t in order if t["sheet"] in needed_set]
+    print("part", a.part, "band", len(band), "already done", len(band) - len(todo), "to make", len(todo), "read for borders only", len(needed) - len(todo), flush=True)
+    pos = {t["sheet"]: i for i, t in enumerate(needed)}
+    need = max([max([pos[s] for s in t["neighbours"] if s in pos] + [pos[t["sheet"]]]) - pos[t["sheet"]] for t in todo] + [0]) + 2
     a.ahead = max(a.ahead, need)
-    machine = ar.sh("nproc; nvidia-smi --query-gpu=name --format=csv,noheader || true; free -g | awk '/Mem/{print $2}'").split()
-    run = {"tiles": len(tiles), "files_listed": listed, "area_ha": round(poly.area / 1e4, 1), "buffer_m": a.buffer_m,
+    machine = ar.sh("nproc; nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null || true; free -g | awk '/Mem/{print $2}'").split()
+    run = {"part": a.part, "tiles_made": 0, "files_listed": listed, "area_ha": round(poly.area / 1e4, 1), "buffer_m": a.buffer_m,
            "reader_ahead": a.ahead, "products": "cpu" if a.cpu else "gpu", "rs_tile_flags": COMMON,
            "env": {k: v for k, v in os.environ.items() if k in ("QUANTIZE", "DROP_OVERLAP", "CELL_EDGE", "NEIGHBOUR_CHM", "EXACT", "KILL_M",
-                                                                "BEM_KILL_M", "ALBERS_SHIFT", "WGPU_BACKEND")},
+                                                                "BEM_KILL_M", "ALBERS_SHIFT", "TM", "WGPU_BACKEND")},
            "machine": {"vcpus": int(machine[0]), "gpu": " ".join(machine[1:-1]), "ram_gb": int(machine[-1])}}
 
     t_start = time.time()
-    events = {t["sheet"]: threading.Event() for t in tiles}
+    events = {t["sheet"]: threading.Event() for t in needed}
     done: set[str] = set()
+    lock = threading.Lock()
     sem = threading.Semaphore(a.ahead)
     failed: list[dict] = []
 
@@ -239,31 +266,57 @@ def main():
 
     def reader():
         with cf.ThreadPoolExecutor(a.streams) as ex:
-            for t in ex.map(download, order):
+            for t in ex.map(download, needed):
                 laz = t["dir"] / t["filename"]
+                mine = t["sheet"] in todo_set
                 if "error" not in t:
                     g = ",".join(str(v) for v in t["grid"])
+                    dump = f"--dump-returns {t['dir']}/r.ret" if mine else ""
                     try:
                         border = f"--border-out {t['dir']}/b.border --border-boxes {ar.border_boxes(t, by)}" if t["neighbours"] else ""
-                        t["read"] = json.loads(ar.sh(f"{BIN} {laz} {t['dir']}/read {COMMON} --grid {g} {border} "
-                                                     f"--dump-returns {t['dir']}/r.ret --read-only").strip().splitlines()[-1])
+                        t["read"] = json.loads(ar.sh(f"{BIN} {laz} {t['dir']}/read {COMMON} --grid {g} {border} {dump} --read-only").strip().splitlines()[-1])
                     except Exception as e:  # noqa: BLE001
                         t["error"] = f"read: {e}"
                 laz.unlink(missing_ok=True)
+                if not mine:
+                    sem.release()
+                    with lock:
+                        done.add(t["sheet"])
                 events[t["sheet"]].set()
+
+    def deliver(t, row):
+        dst = local / "tiles" / f"{t['sheet']}_bem_chm.tif"
+        write_tile_tif(t["dir"] / "out", dst)
+        with open(local / f"tiles_part{i_part}.csv", "a", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(row))
+            if f.tell() == 0:
+                w.writeheader()
+            w.writerow(row)
+        sync()
+
+    def sync():
+        # everything finished so far, to OUT once it is mounted (a tile is deleted locally once there)
+        with lock:
+            for p in sorted((local / "tiles").glob("*.tif")):
+                if keep(p, a.out, "tiles"):
+                    p.unlink()
+            for p in local.glob("tiles_part*.csv"):
+                keep(p, a.out)
 
     rt = threading.Thread(target=reader)
     rt.start()
-    writer = cf.ThreadPoolExecutor(3)
+    writer = cf.ThreadPoolExecutor(2)
     pending = []
     rows = []
-    for i, t in enumerate(order):
+    for i, t in enumerate(todo):
         for s in [t["sheet"], *t["neighbours"]]:
-            events[s].wait()
+            if s in events:
+                events[s].wait()
         if "error" in t:
             failed.append({"sheet": t["sheet"], "error": t["error"]})
             sem.release()
-            done.add(t["sheet"])
+            with lock:
+                done.add(t["sheet"])
             print("tile FAILED", t["sheet"], t["error"], flush=True)
             continue
         g = ",".join(str(v) for v in t["grid"])
@@ -279,56 +332,90 @@ def main():
         work_s = time.time() - tw
         (t["dir"] / "r.ret").unlink(missing_ok=True)
         sem.release()
-        done.add(t["sheet"])
-        for s in [t["sheet"], *t["neighbours"]]:
-            if all(n in done for n in [s, *by[s]["neighbours"]]):
-                (by[s]["dir"] / "b.border").unlink(missing_ok=True)
+        with lock:
+            done.add(t["sheet"])
+            for s in [t["sheet"], *t["neighbours"]]:
+                if s in by and all(n in done or n not in needed_set for n in [s, *by[s]["neighbours"]]):
+                    (by[s]["dir"] / "b.border").unlink(missing_ok=True)
         if j is None:
             print("tile FAILED", t["sheet"], flush=True)
             continue
         if i == 0 and not a.cpu:
             run["gpu_check"] = {k: v for k, v in j.get("gpu_check", {}).items() if k != "traced"}
-        pending.append(writer.submit(write_tile_tif, t["dir"] / "out", tif_dir / f"{t['sheet']}_bem_chm.tif"))
         row = {"tile": t["sheet"], "file": t["filename"], "flown": t["dates"], "in_area": t["inside"], "returns": t["read"]["returns_kept"],
                "neighbours": len(t["neighbours"]), "neighbour_returns": j["neighbour_returns"], "download_s": t["download_s"],
-               "read_s": t["read"]["timings_s"]["total_s"], "products_s": round(work_s, 2), "done_at_s": round(time.time() - t_start, 1)}
+               "read_s": t["read"]["timings_s"]["total_s"], "products_s": round(work_s, 2), "done_at_s": round(time.time() - t_start, 1),
+               "machine": f"{run['machine']['vcpus']} vCPUs {run['machine']['gpu']}".strip(), "part": a.part}
+        pending.append(writer.submit(deliver, t, row))
         rows.append(row)
         print("tile", json.dumps(row), flush=True)
     rt.join()
     for p in pending:
         p.result()
-    run["wall_s_tiles"] = round(time.time() - t_start, 1)
+    run["tiles_made"] = len(rows)
+    run["wall_s"] = round(time.time() - t_start, 1)
     run["returns"] = sum(r["returns"] for r in rows)
     run["failed"] = failed
-    with open(a.out / "tiles.csv", "w", newline="") as f:
+    (local / f"run_part{i_part}.json").write_text(json.dumps(run, indent=1))
+    keep(local / f"run_part{i_part}.json", a.out)
+    sync()
+    left = list((local / "tiles").glob("*.tif"))
+    print("PART DONE", json.dumps({k: v for k, v in run.items() if k != "failed"} | {"failed": len(failed), "waiting_for_drive": len(left)}), flush=True)
+
+
+def finish(a, order: list[dict], poly, listed: int):
+    """Every part done: the mosaics, one tiles.csv and run.json, and the README, written to OUT."""
+    tif_dir = a.out / "tiles"
+    have = {p.name.split("_bem_chm")[0] for p in tif_dir.glob("*_bem_chm.tif")}
+    missing = [t["sheet"] for t in order if t["sheet"] not in have]
+    rows = []
+    for p in sorted(a.out.glob("tiles_part*.csv")):
+        with open(p) as f:
+            rows += list(csv.DictReader(f))
+    parts = [json.loads(p.read_text()) for p in sorted(a.out.glob("run_part*.json"))]
+    run = {"tiles": len(order), "tiles_made": len(have), "missing": missing, "files_listed": listed, "area_ha": round(poly.area / 1e4, 1),
+           "buffer_m": a.buffer_m, "rs_tile_flags": COMMON, "parts": parts,
+           "returns": sum(int(r["returns"]) for r in rows), "machine_s": round(sum(float(r["products_s"]) + float(r["read_s"]) for r in rows), 1)}
+    seen = set()
+    rows = [r for r in rows if not (r["tile"] in seen or seen.add(r["tile"]))]
+    with open(WORK / "tiles.csv", "w", newline="") as f:
         if rows:
             w = csv.DictWriter(f, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(rows)
     tm = time.time()
-    run["mosaic"] = mosaic(order, tif_dir, poly, a.buffer_m, a.out)
+    out = WORK / "mosaic"
+    out.mkdir(parents=True, exist_ok=True)
+    run["mosaic"] = mosaic(order, tif_dir, poly, a.buffer_m, out)
     run["mosaic"]["seconds"] = round(time.time() - tm, 1)
-    run["wall_s"] = round(time.time() - t_start, 1)
-    (a.out / "run.json").write_text(json.dumps(run, indent=1))
-    (a.out / "README.txt").write_text(readme(run, a))
-    print("AREA PRODUCTS DONE", json.dumps({k: v for k, v in run.items() if k != "failed"} | {"failed": len(failed)}), flush=True)
+    (WORK / "run.json").write_text(json.dumps(run, indent=1))
+    (WORK / "README.txt").write_text(readme(run, a))
+    for p in [out / "bem.tif", out / "chm.tif", WORK / "tiles.csv", WORK / "run.json", WORK / "README.txt"]:
+        if not keep(p, a.out):
+            raise SystemExit(f"{a.out} is not mounted")
+    print("AREA PRODUCTS DONE", json.dumps({k: v for k, v in run.items() if k != "parts"}), flush=True)
 
 
 def readme(run: dict, a) -> str:
     m = run["mosaic"]
+    machines = "; ".join(f"part {p['part']}: {p['tiles_made']} tiles on {p['machine']['vcpus']} vCPUs"
+                         f"{' and ' + p['machine']['gpu'] if p['machine']['gpu'] else ''} in {p['wall_s'] / 60:.0f} min" for p in run["parts"])
+    missing = f"\nNOT MADE ({len(run['missing'])} tiles): {', '.join(run['missing'])}\n" if run["missing"] else ""
     return f"""1 m bare earth and canopy height model from LidarBC point clouds
 ==================================================================
 
-Made {time.strftime('%Y-%m-%d')} from {run['tiles']} LidarBC tiles ({run['returns'] / 1e9:.2f} billion returns) on
-{run['machine']['gpu'] or 'CPU'} ({run['machine']['vcpus']} vCPUs), in {run['wall_s'] / 60:.0f} minutes.
-
+Made {time.strftime('%Y-%m-%d')} from {run['tiles_made']} of {run['tiles']} LidarBC tiles ({run['returns'] / 1e9:.2f} billion returns).
+Machines, working side by side: {machines}.
+Processor time over all tiles (decode + products): {run['machine_s'] / 3600:.1f} hours; the mosaics took {m['seconds'] / 60:.0f} min.
+{missing}
 bem.tif   Bare earth elevation, metres above CGVD2013, 1 m cells, BC Albers (EPSG:3153).
 chm.tif   Canopy height model, metres above the bare earth, 1 m cells, same grid.
           Both are Cloud Optimized GeoTIFFs over the area grown by {a.buffer_m:g} m, empty (NaN) outside it.
           {m['width']} x {m['height']} cells; {m['cells_in_area']:,} in the area.
 tiles/    The same two layers per LidarBC tile, as FAIB's two-band bem_chm GeoTIFF (band 1 BEM, band 2 CHM).
-tiles.csv One row per tile: the LidarBC file, flight dates, returns and timings.
-run.json  Settings, machine, timings, and the GPU path checked against the CPU path on the first tile.
+tiles.csv One row per tile: the LidarBC file, flight dates, returns, and seconds to download, decode
+          (read_s) and make the products (products_s), and the machine that made it.
+run.json  Settings, each machine and its timings, and the mosaics.
 
 Method: FAIB's (Forest Analysis and Inventory Branch) provincial LiDAR forest product method, read
 exactly: a TIN of the ground returns (class 2); the bare earth is the TIN at each 1 m cell centre;
