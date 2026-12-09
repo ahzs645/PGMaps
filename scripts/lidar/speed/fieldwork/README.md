@@ -88,10 +88,11 @@ summary figures come back. The results are written up in
 - `compare_tile_dirs.py A B OUT.json`: the same tiles made two ways (the GPU and the CPU path, say),
   compared as written: the share exactly equal, within 0.5, 1 and 10 cm, and cells one fills and the
   other leaves empty.
-- `storage_formats.py TILES OUT.json`: each tile's bare earth and CHM written again as float32
-  DEFLATE (today's), float32 ZSTD, LERC with a 5 mm bound (DEFLATE or ZSTD) and whole centimetres
-  with a 0.01 scale; the bytes against today's, the largest difference read back, and whether empty
-  cells stay empty.
+- `storage_formats.py TILES OUT.json`: each tile's bare earth and CHM written again with every
+  open-source GeoTIFF codec GDAL offers (PackBits, LZW, DEFLATE, ZSTD at three levels, LZMA, LERC
+  lossless and with a 5 mm bound, JPEG-XL), as float32 metres and as whole centimetres with a 0.01
+  scale; the bytes against today's, the seconds to write and read, the largest difference read
+  back, and whether empty cells stay empty.
 - `closer_job.py OUT --centres A,B --variants ... --trace NAME`: each rule above on and off for the
   named tiles (with their borders where a variant needs them), against FAIB; `--trace` runs
   `trace_faib.py` on one variant.
