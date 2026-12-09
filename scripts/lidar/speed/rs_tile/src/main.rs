@@ -384,6 +384,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
     // pipeline reprojects to BC Albers at 0.01 m); `DROP_OVERLAP=1`: the overlap flag or class 12 dropped
     let quantum = quantum();
     let after = round_after();
+    let zq = z_quantum();
     let drop_overlap = overlap_rule() == "drop";
     let mark_overlap = overlap_rule() == "chm";
     // `CHM_DROP_CLASSES=2,9`: classes kept in the ground and the metrics but not gridded in the CHM
@@ -438,6 +439,7 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                 let x = i32_at(p, 0) as f64 * scale[0] + offset[0];
                 let y = i32_at(p, 4) as f64 * scale[1] + offset[1];
                 let z = i32_at(p, 8) as f64 * scale[2] + offset[2];
+                let z = if zq > 0.0 { (z / zq).round() * zq } else { z };
                 let (x, y) = match (&lattice, albers) {
                     (Some(l), _) => l.at(x, y),
                     (None, Some(a)) => a.from_utm(x, y, zone),
@@ -729,6 +731,12 @@ fn z_units(z: f64) -> i32 {
 fn position_unit() -> f64 {
     let q = quantum();
     if q > 0.0 && !round_after() { q } else { 1e-5 }
+}
+
+/// `QUANTIZE_Z` (metres): elevations rounded as a LAS file at that z scale stores them, as the
+/// reprojected copy does (0, the default, keeps the file's own).
+fn z_quantum() -> f64 {
+    std::env::var("QUANTIZE_Z").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0)
 }
 
 /// `ROUND_AFTER=1`: heights are read from the TIN at each return's position as reprojected, and the
@@ -1216,7 +1224,7 @@ fn main() {
         "file": {"point_format": hdr.format, "returns": hdr.total, "withheld": hdr.held, "noise_dropped": hdr.noise},
         "metric_height_step_m": height_step, "quantize_m": quantum(),
         "overlap": overlap_rule(), "cell_edge": if edge_up { "up" } else { "down" }, "neighbour_chm": neighbour_chm,
-        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "exact": exact(), "round_after": round_after(), "kill_m": std::env::var("KILL_M").ok(), "bem_kill_m": std::env::var("BEM_KILL_M").ok(),
+        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "exact": exact(), "round_after": round_after(), "quantize_z_m": z_quantum(), "kill_m": std::env::var("KILL_M").ok(), "bem_kill_m": std::env::var("BEM_KILL_M").ok(),
         "read_batch_points": std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(8_000_000),
         "memory": memory,
         "border_out": border_out,
