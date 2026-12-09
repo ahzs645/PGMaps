@@ -1,10 +1,11 @@
 import { askedAs } from '@/lib/legal/review/questionWording'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useDeferredValue, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { InfoTip } from '@/components/ui/info-tip'
-import { InlineAlert } from '@/components/ui/map-panels'
+import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import {
   releaseKey,
@@ -15,6 +16,13 @@ import {
 } from '../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import type { Question } from '@/lib/legal/review/questions'
+import {
+  filterQuery,
+  matchesQuery,
+  QUESTION_FILTER_FROM,
+  questionSearchText,
+  rulesOf,
+} from '@/lib/legal/review/questionFilter'
 import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
 import { dateCoverage, dateCoverageText, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
 import { formatValue } from '@/lib/legal/review/wording'
@@ -172,6 +180,42 @@ export function ReviewWorklist({
       return { pack, key, ids, open }
     })
     .filter((g) => g.ids.length > 0)
+  // The filter and the folds are the view's alone: the groups above, the counts and the question kept in place are
+  // the same whatever is typed or folded.
+  const [typed, setTyped] = useState('')
+  const query = filterQuery(useDeferredValue(typed))
+  /** Instruments whose questions are folded away, by instrument id. */
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set())
+  const matchingIds = (g: (typeof groups)[number], q: string) =>
+    g.ids.filter((id) => {
+      // The question just answered stays where it was, whatever the filter says.
+      if (!q || (kept?.key === g.key && kept.id === id)) return true
+      const work = g.open.find((w) => w.question.fact.id === id)
+      const question = work?.question ?? questionOf(g.pack, id)
+      return (
+        !!question &&
+        matchesQuery(q, questionSearchText(g.pack, question, work?.decides ?? rulesOf(g.pack, question.rules)))
+      )
+    })
+  const shownGroups = groups
+    .map((g) => ({ ...g, shown: matchingIds(g, query) }))
+    .filter((g) => !query || g.shown.length > 0)
+  /** Open questions only: the question just answered, kept in place, is not one to answer. */
+  const openShown = (g: { open: { question: Question }[]; shown: string[] }) =>
+    g.shown.filter((id) => g.open.some((w) => w.question.fact.id === id)).length
+  const shownCount = shownGroups.reduce((n, g) => n + openShown(g), 0)
+  const listedCount = groups.reduce((n, g) => n + g.open.length, 0)
+  const keptShown = shownGroups.some((g) => g.shown.length > openShown(g))
+  const offerFilter = counts.questions > QUESTION_FILTER_FROM || typed !== ''
+  const changeFilter = (next: string) => {
+    setTyped(next)
+    // Typing opens every instrument holding a match; each can still be folded while the filter stands.
+    const q = filterQuery(next)
+    if (!q) return
+    const opening = groups.filter((g) => folded.has(g.pack.id) && matchingIds(g, q).length > 0)
+    if (opening.length) setFolded((was) => new Set([...was].filter((id) => !opening.some((g) => g.pack.id === id))))
+  }
+  const foldable = shownGroups.length > 1
   // An answer can add a raised rule above the list or take rows out of it. The row just answered is held where it
   // was on the screen, so the next press never lands on a different question.
   const root = useRef<HTMLDivElement>(null)
@@ -303,77 +347,151 @@ export function ReviewWorklist({
 
       {show('questions') && (
         <section className="space-y-2" aria-label="Questions to answer" data-worklist="questions">
-          <Heading
-            title="Questions to answer"
-            count={counts.questions}
-            help={`${plural(counts.openRules, 'rule waits', 'rules wait')} on these. Under each instrument, the question that decides the most rules is first. An answer can settle rules or open the next question; the last one given stays in place, with what it did, so it can be taken back.`}
-          />
-          {groups.map(({ pack, key, ids, open }) => (
-            <section
-              key={key}
-              className="rounded-md border border-border bg-card"
-              aria-label={pack.title}
-              data-release-key={key}
-            >
-              <h5 className="flex items-start justify-between gap-2 border-b border-border px-2.5 py-2 text-xs font-semibold text-foreground">
-                <span className="min-w-0">{pack.title}</span>
-                <span className="shrink-0 font-normal tabular-nums text-muted-foreground">
-                  {open.length ? plural(open.length, 'question') : 'answered'}
-                </span>
-              </h5>
-              <div className="space-y-3 p-2.5">
-                {ids.map((id, i) => {
-                  const work = open.find((w) => w.question.fact.id === id)
-                  const question = work?.question ?? questionOf(pack, id)
-                  if (!question) return null
-                  return (
-                    <div
-                      key={id}
-                      className={cn('space-y-1.5', i > 0 && 'border-t border-border pt-3')}
-                      data-question={id}
-                    >
-                      {answer(pack, question, valueOf(pack, question), {
-                        prominent: true,
-                        onAnswered: () => noteAnswer(key, id, ids),
-                      })}
-                      {work ? (
-                        <Decides rules={work.decides} pack={pack} />
-                      ) : (
-                        <p
-                          className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground"
-                          data-testid="question-answered"
-                        >
-                          <span className="font-medium text-foreground">Answered</span>
-                          {effect && effect.settled > 0 && <span>· settled {plural(effect.settled, 'rule')}</span>}
-                          {effect && effect.opened > 0 && <span>· opened {plural(effect.opened, 'question')}</span>}
-                          {effect?.raised.map(({ pack: raisedPack, finding }) => (
-                            <span
-                              key={`${releaseKey(raisedPack)}:${finding.rule}`}
-                              className="inline-flex items-center gap-1"
-                            >
-                              ·{' '}
-                              <Badge tone="warning" size="sm">
-                                Raised
-                              </Badge>
-                              <TextButton
-                                onClick={() =>
-                                  root.current
-                                    ?.querySelector(`[data-raised="${finding.rule}"]`)
-                                    ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-                                }
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <Heading
+              title="Questions to answer"
+              count={counts.questions}
+              help={`${plural(counts.openRules, 'rule waits', 'rules wait')} on these. Under each instrument, the question that decides the most rules is first. An answer can settle rules or open the next question; the last one given stays in place, with what it did, so it can be taken back. The filter and the folds only narrow what is shown here: the counts stay the whole case's.`}
+            />
+            {foldable && (
+              <span className="inline-flex shrink-0 items-center gap-3" data-testid="question-folds">
+                <TextButton
+                  tone="muted"
+                  disabled={shownGroups.every((g) => folded.has(g.pack.id))}
+                  onClick={() => setFolded(new Set([...folded, ...shownGroups.map((g) => g.pack.id)]))}
+                >
+                  Collapse all
+                </TextButton>
+                <TextButton
+                  disabled={!shownGroups.some((g) => folded.has(g.pack.id))}
+                  onClick={() => setFolded(new Set())}
+                >
+                  Expand all
+                </TextButton>
+              </span>
+            )}
+          </div>
+          {offerFilter && (
+            <div className="space-y-1">
+              <SearchInput
+                icon
+                value={typed}
+                onChange={(e) => changeFilter(e.target.value)}
+                onClear={() => setTyped('')}
+                placeholder="Filter by question, rule or instrument"
+                aria-label="Filter questions"
+                data-map-search-input="false"
+                data-testid="question-filter"
+              />
+              {query && shownCount > 0 && (
+                <p className="text-xs text-muted-foreground" data-testid="question-filter-count">
+                  Showing {shownCount} of {plural(listedCount, 'question')}.
+                </p>
+              )}
+              {query && shownCount === 0 && (
+                <p
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
+                  data-testid="question-filter-none"
+                >
+                  <span>
+                    No {keptShown ? 'other ' : ''}question matches “{typed.trim()}”.
+                  </span>
+                  <TextButton onClick={() => setTyped('')}>Clear the filter</TextButton>
+                </p>
+              )}
+            </div>
+          )}
+          {shownGroups.map(({ pack, key, ids, open, shown }) => {
+            const isOpen = !folded.has(pack.id)
+            const bodyId = `${listId}-${key}`
+            return (
+              <section
+                key={key}
+                className="overflow-hidden rounded-md border border-border bg-card"
+                aria-label={pack.title}
+                data-release-key={key}
+              >
+                <h5 className={cn('text-xs font-semibold text-foreground', isOpen && 'border-b border-border')}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={bodyId}
+                    onClick={() =>
+                      setFolded((was) => {
+                        const next = new Set(was)
+                        if (isOpen) next.add(pack.id)
+                        else next.delete(pack.id)
+                        return next
+                      })
+                    }
+                    className="flex w-full items-start justify-between gap-2 px-2.5 py-2 text-left transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring touch:min-h-11"
+                    data-testid="question-group-toggle"
+                  >
+                    <span className="min-w-0">{pack.title}</span>
+                    <span className="flex shrink-0 items-center gap-1.5 font-normal tabular-nums text-muted-foreground">
+                      {open.length ? plural(open.length, 'question') : 'answered'}
+                      {query && openShown({ open, shown }) < open.length && <> · {openShown({ open, shown })} shown</>}
+                      <ChevronDown
+                        className={cn('h-4 w-4 shrink-0 transition-transform', isOpen && 'rotate-180')}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </button>
+                </h5>
+                <div id={bodyId} className={cn('space-y-3 p-2.5', !isOpen && 'hidden')}>
+                  {shown.map((id, i) => {
+                    const work = open.find((w) => w.question.fact.id === id)
+                    const question = work?.question ?? questionOf(pack, id)
+                    if (!question) return null
+                    return (
+                      <div
+                        key={id}
+                        className={cn('space-y-1.5', i > 0 && 'border-t border-border pt-3')}
+                        data-question={id}
+                      >
+                        {answer(pack, question, valueOf(pack, question), {
+                          prominent: true,
+                          onAnswered: () => noteAnswer(key, id, ids),
+                        })}
+                        {work ? (
+                          <Decides rules={work.decides} pack={pack} />
+                        ) : (
+                          <p
+                            className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground"
+                            data-testid="question-answered"
+                          >
+                            <span className="font-medium text-foreground">Answered</span>
+                            {effect && effect.settled > 0 && <span>· settled {plural(effect.settled, 'rule')}</span>}
+                            {effect && effect.opened > 0 && <span>· opened {plural(effect.opened, 'question')}</span>}
+                            {effect?.raised.map(({ pack: raisedPack, finding }) => (
+                              <span
+                                key={`${releaseKey(raisedPack)}:${finding.rule}`}
+                                className="inline-flex items-center gap-1"
                               >
-                                {finding.title}
-                              </TextButton>
-                            </span>
-                          ))}
-                        </p>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
-          ))}
+                                ·{' '}
+                                <Badge tone="warning" size="sm">
+                                  Raised
+                                </Badge>
+                                <TextButton
+                                  onClick={() =>
+                                    root.current
+                                      ?.querySelector(`[data-raised="${finding.rule}"]`)
+                                      ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                                  }
+                                >
+                                  {finding.title}
+                                </TextButton>
+                              </span>
+                            ))}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })}
           {!counts.questions && (
             <p className="text-xs text-muted-foreground">
               {counts.openRules
