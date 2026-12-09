@@ -74,6 +74,16 @@ The original 22-block back-test inputs are kept outside Git and are not supplied
 
 A rule's provision opens its text wherever the rule is shown. Statutes and regulations are imported whole from CiviX XML by `scripts/legal-rules/import_bclaws.py` into `catalogue/generated/`; orders are transcribed into `catalogue/orders/`, with quotes of at most 124 characters and the page of the signed PDF. Every shipped rule has the words it rests on in `catalogue/rule-quotes.json`; add a rule, then run `npx tsx scripts/legal-rules/rule-quotes.ts` for a starting quote and correct it by hand where the cited paragraph's opening words are not the reason. `src/lib/legal/ruleQuotes.test.ts` checks every quote against the stored text and every citation against the sections that exist. A new order needs its catalogue entry, its transcription and its source file before its rules, and its own provision ids (`Strategy 1.02`, `Objective 2(b)`) are the ones a rule cites.
 
+## Checks over the packs
+
+Three checks read every shipped and dated release; `docs/bc-law-lean-pipeline.md`, **Running the checks**, lists the commands.
+
+* **Thresholds** (`npm run legal:thresholds`): each number a rule compares with is checked against the comparator words and unit its cited text prints, and each size-class table for gaps and overlaps. What the words do not settle is recorded in `catalogue/threshold-readings.json`, where only a reviewer marks an entry `read`.
+* **Units** (`unitProblems` in `src/lib/legal/thresholds.ts`): a number fact compared with a number has a unit, and a parameter carries the unit of the fact it is compared with.
+* **Solver** (`npm run legal:solver`): each release compiles to core SMT-LIB; z3 decides whether each rule can fire, each exception can hold while its rule fires, and whether a by-law exception excuses every finding. `--changes` shows, for each rule a new release rewords, a case whose finding flips: read it before publishing a release. `--axeyum BIN` re-checks the same queries with a proof-producing solver.
+
+A failing check is fixed from the law's text, never by changing a rule to silence it.
+
 ## Starter release coverage
 
 **B.C. FPPR.** Section 64 covers the two regional size thresholds and routes exceptions for review. Section 65 flags the need for an adjacency review. Section 66 screens reported block and annual retention percentages, with their distinct denominators and fibre-recovery exclusion. Other provisions, the full §65 stocking calculations and exception adjudication require further packs or interpretation. The cited consolidation lists a January 1, 2026 last amendment and is current through November 17, 2026. [BC Laws consolidation](https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/14_2004)

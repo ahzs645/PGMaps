@@ -27,10 +27,43 @@ and reports the checks and spikes run on real data. Nothing here is a legal opin
    them in the check, and Axeyum can re-decide the same files and certify the answers. No fork, and no
    dependency in the app or the build.
 
+## Where PGMaps stands on the "compile the law" ladder
+
+Michael Bommarito's [*What it would mean to compile the law*](https://michaelbommarito.com/blog/compiling-the-law/)
+(7 December 2026) sorts the work into five levels. Assessed 9 December 2026, after the checks in this note:
+
+| Level | What it asks | PGMaps | Where |
+| --- | --- | --- | --- |
+| L0 Official source and provenance | The official text, dated, with a record of where each copy came from | **Strong.** CiviX XML per section with SHA-256s, consolidations by in-force window, point-in-time histories, signed order PDFs as the authority (the s. 52 (1) table was settled from the signed OIC, not the web text) | `catalogue/generated/`, `catalogue/orders/` |
+| L1 Outline and cross-reference graph | Every citation resolves to a section in force | **Partial.** A corpus reference check over 564 BC Acts on unofficial a2aj text; about half of what it flags is still its own misreading, and 13 real stale references are confirmed against CiviX | *Corpus reference check* below |
+| L2 Typed quantities, comparators, definitions | Each number in a rule is the number, comparator and unit the law prints | **Done for thresholds.** The threshold check (his *Literal* gate), the verbatim-quote check (his *Anchor* gate) and the unit check | *Threshold check* below; `ruleQuotes.test.ts` |
+| L3 Executable rules and solver checks | Rules run, and whole-rule-set questions are decided for every input | **Done.** Typed packs run in a three-valued engine with traces; the solver checks decide reachability, dead and swallowing exceptions and release-to-release changes over all answered cases | *Solver checks (L3)* below |
+| L4 Facts, judgment and legal weight | What a rule cannot decide is left to a person, and the record can be challenged | **Strong.** Findings go to review rather than verdicts; missing evidence, source windows, claims, decisions by a named person and dated readings are all recorded and exported as `legalkit-findings/v1` | `packages/legal-rules/engine/evaluate.ts`, `docs/legal-review.md` |
+
+The weak level is L1, and it waits mostly on official bulk text (the King's Printer request in
+`docs/bc-law-upstream-drafts.md`) and on fixing the finder's misread patterns.
+
+## Running the checks
+
+| Command | What it checks | Fails when |
+| --- | --- | --- |
+| `npm run legal:thresholds` | Each pack threshold against the comparator words its cited text prints; size-class tables for gaps and overlaps | A finding has no entry in `catalogue/threshold-readings.json` (`thresholds.test.ts`) |
+| `npm run legal:thresholds:seed` | Adds new threshold findings as `open`; never marks one `read` | — |
+| `npm run legal:solver` | Can each rule fire; can each exception hold while its rule fires; does a by-law exception swallow its rule | Any fault (`solverChecks.test.ts`); the command exits 1 on a fault `catalogue/solver-readings.json` does not record |
+| `npm run legal:solver -- --changes` | Also, for each rule two consecutive releases word differently, a case whose finding flips | — (a change log, not a fault) |
+| `npm run legal:solver -- --emit DIR` / `--axeyum BIN` | Writes every query as `.smt2`; re-decides them with Axeyum's `rules_check` and compares | Axeyum and z3 disagree |
+| `npx vitest run src/lib/legal/thresholds.test.ts` | Also every number fact compared with a number has a unit, and every parameter carries its fact's unit | A unit mismatch (`unitProblems`) |
+| `python3 -m unittest discover -s scripts/legal-rules -p 'test_import_bclaws*.py'` | The CiviX importers, including an underlined `>`/`<` read as `≥`/`≤` | — |
+| `python3 -I scripts/legal-rules/lean-spike/bc_refs.py /path/to/a2aj out.csv --sample 60 sample.csv` | The corpus reference check and a random sample for triage | — (a spike, outside the build) |
+
+To build Axeyum for `--axeyum` (optional, about 15 minutes, outside the repository):
+`git clone https://github.com/mjbommar/axeyum && cd axeyum && cargo build --release -p axeyum-solver --features full --example rules_check`,
+then pass `target/release/examples/rules_check`.
+
 ## Short answer
 
 Lean suits three of the jobs and not the fourth. Under the decisions above, the second job is now done in
-TypeScript with recorded readings, and the others wait.
+TypeScript with recorded readings and a solver (z3, re-checkable by Axeyum), and the others wait.
 
 | Job | Use Lean? | Why |
 | --- | --- | --- |
@@ -64,8 +97,9 @@ checked record that a reviewer can trust without re-running the Python.
 * **Readings**: a section-by-section review of 25+ sources (`catalogue/section-review/`) and verified rule quotes.
 * **Findings exchange**: LegalKit's `legalkit-findings/v1` format.
 
-Three Lean layers are missing: proofs that the packs' own logic is sound, a corpus-wide reference check, and a
-tax model.
+When this note was first drafted, three layers were missing: proofs that the packs' own logic is sound, a
+corpus-wide reference check, and a tax model. The first is now the threshold, unit and solver checks; the second
+is a spike on unofficial text; the third waits until PGMaps needs a calculator.
 
 ## Sources for BC, and one constraint
 
@@ -307,5 +341,8 @@ CiviX prints is in a2aj except repealed runs, which a2aj keys by their end point
 ## Limits
 
 A proof is only as good as its statement. A model of a law is one reading of it. The a2aj text is unofficial,
-and every finding must be checked against the official consolidation for its date. The L1 counts above are an
-untriaged first pass. This repository is not an official consolidation.
+and every finding must be checked against the official consolidation for its date. The L1 counts above rest on
+a sample of 60 read by Claude (an AI model), with the faults checked against CiviX XML the owner downloaded, and
+no person has checked them yet. A solver answer is only about the pack as written: "no faults" means no rule is
+impossible and no exception is dead or all-excusing, not that a rule reads the law correctly. This repository is
+not an official consolidation.
