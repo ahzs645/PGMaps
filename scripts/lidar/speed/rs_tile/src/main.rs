@@ -126,6 +126,17 @@ impl Albers {
     }
 
     fn from_utm(&self, x: f64, y: f64, zone: i32) -> (f64, f64) {
+        let (phi, lam) = if tm_snyder() { utm_inverse_snyder(x, y, zone) } else { self.utm_inverse(x, y, zone) };
+        let s = phi.sin();
+        let e2 = self.e2;
+        let q = (1.0 - e2) * (s / (1.0 - e2 * s * s) - (1.0 / (2.0 * self.e)) * ((1.0 - self.e * s) / (1.0 + self.e * s)).ln());
+        let rho = A * (self.c - self.n * q).sqrt() / self.n;
+        let theta = self.n * (lam - (-126f64).to_radians());
+        (1_000_000.0 + rho * theta.sin(), self.rho0 - rho * theta.cos())
+    }
+
+    /// Krüger's series (as PROJ's `utm`): geodetic latitude and longitude in radians
+    fn utm_inverse(&self, x: f64, y: f64, zone: i32) -> (f64, f64) {
         let k0 = 0.9996;
         let xi = y / (k0 * self.big_a);
         let eta = (x - 500000.0) / (k0 * self.big_a);
@@ -141,13 +152,44 @@ impl Albers {
         for (j, d) in self.delta.iter().enumerate() {
             phi += d * (2.0 * (j as f64 + 1.0) * chi).sin();
         }
-        let s = phi.sin();
-        let e2 = self.e2;
-        let q = (1.0 - e2) * (s / (1.0 - e2 * s * s) - (1.0 / (2.0 * self.e)) * ((1.0 - self.e * s) / (1.0 + self.e * s)).ln());
-        let rho = A * (self.c - self.n * q).sqrt() / self.n;
-        let theta = self.n * (lam - (-126f64).to_radians());
-        (1_000_000.0 + rho * theta.sin(), self.rho0 - rho * theta.cos())
+        (phi, lam)
     }
+}
+
+/// `TM=snyder`: the inverse transverse Mercator by Snyder's series (1987, _Map projections: a working
+/// manual_, USGS Professional Paper 1395, eqs. 3-24 to 3-26 and 8-17 to 8-25), which tools of the
+/// LAStools generation evaluate; it puts positions about 0.12 to 0.14 mm south of Krüger's in BC.
+fn tm_snyder() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("TM").map(|v| v == "snyder").unwrap_or(false))
+}
+
+fn utm_inverse_snyder(x: f64, y: f64, zone: i32) -> (f64, f64) {
+    let (k0, e2) = (0.9996, F * (2.0 - F));
+    let ep2 = e2 / (1.0 - e2);
+    let x = x - 500000.0;
+    let mu = (y / k0) / (A * (1.0 - e2 / 4.0 - 3.0 * e2 * e2 / 64.0 - 5.0 * e2 * e2 * e2 / 256.0));
+    let r = (1.0 - e2).sqrt();
+    let e1 = (1.0 - r) / (1.0 + r);
+    let p1 = mu + (3.0 * e1 / 2.0 - 27.0 * e1.powi(3) / 32.0) * (2.0 * mu).sin()
+        + (21.0 * e1 * e1 / 16.0 - 55.0 * e1.powi(4) / 32.0) * (4.0 * mu).sin()
+        + (151.0 * e1.powi(3) / 96.0) * (6.0 * mu).sin()
+        + (1097.0 * e1.powi(4) / 512.0) * (8.0 * mu).sin();
+    let (sp, cp, tp) = (p1.sin(), p1.cos(), p1.tan());
+    let c1 = ep2 * cp * cp;
+    let t1 = tp * tp;
+    let w = 1.0 - e2 * sp * sp;
+    let n1 = A / w.sqrt();
+    let r1 = A * (1.0 - e2) / w.powf(1.5);
+    let d = x / (n1 * k0);
+    let (d2, d3, d4, d5, d6) = (d * d, d.powi(3), d.powi(4), d.powi(5), d.powi(6));
+    let phi = p1
+        - (n1 * tp / r1)
+            * (d2 / 2.0 - (5.0 + 3.0 * t1 + 10.0 * c1 - 4.0 * c1 * c1 - 9.0 * ep2) * d4 / 24.0
+                + (61.0 + 90.0 * t1 + 298.0 * c1 + 45.0 * t1 * t1 - 252.0 * ep2 - 3.0 * c1 * c1) * d6 / 720.0);
+    let lam = ((-183 + 6 * zone) as f64).to_radians()
+        + (d - (1.0 + 2.0 * t1 + c1) * d3 / 6.0 + (5.0 - 2.0 * c1 + 28.0 * t1 - 3.0 * c1 * c1 + 8.0 * ep2 + 24.0 * t1 * t1) * d5 / 120.0) / cp;
+    (phi, lam)
 }
 
 // ---------- reading ----------
@@ -1242,7 +1284,7 @@ fn main() {
         "file": {"point_format": hdr.format, "returns": hdr.total, "withheld": hdr.held, "noise_dropped": hdr.noise},
         "metric_height_step_m": height_step, "quantize_m": quantum(),
         "overlap": overlap_rule(), "cell_edge": if edge_up { "up" } else { "down" }, "neighbour_chm": neighbour_chm,
-        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "exact": exact(), "round_after": round_after(), "quantize_z_m": z_quantum(), "albers_shift": std::env::var("ALBERS_SHIFT").ok(), "kill_m": std::env::var("KILL_M").ok(), "bem_kill_m": std::env::var("BEM_KILL_M").ok(),
+        "chm_drop_classes": std::env::var("CHM_DROP_CLASSES").ok(), "exact": exact(), "round_after": round_after(), "quantize_z_m": z_quantum(), "albers_shift": std::env::var("ALBERS_SHIFT").ok(), "tm": if tm_snyder() { "snyder" } else { "krueger" }, "kill_m": std::env::var("KILL_M").ok(), "bem_kill_m": std::env::var("BEM_KILL_M").ok(),
         "read_batch_points": std::env::var("READ_BATCH_POINTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(8_000_000),
         "memory": memory,
         "border_out": border_out,
