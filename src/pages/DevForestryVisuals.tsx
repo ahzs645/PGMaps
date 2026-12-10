@@ -163,7 +163,7 @@ import {
 } from './dev-forestry/siteTransition'
 import { loadPreviousSite, savePreviousSite } from './dev-forestry/toolsStorage'
 import { PanelDialog } from '@/components/ui/dialog-shell'
-import { Notification } from '@/components/ui/notification'
+import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import { renderJobKey } from './dev-forestry/renderJobKey'
 import {
   candidateDriveViews,
@@ -9555,20 +9555,16 @@ function DevForestryVisuals({
   }
   // On a phone Guided mode's header is one row inside the content, as the strip it replaced was.
   const headerInContent = phone && !toolbar
+  // Guided mode's header shows it from the tablet width up; on a phone and under the ribbon it joins the
+  // notification stack, so a command never fails out of sight.
+  const notice = workspaceNotice(headerNotice, { dismiss: () => setHeaderNotice(null) })
   const header = (
     // Guided mode's panels keep the page's full width (inset 0), so only the header takes a gutter.
     <div className={headerInContent ? 'contents' : 'px-3'}>
       <WorkspaceHeader
-        heading={
-          <>
-            <h1 className="sr-only md:hidden">Visual quality</h1>
-            <div className="road-workspace-heading hidden min-w-0 items-center gap-1 md:flex">
-              <ForestryBackLink />
-              <h1 className="truncate text-sm font-semibold">Visual quality</h1>
-            </div>
-          </>
-        }
-        crumb={siteName && <span className="min-w-0 truncate text-sm text-muted-foreground">{siteName}</span>}
+        title="Visual quality"
+        back={<ForestryBackLink />}
+        place={siteName}
         flags={
           isStale &&
           result && (
@@ -9577,21 +9573,9 @@ function DevForestryVisuals({
             </span>
           )
         }
-        status={
-          headerNotice ? (
-            <span
-              role={headerNotice.error ? 'alert' : 'status'}
-              data-testid="visuals-header-notice"
-              className={cn('truncate text-2xs', headerNotice.error ? 'text-danger' : 'text-foreground')}
-              title={headerNotice.text}
-            >
-              {headerNotice.text}
-            </span>
-          ) : (
-            <span className="truncate text-2xs text-muted-foreground">{ratingLine}</span>
-          )
-        }
-        projectInfo={<span className="text-xs">{siteName ?? 'Visual quality'}</span>}
+        status={ratingLine}
+        notice={notice}
+        noticeTestId="visuals-header-notice"
         tools={active.headerTools ?? DEFAULT_VISUALS_HEADER_TOOLS}
         widgets={workspaceWidgets}
         states={commandStates}
@@ -9602,19 +9586,11 @@ function DevForestryVisuals({
   )
   const interfaceChrome = toolbar ? (
     <>
-      {/* The ribbon has no status line: the notice Guided mode's header shows (an import, a project, a run refused)
-        joins the notification stack instead, so a command never fails out of sight. */}
-      {headerNotice && (
-        <Notification
-          id="visuals-header-notice"
-          tone={headerNotice.error ? 'error' : headerNotice.text.endsWith('…') ? 'loading' : 'info'}
-          message={headerNotice.text}
-          onDismiss={() => setHeaderNotice(null)}
-        />
-      )}
       <WorkspaceTools
         key={active.id}
         toolbar={toolbar}
+        notice={notice}
+        noticeTestId="visuals-header-notice"
         groupName={groupName}
         folded={folded}
         onToggleFold={toggleFold}

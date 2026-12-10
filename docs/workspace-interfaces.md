@@ -74,6 +74,32 @@ come from the defaults.
   (`vite.config.ts`, `extras`). An entry that fails validation makes the whole file fall back to
   the tool's built-in layout, with the reason in the console.
 
+## The header's name, place, status and notice
+
+The header draws a tool's name and what it reports, so a fix made there reaches every tool on the
+kit. A tool inside the site passes words, never markup of its own:
+
+- `title` and `back` (the way out, `ForestryBackLink` for the forestry tools) are the heading from
+  the tablet width up. On a phone the site's menu floats over the header's start and stands in for
+  them, so the title is only announced there (`sr-only`), as the road designer's brand stands in
+  for its name. The road designer, whose phone header keeps its brand and road switcher, passes
+  `heading` and `crumb` instead.
+- `place` is what the tool has open (a plan's unit, an area, a site, a review's title), after a
+  chevron. On a phone the tool's name, `place` and a text `status` head the More panel.
+- `status` is where the work stands when nothing is being reported (a schedule's year, the
+  rating), in the strip's quiet type when it is text.
+- `notice` (`WorkspaceNoticeValue`, `WorkspaceNotice.tsx`) is what the workspace reports about
+  the last thing it did, with its Undo and close button. From the tablet width up it takes the
+  strip's message area; on a phone, where the header's line has no room, it joins the
+  application's notification stack (`Notification`), full width along the bottom and above the
+  sheet. Pass the same value to `WorkspaceTools`: a top ribbon has no message area, so under one it
+  joins the stack too; a side guide and a ribbon carrying the project's header leave it to the
+  header. `workspaceNotice({ text, error })` turns a page's notice into one (a text ending in an
+  ellipsis is a job under way), and `noticeTestId` names its line and its card alike.
+
+Never hand-build a heading, a notice line or a copy of the notice for the phone in a page: the
+phone overlap and the missing phone notices were each fixed once, here, for every tool.
+
 ## Adding an interface to a tool
 
 Add an entry to the tool's layout file. A ribbon (`toolbar.dock: "top"`) with `header: "controls"`
