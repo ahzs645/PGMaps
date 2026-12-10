@@ -92,12 +92,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
       {error && (
         <InlineAlert tone="error" title="Published estimates unavailable">
           <p>{error}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-2"
-            onClick={retry}
-          >
+          <Button variant="outline" size="sm" className="mt-2" onClick={retry}>
             <RefreshCw aria-hidden="true" /> Retry data load
           </Button>
         </InlineAlert>
