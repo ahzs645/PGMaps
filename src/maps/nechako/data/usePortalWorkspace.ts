@@ -1,43 +1,41 @@
-import { useCallback, useState } from 'react'
+import { useAtomMount, useAtomSet, useAtomValue } from '@effect/atom-react'
+import { useCallback } from 'react'
 import { errorText } from '@/lib/nechakoPortal'
+import { workspaceAtom, workspaceGuardAtom } from '../state/workspace'
 import { applyLocalDefaultStyle } from './styleLibrary'
 import { usePortalSession } from './usePortalSession'
-import { EMPTY_WORKSPACE, type VectorData, type Workspace } from './workspace'
+import type { VectorData } from './workspace'
 
-/** Both portal interfaces use the same workspace lifetime, independent of their navigation. */
+/**
+ * Both portal interfaces use the same workspace lifetime, independent of their navigation: the
+ * route's `workspaceAtom` (`state/workspace.ts`), cleared of session-bound data on each connection
+ * change while the page holds it.
+ */
 export function usePortalWorkspace() {
-  const [workspace, setWorkspace] = useState<Workspace>(EMPTY_WORKSPACE)
-  const clearSessionWorkspace = useCallback(() => {
-    setWorkspace((current) =>
-      current.sessionBound
-        ? {
-            ...EMPTY_WORKSPACE,
-            camera: current.camera,
-            warnings: [
-              'The portal connection changed; unsaved source-session map data was cleared. Explicit browser saves remain available.',
-            ],
+  const workspace = useAtomValue(workspaceAtom)
+  const setWorkspace = useAtomSet(workspaceAtom)
+  useAtomMount(workspaceGuardAtom)
+  const session = usePortalSession()
+  const addLocalVectors = useCallback(
+    async (vectors: VectorData[]) => {
+      const warnings: string[] = []
+      const styled = await Promise.all(
+        vectors.map(async (vector) => {
+          try {
+            return await applyLocalDefaultStyle(vector)
+          } catch (reason) {
+            warnings.push(`Default style unavailable for ${vector.name}: ${errorText(reason)}`)
+            return vector
           }
-        : current,
-    )
-  }, [])
-  const session = usePortalSession(clearSessionWorkspace)
-  const addLocalVectors = useCallback(async (vectors: VectorData[]) => {
-    const warnings: string[] = []
-    const styled = await Promise.all(
-      vectors.map(async (vector) => {
-        try {
-          return await applyLocalDefaultStyle(vector)
-        } catch (reason) {
-          warnings.push(`Default style unavailable for ${vector.name}: ${errorText(reason)}`)
-          return vector
-        }
-      }),
-    )
-    setWorkspace((current) => ({
-      ...current,
-      vectors: [...current.vectors, ...styled],
-      warnings: [...(current.warnings ?? []), ...warnings],
-    }))
-  }, [])
+        }),
+      )
+      setWorkspace((current) => ({
+        ...current,
+        vectors: [...current.vectors, ...styled],
+        warnings: [...(current.warnings ?? []), ...warnings],
+      }))
+    },
+    [setWorkspace],
+  )
   return { workspace, setWorkspace, session, addLocalVectors }
 }

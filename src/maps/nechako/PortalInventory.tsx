@@ -7,11 +7,11 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StatGroup } from '@/components/ui/stat-group'
 import { TabBar } from '@/components/ui/tab-bar'
 import { ExternalLink } from '@/components/ui/text-button'
-import { fetchJson } from '@/lib/fetchJson'
 import { withBase } from '@/lib/dataUrl'
 import { formatBytes, formatDate, formatNumber } from '@/lib/format'
 import { errorText } from '@/lib/nechakoPortal'
 import { SHOWCASE_BASE, type ShowcaseManifest } from './data/showcase'
+import { useSnapshotFile } from './state/web'
 import {
   buildPortalInventory,
   filterPortalInventory,
@@ -44,23 +44,15 @@ export function PortalInventory({
   searchCollections?: ReactNode
 }) {
   const [view, setView] = useState<'overview' | 'search'>('overview')
-  const [manifest, setManifest] = useState<ShowcaseManifest>()
+  // Read once a visit and shared with Showcase (`state/catalogue.ts`).
+  const showcase = useSnapshotFile<ShowcaseManifest>('manifest.json')
+  const manifest = showcase.data
+  const error = showcase.error
   const [submissionManifest, setSubmissionManifest] = useState<SubmissionSnapshotManifest>()
   const [submissionError, setSubmissionError] = useState('')
   const [submissionRetry, setSubmissionRetry] = useState(0)
-  const [error, setError] = useState('')
-  const [retry, setRetry] = useState(0)
   const [query, setQuery] = useState('')
   const [facet, setFacet] = useState<InventoryFacet>('all')
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchJson<ShowcaseManifest>(`${SHOWCASE_BASE}manifest.json`, controller.signal)
-      .then(setManifest)
-      .catch((reason) => {
-        if (!controller.signal.aborted) setError(errorText(reason))
-      })
-    return () => controller.abort()
-  }, [retry])
   useEffect(() => {
     const controller = new AbortController()
     readSubmissionManifest(controller.signal)
@@ -264,15 +256,7 @@ export function PortalInventory({
           {error && (
             <InlineAlert tone="error" title="Snapshot manifest unavailable">
               {error}
-              <Button
-                className="ml-2"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setError('')
-                  setRetry((value) => value + 1)
-                }}
-              >
+              <Button className="ml-2" size="sm" variant="outline" onClick={showcase.retry}>
                 Retry
               </Button>
             </InlineAlert>

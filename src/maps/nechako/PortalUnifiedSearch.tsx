@@ -1,15 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { RecordDialog } from '@/components/ui/record-dialog'
 import { TabBar } from '@/components/ui/tab-bar'
 import { ResultRow } from '@/components/ui/result-list'
-import { fetchJson } from '@/lib/fetchJson'
 import { normalizeProjectPackage, type ProjectPackage } from '@/lib/projectPackages'
 import { downloadText } from '@/lib/download'
 import { PortalSearch } from './PortalChecks'
 import { PortalPublicProjects, type PublicProjectIndex } from './PortalPublicProjects'
-import { SHOWCASE_BASE, loadSnapshotCapabilities } from './data/showcase'
 import { filterLocalSearch } from './data/searchBuilder'
 import { importWorkspace, type Workspace, type ActiveWms } from './data/workspace'
 import {
@@ -18,7 +16,9 @@ import {
   type CollectionRecord,
   collectionSourceUrl,
 } from './data/portalCollections'
-import { errorText, type PortalSource } from '@/lib/nechakoPortal'
+import { errorText } from '@/lib/nechakoPortal'
+import { SNAPSHOT_SERVICES } from './state/catalogue'
+import { useSnapshotFile, useSnapshotLayers } from './state/web'
 import learningJson from '../../../public/data/projects/nechako-learning-module.json'
 import { DEFAULT_LOCALE } from '@/lib/format'
 
@@ -54,85 +54,69 @@ export function PortalUnifiedSearch({
 }) {
   const [query, setQuery] = useState(''),
     [kind, setKind] = useState<Kind>('all'),
-    [rows, setRows] = useState<Row[]>([]),
-    [errors, setErrors] = useState<string[]>([]),
-    [loading, setLoading] = useState(true),
     [selected, setSelected] = useState<Row>(),
     [page, setPage] = useState(0),
-    [retry, setRetry] = useState(0),
     [actionError, setActionError] = useState('')
-  useEffect(() => {
-    const controller = new AbortController()
-    const failures: string[] = []
+  // Read once a visit and shared with Community projects and every other Search (`state/catalogue.ts`).
+  const research = useSnapshotFile<Record<string, unknown>[]>('submissions.cleaned.json')
+  const projects = useSnapshotFile<PublicProjectIndex>('public-projects/index.json')
+  const services = useSnapshotFile<unknown>(SNAPSHOT_SERVICES)
+  const layers = useSnapshotLayers()
+  const loading = research.loading || projects.loading || layers.loading
+  const { rows, errors } = useMemo(() => {
     const loaded: Row[] = []
-    void Promise.allSettled([
-      fetchJson<Record<string, unknown>[]>(`${SHOWCASE_BASE}submissions.cleaned.json`, controller.signal).then(
-        (records) => {
-          if (!Array.isArray(records)) throw new Error('Invalid research collection')
-          loaded.push(
-            ...records.map((record) => ({
-              id: `research:${record.id}`,
-              title: String(record.title || 'Untitled research'),
-              searchText: JSON.stringify(record),
-              kind: 'research' as const,
-              record,
-            })),
-          )
-        },
-      ),
-      fetchJson<PublicProjectIndex>(`${SHOWCASE_BASE}public-projects/index.json`, controller.signal).then((index) => {
+    const failures: string[] = [...(layers.data?.failures ?? [])]
+    if (research.data) {
+      if (Array.isArray(research.data))
         loaded.push(
-          ...index.projects.map((project) => ({
-            id: `project:${project.id}`,
-            title: project.name,
-            searchText: `${project.id} ${project.savedAt} ${project.bytes} bytes ${project.layerCount} layers`,
-            kind: 'project' as const,
-            projectId: project.id,
+          ...research.data.map((record) => ({
+            id: `research:${record.id}`,
+            title: String(record.title || 'Untitled research'),
+            searchText: JSON.stringify(record),
+            kind: 'research' as const,
+            record,
           })),
         )
-      }),
-      fetchJson<{ source: PortalSource }[]>(`${SHOWCASE_BASE}services.json`, controller.signal).then(
-        async (services) => {
-          const results = await Promise.allSettled(
-            services.map(async (entry) => {
-              const cap = await loadSnapshotCapabilities(entry.source, controller.signal)
-              loaded.push(
-                ...cap.layers.map((layer) => ({
-                  id: `layer:${entry.source.resource}:${layer.name}`,
-                  title: layer.title,
-                  searchText: `${entry.source.name} ${layer.name}`,
-                  kind: 'layer' as const,
-                  layer: {
-                    id: crypto.randomUUID(),
-                    source: entry.source,
-                    layer,
-                    style: '',
-                    opacity: 0.75,
-                    visible: true,
-                    formats: cap.featureInfoFormats,
-                  },
-                })),
-              )
-            }),
-          )
-          results.forEach((result, i) => {
-            if (result.status === 'rejected') failures.push(`${services[i].source.name}: ${String(result.reason)}`)
-          })
-        },
-      ),
-    ]).then((results) => {
-      results.forEach((result, i) => {
-        if (result.status === 'rejected')
-          failures.push(`${['Research', 'Public projects', 'Layer catalogue'][i]}: ${String(result.reason)}`)
-      })
-      if (!controller.signal.aborted) {
-        setRows(loaded)
-        setErrors(failures)
-        setLoading(false)
-      }
-    })
-    return () => controller.abort()
-  }, [retry])
+      else failures.push(`Research: ${String(new Error('Invalid research collection'))}`)
+    } else if (research.failure !== undefined) failures.push(`Research: ${String(research.failure)}`)
+    if (projects.data)
+      loaded.push(
+        ...projects.data.projects.map((project) => ({
+          id: `project:${project.id}`,
+          title: project.name,
+          searchText: `${project.id} ${project.savedAt} ${project.bytes} bytes ${project.layerCount} layers`,
+          kind: 'project' as const,
+          projectId: project.id,
+        })),
+      )
+    else if (projects.failure !== undefined) failures.push(`Public projects: ${String(projects.failure)}`)
+    if (layers.failure !== undefined) failures.push(`Layer catalogue: ${String(layers.failure)}`)
+    for (const { source, capabilities } of layers.data?.services ?? [])
+      loaded.push(
+        ...capabilities.layers.map((layer) => ({
+          id: `layer:${source.resource}:${layer.name}`,
+          title: layer.title,
+          searchText: `${source.name} ${layer.name}`,
+          kind: 'layer' as const,
+          layer: {
+            id: crypto.randomUUID(),
+            source,
+            layer,
+            style: '',
+            opacity: 0.75,
+            visible: true,
+            formats: capabilities.featureInfoFormats,
+          },
+        })),
+      )
+    return { rows: loaded, errors: failures }
+  }, [research.data, research.failure, projects.data, projects.failure, layers.data, layers.failure])
+  const retry = () => {
+    if (research.failure !== undefined || (research.data && !Array.isArray(research.data))) research.retry()
+    if (projects.failure !== undefined) projects.retry()
+    if (services.failure !== undefined) services.retry()
+    if (layers.failure !== undefined || layers.data?.failures.length) layers.retry()
+  }
   const allRows = useMemo(
     () => [
       ...rows,
@@ -221,17 +205,10 @@ export function PortalUnifiedSearch({
             identifiers remain separate.
           </p>
           {loading && <InlineAlert loading>Loading searchable public collections…</InlineAlert>}
-          {errors.length > 0 && (
+          {!loading && errors.length > 0 && (
             <InlineAlert tone="warning">
               Some collections are unavailable: {errors.join('; ')}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setLoading(true)
-                  setRetry((value) => value + 1)
-                }}
-              >
+              <Button size="sm" variant="outline" onClick={retry}>
                 Retry search collections
               </Button>
             </InlineAlert>

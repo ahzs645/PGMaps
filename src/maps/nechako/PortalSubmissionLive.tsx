@@ -6,11 +6,11 @@ import {
   NECHAKO_PORTAL,
   PORTAL_CONNECTION_EVENT,
   getPortalConnectionMode,
-  getPortalConnectionStatus,
   setPortalConnectionMode,
   portalRead,
 } from '@/lib/nechakoPortal'
 import { LocalPortalConnection } from './LocalPortalConnection'
+import { usePortalStatus } from './state/web'
 import { reviewText } from './data/submissionReview'
 import {
   SubmissionLiveLoader,
@@ -206,44 +206,27 @@ function LivePanel({
 }: PortalSubmissionLiveProps) {
   const [returned, setReturned] = useState<{ owner: SubmissionLiveLoader; state: SubmissionLiveState }>()
   const [showConnection, setShowConnection] = useState(false)
-  const [connectionAvailable, setConnectionAvailable] = useState(false)
+  // Whether the gateway is there comes from the route's one status read (`state/portalSession.ts`).
+  const connectionAvailable = usePortalStatus().status?.available === true
   const loader = useMemo(() => {
     const owner = new SubmissionLiveLoader(read, (state) => setReturned({ owner, state }))
     return owner
   }, [read])
   useEffect(() => {
     let disposed = false
-    let statusRequest: AbortController | undefined
-    const probe = () => {
-      statusRequest?.abort()
-      const controller = new AbortController()
-      statusRequest = controller
-      void getPortalConnectionStatus(controller.signal)
-        .then((status) => {
-          if (!disposed && !controller.signal.aborted && statusRequest === controller)
-            setConnectionAvailable(status.available)
-        })
-        .catch(() => {
-          if (!disposed && !controller.signal.aborted && statusRequest === controller) setConnectionAvailable(false)
-        })
-    }
     const clear = (event: Event) => {
       loader.cancel('Connection changed. Refresh to read this tab with your current access.')
-      statusRequest?.abort()
       const reason = (event as CustomEvent<{ reason?: string }>).detail?.reason
       if (active && refreshSubmissionLiveAfterConnection(reason)) void loader.load(kind, submissionId)
-      if (active && reason !== 'session-changing') probe()
     }
     window.addEventListener(PORTAL_CONNECTION_EVENT, clear)
     if (active) {
-      probe()
       void Promise.resolve().then(() => {
         if (!disposed) void loader.load(kind, submissionId)
       })
     }
     return () => {
       disposed = true
-      statusRequest?.abort()
       loader.cancel(undefined, false)
       window.removeEventListener(PORTAL_CONNECTION_EVENT, clear)
     }

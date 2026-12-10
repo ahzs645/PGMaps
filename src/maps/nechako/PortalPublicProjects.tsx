@@ -4,7 +4,6 @@ import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { RecordDialog } from '@/components/ui/record-dialog'
 import { ResultRow, ListHeader } from '@/components/ui/result-list'
 import { ExternalLink } from '@/components/ui/text-button'
-import { fetchJson } from '@/lib/fetchJson'
 import { withBase } from '@/lib/dataUrl'
 import { formatBytes } from '@/lib/format'
 import { checkedPortalAttributes, errorText, NECHAKO_PORTAL } from '@/lib/nechakoPortal'
@@ -12,6 +11,7 @@ import { downloadText } from '@/lib/download'
 import { importWorkspace, type Workspace } from './data/workspace'
 import { collectionSourceUrl } from './data/portalCollections'
 import { SHOWCASE_BASE } from './data/showcase'
+import { useSnapshotFile } from './state/web'
 
 export type PublicProjectIndex = {
   schema: 'nechako-public-projects-v1'
@@ -33,10 +33,12 @@ export function PortalPublicProjects({
   detailsOnly?: boolean
   onCloseProject?: () => void
 }) {
-  const [index, setIndex] = useState<PublicProjectIndex>()
-  const [error, setError] = useState('')
+  // Read once a visit and shared with Search (`state/catalogue.ts`).
+  const indexRead = useSnapshotFile<PublicProjectIndex>('public-projects/index.json')
+  const index = indexRead.data
+  const [projectError, setError] = useState('')
+  const error = projectError || indexRead.error
   const [query, setQuery] = useState('')
-  const [retry, setRetry] = useState(0)
   const [selected, setSelected] = useState<number | undefined>(initialProjectId)
   const [loaded, setLoaded] = useState<{
     data: unknown
@@ -47,15 +49,6 @@ export function PortalPublicProjects({
     images: { src: string; alt: string; embedded: boolean }[]
   }>()
   const [loading, setLoading] = useState(!!initialProjectId)
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchJson<PublicProjectIndex>(`${SHOWCASE_BASE}public-projects/index.json`, controller.signal)
-      .then(setIndex)
-      .catch((reason) => {
-        if (!controller.signal.aborted) setError(errorText(reason))
-      })
-    return () => controller.abort()
-  }, [retry])
   const project = index?.projects.find((item) => item.id === selected)
   useEffect(() => {
     if (!project) return
@@ -148,7 +141,7 @@ export function PortalPublicProjects({
                 size="sm"
                 onClick={() => {
                   setError('')
-                  setRetry((value) => value + 1)
+                  if (indexRead.error) indexRead.retry()
                 }}
               >
                 Retry project catalogue

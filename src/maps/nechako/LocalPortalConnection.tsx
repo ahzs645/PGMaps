@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -9,60 +9,33 @@ import {
   disconnectPortalSession,
   errorText,
   getPortalConnectionMode,
-  getPortalConnectionStatus,
-  PORTAL_CONNECTION_EVENT,
   NECHAKO_PORTAL,
   setPortalConnectionMode,
-  type PortalConnectionStatus,
 } from '@/lib/nechakoPortal'
+import { usePortalStatus } from './state/web'
 
 export function LocalPortalConnection({ onChange }: { onChange?: () => void }) {
-  const [mode, setMode] = useState(getPortalConnectionMode)
-  const [status, setStatus] = useState<PortalConnectionStatus>()
+  // The route's one status read (`state/portalSession.ts`); the mode is read with each change it reports.
+  const { status, check: checkStatus } = usePortalStatus()
+  const mode = getPortalConnectionMode()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const statusRequest = useRef<AbortController | undefined>(undefined)
   const mounted = useRef(true)
-  const refreshStatus = useCallback(async (reportError = false) => {
-    statusRequest.current?.abort()
-    const controller = new AbortController()
-    statusRequest.current = controller
-    try {
-      const next = await getPortalConnectionStatus(controller.signal)
-      if (mounted.current && !controller.signal.aborted && statusRequest.current === controller) setStatus(next)
-    } catch (reason) {
-      if (mounted.current && !controller.signal.aborted && statusRequest.current === controller) {
-        setStatus(undefined)
-        if (reportError) setError(errorText(reason))
-      }
-    }
-  }, [])
   useEffect(() => {
     mounted.current = true
-    const refresh = (event?: Event) => {
-      setMode(getPortalConnectionMode())
-      const detail = (event as CustomEvent<{ reason?: string; sourceReason?: string }> | undefined)?.detail
-      if (detail?.reason === 'session-changing' || detail?.sourceReason === 'session-changing') {
-        statusRequest.current?.abort()
-        statusRequest.current = undefined
-        setStatus((current) => (current ? { ...current, loggedIn: false, canWrite: false, isAdmin: false } : undefined))
-      } else void refreshStatus()
-    }
-    refresh()
-    window.addEventListener(PORTAL_CONNECTION_EVENT, refresh)
     return () => {
       mounted.current = false
-      statusRequest.current?.abort()
-      window.removeEventListener(PORTAL_CONNECTION_EVENT, refresh)
     }
-  }, [refreshStatus])
+  }, [])
   const check = async () => {
     setBusy(true)
     setError('')
-    await refreshStatus(true)
-    if (mounted.current) setBusy(false)
+    const failure = await checkStatus()
+    if (!mounted.current) return
+    if (failure !== undefined) setError(errorText(failure))
+    setBusy(false)
   }
   return (
     <div className="space-y-4 rounded-lg border p-4" data-nechako-connection>
@@ -84,7 +57,6 @@ export function LocalPortalConnection({ onChange }: { onChange?: () => void }) {
           },
         ]}
         onChange={(value) => {
-          setMode(value)
           setPortalConnectionMode(value)
           onChange?.()
         }}
@@ -112,19 +84,11 @@ export function LocalPortalConnection({ onChange }: { onChange?: () => void }) {
             const credential = password
             setPassword('')
             try {
-              const next = await connectPortalSession(username, credential)
-              if (mounted.current) {
-                setStatus(next)
-                setMode('gateway')
-                onChange?.()
-              }
+              // Signing in reports the change; the status read follows it.
+              await connectPortalSession(username, credential)
+              if (mounted.current) onChange?.()
             } catch (reason) {
-              if (mounted.current) {
-                setError(errorText(reason))
-                setStatus((current) =>
-                  current ? { ...current, loggedIn: false, canWrite: false, isAdmin: false } : current,
-                )
-              }
+              if (mounted.current) setError(errorText(reason))
             } finally {
               if (mounted.current) setBusy(false)
             }
@@ -168,11 +132,8 @@ export function LocalPortalConnection({ onChange }: { onChange?: () => void }) {
                   setError('')
                   setPassword('')
                   try {
-                    const next = await disconnectPortalSession()
-                    if (mounted.current) {
-                      setStatus(next)
-                      onChange?.()
-                    }
+                    await disconnectPortalSession()
+                    if (mounted.current) onChange?.()
                   } catch (reason) {
                     if (mounted.current) setError(errorText(reason))
                   } finally {
