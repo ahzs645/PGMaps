@@ -160,16 +160,17 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
   const labInfo = getScoreLab(lab)
 
   // Build/Explore split: same state, two layouts. The choice is linkable via `view=`.
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [, setSearchParams] = useSearchParams()
   const [viewMode, setViewModeState] = useState<LabViewMode>(() => initialLabViewMode(lab))
   const setViewMode = useCallback(
     (mode: LabViewMode) => {
       setViewModeState(mode)
-      const next = new URLSearchParams(searchParams)
+      // Built on the address as it stands: the router's params can lag it.
+      const next = new URLSearchParams(window.location.search)
       next.set('view', mode)
       setSearchParams(next, { replace: true })
     },
-    [searchParams, setSearchParams],
+    [setSearchParams],
   )
 
   // Panel visibility: explicit user choice (localStorage) wins; otherwise default to open,

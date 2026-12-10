@@ -122,12 +122,6 @@ export function useScoreBuilderState(lab: ScoreLabKind = 'index') {
   const [initializedFromUrlWeights] = useState(() => hasUrlWeightParams(searchParams))
   const appliedQuickPreset = useRef<string | null>(null)
 
-  // Keeps the latest search params readable from effects without re-triggering them.
-  const searchParamsRef = useRef(searchParams)
-  useEffect(() => {
-    searchParamsRef.current = searchParams
-  }, [searchParams])
-
   // The latest known air-monitor networks, fed in by the section once monitors load.
   const allNetworksRef = useRef<string[]>([])
 
@@ -190,12 +184,15 @@ export function useScoreBuilderState(lab: ScoreLabKind = 'index') {
     // then pull the browser back to this lab's path.
     if (!isOnLabPath(window.location.pathname, lab)) return
     const params = new URLSearchParams(urlQuery)
+    // Params other code owns are carried from the address as it stands, never from the router's
+    // params, which can lag it (AGENTS.md, **Shared UI**).
+    const current = new URLSearchParams(window.location.search)
     // The build/explore view param is owned by the section; carry it through rewrites.
-    const view = searchParamsRef.current.get('view')
+    const view = current.get('view')
     if (lab === 'index' && (view === 'build' || view === 'explore')) params.set('view', view)
     // So are the map table's own params: dropping them here would close an open table.
     for (const key of ['table', 'row']) {
-      const value = searchParamsRef.current.get(key)
+      const value = current.get(key)
       if (value) params.set(key, value)
     }
     setSearchParams(params, { replace: true })
