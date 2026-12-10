@@ -3,7 +3,7 @@ import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
 import { withWindowTimers } from '@/lib/testing/windowTimers'
-import { NechakoState, usePortalSessionState } from './web'
+import { NechakoState, usePortalSessionState, usePortalStatus } from './web'
 
 const fixtures = vi.hoisted(() => ({ status: vi.fn() }))
 vi.mock('@/lib/nechakoPortal', async (original) => ({
@@ -21,6 +21,14 @@ function Reader({ name }: { name: string }) {
   const session = usePortalSessionState()
   useLayoutEffect(() => {
     shown[name] = { canWrite: session.canWrite, isAdmin: session.isAdmin }
+  })
+  return null
+}
+const statuses: Record<string, ReturnType<typeof usePortalStatus>> = {}
+function StatusReader({ name }: { name: string }) {
+  const status = usePortalStatus()
+  useLayoutEffect(() => {
+    statuses[name] = status
   })
   return null
 }
@@ -92,4 +100,67 @@ it('drops write and admin in the change event itself, before the gateway answers
     window.dispatchEvent(new Event(PORTAL_CONNECTION_EVENT))
   })
   expect(shown.a).toEqual({ canWrite: false, isAdmin: false })
+})
+
+it('shows a joining panel no answer asked before it mounted, and its own once it comes', async () => {
+  fixtures.status.mockResolvedValue({ available: true, loggedIn: true, canWrite: true })
+  let tree: ReactTestRenderer | undefined
+  await act(async () => {
+    tree = create(
+      <NechakoState>
+        <StatusReader name="a" />
+      </NechakoState>,
+    )
+    await tick()
+  })
+  trees.push(tree!)
+  expect(statuses.a.status).toEqual({ available: true, loggedIn: true, canWrite: true })
+  let answer: (value: unknown) => void = () => {}
+  fixtures.status.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+  await act(async () => {
+    tree!.update(
+      <NechakoState>
+        <StatusReader name="a" />
+        <StatusReader name="b" />
+      </NechakoState>,
+    )
+    await tick()
+  })
+  // The first panel keeps the answer it had; the new one waits for the read its mount asked.
+  expect(statuses.a.status?.loggedIn).toBe(true)
+  expect(statuses.b.status).toBeUndefined()
+  await act(async () => {
+    answer({ available: true, loggedIn: false })
+    await tick()
+  })
+  expect(statuses.a.status).toEqual({ available: true, loggedIn: false })
+  expect(statuses.b.status).toEqual({ available: true, loggedIn: false })
+})
+
+it('keeps whether the gateway is there through a change, signed out, and Check reports its failure', async () => {
+  fixtures.status.mockResolvedValue({ available: true, loggedIn: true, canWrite: true, isAdmin: true })
+  let tree: ReactTestRenderer | undefined
+  await act(async () => {
+    tree = create(
+      <NechakoState>
+        <StatusReader name="a" />
+      </NechakoState>,
+    )
+    await tick()
+  })
+  trees.push(tree!)
+  fixtures.status.mockReturnValue(new Promise(() => {}))
+  act(() => {
+    window.dispatchEvent(new Event(PORTAL_CONNECTION_EVENT))
+  })
+  expect(statuses.a.status).toEqual({ available: true, loggedIn: false, canWrite: false, isAdmin: false })
+  const failure = new Error('gateway down')
+  fixtures.status.mockRejectedValue(failure)
+  let checked: unknown
+  await act(async () => {
+    checked = await statuses.a.check()
+  })
+  expect(checked).toBe(failure)
+  expect(statuses.a.status).toBeUndefined()
+  expect(statuses.a.failure).toBe(failure)
 })

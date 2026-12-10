@@ -39,7 +39,13 @@ import { loadNechakoBoundary } from '../data/boundary'
 import { loadSnapshotCapabilities, SHOWCASE_BASE } from '../data/showcase'
 import { snapshotFileAtom, snapshotLayersAtom, type SnapshotLayers } from './catalogue'
 import { localWorkbenchRecordsAtom, localWorkbenchStoreAtom } from './localWorkbench'
-import { portalConnectionAtom, portalSessionAtom, type PortalConnection } from './portalSession'
+import {
+  portalConnectionAtom,
+  portalSessionAtom,
+  portalStatusAtom,
+  type PortalConnection,
+  type PortalStatus,
+} from './portalSession'
 import { nechakoReadsAtom, type NechakoReads } from './workspace'
 
 /** GET status observes idle expiry without allocating sessions or extending their idle clock. */
@@ -106,19 +112,52 @@ export function NechakoState({ children }: { children: ReactNode }) {
 }
 
 /**
- * What the portal connection allows now, shared by every panel that asks. A panel that mounts while
- * another holds the session (or just after the last let go, before the registry drops it) peeks the
- * status again, so a new panel never keeps an answer it did not see asked, as each panel's own read
- * did before; the first panel's mount is the session's own read.
+ * Joins the route's status read. The first panel's mount is the read's own; a panel that mounts while
+ * another holds it (or just after the last let go, before the registry drops it) peeks the status
+ * again. Returns the first read whose answer this panel may show: any earlier one was asked before
+ * it mounted.
  */
-export function usePortalSessionState() {
+function useJoinedStatus() {
   const registry = useToolRegistry()
-  const [joined] = useState(() => registry.getNodes().has(portalSessionAtom))
-  const session = useAtomValue(portalSessionAtom)
+  const [joined] = useState(() => registry.getNodes().has(portalStatusAtom))
+  // Reading builds the status read when this panel is the first, which asks read 1.
+  const [firstFresh] = useState(() => registry.get(portalStatusAtom).asked + (joined ? 1 : 0))
   useEffect(() => {
     if (joined) joinPeeks.get(registry.get(portalConnectionAtom))?.forEach((peek) => peek())
   }, [joined, registry])
-  return session
+  return firstFresh
+}
+
+/**
+ * What the portal connection allows now, shared by every panel that asks. A panel joining a session
+ * another holds peeks the status again, so a new panel never keeps an answer it did not see asked.
+ */
+export function usePortalSessionState() {
+  useJoinedStatus()
+  return useAtomValue(portalSessionAtom)
+}
+
+/**
+ * The gateway's status as this panel may show it: nothing until a read asked since it mounted has
+ * answered, as its own read on mount gave. After a change it is that answer signed out (logged-in,
+ * write and admin dropped) until the next. `failure` is that read's failure; `check` reads again now
+ * and resolves with its failure, if any.
+ */
+export function usePortalStatus(): {
+  status: PortalStatus | undefined
+  failure: unknown
+  revision: number
+  check: () => Promise<unknown>
+} {
+  const firstFresh = useJoinedStatus()
+  const state = useAtomValue(portalStatusAtom)
+  const fresh = state.answerOf > 0 && state.answerOf >= firstFresh
+  return {
+    status: fresh ? state.status : undefined,
+    failure: fresh ? state.failure : undefined,
+    revision: state.revision,
+    check: state.check,
+  }
 }
 
 const NO_RECORDS: LocalWorkbenchRecord[] = []
