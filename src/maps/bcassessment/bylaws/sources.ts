@@ -15,7 +15,7 @@ export interface BylawLink {
 export interface OverlaySource {
   id: string
   label: string
-  service: string
+  service?: string
   field?: string
   bylaw: BylawLink
   also?: BylawLink[]
@@ -49,6 +49,7 @@ export const HOUSING_SOURCES = {
   cityConditions: section(zoning, 78, 'Zoning Bylaw 7850 § 5.18 · local conditions'),
   citySchedule: section(zoning, 236, 'Zoning Bylaw 7850 · Schedule K map index'),
   cityTransit: section(zoning, 235, 'Zoning Bylaw 7850 · Schedule J, transit-oriented area'),
+  cityTransitParking: section(zoning, 92, 'Zoning Bylaw 7850 · Table 7.4, UNBC parking exemption'),
   cityParking: section(zoning, 84, 'Zoning Bylaw 7850 § 7.1.12 · parking in required yards'),
   act: { label: 'Local Government Act § 481.3 · housing requirements', url: `${localGovernmentAct}#section481.3` },
   actExemptions: { label: 'Local Government Act § 481.4 · exemptions', url: `${localGovernmentAct}#section481.4` },
@@ -137,8 +138,22 @@ export const ZONING_SOURCE = {
   designation: true,
 } satisfies OverlaySource
 
+export const OCP_LAND_USE_ID = 'ocp-land-use'
+export const SCHEDULE_J_ID = 'schedule-j'
+export const BIA_APPENDIX_ID = 'bia-9507'
+export const BIA_LEGACY_ID = 'bia'
+
 export const OVERLAYS: readonly OverlaySource[] = [
   ZONING_SOURCE,
+  {
+    id: SCHEDULE_J_ID,
+    label: 'UNBC transit-oriented area · Schedule J',
+    field: 'tier',
+    bylaw: HOUSING_SOURCES.cityTransit,
+    also: [HOUSING_SOURCES.cityTransitParking],
+    review:
+      'Table 7.4 exempts lands identified on Schedule J from residential parking requirements, except parking required for people with disabilities.',
+  },
   {
     id: URBAN_CONTAINMENT_ID,
     label: 'OCP urban containment boundary',
@@ -153,7 +168,7 @@ export const OVERLAYS: readonly OverlaySource[] = [
     review: 'Confirm the proposed home business and the applicable zone provisions.',
   },
   {
-    id: 'ocp-land-use',
+    id: OCP_LAND_USE_ID,
     label: 'OCP future land use',
     service: `${city}/Official_Community_Plan_2025/FeatureServer/53`,
     field: 'Land_Use',
@@ -228,8 +243,19 @@ export const OVERLAYS: readonly OverlaySource[] = [
       'The GIS features have blank bylaw identifiers. Confirm the applicable schedules and current rates with the City.',
   },
   {
-    id: 'bia',
-    label: 'Downtown Business Improvement Area',
+    id: BIA_APPENDIX_ID,
+    label: 'Downtown levy area · Appendix A estimate',
+    bylaw: section(`${pdf}/2024-12/BL9507_ADOPTED.pdf`, 6, 'Business Improvement Area Bylaw 9507 · Appendix A'),
+    also: [
+      section(`${pdf}/2024-12/BL9507_ADOPTED.pdf`, 2, 'Bylaw 9507 §§ 1–2 · taxable property and term'),
+      section(`${pdf}/2024-12/BL9507_ADOPTED.pdf`, 3, 'Bylaw 9507 § 4 · local service tax'),
+    ],
+    review:
+      'The mapped boundary is traced from the adopted scan. Confirm class 5 or 6 status, exemptions, and the applicable tax roll.',
+  },
+  {
+    id: BIA_LEGACY_ID,
+    label: 'Downtown Business Improvement Area · City GIS',
     service: `${city}/Administrative_Boundaries/FeatureServer/3`,
     bylaw: section(`${pdf}/2024-12/BL9507_ADOPTED.pdf`, 2, 'Business Improvement Area Bylaw 9507 § 2.1'),
     also: [
@@ -239,7 +265,7 @@ export const OVERLAYS: readonly OverlaySource[] = [
       },
     ],
     review:
-      'The open data description still names Bylaw 8165. Verify this polygon against Bylaw 9507 Appendix A before relying on it.',
+      'The open data description still names Bylaw 8165. Check the adopted Bylaw 9507 Appendix A for the current levy boundary.',
   },
   {
     id: 'soil',

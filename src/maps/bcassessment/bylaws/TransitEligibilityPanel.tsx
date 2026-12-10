@@ -10,9 +10,13 @@ const weekdayOrder = 'Weekday / Saturday / Sunday'
 export function TransitEligibilityPanel({
   showStops,
   onToggleStops,
+  showScheduleJ,
+  onToggleScheduleJ,
 }: {
   showStops: boolean
   onToggleStops: () => void
+  showScheduleJ: boolean
+  onToggleScheduleJ: () => void
 }) {
   const [expanded, setExpanded] = useState(showStops)
   return (
@@ -60,6 +64,12 @@ export function TransitEligibilityPanel({
         <Button type="button" size="sm" variant="outline" aria-pressed={showStops} onClick={onToggleStops}>
           {showStops ? 'Hide transit review' : 'Show transit review on map'}
         </Button>
+        <div className="space-y-1 border-t pt-2">
+          <p>Schedule J shows the City’s UNBC transit-oriented area for the residential parking provision.</p>
+          <Button type="button" size="sm" variant="outline" aria-pressed={showScheduleJ} onClick={onToggleScheduleJ}>
+            {showScheduleJ ? 'Hide Schedule J tiers' : 'Show Schedule J tiers on map'}
+          </Button>
+        </div>
         <p className="space-x-2">
           <a className="text-primary underline" href={HOUSING_SOURCES.regulation.url} target="_blank" rel="noreferrer">
             Frequency rule

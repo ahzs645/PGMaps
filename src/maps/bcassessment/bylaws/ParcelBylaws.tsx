@@ -20,6 +20,7 @@ import {
 } from './sources'
 import type { OverlayResult, ParcelScreen } from './screen'
 import { UTILITY_SOURCES, type UtilityEvidence } from './utilityEvidence'
+import { ParcelZoningHistory } from './ZoningHistoryPanel'
 
 const areaFormat = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 })
 const statuses = {
@@ -46,12 +47,13 @@ interface ParcelBylawsProps {
   result: ParcelScreen | undefined
   error: string | undefined
   pid: string | null
+  yearBuilt: number | null
   active: string | null
   onShow: (id: string) => void
   onRetry: () => void
 }
 
-export function ParcelBylaws({ result, error, pid, active, onShow, onRetry }: ParcelBylawsProps) {
+export function ParcelBylaws({ result, error, pid, yearBuilt, active, onShow, onRetry }: ParcelBylawsProps) {
   const historical = historicalParcelLink(normalizePid(pid))
   const matched = result?.overlays.filter((item) => item.status !== 'no-overlap') ?? []
   const other = result?.overlays.filter((item) => item.status === 'no-overlap') ?? []
@@ -106,6 +108,7 @@ export function ParcelBylaws({ result, error, pid, active, onShow, onRetry }: Pa
         </Button>
       )}
       {result && <SmallScaleHousing parcel={result} pid={normalizePid(pid)} active={active} onShow={onShow} />}
+      {result && !result.outsideCity && <ParcelZoningHistory pid={pid} yearBuilt={yearBuilt} />}
       {!!matched.length && (
         <ul className="space-y-2">
           {matched.map((item) => (

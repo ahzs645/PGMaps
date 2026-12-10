@@ -47,10 +47,13 @@ export function measure(parcel: Geometry, features: CityFeature[], field?: strin
 /** A review threshold for source alignment, in m². Small differences remain visible in the readout. */
 export const alignmentTolerance = (parcelArea: number) => Math.max(5, parcelArea * 0.01)
 
+export function nonSharedArea(a: Geometry | null, b: Geometry | null): number {
+  return Math.max(0, area(a) + area(b) - (a && b ? 2 * area(intersection(a, b)) : 0))
+}
+
 export function checkCadastre(parcel: Geometry, features: CityFeature[]) {
   const city = union(features.map((feature) => toAlbers(feature.geometry)))
-  const overlap = city ? area(intersection(parcel, city)) : 0
-  const differentArea = Math.max(0, area(parcel) + area(city) - 2 * overlap)
+  const differentArea = nonSharedArea(parcel, city)
   const cityZones = Array.from(
     new Set(
       features.flatMap((feature) => {

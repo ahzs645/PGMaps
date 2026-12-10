@@ -17,6 +17,9 @@ import { ParcelBylaws } from './bylaws/ParcelBylaws'
 import { TransitEligibilityPanel } from './bylaws/TransitEligibilityPanel'
 import { UNBC_REVIEW_ASSESSMENT_IDS } from './bylaws/transitEvidence'
 import { useParcelBylaws } from './bylaws/useParcelBylaws'
+import { ZoningAmendmentMap } from './bylaws/ZoningHistoryPanel'
+import { mappedAmendmentPids } from './bylaws/zoningHistory'
+import { normalizePid } from './bylaws/cityLayers'
 import { useBcAssessmentData } from './hooks/useBcAssessmentData'
 import { useBoundaryData } from './hooks/useBoundaryData'
 import { useBoundaryAggregates } from './hooks/useBoundaryAggregates'
@@ -122,6 +125,10 @@ export default function BcAssessmentSection() {
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(() => searchParams.get('region'))
   const [showTimeline, setShowTimeline] = useState(false)
   const [showTransitStops, setShowTransitStops] = useState(() => searchParams.get('sixUnitTransit') === '1')
+  const [showScheduleJ, setShowScheduleJ] = useState(false)
+  const [showAmendments, setShowAmendments] = useState(false)
+  const [includeAmendmentAddresses, setIncludeAmendmentAddresses] = useState(false)
+  const [amendmentYear, setAmendmentYear] = useState('all')
   const unbcReviewParcels = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -190,6 +197,19 @@ export default function BcAssessmentSection() {
     return filteredProperties.find((property) => property.id === visibleSelectedProperty.id) ?? visibleSelectedProperty
   }, [filteredProperties, visibleSelectedProperty])
 
+  const amendmentParcels = useMemo<GeoJSON.FeatureCollection>(() => {
+    const pids = mappedAmendmentPids(amendmentYear)
+    const civicPids = includeAmendmentAddresses ? mappedAmendmentPids(amendmentYear, true) : new Set<string>()
+    return {
+      type: 'FeatureCollection',
+      features: filteredBaseProperties.flatMap(({ id, pid, geometry }) => {
+        const key = normalizePid(pid) ?? ''
+        const precise = pids.has(key)
+        return precise || civicPids.has(key) ? [{ type: 'Feature', properties: { id, precise }, geometry }] : []
+      }),
+    }
+  }, [amendmentYear, filteredBaseProperties, includeAmendmentAddresses])
+
   const bylawReview = useParcelBylaws(visibleSelectedProperty)
   const [shownBylawOverlay, setShownBylawOverlay] = useState<{ parcelId: string; overlayId: string } | null>(null)
   const activeBylawOverlay = shownBylawOverlay?.parcelId === visibleSelectedProperty?.id ? shownBylawOverlay : null
@@ -207,6 +227,7 @@ export default function BcAssessmentSection() {
     <ParcelBylaws
       key={visibleSelectedProperty.id}
       pid={visibleSelectedProperty.pid}
+      yearBuilt={visibleSelectedProperty.yearBuilt}
       result={bylawReview.result}
       error={bylawReview.error}
       active={activeBylawOverlay?.overlayId ?? null}
@@ -374,6 +395,19 @@ export default function BcAssessmentSection() {
             <TransitEligibilityPanel
               showStops={showTransitStops}
               onToggleStops={() => setShowTransitStops((show) => !show)}
+              showScheduleJ={showScheduleJ}
+              onToggleScheduleJ={() => setShowScheduleJ((show) => !show)}
+            />
+          }
+          amendmentMap={
+            <ZoningAmendmentMap
+              year={amendmentYear}
+              onYear={setAmendmentYear}
+              shown={showAmendments}
+              onToggle={() => setShowAmendments((show) => !show)}
+              parcels={amendmentParcels.features.length}
+              includeAddressMatches={includeAmendmentAddresses}
+              onIncludeAddressMatches={setIncludeAmendmentAddresses}
             />
           }
           boundaryAggregates={boundaryAggregates}
@@ -410,6 +444,8 @@ export default function BcAssessmentSection() {
           highlightedOverlap={highlightedOverlap}
           showTransitStops={showTransitStops}
           unbcReviewParcels={unbcReviewParcels}
+          showScheduleJ={showScheduleJ}
+          amendmentParcels={showAmendments ? amendmentParcels : null}
           selectedBoundaryId={selectedBoundaryId}
           boundaryLevel={boundaryLevel}
           boundaryData={boundaryData}

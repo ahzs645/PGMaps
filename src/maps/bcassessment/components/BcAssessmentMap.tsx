@@ -9,6 +9,7 @@ import { PG_CENTER, PG_DEFAULT_ZOOM } from '@/components/ui/map-styles'
 import { VALUE_STOPS, YEAR_STOPS } from '../constants'
 import type { Property, ColorMetric, BoundaryAggregate, BoundaryLevel } from '../types'
 import { TRANSIT_REVIEW_POINTS, TRANSIT_REVIEW_STOPS, UNBC_REVIEW_AREA } from '../bylaws/transitEvidence'
+import { SCHEDULE_J } from '../bylaws/publishedBoundaries'
 
 type ColorScaleMode = 'stepped' | 'continuous'
 
@@ -19,6 +20,8 @@ interface BcAssessmentMapProps {
   highlightedOverlap?: Property['geometry'] | null
   showTransitStops: boolean
   unbcReviewParcels: GeoJSON.FeatureCollection
+  showScheduleJ: boolean
+  amendmentParcels: GeoJSON.FeatureCollection | null
   selectedBoundaryId: string | null
   boundaryLevel: BoundaryLevel
   boundaryData: GeoJSON.FeatureCollection | null
@@ -67,6 +70,8 @@ export function BcAssessmentMap({
   highlightedOverlap,
   showTransitStops,
   unbcReviewParcels,
+  showScheduleJ,
+  amendmentParcels,
   selectedBoundaryId,
   boundaryLevel,
   boundaryData,
@@ -241,6 +246,18 @@ export function BcAssessmentMap({
           onFeatureClick={onBoundaryClick}
         />
         <MapFillLayer data={bylawOverlap} fillColor="#0e7490" fillOpacity={0.5} lineColor="#22d3ee" lineWidth={3} />
+        {amendmentParcels && (
+          <MapFillLayer
+            data={amendmentParcels}
+            fillColor={['case', ['get', 'precise'], '#7c3aed', '#d97706']}
+            fillOpacity={0.25}
+            lineColor={['case', ['get', 'precise'], '#6d28d9', '#b45309']}
+            lineWidth={2}
+          />
+        )}
+        {showScheduleJ && (
+          <MapFillLayer data={SCHEDULE_J} fillColor="#0284c7" fillOpacity={0.18} lineColor="#0369a1" lineWidth={2} />
+        )}
         {showTransitStops && (
           <>
             <MapFillLayer

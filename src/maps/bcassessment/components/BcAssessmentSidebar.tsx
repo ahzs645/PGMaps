@@ -69,6 +69,7 @@ interface BcAssessmentSidebarProps {
   selectedProperty: Property | null
   parcelBylaws: ReactNode
   transitEligibility: ReactNode
+  amendmentMap: ReactNode
   selectedBoundary: BoundaryAggregate | null
   boundaryAggregates: Map<string, BoundaryAggregate>
   searchQuery: string
@@ -231,6 +232,7 @@ export function BcAssessmentSidebar({
   selectedProperty,
   parcelBylaws,
   transitEligibility,
+  amendmentMap,
   selectedBoundary,
   boundaryAggregates,
   searchQuery,
@@ -470,6 +472,7 @@ export function BcAssessmentSidebar({
       </CollapsibleSection>
 
       <SidebarSection>{transitEligibility}</SidebarSection>
+      <SidebarSection>{amendmentMap}</SidebarSection>
 
       {/* List + selection details (all scrollable) */}
       <ListState

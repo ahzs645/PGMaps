@@ -5,6 +5,7 @@ import { area, toAlbers, type Shape } from '@/lib/geo/albersOverlay'
 import { boundsOf, type CityFeature } from './cityLayers'
 import { commercialServicingZone, measure } from './measure'
 import { areaCutoffsDiffer, PARCEL_MAP, readParcelMapArea } from './parcelMap'
+import { BIA_APPENDIX, scheduleJFeatures } from './publishedBoundaries'
 import { assessScheduleK, readScheduleK, scheduleKSheet } from './scheduleK'
 import { screenParcel } from './screen'
 import { CITY_BOUNDARY, CITY_CADASTRE, historicalParcelLink, OVERLAYS, zoneProvision, ZONING_SOURCE } from './sources'
@@ -197,5 +198,24 @@ describe('parcel bylaw screen', () => {
     expect(areaCutoffsDiffer(4049.99, 4050)).toBe(true)
     expect(areaCutoffsDiffer(4050, 4050.01)).toBe(true)
     expect(areaCutoffsDiffer(281.01, 4049.99)).toBe(false)
+  })
+
+  it('measures the published Schedule J tiers without counting the inner tier twice', () => {
+    const footprint: Shape = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-122.7, 53.85],
+          [-122.95, 53.85],
+          [-122.95, 53.96],
+          [-122.7, 53.96],
+          [-122.7, 53.85],
+        ],
+      ],
+    }
+    const result = measure(toAlbers(footprint), scheduleJFeatures, 'tier')
+    expect(result.labels.map(({ name }) => name)).toEqual(['200–400 m tier', '0–200 m tier'])
+    expect(Math.abs(result.squareMetres - 501516)).toBeLessThan(20)
+    expect(BIA_APPENDIX.features[0].properties).toMatchObject({ margin_m: 6, holdout_max_m: 4.14 })
   })
 })

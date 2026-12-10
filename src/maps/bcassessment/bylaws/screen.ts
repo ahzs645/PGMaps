@@ -1,20 +1,34 @@
 import type { Shape } from '@/lib/geo/albersOverlay'
-import { area, toAlbers, toLngLat } from '@/lib/geo/albersOverlay'
-import { boundsOf, combineExtents, normalizePid, queryCityPolygons } from './cityLayers'
-import { alignmentTolerance, AREA_EPSILON, checkCadastre, commercialServicingZone, measure } from './measure'
+import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
+import { area, intersection, toAlbers, toLngLat } from '@/lib/geo/albersOverlay'
+import { boundsOf, combineExtents, normalizePid, queryCityPolygons, type CityFeature } from './cityLayers'
+import {
+  alignmentTolerance,
+  AREA_EPSILON,
+  checkCadastre,
+  commercialServicingZone,
+  measure,
+  nonSharedArea,
+} from './measure'
 import { readParcelMapArea, type ParcelMapArea } from './parcelMap'
+import { biaAppendixFeatures, BIA_APPENDIX, scheduleJFeatures } from './publishedBoundaries'
 import { assessScheduleK, readScheduleK, type ScheduleKResult } from './scheduleK'
 import {
+  BIA_APPENDIX_ID,
+  BIA_LEGACY_ID,
   CITY_BOUNDARY,
   CITY_CADASTRE,
   DELETED_ZONING_SCHEDULE_G,
   GISCOME_REZONING,
+  OCP_LAND_USE_ID,
   OVERLAYS,
+  SCHEDULE_J_ID,
   ZONING_SOURCE,
   zoneProvision,
   type BylawLink,
 } from './sources'
 import { checkUtilityEvidence, type UtilityEvidence } from './utilityEvidence'
+import { amendmentLink, latestZoningAmendment } from './zoningHistory'
 
 export interface ParcelInput {
   geometry: Shape
@@ -56,6 +70,17 @@ const SERVICING_DESIGNATIONS = new Set([
   'Neighbourhood Centres and Corridors',
 ])
 
+const ocpLandUse = OVERLAYS.find(({ id }) => id === OCP_LAND_USE_ID)!
+const fixedFeatures: Record<string, CityFeature[] | undefined> = {
+  [SCHEDULE_J_ID]: scheduleJFeatures,
+  [BIA_APPENDIX_ID]: biaAppendixFeatures,
+}
+const biaTrace = toAlbers(BIA_APPENDIX.features[0].geometry)
+const biaMargin = BIA_APPENDIX.features[0].properties.margin_m
+const biaInner = BufferOp.bufferOp(biaTrace, -biaMargin)
+const biaOuter = BufferOp.bufferOp(biaTrace, biaMargin)
+const formattedArea = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
+
 export async function screenParcel(input: ParcelInput, signal: AbortSignal): Promise<ParcelScreen> {
   const query = { extent: boundsOf(input.geometry) }
   const parcel = toAlbers(input.geometry)
@@ -92,13 +117,19 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
     return queryCityPolygons(ZONING_SOURCE.service, [ZONING_SOURCE.field], signal, { extent })
   })
   const scheduleK = readScheduleK(signal).catch(() => null)
+  const ocpFeatures = queryCityPolygons(ocpLandUse.service!, [ocpLandUse.field!], signal, query).catch(() => null)
   const overlays = await Promise.all(
     OVERLAYS.map(async (source): Promise<OverlayResult> => {
       try {
         const features =
           source.id === ZONING_SOURCE.id
             ? await zoningFeatures
-            : await queryCityPolygons(source.service, source.field ? [source.field] : [], signal, query)
+            : source.id === OCP_LAND_USE_ID
+              ? await ocpFeatures
+              : source.service
+                ? await queryCityPolygons(source.service, source.field ? [source.field] : [], signal, query)
+                : fixedFeatures[source.id]
+        if (!features) return unavailable(source.id, 'The map source could not be loaded. This overlay needs review.')
         const result = measure(parcel, features, source.field)
         const positive = result.squareMetres > AREA_EPSILON
         const warnings: string[] = []
@@ -114,6 +145,12 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
           warnings.push('A mapped zone code has no verified section link in the cited consolidation.')
         }
         if (source.review && positive) warnings.push(source.review)
+        if (source.id === BIA_APPENDIX_ID) {
+          const uncertainty = area(intersection(parcel, biaOuter)) - area(intersection(parcel, biaInner))
+          if (uncertainty > AREA_EPSILON) {
+            warnings.push(`The parcel reaches the ${biaMargin} m review margin around the traced dashed line.`)
+          }
+        }
         if (result.contacts && !positive)
           warnings.push('The mapped boundary touches this footprint without measurable area.')
         if (positive && result.squareMetres <= threshold && !source.designation) {
@@ -178,6 +215,18 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
             `On the same City footprint, Schedule A shows ${cityCodes.join(', ')} and the cadastre zoning field lists ${cityZones.join(', ')}.`,
           )
         }
+        const expected = cityParcels.length === 1 ? latestZoningAmendment(pid) : null
+        if (
+          cityCodes.length &&
+          expected &&
+          !cityCodes.some((code) => code.toUpperCase() === expected.zone.toUpperCase())
+        ) {
+          zoning.status = 'review'
+          zoning.notes.push(
+            `The linked Bylaw ${expected.amendment.number} amendment summary names ${expected.zone}. The City’s Schedule A GIS has no material ${expected.zone} area on this PID. Verify the adopted amendment map and any later changes.`,
+          )
+          zoning.links = [...(zoning.links ?? []), amendmentLink(expected.amendment)]
+        }
       }
     } catch {
       notes.push('The matching City cadastre geometry could not be compared.')
@@ -185,7 +234,7 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
   }
 
   const servicing = overlays.find(({ id }) => id === 'servicing')
-  const planning = overlays.find(({ id }) => id === 'ocp-land-use')
+  const planning = overlays.find(({ id }) => id === OCP_LAND_USE_ID)
   const zoning = overlays.find(({ id }) => id === 'zoning')
   if (servicing && servicing.status !== 'unavailable') {
     const ocpMatches = planning?.labels.filter(({ name }) => SERVICING_DESIGNATIONS.has(name)).map(({ name }) => name)
@@ -197,6 +246,39 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
       servicing.notes.push('An input layer for the servicing overrides is unavailable.')
     }
     if (servicing.notes.length) servicing.status = 'review'
+  }
+  const j = overlays.find(({ id }) => id === SCHEDULE_J_ID)
+  const planningFeatures = await ocpFeatures
+  if (j && j.status !== 'unavailable' && planningFeatures) {
+    const ocpToa = measure(
+      parcel,
+      planningFeatures.filter(({ properties }) => properties.Land_Use === 'Transit Oriented Area'),
+    )
+    const difference = nonSharedArea(
+      j.geometry ? toAlbers(j.geometry) : null,
+      ocpToa.geometry ? toAlbers(ocpToa.geometry) : null,
+    )
+    if (difference > threshold) {
+      j.status = 'review'
+      j.notes.push(
+        `Schedule J and the OCP transit-oriented designation differ by ${formattedArea.format(difference)} m² on this footprint.`,
+      )
+    }
+  }
+  const adoptedBia = overlays.find(({ id }) => id === BIA_APPENDIX_ID)
+  const cityBia = overlays.find(({ id }) => id === BIA_LEGACY_ID)
+  if (adoptedBia && adoptedBia.status !== 'unavailable' && cityBia && cityBia.status !== 'unavailable') {
+    const candidateInside = intersection(parcel, biaInner)
+    const cityOverlap = cityBia.geometry ? toAlbers(cityBia.geometry) : null
+    const adoptedOnly =
+      area(candidateInside) - (candidateInside && cityOverlap ? area(intersection(candidateInside, cityOverlap)) : 0)
+    const cityOnly = area(cityOverlap) - (cityOverlap ? area(intersection(cityOverlap, biaOuter)) : 0)
+    if (Math.max(adoptedOnly, cityOnly) > threshold) {
+      adoptedBia.status = 'review'
+      adoptedBia.notes.push(
+        `Beyond the trace margin · ${formattedArea.format(Math.max(0, adoptedOnly))} m² in Appendix A alone and ${formattedArea.format(Math.max(0, cityOnly))} m² in the City GIS layer alone.`,
+      )
+    }
   }
 
   const [published, utilityEvidence, parcelMapArea] = await Promise.all([
