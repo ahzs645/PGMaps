@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ACCEPTS_BC_SPECIES,
   ACCEPTS_STAND_COMPONENTS,
+  COMPONENT_PACKAGE_SPECIES,
   ACCEPTS_STAND_FIELDS,
   ACCEPTS_TREE_TILE_ROUTE,
   LEGACY_TREE_FIELDS,
@@ -192,6 +194,45 @@ describe('old-engine compatibility', () => {
     expect(parseScenePackage(old).trees.count).toBe(scene.trees.count)
     expect(JSON.stringify(scene)).toBe(before)
     expect(parseScenePackage(scene).trees.fields).toEqual(SCENE_TREE_FIELDS)
+  })
+
+  it('sends the later BC species only to an engine that draws them, else as their codes drew before', () => {
+    const coastal = forest({
+      inventory: [{ geometry: square(400), species: 'westernRedcedar', heightMeters: 20, crownClosurePercent: 45 }],
+    })
+    const scene = buildScenePackage(input(coastal)),
+      before = JSON.stringify(scene)
+    const cedar = scene.trees.species.indexOf('westernRedcedar')
+    const at = scene.trees.fields.indexOf('species')
+    expect(scene.trees.count).toBeGreaterThan(0)
+    expect(scene.trees.data[at]).toBe(cedar)
+    // An engine that draws them gets the package as it is.
+    expect(sceneForEngine(scene, [...capabilities, ACCEPTS_BC_SPECIES])).toBe(scene)
+    // One that knows the first nine gets the cedar as the hemlock it drew as before, palette included.
+    const nine = sceneForEngine(scene, capabilities)
+    expect(nine.trees.species).toEqual([...COMPONENT_PACKAGE_SPECIES])
+    expect(nine.trees.fields).toEqual(scene.trees.fields)
+    expect(nine.trees.species[nine.trees.data[at]]).toBe('hemlock')
+    expect(nine.trees.data.slice(0, 3)).toEqual(scene.trees.data.slice(0, 3))
+    expect(Object.keys(nine.species).every((name) => COMPONENT_PACKAGE_SPECIES.includes(name as never))).toBe(true)
+    for (const record of nine.terrain.stand?.records ?? [])
+      for (const entry of record.species) expect(COMPONENT_PACKAGE_SPECIES).toContain(entry.species)
+    expect(parseScenePackage(nine).trees.count).toBe(scene.trees.count)
+    // An old engine gets the fir hemlock already drew as there.
+    const old = sceneForEngine(scene, undefined)
+    expect(old.trees.species[old.trees.data[3]]).toBe('fir')
+    const final = grow(coastal)
+    const request = {
+      fields: final.fields,
+      species: final.species,
+      count: final.count,
+      data: final.data,
+      ids: final.ids,
+    }
+    const finalNine = finalStandForEngine(request, capabilities)
+    expect(finalNine.species).toEqual([...COMPONENT_PACKAGE_SPECIES])
+    expect(finalNine.data).toBeInstanceOf(Float32Array)
+    expect(JSON.stringify(scene)).toBe(before)
   })
 
   it("sends a capture's frame bearings only to an engine that takes capture-bearings-v1", () => {

@@ -133,22 +133,22 @@
   }
 }
 
-@media (max-width: 767px) {
-  .road-workspace-header {
-    min-width: 0;
-    flex-wrap: nowrap;
-    gap: 0.25rem;
-  }
+/* The one-line header (`ONE_LINE_HEADER_QUERY`): a phone, and a short screen of any width. Keyed
+   to the form the header chose rather than a width, so a wide, short window gets these too. */
+.road-workspace-header[data-one-line] {
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+}
 
-  .road-workspace-header-tools {
-    flex-shrink: 0;
-    gap: 0.125rem;
-    margin-inline-start: auto;
-  }
+.road-workspace-header[data-one-line] .road-workspace-header-tools {
+  flex-shrink: 0;
+  gap: 0.125rem;
+  margin-inline-start: auto;
+}
 
-  .road-workspace-header-tools > button {
-    width: 2.5rem;
-    height: 2.5rem;
-    padding: 0;
-  }
+.road-workspace-header[data-one-line] .road-workspace-header-tools > button {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
 }

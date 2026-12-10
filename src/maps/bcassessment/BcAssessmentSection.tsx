@@ -20,7 +20,9 @@ import { useParcelBylaws } from './bylaws/useParcelBylaws'
 import { ZoningAmendmentMap } from './bylaws/ZoningHistoryPanel'
 import { mappedAmendmentPids } from './bylaws/zoningHistory'
 import { normalizePid } from './bylaws/cityLayers'
-import { ZONING_9446 } from './bylaws/publishedBoundaries'
+import { exhibitsForYear, zoningExhibitSource } from './bylaws/zoningExhibits'
+import { readComparisonSelection, type ComparisonSelection } from './bylaws/ParcelComparisonPanel'
+import { HOUSING_SOURCES, CITY_CADASTRE, OVERLAYS } from './bylaws/sources'
 import { useBcAssessmentData } from './hooks/useBcAssessmentData'
 import { useBoundaryData } from './hooks/useBoundaryData'
 import { useBoundaryAggregates } from './hooks/useBoundaryAggregates'
@@ -126,10 +128,15 @@ export default function BcAssessmentSection() {
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(() => searchParams.get('region'))
   const [showTimeline, setShowTimeline] = useState(false)
   const [showTransitStops, setShowTransitStops] = useState(() => searchParams.get('sixUnitTransit') === '1')
-  const [showScheduleJ, setShowScheduleJ] = useState(false)
-  const [showAmendments, setShowAmendments] = useState(false)
-  const [includeAmendmentAddresses, setIncludeAmendmentAddresses] = useState(false)
-  const [amendmentYear, setAmendmentYear] = useState('all')
+  const [showScheduleJ, setShowScheduleJ] = useState(() => searchParams.get('scheduleJ') === '1')
+  const [showAmendments, setShowAmendments] = useState(() => searchParams.get('amendments') === '1')
+  const [includeAmendmentAddresses, setIncludeAmendmentAddresses] = useState(
+    () => searchParams.get('amendmentAddresses') === '1',
+  )
+  const [amendmentYear, setAmendmentYear] = useState(() => {
+    const value = searchParams.get('amendmentYear')
+    return value && /^[0-9]{4}$/.test(value) ? value : 'all'
+  })
   const unbcReviewParcels = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -206,17 +213,7 @@ export default function BcAssessmentSection() {
       const precise = pids.has(key)
       return precise || civicPids.has(key) ? [{ type: 'Feature', properties: { id, precise }, geometry }] : []
     })
-    if (amendmentYear === 'all' || amendmentYear === '2025') {
-      highlights.push(
-        ...ZONING_9446.features.map(
-          ({ geometry, properties }): GeoJSON.Feature => ({
-            type: 'Feature',
-            properties: { ...properties, precise: true },
-            geometry,
-          }),
-        ),
-      )
-    }
+    highlights.push(...exhibitsForYear(amendmentYear))
     return {
       type: 'FeatureCollection',
       features: highlights,
@@ -224,7 +221,19 @@ export default function BcAssessmentSection() {
   }, [amendmentYear, filteredBaseProperties, includeAmendmentAddresses])
 
   const bylawReview = useParcelBylaws(visibleSelectedProperty)
-  const [shownBylawOverlay, setShownBylawOverlay] = useState<{ parcelId: string; overlayId: string } | null>(null)
+  const [shownBylawOverlay, setShownBylawOverlay] = useState<{ parcelId: string; overlayId: string } | null>(() => {
+    const parcelId = searchParams.get('property')
+    const overlayId = searchParams.get('parcelOverlay')
+    return parcelId && overlayId && /^[a-z0-9-]{1,80}$/i.test(overlayId) ? { parcelId, overlayId } : null
+  })
+  const [comparisonState, setComparisonState] = useState<{ parcelId: string | null; selection: ComparisonSelection }>(
+    () => ({ parcelId: searchParams.get('property'), selection: readComparisonSelection(searchParams) }),
+  )
+  const parcelComparison =
+    comparisonState.parcelId === visibleSelectedProperty?.id
+      ? comparisonState.selection
+      : { open: false, from: null, to: null }
+
   const activeBylawOverlay = shownBylawOverlay?.parcelId === visibleSelectedProperty?.id ? shownBylawOverlay : null
   const displayedOverlay = activeBylawOverlay?.overlayId
   const review = bylawReview.result
@@ -236,10 +245,30 @@ export default function BcAssessmentSection() {
         : displayedOverlay === 'schedule-k-city'
           ? review?.scheduleK?.city?.geometry
           : review?.overlays.find(({ id }) => id === displayedOverlay)?.geometry
+  const activeSource = displayedOverlay
+    ? (zoningExhibitSource(displayedOverlay) ?? OVERLAYS.find(({ id }) => id === displayedOverlay))
+    : undefined
+  const overlayLabel = highlightedOverlap
+    ? (activeSource?.label ?? (displayedOverlay === 'city-cadastre' ? 'City cadastre' : 'Schedule K'))
+    : undefined
   const parcelBylaws = visibleSelectedProperty && (
     <ParcelBylaws
       key={visibleSelectedProperty.id}
       pid={visibleSelectedProperty.pid}
+      address={visibleSelectedProperty.address}
+      geometry={visibleSelectedProperty.geometry}
+      comparison={parcelComparison}
+      onComparison={(selection) => setComparisonState({ parcelId: visibleSelectedProperty.id, selection })}
+      highlightedOverlap={highlightedOverlap}
+      overlayLabel={overlayLabel}
+      overlaySource={
+        activeSource?.bylaw ??
+        (displayedOverlay?.startsWith('schedule-k')
+          ? HOUSING_SOURCES.citySchedule
+          : displayedOverlay === 'city-cadastre'
+            ? { label: 'City cadastre layer', url: CITY_CADASTRE }
+            : undefined)
+      }
       yearBuilt={visibleSelectedProperty.yearBuilt}
       result={bylawReview.result}
       error={bylawReview.error}
@@ -266,6 +295,14 @@ export default function BcAssessmentSection() {
           property: visibleSelectedProperty ? visibleSelectedProperty.id : null,
           region: selectedBoundaryId,
           sixUnitTransit: showTransitStops ? '1' : null,
+          scheduleJ: showScheduleJ ? '1' : null,
+          amendments: showAmendments ? '1' : null,
+          amendmentYear: amendmentYear === 'all' ? null : amendmentYear,
+          amendmentAddresses: includeAmendmentAddresses ? '1' : null,
+          parcelOverlay: displayedOverlay ?? null,
+          parcelCompare: parcelComparison.open ? '1' : null,
+          parcelFrom: parcelComparison.from,
+          parcelTo: parcelComparison.to,
         },
   )
 
@@ -307,6 +344,7 @@ export default function BcAssessmentSection() {
     propertySelection.clear()
     setSelectedBoundaryId(null)
     setShownBylawOverlay(null)
+    setComparisonState({ parcelId: null, selection: { open: false, from: null, to: null } })
   }, [propertySelection])
 
   const handlePropertyClick = useCallback(
@@ -318,6 +356,7 @@ export default function BcAssessmentSection() {
       propertySelection.select(property)
       setSelectedBoundaryId(null)
       setShownBylawOverlay(null)
+      setComparisonState({ parcelId: null, selection: { open: false, from: null, to: null } })
     },
     [handleClearSelection, effectiveSelectedProperty, propertySelection],
   )

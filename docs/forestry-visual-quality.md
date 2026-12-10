@@ -54,7 +54,8 @@ ribbon's tab row and View tab) changes it without reloading anything.
   and the road view the shared corner grip, and each interface keeps its own screen preset on this
   device (`pgmaps-visuals-layout-<interface>`; Guided mode reads the earlier
   `pgmaps-visuals-layout`). The Table button sits on the header's strip or in View.
-- On a phone, Guided mode keeps the steps in the bottom sheet under a one-line header; the Ribbon
+- On a phone, Guided mode keeps the steps in the bottom sheet under a one-line header, the page's
+  top row beside the site's menu (the shared header, as every tool on the interface kit); the Ribbon
   keeps its tab row and opens a step in a side sheet.
 - Every pane opens in another window or tab from its title bar's *Open panel in a separate window
   or tab* (the toolkit's `FullscreenPanel detachable` through `TilePane`'s `window`; the summary
@@ -3260,11 +3261,11 @@ cottonwood's open crown on a heavy grey bole), four drawn variants each.
 Nothing to license, nothing to download, and the stand can be redrawn for a
 different species mix without an art pipeline.
 
-Seven more drawings stand where a species' mature one is the wrong shape
-(`TreeForm`, `TREE_DRAWING_IDS` in `forest.ts`), sixteen rows of the atlas in
-all:
+Twelve more drawings stand where a species' mature one is the wrong shape
+(`TreeForm`, `TREE_DRAWING_IDS` in `forest.ts`), twenty-nine drawings in all
+with the eight species added in December 2026 (below):
 
-- **A young conifer**, one for each of the six conifers. A conifer in a stand
+- **A young conifer**, one for each of the eleven conifers. A conifer in a stand
   shorter than `CANOPY_CLOSES_AT_METERS` (12 m, the height the page already
   takes a canopy to close at) keeps its branches to the ground, because nothing
   has shaded them out yet. The mature drawing shrunk to 5 m stood a
@@ -3318,9 +3319,8 @@ round each sample scene (the share of treed cover):
 | Western redcedar (`CW`) | 0% | 1.7% | fir |
 
 Hemlock was the second most common tree round Purden Lake and drew as a
-subalpine fir's spire. Cedar has no drawing of its own: it takes the hemlock's,
-which its drooping conical crown is nearer than the fir's (a judgement, at
-1.7% of one scene). The regional mix (`DEFAULT_SPECIES_MIX`) is unchanged:
+subalpine fir's spire. Cedar took the hemlock's drawing until December 2026
+(below). The regional mix (`DEFAULT_SPECIES_MIX`) is unchanged:
 hemlock grows on one of the two scenes and not the other, so it is drawn only
 where the inventory records it.
 
@@ -3328,6 +3328,36 @@ The new species' crown proportions (`SPECIES_CROWN_RATIO`) are drawing choices,
 as the first six are, not measurements. Their snags fall by the curves they
 fell by before, now named as borrowed (`borrowedBy` in `stand/snagDecay.ts`):
 hemlock the subalpine fir's, black spruce the spruce's, cottonwood the aspen's.
+
+Eight coastal and southern species followed in December 2026, each with its
+drawing, detailed mesh and young form where it is a conifer: western redcedar
+(`C`, `CW`, drawn before as hemlock), western larch (`L`, `LW`, `LT`, a code
+`speciesFromCode` did not read before), ponderosa pine (`PY`, before pine),
+Sitka spruce (`SS`, before spruce), yellow-cedar (`Y`, `YC`, not read before),
+red alder (`D`, `DR`, before aspen), bigleaf maple (`MB`, before aspen) and
+Garry oak (`Q`, `QG`, not read before). `LT` is
+tamarack, a different larch, and `D` any alder: both take the nearest drawing.
+Their shapes are drawing choices from field descriptions, as the others are.
+They go on the end of `TREE_SPECIES_IDS`, and `drawingSeedIndex` keeps every
+earlier drawing's seed where it was (the young forms and the shrub, which
+follow the species in `TREE_DRAWING_IDS`, would otherwise have moved): the
+first sixteen drawings, their meshes, baked cards and clump cards are what
+they were. Their snags borrow named curves: ponderosa pine the lodgepole's,
+both cedars the subalpine fir's, larch the Douglas-fir's, Sitka spruce the
+spruce's, the three broadleaves the aspen's.
+
+Twenty-nine rows of 256 px pass the 4096 px every device uploads, so an atlas
+lays its rows out in blocks side by side (`atlasLayout`, `atlasCell`): fifteen
+and fourteen at 256 px (drawn cards) and 192 px (baked), one block of 128 px
+clumps. A cell keeps its height whatever the number of drawings; fitting them
+in one block by shrinking every cell cut each tree to 141 px.
+
+Another renderer receives the eight only when its hello lists `bc-species-v1`
+(`ACCEPTS_BC_SPECIES`, `sceneComponents.ts`). SmartImposter does; to Nanite and
+worldgen, which know the first nine, each is sent as its code drew before
+(cedars as hemlock, larch as Douglas-fir, ponderosa as pine, Sitka as spruce,
+the broadleaves as aspen), in the tree table, the final stand and the distant
+stand palettes alike, so none falls back to their spruce.
 
 ### Ground the inventory says is not forest
 

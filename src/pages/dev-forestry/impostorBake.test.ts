@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { TREE_DRAWING_IDS, type ForestMesh } from './forest'
-import { BILLBOARD_ASPECT, CLUMP_ASPECT } from './impostor'
+import { ATLAS_MAX_SIDE, BILLBOARD_ASPECT, CLUMP_ASPECT, atlasCell } from './impostor'
 import {
   BAKED_AZIMUTHS,
   BAKED_CELL_HEIGHT,
@@ -96,21 +96,28 @@ describe('the baked atlases', () => {
   const atlas = bakeImpostorAtlas()
 
   it('holds every drawing: a row each, its trees across, each tree its views side by side', () => {
+    const blocks = atlas.blocks ?? 1
     expect(atlas.azimuths).toBe(BAKED_AZIMUTHS)
-    expect(atlas.columns).toBe(BAKED_VARIANTS * BAKED_AZIMUTHS)
-    expect(atlas.rows).toBe(TREE_DRAWING_IDS.length)
+    expect(atlas.columns).toBe(BAKED_VARIANTS * BAKED_AZIMUTHS * blocks)
+    expect(atlas.rows * blocks).toBeGreaterThanOrEqual(TREE_DRAWING_IDS.length)
     expect(atlas.image!.width).toBe(atlas.cellWidth * atlas.columns)
     expect(atlas.image!.height).toBe(atlas.cellHeight * atlas.rows)
     expect(atlas.surface!.data.length).toBe(atlas.image!.data.length)
     // Inside what any device this page runs on can hold as one texture.
-    expect(Math.max(atlas.image!.width, atlas.image!.height)).toBeLessThanOrEqual(4096)
-    TREE_DRAWING_IDS.forEach((drawing, row) => expect(atlas.speciesRow[drawing]).toBe(row))
+    expect(Math.max(atlas.image!.width, atlas.image!.height)).toBeLessThanOrEqual(ATLAS_MAX_SIDE)
+    // Adding drawings adds blocks; it never shrinks a tree's cell.
+    expect(atlas.cellHeight).toBe(BAKED_CELL_HEIGHT)
+    const cells = new Set(TREE_DRAWING_IDS.map((drawing) => atlasCell(atlas, drawing, 0).join()))
+    expect(cells.size).toBe(TREE_DRAWING_IDS.length)
   })
 
-  it('leaves no cell empty', () => {
+  it("leaves no drawing's cell empty", () => {
     const image = atlas.image!
-    for (let row = 0; row < atlas.rows; row += 1) {
-      for (let column = 0; column < atlas.columns; column += 1) {
+    for (const drawing of TREE_DRAWING_IDS) {
+      const [u, v] = atlasCell(atlas, drawing, 0)
+      const first = Math.round(u * atlas.columns)
+      const row = Math.round(v * atlas.rows)
+      for (let column = first; column < first + BAKED_VARIANTS * BAKED_AZIMUTHS; column += 1) {
         let covered = 0
         for (let y = 0; y < atlas.cellHeight; y += 4)
           for (let x = 0; x < atlas.cellWidth; x += 2)
@@ -133,17 +140,21 @@ describe('the baked atlases', () => {
   it('builds the far clump cards of the same trees: several across, one of them full height', () => {
     const clumps = bakeClumpAtlas()
     expect(clumps.azimuths).toBeUndefined()
-    expect(clumps.rows).toBe(TREE_DRAWING_IDS.length)
+    expect(clumps.rows * (clumps.blocks ?? 1)).toBeGreaterThanOrEqual(TREE_DRAWING_IDS.length)
     expect(clumps.cellWidth).toBe(Math.round(clumps.cellHeight * CLUMP_ASPECT))
+    expect(Math.max(clumps.image!.width, clumps.image!.height)).toBeLessThanOrEqual(ATLAS_MAX_SIDE)
     const image = clumps.image!
     const covered = (row: number, column: number, x: number, y: number) =>
       image.data[((row * clumps.cellHeight + y) * image.width + column * clumps.cellWidth + x) * 4 + 3] > 115
-    for (let row = 0; row < clumps.rows; row += 1) {
+    for (const drawing of TREE_DRAWING_IDS) {
+      const [u, v] = atlasCell(clumps, drawing, 0)
+      const column = Math.round(u * clumps.columns)
+      const row = Math.round(v * clumps.rows)
       const thirds = [0, 0, 0]
       let top = false
       for (let y = 0; y < clumps.cellHeight; y += 1)
         for (let x = 0; x < clumps.cellWidth; x += 1)
-          if (covered(row, 0, x, y)) {
+          if (covered(row, column, x, y)) {
             thirds[Math.floor((x / clumps.cellWidth) * 3)] += 1
             // A leader is finer than a pixel at this size: the top few rows hold the tallest tree.
             if (y < 10) top = true

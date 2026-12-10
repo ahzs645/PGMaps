@@ -15,8 +15,8 @@
 import { mulberry32, type TreeDrawingId } from './forest'
 import type { AtlasImage } from './impostor'
 
-/** The foliage pictures, in the order they sit in the sheet. */
-export const SPRAY_KINDS = ['bough', 'pine', 'hemlock', 'leaf', 'cottonwood'] as const
+/** The foliage pictures, in the order they sit in the sheet (4×2 = 8 cells). */
+export const SPRAY_KINDS = ['bough', 'pine', 'hemlock', 'leaf', 'cottonwood', 'fern', 'fireweed', 'sedge'] as const
 export type SprayKind = (typeof SPRAY_KINDS)[number]
 
 /** Cells across and down the sheet, and one cell's side in pixels. */
@@ -29,10 +29,11 @@ export const SPRAY_ALPHA_CUT = 0.45
 
 /** Which picture a drawing's sprays carry. */
 export function sprayKind(drawing: TreeDrawingId): SprayKind {
-  if (drawing === 'shrub' || drawing === 'aspen' || drawing === 'birch') return 'leaf'
-  if (drawing === 'cottonwood') return 'cottonwood'
-  if (drawing.startsWith('pine')) return 'pine'
-  if (drawing.startsWith('hemlock')) return 'hemlock'
+  if (drawing === 'shrub' || drawing === 'aspen' || drawing === 'birch' || drawing === 'redAlder') return 'leaf'
+  if (drawing === 'cottonwood' || drawing === 'bigleafMaple' || drawing === 'garryOak') return 'cottonwood'
+  if (drawing.startsWith('pine') || drawing.startsWith('ponderosaPine')) return 'pine'
+  if (drawing.startsWith('hemlock') || drawing.startsWith('westernRedcedar') || drawing.startsWith('yellowCedar'))
+    return 'hemlock'
   return 'bough'
 }
 
@@ -187,6 +188,76 @@ function drawSpray(kind: SprayKind, size: number): Cell {
         const angle = random() * Math.PI * 2
         const size = reach * (0.65 + random() * 0.4)
         stroke(cell, x, y, x + Math.cos(angle) * size, y + Math.sin(angle) * size, fine, 0.5 + random() * 0.5)
+      }
+    }
+    return cell
+  }
+
+  if (kind === 'fern') {
+    // Sword/bracken fern frond: central rachis with paired pinnae tapering cleanly to the tip.
+    stroke(cell, 0.03, 0.5, 0.96, 0.5, fine * 1.4, 0.45)
+    const pairs = 15
+    for (let index = 0; index < pairs; index += 1) {
+      const t = 0.08 + (index / (pairs - 1)) * 0.84
+      // Broadest a quarter up the frond, tapering toward both base and tip.
+      const envelope = Math.sin(Math.pow(t, 0.72) * Math.PI)
+      const reach = 0.07 + 0.34 * envelope
+      const pinnaWidth = 0.022 * (0.6 + 0.4 * envelope)
+      for (const side of [-1, 1]) {
+        const angle = side * (1.28 - 0.35 * t) + (random() - 0.5) * 0.08
+        const cx = t + Math.cos(angle) * reach * 0.5
+        const cy = 0.5 + Math.sin(angle) * reach * 0.5
+        leaf(cell, cx, cy, reach * 0.54, pinnaWidth, angle, 0.58 + 0.36 * (1 - t * 0.3) + (random() - 0.5) * 0.12)
+      }
+    }
+    return cell
+  }
+
+  if (kind === 'fireweed') {
+    // Upright stalk (`u` base -> tip): narrow lance leaves on lower 58%, bright flower spike above.
+    stroke(cell, 0.02, 0.5, 0.96, 0.5, fine * 1.8, 0.46)
+    for (let index = 0; index < 18; index += 1) {
+      const along = 0.08 + (index / 17) * 0.48
+      const side = index % 2 === 0 ? 1 : -1
+      const spread = 0.14 + 0.16 * (1 - along)
+      const angle = side * (0.72 + random() * 0.35)
+      leaf(
+        cell,
+        along + Math.cos(angle) * spread * 0.45,
+        0.5 + Math.sin(angle) * spread * 0.45,
+        spread * 0.58,
+        0.028 + random() * 0.012,
+        angle,
+        0.48 + random() * 0.24,
+      )
+    }
+    // Tall pyramidal blossom raceme at the top: bright petals so magenta tint reads clearly.
+    for (let index = 0; index < 24; index += 1) {
+      const f = index / 23
+      const along = 0.56 + f * 0.38
+      const width = (0.18 * (1 - f * 0.72) + 0.03) * (0.7 + random() * 0.5)
+      const side = (index % 2 === 0 ? 1 : -1) * (0.35 + random() * 0.65)
+      const radius = (0.048 - f * 0.02) * (0.8 + random() * 0.35)
+      leaf(cell, along, 0.5 + side * width, radius, radius * 0.8, (random() - 0.5) * 2.2, 0.82 + random() * 0.18)
+    }
+    return cell
+  }
+
+  if (kind === 'sedge') {
+    // Wetland sedge / meadow grass tuft: arching blades fanning from the base (`u` = 0 -> 1).
+    const blades = 26
+    for (let index = 0; index < blades; index += 1) {
+      const baseY = 0.22 + (index / (blades - 1)) * 0.56 + (random() - 0.5) * 0.04
+      const reach = 0.55 + random() * 0.4
+      const bend = (baseY - 0.5) * 0.95 + (random() - 0.5) * 0.32
+      const segs = 6
+      const light = 0.52 + random() * 0.44
+      let prev: [number, number] = [0.02, baseY]
+      for (let s = 1; s <= segs; s += 1) {
+        const t = s / segs
+        const next: [number, number] = [0.02 + reach * t, Math.max(0.04, Math.min(0.96, baseY + bend * t * t))]
+        stroke(cell, prev[0], prev[1], next[0], next[1], fine * (2.1 - 1.25 * t), light * (0.78 + 0.28 * t))
+        prev = next
       }
     }
     return cell

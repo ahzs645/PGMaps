@@ -8,6 +8,7 @@
  * Nothing here decides applicability: a case's scope only chooses which releases it starts with,
  * and every finding is the shared evaluator's. DOM- and network-free.
  */
+import { pitEvidence, type PitPart } from './gravelPit'
 import type { Geometry, MultiPolygon, Polygon } from 'geojson'
 import { hashKey, shapeSignature } from '@/lib/geo/shapeSignature'
 import { groundReadDate, groundReadServes, parseGroundRead, type GroundRead } from '@/lib/legal/ground/groundRecord'
@@ -42,6 +43,10 @@ export interface LegalCase {
   review: ReviewCase
   /** WGS84, for the map only: no rule reads it. */
   shape?: Geometry
+  pitPart?: PitPart
+  recordReferences?: Record<string, string>
+  /** Project facts keyed by footprint, assessment date and question ID. */
+  pitAnswers?: Record<string, string>
   note?: string
   /** The example scenario the case was loaded from (`@/lib/legal/scenarios`), when it was. */
   scenario?: string
@@ -258,6 +263,16 @@ export function importCases(
   return { file: next, added, skipped }
 }
 
+function savedStrings(value: unknown, maxLength: number): Record<string, string> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] =>
+        entry[0].length <= 500 && typeof entry[1] === 'string' && entry[1].length <= maxLength,
+    ),
+  )
+}
+
 /** A saved file read back tolerantly, with a note for everything left out. */
 export function parseReviewFile(raw: unknown): { file: ReviewFile; notes: string[] } {
   if (!raw || typeof raw !== 'object') throw Error('This is not a legal review file.')
@@ -295,6 +310,9 @@ export function parseReviewFile(raw: unknown): { file: ReviewFile; notes: string
       ...(shape ? { shape } : {}),
       ...(typeof c.note === 'string' && c.note ? { note: c.note.slice(0, 4000) } : {}),
       ...(typeof c.scenario === 'string' && scenarioById(c.scenario) ? { scenario: c.scenario } : {}),
+      ...(c.pitPart === 'pit' || c.pitPart === 'access' ? { pitPart: c.pitPart } : {}),
+      ...(c.recordReferences ? { recordReferences: savedStrings(c.recordReferences, 2000) } : {}),
+      ...(c.pitAnswers ? { pitAnswers: savedStrings(c.pitAnswers, 200) } : {}),
       ...(groundRead ? { groundRead } : {}),
     })
   })
@@ -305,8 +323,17 @@ export function parseReviewFile(raw: unknown): { file: ReviewFile; notes: string
 
 /** The releases a case uses, from the library: one per instrument its scope reviews. */
 export function casePacks(c: LegalCase, library: readonly Pack[]): Pack[] {
+  // Older pit and access files contain the block or road defaults. Keep their saved answers, but
+  // never treat a forestry release as an assessment of the gravel project.
+  if (c.pitPart) return []
   const instruments = scopeInstruments(c.scope)
   return library.filter((p) => instruments.includes(p.id) && c.review.selected.includes(releaseKey(p)))
+}
+
+export function caseScopeLabel(c: Pick<LegalCase, 'scope' | 'pitPart'>): string {
+  if (c.pitPart === 'pit') return 'Gravel extraction review'
+  if (c.pitPart === 'access') return 'Mine access review'
+  return REVIEW_SCOPES[c.scope].label
 }
 
 /** A case evaluated as its review shows it: the shared evaluator's assessment, or why it could not run. */
@@ -316,6 +343,7 @@ export function assessCase(
   measurements: Measurement[] = [],
   measures: readonly string[] = [],
 ): { assessment: ReturnType<typeof assess> } | { error: string } {
+  if (c.pitPart) return { error: 'This footprint uses the pit and access evidence review.' }
   const packs = casePacks(c, library)
   try {
     return {
@@ -377,6 +405,8 @@ export interface CaseSummary {
   name: string
   scope: ReviewScopeId
   date: string
+  pitPart?: PitPart
+  recordsNeeded?: number
   /** Rules raised for review, rules waiting on an answer, and rules settled (not triggered or not applying). */
   raised: number
   /** Raised rules that only say a law or objective reaches the case (`ruleRoles.ts`), apart from `raised`. */
@@ -392,10 +422,10 @@ export interface CaseSummary {
 export function summarize(file: ReviewFile, library: readonly Pack[]): CaseSummary[] {
   return file.cases.map((c) => {
     const base = { id: c.id, name: c.name, scope: c.scope, date: c.review.date }
-    const result = assessCase(c, library)
-    if ('error' in result)
-      return { ...base, raised: 0, applies: 0, open: 0, settled: 0, notAssessed: 0, error: result.error }
     const totals = { raised: 0, applies: 0, open: 0, settled: 0, notAssessed: 0 }
+    if (c.pitPart) return { ...base, ...totals, pitPart: c.pitPart, recordsNeeded: pitEvidence(c).outstanding }
+    const result = assessCase(c, library)
+    if ('error' in result) return { ...base, ...totals, error: result.error }
     for (const release of result.assessment.releases) {
       const counts = findingCounts(release.findings, release.pack.id)
       totals.raised += counts.review
@@ -409,9 +439,7 @@ export function summarize(file: ReviewFile, library: readonly Pack[]): CaseSumma
 }
 
 /**
- * The review as a reproducible record: every case with its shape and the shared evaluator's
- * assessment (`pgmaps-legal-assessment/v1`, which the legal rules workbench reopens and
- * recalculates). `bindingDecision` is always false.
+ * Snapshot each footprint with its evidence screens, or the selected forestry releases' assessment.
  */
 export function reviewRecord(file: ReviewFile, library: readonly Pack[], made: string) {
   return {
@@ -420,21 +448,31 @@ export function reviewRecord(file: ReviewFile, library: readonly Pack[], made: s
     title: file.title ?? 'Legal review',
     bindingDecision: false,
     cases: file.cases.map((c) => {
-      const result = assessCase(c, library)
-      return {
+      const base = {
         id: c.id,
         name: c.name,
         scope: c.scope,
         ...(c.shape ? { shape: c.shape } : {}),
         ...(c.note ? { note: c.note } : {}),
+        ...(c.scenario ? { scenario: c.scenario } : {}),
+        ...(c.groundRead ? { groundRead: c.groundRead } : {}),
+      }
+      if (c.pitPart)
+        return {
+          ...base,
+          pitPart: c.pitPart,
+          assessmentDate: c.review.date,
+          evidenceReview: pitEvidence(c),
+        }
+      const result = assessCase(c, library)
+      return {
+        ...base,
         ...(c.review.approval
           ? {
               approval: c.review.approval,
               approvalPathway: approvalReview(c.review.approval, c.review.date, approvalFootprintOf(c)),
             }
           : {}),
-        ...(c.scenario ? { scenario: c.scenario } : {}),
-        ...(c.groundRead ? { groundRead: c.groundRead } : {}),
         ...('error' in result ? { error: result.error } : { assessment: result.assessment }),
       }
     }),

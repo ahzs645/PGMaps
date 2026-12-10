@@ -653,13 +653,21 @@ export function speciesFromText(code: string): TreeSpeciesId | null {
   if (key.length > 4) {
     if (key.includes('douglas')) return 'douglasFir'
     if (key.includes('black') && key.includes('spruce')) return 'blackSpruce'
+    if (key.includes('sitka')) return 'sitkaSpruce'
+    if (key.includes('ponderosa')) return 'ponderosaPine'
+    if (key.includes('yellow') && key.includes('cedar')) return 'yellowCedar'
     for (const [word, id] of [
+      ['larch', 'westernLarch'],
+      ['tamarack', 'westernLarch'],
+      ['redcedar', 'westernRedcedar'],
+      ['cedar', 'westernRedcedar'],
+      ['alder', 'redAlder'],
+      ['maple', 'bigleafMaple'],
+      ['oak', 'garryOak'],
       ['pine', 'pine'],
       ['spruce', 'spruce'],
       ['fir', 'fir'],
       ['hemlock', 'hemlock'],
-      // Cedar is drawn as hemlock (`SPECIES_CODE_MAP` in `forest.ts`).
-      ['cedar', 'hemlock'],
       ['aspen', 'aspen'],
       ['poplar', 'aspen'],
       ['cottonwood', 'cottonwood'],

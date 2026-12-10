@@ -95,7 +95,7 @@ export async function buildEngines({
         engine.modelSource &&
         run(process.execPath, ['--import', 'tsx', engine.modelSource], {
           cwd: root,
-          maxBuffer: 32 * 1024 * 1024,
+          maxBuffer: 64 * 1024 * 1024,
         })
       const modelHash = models && createHash('sha256').update(models).digest('hex')
       let artifact, expected

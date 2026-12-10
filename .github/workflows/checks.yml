@@ -7,17 +7,25 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 15 * * 2'
   workflow_dispatch:
+    inputs:
+      parcel_audit_only:
+        description: Replay the Prince George public-data audits only
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.ref }}-${{ github.event_name == 'schedule' || inputs.parcel_audit_only }}
   cancel-in-progress: true
 
 jobs:
   checks:
+    if: github.event_name != 'schedule' && !inputs.parcel_audit_only
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -53,6 +61,7 @@ jobs:
   # A job skipped by `if:` reports Skipped, which counts as passing, so this stays safe if cable-wasm
   # is a required check.
   cable-changes:
+    if: github.event_name != 'schedule' && !inputs.parcel_audit_only
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -131,3 +140,43 @@ jobs:
           name: heic-decode-wasm-rebuilt
           path: crates/heic-decode/target/wasm32-unknown-unknown/release/heic_decode.wasm
           if-no-files-found: ignore
+
+  prince-george-parcel-audit:
+    if: github.event_name == 'schedule' || inputs.parcel_audit_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: prince-george-parcel-history
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy<3' 'shapely>=2.1,<3' 'pyproj<4'
+      - name: Test parcel archive retention
+        run: python -m unittest discover -s scripts/prince-george-bylaws -p test_parcel_archive.py
+      - name: Open parcel archive
+        run: |
+          git fetch --no-tags origin prince-george-parcel-history
+          git worktree add --detach "$RUNNER_TEMP/parcel-history" FETCH_HEAD
+      - name: Compare zoning, transit and Schedule K
+        shell: bash
+        run: python scripts/prince-george-bylaws/refresh_parcel_audits.py parcel-audit.json --archive "$RUNNER_TEMP/parcel-history" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish changed City observations
+        if: ${{ always() && !cancelled() }}
+        working-directory: ${{ runner.temp }}/parcel-history
+        shell: bash
+        run: |
+          git add index.json layers
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Archive Prince George parcel and zoning observation'
+            git push origin HEAD:refs/heads/prince-george-parcel-history
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prince-george-parcel-audit
+          path: parcel-audit.json
+          if-no-files-found: error

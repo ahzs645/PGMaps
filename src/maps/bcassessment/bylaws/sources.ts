@@ -142,28 +142,8 @@ export const OCP_LAND_USE_ID = 'ocp-land-use'
 export const SCHEDULE_J_ID = 'schedule-j'
 export const BIA_APPENDIX_ID = 'bia-9507'
 export const BIA_LEGACY_ID = 'bia'
-export const ZONING_9446_ID = 'zoning-9446'
-export const ZONING_9446_LINKS = [
-  {
-    label: 'Bylaw 9446 · Appendix A rezoning exhibit',
-    url: 'https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=33461#page=3',
-  },
-  {
-    label: 'Council minutes · final adoption on June 23, 2025',
-    url: 'https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=33558#page=6',
-  },
-] as const
-
 export const OVERLAYS: readonly OverlaySource[] = [
   ZONING_SOURCE,
-  {
-    id: ZONING_9446_ID,
-    label: 'Vista Ridge rezoning · Bylaw 9446',
-    bylaw: ZONING_9446_LINKS[0],
-    also: [ZONING_9446_LINKS[1]],
-    review:
-      'Appendix A shows the portion rezoned from RS2 to RM5. Neighboring land marked “Remain RS2” falls outside this fill.',
-  },
   {
     id: SCHEDULE_J_ID,
     label: 'UNBC transit-oriented area · Schedule J',

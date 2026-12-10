@@ -331,11 +331,18 @@ describe('speciesFromCode', () => {
     expect(speciesFromCode('EP')).toBe('birch')
   })
 
-  it('gives hemlock, black spruce and cottonwood their own drawings, and cedar the hemlock', () => {
+  it('gives hemlock, black spruce, cottonwood and the coastal/southern BC species their own drawings', () => {
     // Round Purden Lake hemlock is 16% of the treed cover (VRI, 15 November 2026); it drew as fir.
     expect(speciesFromCode('HW')).toBe('hemlock')
     expect(speciesFromCode('HM')).toBe('hemlock')
-    expect(speciesFromCode('CW')).toBe('hemlock')
+    expect(speciesFromCode('CW')).toBe('westernRedcedar')
+    expect(speciesFromCode('LW')).toBe('westernLarch')
+    expect(speciesFromCode('PY')).toBe('ponderosaPine')
+    expect(speciesFromCode('SS')).toBe('sitkaSpruce')
+    expect(speciesFromCode('YC')).toBe('yellowCedar')
+    expect(speciesFromCode('DR')).toBe('redAlder')
+    expect(speciesFromCode('MB')).toBe('bigleafMaple')
+    expect(speciesFromCode('QG')).toBe('garryOak')
     expect(speciesFromCode('SB')).toBe('blackSpruce')
     expect(speciesFromCode('AC')).toBe('cottonwood')
     expect(speciesFromCode('ACT')).toBe('cottonwood')

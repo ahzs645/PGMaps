@@ -1,3 +1,6 @@
+import { ParcelComparisonPanel, type ComparisonSelection } from './ParcelComparisonPanel'
+import { parcelReviewItems } from './parcelReviewEvidence'
+import type { Shape } from '@/lib/geo/albersOverlay'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -21,6 +24,7 @@ import {
 import type { OverlayResult, ParcelScreen } from './screen'
 import { UTILITY_SOURCES, type UtilityEvidence } from './utilityEvidence'
 import { ParcelZoningHistory } from './ZoningHistoryPanel'
+import { zoningExhibitNumbers, zoningExhibitSource } from './zoningExhibits'
 
 const areaFormat = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 })
 const statuses = {
@@ -47,13 +51,36 @@ interface ParcelBylawsProps {
   result: ParcelScreen | undefined
   error: string | undefined
   pid: string | null
+  address: string
+  geometry: Shape
+  comparison: ComparisonSelection
+  onComparison: (selection: ComparisonSelection) => void
+  highlightedOverlap?: Shape | null
+  overlayLabel?: string
+  overlaySource?: BylawLink
   yearBuilt: number | null
   active: string | null
   onShow: (id: string) => void
   onRetry: () => void
 }
 
-export function ParcelBylaws({ result, error, pid, yearBuilt, active, onShow, onRetry }: ParcelBylawsProps) {
+export function ParcelBylaws({
+  result,
+  error,
+  pid,
+  address,
+  geometry,
+  comparison,
+  onComparison,
+  highlightedOverlap,
+  overlayLabel,
+  overlaySource,
+  yearBuilt,
+  active,
+  onShow,
+  onRetry,
+}: ParcelBylawsProps) {
+  const reviewItems = parcelReviewItems(normalizePid(pid), result)
   const historical = historicalParcelLink(normalizePid(pid))
   const matched = result?.overlays.filter((item) => item.status !== 'no-overlap') ?? []
   const other = result?.overlays.filter((item) => item.status === 'no-overlap') ?? []
@@ -69,6 +96,43 @@ export function ParcelBylaws({ result, error, pid, yearBuilt, active, onShow, on
         City layers are screened against the assessment parcel. Confirm the project and any exceptions with the cited
         provisions.
       </p>
+      {!result?.outsideCity && (
+        <ParcelComparisonPanel
+          pid={normalizePid(pid)}
+          address={address}
+          geometry={geometry}
+          selection={comparison}
+          onSelection={onComparison}
+          result={result}
+          screenPending={!result && !error}
+          overlay={highlightedOverlap}
+          overlayLabel={overlayLabel}
+          overlaySource={overlaySource}
+        />
+      )}
+      {!!reviewItems.length && (
+        <details className="rounded-md border bg-background p-2">
+          <summary className="cursor-pointer font-semibold">Open review flags · {reviewItems.length}</summary>
+          <ul className="mt-2 space-y-2">
+            {reviewItems.map((item) => (
+              <li key={item.id} className="space-y-1 border-t pt-2">
+                <p className="font-semibold">{item.title}</p>
+                {item.details.map((detail) => (
+                  <p key={detail}>{detail}</p>
+                ))}
+                <p>
+                  <strong>Next evidence</strong> {item.nextEvidence}
+                </p>
+                <div className="flex flex-wrap gap-x-2">
+                  {item.sources.map((source, i) => (
+                    <SourceLink key={`${source.url}-${i}`} link={source} />
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {!result && !error && <InlineAlert loading>Checking City layers…</InlineAlert>}
       {error && <InlineAlert tone="warning">{error}</InlineAlert>}
       {result?.outsideCity && <InlineAlert>The footprint is outside the mapped City boundary.</InlineAlert>}
@@ -108,14 +172,22 @@ export function ParcelBylaws({ result, error, pid, yearBuilt, active, onShow, on
         </Button>
       )}
       {result && <SmallScaleHousing parcel={result} pid={normalizePid(pid)} active={active} onShow={onShow} />}
-      {result && !result.outsideCity && <ParcelZoningHistory pid={pid} yearBuilt={yearBuilt} />}
+      {result && !result.outsideCity && (
+        <ParcelZoningHistory
+          pid={normalizePid(pid)}
+          address={address}
+          cityParcel={result.cityParcel}
+          yearBuilt={yearBuilt}
+          exhibitNumbers={zoningExhibitNumbers(result.overlays)}
+        />
+      )}
       {!!matched.length && (
         <ul className="space-y-2">
           {matched.map((item) => (
             <OverlayRow
               key={item.id}
               item={item}
-              source={OVERLAYS.find(({ id }) => id === item.id)!}
+              source={(zoningExhibitSource(item.id) ?? OVERLAYS.find(({ id }) => id === item.id))!}
               active={active === item.id}
               onShow={onShow}
             />
@@ -132,7 +204,7 @@ export function ParcelBylaws({ result, error, pid, yearBuilt, active, onShow, on
               <OverlayRow
                 key={item.id}
                 item={item}
-                source={OVERLAYS.find(({ id }) => id === item.id)!}
+                source={(zoningExhibitSource(item.id) ?? OVERLAYS.find(({ id }) => id === item.id))!}
                 active={false}
                 onShow={onShow}
               />

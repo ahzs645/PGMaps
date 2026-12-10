@@ -1,3 +1,4 @@
+import { cityLegalParcel, type LegalParcel } from './parcelRecords'
 import type { Shape } from '@/lib/geo/albersOverlay'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
 import { area, intersection, toAlbers, toLngLat } from '@/lib/geo/albersOverlay'
@@ -11,7 +12,7 @@ import {
   nonSharedArea,
 } from './measure'
 import { readParcelMapArea, type ParcelMapArea } from './parcelMap'
-import { biaAppendixFeatures, BIA_APPENDIX, scheduleJFeatures, ZONING_9446 } from './publishedBoundaries'
+import { biaAppendixFeatures, BIA_APPENDIX, scheduleJFeatures } from './publishedBoundaries'
 import { assessScheduleK, readScheduleK, type ScheduleKResult } from './scheduleK'
 import {
   BIA_APPENDIX_ID,
@@ -23,13 +24,13 @@ import {
   OCP_LAND_USE_ID,
   OVERLAYS,
   SCHEDULE_J_ID,
-  ZONING_9446_ID,
   ZONING_SOURCE,
   zoneProvision,
   type BylawLink,
 } from './sources'
 import { checkUtilityEvidence, type UtilityEvidence } from './utilityEvidence'
 import { amendmentLink, latestZoningAmendment } from './zoningHistory'
+import { screenZoningExhibits } from './zoningExhibits'
 
 export interface ParcelInput {
   geometry: Shape
@@ -51,6 +52,7 @@ export interface ParcelScreen {
   notes: string[]
   overlays: OverlayResult[]
   cityFootprint?: Shape | null
+  cityParcel?: { addresses: string[]; legal: LegalParcel | null }
   scheduleK?: { assessment: ScheduleKResult; city: ScheduleKResult | null } | null
   utilityEvidence?: UtilityEvidence
   parcelMapArea?: ParcelMapArea
@@ -75,7 +77,6 @@ const ocpLandUse = OVERLAYS.find(({ id }) => id === OCP_LAND_USE_ID)!
 const fixedFeatures: Record<string, CityFeature[] | undefined> = {
   [SCHEDULE_J_ID]: scheduleJFeatures,
   [BIA_APPENDIX_ID]: biaAppendixFeatures,
-  [ZONING_9446_ID]: ZONING_9446.features,
 }
 const biaTrace = toAlbers(BIA_APPENDIX.features[0].geometry)
 const biaMargin = BIA_APPENDIX.features[0].properties.margin_m
@@ -106,7 +107,12 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
   }
 
   const cadastre = pid
-    ? queryCityPolygons(CITY_CADASTRE, ['Zoning'], signal, { pid }).catch(() => null)
+    ? queryCityPolygons(
+        CITY_CADASTRE,
+        ['Zoning', 'CivicAddress', 'LotID', 'DistrictLotID', 'LegalPlanID', 'BlockID'],
+        signal,
+        { pid },
+      ).catch(() => null)
     : Promise.resolve(null)
   const parcelMap = pid
     ? readParcelMapArea(pid, signal).catch((): ParcelMapArea => ({ status: 'unavailable' }))
@@ -282,17 +288,10 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
       )
     }
   }
-  const adopted9446 = overlays.find(({ id }) => id === ZONING_9446_ID)
-  if (adopted9446?.geometry && zoning && zoning.status !== 'unavailable') {
-    const footprint = toAlbers(adopted9446.geometry)
-    const current = measure(footprint, await zoningFeatures, ZONING_SOURCE.field)
-    const expected = ZONING_9446.features[0].properties.to
-    const codes = materialCodes(current.labels, alignmentTolerance(area(footprint)))
-    if (codes.length && !codes.includes(expected)) {
-      adopted9446.notes.push(
-        `On the Appendix A rezoning footprint, Schedule A GIS shows ${codes.join(', ')}. The adopted amendment specifies ${expected}.`,
-      )
-    }
+  try {
+    overlays.push(...screenZoningExhibits(parcel, input.geometry, await zoningFeatures.catch(() => null)))
+  } catch {
+    notes.push('The published zoning exhibits could not be compared on this parcel.')
   }
 
   const [published, utilityEvidence, parcelMapArea] = await Promise.all([
@@ -315,12 +314,19 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
     ),
     parcelMap,
   ])
+  const legalAttributes = cityParcels?.length === 1 ? cityParcels[0].properties : null
   return {
     parcelArea,
     outsideCity: false,
     notes,
     overlays,
     cityFootprint,
+    cityParcel: legalAttributes
+      ? {
+          addresses: typeof legalAttributes.CivicAddress === 'string' ? legalAttributes.CivicAddress.split(';') : [],
+          legal: cityLegalParcel(legalAttributes),
+        }
+      : undefined,
     scheduleK: published,
     utilityEvidence,
     parcelMapArea,

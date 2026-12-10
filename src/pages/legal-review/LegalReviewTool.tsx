@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
@@ -9,6 +9,7 @@ import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
 import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
+import type { WorkspaceNoticeValue } from '@/components/interfaces/WorkspaceNotice'
 import { WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
 import { useRibbonPreferences } from '@/components/interfaces/ribbonPreferences'
 import { useWorkflowPlacement } from '@/components/interfaces/useWorkflowPlacement'
@@ -44,10 +45,14 @@ import {
   type ReviewInterface,
   type ReviewWidget,
 } from './interface/layouts'
+import { addPitProject, bcReviewDay, pitFootprints } from './gravelPit'
+import { PIT_SOURCE_REVIEW_DATE } from './pit/types'
 import { ReviewMap } from './ReviewMap'
 import { replayOn, scenarioById, scenarioReview, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import {
   addCase,
+  caseScopeLabel,
+  approvalFootprintOf,
   landscapeOf,
   addScenarioCase,
   caseScenario,
@@ -165,9 +170,31 @@ export default function LegalReviewTool({
     [file, library],
   )
 
+  function updatePitField(id: string, field: 'recordReferences' | 'pitAnswers', key: string, value: string) {
+    setFile((file) => {
+      const c = file.cases.find((item) => item.id === id)
+      if (!c?.pitPart) return file
+      const entries = { ...c[field] }
+      if (value) entries[key] = value
+      else delete entries[key]
+      return updateCase(file, id, { [field]: entries })
+    })
+  }
+
   // --- Example scenarios ------------------------------------------------------------------------
   const [scenariosOpen, setScenariosOpen] = useState(!initialFile.cases.length)
   const scenariosEl = useRef<HTMLDivElement | null>(null)
+  const addWells = (date: string) => {
+    try {
+      const made = addPitProject(file, library, date)
+      setFile(made.file)
+      setSelected(made.id)
+      setFitKey((k) => k + 1)
+      return made.id
+    } catch (e) {
+      fail(e)
+    }
+  }
   const addScenario = useCallback(
     (s: LegalScenario, date?: string) => {
       try {
@@ -206,13 +233,27 @@ export default function LegalReviewTool({
   useEffect(() => {
     if (linked.current) return
     linked.current = true
-    const s = scenarioById(params.get('scenario') ?? '')
-    if (!s) return
+    const scenario = params.get('scenario') ?? ''
+    const wells = scenario === 'wells-gravel-pit'
+    const s = scenarioById(scenario)
+    if (!s && !wells) return
     const next = new URLSearchParams(params)
     next.delete('scenario')
     setParams(next, { replace: true })
-    const existing = file.cases.find((c) => c.scenario === s.id && c.review.date === s.date)
-    const id = existing?.id ?? addScenario(s)
+    let id: string | null | undefined
+    if (wells) {
+      const matching = (part: 'pit' | 'access') =>
+        file.cases.find(
+          (c) =>
+            c.pitPart === part &&
+            c.review.date === PIT_SOURCE_REVIEW_DATE &&
+            approvalFootprintOf(c) === approvalFootprintOf({ shape: pitFootprints[part] }),
+        )
+      id = (matching('access') && matching('pit')?.id) || addWells(PIT_SOURCE_REVIEW_DATE)
+    } else if (s) {
+      const existing = file.cases.find((c) => c.scenario === s.id && c.review.date === s.date)
+      id = existing?.id ?? addScenario(s)
+    }
     if (!id) return
     setSelected(id)
     setPendingStep('review')
@@ -491,7 +532,7 @@ export default function LegalReviewTool({
         onValueChange={(id) => setSelected(id || null)}
         options={[
           ...(file.cases.length ? [] : [{ value: '', label: 'No cases yet' }]),
-          ...file.cases.map((c) => ({ value: c.id, label: `${c.name} · ${REVIEW_SCOPES[c.scope].label}` })),
+          ...file.cases.map((c) => ({ value: c.id, label: `${c.name} · ${caseScopeLabel(c)}` })),
         ]}
       />
     ),
@@ -539,60 +580,24 @@ export default function LegalReviewTool({
       icon: workspaceRoot.fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />,
     },
   }
-  const status: { text: string; tone: Notice['tone']; undo?: () => void; dismiss?: () => void } | null = shownNotice
+  // Every notice can be put away; a failed save stays until the file saves.
+  const status: WorkspaceNoticeValue | null = shownNotice
     ? {
-        ...shownNotice,
+        text: shownNotice.text,
+        tone: shownNotice.tone,
         undo: shownNotice.tone === 'info' ? shownNotice.undo : undefined,
-        dismiss: shownNotice.tone === 'error' ? () => setNotice(null) : undefined,
+        dismiss: () => setNotice(null),
       }
     : saveError
       ? { text: saveError, tone: 'error' }
       : null
-  /** The notice with its Undo or Dismiss; `phone` is the copy under the steps' tabs, where a phone shows it. */
-  const statusLineFor = (phone = false) =>
-    status && (
-      <span className="flex min-w-0 items-center gap-1">
-        <span
-          role={status.tone === 'error' ? 'alert' : 'status'}
-          className={cn('truncate text-2xs', status.tone === 'error' ? 'text-danger' : 'text-foreground')}
-          title={status.text}
-          data-testid={phone ? 'legal-review-notice-phone' : 'legal-review-notice'}
-        >
-          {status.text}
-        </span>
-        {status.undo && (
-          <Button
-            type="button"
-            size="2xs"
-            variant="outline"
-            className="shrink-0"
-            onClick={status.undo}
-            data-testid={phone ? 'legal-review-undo-phone' : 'legal-review-undo'}
-          >
-            Undo
-          </Button>
-        )}
-        {status.dismiss && (
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            className="shrink-0 text-muted-foreground"
-            aria-label="Dismiss the message"
-            title="Dismiss"
-            onClick={status.dismiss}
-          >
-            <X className="size-3.5" aria-hidden="true" />
-          </Button>
-        )}
-      </span>
-    )
-  const statusLine = statusLineFor()
   const headerChrome = toolbar ? (
     <>
       <WorkspaceTools
         key={active.id}
         toolbar={toolbar}
+        notice={status}
+        noticeTestId="legal-review-notice"
         groupName={groupName}
         folded={folded}
         onToggleFold={toggleFold}
@@ -610,11 +615,6 @@ export default function LegalReviewTool({
         switcher={
           toolbar.dock === 'top' && (
             <>
-              {statusLine && (
-                <div className="hidden min-w-0 max-w-[26rem] shrink items-center overflow-hidden lg:flex">
-                  {statusLine}
-                </div>
-              )}
               {interfaceSwitch('toolbar')}
               <ThemeModeButton />
             </>
@@ -641,29 +641,12 @@ export default function LegalReviewTool({
   const header = (
     <div className="px-3">
       <WorkspaceHeader
-        // On a phone the site's floating menu covers the header's start, so the menu stands in for the way back and
-        // the title (as the road designer's brand does), and the review's title is in the More panel.
-        heading={
-          <div className="flex min-w-0 items-center gap-1">
-            <span className="hidden md:contents">
-              <ForestryBackLink />
-            </span>
-            <h1 className="truncate text-sm font-semibold max-md:sr-only">Legal review</h1>
-          </div>
-        }
-        crumb={
-          file.title && (
-            <span className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline">{file.title}</span>
-          )
-        }
-        status={
-          statusLine || (
-            <span className="truncate text-2xs text-muted-foreground">
-              {current ? `${current.name} · ${current.review.date}` : 'No case chosen'}
-            </span>
-          )
-        }
-        projectInfo={<span className="text-xs">Legal review{file.title ? ` · ${file.title}` : ''}</span>}
+        title="Legal review"
+        back={<ForestryBackLink />}
+        place={file.title}
+        status={current ? `${current.name} · ${current.review.date}` : 'No case chosen'}
+        notice={status}
+        noticeTestId="legal-review-notice"
         tools={active.headerTools ?? DEFAULT_REVIEW_HEADER_TOOLS}
         widgets={widgets}
         states={commandStates}
@@ -679,7 +662,7 @@ export default function LegalReviewTool({
   const stepStatus = (id: ReviewEditor): 'done' | 'current' | 'todo' => {
     const done = {
       cases: file.cases.length > 0,
-      review: summaries.some((s) => s.open === 0 && !s.error),
+      review: summaries.some((s) => !s.pitPart && s.open === 0 && !s.error),
       releases: false,
     }[id]
     return id === step ? 'current' : done ? 'done' : 'todo'
@@ -718,8 +701,6 @@ export default function LegalReviewTool({
           }))}
           getTabProps={(option) => ({ title: REVIEW_STEPS.find((s) => s.id === option.value)?.title })}
         />
-        {/* A phone's header shows no notice, so it sits here, under the tabs that stay at the top of the sheet. */}
-        {status && <div className="px-1 pt-1 md:hidden">{statusLineFor(true)}</div>}
       </div>
       {REVIEW_STEPS.map((s) => (
         <section
@@ -765,6 +746,9 @@ export default function LegalReviewTool({
               unavailable={UNAVAILABLE}
               scenariosOpen={scenariosOpen}
               onScenariosOpen={setScenariosOpen}
+              onAddPit={() => {
+                if (addWells(bcReviewDay())) selectWorkflow('review')
+              }}
               onAddScenario={(sc, date) => {
                 if (addScenario(sc, date)) selectWorkflow('review')
               }}
@@ -786,6 +770,8 @@ export default function LegalReviewTool({
               onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
               scenario={caseScenario(current)}
               onReplay={replay}
+              onReference={(id, key, value) => updatePitField(id, 'recordReferences', key, value)}
+              onPitAnswer={(id, key, value) => updatePitField(id, 'pitAnswers', key, value)}
               onGroundRead={(read) => setFile((f) => saveCaseGroundRead(f, read))}
               landscape={current ? landscapeOf(file, current, library) : undefined}
               shapeCommands={sidebarCommand}

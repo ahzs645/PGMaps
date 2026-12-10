@@ -9,10 +9,9 @@ import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-
 import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
 import { MapSketch, type MapSketchController } from '@/components/ui/map-sketch'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
-import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
 import { CASE_STANDING_WORDS, type CaseStanding } from './colors'
 import { useCaseColours } from './useCaseColours'
-import type { CaseSummary, ReviewFile } from './reviewFile'
+import { caseScopeLabel, type CaseSummary, type ReviewFile } from './reviewFile'
 import { caseStanding } from './standing'
 import { MapVolumeTool } from '@/components/forestry-volume/MapVolumeTool'
 
@@ -70,7 +69,7 @@ export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey,
             properties: {
               id: c.id,
               name: c.name,
-              scope: REVIEW_SCOPES[c.scope].label,
+              scope: caseScopeLabel(c),
               standing: s ? caseStanding(s) : 'notAssessed',
             },
           },

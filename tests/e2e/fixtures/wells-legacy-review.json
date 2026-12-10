@@ -1,0 +1,53 @@
+{
+  "format": "pgmaps-legal-review/v1",
+  "title": "Two-layer Wells fixture",
+  "cases": [
+    {
+      "id": "case-1",
+      "name": "Gravel pit",
+      "scope": "block",
+      "pitPart": "pit",
+      "review": { "date": "2026-12-09", "selected": ["bc.land-status@1.1.0"], "sets": {} },
+      "shape": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-121.5764, 53.1047],
+            [-121.5754, 53.1047],
+            [-121.5754, 53.1053],
+            [-121.5764, 53.1053],
+            [-121.5764, 53.1047]
+          ]
+        ]
+      },
+      "groundRead": {
+        "catalogue": "1.10.0",
+        "block": "case-1",
+        "schedule": "case",
+        "shape": "case-1",
+        "footprint": "Polygon:103:3e772034",
+        "footprintHa": 0.4472,
+        "readOn": "2026-12-09",
+        "instruments": [{ "instrument": "mineral-placer-tenure", "status": "read", "coveredHa": 0, "features": [] }],
+        "context": [
+          {
+            "layer": "private",
+            "status": "read",
+            "coveredHa": 0.1,
+            "features": [
+              {
+                "id": "PID 000-008-888",
+                "name": "Private",
+                "details": [],
+                "identifiers": [{ "label": "PID", "value": "000-008-888" }],
+                "overlapHa": 0.1,
+                "sharePercent": 22.4
+              }
+            ]
+          }
+        ]
+      },
+      "recordReferences": { "Polygon:103:3e772034/2026-12-09/title/PID 000-008-888": "Earlier survey A" }
+    }
+  ]
+}

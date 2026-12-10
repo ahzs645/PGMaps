@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils'
 import { placeOn } from '@/pages/legal-workbench/packageIndex'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import { caseReleases, type CaseReleaseRow } from './caseReleaseRows'
+import { pitEvidence } from './gravelPit'
+import { pitSourceNote } from './pit/types'
 import type { LegalCase } from './reviewFile'
 
 type Span = { from: string; through: string }
@@ -220,6 +222,36 @@ export function CaseReleases({
       </div>
     )
   const { review } = legalCase
+  if (legalCase.pitPart) {
+    const evidence = pitEvidence(legalCase)
+    const sources = new Map(evidence.checks.flatMap((check) => check.sources.map((s) => [s.url, s.label] as const)))
+    return (
+      <div className="space-y-3 p-3" data-testid={testId}>
+        <FormField label="Legal assessment date" className="w-44">
+          <input
+            type="date"
+            className={FORM_INPUT_CLASS}
+            value={review.date}
+            onChange={(e) => e.target.value && onChange(legalCase.id, { ...review, date: e.target.value })}
+          />
+        </FormField>
+        <p className="text-xs" data-testid="case-releases-summary">
+          Pit and access checks, version {evidence.checkVersion}. {pitSourceNote(review.date)}
+        </p>
+        <DisclosureRow title="Sources for this footprint" summary={String(sources.size)}>
+          <ul className="space-y-1 text-xs">
+            {Array.from(sources, ([url, label]) => (
+              <li key={url}>
+                <a className="underline" href={url} target="_blank" rel="noreferrer">
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </DisclosureRow>
+      </div>
+    )
+  }
   const view = caseReleases(legalCase.scope, review, library)
   // A release chosen here takes the answers the release it replaces was asked the same way, as a date change does.
   const onUse = (instrument: string, release: Pack | null) =>

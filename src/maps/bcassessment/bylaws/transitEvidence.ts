@@ -2,6 +2,8 @@ import { albersToLngLat, lngLatToAlbers } from '@/lib/geo/bcAlbers'
 
 /** Dated parcel-review findings from the BC Transit GTFS audit described in docs/parcel-bylaw-review.md. */
 export const SIX_UNIT_TRANSIT_AUDIT = {
+  checkedOn: '2026-12-09',
+  publishedFeedVersion: '202612090/20261208 21:00:00/20261209 04:00:00',
   publishedFeedStart: '2026-12-07',
   publishedFeedEnd: '2027-04-24',
   stopsChecked: 564,

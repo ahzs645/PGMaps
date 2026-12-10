@@ -10,8 +10,10 @@ import {
 import {
   BILLBOARD_ASPECT,
   CLUMP_TREES,
+  ATLAS_MAX_SIDE,
   TREE_SPECIES_DRAWING,
   atlasCell,
+  atlasLayout,
   impostorClumpShapes,
   impostorShapes,
 } from './impostor'
@@ -140,6 +142,25 @@ describe('atlasCell', () => {
     // A stem's variant runs past the baked trees: it wraps onto them.
     expect(atlasCell(baked, 'pine', 2)).toEqual([0, 0])
     expect(atlasCell(baked, 'pine', 3)).toEqual([0.5, 0])
+  })
+
+  it('starts a block to the right once a column of cells would pass the largest texture', () => {
+    // At 256 px a block holds sixteen rows; every drawing gets its own cell at full height.
+    const layout = atlasLayout(256)
+    expect(layout.rows * 256).toBeLessThanOrEqual(ATLAS_MAX_SIDE)
+    expect(layout.blocks).toBe(Math.ceil(TREE_DRAWING_IDS.length / 16))
+    const blocked = { columns: VARIANTS_PER_SPECIES * layout.blocks, ...layout }
+    const cells = new Set(TREE_DRAWING_IDS.map((drawing) => atlasCell(blocked, drawing, 0).join()))
+    expect(cells.size).toBe(TREE_DRAWING_IDS.length)
+    // The first drawings stay in the first block's first rows.
+    expect(atlasCell(blocked, 'pine', 0)).toEqual([0, 0])
+    expect(atlasCell(blocked, 'spruce', 2)).toEqual([2 / blocked.columns, 1 / layout.rows])
+    // A drawing in the second block starts its variants there, and wraps within them.
+    const last = TREE_DRAWING_IDS[TREE_DRAWING_IDS.length - 1]
+    expect(atlasCell(blocked, last, 0)[0]).toBeCloseTo(0.5)
+    expect(atlasCell(blocked, last, VARIANTS_PER_SPECIES)).toEqual(atlasCell(blocked, last, 0))
+    // One block holds all the drawings where they fit.
+    expect(atlasLayout(128).blocks).toBe(1)
   })
 })
 

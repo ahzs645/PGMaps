@@ -23,6 +23,14 @@ export const SPECIES_LABELS: Record<TreeSpeciesId, string> = {
   hemlock: 'Hemlock',
   blackSpruce: 'Black spruce',
   cottonwood: 'Cottonwood',
+  westernRedcedar: 'Western redcedar',
+  westernLarch: 'Western larch',
+  ponderosaPine: 'Ponderosa pine',
+  sitkaSpruce: 'Sitka spruce',
+  yellowCedar: 'Yellow-cedar',
+  redAlder: 'Red alder',
+  bigleafMaple: 'Bigleaf maple',
+  garryOak: 'Garry oak',
 }
 
 /** One class of a stacked kept/removed chart, stems per hectare. */

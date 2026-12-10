@@ -1,0 +1,13 @@
+{
+  "name": "pgmaps-visual-tools-bench-smartimposter-ez-tree",
+  "private": true,
+  "type": "module",
+  "description": "An ez-tree (MIT) pine as a SmartImposter model override, held to PGMaps' pine coverage",
+  "scripts": {
+    "pine": "node make-model.mjs"
+  },
+  "dependencies": {
+    "@dgreenheck/ez-tree": "1.1.0",
+    "three": "0.169.0"
+  }
+}

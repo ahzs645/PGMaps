@@ -150,6 +150,15 @@ describe('land status candidates', () => {
     expect(licence.notes.join(' ')).toContain('woodlot licence touches the block by only 30 m²')
   })
 
+  it('withholds licence and mineral offers when the service returns only part of the result', () => {
+    const r = read()
+    r.instruments.find((i) => i.instrument === 'woodlot-licence')!.status = 'truncated'
+    r.instruments.push(instrument('mineral-placer-tenure', 0, 'truncated'))
+    expect(offer(r, 'licence-area')).toBeUndefined()
+    expect(offer(r, 'mineral-title')).toBeUndefined()
+    expect(offer(r, 'land')).toBe(LAND.crown)
+  })
+
   it('offers a mineral title only where a tenure covers part of the block', () => {
     const tenure = (ha: number) => ({
       ...read(),

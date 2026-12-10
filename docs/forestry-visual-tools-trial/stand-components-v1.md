@@ -37,7 +37,16 @@ colouring. Marking changes their colours; it does not switch the source stand.
 Generated stands retain their existing marking override.
 
 Species keep the original six slots and append `hemlock`, `blackSpruce` and
-`cottonwood`. The first six drawings/models and their seeds do not move.
+`cottonwood`, then `westernRedcedar`, `westernLarch`, `ponderosaPine`,
+`sitkaSpruce`, `yellowCedar`, `redAlder`, `bigleafMaple` and `garryOak`. The
+first sixteen drawings/models and their seeds do not move. The last eight go
+only to an engine whose hello lists `bc-species-v1`; any other component-aware
+engine receives the first nine, each later species in its tree table, final
+stand and stand palettes as its inventory code drew before (`westernRedcedar`
+and `yellowCedar` as `hemlock`, `westernLarch` as `douglasFir`,
+`ponderosaPine` as `pine`, `sitkaSpruce` as `spruce`, the broadleaves as
+`aspen`), shares of one name joined. A package with none of them is sent as
+it is.
 
 Final stands use the same fields and IDs. They keep individual crown widths,
 including supplied wide crowns and young/shrub crowns; there is no universal
