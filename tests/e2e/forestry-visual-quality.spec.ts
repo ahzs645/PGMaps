@@ -8,6 +8,7 @@ import {
   openVisualsExport,
   openVisualsExportPackage,
 } from './visuals-export'
+import { takePlanTool } from './visuals-plan-tools'
 
 // Production-preview caching would serve around the stubbed sources below.
 test.use({ serviceWorkers: 'block' })
@@ -871,8 +872,9 @@ test.describe('forestry visual quality', () => {
     await expect(page.getByText('Alteration in perspective view', { exact: true })).toBeVisible({ timeout: 120_000 })
 
     await showStep(page, 'visit')
-    await page.getByRole('button', { name: 'Look from the road' }).click()
-    // 0 is the collapsed peek: the sheet gets out of the way by itself.
+    // The road view opens from the plan map's own tool, which the phone reaches below the sheet.
+    await takePlanTool(page, 'Look from the road')
+    // 0 is the collapsed peek: the sheet stays out of the way of the road view.
     await expect(handle).toHaveAttribute('aria-valuenow', '0')
 
     const controls = page.getByRole('region', { name: 'Road view controls' })
@@ -1063,7 +1065,8 @@ test.describe('forestry visual quality', () => {
   })
 
   test('previews and saves a comparison without opening the assessment steps', async ({ page }) => {
-    test.setTimeout(180_000)
+    // A saved view's capture runs about 35 s on software WebGL (SwiftShader) before the road view sleeps again.
+    test.setTimeout(360_000)
     await stubBasemap(page)
     await stubTerrain(page)
     await stubVegetation(page)
@@ -1170,7 +1173,8 @@ test.describe('forestry visual quality', () => {
   })
 
   test('keeps each site’s files and views to itself, and brings the last site back', async ({ page }) => {
-    test.setTimeout(240_000)
+    // A saved view's capture runs about 35 s on software WebGL (SwiftShader); keeping the site waits behind it.
+    test.setTimeout(420_000)
     await stubBasemap(page)
     await stubTerrain(page)
     await stubVegetation(page)
@@ -1221,7 +1225,8 @@ test.describe('forestry visual quality', () => {
     await (
       await chooser
     ).setFiles({ name: 'site-b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(siteB)) })
-    await expect(page.getByTestId('visuals-header-notice')).toHaveText(/Opened site-b\.json/)
+    // Keeping site A to reopen writes it as a project first: about 20 s while its capture finishes on software WebGL.
+    await expect(page.getByTestId('visuals-header-notice')).toHaveText(/Opened site-b\.json/, { timeout: 60000 })
     await expect(page.getByRole('button', { name: 'Project files (0)' })).toBeVisible()
     await expect.poll(savedViews).toEqual({ saved: 1, shelved: 0 })
 
@@ -1254,11 +1259,12 @@ test.describe('forestry visual quality', () => {
     await showStep(page, 'identify')
     await page.getByRole('button', { name: 'New site', exact: true }).click()
     // The road is drawn with the plan map's own tool; its card holds the drawing's controls.
-    await page.getByRole('button', { name: 'Draw the road', exact: true }).click()
+    await takePlanTool(page, 'Draw the road')
     await expect(handle).toHaveAttribute('aria-valuenow', '0')
     const drawing = page.getByTestId('plan-tool-card')
     await expect(drawing).toBeInViewport()
-    await drawing.getByRole('button', { name: 'Cancel drawing' }).click()
+    // The card's close button carries the same name; the drawing's own Cancel is the action in its row.
+    await drawing.getByRole('button', { name: 'Cancel drawing' }).filter({ hasText: 'Cancel' }).click()
     await expect(handle).toHaveAttribute('aria-valuenow', '2')
     await showStep(page, 'identify')
     await page.getByRole('button', { name: 'Roadside demo drive', exact: true }).click()
@@ -1616,12 +1622,23 @@ test.describe('forestry visual quality', () => {
         expect(fit.pastTheWidth, id).toBeLessThanOrEqual(1)
       }
 
-      // The last section — step 5's package — is reachable by scrolling, not merely present.
+      // The last section is reachable by scrolling, not merely present: step 5's last section (the legal check,
+      // under the package) ends inside the scroll port, on screen.
       await showStep(page, 'rate')
       await scroll.evaluate((element) => {
         element.scrollTop = element.scrollHeight
       })
-      await expect(page.getByRole('button', { name: 'Rate and package…' })).toBeInViewport()
+      const lastBottomInPort = () =>
+        scroll.evaluate((port) => {
+          const last = port.querySelector('[data-via-panel="rate"]')!.lastElementChild!.getBoundingClientRect()
+          const box = port.getBoundingClientRect()
+          return last.bottom <= box.bottom + 1 && last.bottom > box.top && box.bottom <= window.innerHeight + 1
+        })
+      await expect.poll(lastBottomInPort).toBe(true)
+      // And the package's opener above it scrolls into view.
+      const opener = page.getByRole('button', { name: 'Rate and package…' })
+      await opener.scrollIntoViewIfNeeded()
+      await expect(opener).toBeInViewport({ ratio: 1 })
     })
   }
 

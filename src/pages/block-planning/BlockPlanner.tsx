@@ -9,6 +9,7 @@ import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/Ribbo
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
 import { WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
+import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import { useRibbonPreferences } from '@/components/interfaces/ribbonPreferences'
 import { useWorkflowPlacement } from '@/components/interfaces/useWorkflowPlacement'
 import { useWorkspaceLayout } from '@/components/interfaces/useWorkspaceLayout'
@@ -495,12 +496,16 @@ export default function BlockPlanner({
       icon: workspaceRoot.fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />,
     },
   }
-  const status = notice ?? (saveError ? { text: saveError, error: true } : null)
+  // A notice is dismissed; a failed save stays until the plan saves.
+  const status = notice
+    ? workspaceNotice(notice, { dismiss: () => setNotice(null) })
+    : workspaceNotice(saveError ? { text: saveError, error: true } : null)
   const headerChrome = toolbar ? (
     <>
       <WorkspaceTools
         key={active.id}
         toolbar={toolbar}
+        notice={status}
         groupName={groupName}
         folded={folded}
         onToggleFold={toggleFold}
@@ -545,35 +550,11 @@ export default function BlockPlanner({
   const header = (
     <div className="px-3">
       <WorkspaceHeader
-        heading={
-          <div className="flex min-w-0 items-center gap-1">
-            <ForestryBackLink />
-            <h1 className="truncate text-sm font-semibold">Block planning</h1>
-          </div>
-        }
-        crumb={
-          plan.area.ndu && (
-            <span className="min-w-0 truncate text-sm text-muted-foreground">
-              {plan.area.district} · {plan.area.ndu}
-            </span>
-          )
-        }
-        status={
-          status ? (
-            <span
-              role={status.error ? 'alert' : 'status'}
-              className={cn('truncate text-2xs', status.error ? 'text-danger' : 'text-foreground')}
-              title={status.text}
-            >
-              {status.text}
-            </span>
-          ) : (
-            <span className="truncate text-2xs text-muted-foreground">
-              {scheduleName} · {shown.year}
-            </span>
-          )
-        }
-        projectInfo={<span className="text-xs">Block planning</span>}
+        title="Block planning"
+        back={<ForestryBackLink />}
+        place={plan.area.ndu && `${plan.area.district} · ${plan.area.ndu}`}
+        status={`${scheduleName} · ${shown.year}`}
+        notice={status}
         tools={active.headerTools ?? DEFAULT_PLANNING_HEADER_TOOLS}
         widgets={widgets}
         states={commandStates}

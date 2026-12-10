@@ -18,6 +18,7 @@ import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/Ribbo
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
 import { WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
+import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import { useRibbonPreferences } from '@/components/interfaces/ribbonPreferences'
 import { useWorkflowPlacement } from '@/components/interfaces/useWorkflowPlacement'
 import { useWorkspaceLayout } from '@/components/interfaces/useWorkspaceLayout'
@@ -26,7 +27,7 @@ import { layoutIcons, type CommandState } from '@/components/interfaces/workspac
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { StyledSelect } from '@/components/ui/form-field'
-import { InlineAlert, MapSidebarShell } from '@/components/ui/map-panels'
+import { MapSidebarShell } from '@/components/ui/map-panels'
 import { useMapSketch } from '@/components/ui/map-sketch'
 import { PanelCorner } from '@/components/ui/panel-corner'
 import { StepMarker } from '@/components/ui/step-section'
@@ -347,12 +348,13 @@ export default function TimberVolumeTool({
       icon: workspaceRoot.fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />,
     },
   }
-  const status = state.notice
+  const status = workspaceNotice(state.notice, { dismiss: () => state.setNotice(null) })
   const headerChrome = toolbar ? (
     <>
       <WorkspaceTools
         key={active.id}
         toolbar={toolbar}
+        notice={status}
         groupName={groupName}
         folded={folded}
         onToggleFold={toggleFold}
@@ -396,29 +398,11 @@ export default function TimberVolumeTool({
   const header = (
     <div className="px-3">
       <WorkspaceHeader
-        heading={
-          <div className="flex min-w-0 items-center gap-1">
-            <ForestryBackLink />
-            <h1 className="truncate text-sm font-semibold">Timber volume</h1>
-          </div>
-        }
-        crumb={state.area && <span className="min-w-0 truncate text-sm text-muted-foreground">{state.area.name}</span>}
-        status={
-          status ? (
-            <span
-              role={status.error ? 'alert' : 'status'}
-              className={cn('truncate text-2xs', status.error ? 'text-danger' : 'text-foreground')}
-              title={status.text}
-            >
-              {status.text}
-            </span>
-          ) : (
-            <span className="truncate text-2xs text-muted-foreground">
-              {state.best ? `Best available: ${state.best.estimate.label}` : 'No area chosen'}
-            </span>
-          )
-        }
-        projectInfo={<span className="text-xs">Timber volume</span>}
+        title="Timber volume"
+        back={<ForestryBackLink />}
+        place={state.area?.name}
+        status={state.best ? `Best available: ${state.best.estimate.label}` : 'No area chosen'}
+        notice={status}
         tools={active.headerTools ?? DEFAULT_VOLUME_HEADER_TOOLS}
         widgets={widgets}
         states={commandStates}
@@ -437,14 +421,6 @@ export default function TimberVolumeTool({
   }
   const steps = (
     <MapSidebarShell title="Volume steps" headerClassName="sr-only" density="compact" data-testid="timber-volume-steps">
-      {status && (
-        <InlineAlert tone={status.error ? 'error' : 'info'}>
-          <span>{status.text}</span>{' '}
-          <button type="button" className="underline" onClick={() => state.setNotice(null)}>
-            Dismiss
-          </button>
-        </InlineAlert>
-      )}
       <div hidden={inRibbon} className="sticky top-0 z-10 border-b border-border bg-background/95 p-1.5 backdrop-blur">
         <TabBar
           label="Volume steps"

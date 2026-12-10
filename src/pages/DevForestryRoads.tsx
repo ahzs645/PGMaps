@@ -55,7 +55,7 @@ import { PlanDisplayDialog } from './dev-forestry-roads/PlanDisplayDialog'
 import { useBranding } from '@/branding/useBranding'
 import { exportBrand } from '@/branding/store'
 import { brandedHtml } from '@/branding/presentation'
-import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
+import { WorkspaceHeader, useOneLineHeader } from '@/components/interfaces/WorkspaceHeader'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { revealEditorSection } from '@/components/interfaces/ribbonEditorSections'
 import { type CommandState, WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
@@ -712,6 +712,8 @@ export default function DevForestryRoads({
   const dockLayers = useMediaQuery('(min-width: 900px)')
   const wideHeader = useMediaQuery('(min-width: 1024px)')
   const mobileWorkspace = useMediaQuery('(max-width: 767px)')
+  // The header's own form: the phone's one line on a phone and on any short screen (`ONE_LINE_HEADER_QUERY`).
+  const oneLineHeader = useOneLineHeader()
   const tinyHeight = useMediaQuery('(max-height: 480px)')
   const shortRibbon = tinyHeight && active.toolbar?.dock === 'top' && active.toolbar.compact
   const shortPanePicker =
@@ -6166,7 +6168,7 @@ export default function DevForestryRoads({
   const distributed = toolbar?.header === 'controls'
   // The desktop header line draws its tools as quiet, borderless buttons grouped on one strip
   // (`WorkspaceHeader`); the phone's row and the ribbon keep bordered ones.
-  const quietHeader = !distributed && !mobileWorkspace
+  const quietHeader = !distributed && !oneLineHeader
   const detachedControlsPlaced =
     (!distributed && (active.headerTools ?? DEFAULT_HEADER_TOOLS).includes('detachedPanels')) ||
     !!toolbar?.tabTools?.includes('detachedPanels') ||
@@ -6560,21 +6562,25 @@ export default function DevForestryRoads({
   // From the tablet width up the header is two lines (`WorkspaceHeader`) beside the brand, which
   // has its column to itself: the project line (the back link, the project's name, the road
   // switcher, then the warnings, the save line and the file buttons) over one strip of tools.
-  const heading = (
+  // On a phone the one-line header takes the brand in their place, as the header's own form does; a short screen
+  // from the tablet width up has the site's bar above it rather than floating over it, so it keeps the way back
+  // and the project's name.
+  const heading = mobileWorkspace ? (
     <>
-      <div className="road-mobile-brand flex shrink-0 items-center md:hidden">
+      <div className="road-mobile-brand flex shrink-0 items-center">
         <AccessLockup compact />
       </div>
-      <h1 className="sr-only md:hidden">{workspaceTitle}</h1>
-      <div className="road-workspace-heading hidden min-w-0 items-center gap-1 md:flex">
-        <ForestryBackLink />
-        <div className="road-workspace-title flex min-w-0 items-center gap-1">
-          {/* The project's name is the line's title; the tool's name stays a heading for screen readers. */}
-          <h1 className="sr-only">{workspaceTitle}</h1>
-          {projectNameControl}
-        </div>
-      </div>
+      <h1 className="sr-only">{workspaceTitle}</h1>
     </>
+  ) : (
+    <div className="road-workspace-heading flex min-w-0 flex-1 items-center gap-1">
+      <ForestryBackLink />
+      <div className="road-workspace-title flex min-w-0 items-center gap-1">
+        {/* The project's name is the line's title; the tool's name stays a heading for screen readers. */}
+        <h1 className="sr-only">{workspaceTitle}</h1>
+        {projectNameControl}
+      </div>
+    </div>
   )
   const headerFlags = (
     <>
@@ -6673,11 +6679,16 @@ export default function DevForestryRoads({
       // Only with a second road to switch to: one road leaves the path at the project's name.
       crumb={!investigation && !w.opening && project.alignments.length >= 2 && roadSwitcher}
       help={workflowHelp}
+      // On a phone the More panel carries the project's name; a short, wide screen shows it on the line instead.
       projectInfo={
-        <>
-          {projectNameControl}
-          {projectStatus}
-        </>
+        mobileWorkspace ? (
+          <>
+            {projectNameControl}
+            {projectStatus}
+          </>
+        ) : (
+          projectStatus
+        )
       }
       tools={active.headerTools ?? DEFAULT_HEADER_TOOLS}
       widgets={workspaceWidgets}

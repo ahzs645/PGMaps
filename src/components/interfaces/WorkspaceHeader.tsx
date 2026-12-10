@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { CommandButton, type CommandPresentation } from './CommandButton'
 import {
   DEFAULT_HEADER_GROUPS,
@@ -11,6 +11,7 @@ import {
 import { ChevronRight, Ellipsis } from 'lucide-react'
 import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { WorkspaceNoticeCard, WorkspaceNoticeLine, type WorkspaceNoticeValue } from './WorkspaceNotice'
 import './workspaceHeader.css'
 
 /**
@@ -28,10 +29,31 @@ const PHONE_HEADER_TOOLS: readonly string[] = ['presets', 'detachedPanels', 'con
 interface WorkspaceHeaderProps<C extends string, W extends string> {
   /** The brand has its own column beside both lines from the tablet width up. */
   brand?: ReactNode
-  /** The way back and the project's name; on a phone, the brand that stands in for them. */
-  heading: ReactNode
-  /** The save line and notices, in the toolbar strip's free middle. Hidden on a phone, where `projectInfo` carries it. */
+  /**
+   * The tool's name. From the tablet width up it is the heading, after `back`; on a phone it is
+   * only announced, because the site's menu floats over the header's start and stands in for the
+   * way back and the name, and the name with `place` and `status` is at the top of More. A tool
+   * inside the site gives `title`; one with a brand of its own gives `heading` instead.
+   */
+  title?: string
+  /** The way back out of the tool, before `title` from the tablet width up. */
+  back?: ReactNode
+  /** What the tool has open (a plan's unit, an area, a site), after `title`; on a phone, in More. */
+  place?: string | null | false
+  /** The way back and the project's name, drawn by the tool; on a phone, the brand that stands in for them. */
+  heading?: ReactNode
+  /**
+   * Where the work stands when nothing is being reported, in the toolbar strip's free middle (a
+   * text is set in the strip's quiet type). Hidden on a phone, where `projectInfo` carries it.
+   */
   status?: ReactNode
+  /**
+   * What the workspace reports about the last thing it did. It takes the strip's message area
+   * from the tablet width up and joins the notification stack on a phone, so it is seen there too.
+   */
+  notice?: WorkspaceNoticeValue | null
+  /** The notice's test id, on its line and on its card alike; its Undo is `<id>-undo`. */
+  noticeTestId?: string
   /** Warnings about the project that earn header space (terrain basis, incomplete sections), before the file buttons. */
   flags?: ReactNode
   /**
@@ -58,17 +80,45 @@ interface WorkspaceHeaderProps<C extends string, W extends string> {
  * the way back, the project's name, then the item being viewed; it ends with the project's
  * warnings and the file buttons, the one filled button among them. Under it one toolbar strip
  * holds every other tool in groups, so a dozen buttons read as four, with the notices and the
- * save line in the room between them. A phone keeps its single icon row.
+ * save line in the room between them. A phone, and any short screen, keeps its single icon row
+ * (`ONE_LINE_HEADER_QUERY`).
  */
 export function WorkspaceHeader<C extends string, W extends string>(props: WorkspaceHeaderProps<C, W>) {
-  const desktop = useMediaQuery('(min-width: 768px)')
-  return desktop ? <DesktopHeader {...props} /> : <PhoneHeader {...props} />
+  return useOneLineHeader() ? <PhoneHeader {...props} /> : <DesktopHeader {...props} />
+}
+
+/**
+ * When the header is the phone's one line: below the tablet width, and on a short screen of any
+ * width (a phone on its side, a window dragged short), where the two lines and the site's bar took
+ * a third of the height and left a map 70 px tall.
+ */
+export const ONE_LINE_HEADER_QUERY = '(max-width: 767px), (max-height: 480px)'
+
+/** Whether the header is in its one-line form; a tool's own `heading` reads it to match. */
+export function useOneLineHeader() {
+  return useMediaQuery(ONE_LINE_HEADER_QUERY)
+}
+
+/** A text status is set in the strip's quiet type; anything else is drawn as given. */
+function statusNode(status: ReactNode) {
+  return typeof status === 'string' ? (
+    <span className="truncate text-2xs text-muted-foreground" title={status}>
+      {status}
+    </span>
+  ) : (
+    status
+  )
 }
 
 function DesktopHeader<C extends string, W extends string>({
   brand,
+  title,
+  back,
+  place,
   heading,
   status,
+  notice,
+  noticeTestId,
   flags,
   crumb,
   help,
@@ -104,16 +154,29 @@ function DesktopHeader<C extends string, W extends string>({
     )
   const file = inGroup('file')
   const workspace = inGroup('workspace')
+  const shownCrumb =
+    crumb ??
+    (title !== undefined && place && (
+      <span className="min-w-0 truncate text-sm text-muted-foreground" title={place}>
+        {place}
+      </span>
+    ))
   return (
     <header className="road-workspace-header" data-testid="road-workspace-header" data-lines="2">
       {/* The brand has its column to itself, across both lines: nothing sits under it. */}
       {brand && <div className="road-workspace-brand">{brand}</div>}
       <div className="road-header-project">
-        {heading}
-        {crumb && (
+        {heading ??
+          (title !== undefined && (
+            <div className="road-workspace-heading flex min-w-0 items-center gap-1">
+              {back}
+              <h1 className="truncate text-sm font-semibold">{title}</h1>
+            </div>
+          ))}
+        {shownCrumb && (
           <>
             <ChevronRight className="road-header-crumb" aria-hidden="true" />
-            {crumb}
+            {shownCrumb}
           </>
         )}
         <div className="road-header-flags">{flags}</div>
@@ -137,7 +200,7 @@ function DesktopHeader<C extends string, W extends string>({
         {/* The strip's free middle is its message area: a notice, else where the project is saved. */}
         <div className="road-header-message road-workspace-status-row">
           {inGroup('state').map(render)}
-          {status}
+          {notice ? <WorkspaceNoticeLine notice={notice} testId={noticeTestId} /> : statusNode(status)}
         </div>
         {(workspace.length > 0 || help) && (
           <div className="road-header-group road-header-group-end" data-header-group="workspace">
@@ -150,10 +213,65 @@ function DesktopHeader<C extends string, W extends string>({
   )
 }
 
+/** The site's floating phone row: its menu at the start, search and info at the end. */
+/**
+ * Whether an accessible name holds the caption shown beside it (WCAG 2.5.3, label in name): "Undo
+ * road edit" holds "Undo", the icon's "Projects" does not hold "Project library".
+ */
+export function carriesCaption(name: string, caption: string) {
+  const plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
+  return plain(name).includes(plain(caption))
+}
+
+const SITE_TOOLBAR = '[data-map-mobile-toolbar="true"]'
+const SITE_TOOLBAR_GAP_PX = 6
+
+/**
+ * How far the site's floating buttons reach over the header's two ends, so its own buttons stay
+ * clear of them: a header sharing the row with the site's menu and search had its More button
+ * under the search. A header below that row, or a page without it, gets no inset.
+ */
+function useClearOfSiteToolbar(header: RefObject<HTMLElement | null>) {
+  const [insets, setInsets] = useState({ start: 0, end: 0 })
+  useLayoutEffect(() => {
+    const element = header.current
+    const toolbar = document.querySelector<HTMLElement>(SITE_TOOLBAR)
+    if (!element || !toolbar) return
+    const sync = () => {
+      const box = element.getBoundingClientRect()
+      let start = 0
+      let end = 0
+      for (const chip of toolbar.querySelectorAll<HTMLElement>('a, button')) {
+        const r = chip.getBoundingClientRect()
+        if (!r.width || r.bottom <= box.top || r.top >= box.bottom) continue
+        if (r.left + r.width / 2 < box.left + box.width / 2)
+          start = Math.max(start, Math.ceil(r.right - box.left) + SITE_TOOLBAR_GAP_PX)
+        else end = Math.max(end, Math.ceil(box.right - r.left) + SITE_TOOLBAR_GAP_PX)
+      }
+      setInsets((was) => (was.start === start && was.end === end ? was : { start, end }))
+    }
+    sync()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sync)
+    observer?.observe(toolbar)
+    observer?.observe(element)
+    window.addEventListener('resize', sync)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', sync)
+    }
+  }, [header])
+  return insets
+}
+
 /** One icon row: the brand or the road switcher, four buttons, and More for everything else. */
 function PhoneHeader<C extends string, W extends string>({
+  title,
+  back,
+  place,
   heading,
   status,
+  notice,
+  noticeTestId,
   crumb,
   help,
   projectInfo,
@@ -172,15 +290,54 @@ function PhoneHeader<C extends string, W extends string>({
   const onLine = phoneTools.filter((tool) => tools.includes(tool as T)) as T[]
   // The interface switch widget becomes its registry command in the More panel's list.
   const asCommand = (tool: T): T => (tool === 'interfaceSwitch' ? ('chooseInterface' as T) : tool)
+  const headerRef = useRef<HTMLElement>(null)
+  const clear = useClearOfSiteToolbar(headerRef)
+  // A short screen from the tablet width up: the site's bar runs above the header rather than floating over its
+  // start, so nothing stands in for the way back and the tool's name, and the line shows them.
+  const wide = useMediaQuery('(min-width: 768px)')
+  // A tool inside the site: its name, what it has open and where the work stands head the More panel.
+  const titled = heading === undefined && title !== undefined
+  // (From the tablet width up the line shows the name and place, so the panel keeps only the status.)
+  const info =
+    projectInfo ??
+    (titled && (!wide || typeof status === 'string') && (
+      <div className="grid gap-0.5 text-xs">
+        {!wide && <span className="font-semibold">{title}</span>}
+        {!wide && place && <span className="text-muted-foreground">{place}</span>}
+        {typeof status === 'string' && <span className="text-muted-foreground">{status}</span>}
+      </div>
+    ))
   return (
     <header
+      ref={headerRef}
       className="road-workspace-header flex shrink-0 flex-wrap items-center justify-between gap-2"
+      data-one-line=""
+      style={clear.start || clear.end ? { paddingInlineStart: clear.start, paddingInlineEnd: clear.end } : undefined}
       data-testid="road-workspace-header"
     >
-      {heading}
-      {crumb}
-      {/* Not shown, but still announced: a notice reaches a screen reader on a phone too. */}
-      {status && <div className="hidden">{status}</div>}
+      {titled && wide ? (
+        <div className="road-workspace-heading flex min-w-0 flex-1 items-center gap-1">
+          {back}
+          <h1 className="shrink-0 truncate text-sm font-semibold">{title}</h1>
+          {place && (
+            <>
+              <ChevronRight className="road-header-crumb" aria-hidden="true" />
+              <span className="min-w-0 truncate text-sm text-muted-foreground" title={place}>
+                {place}
+              </span>
+            </>
+          )}
+        </div>
+      ) : titled ? (
+        <h1 className="sr-only">{title}</h1>
+      ) : (
+        heading
+      )}
+      {!titled && crumb}
+      {/* Not shown, but still announced. */}
+      {status && !titled && <div className="hidden">{status}</div>}
+      {/* The header's line has no room for it, so the notice joins the notification stack. */}
+      {notice && <WorkspaceNoticeCard notice={notice} testId={noticeTestId} />}
       <div className="road-workspace-header-tools flex items-center gap-1">
         {onLine.map((tool) =>
           isWorkspaceCommand(tool) ? (
@@ -190,7 +347,9 @@ function PhoneHeader<C extends string, W extends string>({
               surface="header"
               state={states[tool]}
               disabled={disabled}
-              presentation={presentations[tool]}
+              // An icon row at every width: a caption shown from a wide window up (Save & export's) was crushed
+              // into the row's square on a short, wide screen. The caption stays the button's name.
+              presentation={{ ...presentations[tool], captionFrom: false }}
               onRun={onCommand}
             />
           ) : (
@@ -206,11 +365,15 @@ function PhoneHeader<C extends string, W extends string>({
         >
           {(close) => (
             <div className="grid gap-1 p-2">
-              {projectInfo && <div className="min-w-0 border-b pb-2">{projectInfo}</div>}
+              {info && <div className="min-w-0 border-b pb-2">{info}</div>}
               {tools
-                .filter((tool) => !phoneTools.includes(tool) && !(projectInfo && tool === 'saveState'))
+                .filter((tool) => !phoneTools.includes(tool) && !(info && tool === 'saveState'))
                 .map((tool) => {
                   const command = asCommand(tool)
+                  const name = presentations[command as C]?.ariaLabel
+                  const caption = isWorkspaceCommand(command)
+                    ? resolveCommandIn(kit.commands, command, states[command], disabled).label
+                    : undefined
                   return isWorkspaceCommand(command) ? (
                     <CommandButton
                       key={tool}
@@ -218,10 +381,10 @@ function PhoneHeader<C extends string, W extends string>({
                       surface="sidebar"
                       state={states[command]}
                       disabled={disabled}
-                      // The header's accessible name ("Undo road edit") carries over; its sizing does not.
-                      presentation={
-                        presentations[command]?.ariaLabel ? { ariaLabel: presentations[command].ariaLabel } : undefined
-                      }
+                      // The header's accessible name ("Undo road edit") carries over where it holds the caption
+                      // the panel shows; its sizing does not. An icon's shorter name ("Projects" for "Project
+                      // library") stays on the icon, or the panel would read out a name it does not show.
+                      presentation={name && caption && carriesCaption(name, caption) ? { ariaLabel: name } : undefined}
                       onRun={(id) => {
                         close()
                         onCommand(id)

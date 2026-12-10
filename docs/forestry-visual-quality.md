@@ -54,7 +54,8 @@ ribbon's tab row and View tab) changes it without reloading anything.
   and the road view the shared corner grip, and each interface keeps its own screen preset on this
   device (`pgmaps-visuals-layout-<interface>`; Guided mode reads the earlier
   `pgmaps-visuals-layout`). The Table button sits on the header's strip or in View.
-- On a phone, Guided mode keeps the steps in the bottom sheet under a one-line header; the Ribbon
+- On a phone, Guided mode keeps the steps in the bottom sheet under a one-line header, the page's
+  top row beside the site's menu (the shared header, as every tool on the interface kit); the Ribbon
   keeps its tab row and opens a step in a side sheet.
 - Every pane opens in another window or tab from its title bar's *Open panel in a separate window
   or tab* (the toolkit's `FullscreenPanel detachable` through `TilePane`'s `window`; the summary

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
@@ -9,6 +9,7 @@ import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
 import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
+import type { WorkspaceNoticeValue } from '@/components/interfaces/WorkspaceNotice'
 import { WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
 import { useRibbonPreferences } from '@/components/interfaces/ribbonPreferences'
 import { useWorkflowPlacement } from '@/components/interfaces/useWorkflowPlacement'
@@ -579,60 +580,24 @@ export default function LegalReviewTool({
       icon: workspaceRoot.fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />,
     },
   }
-  const status: { text: string; tone: Notice['tone']; undo?: () => void; dismiss?: () => void } | null = shownNotice
+  // Every notice can be put away; a failed save stays until the file saves.
+  const status: WorkspaceNoticeValue | null = shownNotice
     ? {
-        ...shownNotice,
+        text: shownNotice.text,
+        tone: shownNotice.tone,
         undo: shownNotice.tone === 'info' ? shownNotice.undo : undefined,
-        dismiss: shownNotice.tone === 'error' ? () => setNotice(null) : undefined,
+        dismiss: () => setNotice(null),
       }
     : saveError
       ? { text: saveError, tone: 'error' }
       : null
-  /** The notice with its Undo or Dismiss; `phone` is the copy under the steps' tabs, where a phone shows it. */
-  const statusLineFor = (phone = false) =>
-    status && (
-      <span className="flex min-w-0 items-center gap-1">
-        <span
-          role={status.tone === 'error' ? 'alert' : 'status'}
-          className={cn('truncate text-2xs', status.tone === 'error' ? 'text-danger' : 'text-foreground')}
-          title={status.text}
-          data-testid={phone ? 'legal-review-notice-phone' : 'legal-review-notice'}
-        >
-          {status.text}
-        </span>
-        {status.undo && (
-          <Button
-            type="button"
-            size="2xs"
-            variant="outline"
-            className="shrink-0"
-            onClick={status.undo}
-            data-testid={phone ? 'legal-review-undo-phone' : 'legal-review-undo'}
-          >
-            Undo
-          </Button>
-        )}
-        {status.dismiss && (
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            className="shrink-0 text-muted-foreground"
-            aria-label="Dismiss the message"
-            title="Dismiss"
-            onClick={status.dismiss}
-          >
-            <X className="size-3.5" aria-hidden="true" />
-          </Button>
-        )}
-      </span>
-    )
-  const statusLine = statusLineFor()
   const headerChrome = toolbar ? (
     <>
       <WorkspaceTools
         key={active.id}
         toolbar={toolbar}
+        notice={status}
+        noticeTestId="legal-review-notice"
         groupName={groupName}
         folded={folded}
         onToggleFold={toggleFold}
@@ -650,11 +615,6 @@ export default function LegalReviewTool({
         switcher={
           toolbar.dock === 'top' && (
             <>
-              {statusLine && (
-                <div className="hidden min-w-0 max-w-[26rem] shrink items-center overflow-hidden lg:flex">
-                  {statusLine}
-                </div>
-              )}
               {interfaceSwitch('toolbar')}
               <ThemeModeButton />
             </>
@@ -681,29 +641,12 @@ export default function LegalReviewTool({
   const header = (
     <div className="px-3">
       <WorkspaceHeader
-        // On a phone the site's floating menu covers the header's start, so the menu stands in for the way back and
-        // the title (as the road designer's brand does), and the review's title is in the More panel.
-        heading={
-          <div className="flex min-w-0 items-center gap-1">
-            <span className="hidden md:contents">
-              <ForestryBackLink />
-            </span>
-            <h1 className="truncate text-sm font-semibold max-md:sr-only">Legal review</h1>
-          </div>
-        }
-        crumb={
-          file.title && (
-            <span className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline">{file.title}</span>
-          )
-        }
-        status={
-          statusLine || (
-            <span className="truncate text-2xs text-muted-foreground">
-              {current ? `${current.name} · ${current.review.date}` : 'No case chosen'}
-            </span>
-          )
-        }
-        projectInfo={<span className="text-xs">Legal review{file.title ? ` · ${file.title}` : ''}</span>}
+        title="Legal review"
+        back={<ForestryBackLink />}
+        place={file.title}
+        status={current ? `${current.name} · ${current.review.date}` : 'No case chosen'}
+        notice={status}
+        noticeTestId="legal-review-notice"
         tools={active.headerTools ?? DEFAULT_REVIEW_HEADER_TOOLS}
         widgets={widgets}
         states={commandStates}
@@ -758,8 +701,6 @@ export default function LegalReviewTool({
           }))}
           getTabProps={(option) => ({ title: REVIEW_STEPS.find((s) => s.id === option.value)?.title })}
         />
-        {/* A phone's header shows no notice, so it sits here, under the tabs that stay at the top of the sheet. */}
-        {status && <div className="px-1 pt-1 md:hidden">{statusLineFor(true)}</div>}
       </div>
       {REVIEW_STEPS.map((s) => (
         <section
