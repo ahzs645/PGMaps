@@ -1,6 +1,8 @@
 import { PitRecords } from './PitRecords'
-import { bcReviewDay, pitCatalogue } from '../gravelPit'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import * as Option from 'effect/Option'
+import { AsyncResult, Atom } from 'effect/reactivity'
+import { useOwnedRun } from '@/lib/state/web/hooks'
 import type { CommandPresentation } from '@/components/interfaces/CommandButton'
 import { GroundSourceLinks } from '@/components/legal/GroundOffers'
 import { Badge } from '@/components/ui/badge'
@@ -10,18 +12,12 @@ import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { groundInstrument, groundLayer } from '@/lib/legal/groundInstruments'
 import { reviewedElsewhere, type CaseOffers, type FactOffer } from '@/lib/legal/ground/caseOffers'
-import type { GroundStage } from '@/lib/legal/ground/groundRead'
-import {
-  asOfLines,
-  failedByReason,
-  groundReadDate,
-  groundReadFor,
-  type GroundRead,
-} from '@/lib/legal/ground/groundRecord'
+import { asOfLines, failedByReason, groundReadDate } from '@/lib/legal/ground/groundRecord'
 import { plainQuestion } from '@/lib/legal/review/questionWording'
 import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { splitQuestion } from '@/lib/legal/review/worklist'
-import { caseFootprint, caseGroundKey, caseGroundState, CASE_SCHEDULE, type LegalCase } from '../reviewFile'
+import { caseFootprint, caseGroundState, type LegalCase } from '../reviewFile'
+import { caseGroundReadAtom, IDLE_GROUND_READ } from '../state/ground'
 
 /**
  * Draws one of the tool's shape commands (`drawBlock`, `importShapes`) as a sidebar `CommandButton`, with the page's
@@ -29,13 +25,7 @@ import { caseFootprint, caseGroundKey, caseGroundState, CASE_SCHEDULE, type Lega
  */
 export type ShapeCommands = (id: 'drawBlock' | 'importShapes', presentation?: CommandPresentation) => ReactNode
 
-type State = { status: 'idle' } | { status: 'reading'; stage: string } | { status: 'failed'; error: string }
-
 const today = () => new Date().toISOString().slice(0, 10)
-const stageText = (stage: GroundStage) =>
-  stage.kind === 'layer'
-    ? `Reading ${stage.layer.title.toLowerCase()}… (${stage.done} of ${stage.total} layers)`
-    : `Reading RESULTS precedent: ${stage.step}…`
 
 /** One mapped answer: the question, what the map shows and what that rests on, and **Use**. */
 function OfferRow({ item, onUse }: { item: FactOffer; onUse: () => void }) {
@@ -75,16 +65,16 @@ function OfferRow({ item, onUse }: { item: FactOffer; onUse: () => void }) {
 
 /**
  * The ground under a case's shape, read on the reviewer's click with the block planner's reader
- * (`readGroundInstruments`, the ground catalogue's layers from DataBC), kept on the case, and what
- * it offers the review's questions. Each offer is used only by the reviewer's **Use**; a read for
- * another shape or date offers nothing and says so.
+ * (`readGroundInstruments`, the ground catalogue's layers from DataBC, run by `caseGroundReadAtom`),
+ * kept on the case, and what it offers the review's questions. Each offer is used only by the
+ * reviewer's **Use**; a read for another shape or date offers nothing and says so. The read belongs
+ * to this panel: it is keyed by case, so choosing another case or leaving the step stops it.
  */
 export function CaseGround({
   legalCase,
   offers,
   onReference,
   onAnswer,
-  onRead,
   onUse,
   onAddCase,
   shapeCommands,
@@ -93,16 +83,16 @@ export function CaseGround({
   onAnswer: (key: string, value: string) => void
   onReference: (key: string, value: string) => void
   offers: CaseOffers
-  onRead: (read: GroundRead) => void
   onUse: (item: FactOffer) => void
   /** Adds a case in another scope on this case's shape and date. */
   onAddCase?: (scope: ReviewScopeId) => void
   /** Draw block and Import GeoJSON, offered while the case has no shape. */
   shapeCommands?: ShapeCommands
 }) {
-  const [state, setState] = useState<State>({ status: 'idle' })
-  const abort = useRef<AbortController | null>(null)
-  useEffect(() => () => abort.current?.abort(), [legalCase.id])
+  const [groundRun, setGroundRun] = useOwnedRun(caseGroundReadAtom)
+  const state = Option.getOrElse(AsyncResult.value(groundRun), () => IDLE_GROUND_READ)
+  const start = () => setGroundRun(legalCase)
+  const cancel = () => setGroundRun(Atom.Reset)
 
   const footprint = caseFootprint(legalCase)
   if (!footprint && legalCase.shape)
@@ -150,49 +140,11 @@ export function CaseGround({
   const elsewhere = ground.kind === 'current' ? reviewedElsewhere(read, legalCase.scope) : []
   const date = legalCase.review.date
 
-  async function run() {
-    abort.current?.abort()
-    const controller = new AbortController()
-    abort.current = controller
-    const key = caseGroundKey(legalCase)
-    if (!key || !footprint) return
-    setState({ status: 'reading', stage: 'Starting the read…' })
-    try {
-      const [{ groundOverlay }, { readGroundInstruments }] = await Promise.all([
-        import('@/lib/geo/albersOverlay'),
-        import('@/lib/legal/ground/groundRead'),
-      ])
-      const readOn = legalCase.pitPart ? bcReviewDay() : today()
-      const result = await readGroundInstruments({
-        ...(legalCase.pitPart ? { catalogue: pitCatalogue, withPrecedent: false } : {}),
-        footprint,
-        block: key.block,
-        schedule: CASE_SCHEDULE,
-        shape: key.shape,
-        signature: key.signature,
-        fetch: (url, init) => fetch(url, init),
-        signal: controller.signal,
-        overlay: groundOverlay,
-        readOn,
-        asOf: groundReadFor(date, readOn),
-        onProgress: (stage) => setState({ status: 'reading', stage: stageText(stage) }),
-      })
-      if (controller.signal.aborted) return
-      onRead(result)
-      setState({ status: 'idle' })
-    } catch (e) {
-      if (controller.signal.aborted) return setState({ status: 'idle' })
-      setState({ status: 'failed', error: e instanceof Error ? e.message : 'The read failed.' })
-    } finally {
-      if (abort.current === controller) abort.current = null
-    }
-  }
-
   if (legalCase.pitPart)
     return (
       <section className="space-y-2 rounded border p-3">
         <h4 className="font-semibold">Land, mining and access review</h4>
-        <Button size="sm" onClick={run} disabled={state.status === 'reading'}>
+        <Button size="sm" onClick={start} disabled={state.status === 'reading'}>
           Check this footprint
         </Button>
         {state.status === 'reading' && <p role="status">{state.stage}</p>}
@@ -227,14 +179,14 @@ export function CaseGround({
         }
         actions={
           state.status === 'reading' ? (
-            <Button size="sm" variant="outline" onClick={() => abort.current?.abort()}>
+            <Button size="sm" variant="outline" onClick={cancel}>
               Cancel
             </Button>
           ) : (
             <Button
               size="sm"
               variant={ground.kind === 'current' ? 'outline' : 'default'}
-              onClick={run}
+              onClick={start}
               data-testid="case-ground-read"
             >
               {ground.kind === 'none' ? 'Read the ground' : 'Read again'}

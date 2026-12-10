@@ -459,6 +459,8 @@ src/pages/legal-review/caseReleaseRows.ts
 src/pages/legal-review/reviewFile.ts
 src/pages/legal-review/standing.ts
 src/pages/legal-review/summaryReport.ts
+src/pages/legal-review/state/review.ts
+src/pages/legal-review/state/ground.ts
 
 # Shared forestry code
 src/lib/forestry/bcForestRoads.ts

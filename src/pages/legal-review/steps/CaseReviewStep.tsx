@@ -4,7 +4,6 @@ import { fspSignals } from '@/lib/legal/ground/fspSignals'
 import { unitsFromGroundRead } from '@/lib/legal/ground/fspUnits'
 import { offerHints } from '@/components/legal/GroundOffers'
 import { caseOffers, groundSignals, suggestedAnswers, takeOffer, type FactOffer } from '@/lib/legal/ground/caseOffers'
-import type { GroundRead } from '@/lib/legal/ground/groundRecord'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -39,7 +38,6 @@ export function CaseReviewStep({
   onChange,
   scenario,
   onReplay,
-  onGroundRead,
   onReference,
   onPitAnswer,
   onAddCase,
@@ -57,8 +55,6 @@ export function CaseReviewStep({
   onReplay?: (id: string, date: string) => void
   onPitAnswer: (id: string, key: string, value: string) => void
   onReference: (id: string, key: string, value: string) => void
-  /** Keeps a ground read on its case (`saveCaseGroundRead`). */
-  onGroundRead: (read: GroundRead) => void
   /** Adds a case in another scope on the selected case's shape and date. */
   onAddCase?: (scope: ReviewScopeId) => void
   /** A landscape case on the same shape, whose figures a claim may cite (`landscapeOf`). */
@@ -151,7 +147,6 @@ export function CaseReviewStep({
         onReference={(key, value) => onReference(legalCase.id, key, value)}
         legalCase={legalCase}
         offers={offers}
-        onRead={onGroundRead}
         onUse={use}
         onAddCase={onAddCase}
         shapeCommands={shapeCommands}
