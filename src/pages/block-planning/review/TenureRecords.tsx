@@ -1,18 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useAtomValue } from '@effect/atom-react'
+import * as Cause from 'effect/Cause'
+import { AsyncResult } from 'effect/reactivity'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { useOwnedRun } from '@/lib/state/hooks'
 import type { Block, Plan } from '../plan'
 import { groundFootprint } from '../ground/record'
-import { localToday } from '../acquire/RecordsSection'
-import { readTenureSignals, tenureKindLabel, type TenureSignalsRead } from './tenureSignals'
+import { keptTenureReadAtom, tenureReadAtom, TenureReadFailure, type KeptTenureRead } from '../state/tenure'
+import { tenureKindLabel, type TenureSignalsRead } from './tenureSignals'
 
-/** A read kept for the session, with the block, schedule and footprint it was made for. */
-export interface KeptTenureRead {
-  block: string
-  schedule: string
-  footprint: string
-  read: TenureSignalsRead
-}
+export type { KeptTenureRead } from '../state/tenure'
 
 /** The kept read when it describes the block's footprint under the schedule as it stands now. */
 export function currentTenureRead(
@@ -25,7 +22,6 @@ export function currentTenureRead(
   return kept.footprint === groundFootprint(plan, block, schedule).signature ? kept.read : null
 }
 
-const fetchOf = (url: string, init?: RequestInit) => fetch(url, init)
 const hectares = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 
 /**
@@ -34,50 +30,15 @@ const hectares = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
  * them that bear on an exception. The signals are offered beside the exception in the block review;
  * nothing here answers a question or claims an exception.
  */
-export function TenureRecords({
-  plan,
-  block,
-  schedule,
-  kept,
-  onRead,
-}: {
-  plan: Plan
-  block: Block
-  schedule: string
-  kept: KeptTenureRead | null
-  onRead: (kept: KeptTenureRead) => void
-}) {
+export function TenureRecords({ plan, block, schedule }: { plan: Plan; block: Block; schedule: string }) {
+  const kept = useAtomValue(keptTenureReadAtom)
   const read = currentTenureRead(plan, block, schedule, kept)
   const stale = !!kept && kept.block === block.id && kept.schedule === schedule && !read
-  const [state, setState] = useState<{ status: 'idle' | 'reading' } | { status: 'failed'; error: string }>({
-    status: 'idle',
-  })
-  const abort = useRef<AbortController | null>(null)
-  useEffect(() => () => abort.current?.abort(), [])
-
-  const start = async () => {
-    abort.current?.abort()
-    const controller = new AbortController()
-    abort.current = controller
-    setState({ status: 'reading' })
-    try {
-      const { shape, signature } = groundFootprint(plan, block, schedule)
-      const { groundOverlay } = await import('../oldForest/oldForest')
-      const value = await readTenureSignals({
-        footprint: shape.geometry,
-        fetch: fetchOf,
-        signal: controller.signal,
-        measure: groundOverlay.measure,
-        readOn: localToday(),
-      })
-      if (controller.signal.aborted) return
-      onRead({ block: block.id, schedule, footprint: signature, read: value })
-      setState({ status: 'idle' })
-    } catch (e) {
-      if (!controller.signal.aborted)
-        setState({ status: 'failed', error: e instanceof Error ? e.message : 'The read failed.' })
-    }
-  }
+  // The read is this section's: leaving it (another block, another schedule) aborts it.
+  const [run, startRead] = useOwnedRun(tenureReadAtom)
+  const reading = AsyncResult.isWaiting(run)
+  const failed = AsyncResult.isFailure(run) && !reading ? failureText(run.cause) : null
+  const start = () => startRead({ plan, block, schedule })
 
   return (
     <div className="space-y-2 text-xs" data-testid="block-planning-tenure-records">
@@ -88,13 +49,13 @@ export function TenureRecords({
         and answers nothing: relying on an exception is your claim. Read for this session only; no holder&apos;s name is
         read.
       </p>
-      <Button size="sm" variant="outline" onClick={start} disabled={state.status === 'reading'}>
-        {state.status === 'reading' ? 'Reading…' : read ? 'Read again' : 'Read the tenure records'}
+      <Button size="sm" variant="outline" onClick={start} disabled={reading}>
+        {reading ? 'Reading…' : read ? 'Read again' : 'Read the tenure records'}
       </Button>
       {stale && (
         <InlineAlert tone="info">The block&apos;s shape changed since the last read. Read it again.</InlineAlert>
       )}
-      {state.status === 'failed' && <InlineAlert tone="error">{state.error}</InlineAlert>}
+      {failed !== null && <InlineAlert tone="error">{failed}</InlineAlert>}
       {read && (
         <div className="space-y-1.5">
           <p className="text-muted-foreground">Read {read.readOn}.</p>
@@ -130,4 +91,10 @@ export function TenureRecords({
       )}
     </div>
   )
+}
+
+/** The read's own message (`TenureReadFailure`), or a defect's. */
+const failureText = (cause: Cause.Cause<TenureReadFailure>): string => {
+  const error = Cause.squash(cause)
+  return error instanceof TenureReadFailure || error instanceof Error ? error.message : 'The read failed.'
 }
