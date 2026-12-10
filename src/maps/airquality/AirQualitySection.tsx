@@ -28,6 +28,8 @@ import type {
   SensorDensityStats,
 } from './types'
 import type { AirQualityMapBounds } from './components/AirQualityMap'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { monitorBindings } from './state/web'
 
 function normalizeLongitude(lon: number): number {
   return ((lon + 540) % 360) - 180
@@ -290,7 +292,7 @@ function monitorColumns(correctionModel: AirQualityCorrectionModel) {
   ]
 }
 
-export default function AirQualitySection() {
+function AirQualityPage() {
   const { monitors, loading, error } = useAirQualityData()
   const { state, actions, studyArea } = useAirQualityState(monitors)
   const {
@@ -712,5 +714,14 @@ export default function AirQualitySection() {
         )}
       </div>
     </MapSectionLayout>
+  )
+}
+
+/** The Air Quality map, in its own registry (`docs/state-atoms.md`, **Registries**). */
+export default function AirQualitySection() {
+  return (
+    <ToolState initialValues={monitorBindings}>
+      <AirQualityPage />
+    </ToolState>
   )
 }

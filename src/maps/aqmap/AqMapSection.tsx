@@ -96,6 +96,8 @@ import { WindCanvasLayer } from './components/WindCanvasLayer'
 import { VectorWindBarbLayer } from './components/VectorWindBarbLayer'
 import type * as maplibregl from 'maplibre-gl'
 import { withBase } from '@/lib/dataUrl'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { monitorBindings } from '@/maps/airquality/state/web'
 
 type ForecastZoneCollection = GeoJSON.FeatureCollection<
   GeoJSON.Polygon | GeoJSON.MultiPolygon,
@@ -239,7 +241,7 @@ const MAIN_VIEW_RING_STYLE: AqRingStyle = {
   showShadow: false,
 }
 
-export default function AqMapSection({ variant = 'full' }: { variant?: 'full' | 'main' | 'ring' } = {}) {
+function AqMapPage({ variant = 'full' }: { variant?: 'full' | 'main' | 'ring' }) {
   const isMain = variant === 'main'
   const isRing = variant === 'ring'
   const { resolvedTheme } = useTheme()
@@ -1300,5 +1302,14 @@ function MobileAqMonitorFeatureCard({
         <MonitorPlotPanel monitor={monitor} locale={locale} nearbyFem={nearbyFem} />
       </div>
     </MobileFeatureCard>
+  )
+}
+
+/** The aq map, in its own registry (`docs/state-atoms.md`, **Registries**). */
+export default function AqMapSection({ variant = 'full' }: { variant?: 'full' | 'main' | 'ring' } = {}) {
+  return (
+    <ToolState initialValues={monitorBindings}>
+      <AqMapPage variant={variant} />
+    </ToolState>
   )
 }

@@ -31,9 +31,7 @@ export const restaurantBindings = [[restaurantSourcesAtom, resolvedSources]] as 
 /** What a page that is not asking for the records reads in place of the read. */
 const notAskedAtom: Atom.Atom<AsyncResult.AsyncResult<Restaurant[], RestaurantReadFailure>> = Atom.make(
   AsyncResult.initial<Restaurant[], RestaurantReadFailure>(),
-).pipe(
-  Atom.withLabel('foodmap:restaurants-not-asked'),
-)
+).pipe(Atom.withLabel('foodmap:restaurants-not-asked'))
 
 const failureMessage = (cause: Cause.Cause<unknown>): string => {
   const error = Cause.squash(cause)

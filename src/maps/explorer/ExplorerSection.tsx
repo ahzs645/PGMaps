@@ -20,6 +20,7 @@ import { useExplorerTimeline } from './hooks/useExplorerTimeline'
 import type { ExplorerDatasetId, ExplorerItem } from './types'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { restaurantBindings } from '@/maps/foodmap/state/web'
+import { monitorBindings } from '@/maps/airquality/state/web'
 
 function ExplorerPage() {
   const isMobileViewport = useIsMobile()
@@ -189,10 +190,12 @@ function ExplorerPage() {
   )
 }
 
+const explorerBindings = [...restaurantBindings, ...monitorBindings]
+
 /** The explorer, in its own registry (`docs/state-atoms.md`, **Registries**). */
 export default function ExplorerSection() {
   return (
-    <ToolState initialValues={restaurantBindings}>
+    <ToolState initialValues={explorerBindings}>
       <ExplorerPage />
     </ToolState>
   )
