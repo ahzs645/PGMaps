@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Download, Link2, RefreshCw } from 'lucide-react'
@@ -22,13 +22,13 @@ import {
   exportPublishedCsv,
   filterPublishedRows,
   publishedSeries,
-  type PublishedDataset,
   type PublishedPeriod,
   type RiskCode,
   type SoilMoistureRegime,
   type SpeciesCode,
 } from '@/features/forest-drought/published'
-import { loadPublishedDataset, publishedCsvUrl } from '@/features/forest-drought/publishedLoader'
+import { publishedCsvUrl } from '@/features/forest-drought/publishedLoader'
+import { usePublishedDataset } from './state/web'
 import { parsePublishedSelection } from './query'
 
 const RISK_TONES: Record<RiskCode, BadgeTone> = { L: 'success', M: 'warning', H: 'orange', VH: 'danger' }
@@ -48,9 +48,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
   const { search: querySearch } = useLocation()
   const initialSelection = parsePublishedSelection(querySearch)
   const requestedBgc = initialSelection.bgc
-  const [dataset, setDataset] = useState<PublishedDataset | null>(null)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
+  const { dataset, error, retry } = usePublishedDataset()
   const [search, setSearch] = useState('')
   const [chosenBgc, setBgc] = useState<string | null>(null)
   const bgc = chosenBgc ?? (dataset?.bgcUnits.includes(requestedBgc) ? requestedBgc : '')
@@ -58,34 +56,6 @@ export function PublishedExplorer({ active }: { active: boolean }) {
   const [period, setPeriod] = useState<PublishedPeriod | ''>(initialSelection.period)
   const [species, setSpecies] = useState<SpeciesCode | 'all'>('all')
   const bgcId = useId()
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const timeout = window.setTimeout(
-      () =>
-        controller.abort(
-          new Error('Published data took longer than 30 seconds to load. Check your connection and retry.'),
-        ),
-      30_000,
-    )
-    let alive = true
-    void loadPublishedDataset(controller.signal)
-      .then((parsed) => {
-        if (alive) {
-          setDataset(parsed)
-          setError('')
-        }
-      })
-      .catch((cause: unknown) => {
-        if (alive) setError(cause instanceof Error ? cause.message : 'Published data could not load.')
-      })
-      .finally(() => window.clearTimeout(timeout))
-    return () => {
-      alive = false
-      controller.abort()
-      window.clearTimeout(timeout)
-    }
-  }, [attempt])
 
   const matchingBgc = useMemo(
     () => dataset?.bgcUnits.filter((unit) => unit.toLowerCase().includes(search.trim().toLowerCase())) ?? [],
@@ -122,15 +92,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
       {error && (
         <InlineAlert tone="error" title="Published estimates unavailable">
           <p>{error}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-2"
-            onClick={() => {
-              setError('')
-              setAttempt((value) => value + 1)
-            }}
-          >
+          <Button variant="outline" size="sm" className="mt-2" onClick={retry}>
             <RefreshCw aria-hidden="true" /> Retry data load
           </Button>
         </InlineAlert>

@@ -485,6 +485,21 @@ src/pages/dev-avast/report.ts
 src/pages/dev-avast/run.ts
 src/pages/dev-avast/slope.ts
 src/pages/dev-avast/workbookRows.ts
+src/pages/dev-avast/state/run.ts
+src/pages/dev-avast/state/vriFill.ts
+src/pages/dev-avast/state/workerSession.ts
+
+# Castor: state atoms
+src/pages/forestry-castor/state/report.ts
+src/pages/forestry-castor/state/simulation.ts
+
+# Forest drought: state atoms
+src/pages/forest-drought/state/published.ts
+src/pages/forest-drought/state/simulation.ts
+
+# Timber volume: state atoms
+src/components/forestry-volume/state/areaVolume.ts
+src/pages/dev-forestry-volume/state/reads.ts
 
 # Map sheets, GIS files and styles
 src/lib/documentContents/*.ts

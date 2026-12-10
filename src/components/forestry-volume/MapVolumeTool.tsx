@@ -16,6 +16,7 @@ import { MapSketch, useMapSketch } from '@/components/ui/map-sketch'
 import { StyledSelect } from '@/components/ui/styled-select'
 import type { Shape } from '@/lib/geo/albersOverlay'
 import { sketchPolygon } from '@/lib/geo/mapSketch'
+import { ToolState } from '@/lib/state/web/ToolState'
 import { VRI_BASELINE_RULES, type VriUtilizationRule } from '@/lib/forestry/vriVolume'
 import { AreaVolumeSummary } from './AreaVolumeSummary'
 import { handOffArea } from './handoff'
@@ -31,14 +32,23 @@ const UTILIZATIONS = [
 ]
 let drawn = 0
 
-export function MapVolumeTool({
-  button = false,
-  position = 'bottom-left',
-}: {
+type Position = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+
+export function MapVolumeTool(props: {
   /** Also show a map button for the tool, beside the right-click entry. */
   button?: boolean
-  position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+  position?: Position
 }) {
+  // Its own registry: the tool sits on maps whose pages hold none (the road designer, legal review),
+  // and its read is its own on those that do.
+  return (
+    <ToolState>
+      <VolumeTool {...props} />
+    </ToolState>
+  )
+}
+
+function VolumeTool({ button = false, position = 'bottom-left' }: { button?: boolean; position?: Position }) {
   const sketch = useMapSketch()
   const [drawing, setDrawing] = useState(false)
   const [area, setArea] = useState<{ key: string; shape: Shape; name: string } | null>(null)

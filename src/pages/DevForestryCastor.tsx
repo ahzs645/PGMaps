@@ -28,7 +28,6 @@ import { ExternalLink } from '@/components/ui/text-button'
 import { downloadBlob, downloadText } from '@/lib/download'
 import { castorConfig, createExampleProject, importCastorFiles } from '@/features/forestry-castor/inputs'
 import { CASTOR_IMPORT_LIMIT_BYTES } from '@/features/forestry-castor/inputTables'
-import type { CastorReportProgress } from '@/features/forestry-castor/outputs'
 import { importCastorRaster } from '@/features/forestry-castor/rasterInputs'
 import {
   loadCastorDraft,
@@ -48,15 +47,27 @@ import { MethodsPanel } from './forestry-castor/MethodsPanel'
 import { ResultsPanel } from './forestry-castor/ResultsPanel'
 import { ScenarioSettings } from './forestry-castor/ScenarioSettings'
 import { SpatialPanel } from './forestry-castor/SpatialPanel'
-import { buildCastorReportInWorker } from './forestry-castor/reportClient'
-import { useCastorSimulation } from './forestry-castor/useCastorSimulation'
+import { castorReportAtom } from './forestry-castor/state/report'
+import { castorBindings, useCastorSimulation } from './forestry-castor/state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { useOwnedRun } from '@/lib/state/web/hooks'
+import * as Option from 'effect/Option'
+import { AsyncResult, Atom } from 'effect/reactivity'
 
 type View = 'setup' | 'results' | 'map' | 'methods'
 type RasterRole = 'salvage' | 'blocks' | 'zone' | 'harvest-period' | 'harvest-schedule'
 const EXAMPLE_SHA = '8d19a48acba51de568d6994b8b41c0d9b6d3533aa6ea8c7a0e3cd95afe23535d'
 const EXAMPLE_URL = `${import.meta.env.BASE_URL}data/forestry-castor/simple_castordb.sqlite?v=${EXAMPLE_SHA}`
 
-export default function DevForestryCastor({ standalone = false }: { standalone?: boolean } = {}) {
+export default function DevForestryCastor(props: { standalone?: boolean } = {}) {
+  return (
+    <ToolState initialValues={castorBindings}>
+      <CastorPage {...props} />
+    </ToolState>
+  )
+}
+
+function CastorPage({ standalone = false }: { standalone?: boolean }) {
   const [project, setProject] = useState<CastorProject | null>(null)
   const [config, setConfig] = useState<CastorConfig>(DEFAULT_CASTOR_CONFIG)
   const [view, setView] = useState<View>('setup')
@@ -66,11 +77,13 @@ export default function DevForestryCastor({ standalone = false }: { standalone?:
   const [draftLoading, setDraftLoading] = useState(true)
   const [draftMessage, setDraftMessage] = useState('')
   const [draftError, setDraftError] = useState('')
-  const [exportProgress, setExportProgress] = useState<CastorReportProgress | null>(null)
-  const exportController = useRef<AbortController | null>(null)
+  const [reportRun, buildReport] = useOwnedRun(castorReportAtom)
+  const report = Option.getOrNull(AsyncResult.value(reportRun))
+  const exportProgress = report?.status === 'building' ? report.progress : null
   const [rasterFormat, setRasterFormat] = useRasterFormatChoice('castor', 'values')
   const exportBusy = exportProgress !== null
-  const [exportError, setExportError] = useState('')
+  const [sessionError, setExportError] = useState('')
+  const exportError = sessionError || (report?.status === 'failed' ? report.error : '')
   const [rasterRole, setRasterRole] = useState<RasterRole>('salvage')
   const [zoneName, setZoneName] = useState('imported-zone')
   const fileInput = useRef<HTMLInputElement>(null)
@@ -134,45 +147,19 @@ export default function DevForestryCastor({ standalone = false }: { standalone?:
   useEffect(() => {
     if (state.status === 'complete') setView('results')
   }, [state])
-  // A report belongs to one result: stop building it when the result changes or the page closes.
-  useEffect(
-    () => () => {
-      exportController.current?.abort()
-      exportController.current = null
-    },
-    [result],
-  )
-  const exportReport = useCallback(async () => {
+  // A report belongs to one result: stop building it when the result changes (or the page closes).
+  useEffect(() => () => buildReport(Atom.Reset), [result, buildReport])
+  const exportReport = useCallback(() => {
     if (!project || !result) return
-    exportController.current?.abort()
-    const controller = new AbortController()
-    exportController.current = controller
-    setExportProgress({ message: 'Preparing reports…', fraction: 0 })
     setExportError('')
-    try {
-      const bundle = await buildCastorReportInWorker(project, result, {
-        signal: controller.signal,
-        rasterFormat,
-        brand: await (await import('@/branding/store')).brandForExport(),
-        onProgress: (progress) => {
-          if (!controller.signal.aborted) setExportProgress(progress)
-        },
-      })
-      if (!controller.signal.aborted) downloadBlob(bundle, 'castor-report-bundle.zip')
-    } catch (cause: unknown) {
-      if (!controller.signal.aborted)
-        setExportError(cause instanceof Error ? cause.message : 'The report bundle could not be created.')
-    } finally {
-      if (exportController.current === controller) exportController.current = null
-      // A newer export owns the progress display; otherwise this one (finished or cancelled) clears it.
-      if (exportController.current === null) setExportProgress(null)
-    }
-  }, [project, result, rasterFormat])
-  const cancelExport = useCallback(() => {
-    exportController.current?.abort()
-    exportController.current = null
-    setExportProgress(null)
-  }, [])
+    buildReport({
+      project,
+      result,
+      rasterFormat,
+      deliver: (bundle) => downloadBlob(bundle as Blob, 'castor-report-bundle.zip'),
+    })
+  }, [project, result, rasterFormat, buildReport])
+  const cancelExport = useCallback(() => buildReport(Atom.Reset), [buildReport])
 
   const stopImport = useCallback(() => {
     importGeneration.current += 1
@@ -511,7 +498,7 @@ export default function DevForestryCastor({ standalone = false }: { standalone?:
                     <Square className="size-4" /> Cancel report
                   </Button>
                 ) : (
-                  <Button variant="outline" disabled={!result} onClick={() => void exportReport()}>
+                  <Button variant="outline" disabled={!result} onClick={exportReport}>
                     <Download className="size-4" /> Download complete report
                   </Button>
                 )}
