@@ -26,6 +26,18 @@ The integration wrapper selects its configured Rust toolchain without changing t
 
 The result contains the worker, scene adapter, generated JavaScript/WASM bindings, compressed assets, and license notices. It is staged under the git-ignored `public/engines/smartimposter/`; do not commit generated copies into PGMaps.
 
+## PGMaps' models
+
+`scripts/forestry/smartimposter-models.ts` hands the baker 56 models, every one generated: the 29 tree drawings (`TREE_DRAWING_IDS`, variant 0 of `bakedTreeMesh`), a second silhouette (`<id>_v1`, variant 1) of nine common mature species, and 18 ground and disturbance models from `src/pages/dev-forestry/bcLandscapeModels.ts` (slash, stump, log, felled stem, snag, burnt snag, beetle-killed red and grey pine, windthrow, salal, huckleberry, devil's club, sword and bracken fern, fireweed, sedge, planted seedling, boulder). The baker takes 1 to 64 models: the packed look word holds a 6-bit variant. Each model states its SIPL `kind` (0 tree, 1 shrub, 2 plant, 3 grass, 4 rock or dead wood), its size, its draw distance (`cull`, 0 none) and its atlas resolution. The compressed assets come to about 18 MB, against 4.8 MB for the first 16 trees.
+
+The baker (`overlay/pgmaps/bake.mjs`) writes each texel's normal and bark share interpolated across its triangle, ambient occlusion and sky visibility from a voxel crown occlusion field, the normal spread, and the leaf share (`1 - bark`) in Image 3's alpha, which the patched shaders tint foliage by (`max(guess, share)`, from desktop SmartImposter 69ceae4 and 4033e56). It uses no random source and no clock, so a model's bytes are the same on every machine.
+
+The scene compiler (`overlay/pgmaps/scene.mjs`) draws `scene.debris` and `scene.treated` (stumps and snags upright, logs and felled stems as SISC v2 tilted records along their heading), turns stems on burnt ground (cover 7) into burnt snags thinning with the fire's age, and scatters ground plants by cover: shrubs on shrub ground, sedge and bracken on herb ground, boulders on rock, fireweed, seedlings and regrowth on openings and burns by their age, ferns and shrubs under open canopy. All of it is display only; the worker stays a preview (below). Trees come first in the SISC record (`0..trees`), so the far forest and canopy shade read trees only.
+
+The worker's hello lists `bc-species-v1`, so it receives the eight species added after the first nine as themselves (`sceneComponents.ts`); an engine that does not list it gets them as their codes drew before.
+
+`PGMAPS_SMARTIMPOSTER_MODELS_DIR` names a local folder of `<id>.json` models that replace the generated one of the same id, for trying a licensed or CC0 model in a local build. `scripts/forestry/smartimposter-gltf.py` converts a glTF or GLB to that format and `scripts/forestry/smartimposter-usd.py` a USD. Keep such files and their sources outside the repository, and check each asset's licence before any build that is published.
+
 ## Required builds and local previews
 
 `--engine=smartimposter` selects this engine without also building Nanite or worldgen. `--require=smartimposter` makes its absence or failure an error. The equivalent environment setting is:

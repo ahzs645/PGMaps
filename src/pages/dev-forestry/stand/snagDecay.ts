@@ -71,6 +71,7 @@ export const SNAG_CURVES: ReadonlyArray<SnagCurve> = [
     id: 'pine-bc',
     label: 'Lodgepole pine',
     species: ['pine'],
+    borrowedBy: ['ponderosaPine'],
     bcData: true,
     standing: [
       [0, 1],
@@ -87,7 +88,7 @@ export const SNAG_CURVES: ReadonlyArray<SnagCurve> = [
     id: 'fir-everett',
     label: 'Subalpine fir',
     species: ['fir'],
-    borrowedBy: ['hemlock'],
+    borrowedBy: ['hemlock', 'westernRedcedar', 'yellowCedar'],
     bcData: false,
     standing: [
       [0, 1],
@@ -103,7 +104,7 @@ export const SNAG_CURVES: ReadonlyArray<SnagCurve> = [
     id: 'spruce-everett',
     label: 'Spruce',
     species: ['spruce'],
-    borrowedBy: ['blackSpruce'],
+    borrowedBy: ['blackSpruce', 'sitkaSpruce'],
     bcData: false,
     standing: [
       [0, 1],
@@ -118,6 +119,7 @@ export const SNAG_CURVES: ReadonlyArray<SnagCurve> = [
     id: 'douglas-fir-everett',
     label: 'Douglas-fir',
     species: ['douglasFir'],
+    borrowedBy: ['westernLarch'],
     bcData: false,
     standing: [
       [0, 1],
@@ -132,7 +134,7 @@ export const SNAG_CURVES: ReadonlyArray<SnagCurve> = [
     id: 'aspen-angers',
     label: 'Trembling aspen',
     species: ['aspen'],
-    borrowedBy: ['birch', 'cottonwood'],
+    borrowedBy: ['birch', 'cottonwood', 'redAlder', 'bigleafMaple', 'garryOak'],
     bcData: false,
     standing: halfLife(15.1),
     heightLeft: ffeHeightLeft(1),

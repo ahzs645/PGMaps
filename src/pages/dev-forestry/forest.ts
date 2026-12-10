@@ -33,6 +33,14 @@ export type TreeSpeciesId =
   | 'hemlock'
   | 'blackSpruce'
   | 'cottonwood'
+  | 'westernRedcedar'
+  | 'westernLarch'
+  | 'ponderosaPine'
+  | 'sitkaSpruce'
+  | 'yellowCedar'
+  | 'redAlder'
+  | 'bigleafMaple'
+  | 'garryOak'
 
 /**
  * In the order they were added: each drawing's seed is keyed to its place here, so a new species
@@ -48,11 +56,24 @@ export const TREE_SPECIES_IDS: TreeSpeciesId[] = [
   'hemlock',
   'blackSpruce',
   'cottonwood',
+  'westernRedcedar',
+  'westernLarch',
+  'ponderosaPine',
+  'sitkaSpruce',
+  'yellowCedar',
+  'redAlder',
+  'bigleafMaple',
+  'garryOak',
 ]
 
 /** Broadleaves draw as a rounded crown on a pale stem rather than as tiers. */
 export const isBroadleaf = (species: TreeSpeciesId) =>
-  species === 'aspen' || species === 'birch' || species === 'cottonwood'
+  species === 'aspen' ||
+  species === 'birch' ||
+  species === 'cottonwood' ||
+  species === 'redAlder' ||
+  species === 'bigleafMaple' ||
+  species === 'garryOak'
 
 /** Species order is stable across native drawings and component-aware scene consumers. */
 export type PackageSpeciesId = TreeSpeciesId
@@ -73,7 +94,10 @@ export function packageSpecies(species: TreeSpeciesId): PackageSpeciesId {
 export type TreeForm = 'young' | 'shrub'
 
 /** A row of the tree atlases and one detailed mesh: a species, its young form, or the shrub. */
-export type ConiferSpeciesId = Exclude<TreeSpeciesId, 'aspen' | 'birch' | 'cottonwood'>
+export type ConiferSpeciesId = Exclude<
+  TreeSpeciesId,
+  'aspen' | 'birch' | 'cottonwood' | 'redAlder' | 'bigleafMaple' | 'garryOak'
+>
 export type TreeDrawingId = TreeSpeciesId | `${ConiferSpeciesId}Young` | 'shrub'
 
 /** Every drawing, species first in `TREE_SPECIES_IDS` order so their rows and seeds do not move. */
@@ -84,6 +108,38 @@ export const TREE_DRAWING_IDS: TreeDrawingId[] = [
   ),
   'shrub',
 ]
+
+/**
+ * Original 16 drawing seed slots, preserved so adding new species never moves an existing
+ * drawing's silhouette, mesh or baked-card random stream.
+ */
+const PINNED_DRAWING_SEEDS: Partial<Record<TreeDrawingId, number>> = {
+  pine: 0,
+  spruce: 1,
+  fir: 2,
+  douglasFir: 3,
+  aspen: 4,
+  birch: 5,
+  hemlock: 6,
+  blackSpruce: 7,
+  cottonwood: 8,
+  pineYoung: 9,
+  spruceYoung: 10,
+  firYoung: 11,
+  douglasFirYoung: 12,
+  hemlockYoung: 13,
+  blackSpruceYoung: 14,
+  shrub: 15,
+}
+
+/** Stable seed index per drawing: original 16 stay 0–15, newer drawings follow deterministically. */
+export function drawingSeedIndex(drawing: TreeDrawingId): number {
+  const pinned = PINNED_DRAWING_SEEDS[drawing]
+  if (pinned !== undefined) return pinned
+  const extra = TREE_DRAWING_IDS.filter((id) => PINNED_DRAWING_SEEDS[id] === undefined)
+  const offset = extra.indexOf(drawing)
+  return 16 + (offset >= 0 ? offset : TREE_DRAWING_IDS.indexOf(drawing))
+}
 
 /** The drawing a stem takes. A broadleaf has no young form: its crown is rounded at any height. */
 export function treeDrawing(species: TreeSpeciesId, form?: TreeForm | null): TreeDrawingId {
@@ -150,6 +206,22 @@ export const SPECIES_CROWN_RATIO: Record<TreeSpeciesId, number> = {
   blackSpruce: 0.09,
   // Black cottonwood: the broadest, an open crown on heavy rising limbs.
   cottonwood: 0.24,
+  // Western redcedar: wide buttressed coastal/wet-belt cone on sweeping boughs.
+  westernRedcedar: 0.21,
+  // Western larch: tall, straight, airy conifer with a high clear bole.
+  westernLarch: 0.14,
+  // Ponderosa pine: broader, flatter-topped dry-interior pine on thick orange-red bark.
+  ponderosaPine: 0.18,
+  // Sitka spruce: massive coastal spire, broader and stiffer than interior spruce.
+  sitkaSpruce: 0.21,
+  // Yellow-cedar: narrow subalpine/coastal spire with weeping vertical foliage curtains.
+  yellowCedar: 0.15,
+  // Red alder: slender coastal deciduous along roadsides and riparian edges.
+  redAlder: 0.22,
+  // Bigleaf maple: broad, heavy, wide-spreading coastal broadleaf dome.
+  bigleafMaple: 0.27,
+  // Garry oak: stout, crooked, billowing crown of southern Vancouver Island and the Gulf Islands.
+  garryOak: 0.26,
 }
 
 /** The share-weighted mean crown ratio of a mix, so its species' widths average to the stand's. */
@@ -269,7 +341,7 @@ const SPECIES_CODE_MAP: Record<string, TreeSpeciesId> = {
   PL: 'pine',
   PLI: 'pine',
   P: 'pine',
-  PY: 'pine',
+  PY: 'ponderosaPine',
   PW: 'pine',
   PA: 'pine',
   // Spruces
@@ -278,8 +350,8 @@ const SPECIES_CODE_MAP: Record<string, TreeSpeciesId> = {
   SE: 'spruce',
   SW: 'spruce',
   SB: 'blackSpruce',
-  SS: 'spruce',
-  // Firs, true and Douglas, plus hemlock and cedar — narrow crowns from a road
+  SS: 'sitkaSpruce',
+  // Firs, true and Douglas
   BL: 'fir',
   B: 'fir',
   BA: 'fir',
@@ -288,13 +360,17 @@ const SPECIES_CODE_MAP: Record<string, TreeSpeciesId> = {
   FDI: 'douglasFir',
   FDC: 'douglasFir',
   F: 'douglasFir',
-  // Hemlock has its own drawing; cedar's drooping conical crown reads nearer a hemlock's than a
-  // subalpine fir's spire (1.7% of the cover round Purden Lake, none on Tabor Mountain).
+  // Hemlock, cedars and larch
   HW: 'hemlock',
   HM: 'hemlock',
   H: 'hemlock',
-  CW: 'hemlock',
-  C: 'hemlock',
+  CW: 'westernRedcedar',
+  C: 'westernRedcedar',
+  YC: 'yellowCedar',
+  Y: 'yellowCedar',
+  LW: 'westernLarch',
+  LT: 'westernLarch',
+  L: 'westernLarch',
   // Broadleaves
   AT: 'aspen',
   AC: 'cottonwood',
@@ -304,8 +380,11 @@ const SPECIES_CODE_MAP: Record<string, TreeSpeciesId> = {
   EP: 'birch',
   EA: 'birch',
   E: 'birch',
-  MB: 'aspen',
-  DR: 'aspen',
+  MB: 'bigleafMaple',
+  DR: 'redAlder',
+  D: 'redAlder',
+  QG: 'garryOak',
+  Q: 'garryOak',
   W: 'aspen',
 }
 

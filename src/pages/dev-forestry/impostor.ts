@@ -21,6 +21,7 @@ import {
   SPECIES_CROWN_RATIO,
   TREE_DRAWING_IDS,
   VARIANTS_PER_SPECIES,
+  drawingSeedIndex,
   drawingSpecies,
   type TreeDrawingId,
   type TreeSpeciesId,
@@ -184,6 +185,87 @@ export const TREE_SPECIES_DRAWING: Record<TreeSpeciesId, SpeciesDrawing> = {
     broadleaf: true,
     boleFoot: 0.05,
   },
+  westernRedcedar: {
+    label: 'Western redcedar',
+    crownRatio: SPECIES_CROWN_RATIO.westernRedcedar,
+    crownBase: 0.2,
+    tiers: 16,
+    droop: 1.6,
+    foliage: [64, 96, 52],
+    bark: [118, 86, 68],
+    boleFoot: 0.06,
+  },
+  westernLarch: {
+    label: 'Western larch',
+    crownRatio: SPECIES_CROWN_RATIO.westernLarch,
+    crownBase: 0.48,
+    tiers: 9,
+    droop: 0.5,
+    foliage: [108, 138, 62],
+    bark: [128, 76, 54],
+  },
+  ponderosaPine: {
+    label: 'Ponderosa pine',
+    crownRatio: SPECIES_CROWN_RATIO.ponderosaPine,
+    crownBase: 0.46,
+    tiers: 9,
+    droop: 0.55,
+    foliage: [58, 94, 52],
+    bark: [142, 84, 52],
+    boleFoot: 0.045,
+  },
+  sitkaSpruce: {
+    label: 'Sitka spruce',
+    crownRatio: SPECIES_CROWN_RATIO.sitkaSpruce,
+    crownBase: 0.26,
+    tiers: 13,
+    droop: 0.95,
+    foliage: [44, 84, 74],
+    bark: [96, 82, 76],
+    boleFoot: 0.055,
+  },
+  yellowCedar: {
+    label: 'Yellow-cedar',
+    crownRatio: SPECIES_CROWN_RATIO.yellowCedar,
+    crownBase: 0.22,
+    tiers: 17,
+    droop: 1.75,
+    foliage: [74, 98, 56],
+    bark: [142, 138, 128],
+    nod: 0.04,
+  },
+  redAlder: {
+    label: 'Red alder',
+    crownRatio: SPECIES_CROWN_RATIO.redAlder,
+    crownBase: 0.36,
+    tiers: 0,
+    droop: 0,
+    foliage: [76, 118, 54],
+    bark: [156, 154, 146],
+    broadleaf: true,
+  },
+  bigleafMaple: {
+    label: 'Bigleaf maple',
+    crownRatio: SPECIES_CROWN_RATIO.bigleafMaple,
+    crownBase: 0.32,
+    tiers: 0,
+    droop: 0,
+    foliage: [72, 114, 54],
+    bark: [88, 92, 74],
+    broadleaf: true,
+    boleFoot: 0.06,
+  },
+  garryOak: {
+    label: 'Garry oak',
+    crownRatio: SPECIES_CROWN_RATIO.garryOak,
+    crownBase: 0.3,
+    tiers: 0,
+    droop: 0,
+    foliage: [62, 92, 48],
+    bark: [138, 134, 124],
+    broadleaf: true,
+    boleFoot: 0.055,
+  },
 }
 
 /**
@@ -299,8 +381,8 @@ function blob(
  */
 export function impostorShapes(drawing: TreeDrawingId, variant: number): ImpostorShape[] {
   const spec = TREE_DRAWINGS[drawing]
-  // Species come first in `TREE_DRAWING_IDS`, so each keeps the seed it always had.
-  const random = mulberry32((TREE_DRAWING_IDS.indexOf(drawing) + 1) * 7919 + variant * 104_729)
+  // Pinned seed indices keep existing silhouettes unchanged when new species are appended.
+  const random = mulberry32((drawingSeedIndex(drawing) + 1) * 7919 + variant * 104_729)
   const shapes: ImpostorShape[] = []
 
   // The crown's half-width as a share of the card, which is `crownRatio` of the
@@ -426,7 +508,7 @@ export function impostorShapes(drawing: TreeDrawingId, variant: number): Imposto
  * neighbouring crowns just touch. Same coordinates as one tree's card.
  */
 export function impostorClumpShapes(drawing: TreeDrawingId, variant: number): ImpostorShape[] {
-  const random = mulberry32((TREE_DRAWING_IDS.indexOf(drawing) + 1) * 3571 + variant * 65_537)
+  const random = mulberry32((drawingSeedIndex(drawing) + 1) * 3571 + variant * 65_537)
   const spec = TREE_DRAWINGS[drawing]
   const crownHalf = spec.crownRatio / BILLBOARD_ASPECT / 2
   const slot = 1 / CLUMP_TREES
@@ -475,19 +557,47 @@ export type ImpostorAtlas = {
   rows: number
   cellWidth: number
   cellHeight: number
-  /** Row for each drawing, matching how the layer indexes the atlas. */
+  /** Row for each drawing within its block, matching how the layer indexes the atlas. */
   speciesRow: Record<TreeDrawingId, number>
+  /** Blocks of rows laid side by side (`atlasLayout`; 1 where absent): `columns` counts every block's. */
+  blocks?: number
+  /** The block each drawing's row is in (0 where absent). */
+  speciesBlock?: Record<TreeDrawingId, number>
+}
+
+/** The tallest or widest atlas drawn: what every WebGL device this page runs on uploads as one texture. */
+export const ATLAS_MAX_SIDE = 4096
+
+/**
+ * Where each drawing sits in an atlas of cells `cellHeight` tall: drawings run down a block, a
+ * row each, as far as `ATLAS_MAX_SIDE` allows, and the rest start a block to its right, the
+ * blocks filled evenly. Adding drawings so adds width, never shrinks a cell: sixteen drawings at
+ * 256 px filled one block exactly, and twenty-nine shrank every tree to 141 px before this.
+ */
+export function atlasLayout(cellHeight: number, drawings: readonly TreeDrawingId[] = TREE_DRAWING_IDS) {
+  const perBlock = Math.max(1, Math.floor(ATLAS_MAX_SIDE / cellHeight))
+  const blocks = Math.max(1, Math.ceil(drawings.length / perBlock))
+  const rows = Math.ceil(drawings.length / blocks)
+  const speciesRow = {} as Record<TreeDrawingId, number>
+  const speciesBlock = {} as Record<TreeDrawingId, number>
+  drawings.forEach((drawing, index) => {
+    speciesBlock[drawing] = Math.floor(index / rows)
+    speciesRow[drawing] = index % rows
+  })
+  return { blocks, rows, speciesRow, speciesBlock }
 }
 
 /** Where one cell's top-left sits, in texture coordinates: on a baked atlas, a variant's first view. */
 export function atlasCell(
-  atlas: Pick<ImpostorAtlas, 'columns' | 'rows' | 'speciesRow' | 'azimuths'>,
+  atlas: Pick<ImpostorAtlas, 'columns' | 'rows' | 'speciesRow' | 'azimuths' | 'blocks' | 'speciesBlock'>,
   drawing: TreeDrawingId,
   variant: number,
 ): [number, number] {
   const views = atlas.azimuths ?? 1
-  const variants = Math.max(1, Math.round(atlas.columns / views))
-  const column = (((variant % variants) + variants) % variants) * views
+  const perBlock = atlas.columns / (atlas.blocks ?? 1)
+  const variants = Math.max(1, Math.round(perBlock / views))
+  const column =
+    (atlas.speciesBlock?.[drawing] ?? 0) * perBlock + (((variant % variants) + variants) % variants) * views
   return [column / atlas.columns, atlas.speciesRow[drawing] / atlas.rows]
 }
 
@@ -499,10 +609,11 @@ export function atlasCell(
  * far shell from shimmering.
  */
 export function buildImpostorAtlas(cellHeight = 256, kind: 'tree' | 'clump' = 'tree'): ImpostorAtlas {
+  const { blocks, rows, speciesRow, speciesBlock } = atlasLayout(cellHeight)
   const cellWidth = Math.round(cellHeight * (kind === 'clump' ? CLUMP_ASPECT : BILLBOARD_ASPECT))
   const shapesFor = kind === 'clump' ? impostorClumpShapes : impostorShapes
-  const columns = VARIANTS_PER_SPECIES
-  const rows = TREE_DRAWING_IDS.length
+  const perBlock = VARIANTS_PER_SPECIES
+  const columns = perBlock * blocks
 
   const canvas = document.createElement('canvas')
   canvas.width = cellWidth * columns
@@ -510,11 +621,10 @@ export function buildImpostorAtlas(cellHeight = 256, kind: 'tree' | 'clump' = 't
   const context = canvas.getContext('2d')
   if (!context) throw new Error('This browser gave the 3D stand no 2D canvas to draw its trees on.')
 
-  const speciesRow = {} as Record<TreeDrawingId, number>
-  TREE_DRAWING_IDS.forEach((species, row) => {
-    speciesRow[species] = row
-    for (let variant = 0; variant < columns; variant += 1) {
-      const originX = variant * cellWidth
+  TREE_DRAWING_IDS.forEach((species) => {
+    const row = speciesRow[species]
+    for (let variant = 0; variant < perBlock; variant += 1) {
+      const originX = (speciesBlock[species] * perBlock + variant) * cellWidth
       const originY = row * cellHeight
 
       for (const shape of shapesFor(species, variant)) {
@@ -534,5 +644,5 @@ export function buildImpostorAtlas(cellHeight = 256, kind: 'tree' | 'clump' = 't
     }
   })
 
-  return { canvas, columns, rows, cellWidth, cellHeight, speciesRow }
+  return { canvas, columns, rows, cellWidth, cellHeight, speciesRow, blocks, speciesBlock }
 }

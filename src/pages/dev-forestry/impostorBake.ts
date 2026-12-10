@@ -19,11 +19,19 @@
  * Free of DOM access.
  */
 
-import { CONE_BASE_DIAMETER, TREE_DRAWING_IDS, mulberry32, type ForestMesh, type TreeDrawingId } from './forest'
+import {
+  CONE_BASE_DIAMETER,
+  TREE_DRAWING_IDS,
+  drawingSeedIndex,
+  mulberry32,
+  type ForestMesh,
+  type TreeDrawingId,
+} from './forest'
 import {
   BILLBOARD_ASPECT,
   CLUMP_ASPECT,
   CLUMP_TREES,
+  atlasLayout,
   drawingCrownRatio,
   drawingPalette,
   type AtlasImage,
@@ -43,7 +51,7 @@ const BAKED_CLUMP_VARIANTS = 4
 
 /** The detailed mesh a drawing's variant is baked from and drawn as when the view stops. */
 export function bakedTreeMesh(drawing: TreeDrawingId, variant: number): ForestMesh {
-  return detailedTreeMesh(drawing, TREE_DRAWING_IDS.indexOf(drawing) * BAKED_VARIANTS + variant + 1, 'cards')
+  return detailedTreeMesh(drawing, drawingSeedIndex(drawing) * BAKED_VARIANTS + variant + 1, 'cards')
 }
 
 export type BakedView = {
@@ -279,24 +287,23 @@ let bakedAtlas: ImpostorAtlas | null = null
 function atlasInProgress() {
   const cellHeight = BAKED_CELL_HEIGHT
   const cellWidth = Math.round(cellHeight * BILLBOARD_ASPECT)
-  const columns = BAKED_VARIANTS * BAKED_AZIMUTHS
-  const rows = TREE_DRAWING_IDS.length
+  const { blocks, rows, speciesRow, speciesBlock } = atlasLayout(cellHeight)
+  const perBlock = BAKED_VARIANTS * BAKED_AZIMUTHS
+  const columns = perBlock * blocks
   const width = cellWidth * columns
   const height = cellHeight * rows
   const image: AtlasImage = { width, height, data: new Uint8ClampedArray(width * height * 4) }
   const surface: AtlasImage = { width, height, data: new Uint8ClampedArray(width * height * 4) }
-  const speciesRow = Object.fromEntries(TREE_DRAWING_IDS.map((drawing, row) => [drawing, row])) as Record<
-    TreeDrawingId,
-    number
-  >
-  const bakeRow = (row: number) => {
-    const drawing = TREE_DRAWING_IDS[row]
+  /** Bakes the drawing at `index` in `TREE_DRAWING_IDS` into its row. */
+  const bakeRow = (index: number) => {
+    const drawing = TREE_DRAWING_IDS[index]
+    const blockX = speciesBlock[drawing] * perBlock
     for (let variant = 0; variant < BAKED_VARIANTS; variant += 1) {
       const mesh = bakedTreeMesh(drawing, variant)
       for (let view = 0; view < BAKED_AZIMUTHS; view += 1) {
         const baked = bakeTreeView(mesh, drawing, (view / BAKED_AZIMUTHS) * Math.PI * 2, cellWidth, cellHeight)
-        const originX = (variant * BAKED_AZIMUTHS + view) * cellWidth
-        const originY = row * cellHeight
+        const originX = (blockX + variant * BAKED_AZIMUTHS + view) * cellWidth
+        const originY = speciesRow[drawing] * cellHeight
         for (let y = 0; y < cellHeight; y += 1) {
           const from = y * cellWidth * 4
           const to = ((originY + y) * width + originX) * 4
@@ -315,8 +322,10 @@ function atlasInProgress() {
     cellWidth,
     cellHeight,
     speciesRow,
+    blocks,
+    speciesBlock,
   }
-  return { atlas, rows, bakeRow }
+  return { atlas, drawings: TREE_DRAWING_IDS.length, bakeRow }
 }
 
 /**
@@ -327,7 +336,7 @@ function atlasInProgress() {
 export function bakeImpostorAtlas(): ImpostorAtlas {
   if (bakedAtlas) return bakedAtlas
   const work = atlasInProgress()
-  for (let row = 0; row < work.rows; row += 1) work.bakeRow(row)
+  for (let index = 0; index < work.drawings; index += 1) work.bakeRow(index)
   bakedAtlas = work.atlas
   return bakedAtlas
 }
@@ -351,9 +360,9 @@ export function bakeImpostorAtlasInSteps(
   if (baking) return baking
   baking = (async () => {
     const work = atlasInProgress()
-    for (let row = 0; row < work.rows; row += 1) {
-      work.bakeRow(row)
-      onProgress?.(row + 1, work.rows)
+    for (let index = 0; index < work.drawings; index += 1) {
+      work.bakeRow(index)
+      onProgress?.(index + 1, work.drawings)
       await pause()
     }
     bakedAtlas = work.atlas
@@ -374,8 +383,9 @@ export function bakeClumpAtlas(cellHeight = 128): ImpostorAtlas {
   if (bakedClumps && bakedClumps.cellHeight === cellHeight) return bakedClumps
   const trees = bakeImpostorAtlas()
   const cellWidth = Math.round(cellHeight * CLUMP_ASPECT)
-  const columns = BAKED_CLUMP_VARIANTS
-  const rows = TREE_DRAWING_IDS.length
+  const { blocks, rows, speciesRow, speciesBlock } = atlasLayout(cellHeight)
+  const perBlock = BAKED_CLUMP_VARIANTS
+  const columns = perBlock * blocks
   const width = cellWidth * columns
   const height = cellHeight * rows
   const image: AtlasImage = { width, height, data: new Uint8ClampedArray(width * height * 4) }
@@ -388,10 +398,14 @@ export function bakeClumpAtlas(cellHeight = 128): ImpostorAtlas {
   const source = trees.image!
   const sourceSurface = trees.surface!
   const slot = 1 / CLUMP_TREES
-  TREE_DRAWING_IDS.forEach((drawing, row) => {
+  const treesPerBlock = trees.columns / (trees.blocks ?? 1)
+  TREE_DRAWING_IDS.forEach((drawing) => {
     const crownHalf = drawingCrownRatio(drawing) / BILLBOARD_ASPECT / 2
-    for (let variant = 0; variant < columns; variant += 1) {
-      const random = mulberry32((row + 1) * 3571 + variant * 65_537)
+    const sourceRow = trees.speciesRow[drawing]
+    const sourceX = (trees.speciesBlock?.[drawing] ?? 0) * treesPerBlock
+    for (let variant = 0; variant < perBlock; variant += 1) {
+      // Keyed to the drawing's pinned seed, not its row, so adding species never moves a clump.
+      const random = mulberry32((drawingSeedIndex(drawing) + 1) * 3571 + variant * 65_537)
       const stems = Array.from({ length: CLUMP_TREES }, (_, k) => ({
         centre: (k + 0.5) * slot + (random() - 0.5) * slot * 0.4,
         height: 0.62 + random() * 0.38,
@@ -401,8 +415,8 @@ export function bakeClumpAtlas(cellHeight = 128): ImpostorAtlas {
       stems[Math.floor(random() * CLUMP_TREES)].height = 1
       // Tall trees first: the shorter ones stand in front of them.
       stems.sort((a, b) => b.height - a.height)
-      const originX = variant * cellWidth
-      const originY = row * cellHeight
+      const originX = (speciesBlock[drawing] * perBlock + variant) * cellWidth
+      const originY = speciesRow[drawing] * cellHeight
       for (const stem of stems) {
         // A tree's cell spans this much of the clump card, as `impostorClumpShapes` sets it.
         const span = (slot * 0.55) / crownHalf
@@ -412,11 +426,12 @@ export function bakeClumpAtlas(cellHeight = 128): ImpostorAtlas {
         for (let y = top; y < cellHeight; y += 1) {
           const v = 1 - (1 - (y + 0.5) / cellHeight) / stem.height
           if (v < 0 || v >= 1) continue
-          const sy = row * trees.cellHeight + Math.min(trees.cellHeight - 1, Math.floor(v * trees.cellHeight))
+          const sy = sourceRow * trees.cellHeight + Math.min(trees.cellHeight - 1, Math.floor(v * trees.cellHeight))
           for (let x = left; x <= right; x += 1) {
             const u = ((x + 0.5) / cellWidth - stem.centre) / span + 0.5
             if (u < 0 || u >= 1) continue
-            const sx = stem.cell * trees.cellWidth + Math.min(trees.cellWidth - 1, Math.floor(u * trees.cellWidth))
+            const sx =
+              (sourceX + stem.cell) * trees.cellWidth + Math.min(trees.cellWidth - 1, Math.floor(u * trees.cellWidth))
             const from = (sy * source.width + sx) * 4
             const alpha = source.data[from + 3] / 255
             if (alpha <= 0) continue
@@ -438,11 +453,7 @@ export function bakeClumpAtlas(cellHeight = 128): ImpostorAtlas {
       }
     }
   })
-  const speciesRow = Object.fromEntries(TREE_DRAWING_IDS.map((drawing, row) => [drawing, row])) as Record<
-    TreeDrawingId,
-    number
-  >
-  bakedClumps = { image, surface, columns, rows, cellWidth, cellHeight, speciesRow }
+  bakedClumps = { image, surface, columns, rows, cellWidth, cellHeight, speciesRow, blocks, speciesBlock }
   return bakedClumps
 }
 

@@ -147,6 +147,57 @@ const DETAILED_SPECIES: Record<ConiferSpeciesId, DetailedSpecies> = {
     sprays: 3,
     club: 0.55,
   },
+  // Western redcedar: low, heavy sweeping boughs with a flared butt.
+  westernRedcedar: {
+    crownBase: 0.2,
+    whorls: 28,
+    branches: [4, 6],
+    droop: [0.46, 0.16],
+    roundTop: 0.08,
+    gaps: 0.07,
+    sprays: 4,
+  },
+  // Western larch: tall clean bole, airy horizontal whorls, open crown.
+  westernLarch: {
+    crownBase: 0.48,
+    whorls: 13,
+    branches: [3, 5],
+    droop: [0.12, -0.08],
+    roundTop: 0.35,
+    gaps: 0.24,
+    sprays: 3,
+  },
+  // Ponderosa pine: broad, open, flat-topped crown with heavy level limbs.
+  ponderosaPine: {
+    crownBase: 0.46,
+    whorls: 12,
+    branches: [3, 5],
+    droop: [0.08, -0.14],
+    roundTop: 0.8,
+    gaps: 0.2,
+    sprays: 3,
+  },
+  // Sitka spruce: wide rugged coastal spire with stiff layered whorls.
+  sitkaSpruce: {
+    crownBase: 0.26,
+    whorls: 24,
+    branches: [4, 6],
+    droop: [0.22, 0.02],
+    roundTop: 0.12,
+    gaps: 0.1,
+    sprays: 3,
+  },
+  // Yellow-cedar: narrow weeping spire under a slightly drooping leader.
+  yellowCedar: {
+    crownBase: 0.22,
+    whorls: 30,
+    branches: [5, 6],
+    droop: [0.54, 0.24],
+    roundTop: 0.05,
+    gaps: 0.08,
+    sprays: 4,
+    nod: 0.04,
+  },
 }
 
 /** A young conifer: the same tree before its canopy closed, branched to the ground on fewer whorls. */
@@ -175,11 +226,19 @@ type DetailedBroadleaf = {
   stems?: number
 }
 
-const DETAILED_BROADLEAF: Record<'aspen' | 'birch' | 'cottonwood' | 'shrub', DetailedBroadleaf> = {
+type BroadleafDrawingId = 'aspen' | 'birch' | 'cottonwood' | 'redAlder' | 'bigleafMaple' | 'garryOak' | 'shrub'
+
+const DETAILED_BROADLEAF: Record<BroadleafDrawingId, DetailedBroadleaf & { crooked?: boolean }> = {
   aspen: { crownBase: 0.44, masses: 170, stem: [0.03, 0.008], limbs: 4, limbRadius: 0.012 },
   birch: { crownBase: 0.48, masses: 150, stem: [0.03, 0.008], limbs: 4, limbRadius: 0.012 },
   // A heavy furrowed bole and big rising limbs under an open crown.
   cottonwood: { crownBase: 0.42, masses: 180, stem: [0.05, 0.012], limbs: 5, limbRadius: 0.022 },
+  // Slender coastal deciduous along streams and roadsides.
+  redAlder: { crownBase: 0.36, masses: 165, stem: [0.032, 0.009], limbs: 5, limbRadius: 0.013 },
+  // Massive forked arching limbs under a bulky dome.
+  bigleafMaple: { crownBase: 0.32, masses: 190, stem: [0.06, 0.015], limbs: 6, limbRadius: 0.024 },
+  // Stout gnarled bole splitting into crooked spreading boughs.
+  garryOak: { crownBase: 0.3, masses: 225, stem: [0.055, 0.014], limbs: 6, limbRadius: 0.022, crooked: true },
   // Alder and willow: several stems from one root, leaves from near the ground.
   shrub: { crownBase: 0.1, masses: 150, stem: [0.012, 0.005], limbs: 0, limbRadius: 0, stems: 5 },
 }
@@ -188,9 +247,8 @@ const DETAILED_BROADLEAF: Record<'aspen' | 'birch' | 'cottonwood' | 'shrub', Det
 export function detailedCrownBase(drawing: TreeDrawingId): number {
   if (drawing === 'shrub') return DETAILED_BROADLEAF.shrub.crownBase
   const species = drawingSpecies(drawing)
-  if (species === 'aspen' || species === 'birch' || species === 'cottonwood')
-    return DETAILED_BROADLEAF[species].crownBase
-  const mature = DETAILED_SPECIES[species]
+  if (isBroadleaf(species)) return DETAILED_BROADLEAF[species as Exclude<BroadleafDrawingId, 'shrub'>].crownBase
+  const mature = DETAILED_SPECIES[species as ConiferSpeciesId]
   return (drawing === species ? mature : youngConifer(mature)).crownBase
 }
 
@@ -212,12 +270,25 @@ export const SOLID_SPRAY_SIZE: Record<TreeDrawingId, number> = {
   hemlock: 1.357,
   blackSpruce: 1.458,
   cottonwood: 1.342,
+  westernRedcedar: 1.557,
+  westernLarch: 1.051,
+  ponderosaPine: 1.04,
+  sitkaSpruce: 1.117,
+  yellowCedar: 1.507,
+  redAlder: 1.306,
+  bigleafMaple: 1.208,
+  garryOak: 1.48,
   pineYoung: 1.666,
   spruceYoung: 1.588,
   firYoung: 1.326,
   douglasFirYoung: 1.383,
   hemlockYoung: 1.611,
   blackSpruceYoung: 1.54,
+  westernRedcedarYoung: 1.464,
+  westernLarchYoung: 1.434,
+  ponderosaPineYoung: 1.351,
+  sitkaSpruceYoung: 1.48,
+  yellowCedarYoung: 1.334,
   shrub: 1.322,
 }
 
@@ -238,12 +309,25 @@ export const BOUGH_CARD_SCALE: Record<TreeDrawingId, number> = {
   hemlock: 1.118,
   blackSpruce: 1.006,
   cottonwood: 0.895,
+  westernRedcedar: 0.976,
+  westernLarch: 1.266,
+  ponderosaPine: 1.285,
+  sitkaSpruce: 1.009,
+  yellowCedar: 1.061,
+  redAlder: 1.079,
+  bigleafMaple: 0.987,
+  garryOak: 0.975,
   pineYoung: 1.463,
   spruceYoung: 1.144,
   firYoung: 1.177,
   douglasFirYoung: 1.418,
   hemlockYoung: 1.195,
   blackSpruceYoung: 1.181,
+  westernRedcedarYoung: 1.133,
+  westernLarchYoung: 1.414,
+  ponderosaPineYoung: 1.4,
+  sitkaSpruceYoung: 1.187,
+  yellowCedarYoung: 1.187,
   shrub: 1.165,
 }
 
@@ -270,7 +354,18 @@ export type FoliageBuild = 'solid' | 'cards'
  * cards are taken from. `'solid'` is what the scene package hands the other
  * renderers, which have no spray sheet.
  */
-export function detailedTreeMesh(drawing: TreeDrawingId, seed = 1, foliage: FoliageBuild = 'solid'): ForestMesh {
+export type DetailedTreeOptions = {
+  /** Omit foliage sprays and draw bark-only stems, limbs and fine branch stubs (grey-attack / dead). */
+  bare?: boolean
+}
+
+export function detailedTreeMesh(
+  drawing: TreeDrawingId,
+  seed = 1,
+  foliage: FoliageBuild = 'solid',
+  options: DetailedTreeOptions = {},
+): ForestMesh {
+  const bare = options.bare === true
   const species = drawingSpecies(drawing)
   const positions: number[] = []
   const normals: number[] = []
@@ -412,7 +507,7 @@ export function detailedTreeMesh(drawing: TreeDrawingId, seed = 1, foliage: Foli
   if (isBroadleaf(species)) {
     // A pale stem to the crown, then a few main limbs, then the crown as
     // overlapping leaf masses inside an ellipsoid.
-    const spec = DETAILED_BROADLEAF[drawing === 'shrub' ? 'shrub' : (species as 'aspen' | 'birch' | 'cottonwood')]
+    const spec = DETAILED_BROADLEAF[drawing === 'shrub' ? 'shrub' : (species as Exclude<BroadleafDrawingId, 'shrub'>)]
     const crownBase = spec.crownBase
     const size = SOLID_SPRAY_SIZE[drawing]
     if (spec.stems) {
@@ -434,36 +529,50 @@ export function detailedTreeMesh(drawing: TreeDrawingId, seed = 1, foliage: Foli
         const angle = (i / limbs) * Math.PI * 2 + random() * 0.6
         const from = crownBase + random() * 0.15
         const reach = 0.25 + random() * 0.15
-        tube(
-          [0, 0, from],
-          [Math.cos(angle) * reach, Math.sin(angle) * reach, from + 0.18 + random() * 0.12],
-          spec.limbRadius,
-          spec.limbRadius / 3,
-          4,
-        )
+        if (spec.crooked) {
+          const midAngle = angle + (random() - 0.5) * 0.45
+          const elbow = [
+            Math.cos(midAngle) * reach * 0.55,
+            Math.sin(midAngle) * reach * 0.55,
+            from + 0.1 + random() * 0.08,
+          ]
+          const tip = [Math.cos(angle) * reach, Math.sin(angle) * reach, from + 0.18 + random() * 0.12]
+          tube([0, 0, from], elbow, spec.limbRadius, spec.limbRadius * 0.6, 4)
+          tube(elbow, tip, spec.limbRadius * 0.6, spec.limbRadius / 3, 4)
+        } else {
+          tube(
+            [0, 0, from],
+            [Math.cos(angle) * reach, Math.sin(angle) * reach, from + 0.18 + random() * 0.12],
+            spec.limbRadius,
+            spec.limbRadius / 3,
+            4,
+          )
+        }
       }
     }
     const centre = [0, 0, crownBase + (1 - crownBase) * 0.55]
     const radiusZ = (1 - crownBase) * 0.5
-    for (let i = 0; i < spec.masses; i += 1) {
-      // Uniform in the ellipsoid's volume, then pushed toward its surface,
-      // where the leaves of a real crown are.
-      const theta = random() * Math.PI * 2
-      const cosPhi = random() * 2 - 1
-      const sinPhi = Math.sqrt(1 - cosPhi * cosPhi)
-      const r = 0.55 + 0.45 * Math.cbrt(random())
-      const p = [
-        centre[0] + Math.cos(theta) * sinPhi * r * DETAILED_CROWN_RADIUS * 0.82,
-        centre[1] + Math.sin(theta) * sinPhi * r * DETAILED_CROWN_RADIUS * 0.82,
-        centre[2] + cosPhi * r * radiusZ,
-      ]
-      const direction = [Math.cos(theta + 1.3), Math.sin(theta + 1.3), 0.4 * (random() - 0.5)]
-      spray(p, direction, (0.08 + random() * 0.05) * size, (0.06 + random() * 0.04) * size, centre)
+    if (!bare) {
+      for (let i = 0; i < spec.masses; i += 1) {
+        // Uniform in the ellipsoid's volume, then pushed toward its surface,
+        // where the leaves of a real crown are.
+        const theta = random() * Math.PI * 2
+        const cosPhi = random() * 2 - 1
+        const sinPhi = Math.sqrt(1 - cosPhi * cosPhi)
+        const r = 0.55 + 0.45 * Math.cbrt(random())
+        const p = [
+          centre[0] + Math.cos(theta) * sinPhi * r * DETAILED_CROWN_RADIUS * 0.82,
+          centre[1] + Math.sin(theta) * sinPhi * r * DETAILED_CROWN_RADIUS * 0.82,
+          centre[2] + cosPhi * r * radiusZ,
+        ]
+        const direction = [Math.cos(theta + 1.3), Math.sin(theta + 1.3), 0.4 * (random() - 0.5)]
+        spray(p, direction, (0.08 + random() * 0.05) * size, (0.06 + random() * 0.04) * size, centre)
+      }
     }
   } else {
     const mature = DETAILED_SPECIES[species as ConiferSpeciesId]
     const spec = drawing === species ? mature : youngConifer(mature)
-    const limbBark = foliage === 'cards' ? LIMB_BARK : 1
+    const limbBark = bare ? 1 : foliage === 'cards' ? LIMB_BARK : 1
     const size = SOLID_SPRAY_SIZE[drawing]
     // The leader, bark all the way up; a conifer keeps one stem to the top.
     tube([0, 0, 0], [0, 0, 1], 0.042, 0.006, 8)
@@ -499,13 +608,25 @@ export function detailedTreeMesh(drawing: TreeDrawingId, seed = 1, foliage: Foli
           const along = 0.38 + (k + random() * 0.6) * (0.62 / spec.sprays)
           const at = [0, 1, 2].map((i) => base[i] + (tip[i] - base[i]) * along)
           const direction = [tip[0] - base[0], tip[1] - base[1], tip[2] - base[2] - 0.02]
-          spray(at, direction, length * 0.24 * size, Math.max(0.025, length * 0.16) * size, crownCentre)
+          if (bare) {
+            // Bare dead twigs for grey-attack / skeletal silhouettes.
+            const forkAngle = angle + (k % 2 === 0 ? 0.65 : -0.65)
+            const twigLen = length * (0.28 + 0.14 * (1 - along))
+            const twigTip = [
+              at[0] + Math.cos(forkAngle) * twigLen,
+              at[1] + Math.sin(forkAngle) * twigLen,
+              at[2] - twigLen * 0.15,
+            ]
+            tube(at, twigTip, 0.0045, 0.0018, 3, 1)
+          } else {
+            spray(at, direction, length * 0.24 * size, Math.max(0.025, length * 0.16) * size, crownCentre)
+          }
         }
       }
     }
     // A leader tuft, so the top is a point and not the last whorl; a hemlock's leans over.
     const nod = spec.nod ?? 0
-    spray([nod * 0.5, 0, 0.975], [nod * 20, 0, 1], 0.03, 0.022, crownCentre)
+    if (!bare) spray([nod * 0.5, 0, 0.975], [nod * 20, 0, 1], 0.03, 0.022, crownCentre)
   }
 
   // Exactly unit height: the layer scales a stem by its recorded height, so a

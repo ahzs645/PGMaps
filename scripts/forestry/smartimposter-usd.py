@@ -7,11 +7,20 @@ belongs outside version control.
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import fast_simplification
 import numpy as np
 from pxr import Usd, UsdGeom, UsdShade
+
+VALID_MODEL_ID = re.compile(r"^\w+$")
+
+
+def parse_model_id(value: str) -> str:
+    if not VALID_MODEL_ID.match(value):
+        raise argparse.ArgumentTypeError(f"Invalid SmartImposter model id {value!r}; expected word characters only")
+    return value
 
 
 def reduce_mesh(points, triangles, target):
@@ -105,7 +114,7 @@ def collect(stage):
             yield from transformed(mesh_materials(prim, (2600, 2600)), cache.GetLocalToWorldTransform(prim))
 
 
-def colour(stage, needles):
+def colour(stage, needles, fallback=None):
     for prim in stage.Traverse():
         if not prim.IsA(UsdShade.Shader):
             continue
@@ -115,20 +124,38 @@ def colour(stage, needles):
         value = UsdShade.Shader(prim).GetInput("diffuseColor").Get()
         if value is not None:
             return [12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055 for x in value]
+    if fallback is not None:
+        return fallback
     raise ValueError(f"Missing USD {'foliage' if needles else 'bark'} colour")
 
 
-def as_model(stage, name):
+def as_model(
+    stage,
+    name,
+    *,
+    kind=None,
+    height_m=None,
+    width_m=None,
+    cull=None,
+    lod_scale=None,
+    atlas_resolution=None,
+    solid=False,
+):
     if UsdGeom.GetStageUpAxis(stage) != UsdGeom.Tokens.y:
         raise ValueError("Expected a Y-up Megaplant USD archive")
     grouped = {False: [], True: []}
     for woody, points, triangles in collect(stage):
-        grouped[woody].append((points, triangles))
+        grouped[True if solid else woody].append((points, triangles))
 
-    if not all(grouped.values()):
-        raise ValueError("Expected both bark and foliage in the USD")
+    if solid:
+        if not grouped[True]:
+            raise ValueError("Expected geometry in the USD")
+    elif not all(grouped.values()):
+        raise ValueError("Expected both bark and foliage in the USD (pass --solid for bark/rock-only props)")
     vertices, triangles, bark = [], [], []
     for woody, parts in grouped.items():
+        if not parts:
+            continue
         count = 0
         adjusted = []
         for points, faces in parts:
@@ -145,12 +172,12 @@ def as_model(stage, name):
 
     points = np.concatenate(vertices)
     points = np.column_stack((points[:, 0], -points[:, 2], points[:, 1]))
-    width = np.ptp(points[:, :2], axis=0).max()
-    height = np.ptp(points[:, 2])
-    if min(width, height) <= 0 or not np.isfinite(points).all():
-        raise ValueError("Invalid tree bounds")
-    points[:, :2] /= width
-    points[:, 2] = (points[:, 2] - points[:, 2].min()) / height
+    raw_width = float(np.ptp(points[:, :2], axis=0).max())
+    raw_height = float(np.ptp(points[:, 2]))
+    if min(raw_width, raw_height) <= 0 or not np.isfinite(points).all():
+        raise ValueError("Invalid mesh bounds")
+    points[:, :2] = (points[:, :2] - (points[:, :2].min(axis=0) + points[:, :2].max(axis=0)) * 0.5) / raw_width
+    points[:, 2] = (points[:, 2] - points[:, 2].min()) / raw_height
     faces = np.concatenate(triangles)
     normals = np.zeros_like(points)
     a, b, c = points[faces].transpose(1, 0, 2)
@@ -159,23 +186,52 @@ def as_model(stage, name):
         np.add.at(normals, faces[:, corner], face_normals)
     lengths = np.linalg.norm(normals, axis=1)
     normals /= np.where(lengths > 0, lengths, 1)[:, None]
-    return {
+    bark_colour = colour(stage, False, fallback=[0.42, 0.36, 0.30] if solid else None)
+    foliage_colour = colour(stage, True, fallback=bark_colour if solid else None)
+    result = {
         "id": name,
+        "kind": (4 if solid else 0) if kind is None else kind,
+        "height": round(raw_height, 4) if height_m is None else height_m,
+        "width": round(raw_width, 4) if width_m is None else width_m,
+        "cull": 0 if cull is None else cull,
+        "lodScale": 1 if lod_scale is None else lod_scale,
         "positions": points.round(6).ravel().tolist(),
         "normals": normals.round(6).ravel().tolist(),
         "bark": bark,
         "indices": faces.ravel().tolist(),
-        "palette": {"foliage": colour(stage, True), "bark": colour(stage, False)},
+        "palette": {"foliage": foliage_colour, "bark": bark_colour},
     }
+    if solid:
+        result["solid"] = True
+    if atlas_resolution is not None:
+        result["atlasResolution"] = atlas_resolution
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("model", choices=("pine", "spruce"))
+    parser.add_argument("model", type=parse_model_id, help="Target SmartImposter model ID (e.g. pine, westernRedcedar, stump)")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--kind", type=int, choices=(0, 1, 2, 3, 4), default=None, help="SIPL kind: 0 tree, 1 shrub, 2 plant, 3 grass, 4 rock/solid")
+    parser.add_argument("--height", type=float, default=None, help="Override physical reference height in metres")
+    parser.add_argument("--width", type=float, default=None, help="Override physical reference width in metres")
+    parser.add_argument("--cull", type=float, default=None, help="Draw distance in metres (0 = unlimited)")
+    parser.add_argument("--lod-scale", type=float, default=None, help="Near-mesh <-> impostor LOD distance multiplier")
+    parser.add_argument("--atlas-resolution", type=int, choices=(32, 64), default=None, help="Atlas cell resolution (32 or 64)")
+    parser.add_argument("--solid", action="store_true", help="Treat the asset as solid wood/rock (kind 4 by default, no foliage required)")
     args = parser.parse_args()
-    model = as_model(Usd.Stage.Open(str(args.source)), args.model)
+    model = as_model(
+        Usd.Stage.Open(str(args.source)),
+        args.model,
+        kind=args.kind,
+        height_m=args.height,
+        width_m=args.width,
+        cull=args.cull,
+        lod_scale=args.lod_scale,
+        atlas_resolution=args.atlas_resolution,
+        solid=args.solid,
+    )
     args.output.write_text(json.dumps(model, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"{args.source.name}: {len(model['indices']) // 3:,} triangles for {args.model}")
 
