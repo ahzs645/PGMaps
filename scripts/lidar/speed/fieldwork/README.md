@@ -85,6 +85,12 @@ summary figures come back. The results are written up in
   and `run_part*.json` (download, read and product seconds per tile, the machine) into `tiles.csv`,
   `run.json` and a README, and builds `bem.tif` and `chm.tif`. Keep the shapefile, its values and OUT
   outside the repository.
+  `--format` sets how the measured rasters are stored (LERC + DEFLATE within 5 mm by default),
+  `--plan` lists the tiles still to make. The whole pathway is `docs/lidar-area-products.md`.
+- `run_area_products.py --shp FILE --field F --value V [--value ...] --drive FOLDER`: the launcher
+  for that pathway: starts the VMs, builds the engine on each, waits for Drive consent, hands out
+  each area's tiles and shares a slow machine's, then the mosaics and records. Resumable from its
+  state folder (keep it outside the repository).
 - `compare_tile_dirs.py A B OUT.json`: the same tiles made two ways (the GPU and the CPU path, say),
   compared as written: the share exactly equal, within 0.5, 1 and 10 cm, and cells one fills and the
   other leaves empty.

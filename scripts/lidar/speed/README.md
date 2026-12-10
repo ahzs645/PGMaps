@@ -23,6 +23,9 @@ Colab VM; point clouds and results stay on the VM. Nothing here is part of the a
 largest tiles, metric bands, file format, VRI heights, cost per tile, border hand-over and a 120-tile
 area run); its README lists them and the research note's **Field tests** has the results.
 
+An area's products from a polygon layer to Google Drive, the standard way, are
+`fieldwork/run_area_products.py`; its guide is `docs/lidar-area-products.md`.
+
 An area's own tiles (a licensee's or BCTS's block list) are passed in as arguments or a URL file,
 never written into these scripts.
 

@@ -9,6 +9,9 @@ rasters from Colab to Google Drive.
 Keep an area's polygons, tile list, results and pictures outside the repository: they are a
 licensee's or BCTS's. Only the method and the timings below live here.
 
+The standard pathway now is `docs/lidar-area-products.md`: the Rust engine, any polygon layer,
+and one launcher that runs every step. This page records how the first area was made.
+
 ## The pathway
 
 ### 1. The tile list

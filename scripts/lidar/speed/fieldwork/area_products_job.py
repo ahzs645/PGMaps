@@ -55,6 +55,69 @@ WORK = Path("/content/area_products")
 PAD_M = 3.0
 COMMON = "--albers"  # the exact formula, as the FAIB-match tests ran
 
+# How the measured surfaces (bem.tif, chm.tif, slope_pct.tif) are stored. Measured on 20 tiles of a 2025
+# flight (`storage_formats.py`; docs/research/lidar-pipeline-speed-2026-12-06.md, **Storage**): size
+# against `deflate`, the way every area was stored before --format. LERC within 5 mm keeps every CHM value
+# (stored to the centimetre) and rounds the bare earth to the centimetre at most; the class rasters, the
+# hillshade and the per-tile files are stored as before whatever is chosen.
+FORMATS = {
+    "lerc-deflate": {"compress": "LERC_DEFLATE", "max_z_error": 0.005, "size": "about 0.5", "lossless": False,
+                     "says": "LERC within 5 mm, then DEFLATE (Esri's codec; ArcGIS, QGIS and PGMaps read it)"},
+    "lerc-zstd": {"compress": "LERC_ZSTD", "max_z_error": 0.005, "size": "about 0.5", "lossless": False,
+                  "says": "LERC within 5 mm, then ZSTD (not every ArcGIS release reads ZSTD)"},
+    "deflate": {"compress": "DEFLATE", "predictor": "FLOATING_POINT", "size": "1.00", "lossless": True,
+                "says": "DEFLATE with the floating-point predictor, lossless"},
+    "zstd": {"compress": "ZSTD", "predictor": "FLOATING_POINT", "level": 9, "size": "about 0.98", "lossless": True,
+             "says": "ZSTD level 9 with the floating-point predictor, lossless (ArcMap cannot open ZSTD)"},
+    "lzw": {"compress": "LZW", "predictor": "FLOATING_POINT", "size": "about 1.3", "lossless": True,
+            "says": "LZW with the floating-point predictor, lossless, the widest support"},
+    "none": {"compress": "NONE", "size": "about 3", "lossless": True, "says": "uncompressed"},
+}
+DEFAULT_FORMAT = "lerc-deflate"
+
+
+def format_options(name: str) -> list[str]:
+    """GDAL creation options (KEY=VALUE) for a measured surface in format `name`."""
+    f = FORMATS[name]
+    opts = [f"COMPRESS={f['compress']}"]
+    if "max_z_error" in f:
+        opts.append(f"MAX_Z_ERROR={f['max_z_error']}")
+    if "predictor" in f:
+        opts.append("PREDICTOR=YES" if f["predictor"] == "FLOATING_POINT" else f"PREDICTOR={f['predictor']}")
+    if "level" in f:
+        opts.append(f"LEVEL={f['level']}")
+    return opts
+
+
+def check_format(name: str):
+    """Refuse a format this machine's GDAL (rasterio's and the system's, which both write here) cannot
+    write, before any work: a 16 x 16 float COG written each way and read back."""
+    import tempfile
+
+    import rasterio
+    from osgeo import gdal
+    from rasterio.transform import from_origin
+
+    opts = format_options(name)
+    with tempfile.TemporaryDirectory() as d:
+        a = np.arange(256, dtype=np.float32).reshape(16, 16) / 100
+        a[0, 0] = np.nan
+        p = Path(d) / "r.tif"
+        with rasterio.open(p, "w", driver="COG", width=16, height=16, count=1, dtype="float32", crs="EPSG:3153",
+                           transform=from_origin(0, 16, 1, 1), nodata=np.nan, **{k.lower(): v for k, v in (o.split("=") for o in opts)}) as w:
+            w.write(a, 1)
+        with rasterio.open(p) as r:
+            back = r.read(1)
+            got = (r.compression.name if r.compression else "NONE").upper()
+        want = FORMATS[name]["compress"].replace("LERC_", "LERC").upper()
+        if not np.isnan(back[0, 0]) or np.nanmax(np.abs(back - a)) > FORMATS[name].get("max_z_error", 0) + 1e-6 or want.split("_")[0] not in got.replace("_", ""):
+            raise SystemExit(f"format {name}: rasterio wrote {got} and read back a different raster")
+        q = Path(d) / "g.tif"
+        src = gdal.Open(str(p))
+        if gdal.Translate(str(q), src, format="COG", creationOptions=opts) is None:
+            raise SystemExit(f"format {name}: this machine's GDAL cannot write {opts}")
+    return {"name": name, **{k: v for k, v in FORMATS[name].items() if k != "size"}, "gdal": gdal.__version__, "rasterio_gdal": rasterio.__gdal_version__}
+
 
 def area_polygon(shp: str, field: str, value: str):
     os.environ.setdefault("SHAPE_RESTORE_SHX", "YES")  # shared without its .shx
@@ -135,7 +198,7 @@ def write_tile_tif(out_dir: Path, dst: Path):
         p.unlink()
 
 
-def mosaic(tiles: list[dict], tif_dir: Path, poly, buffer_m: float, out: Path) -> dict:
+def mosaic(tiles: list[dict], tif_dir: Path, poly, buffer_m: float, out: Path, fmt: str = DEFAULT_FORMAT) -> dict:
     import rasterio
     from rasterio.features import geometry_mask
     from rasterio.transform import from_origin
@@ -177,10 +240,10 @@ def mosaic(tiles: list[dict], tif_dir: Path, poly, buffer_m: float, out: Path) -
     del best
     stats = {"width": w, "height": h, "x0": x0, "y1": y1, "cells_in_area": int((~outside).sum()),
              "bem_filled": int(np.isfinite(bem).sum()), "chm_filled": int(np.isfinite(chm).sum())}
+    store = {k.lower(): v for k, v in (o.split("=") for o in format_options(fmt))}
     for name, arr, rs_ in (("bem", bem, "average"), ("chm", chm, "average")):
         with rasterio.open(out / f"{name}.tif", "w", driver="COG", width=w, height=h, count=1, dtype="float32", crs="EPSG:3153",
-                           transform=tr, nodata=np.nan, compress="DEFLATE", predictor="YES", blocksize=512,
-                           overview_resampling=rs_, bigtiff="IF_SAFER") as d:
+                           transform=tr, nodata=np.nan, blocksize=512, overview_resampling=rs_, bigtiff="IF_SAFER", **store) as d:
             d.write(arr, 1)
             d.descriptions = ({"bem": "Bare earth elevation (m, CGVD2013)", "chm": "Canopy height (m)"}[name],)
     return stats
@@ -217,11 +280,19 @@ def main():
     ap.add_argument("--label", default="", help="names this machine's tiles_part*.csv and run_part*.json (default: the part's I)")
     ap.add_argument("--mosaic-only", action="store_true", help="every part done: mosaic OUT/tiles and write the summary")
     ap.add_argument("--derived-only", action="store_true", help="OUT/bem.tif and chm.tif made: add the hillshade, slope and classes")
+    ap.add_argument("--format", default=DEFAULT_FORMAT, choices=list(FORMATS),
+                    help=f"how bem.tif, chm.tif and slope_pct.tif are stored (default {DEFAULT_FORMAT}); used by --mosaic-only and --derived-only")
+    ap.add_argument("--check-format", action="store_true", help="only check that this machine can write --format, and stop")
+    ap.add_argument("--plan", action="store_true", help="only print this part's tiles still to make (PLAN [...]), and stop")
     a = ap.parse_args()
+    if a.check_format:
+        print("FORMAT OK", json.dumps(check_format(a.format)), flush=True)
+        return
     local = WORK / "out"
     (local / "tiles").mkdir(parents=True, exist_ok=True)
     poly = area_polygon(a.shp, a.field, a.value)
     if a.derived_only:
+        a.format_info = check_format(a.format)
         return derived_only(a, poly)
     tiles, listed = index_tiles(poly, a.buffer_m + 25.0)
     order = sorted(tiles, key=lambda t: (-round(t["grid"][1] / 500), t["grid"][0]))
@@ -231,6 +302,7 @@ def main():
         tiles = order
     print("area_ha", round(poly.area / 1e4), "files listed", listed, "tiles", len(tiles), flush=True)
     if a.mosaic_only:
+        a.format_info = check_format(a.format)
         return finish(a, order, poly, listed)
     by = {t["sheet"]: t for t in tiles}
     for t in tiles:
@@ -246,6 +318,13 @@ def main():
         only = set(Path(a.only).read_text().split())
         todo = [t for t in todo if t["sheet"] in only]
     label = a.label or str(i_part)
+    if a.plan:
+        years: dict[str, int] = {}
+        for t in order:
+            years[str(t["year"])] = years.get(str(t["year"]), 0) + 1
+        print("PLAN", json.dumps({"part": a.part, "area_ha": round(poly.area / 1e4), "tiles": len(order), "years": years,
+                                  "band": len(band), "done": len(band) - len(todo), "left": [t["sheet"] for t in todo]}), flush=True)
+        return
     todo_set = {t["sheet"] for t in todo}
     needed_set = todo_set | {s for t in todo for s in t["neighbours"]}
     needed = [t for t in order if t["sheet"] in needed_set]
@@ -413,9 +492,10 @@ def finish(a, order: list[dict], poly, listed: int):
     tm = time.time()
     out = WORK / "mosaic"
     out.mkdir(parents=True, exist_ok=True)
-    run["mosaic"] = mosaic(order, tif_dir, poly, a.buffer_m, out)
+    run["format"] = a.format_info
+    run["mosaic"] = mosaic(order, tif_dir, poly, a.buffer_m, out, a.format)
     run["mosaic"]["seconds"] = round(time.time() - tm, 1)
-    run["derived"] = derived(out, poly)
+    run["derived"] = derived(out, poly, a.format)
     (WORK / "run.json").write_text(json.dumps(run, indent=1))
     (WORK / "README.txt").write_text(readme(run, a) + derived_readme(run["derived"]))
     for p in [out / "bem.tif", out / "chm.tif", *(out / f for f in DERIVED_FILES), WORK / "tiles.csv", WORK / "run.json", WORK / "README.txt"]:
@@ -441,7 +521,7 @@ def class_names(out: Path):
         ds = None
 
 
-def derived(out: Path, poly) -> dict:
+def derived(out: Path, poly, fmt: str = DEFAULT_FORMAT) -> dict:
     """The hillshade, slope and class rasters from out/bem.tif and out/chm.tif, beside them in out, with
     the block sheet's classes, colours and QGIS styles (`../../area-run/mosaic.py`'s), and the hectares
     in each class inside the polygon. Works through GDAL a strip at a time, so the area never has to fit
@@ -489,7 +569,9 @@ def derived(out: Path, poly) -> dict:
         ob.WriteArray(np.round(v, 1), 0, y)
     o = ob = None
     ds = b = None
-    subprocess.run(["gdal_translate", "-q", str(rounded), str(out / "slope_pct.tif"), *mz.COG, "-co", "PREDICTOR=YES", "-co", "RESAMPLING=AVERAGE"], check=True)
+    cog = [o for o in mz.COG if not o.startswith("COMPRESS=")]  # the measured surface takes --format
+    stored = [x for o in format_options(fmt) for x in ("-co", o)]
+    subprocess.run(["gdal_translate", "-q", str(rounded), str(out / "slope_pct.tif"), *cog, *stored, "-co", "RESAMPLING=AVERAGE"], check=True)
     mz.classify(rounded, out / "slope_class.tif", mz.SLOPE_BREAKS, mz.SLOPE_COLOURS, mz.SLOPE_LABELS)
     mz.classify(chm, out / "chm_class.tif", mz.CHM_BREAKS, mz.CHM_COLOURS, mz.CHM_LABELS)
     class_names(out)
@@ -563,13 +645,14 @@ def derived_only(a, poly):
     for f in ("bem.tif", "chm.tif"):
         if not (src / f).exists():
             shutil.copyfile(a.out / f, src / f)
-    d = derived(src, poly)
+    d = derived(src, poly, a.format)
     for f in DERIVED_FILES:
         keep(src / f, a.out)
     rj = a.out / "run.json"
     if rj.exists():
         run = json.loads(rj.read_text())
         run["derived"] = d
+        run["derived_format"] = a.format_info
         (WORK / "run.json").write_text(json.dumps(run, indent=1))
         keep(WORK / "run.json", a.out)
     rd = a.out / "README.txt"
@@ -595,6 +678,7 @@ Processor time over all tiles (decode + products): {run['machine_s'] / 3600:.1f}
 bem.tif   Bare earth elevation, metres above CGVD2013, 1 m cells, BC Albers (EPSG:3153).
 chm.tif   Canopy height model, metres above the bare earth, 1 m cells, same grid.
           Both are Cloud Optimized GeoTIFFs over the area grown by {a.buffer_m:g} m, empty (NaN) outside it.
+          Stored as {FORMATS[a.format]['says']}{'' if FORMATS[a.format]['lossless'] else ' (each value within ' + format(FORMATS[a.format]['max_z_error'] * 1000, 'g') + ' mm of the one computed)'}.
           {m['width']} x {m['height']} cells; {m['cells_in_area']:,} in the area.
 tiles/    The same two layers per LidarBC tile, as FAIB's two-band bem_chm GeoTIFF (band 1 BEM, band 2 CHM).
 tiles.csv One row per tile: the LidarBC file, flight dates, returns, and seconds to download, decode
