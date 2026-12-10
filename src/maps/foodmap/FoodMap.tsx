@@ -45,6 +45,8 @@ import {
   type FoodViolationBucket,
 } from './violationBuckets'
 import type { Restaurant, RestaurantWithStats, HazardRating } from './types'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { restaurantBindings } from './state/web'
 
 type ViolationBucket = FoodViolationBucket
 
@@ -69,7 +71,7 @@ function plural(count: number, noun: string): string {
   return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`
 }
 
-export default function FoodMap() {
+function FoodMapPage() {
   const { restaurants, loading, error, stats } = useRestaurantData()
   const { incidents: crimeIncidents, loading: crimeLoading, error: crimeError } = useCrimeData()
 
@@ -687,5 +689,14 @@ export default function FoodMap() {
         />
       )}
     </>
+  )
+}
+
+/** The Food map, in its own registry (`docs/state-atoms.md`, **Registries**). */
+export default function FoodMap() {
+  return (
+    <ToolState initialValues={restaurantBindings}>
+      <FoodMapPage />
+    </ToolState>
   )
 }

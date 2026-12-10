@@ -1,47 +1,34 @@
+import { AsyncResult, Atom } from 'effect/reactivity'
 import { useEffect, useState } from 'react'
+import { useOwnedRun } from '@/lib/state/web/hooks'
+import { parcelReviewAtom } from '../state/parcelReview'
 import type { Property } from '../types'
-import type { ParcelWorkerReply } from './parcelBylaws.worker'
+import type { ParcelScreen } from './screen'
 
+/**
+ * The selected parcel's bylaw review (`state/parcelReview.ts`). Selecting another parcel, Retry,
+ * clearing the selection and leaving the page each stop the review still going.
+ */
 export function useParcelBylaws(parcel: Property | null) {
   const geometry = parcel?.geometry
   const pid = parcel?.pid ?? null
   const id = parcel?.id
   const [attempt, setAttempt] = useState(0)
-  const [response, setResponse] = useState<{
-    id: string
-    geometry: NonNullable<typeof geometry>
-    attempt: number
-    reply: ParcelWorkerReply
-  }>()
-  const reply =
-    response && response.id === id && response.geometry === geometry && response.attempt === attempt
-      ? response.reply
-      : undefined
+  const [run, ask] = useOwnedRun(parcelReviewAtom)
 
   useEffect(() => {
-    if (!id || !geometry) return
-    let active = true
-    let worker: Worker | undefined
-    const publish = (reply: ParcelWorkerReply) => {
-      if (active) setResponse({ id, geometry, attempt, reply })
-      worker?.terminate()
-    }
-    try {
-      worker = new Worker(new URL('./parcelBylaws.worker.ts', import.meta.url), { type: 'module' })
-      worker.onmessage = (event: MessageEvent<ParcelWorkerReply>) => publish(event.data)
-      worker.onerror = () => publish({ error: 'The parcel review could not load.' })
-      worker.postMessage({ geometry, pid })
-    } catch {
-      queueMicrotask(() => publish({ error: 'This browser could not start the parcel review.' }))
-    }
-    return () => {
-      active = false
-      worker?.terminate()
-    }
-  }, [id, geometry, pid, attempt])
+    if (!id || !geometry) ask(Atom.Reset)
+    else ask({ id, geometry, pid, attempt })
+  }, [ask, id, geometry, pid, attempt])
+
+  const answer = AsyncResult.isSuccess(run) ? run.value : undefined
+  const reply =
+    answer && answer.ask.id === id && answer.ask.geometry === geometry && answer.ask.attempt === attempt
+      ? answer.reply
+      : undefined
 
   return {
-    result: reply?.result,
+    result: reply?.result as ParcelScreen | undefined,
     error: reply?.error,
     retry: () => setAttempt((n) => n + 1),
   }

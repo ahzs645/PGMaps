@@ -593,6 +593,17 @@ src/pages/dev-lidar/state/products.ts
 src/pages/dev-lidar/state/reads.ts
 src/pages/dev-lidar/state/trees.ts
 
+# State atoms, maps part 1 (P6): each map's portable state modules, file by file (state/web.ts left out).
+# Food map (its records are read by the explorer and the score builder too)
+src/maps/foodmap/state/restaurants.ts
+# Air Quality (its monitors are read by the aq map, the explorer and the score builder too)
+src/maps/airquality/state/monitors.ts
+# BC Assessment
+src/maps/bcassessment/bylaws/parcelProtocol.ts
+src/maps/bcassessment/state/parcelReview.ts
+# CCISS
+src/pages/cciss/state/publishedTiles.ts
+
 # Not yet: named DOM-free in AGENTS.md, left out because what they import is a UI module.
 # src/pages/dev-avast/outputs.ts  (gdal.ts imports the toolkit's picked-files, which reads FileSystemEntry)
 

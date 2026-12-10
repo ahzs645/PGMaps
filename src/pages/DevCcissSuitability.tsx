@@ -22,10 +22,11 @@ import { useCcissWorkspace, usePublishedTiles } from './cciss/useCcissWorkspace'
 import { useComparisonSnapshots } from './cciss/useComparisonSnapshots'
 import { useRasterSample, useRasterSource } from './cciss/useRasterSource'
 import type { CcissTraceMethod } from './cciss/workspace'
+import { ToolState } from '@/lib/state/web/ToolState'
 
 const REFERENCE_BGC = '/data/cciss/reference-bgc-1961-1990.tif'
 
-export default function DevCcissSuitability() {
+function CcissPage() {
   useDocumentTitle('CCISS suitability · PGMaps')
   const workspace = useCcissWorkspace()
   const { initial, point, setPoint, selection, renderSource, traceMethod, setAnalysis } = workspace
@@ -188,5 +189,14 @@ export default function DevCcissSuitability() {
         onClose={() => setAnalysis(null)}
       />
     </MapSectionLayout>
+  )
+}
+
+/** CCISS, in its own registry (`docs/state-atoms.md`, **Registries**). */
+export default function DevCcissSuitability() {
+  return (
+    <ToolState>
+      <CcissPage />
+    </ToolState>
   )
 }

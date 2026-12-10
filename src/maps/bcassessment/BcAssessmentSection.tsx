@@ -35,6 +35,8 @@ import type {
   ColorMetric,
   BoundaryLevel,
 } from './types'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { bcAssessmentWorkers } from './state/web'
 
 const REGION_PARAM = ['region'] as const
 const getPropertyId = (property: Property) => property.id
@@ -102,7 +104,7 @@ function isAssessmentBoundarySource(source: string | null): source is Assessment
   return !!source && source in DEFAULT_LEVEL_BY_SOURCE
 }
 
-export default function BcAssessmentSection() {
+function BcAssessmentPage() {
   const isMobileViewport = useIsMobile()
   const [searchParams] = useSearchParams()
   const { properties, loading, error } = useBcAssessmentData()
@@ -574,5 +576,14 @@ function MobileBcAssessmentFeatureCard({
       />
       <div className="mt-3">{parcelBylaws}</div>
     </MobileFeatureCard>
+  )
+}
+
+/** BC Assessment, in its own registry (`docs/state-atoms.md`, **Registries**). */
+export default function BcAssessmentSection() {
+  return (
+    <ToolState initialValues={bcAssessmentWorkers}>
+      <BcAssessmentPage />
+    </ToolState>
   )
 }
