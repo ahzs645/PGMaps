@@ -158,7 +158,6 @@ import {
   PREVIOUS_SITE_MAX_BYTES,
   shelvedWithSaved,
   siteWorthKeeping,
-  untouchedNewSite,
   workspaceHoldsSiteRecords,
 } from './dev-forestry/siteTransition'
 import { loadPreviousSite, savePreviousSite } from './dev-forestry/toolsStorage'
@@ -480,7 +479,6 @@ import {
   createSampleScene,
   corridorExposureToGeoJson,
   draftLineToGeoJson,
-  loadStoredScene,
   pointsToGeoJson,
   samplesToGeoJson,
   sceneBounds,
@@ -532,6 +530,8 @@ import {
 } from './dev-forestry/planLayers'
 import { useVisibilityAnalysis } from './dev-forestry/useVisibilityAnalysis'
 import { visualQualityStart } from './dev-forestry/state/web'
+import { sceneKeyAtom } from './dev-forestry/state/scene'
+import { useAtomValue } from '@effect/atom-react'
 import { useVisualQualityTable } from './dev-forestry/useVisualQualityTable'
 import { ViewpointSummary, useViewpointSummaryPreferences } from './dev-forestry/ViewpointSummary'
 import {
@@ -912,11 +912,6 @@ function previewRecordIsPrevious(record: NonNullable<ReturnType<typeof parsePrev
  * opened gives way to the example: one the reviewer has started on (a spot, one
  * end of a road, a mask, a setting) opens again as they left it.
  */
-function loadInitialScene(): ForestryScene {
-  const stored = loadStoredScene()
-  return stored && !untouchedNewSite(stored) ? stored : createSampleScene()
-}
-
 /** Gallery layers sit under the plan's first label, over the imagery and under the scene's own layers. */
 const planGalleryAnchor: GalleryAnchor = firstSymbolLayerId
 
@@ -973,7 +968,7 @@ function DevForestryVisuals({
     warning: sceneStorageWarning,
     ready: sceneRead,
     revisions: sceneRevisions,
-  } = usePersistentScene(loadInitialScene)
+  } = usePersistentScene()
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   // Brings a step forward, its ribbon pane opened (`useWorkflowPlacement`, placed further down): a new site starts on
   // step 1, and a link to a step goes there rather than clicking a tab that may be folded away.
@@ -1199,7 +1194,8 @@ function DevForestryVisuals({
   const analysis = useVisibilityAnalysis()
   const { run: runAnalysis, cancel: cancelAnalysis } = analysis
   const rawResult = analysis.state.result
-  const key = useMemo(() => sceneFingerprint(scene), [scene])
+  // The run's key for the scene (`sceneFingerprint`): only an edit that changes it stales the run.
+  const key = useAtomValue(sceneKeyAtom)
   const isStale = useMemo(
     () =>
       !!rawResult &&
