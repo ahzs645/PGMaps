@@ -254,6 +254,10 @@
       "reason": "Uses Blob, crypto."
     },
     {
+      "file": "src/pages/dev-forestry-roads/ownDem.ts",
+      "reason": "Fingerprints a kept DEM file: takes a Blob and hashes with crypto.subtle. Reached through project.ts; split the fingerprint from the record's pure rules to clear it."
+    },
+    {
       "file": "src/pages/dev-forestry-roads/pdfMosaicPixels.ts",
       "reason": "Uses Blob, OffscreenCanvas, createImageBitmap."
     },
