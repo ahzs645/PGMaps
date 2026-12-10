@@ -9,6 +9,7 @@ export const CASE_TOKENS = {
   open: '--info',
   settled: '--success',
   notAssessed: '--muted-foreground',
+  evidence: '--primary',
   selected: '--foreground',
 } as const
 export type CaseColourKey = keyof typeof CASE_TOKENS
@@ -25,6 +26,7 @@ export const CASE_FALLBACK: Record<CaseColourKey, string> = {
   open: 'hsl(201.3, 96.3%, 32.2%)',
   settled: 'hsl(142.4, 71.8%, 29.2%)',
   notAssessed: 'hsl(0, 0%, 45.1%)',
+  evidence: 'hsl(0, 0%, 9%)',
   selected: 'hsl(0, 0%, 3.9%)',
 }
 
@@ -45,4 +47,5 @@ export const CASE_STANDING_WORDS: Record<CaseStanding, string> = {
   open: 'Rules waiting on an answer',
   settled: 'Every rule settled',
   notAssessed: 'Not assessed on its date',
+  evidence: 'Footprint evidence review',
 }

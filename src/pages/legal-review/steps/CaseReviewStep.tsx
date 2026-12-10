@@ -15,7 +15,14 @@ import type { ReviewCase } from '@/lib/legal/review/reviewCase'
 import { REVIEW_SCOPES, scopeInstruments, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import type { LegalScenario } from '@/lib/legal/scenarios/scenarios'
-import { approvalFootprintOf, caseFootprint, caseGroundState, ENTERED_IN, type LegalCase } from '../reviewFile'
+import {
+  approvalFootprintOf,
+  caseScopeLabel,
+  caseFootprint,
+  caseGroundState,
+  ENTERED_IN,
+  type LegalCase,
+} from '../reviewFile'
 import { CaseGround } from './CaseGround'
 import { CasePlans } from './CasePlans'
 import { CaseScenarioPanel } from './ScenarioSection'
@@ -34,6 +41,7 @@ export function CaseReviewStep({
   onReplay,
   onGroundRead,
   onReference,
+  onPitAnswer,
   onAddCase,
   landscape,
   shapeCommands,
@@ -47,8 +55,9 @@ export function CaseReviewStep({
   /** The example scenario the case came from, with its other dates. */
   scenario?: LegalScenario
   onReplay?: (id: string, date: string) => void
-  /** Keeps a ground read on its case (`saveCaseGroundRead`). */
+  onPitAnswer: (id: string, key: string, value: string) => void
   onReference: (id: string, key: string, value: string) => void
+  /** Keeps a ground read on its case (`saveCaseGroundRead`). */
   onGroundRead: (read: GroundRead) => void
   /** Adds a case in another scope on the selected case's shape and date. */
   onAddCase?: (scope: ReviewScopeId) => void
@@ -62,7 +71,7 @@ export function CaseReviewStep({
   onStepCase?: (delta: -1 | 1) => void
 }) {
   // The plans mapped over the shape, whose catalogued text a §12.4 or §12.5 claim may cite (`fspSignals`).
-  const shownRead = legalCase ? currentRead(caseGroundState(legalCase)) : undefined
+  const shownRead = legalCase && !legalCase.pitPart ? currentRead(caseGroundState(legalCase)) : undefined
   const fspUnits = unitsFromGroundRead(shownRead)
   const planIds = [...new Set((fspUnits ?? []).filter((u) => !u.sliver).map((u) => u.fspId))]
   const fspTexts = useFspTexts(planIds)
@@ -89,11 +98,12 @@ export function CaseReviewStep({
         <h3 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-foreground">
           <span className="min-w-0">{legalCase.name}</span>
           <Badge tone="neutral" size="sm">
-            {REVIEW_SCOPES[legalCase.scope].label}
+            {caseScopeLabel(legalCase)}
           </Badge>
           <InfoTip label="Advisory findings" showLabel className="font-normal">
-            A raised rule asks for review, never that the case fails, and nothing here decides that an exception
-            applies.
+            {legalCase.pitPart
+              ? 'These checks identify records to verify for this footprint. A title, permit or exemption must be confirmed from its governing instrument.'
+              : 'A raised rule asks for review, never that the case fails, and nothing here decides that an exception applies.'}
           </InfoTip>
         </h3>
         {onStepCase && caseCount !== undefined && caseIndex !== undefined && caseCount > 1 && (
@@ -132,9 +142,12 @@ export function CaseReviewStep({
         />
       )}
       {/* Measured on an area only, so a case without one is not offered it. */}
-      {caseFootprint(legalCase) && <CaseSiteEvidence key={`site-evidence:${legalCase.id}`} legalCase={legalCase} />}
+      {!legalCase.pitPart && caseFootprint(legalCase) && (
+        <CaseSiteEvidence key={`site-evidence:${legalCase.id}`} legalCase={legalCase} />
+      )}
       <CaseGround
         key={`ground:${legalCase.id}`}
+        onAnswer={(key, value) => onPitAnswer(legalCase.id, key, value)}
         onReference={(key, value) => onReference(legalCase.id, key, value)}
         legalCase={legalCase}
         offers={offers}
@@ -143,30 +156,34 @@ export function CaseReviewStep({
         onAddCase={onAddCase}
         shapeCommands={shapeCommands}
       />
-      <CasePlans read={ground.kind === 'current' ? ground.read : undefined} />
-      <CaseReview
-        key={legalCase.id}
-        hints={offerHints(offers, use)}
-        suggestions={suggestedAnswers(legalCase.review, library, offers)}
-        signals={[
-          ...groundSignals(ground.kind === 'current' ? ground.read : undefined, legalCase.review.date),
-          ...landscapeSignals(landscape, legalCase.review.date),
-          ...fspSignals(fspUnits, readTexts(fspTexts, planIds), library, shownRead?.readOn),
-        ]}
-        library={library}
-        instruments={scopeInstruments(legalCase.scope)}
-        review={legalCase.review}
-        onChange={(review) => onChange(legalCase.id, review)}
-        measurements={[]}
-        measures={[]}
-        defaultView="todo"
-        enteredIn={ENTERED_IN}
-        caseLabel={REVIEW_SCOPES[legalCase.scope].caseLabel}
-        approvalFootprint={
-          legalCase.scope === 'landscape' || legalCase.scope === 'view' ? undefined : approvalFootprintOf(legalCase)
-        }
-        testId="legal-review-case"
-      />
+      {!legalCase.pitPart && (
+        <>
+          <CasePlans read={ground.kind === 'current' ? ground.read : undefined} />
+          <CaseReview
+            key={legalCase.id}
+            hints={offerHints(offers, use)}
+            suggestions={suggestedAnswers(legalCase.review, library, offers)}
+            signals={[
+              ...groundSignals(ground.kind === 'current' ? ground.read : undefined, legalCase.review.date),
+              ...landscapeSignals(landscape, legalCase.review.date),
+              ...fspSignals(fspUnits, readTexts(fspTexts, planIds), library, shownRead?.readOn),
+            ]}
+            library={library}
+            instruments={scopeInstruments(legalCase.scope)}
+            review={legalCase.review}
+            onChange={(review) => onChange(legalCase.id, review)}
+            measurements={[]}
+            measures={[]}
+            defaultView="todo"
+            enteredIn={ENTERED_IN}
+            caseLabel={REVIEW_SCOPES[legalCase.scope].caseLabel}
+            approvalFootprint={
+              legalCase.scope === 'landscape' || legalCase.scope === 'view' ? undefined : approvalFootprintOf(legalCase)
+            }
+            testId="legal-review-case"
+          />
+        </>
+      )}
     </div>
   )
 }

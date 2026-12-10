@@ -548,7 +548,24 @@ function measureContext(
   })
   if (!('answer' in outcome)) return failed(outcome.message)
   const { answer } = outcome
+  const result = {
+    layer: layer.id,
+    status: answer.status,
+    ...(answer.status === 'truncated'
+      ? { message: `DataBC holds more than ${MAX_GROUND_FEATURES} records here; only the first are listed.` }
+      : {}),
+  }
   try {
+    if (layer.geometry !== 'area') {
+      const measured = measureNear(
+        layer,
+        answer.rows as LayerAnswer<Lines | Points>['rows'],
+        footprint,
+        overlay,
+        readOn,
+      )
+      return { ...result, ...measured, coveredHa: 0 }
+    }
     const { features, coveredHa, slivers } = measureInstrument(
       layer,
       answer.rows as LayerAnswer['rows'],
@@ -557,16 +574,7 @@ function measureContext(
       overlay,
       readOn,
     )
-    return {
-      layer: layer.id,
-      status: answer.status,
-      ...(answer.status === 'truncated'
-        ? { message: `DataBC holds more than ${MAX_GROUND_FEATURES} records here; only the first are listed.` }
-        : {}),
-      features: features.map(({ geometry: _geometry, ...f }) => f),
-      coveredHa,
-      slivers,
-    }
+    return { ...result, features: features.map(({ geometry: _geometry, ...f }) => f), coveredHa, slivers }
   } catch (e) {
     return failed(e instanceof Error && e.message ? e.message.slice(0, 2000) : 'The read failed.')
   }

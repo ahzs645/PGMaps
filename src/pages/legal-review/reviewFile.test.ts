@@ -3,7 +3,7 @@ import { assess } from '../../../packages/legal-rules/engine/evaluate'
 import { parseFacts, parsePack, releaseKey } from '../../../packages/legal-rules/src/contract'
 import { defaults } from '@/lib/legal/library'
 import { setFact } from '@/lib/legal/review/caseEdits'
-import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
+import { newReviewCase, REVIEW_SCOPES } from '@/lib/legal/review/scopes'
 import { SCENARIOS, scenarioById } from '@/lib/legal/scenarios/scenarios'
 import {
   addCase,
@@ -12,6 +12,7 @@ import {
   CASE_SCHEDULE,
   caseGroundKey,
   caseGroundState,
+  caseScopeLabel,
   caseScenario,
   casePacks,
   emptyReviewFile,
@@ -27,6 +28,7 @@ import {
   updateCase,
 } from './reviewFile'
 import { caseStanding } from './standing'
+import { addPitProject, pitEvidence } from './gravelPit'
 
 const square = {
   type: 'Polygon' as const,
@@ -86,6 +88,51 @@ describe('the legal review file', () => {
     expect(s.raised + s.open + s.settled).toBe(0)
     expect(caseStanding(s)).toBe('notAssessed')
   })
+
+  it.each(['2026-12-09', '2013-06-24'])(
+    'reopens the old block and road selections as footprint evidence on %s',
+    (date) => {
+      const fresh = addPitProject(emptyReviewFile(), defaults, date).file
+      expect(fresh.cases.map((c) => c.review.selected)).toEqual([[], []])
+      expect(fresh.cases.map(caseScopeLabel)).toEqual(['Gravel extraction review', 'Mine access review'])
+
+      const legacy = {
+        ...fresh,
+        cases: fresh.cases.map((c) => {
+          const review = newReviewCase(c.scope, date, defaults)
+          const [pack] = casePacks({ ...c, pitPart: undefined, review }, defaults)
+          const fact = pack.facts.find((f) => f.type === 'boolean')!
+          const record = pitEvidence(c).records.find((r) => r.id === 'permission')!
+          return { ...c, review: setFact(review, pack, fact.id, true), recordReferences: { [record.key]: 'File A-1' } }
+        }),
+      }
+      const { file, notes } = parseReviewFile(JSON.parse(JSON.stringify(legacy)))
+      expect(notes).toEqual([])
+      expect(file).toEqual(legacy)
+      const summaries = summarize(file, defaults)
+      for (const [i, c] of file.cases.entries()) {
+        expect(c.review.selected.length).toBeGreaterThan(0)
+        expect(casePacks(c, defaults)).toEqual([])
+        const summary = summaries[i]
+        expect(summary).toMatchObject({
+          pitPart: c.pitPart,
+          recordsNeeded: pitEvidence(c).outstanding,
+          raised: 0,
+          open: 0,
+          settled: 0,
+          notAssessed: 0,
+        })
+        expect(caseStanding(summary)).toBe('evidence')
+        const record = reviewRecord(file, defaults, date).cases[i]
+        expect(record).not.toHaveProperty('assessment')
+        expect(record).toMatchObject({
+          pitPart: c.pitPart,
+          assessmentDate: date,
+          evidenceReview: { records: expect.arrayContaining([expect.objectContaining({ reference: 'File A-1' })]) },
+        })
+      }
+    },
+  )
 
   it('imports one case a feature, keeping names and leaving out what is not WGS84', () => {
     const data = {

@@ -44,11 +44,14 @@ import {
   type ReviewInterface,
   type ReviewWidget,
 } from './interface/layouts'
-import { addPitProject, bcReviewDay } from './gravelPit'
+import { addPitProject, bcReviewDay, pitFootprints } from './gravelPit'
+import { PIT_SOURCE_REVIEW_DATE } from './pit/types'
 import { ReviewMap } from './ReviewMap'
 import { replayOn, scenarioById, scenarioReview, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import {
   addCase,
+  caseScopeLabel,
+  approvalFootprintOf,
   landscapeOf,
   addScenarioCase,
   caseScenario,
@@ -166,9 +169,31 @@ export default function LegalReviewTool({
     [file, library],
   )
 
+  function updatePitField(id: string, field: 'recordReferences' | 'pitAnswers', key: string, value: string) {
+    setFile((file) => {
+      const c = file.cases.find((item) => item.id === id)
+      if (!c?.pitPart) return file
+      const entries = { ...c[field] }
+      if (value) entries[key] = value
+      else delete entries[key]
+      return updateCase(file, id, { [field]: entries })
+    })
+  }
+
   // --- Example scenarios ------------------------------------------------------------------------
   const [scenariosOpen, setScenariosOpen] = useState(!initialFile.cases.length)
   const scenariosEl = useRef<HTMLDivElement | null>(null)
+  const addWells = (date: string) => {
+    try {
+      const made = addPitProject(file, library, date)
+      setFile(made.file)
+      setSelected(made.id)
+      setFitKey((k) => k + 1)
+      return made.id
+    } catch (e) {
+      fail(e)
+    }
+  }
   const addScenario = useCallback(
     (s: LegalScenario, date?: string) => {
       try {
@@ -207,13 +232,27 @@ export default function LegalReviewTool({
   useEffect(() => {
     if (linked.current) return
     linked.current = true
-    const s = scenarioById(params.get('scenario') ?? '')
-    if (!s) return
+    const scenario = params.get('scenario') ?? ''
+    const wells = scenario === 'wells-gravel-pit'
+    const s = scenarioById(scenario)
+    if (!s && !wells) return
     const next = new URLSearchParams(params)
     next.delete('scenario')
     setParams(next, { replace: true })
-    const existing = file.cases.find((c) => c.scenario === s.id && c.review.date === s.date)
-    const id = existing?.id ?? addScenario(s)
+    let id: string | null | undefined
+    if (wells) {
+      const matching = (part: 'pit' | 'access') =>
+        file.cases.find(
+          (c) =>
+            c.pitPart === part &&
+            c.review.date === PIT_SOURCE_REVIEW_DATE &&
+            approvalFootprintOf(c) === approvalFootprintOf({ shape: pitFootprints[part] }),
+        )
+      id = (matching('access') && matching('pit')?.id) || addWells(PIT_SOURCE_REVIEW_DATE)
+    } else if (s) {
+      const existing = file.cases.find((c) => c.scenario === s.id && c.review.date === s.date)
+      id = existing?.id ?? addScenario(s)
+    }
     if (!id) return
     setSelected(id)
     setPendingStep('review')
@@ -492,7 +531,7 @@ export default function LegalReviewTool({
         onValueChange={(id) => setSelected(id || null)}
         options={[
           ...(file.cases.length ? [] : [{ value: '', label: 'No cases yet' }]),
-          ...file.cases.map((c) => ({ value: c.id, label: `${c.name} · ${REVIEW_SCOPES[c.scope].label}` })),
+          ...file.cases.map((c) => ({ value: c.id, label: `${c.name} · ${caseScopeLabel(c)}` })),
         ]}
       />
     ),
@@ -680,7 +719,7 @@ export default function LegalReviewTool({
   const stepStatus = (id: ReviewEditor): 'done' | 'current' | 'todo' => {
     const done = {
       cases: file.cases.length > 0,
-      review: summaries.some((s) => s.open === 0 && !s.error),
+      review: summaries.some((s) => !s.pitPart && s.open === 0 && !s.error),
       releases: false,
     }[id]
     return id === step ? 'current' : done ? 'done' : 'todo'
@@ -767,15 +806,7 @@ export default function LegalReviewTool({
               scenariosOpen={scenariosOpen}
               onScenariosOpen={setScenariosOpen}
               onAddPit={() => {
-                try {
-                  const made = addPitProject(file, library, bcReviewDay())
-                  setFile(made.file)
-                  setSelected(made.id)
-                  setFitKey((k) => k + 1)
-                  selectWorkflow('review')
-                } catch (e) {
-                  fail(e)
-                }
+                if (addWells(bcReviewDay())) selectWorkflow('review')
               }}
               onAddScenario={(sc, date) => {
                 if (addScenario(sc, date)) selectWorkflow('review')
@@ -798,12 +829,8 @@ export default function LegalReviewTool({
               onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
               scenario={caseScenario(current)}
               onReplay={replay}
-              onReference={(id, key, reference) =>
-                setFile((f) => {
-                  const c = f.cases.find((item) => item.id === id)
-                  return c ? updateCase(f, id, { recordReferences: { ...c.recordReferences, [key]: reference } }) : f
-                })
-              }
+              onReference={(id, key, value) => updatePitField(id, 'recordReferences', key, value)}
+              onPitAnswer={(id, key, value) => updatePitField(id, 'pitAnswers', key, value)}
               onGroundRead={(read) => setFile((f) => saveCaseGroundRead(f, read))}
               landscape={current ? landscapeOf(file, current, library) : undefined}
               shapeCommands={sidebarCommand}

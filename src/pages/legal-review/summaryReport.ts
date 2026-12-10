@@ -1,4 +1,3 @@
-import { pitEvidence } from './gravelPit'
 /**
  * The review as a document to hand on: one page per case, read from the same worklist and standing
  * the review shows (`caseWorklist`), laid out as screening tools that hand a result on lay theirs out
@@ -10,6 +9,9 @@ import { pitEvidence } from './gravelPit'
  */
 import { releaseKey, type Fact, type Pack } from '../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
+import { pitEvidence, pitRecordSources } from './gravelPit'
+import { pitHitGroups } from './pit/ground'
+import { pitAnswerLabel, pitSourceNote, PIT_CHECK_LABELS } from './pit/types'
 import { escapeHtml as h } from '@/lib/escapeHtml'
 import { failedByReason } from '@/lib/legal/ground/groundRecord'
 import { groundInstrument } from '@/lib/legal/groundInstruments'
@@ -22,6 +24,7 @@ import { splitQuestion } from '@/lib/legal/review/worklist'
 import {
   approvalFootprintOf,
   caseGroundState,
+  caseScopeLabel,
   caseWorklist,
   casePacks,
   type LegalCase,
@@ -33,6 +36,8 @@ body { font: 10.5pt/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color
 .case { max-width: 46rem; margin: 0 auto; padding: 2rem 2.25rem; break-after: page; }
 .case:last-child { break-after: auto; }
 h1 { font-size: 16pt; margin: 0 0 .15rem; }
+h3 { font-size: 10.5pt; margin: .9rem 0 .15rem; break-after: avoid; }
+p { margin: .4rem 0; }
 h2 { font-size: 11pt; margin: 1.4rem 0 .4rem; padding-bottom: .2rem; border-bottom: 1px solid #d4d4d4; }
 .meta { color: #555; margin: 0 0 .9rem; }
 .status { border: 1px solid #c9c9c9; border-radius: 6px; padding: .6rem .8rem; margin: .4rem 0 0; }
@@ -56,7 +61,49 @@ const window = (p: Pack) => {
 }
 const askOf = (pack: Pack, fact: Fact) => plainQuestion(pack.id, fact.id) ?? splitQuestion(fact.label).ask
 
+function pitCaseSection(c: LegalCase): string {
+  const evidence = pitEvidence(c)
+  const ground = caseGroundState(c)
+  const mapDate =
+    ground.kind === 'current'
+      ? `DataBC read on ${ground.read.readOn} for a ${ground.read.footprintHa.toFixed(3)} ha footprint.${evidence.asOf ? ` Layers with date fields were screened for ${evidence.asOf}.` : ' Layers describe the records available on the read date.'}`
+      : ground.kind === 'stale'
+        ? `Earlier map evidence requires a new lookup. ${ground.why}`
+        : 'This footprint has no saved map read.'
+  const sections = [
+    `<h1>${h(c.name)}</h1><p class="meta">${h(caseScopeLabel(c))} · assessment date ${h(c.review.date)}</p>`,
+    c.note && `<p>${h(c.note)}</p>`,
+    `<p class="status"><strong>${h(evidence.ownership)}</strong><br>${evidence.outstanding} supporting records still needed.</p>`,
+    `<h2>Mapped evidence</h2><p>${h(mapDate)}</p>`,
+    ...evidence.layers.map(
+      (layer) =>
+        `<div><strong><a href="${h(layer.url)}">${h(layer.title)}</a></strong> · ${h(layer.status)}${layer.message ? `<br><span class="muted">${h(layer.message)}</span>` : ''}${pitHitGroups(
+          layer.hits,
+        )
+          .map(
+            (group) =>
+              `${group.label ? `<p class="small"><strong>${h(group.label)}</strong></p>` : ''}<ul>${group.hits.map((hit) => `<li>${h(hit.id)} · ${h(hit.description)}</li>`).join('')}</ul>`,
+          )
+          .join('')}</div>`,
+    ),
+    `<h2>Project checks</h2><p>Version ${h(evidence.checkVersion)}. ${h(pitSourceNote(c.review.date))}</p>`,
+    ...evidence.checks.map((check) => {
+      const inputs = (check.inputs ?? []).map(
+        (input) => `<li>${h(input.label)} · ${h(pitAnswerLabel(input, evidence.answers[input.id]))}</li>`,
+      )
+      const sources = check.sources.map((s) => `<a href="${h(s.url)}">${h(s.label)}</a>`)
+      return `<div data-pit-check="${h(check.id)}"><h3>${h(check.title)}</h3><p><strong>${h(PIT_CHECK_LABELS[check.status])}</strong> · ${h(check.detail)}</p>${inputs.length ? `<ul>${inputs.join('')}</ul>` : ''}<p class="small">${sources.join(' · ')}</p></div>`
+    }),
+    `<h2>Title and permit records · ${evidence.outstanding} still needed</h2><ul>${evidence.records.map((r) => `<li>${h(r.request)} · ${r.reference.trim() ? 'Reference recorded: ' + h(r.reference) : 'Still needed'}</li>`).join('')}</ul>`,
+    `<p class="small">${pitRecordSources.map((s) => `<a href="${h(s.url)}">${h(s.label)}</a>`).join(' · ')}</p>`,
+    evidence.otherReferences.length > 0 &&
+      `<h2>Other references saved for this footprint and date</h2><ul>${evidence.otherReferences.map((r) => `<li>${h(r.id)} · ${h(r.reference)}</li>`).join('')}</ul>`,
+  ]
+  return `<section class="case" data-case="${h(c.id)}">${sections.filter(Boolean).join('\n')}</section>`
+}
+
 function caseSection(c: LegalCase, library: readonly Pack[]): string {
+  if (c.pitPart) return pitCaseSection(c)
   const scope = REVIEW_SCOPES[c.scope]
   const read = caseWorklist(c, library)
   const head = `<h1>${h(c.name)}</h1><p class="meta">${h(scope.label)} · legal assessment date ${h(c.review.date)}</p>`
@@ -66,21 +113,8 @@ function caseSection(c: LegalCase, library: readonly Pack[]): string {
   const packs = casePacks(c, library)
   const parts: string[] = [head]
 
-  if (c.pitPart) {
-    const evidence = pitEvidence(c)
-    parts.push(`<h2>Parcels and mineral tenures on this footprint</h2><p>${h(evidence.ownership)}</p>`)
-    for (const layer of evidence.layers) {
-      parts.push(
-        `<p><a href="${h(layer.url)}">${h(layer.title)}</a> · ${h(layer.status)}</p><ul>${layer.hits.map((hit) => `<li>${h(hit.id)} · ${h(hit.description)}</li>`).join('')}</ul>`,
-      )
-    }
-    parts.push(
-      `<h2>Title and permit records · ${evidence.outstanding} still needed</h2><ul>${evidence.records.map((r) => `<li>${h(r.request)} · ${r.reference.trim() ? 'Reference recorded: ' + h(r.reference) : 'Still needed'}</li>`).join('')}</ul>`,
-    )
-  }
-
   parts.push(
-    `${c.pitPart ? '<h2>Forestry rule assessment</h2>' : ''}<div class="status" data-outcome="${outcome.kind}"><strong>${h(outcome.headline)}</strong><ol>${outcome.next
+    `<div class="status" data-outcome="${outcome.kind}"><strong>${h(outcome.headline)}</strong><ol>${outcome.next
       .map((s) => `<li>${h(s)}</li>`)
       .join('')}</ol></div>`,
   )

@@ -3,10 +3,9 @@ import { Button } from '@/components/ui/button'
 import { EngineeringTable } from '@/components/ui/engineering-table'
 import { InfoTip } from '@/components/ui/info-tip'
 import { TableFrame } from '@/components/ui/table-frame'
-import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
 import { CASE_COLOURS, CASE_STANDING_WORDS } from './colors'
-import type { CaseSummary } from './reviewFile'
-import { caseStanding } from './standing'
+import { caseScopeLabel, type CaseSummary } from './reviewFile'
+import { caseStanding, recordStatus } from './standing'
 
 /** A case's rules as one bar: raised, waiting, settled, not assessed. */
 function ShareBar({ s }: { s: CaseSummary }) {
@@ -61,6 +60,8 @@ export function FindingsTable({
   const body = useRef<HTMLTableSectionElement>(null)
   // The row that takes the tab stop: the one last moved to, else the chosen case, else the first.
   const [focused, setFocused] = useState<string | null>(null)
+  const withRules = summaries.some((s) => !s.pitPart)
+  const withRecords = summaries.some((s) => s.pitPart)
   const ids = summaries.map((s) => s.id)
   const stop = [focused, selected].find((id) => id && ids.includes(id)) ?? ids[0]
   const onRowKey = (e: KeyboardEvent<HTMLTableRowElement>, id: string) => {
@@ -91,7 +92,7 @@ export function FindingsTable({
     )
   return (
     <div className="lw lw-pane flex min-h-0 flex-1 flex-col p-2" data-testid="legal-review-findings">
-      <TableFrame fill label="Rule counts by case">
+      <TableFrame fill label={withRecords ? 'Review status by case' : 'Rule counts by case'}>
         <EngineeringTable variant="text" selectedTone="primary">
           <thead>
             <tr>
@@ -102,25 +103,37 @@ export function FindingsTable({
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                   Case
                   <InfoTip label="About these counts">
-                    Rules counted across each case’s releases. Raised means a rule asks for review, never that the case
-                    fails. Open rules wait on an answer. Settled means not triggered or not applying on the answers
-                    given. Not assessed means the release in use does not cover the case’s date.
+                    {withRecords && (
+                      <p>Record requests count the documents still needed for each pit or access footprint.</p>
+                    )}
+                    {withRules && (
+                      <p>
+                        Raised rules call for review. Open rules wait on an answer. Settled rules have no trigger or
+                        applicability on the answers given. Unassessed rules fall outside their release dates.
+                      </p>
+                    )}
                   </InfoTip>
                 </span>
               </th>
-              {COLUMNS.map((c) => (
-                <th
-                  key={c.key}
-                  scope="col"
-                  className="border-y border-r border-border/70 bg-muted px-2 py-1 align-bottom font-medium leading-tight w-16 text-right"
-                  title={c.title}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                    <i className="lw-sw" style={{ background: c.colour, margin: 0 }} />
-                    {c.label}
-                  </span>
+              {withRules &&
+                COLUMNS.map((c) => (
+                  <th
+                    key={c.key}
+                    scope="col"
+                    className="border-y border-r border-border/70 bg-muted px-2 py-1 align-bottom font-medium leading-tight w-16 text-right"
+                    title={c.title}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <i className="lw-sw" style={{ background: c.colour, margin: 0 }} />
+                      {c.label}
+                    </span>
+                  </th>
+                ))}
+              {withRecords && (
+                <th scope="col" className="border-y border-r border-border/70 bg-muted px-2 py-1 text-left font-medium">
+                  Record requests
                 </th>
-              ))}
+              )}
             </tr>
           </thead>
           <tbody ref={body}>
@@ -173,18 +186,26 @@ export function FindingsTable({
                       )}
                     </span>
                     <div className="mt-0.5 text-muted-foreground">
-                      {REVIEW_SCOPES[s.scope].label} · <span className="lw-mono">{s.date}</span>
+                      {caseScopeLabel(s)} · <span className="lw-mono">{s.date}</span>
                     </div>
                     {s.error && <div className="mt-0.5 text-muted-foreground">{s.error}</div>}
                     <div style={{ marginTop: 5 }}>
                       <ShareBar s={s} />
                     </div>
                   </td>
-                  {COLUMNS.map((c) => (
-                    <td key={c.key} className="text-right tabular-nums">
-                      {s[c.key]}
-                    </td>
-                  ))}
+                  {withRules &&
+                    (s.pitPart ? (
+                      <td colSpan={COLUMNS.length} aria-label="Evidence review">
+                        —
+                      </td>
+                    ) : (
+                      COLUMNS.map((c) => (
+                        <td key={c.key} className="text-right tabular-nums">
+                          {s[c.key]}
+                        </td>
+                      ))
+                    ))}
+                  {withRecords && <td>{s.recordsNeeded === undefined ? '—' : recordStatus(s.recordsNeeded)}</td>}
                 </tr>
               )
             })}

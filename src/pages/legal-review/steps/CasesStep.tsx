@@ -8,8 +8,8 @@ import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import type { LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import { cn } from '@/lib/utils'
 import { CASE_COLOURS, CASE_STANDING_WORDS } from '../colors'
-import { caseScenario, type CaseSummary, type ReviewFile } from '../reviewFile'
-import { caseStanding } from '../standing'
+import { caseScenario, caseScopeLabel, type CaseSummary, type ReviewFile } from '../reviewFile'
+import { caseStanding, recordStatus } from '../standing'
 import type { ShapeCommands } from './CaseGround'
 import { ScenarioSection } from './ScenarioSection'
 
@@ -72,7 +72,7 @@ export function CasesStep({
     ? file.cases.filter(
         (c) =>
           c.name.toLowerCase().includes(needle) ||
-          REVIEW_SCOPES[c.scope].label.toLowerCase().includes(needle) ||
+          caseScopeLabel(c).toLowerCase().includes(needle) ||
           (c.note ?? '').toLowerCase().includes(needle),
       )
     : file.cases
@@ -97,18 +97,19 @@ export function CasesStep({
               {visibleCases.map((c) => {
                 const s = byId.get(c.id)
                 const standing = s ? caseStanding(s) : 'notAssessed'
-                // The first of Findings by case's counts that is not zero, in its words (each counts rules).
                 const countsHint = !s
                   ? ''
-                  : s.error
-                    ? 'could not be evaluated'
-                    : s.raised
-                      ? `${s.raised} raised`
-                      : s.open
-                        ? `${s.open} ${s.open === 1 ? 'rule' : 'rules'} open`
-                        : s.notAssessed
-                          ? `${s.notAssessed} not assessed`
-                          : 'settled'
+                  : s.recordsNeeded !== undefined
+                    ? recordStatus(s.recordsNeeded)
+                    : s.error
+                      ? 'could not be evaluated'
+                      : s.raised
+                        ? `${s.raised} raised`
+                        : s.open
+                          ? `${s.open} ${s.open === 1 ? 'rule' : 'rules'} open`
+                          : s.notAssessed
+                            ? `${s.notAssessed} not assessed`
+                            : 'settled'
                 return (
                   <li key={c.id}>
                     <button
@@ -129,7 +130,7 @@ export function CasesStep({
                       <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
                       <span className="shrink-0 text-muted-foreground">
                         {c.scenario ? 'Example · ' : ''}
-                        {REVIEW_SCOPES[c.scope].label}
+                        {caseScopeLabel(c)}
                         {countsHint ? ` · ${countsHint}` : ''}
                         {c.shape ? '' : ' · no shape'}
                       </span>

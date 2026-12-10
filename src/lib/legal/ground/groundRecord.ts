@@ -96,6 +96,8 @@ export interface GroundContextRead {
   features: GroundFeature[]
   /** The footprint its features cover, ground two of them share counted once. */
   coveredHa: number
+  /** Joined line lengths or point counts when this context layer measures either. */
+  near?: NearMeasure
   /** Features touching the footprint by less than `SLIVER_HA`; absent in reads made before they were kept apart. */
   slivers?: GroundSliver[]
 }
@@ -412,6 +414,7 @@ function contextRead(value: unknown, at: string): GroundContextRead {
       feature(f, `${at} feature ${i + 1}`),
     ),
     coveredHa: num(o.coveredHa, `${at} coveredHa`),
+    ...(o.near !== undefined ? { near: nearMeasure(o.near, `${at} near`) } : {}),
     ...slivers(o, at),
   }
 }

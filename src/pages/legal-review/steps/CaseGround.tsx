@@ -83,12 +83,14 @@ export function CaseGround({
   legalCase,
   offers,
   onReference,
+  onAnswer,
   onRead,
   onUse,
   onAddCase,
   shapeCommands,
 }: {
   legalCase: LegalCase
+  onAnswer: (key: string, value: string) => void
   onReference: (key: string, value: string) => void
   offers: CaseOffers
   onRead: (read: GroundRead) => void
@@ -189,14 +191,14 @@ export function CaseGround({
   if (legalCase.pitPart)
     return (
       <section className="space-y-2 rounded border p-3">
-        <h4 className="font-semibold">Parcels and mineral tenures on this footprint</h4>
+        <h4 className="font-semibold">Land, mining and access review</h4>
         <Button size="sm" onClick={run} disabled={state.status === 'reading'}>
           Check this footprint
         </Button>
         {state.status === 'reading' && <p role="status">{state.stage}</p>}
         {state.status === 'failed' && <InlineAlert tone="error">{state.error}</InlineAlert>}
         {ground.kind === 'stale' && <InlineAlert tone="warning">{ground.why}Check this footprint again.</InlineAlert>}
-        <PitRecords legalCase={legalCase} onReference={onReference} />
+        <PitRecords legalCase={legalCase} onReference={onReference} onAnswer={onAnswer} />
       </section>
     )
 

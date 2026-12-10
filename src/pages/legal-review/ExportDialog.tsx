@@ -10,6 +10,7 @@ import { downloadText } from '@/lib/download'
 import { assessmentFindingEntries } from '@/lib/legal/review/legalKitFinding'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import { assessCase, reviewRecord, type LegalCase, type ReviewFile } from './reviewFile'
+import { pitFindingEntries } from './pit/findings'
 import { reviewSummaryHtml } from './summaryReport'
 
 const fileName = (title: string | undefined) =>
@@ -39,7 +40,7 @@ export function ExportDialog({
 }) {
   const base = fileName(file.title)
   const json = (data: unknown, name: string) => downloadText(JSON.stringify(data, null, 2), name, 'application/json')
-  const one = selected ? assessCase(selected, library) : null
+  const one = selected && !selected.pitPart ? assessCase(selected, library) : null
   const [summaryOf, setSummaryOf] = useState<SummaryOf>('case')
   const [findingsError, setFindingsError] = useState('')
   const of: SummaryOf = selected ? summaryOf : 'all'
@@ -57,6 +58,10 @@ export function ExportDialog({
     const entries: FindingsReportEntry[] = []
     const issues: { subject: string; message: string }[] = []
     for (const c of file.cases) {
+      if (c.pitPart) {
+        entries.push(...pitFindingEntries(c))
+        continue
+      }
       const result = assessCase(c, library)
       if ('error' in result) {
         issues.push({ subject: c.name, message: result.error })
@@ -74,7 +79,7 @@ export function ExportDialog({
       const text = encodeFindingsReport({
         format: FINDINGS_REPORT_FORMAT,
         producer: 'pgmaps',
-        title: file.title?.trim() || 'Forestry legal review',
+        title: file.title?.trim() || (file.cases.some((c) => c.pitPart) ? 'Legal review' : 'Forestry legal review'),
         entries,
         issues,
       })
@@ -92,8 +97,7 @@ export function ExportDialog({
             <h3 className="flex items-center gap-1.5 font-medium">
               Review summary
               <InfoTip label="About the review summary">
-                Where each case stands and what to do next, the rules to check, the laws that apply, the questions still
-                open, what was ruled out and why, and every answer with what it rests on. Print it from the browser for
+                Each case’s findings, questions, evidence and follow-up records. Use the browser’s print dialog to save
                 a PDF.
               </InfoTip>
             </h3>
@@ -149,8 +153,7 @@ export function ExportDialog({
         <section className="space-y-1">
           <h3 className="font-medium">Reproducible record</h3>
           <p className="text-xs text-muted-foreground">
-            Every case with the shared evaluator&apos;s assessment: its date, the releases, the facts and every finding.
-            Never a binding decision.
+            Each case with its dated assessment or footprint evidence review, including the sources and findings used.
           </p>
           <Button
             type="button"
@@ -176,25 +179,27 @@ export function ExportDialog({
             </p>
           )}
         </section>
-        <section className="space-y-1">
-          <h3 className="font-medium">Selected case for the rules workbench</h3>
-          <p className="text-xs text-muted-foreground">
-            The case as a <code className="break-all text-2xs text-foreground">pgmaps-legal-assessment/v1</code> file,
-            which the legal rules workbench reopens and recalculates.
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={!one || 'error' in one}
-            onClick={() =>
-              one && 'assessment' in one && json(one.assessment, `${base}.${selected!.id}.assessment.json`)
-            }
-          >
-            Download case
-          </Button>
-          {one && 'error' in one && <p className="text-xs text-danger">{one.error}</p>}
-        </section>
+        {!selected?.pitPart && (
+          <section className="space-y-1">
+            <h3 className="font-medium">Selected case for the rules workbench</h3>
+            <p className="text-xs text-muted-foreground">
+              The case as a <code className="break-all text-2xs text-foreground">pgmaps-legal-assessment/v1</code> file,
+              which the legal rules workbench reopens and recalculates.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!one || 'error' in one}
+              onClick={() =>
+                one && 'assessment' in one && json(one.assessment, `${base}.${selected!.id}.assessment.json`)
+              }
+            >
+              Download case
+            </Button>
+            {one && 'error' in one && <p className="text-xs text-danger">{one.error}</p>}
+          </section>
+        )}
       </div>
     </DialogShell>
   )
