@@ -1,7 +1,10 @@
 /**
  * PG Data's web bindings (`docs/state-atoms.md`, **Portable atoms and their bindings**): the
- * browser's data readers, given to the portable atoms through `ToolState`, and the hook a section
- * reads a read's state through. Everything else in `state/` is portable.
+ * browser's data readers and workers, given to the portable atoms through `ToolState`, and the hook a
+ * section reads a read's state through. Everything else in `state/` is portable.
+ *
+ * Keep each `new Worker(new URL('…', import.meta.url))` written out here: Vite finds workers only by
+ * that literal.
  */
 import { useAtomValue } from '@effect/atom-react'
 import * as Cause from 'effect/Cause'
@@ -13,6 +16,7 @@ import { ToolState } from '@/lib/state/web/ToolState'
 import { BC_RFC_ARCGIS_ROOT, loadStudyAreaRegions, studyAreaRegionsToFeatureCollection } from '@/lib/studyArea'
 import type { FloodBasinCollection } from '../floodData'
 import { pgDataReadsAtom, type PgDataReads } from './reads'
+import { warsWinterRangeWorkerAtom, type WinterRangeWorker } from './warsWinterRange'
 
 const browserReads: PgDataReads = {
   url: withBase,
@@ -24,9 +28,19 @@ const browserReads: PgDataReads = {
   rfcRoot: BC_RFC_ARCGIS_ROOT,
 }
 
+const winterRangeWorker: WinterRangeWorker = {
+  start: () => new Worker(new URL('../warsWinterRange.worker.ts', import.meta.url), { type: 'module' }),
+  release: (url) => URL.revokeObjectURL(url),
+}
+
+const browserBindings = [
+  [pgDataReadsAtom, browserReads],
+  [warsWinterRangeWorkerAtom, winterRangeWorker],
+] as const
+
 /** PG Data's registry, with the browser's readers. Each of the two routes (`/pgdata`, `/misc`) mounts one. */
 export function PgDataState({ children }: { children: ReactNode }) {
-  return <ToolState initialValues={[[pgDataReadsAtom, browserReads]]}>{children}</ToolState>
+  return <ToolState initialValues={browserBindings}>{children}</ToolState>
 }
 
 /** A read's state as the sections print it: whether it is going and the failure's message. */

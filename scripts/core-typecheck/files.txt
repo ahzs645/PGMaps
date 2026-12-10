@@ -587,3 +587,4 @@ src/maps/pgdata/state/flood.ts
 src/maps/pgdata/state/bcer.ts
 src/maps/pgdata/state/transit.ts
 src/maps/pgdata/state/water.ts
+src/maps/pgdata/state/warsWinterRange.ts
