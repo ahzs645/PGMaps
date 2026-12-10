@@ -115,6 +115,7 @@ import {
 import { BalanceLineOverlay, BalanceWhatIfPanel, useBalanceWhatIf } from './MassHaulBalanceLine'
 import { MassHaulTables } from './MassHaulTables'
 import { ProfileGroundLayers } from './ProfileGroundLayers'
+import type { GroundJoin, GroundStretch } from './groundLayers'
 import { ProfileSearchBandLayer, SEARCH_BAND_COLOR } from './ProfileSearchBandLayer'
 import type { SearchBandSample } from './profileSearchBand'
 import {
@@ -350,6 +351,76 @@ function TerrainGapBands({
       height={height}
       title={(start, end) => `Missing terrain between ${format(start, 2)} and ${format(end, 2)} m`}
     />
+  )
+}
+
+/**
+ * Shades the road lengths whose ground the regional DEM gives (`groundStretches`): coarse ground read
+ * where the terrain has none, or ahead of it when the person listed it first. Shaded, never hatched,
+ * because the ground there is known, only coarser.
+ */
+function RegionalGroundBands({
+  stretches,
+  joins = [],
+  cellM,
+  x,
+  top,
+  height,
+}: {
+  stretches: readonly GroundStretch[]
+  /** Where the ground passes between the terrain and the regional DEM, with the step there (`groundJoins`). */
+  joins?: readonly GroundJoin[]
+  cellM?: number
+  x: (value: number) => number
+  top: number
+  height: number
+}) {
+  const id = `regional-ground-${useId().replace(/:/g, '')}`
+  const spans = stretches.filter((stretch) => stretch.layer === 'regional')
+  if (!spans.length) return null
+  const size = cellM && Number.isFinite(cellM) ? ` (about ${Math.round(cellM)} m cells)` : ''
+  return (
+    <g pointerEvents="none" data-testid="road-profile-regional-ground">
+      <defs>
+        <pattern id={id} width={5} height={5} patternUnits="userSpaceOnUse">
+          <circle cx={2.5} cy={2.5} r={0.7} fill="#2563eb" opacity={0.35} />
+        </pattern>
+      </defs>
+      {spans.map(({ start, end }) => (
+        <rect
+          key={start}
+          data-regional-ground
+          x={x(start)}
+          y={top}
+          width={Math.max(2, x(end) - x(start))}
+          height={height}
+          fill={`url(#${id})`}
+        >
+          <title>{`Ground from the regional DEM${size} between ${format(start, 2)} and ${format(end, 2)} m`}</title>
+        </rect>
+      ))}
+      {joins.map(({ chainage, stepM }) => {
+        const step = `${stepM > 0 ? '+' : stepM < 0 ? '−' : ''}${Math.abs(stepM).toFixed(1)} m`
+        return (
+          <g key={`join-${chainage}`} data-ground-join={stepM.toFixed(2)}>
+            <line
+              x1={x(chainage)}
+              x2={x(chainage)}
+              y1={top}
+              y2={top + height}
+              stroke="#2563eb"
+              strokeWidth={1}
+              strokeDasharray="3 3"
+              opacity={0.7}
+            />
+            <text x={x(chainage) + 3} y={top + 10} fontSize={9} fill="#2563eb">
+              {step}
+            </text>
+            <title>{`At ${format(chainage, 2)} m the ground passes between the terrain and the regional DEM: the regional DEM is ${Math.abs(stepM).toFixed(1)} m ${stepM < 0 ? 'lower' : 'higher'} there. Neither is moved to meet the other.`}</title>
+          </g>
+        )
+      })}
+    </g>
   )
 }
 
@@ -959,6 +1030,9 @@ export function ProfileChart({
   searchBand,
   onClearSearchBand,
   sheets,
+  groundStretches,
+  groundJoins,
+  regionalCellM,
 }: {
   selectedRange?: RoadSelectionRange
   analysis: RoadAnalysis
@@ -995,9 +1069,16 @@ export function ProfileChart({
   /** The last profile search's band (`shownSearchBand`), drawn behind the ground and formation. */
   searchBand?: readonly SearchBandSample[] | null
   onClearSearchBand?: () => void
+  /** Where the ground comes from which layer, when the road reads more than its terrain (`groundStretches`). */
+  groundStretches?: readonly GroundStretch[]
+  /** The steps where the ground passes between the terrain and the regional DEM (`groundJoins`). */
+  groundJoins?: readonly GroundJoin[]
+  /** The regional DEM's cell size, for the shaded stretches' titles. */
+  regionalCellM?: number
 }) {
   const id = useId().replace(/:/g, '')
   const editable = !terrainOnly && !!onVerticalChange
+  const regionalGround = !!groundStretches?.some((stretch) => stretch.layer === 'regional')
   const ownMeasurement = useChartMeasurement(`${alignment.id}:${analysis.length}:${terrainOnly}:${!!rangePick}`)
   const measurement = sharedMeasurement ?? ownMeasurement
   // Under the plot only a hair of room when the strip below carries the station axis.
@@ -1445,6 +1526,9 @@ export function ProfileChart({
                         ? [{ label: 'Ground', color: ROAD_CHART_COLORS.ground }]
                         : []),
                       ...(fileGround ? [{ label: 'Ground · design file', color: ROAD_CHART_COLORS.ground }] : []),
+                      ...(regionalGround
+                        ? [{ label: 'Ground · regional DEM (dotted)', color: '#2563eb', swatch: 'area' as const }]
+                        : []),
                       {
                         label: alignment.vertical.length ? 'Formation' : 'Formation · follows ground',
                         color: ROAD_CHART_COLORS.design,
@@ -1888,6 +1972,16 @@ export function ProfileChart({
                   top={f.top}
                   height={f.plotHeight}
                 />
+                {groundStretches && (
+                  <RegionalGroundBands
+                    stretches={groundStretches}
+                    joins={groundJoins}
+                    cellM={regionalCellM}
+                    x={f.x}
+                    top={f.top}
+                    height={f.plotHeight}
+                  />
+                )}
                 <SelectionBand range={selectedRange} frame={f} />
                 {!terrainOnly && searchBand && <ProfileSearchBandLayer samples={searchBand} x={f.x} y={f.y} id={id} />}
                 {rangePick?.range && (

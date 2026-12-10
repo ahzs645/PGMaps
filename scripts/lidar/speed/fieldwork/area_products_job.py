@@ -20,7 +20,12 @@ clipped to the polygon. Runs on a GPU VM with `rs_tile` built with `--features g
    `--buffer-m`, NaN outside it. A CHM cell is the highest of the tiles' values (a cell on a seam
    holds returns of both); a bare earth cell comes from the tile whose centre is nearest (the tile
    it lies in), else any tile that has it.
-6. OUT/tiles.csv (one row per tile), OUT/run.json (settings, machine, timings, the GPU check) and
+6. **From the bare earth and CHM** (`derived`, also on its own with `--derived-only` for an area made
+   before it): OUT/hillshade.tif (north-west, 45° up), OUT/slope_pct.tif (Horn's slope in percent, to
+   0.1 %), OUT/slope_class.tif and OUT/chm_class.tif in the block sheet's classes with their colours,
+   QGIS styles for the bare earth and CHM, and OUT/products.json with the hectares in each class
+   inside the polygon. The class rules and styles are `../../area-run/mosaic.py`'s, imported.
+7. OUT/tiles.csv (one row per tile), OUT/run.json (settings, machine, timings, the GPU check) and
    OUT/README.txt (what the files are).
 """
 
@@ -211,10 +216,13 @@ def main():
     ap.add_argument("--only", default="", help="a file of tile sheets, one a line: make only these (to share a slow part's last tiles)")
     ap.add_argument("--label", default="", help="names this machine's tiles_part*.csv and run_part*.json (default: the part's I)")
     ap.add_argument("--mosaic-only", action="store_true", help="every part done: mosaic OUT/tiles and write the summary")
+    ap.add_argument("--derived-only", action="store_true", help="OUT/bem.tif and chm.tif made: add the hillshade, slope and classes")
     a = ap.parse_args()
     local = WORK / "out"
     (local / "tiles").mkdir(parents=True, exist_ok=True)
     poly = area_polygon(a.shp, a.field, a.value)
+    if a.derived_only:
+        return derived_only(a, poly)
     tiles, listed = index_tiles(poly, a.buffer_m + 25.0)
     order = sorted(tiles, key=lambda t: (-round(t["grid"][1] / 500), t["grid"][0]))
     if a.limit:
@@ -407,12 +415,169 @@ def finish(a, order: list[dict], poly, listed: int):
     out.mkdir(parents=True, exist_ok=True)
     run["mosaic"] = mosaic(order, tif_dir, poly, a.buffer_m, out)
     run["mosaic"]["seconds"] = round(time.time() - tm, 1)
+    run["derived"] = derived(out, poly)
     (WORK / "run.json").write_text(json.dumps(run, indent=1))
-    (WORK / "README.txt").write_text(readme(run, a))
-    for p in [out / "bem.tif", out / "chm.tif", WORK / "tiles.csv", WORK / "run.json", WORK / "README.txt"]:
+    (WORK / "README.txt").write_text(readme(run, a) + derived_readme(run["derived"]))
+    for p in [out / "bem.tif", out / "chm.tif", *(out / f for f in DERIVED_FILES), WORK / "tiles.csv", WORK / "run.json", WORK / "README.txt"]:
         if not keep(p, a.out):
             raise SystemExit(f"{a.out} is not mounted")
     print("AREA PRODUCTS DONE", json.dumps({k: v for k, v in run.items() if k != "parts"}), flush=True)
+
+
+DERIVED_FILES = ["hillshade.tif", "slope_pct.tif", "slope_class.tif", "chm_class.tif", "slope_class.tif.aux.xml", "chm_class.tif.aux.xml",
+                 "bem.qml", "chm.qml", "products.json"]
+DERIVED_MARK = "Made from the bare earth and CHM"
+
+
+def class_names(out: Path):
+    """The classes' names beside the class rasters (`<file>.aux.xml`, which QGIS and ArcGIS read): the COG
+    driver keeps the colour table but not the names."""
+    import mosaic as mz
+    from osgeo import gdal
+
+    for f, labels, unit in (("slope_class.tif", mz.SLOPE_LABELS, " %"), ("chm_class.tif", mz.CHM_LABELS, " m")):
+        ds = gdal.Open(str(out / f))
+        ds.GetRasterBand(1).SetCategoryNames(["no data", *(lab + unit for lab in labels)])
+        ds = None
+
+
+def derived(out: Path, poly) -> dict:
+    """The hillshade, slope and class rasters from out/bem.tif and out/chm.tif, beside them in out, with
+    the block sheet's classes, colours and QGIS styles (`../../area-run/mosaic.py`'s), and the hectares
+    in each class inside the polygon. Works through GDAL a strip at a time, so the area never has to fit
+    in memory. Returns the summary also written to out/products.json."""
+    import subprocess
+
+    import geopandas as gpd
+
+    here = Path(__file__).resolve().parent
+    for d in (here.parent.parent / "area-run", here.parent / "area-run"):
+        if (d / "mosaic.py").exists():
+            sys.path.insert(0, str(d))
+            break
+    import mosaic as mz  # the block sheet's classes and styles
+
+    mz.W = WORK / "derived"
+    mz.W.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    bem, chm = out / "bem.tif", out / "chm.tif"
+    gtiff = ["-co", "COMPRESS=DEFLATE", "-co", "TILED=YES", "-co", "BIGTIFF=YES", "-co", "NUM_THREADS=ALL_CPUS"]
+    # gdaldem reads a NaN no-data value as a height, so the bare earth goes to it with -9999 for empty
+    dem = mz.W / "dem_nodata.tif"
+    subprocess.run(["gdalwarp", "-overwrite", "-q", "-srcnodata", "nan", "-dstnodata", "-9999", "-wo", "NUM_THREADS=ALL_CPUS", *gtiff, str(bem), str(dem)], check=True)
+    hs = mz.W / "hs.tif"
+    subprocess.run(["gdaldem", "hillshade", str(dem), str(hs), "-az", "315", "-alt", "45", "-compute_edges", *gtiff], check=True)
+    subprocess.run(["gdal_translate", "-q", str(hs), str(out / "hillshade.tif"), *mz.COG, "-co", "RESAMPLING=AVERAGE"], check=True)
+    slope = mz.W / "slope.tif"
+    subprocess.run(["gdaldem", "slope", str(dem), str(slope), "-p", "-compute_edges", *gtiff], check=True)
+    # slope in percent to 0.1 %, NaN where there is no bare earth
+    ds = mz.gdal.Open(str(slope))
+    b = ds.GetRasterBand(1)
+    nd = b.GetNoDataValue()
+    rounded = mz.W / "slope_pct.tif"
+    o = mz.gdal.GetDriverByName("GTiff").Create(str(rounded), ds.RasterXSize, ds.RasterYSize, 1, mz.gdal.GDT_Float32,
+                                                ["COMPRESS=DEFLATE", "PREDICTOR=3", "TILED=YES", "BIGTIFF=YES", "NUM_THREADS=ALL_CPUS"])
+    o.SetGeoTransform(ds.GetGeoTransform())
+    o.SetProjection(ds.GetProjection())
+    ob = o.GetRasterBand(1)
+    ob.SetNoDataValue(float("nan"))
+    ob.SetDescription("Slope (percent, Horn)")
+    for y in range(0, ds.RasterYSize, 2048):
+        h = min(2048, ds.RasterYSize - y)
+        v = b.ReadAsArray(0, y, ds.RasterXSize, h).astype(np.float32)
+        v[(v == nd) | ~np.isfinite(v)] = np.nan
+        ob.WriteArray(np.round(v, 1), 0, y)
+    o = ob = None
+    ds = b = None
+    subprocess.run(["gdal_translate", "-q", str(rounded), str(out / "slope_pct.tif"), *mz.COG, "-co", "PREDICTOR=YES", "-co", "RESAMPLING=AVERAGE"], check=True)
+    mz.classify(rounded, out / "slope_class.tif", mz.SLOPE_BREAKS, mz.SLOPE_COLOURS, mz.SLOPE_LABELS)
+    mz.classify(chm, out / "chm_class.tif", mz.CHM_BREAKS, mz.CHM_COLOURS, mz.CHM_LABELS)
+    class_names(out)
+    # the polygon on the same grid, for the hectares in each class
+    area = mz.W / "area.geojson"
+    gpd.GeoDataFrame(geometry=[poly], crs=3153).to_file(area, driver="GeoJSON")
+    ds = mz.gdal.Open(str(bem))
+    gt = ds.GetGeoTransform()
+    te = [gt[0], gt[3] + gt[5] * ds.RasterYSize, gt[0] + gt[1] * ds.RasterXSize, gt[3]]
+    mask = mz.W / "mask.tif"
+    subprocess.run(["gdal_rasterize", "-q", "-burn", "1", "-ot", "Byte", "-init", "0", "-te", *map(str, te), "-tr", "1", "1",
+                    "-co", "COMPRESS=DEFLATE", "-co", "TILED=YES", "-co", "BIGTIFF=YES", str(area), str(mask)], check=True)
+    sc, cc = mz.area_shares(out / "slope_class.tif", mask, 9), mz.area_shares(out / "chm_class.tif", mask, 9)
+    summary = {
+        "inside_with_bare_earth_ha": round(int(sc[1:].sum()) / 1e4, 1),
+        "inside_without_bare_earth_ha": round(int(sc[0]) / 1e4, 1),
+        "bare_earth": mz.dem_range(bem, mask),
+        "slope_pct": [{"class": k, "label": lab, "color": c, "ha": round(int(n) / 1e4, 1)}
+                      for k, (lab, c, n) in enumerate(zip(mz.SLOPE_LABELS, mz.SLOPE_COLOURS, sc[1:]), start=1)],
+        "chm_m": [{"class": k, "label": lab, "color": c, "ha": round(int(n) / 1e4, 1)}
+                  for k, (lab, c, n) in enumerate(zip(mz.CHM_LABELS, mz.CHM_COLOURS, cc[1:]), start=1)],
+        "chm_no_data_inside_ha": round(int(cc[0]) / 1e4, 1),
+        "hillshade": "GDAL's gdaldem hillshade of the bare earth: light from 315° (north-west), 45° up, z factor 1",
+        "slope": "GDAL's gdaldem slope (Horn) of the bare earth, in percent, rounded to 0.1 %",
+    }
+    mz.qml_ramp(out / "chm.qml", mz.CHM_STOPS, 0, 40, "canopy ramp of the LiDAR canopy compared page")
+    lo, hi = summary["bare_earth"]["min_m"], summary["bare_earth"]["max_m"]
+    mz.qml_ramp(out / "bem.qml", [(0, (239, 233, 216)), (.35, (196, 206, 160)), (.7, (122, 150, 110)), (1, (38, 66, 52))], lo, hi, "elevation")
+    summary["seconds"] = round(time.time() - t0, 1)
+    (out / "products.json").write_text(json.dumps(summary, indent=1))
+    for p in mz.W.iterdir():
+        p.unlink()
+    print("DERIVED", json.dumps(summary), flush=True)
+    return summary
+
+
+def derived_readme(d: dict) -> str:
+    slope = ", ".join(f"{c['label']} %: {c['ha']:,.0f} ha" for c in d["slope_pct"])
+    canopy = ", ".join(f"{c['label']} m: {c['ha']:,.0f} ha" for c in d["chm_m"])
+    return f"""
+{DERIVED_MARK} ({time.strftime('%Y-%m-%d')}, {d['seconds'] / 60:.0f} min)
+--------------------------------------------------------------
+
+hillshade.tif    The bare earth shaded with light from the north-west (315°), 45° up: 1 to 255, 0 empty.
+                 Lay bem.tif over it at about 50 % transparency for coloured relief.
+slope_pct.tif    Slope of the bare earth, percent (Horn's method, as GDAL and ArcGIS's Slope tool use), to 0.1 %.
+slope_class.tif  The slope in the block sheet's classes: 1 < 20 %, 2 20-30, 3 30-35, 4 35-40, 5 40-50,
+                 6 50-60, 7 60-85, 8 85-95, 9 95 +; 0 empty. The colours are in the file; a slope on a
+                 break is in the class below.
+chm_class.tif    The canopy height in 5 m classes: 1 < 5 m, 2 5-10 ... 8 35-40, 9 40 m +; 0 empty.
+bem.qml, chm.qml QGIS styles for bem.tif and chm.tif (a colour ramp each).
+products.json    Hectares in each class inside the area (not the buffer), and the bare earth's range.
+
+All on the same 1 m BC Albers grid as bem.tif, Cloud Optimized GeoTIFFs.
+Inside the area: {d['inside_with_bare_earth_ha']:,.0f} ha with bare earth, {d['inside_without_bare_earth_ha']:,.0f} ha without (not flown).
+Bare earth {d['bare_earth']['min_m']:.0f} to {d['bare_earth']['max_m']:.0f} m (mean {d['bare_earth']['mean_m']:.0f} m).
+Slope: {slope}.
+Canopy height: {canopy}.
+"""
+
+
+def derived_only(a, poly):
+    """An area mosaicked before the derived step: copy bem.tif and chm.tif off Drive, make the rest, put it
+    back beside them, and add its section to README.txt and run.json."""
+    import shutil
+
+    if str(a.out).startswith("/content/drive") and not os.path.ismount("/content/drive"):
+        raise SystemExit(f"{a.out} is not mounted")
+    src = WORK / "mosaic"
+    src.mkdir(parents=True, exist_ok=True)
+    for f in ("bem.tif", "chm.tif"):
+        if not (src / f).exists():
+            shutil.copyfile(a.out / f, src / f)
+    d = derived(src, poly)
+    for f in DERIVED_FILES:
+        keep(src / f, a.out)
+    rj = a.out / "run.json"
+    if rj.exists():
+        run = json.loads(rj.read_text())
+        run["derived"] = d
+        (WORK / "run.json").write_text(json.dumps(run, indent=1))
+        keep(WORK / "run.json", a.out)
+    rd = a.out / "README.txt"
+    text = rd.read_text() if rd.exists() else ""
+    text = text.split("\n" + DERIVED_MARK)[0].rstrip("\n") + "\n"
+    (WORK / "README.txt").write_text(text + derived_readme(d))
+    keep(WORK / "README.txt", a.out)
+    print("DERIVED DONE", flush=True)
 
 
 def readme(run: dict, a) -> str:

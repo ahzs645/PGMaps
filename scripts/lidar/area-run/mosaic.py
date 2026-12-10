@@ -37,10 +37,7 @@ from scipy import ndimage
 from osgeo import gdal, osr
 
 gdal.UseExceptions()
-SRC, OUT, NAME, AREA = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
-W = Path("/content/mosaic")
-W.mkdir(exist_ok=True)
-OUT.mkdir(parents=True, exist_ok=True)
+W = Path("/content/mosaic")  # working folder; `area_products_job.py` imports the helpers below with its own
 
 COG = ["-of", "COG", "-co", "COMPRESS=DEFLATE", "-co", "BLOCKSIZE=512", "-co", "BIGTIFF=YES", "-co", "NUM_THREADS=ALL_CPUS"]
 SLOPE_BREAKS = [20, 30, 35, 40, 50, 60, 85, 95]
@@ -236,6 +233,10 @@ def qml_ramp(path: Path, stops, lo, hi, label):
 
 
 def main():
+    global SRC, OUT, NAME, AREA
+    SRC, OUT, NAME, AREA = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
+    W.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     # Local copies: GDAL reads the Drive mount slowly in small pieces.
     local = W / "src"
     local.mkdir(exist_ok=True)

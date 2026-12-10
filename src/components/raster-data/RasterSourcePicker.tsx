@@ -22,6 +22,8 @@ export function RasterSourcePicker({
   onYear,
   exclude = [],
   onFit,
+  startAdding = false,
+  placeholder,
 }: {
   themes: readonly RasterTheme[]
   value: string
@@ -32,10 +34,14 @@ export function RasterSourcePicker({
   exclude?: readonly string[]
   /** Fits the map to a link or files the person adds. */
   onFit?: (bounds: LonLatBounds) => void
+  /** Opens the form for one's own source at first: a theme with nothing built in to choose. */
+  startAdding?: boolean
+  /** Shown while nothing is chosen. */
+  placeholder?: string
 }) {
   const mine = useMyRasterSources()
   const [othersOpen, setOthersOpen] = useState(false)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(startAdding)
   const groups = sourcesByTheme(themes).map((g) => ({
     ...g,
     sources: g.sources.filter((s) => !exclude.includes(s.id)),
@@ -46,7 +52,13 @@ export function RasterSourcePicker({
   const chosen: RasterSource | undefined = [...readable.flatMap((g) => g.sources), ...own].find((s) => s.id === value)
   return (
     <div className="space-y-1" data-testid="raster-source-picker">
-      <StyledSelect className="w-full" value={value} onValueChange={onChange} aria-label="Data source">
+      <StyledSelect
+        className="w-full"
+        value={value}
+        onValueChange={onChange}
+        aria-label="Data source"
+        placeholder={placeholder}
+      >
         {readable
           .filter((g) => g.sources.length)
           .map((g) => (

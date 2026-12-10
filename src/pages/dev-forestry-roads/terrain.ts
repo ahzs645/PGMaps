@@ -733,6 +733,17 @@ export interface TerrainImportNeeds {
   units?: { files: string[]; stated: string | null }
   /** Files whose elevations name no vertical datum. */
   verticalDatum?: { files: string[] }
+  /**
+   * A GeoTIFF too large to read whole (`ownDem.ts`): which part to read and at what cells. The view
+   * and the roads are in the file's projection, where the import knows them.
+   */
+  window?: {
+    file: string
+    info: import('./ownDem').OwnDemInfo
+    view?: [number, number]
+    roads?: import('./ownDem').Box
+    suggested: import('./ownDem').OwnDemWindowChoice
+  }
 }
 export interface TerrainImportAnswers {
   /** The CRS of point clouds that carry none. Never overrides a CRS a file states. */
@@ -740,6 +751,8 @@ export interface TerrainImportAnswers {
   verticalReference?: string
   /** Metres per drawing unit, as the person stated it for a drawing that asked. */
   unitM?: number
+  /** The part of a large GeoTIFF to read, and its cells. */
+  window?: import('./ownDem').OwnDemWindowChoice
 }
 /**
  * A terrain import stopped to ask. It is an error only until someone answers: `needs` says what to
@@ -814,10 +827,39 @@ export async function importTerrainWithAnswers<T>(
   throw Error('The terrain import kept asking for the same details. Check the files and try again.')
 }
 
+/**
+ * Imports a bare-earth GeoTIFF. A file too large to read whole (`readsByWindow`: over 4,194,304 cells
+ * or 64 MB) is read by window instead (`ownDem.ts`): the import asks which part and at what cells
+ * (`TerrainImportNeeds.window`), with the datum when that is missing too, and the terrain records the
+ * file so more of it can be read later.
+ */
 export async function loadRaster(
   file: File,
   verticalReference: string,
-): Promise<{ metadata: TerrainMetadata; source: TerrainSource }> {
+  large: {
+    window?: import('./ownDem').OwnDemWindowChoice
+    where?: import('./ownDemImport').OwnDemWhere
+    signal?: AbortSignal
+  } = {},
+): Promise<{ metadata: TerrainMetadata; source: TerrainSource; summary?: string }> {
+  // The header alone says whether the file is read whole; a file this reader cannot open is left to
+  // the whole read below, which says why.
+  const ownDem = await import('./ownDemImport')
+  const header = await ownDem.readOwnDemHeader(file).catch(() => null)
+  const { readsByWindow } = await import('./ownDem')
+  if (header && readsByWindow(header)) {
+    const datum = verticalReference.trim()
+    if (!datum || !large.window)
+      throw new TerrainImportQuestion(
+        `${file.name} is too large to read whole: choose the part to read${datum ? '' : ' and state its vertical datum'}.`,
+        {
+          window: ownDem.ownDemWindowNeed(header, large.where ?? {}),
+          ...(datum ? {} : { verticalDatum: { files: [file.name] } }),
+        },
+      )
+    if (datum.length > 300) throw Error('Shorten the vertical datum to at most 300 characters.')
+    return ownDem.readOwnDem(file, header, large.window, large.where ?? {}, datum, large.signal)
+  }
   if (!verticalReference.trim())
     throw new TerrainImportQuestion(
       `${file.name} does not say what its elevations are measured from. State its vertical datum to import it.`,
@@ -832,7 +874,7 @@ export async function loadRaster(
     height = image.getHeight(),
     keys = image.getGeoKeys()
   if (width < 2 || height < 2 || width * height > MAX_ROAD_RASTER_CELLS)
-    throw Error('Use a cropped GeoTIFF with 2–4,194,304 native cells. No automatic downsampling is applied.')
+    throw Error('Use a GeoTIFF with 2–4,194,304 native cells, or a projected one in metres, which is read by window.')
   if (image.getSamplesPerPixel() !== 1) throw Error('Use a single-band bare-earth terrain elevation GeoTIFF.')
   if (image.fileDirectory.ModelTransformation)
     throw Error('Reproject a rotated raster to a north-up GeoTIFF before importing.')

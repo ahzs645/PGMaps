@@ -99,6 +99,16 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/forestry/road-design',
   },
   {
+    id: 'road-own-dems',
+    label: 'Your own terrain files',
+    detail:
+      'Bare-earth GeoTIFFs too large to read whole, kept so the road designer can read the next piece when a road runs past the one read.',
+    role: 'work',
+    note: 'Removed with the last project that names it. A project opens without it; only reading further needs the file again.',
+    databases: [{ name: 'pgmaps-forestry-roads-dems-v1' }],
+    href: '/dev/forestry/road-design',
+  },
+  {
     id: 'visual-quality',
     label: 'Visual quality',
     detail:

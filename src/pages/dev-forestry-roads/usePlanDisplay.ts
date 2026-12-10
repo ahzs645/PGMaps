@@ -95,6 +95,8 @@ export function usePlanDisplay() {
   // A part-transparent overlay, so it can sit over either imagery layer.
   const [showCanopy, setShowCanopy] = useState(false)
   const [showForestData, setShowForestData] = useState(false)
+  // A terrain raster of the person's own (a bare earth, hillshade or slope GeoTIFF), drawn by view window.
+  const [showTerrainData, setShowTerrainData] = useState(false)
   // Reference layers from the layer gallery (docs/layer-gallery.md): kept in this browser, never in the project.
   const gallery = useLayerGallery('road')
   const [galleryOpen, setGalleryOpen] = useState(false)
@@ -148,6 +150,8 @@ export function usePlanDisplay() {
     setShowCanopy,
     showForestData,
     setShowForestData,
+    showTerrainData,
+    setShowTerrainData,
     gallery,
     galleryIdentify,
     galleryReadBlocked,
