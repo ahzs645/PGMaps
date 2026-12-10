@@ -1,4 +1,4 @@
-import { useAtom } from '@effect/atom-react'
+import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
@@ -62,6 +62,7 @@ import { MapLayersPane } from '@/components/map-layers/MapLayersPane'
 import { IMAGERY_BASEMAPS, useStoredImageryBasemap } from '@/components/ui/map-satellite-imagery'
 import { storePlan } from './store'
 import { planAtom } from './state/plan'
+import { shownAtom, shownChoiceAtom, shownFor } from './state/shown'
 import { ToolState } from '@/lib/state/ToolState'
 import { AreaStep } from './steps/AreaStep'
 import { BlocksStep } from './steps/BlocksStep'
@@ -93,7 +94,12 @@ export interface BlockPlannerProps {
  */
 export default function BlockPlanner(props: BlockPlannerProps) {
   return (
-    <ToolState initialValues={[[planAtom, props.initialPlan]]}>
+    <ToolState
+      initialValues={[
+        [planAtom, props.initialPlan],
+        [shownChoiceAtom, shownFor(props.initialPlan)],
+      ]}
+    >
       <BlockPlannerPage {...props} />
     </ToolState>
   )
@@ -118,22 +124,16 @@ function BlockPlannerPage({
   )
   const [saving, setSaving] = useState(!storageBroken)
   const [selectedBlock, setSelectedBlock] = useState<string | null>(initialPlan.blocks[0]?.id ?? null)
-  const [shownState, setShownState] = useState({
-    schedule: initialPlan.reviewSchedule,
-    year: initialPlan.area.startYear,
-  })
+  const setShownState = useAtomSet(shownChoiceAtom)
+  const shown = useAtomValue(shownAtom)
   const years = periodYears(plan.area.startYear)
-  const shown = {
-    schedule: plan.schedules.some((s) => s.id === shownState.schedule) ? shownState.schedule : plan.reviewSchedule,
-    year: years.includes(shownState.year) ? shownState.year : years[0],
-  }
   const setShown = useCallback(
     (next: { schedule?: string; year?: number }) => setShownState((current) => ({ ...current, ...next })),
-    [],
+    [setShownState],
   )
   const [fitKey, setFitKey] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const analysis = usePlanAnalysis(plan, shown)
+  const analysis = usePlanAnalysis()
   // The old forest layer is the session's: never written to the plan or its record.
   const [oldForestMapOn, setOldForestMapOn] = useState(false)
   const oldForestMap = useOldForestMap(plan, shown, oldForestMapOn)
@@ -329,7 +329,7 @@ function BlockPlannerPage({
       })
     }, 900)
     return () => window.clearInterval(timer)
-  }, [playing, years])
+  }, [playing, years, setShownState])
 
   const { active: galleryIdentifying, setActive: setGalleryIdentifying } = galleryIdentify
   // A drawing takes the map's clicks: *What's here?* stands down for it.
