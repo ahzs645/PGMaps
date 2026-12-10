@@ -6,6 +6,7 @@ import {
   cancelLayout,
   layoutEntriesAtom,
   layoutRunAtom,
+  OUTSIDE_DESIGNER,
   type CableLayoutClient,
 } from './cableLayout'
 
@@ -62,5 +63,13 @@ describe('support search', () => {
     await tick()
     expect(signals[1].aborted).toBe(true)
     expect(registry.get(layoutEntriesAtom).has('d1')).toBe(false)
+  })
+
+  it('outside the designer’s registry says so, instead of failing on a worker', async () => {
+    const registry = testRegistry()
+    registry.set(layoutRunAtom('d1'), { kind: 'search', key: 'k1', input })
+    await tick()
+    expect(registry.get(layoutEntriesAtom).get('d1')).toMatchObject({ status: 'error', error: OUTSIDE_DESIGNER })
+    expect(OUTSIDE_DESIGNER).toMatch(/outside the road designer’s ToolState/)
   })
 })

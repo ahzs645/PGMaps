@@ -7,6 +7,7 @@ import { createDemoProject, demoTerrain, loadLidarTerrain, roadProjection, start
 import { startInvestigationDesign } from './investigationWorkspace'
 import type { Coordinate, RoadProject } from './types'
 import { useRoadWorkspace, type RoadWorkspace } from './useRoadWorkspace'
+import { ToolState } from '@/lib/state/web/ToolState'
 
 vi.mock('./terrain', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./terrain')>()
@@ -66,8 +67,10 @@ async function openWorkspace() {
     })
     return null
   }
+  // Each mount has its own registry, as each visit to the designer does: the project and its
+  // history are an atom kept alive in it (`state/workspace.ts`).
   await act(async () => {
-    renderer = create(createElement(Harness))
+    renderer = create(createElement(ToolState, null, createElement(Harness)))
   })
   // Startup loads and analyses the default scenario; CI runners need more than waitFor's 1 s default.
   await vi.waitFor(() => expect(workspace.ready).toBe(true), { timeout: 5000 })
@@ -416,7 +419,8 @@ describe('a drag in the undo history', () => {
     await dragTo(clock, 810)
     await dragTo(clock, 820)
     await act(async () => workspace.editGesture('cancel'))
-    expect(workspace.project).toEqual(kept)
+    // The very state the drag started from, not its old points committed again.
+    expect(workspace.project).toBe(kept)
     expect(steps()).toBe(rows + 1)
     await act(async () => workspace.undo())
     expect(workspace.project.alignments).toEqual(start.alignments)
@@ -429,5 +433,30 @@ describe('a drag in the undo history', () => {
     expect(workspace.canRedo).toBe(true)
     await act(async () => workspace.redo())
     expect(workspace.project).toEqual(kept)
+  }, 30_000)
+})
+
+describe('an edit committed after parsing', () => {
+  it('keeps what it did not change as the same objects, names only its change, and commits nothing when invalid', async () => {
+    await openWorkspace()
+    const before = workspace.project
+    const rows = workspace.historyRows().length
+    const edited = structuredClone(before)
+    edited.settings = { ...edited.settings, maxGradePercent: edited.settings.maxGradePercent + 1 }
+    await act(async () => workspace.commitParsed(edited, undefined, true))
+    expect(workspace.project.settings.maxGradePercent).toBe(before.settings.maxGradePercent + 1)
+    // Parsing rebuilds every part; sharing after it puts the unchanged ones back.
+    workspace.project.alignments.forEach((road, i) => expect(road).toBe(before.alignments[i]))
+    expect(workspace.project.terrain).toBe(before.terrain)
+    const history = workspace.historyRows()
+    expect(history).toHaveLength(rows + 1)
+    expect(history.at(-1)!.label).toBe('Design settings')
+
+    const now = workspace.project
+    await act(async () => {
+      expect(() => workspace.commitParsed({ ...now, alignments: [] }, undefined, true)).toThrow()
+    })
+    expect(workspace.project).toBe(now)
+    expect(workspace.historyRows()).toHaveLength(rows + 1)
   }, 30_000)
 })

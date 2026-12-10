@@ -31,7 +31,15 @@ export interface CableLayoutClient {
   analyze(input: CableLayoutInput, layout: LayoutToAnalyse, options: CableLayoutCallOptions): Promise<CableLayoutResult>
 }
 
-const noClient = () => Promise.reject(Error('No cable-layout worker was given.'))
+/**
+ * What a cable component outside the designer's registry gets: atom-react's default registry has no
+ * worker, so its search or check says where the component is rather than failing on a worker.
+ */
+export const OUTSIDE_DESIGNER =
+  'This cable component is rendered outside the road designer’s ToolState, so it has no cable-layout worker: ' +
+  'render it inside the designer’s page, or give `cableLayoutClientAtom` in a test registry.'
+
+const noClient = () => Promise.reject(Error(OUTSIDE_DESIGNER))
 
 export const cableLayoutClientAtom = Atom.make<CableLayoutClient>({ search: noClient, analyze: noClient }).pipe(
   Atom.keepAlive,

@@ -1,3 +1,4 @@
+import { useToolRegistry } from '@/lib/state/web/ToolState'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { stationBounds } from '@/lib/forestry/canopy/chmView'
@@ -32,6 +33,7 @@ export function Icesat2Section({
   analysis: Pick<RoadAnalysis, 'stations'>
 }) {
   const key = icesat2Key(terrain, alignment.id)
+  const registry = useToolRegistry()
   const run = useIcesat2Run(key)
   const unavailable =
     terrain.kind === 'demo'
@@ -48,10 +50,10 @@ export function Icesat2Section({
   const tooLarge = box && (box[2] - box[0]) * (box[3] - box[1]) > ICESAT2_MAX_BOX_DEG2
 
   const start = () => {
-    if (!box || getIcesat2Run(key)?.status === 'running') return
+    if (!box || getIcesat2Run(registry, key)?.status === 'running') return
     const source = terrainFromMetadata(terrain)
-    if (!source) return setIcesat2Error(key, 'The terrain is not loaded in this session.')
-    startIcesat2Check(key, {
+    if (!source) return setIcesat2Error(registry, key, 'The terrain is not loaded in this session.')
+    startIcesat2Check(registry, key, {
       box,
       elevationAt: (lon, lat) => source.elevationAt(lon, lat),
       terrainName: terrain.name,
@@ -138,7 +140,7 @@ export function Icesat2Section({
             {result ? 'Check again' : 'Check against ICESat-2'}
           </Button>
           {run?.status === 'running' && (
-            <Button size="sm" variant="ghost" onClick={() => cancelIcesat2Check(key)}>
+            <Button size="sm" variant="ghost" onClick={() => cancelIcesat2Check(registry, key)}>
               Cancel
             </Button>
           )}

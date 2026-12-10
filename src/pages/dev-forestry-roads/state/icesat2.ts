@@ -5,9 +5,9 @@
  * Never in the project file: the photons are read again on request, and a check belongs to the
  * terrain it was made on. Portable: the network and the GeoTIFF reader are services.
  *
- * Both live in the web app's registry (`canopy/icesat2Store.ts`), so a check lasts the visit and keeps
- * running while its section is folded or the designer is left, as the module's map and the section's
- * promise did; Cancel interrupts it, which aborts its reads and forgets it.
+ * Both live in the designer's registry (`canopy/icesat2Store.ts`), so a check keeps running while its
+ * section is folded or Review is left, for as long as the designer is open; Cancel interrupts it,
+ * which aborts its reads and forgets it.
  */
 import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'

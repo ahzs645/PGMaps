@@ -2017,7 +2017,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     if (busy) return false
     try {
       // Keep unchanged parts as they were, so the undo history names only what this edit changed.
-      w.commit(shareUnchanged(project, parseProject(next)))
+      w.commitParsed(next)
       w.setError('')
       return true
     } catch (cause) {
@@ -2507,7 +2507,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     commit: (next, label) => {
       if (busy) return false
       try {
-        w.commit(shareUnchanged(project, parseProject(next)), true, label, true)
+        w.commitParsed(next, label, true)
         w.setError('')
         return true
       } catch (cause) {
