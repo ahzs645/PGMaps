@@ -12,12 +12,11 @@ import { Atom } from 'effect/reactivity'
 import * as Stream from 'effect/Stream'
 import { toolRuntime } from '@/lib/state/runtime'
 import { Fetch, type FetchFn } from '@/lib/state/services'
-import { noWorker, type WorkerStarter } from '@/lib/state/worker'
+import { noWorker, workerConnection, type WorkerStarter } from '@/lib/state/worker'
 import { clusterBoxes } from '../geometry'
 import type { BBox, Candidate, Piece } from '../types'
 import { vriFeaturesFromGeoJson, vriQueryUrl, VRI_PAGE_SIZE, type VriFeature, type VriPiece } from '../vriFill'
-import type { AvastWorkerResponse } from '../workerProtocol'
-import { workerSession } from './workerSession'
+import { isLastAvastReply, type AvastAsk, type AvastWorkerResponse } from '../workerProtocol'
 
 export type VriFillState = {
   status: 'idle' | 'fetching' | 'intersecting' | 'done' | 'error'
@@ -67,10 +66,13 @@ export const vriWorkerAtom = Atom.make<WorkerStarter>(noWorker('the VRI fill')).
 )
 
 export const vriSessionAtom = Atom.make((get) => {
-  const session = workerSession<AvastWorkerResponse>(get(vriWorkerAtom).start, {
+  const session = workerConnection<AvastAsk, AvastWorkerResponse>(get(vriWorkerAtom).start, {
     idOf: (reply) => reply.runId,
-    last: (reply) => reply.type === 'done' || reply.type === 'cancelled' || reply.type === 'error',
-    failure: 'The VRI worker failed.',
+    last: isLastAvastReply,
+    post: (ask, runId) => ({ ...ask, runId }),
+    // A run its page no longer waits for (Cancel, a newer run) is stopped in the worker, which is kept.
+    cancel: (runId) => ({ type: 'cancel', runId }),
+    startFailure: 'The VRI worker failed.',
   })
   get.addFinalizer(() => session.stop())
   return session
@@ -154,20 +156,18 @@ export const vriFillAtom = toolRuntime
             projectedDate: dates[dates.length - 1] ?? null,
             message: `Intersecting ${features.length.toLocaleString('en-CA')} VRI polygons with the blocks…`,
           })
-          yield* session
-            .ask((runId) => ({ type: 'vri', runId, candidates, avastPieces, vri: features, minPieceHa }))
-            .pipe(
-              Stream.runForEach((reply): Effect.Effect<void, Error | FillCancelled> => {
-                if (reply.type === 'vri-candidate') {
-                  store.pieces.push(...reply.pieces)
-                  emit({ done: reply.index + 1 })
-                  return Effect.void
-                }
-                if (reply.type === 'cancelled') return Effect.fail(new FillCancelled())
-                if (reply.type === 'error') return Effect.fail(Error(reply.message))
+          yield* session.ask({ type: 'vri', candidates, avastPieces, vri: features, minPieceHa }).pipe(
+            Stream.runForEach((reply): Effect.Effect<void, Error | FillCancelled> => {
+              if (reply.type === 'vri-candidate') {
+                store.pieces.push(...reply.pieces)
+                emit({ done: reply.index + 1 })
                 return Effect.void
-              }),
-            )
+              }
+              if (reply.type === 'cancelled') return Effect.fail(new FillCancelled())
+              if (reply.type === 'error') return Effect.fail(Error(reply.message))
+              return Effect.void
+            }),
+          )
           emit({ status: 'done', message: '' })
         })
         yield* run.pipe(

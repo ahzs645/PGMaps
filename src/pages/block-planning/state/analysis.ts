@@ -74,7 +74,7 @@ export const lastAnalysisAtom = Atom.make<PlanAnalysis | undefined>(undefined).p
   Atom.withLabel('block-planning:last-analysis'),
 )
 
-/** The run for the current input: one worker, terminated when the input changes or nobody reads it. */
+/** The run for the current input: one worker, terminated when it answers, when the input changes or nobody reads it. */
 export const analysisRunAtom = Atom.make((get) => {
   const { input, reason } = get(calculationInputAtom)
   if (reason) return Effect.succeed<PlanAnalysis | undefined>(undefined)

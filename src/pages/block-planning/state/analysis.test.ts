@@ -92,6 +92,15 @@ describe('the patch run as atoms', () => {
     expect(worker.started.every((w) => w.terminated)).toBe(true)
   })
 
+  it('terminates the worker once it answers, while the run keeps its result', async () => {
+    const worker = inProcessWorker()
+    const { settle, stop } = planner(samplePlan(), worker)
+    expect((await settle()).status).toBe('ready')
+    expect(worker.started).toHaveLength(1)
+    expect(worker.started[0].terminated).toBe(true)
+    stop()
+  })
+
   it('says why a plan is not ready, and reports the worker’s error with the last result kept', async () => {
     let failing = false
     const worker = inProcessWorker(() => (failing ? 'The engine failed.' : undefined))

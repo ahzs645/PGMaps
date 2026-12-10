@@ -135,4 +135,33 @@ describe('a shared worker connection', () => {
     expect(failed).toMatchObject({ _tag: 'WorkerFailure', message: 'Could not start.' })
     expect(connection.waiting()).toBe(0)
   })
+
+  it('posts an ask with its id under the worker’s own name, and a cancel when an ask is interrupted', async () => {
+    const w = fakeWorkers()
+    const connection = workerConnection<Ask, Reply>(w.start, {
+      idOf: (reply) => reply.id,
+      last: (reply) => !reply.progress,
+      post: (ask, runId) => ({ ...ask, runId }),
+      cancel: (runId) => ({ kind: 'cancel', runId }),
+    })
+    const a = collect(connection.ask({ kind: 'a' }))
+    const b = collect(connection.ask({ kind: 'b' }))
+    await tick()
+    expect(w.made[0].sent).toEqual([
+      { kind: 'a', runId: 1 },
+      { kind: 'b', runId: 2 },
+    ])
+    // B answered: its end posts nothing. A interrupted while waiting: the worker is told, and kept.
+    w.reply({ id: 2, answer: 'B' })
+    expect(await Effect.runPromise(Fiber.join(b))).toEqual([{ id: 2, answer: 'B' }])
+    await Effect.runPromise(Fiber.interrupt(a))
+    expect(w.made[0].sent.slice(2)).toEqual([{ kind: 'cancel', runId: 1 }])
+    expect(w.made[0].terminated).toBe(false)
+    // A stop fails what waits and posts no cancel.
+    const c = collect(connection.ask({ kind: 'c' }))
+    await tick()
+    connection.stop()
+    await Effect.runPromise(Fiber.await(c))
+    expect(w.made[0].sent.slice(3)).toEqual([{ kind: 'c', runId: 3 }])
+  })
 })

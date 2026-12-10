@@ -11,7 +11,6 @@ import * as Cause from 'effect/Cause'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Queue from 'effect/Queue'
-import type * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
 /** The worker could not start or reported an error outside its own answer. */
@@ -55,25 +54,30 @@ const started = (start: () => WorkerHandle, startFailure?: string) =>
   Effect.try({ try: start, catch: (error) => startFailed(error, startFailure) })
 
 /**
- * Starts the worker, posts `message` and succeeds with the first answer's `data`. The worker is
- * terminated when the surrounding scope closes: in an atom, when its inputs change or nobody reads
- * it any more; elsewhere, wrap the call in `Effect.scoped`.
+ * Starts the worker, posts `message` and succeeds with the first answer's `data`. The call is its
+ * own scope: the worker is terminated as soon as it answers, when it fails, and when the call is
+ * interrupted (a newer input supersedes it, nobody reads its atom any more, the registry goes). It
+ * needs no `Effect.scoped` round it, in a run atom (`Atom.make`) or a function atom.
  */
 export const workerCall = <Answer>(
   start: () => WorkerHandle,
   message: unknown,
   options: { transfer?: Transfer[]; startFailure?: string } = {},
-): Effect.Effect<Answer, WorkerFailure, Scope.Scope> =>
-  Effect.acquireRelease(started(start, options.startFailure), (worker) => Effect.sync(() => worker.terminate())).pipe(
-    Effect.flatMap((worker) =>
-      Effect.callback<Answer, WorkerFailure>((resume) => {
-        worker.onmessage = (event) => resume(Effect.succeed(event.data as Answer))
-        worker.onerror = (event) =>
-          resume(
-            Effect.fail(new WorkerFailure({ message: event.message || options.startFailure || 'The worker failed.' })),
-          )
-        worker.postMessage(message, options.transfer ?? [])
-      }),
+): Effect.Effect<Answer, WorkerFailure> =>
+  Effect.scoped(
+    Effect.acquireRelease(started(start, options.startFailure), (worker) => Effect.sync(() => worker.terminate())).pipe(
+      Effect.flatMap((worker) =>
+        Effect.callback<Answer, WorkerFailure>((resume) => {
+          worker.onmessage = (event) => resume(Effect.succeed(event.data as Answer))
+          worker.onerror = (event) =>
+            resume(
+              Effect.fail(
+                new WorkerFailure({ message: event.message || options.startFailure || 'The worker failed.' }),
+              ),
+            )
+          worker.postMessage(message, options.transfer ?? [])
+        }),
+      ),
     ),
   )
 
@@ -116,7 +120,7 @@ export interface WorkerConnection<Ask, Reply> {
   /**
    * The replies to one ask, to its last, as a stream. The worker is started by the first ask and
    * kept for the next. Interrupting the stream drops this ask's replies and nothing else: the worker
-   * keeps running, as it would for an ask whose page went away.
+   * keeps running, as it would for an ask whose page went away, unless `cancel` gives it a message.
    */
   readonly ask: (
     message: Ask,
@@ -133,22 +137,39 @@ interface Waiting<Reply> {
   readonly fail: (error: WorkerFailure | WorkerStopped) => void
 }
 
+/** How a `workerConnection` talks to its worker. */
+export interface WorkerConnectionOptions<Ask, Reply> {
+  /** The ask's id, read from a reply. The worker must echo it on every reply to that ask. */
+  idOf: (reply: Reply) => number | undefined
+  /** Whether a reply is the ask's last. */
+  last: (reply: Reply) => boolean
+  /** The error a last reply carries; the ask then fails with `WorkerFailure`. */
+  failure?: (reply: Reply) => string | undefined
+  /**
+   * What is posted for an ask, given its id: `{ ...message, id }` by default, so the worker reads and
+   * echoes `id`. A worker whose protocol names it otherwise says so here (AVAST: `runId`).
+   */
+  post?: (message: Ask, id: number) => unknown
+  /**
+   * What to post when an ask is interrupted before its last reply (Cancel, a newer run, its atom let
+   * go), so the worker can stop the work nobody waits for. Nothing is posted by default: the worker
+   * keeps running, as the old forest worker does. AVAST: `(runId) => ({ type: 'cancel', runId })`.
+   */
+  cancel?: (id: number) => unknown
+  /** What a failure to start, or a worker error with no message, says. */
+  startFailure?: string
+}
+
 /**
  * Makes a connection; nothing starts until the first ask. A tool holds it in a `keepAlive` atom that
  * stops it in its finalizer, so leaving the page stops the worker and every ask still waiting.
  *
- * `idOf` reads the ask's id from a reply, `last` says which reply ends the ask, and `failure` reads
- * the error a last reply carries. A worker error outside an answer fails every waiting ask with
- * `WorkerFailure` and drops the worker; the next ask starts another.
+ * A worker error outside an answer fails every waiting ask with `WorkerFailure` and drops the
+ * worker; the next ask starts another.
  */
 export function workerConnection<Ask extends object, Reply>(
   start: () => WorkerHandle,
-  options: {
-    idOf: (reply: Reply) => number | undefined
-    last: (reply: Reply) => boolean
-    failure?: (reply: Reply) => string | undefined
-    startFailure?: string
-  },
+  options: WorkerConnectionOptions<Ask, Reply>,
 ): WorkerConnection<Ask, Reply> {
   let worker: WorkerHandle | null = null
   let nextId = 1
@@ -195,14 +216,19 @@ export function workerConnection<Ask extends object, Reply>(
               fail: (error) => void Queue.failCauseUnsafe(queue, Cause.fail(error)),
             })
             try {
-              connect().postMessage({ ...message, id }, askOptions.transfer ?? [])
+              const posted = options.post ? options.post(message, id) : { ...message, id }
+              connect().postMessage(posted, askOptions.transfer ?? [])
             } catch (error) {
               waiting.delete(id)
               Queue.failCauseUnsafe(queue, Cause.fail(startFailed(error, options.startFailure)))
             }
             return id
           }),
-          (id) => Effect.sync(() => void waiting.delete(id)),
+          // Still waiting when the stream goes: nobody wants the rest, so the worker may stop it.
+          (id) =>
+            Effect.sync(() => {
+              if (waiting.delete(id) && options.cancel && worker) worker.postMessage(options.cancel(id))
+            }),
         ),
       ),
     stop: (reason = 'Stopped.') => failAll(new WorkerStopped({ message: reason })),

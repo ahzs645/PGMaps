@@ -157,6 +157,18 @@ describe('state atoms', () => {
     release()
     registry.dispose()
     expect(made[3].terminated).toBe(true)
+
+    // In a run atom the call is its own scope: an answer terminates the worker, the input unchanged.
+    const answered = Atom.make((get) =>
+      workerCall<number>(
+        fakeWorker((post) => setTimeout(() => post(get(input) * 10), 1)),
+        'go',
+      ),
+    )
+    const kept = testRegistry({ initialValues: [[input, 3]] })
+    expect(await settledValue(kept, answered)).toBe(30)
+    expect(made[4].terminated).toBe(true)
+    kept.dispose()
   })
 
   it('streams a worker’s replies to its last, then terminates it', async () => {

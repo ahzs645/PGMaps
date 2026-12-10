@@ -21,3 +21,12 @@ export type AvastWorkerResponse =
   | { type: 'cancelled'; runId: number }
   | { type: 'error'; runId: number; message: string }
   | { type: 'vri-candidate'; runId: number; index: number; total: number; key: string; pieces: VriPiece[] }
+
+type WithoutRunId<T> = T extends unknown ? Omit<T, 'runId'> : never
+
+/** A run or a fill as the state atoms ask for it; their worker connection adds its `runId`. */
+export type AvastAsk = WithoutRunId<Exclude<AvastWorkerRequest, { type: 'cancel' }>>
+
+/** The last reply of a run or a fill. */
+export const isLastAvastReply = (reply: AvastWorkerResponse) =>
+  reply.type === 'done' || reply.type === 'cancelled' || reply.type === 'error'

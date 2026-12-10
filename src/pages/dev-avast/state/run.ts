@@ -12,7 +12,7 @@ import * as Effect from 'effect/Effect'
 import * as Queue from 'effect/Queue'
 import { Atom } from 'effect/reactivity'
 import * as Stream from 'effect/Stream'
-import { noWorker, type WorkerStarter } from '@/lib/state/worker'
+import { noWorker, workerConnection, type WorkerStarter } from '@/lib/state/worker'
 import { clusterBoxes } from '../geometry'
 import { densityFeaturesFromGeoJson, type DensityFields } from '../inputs'
 import type {
@@ -24,8 +24,7 @@ import type {
   RunPieces,
   VolumeLayerSummary,
 } from '../types'
-import type { AvastWorkerResponse } from '../workerProtocol'
-import { workerSession } from './workerSession'
+import { isLastAvastReply, type AvastAsk, type AvastWorkerResponse } from '../workerProtocol'
 
 export type RunStatus = 'idle' | 'reading' | 'running' | 'done' | 'cancelled' | 'error'
 
@@ -130,10 +129,13 @@ export const avastLayerReaderAtom = Atom.make<LayerReader>({
 
 /** The run's worker, kept between runs and terminated when the page goes. */
 export const avastRunSessionAtom = Atom.make((get) => {
-  const session = workerSession<AvastWorkerResponse>(get(avastWorkerAtom).start, {
+  const session = workerConnection<AvastAsk, AvastWorkerResponse>(get(avastWorkerAtom).start, {
     idOf: (reply) => reply.runId,
-    last: (reply) => reply.type === 'done' || reply.type === 'cancelled' || reply.type === 'error',
-    failure: 'The analysis worker failed.',
+    last: isLastAvastReply,
+    post: (ask, runId) => ({ ...ask, runId }),
+    // A run its page no longer waits for (Cancel, a newer run) is stopped in the worker, which is kept.
+    cancel: (runId) => ({ type: 'cancel', runId }),
+    startFailure: 'The analysis worker failed.',
   })
   get.addFinalizer(() => session.stop())
   return session
@@ -223,27 +225,25 @@ export const avastRunAtom = Atom.fn((ask: RunAsk, get) => {
       results.lidarFeatures = lidar
       emit({ status: 'running', layers, message: `Intersecting ${candidates.length} candidates…` })
       emit({ currentKey: candidates[0]?.key ?? null })
-      yield* session
-        .ask((runId) => ({ type: 'run', runId, candidates, avast, lidar, settings }))
-        .pipe(
-          Stream.runForEach((reply): Effect.Effect<void, Error | RunCancelled> => {
-            if (reply.type === 'candidate') {
-              const { overlay } = reply
-              results.raws.set(reply.key, overlay.raw)
-              results.pieces.avastPieces.push(...overlay.avastPieces)
-              results.pieces.avastSlopePieces.push(...overlay.avastSlopePieces)
-              results.pieces.lidarPieces.push(...overlay.lidarPieces)
-              results.pieces.lidarSlopePieces.push(...overlay.lidarSlopePieces)
-              results.pieces.commonPieces.push(...overlay.commonPieces)
-              if (overlay.slopeClasses) results.pieces.slopeClasses.set(reply.key, overlay.slopeClasses)
-              emit({ done: reply.index + 1, currentKey: candidates[reply.index + 1]?.key ?? null })
-              return Effect.void
-            }
-            if (reply.type === 'cancelled') return Effect.fail(new RunCancelled())
-            if (reply.type === 'error') return Effect.fail(Error(reply.message))
+      yield* session.ask({ type: 'run', candidates, avast, lidar, settings }).pipe(
+        Stream.runForEach((reply): Effect.Effect<void, Error | RunCancelled> => {
+          if (reply.type === 'candidate') {
+            const { overlay } = reply
+            results.raws.set(reply.key, overlay.raw)
+            results.pieces.avastPieces.push(...overlay.avastPieces)
+            results.pieces.avastSlopePieces.push(...overlay.avastSlopePieces)
+            results.pieces.lidarPieces.push(...overlay.lidarPieces)
+            results.pieces.lidarSlopePieces.push(...overlay.lidarSlopePieces)
+            results.pieces.commonPieces.push(...overlay.commonPieces)
+            if (overlay.slopeClasses) results.pieces.slopeClasses.set(reply.key, overlay.slopeClasses)
+            emit({ done: reply.index + 1, currentKey: candidates[reply.index + 1]?.key ?? null })
             return Effect.void
-          }),
-        )
+          }
+          if (reply.type === 'cancelled') return Effect.fail(new RunCancelled())
+          if (reply.type === 'error') return Effect.fail(Error(reply.message))
+          return Effect.void
+        }),
+      )
       end({ status: 'done', currentKey: null, message: `Processed ${candidates.length} candidates.` })
     })
 
