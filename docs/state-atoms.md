@@ -6,7 +6,7 @@ The owner chose Effect (10 December 2026). This file does not reopen that choice
 
 ## Versions
 
-- `effect` **4.2.0** and `@effect/atom-react` **4.2.0**, pinned exactly in `package.json` (no `^`). Atoms are `effect/reactivity` (`Atom`, `AtomRegistry`, `AsyncResult`), which Effect marks `@stability unstable`; T3 Code pins the same two versions. Move them only together, only on purpose, and only with `src/lib/state/`'s tests passing (`state.test.ts`, `connection.test.ts`, `services.test.ts`, `web/appStores.test.ts`): they pin every behaviour this contract leans on (supersession aborts, equality stops reruns, a worker is terminated on every path, a shared worker's stop ends every ask).
+- `effect` **4.2.0** and `@effect/atom-react` **4.2.0**, pinned exactly in `package.json` (no `^`). Atoms are `effect/reactivity` (`Atom`, `AtomRegistry`, `AsyncResult`), which Effect marks `@stability unstable`; T3 Code pins the same two versions. Move them only together, only on purpose, and only with `src/lib/state/`'s tests passing (`state.test.ts`, `connection.test.ts`, `services.test.ts`, `reads.test.ts`, `web/appStores.test.ts`): they pin every behaviour this contract leans on (supersession aborts, equality stops reruns, a worker is terminated on every path, a shared worker's stop ends every ask and an interrupted ask posts its cancel, a refresh does not start an atom nobody reads).
 - `@effect/atom-react` needs React 19. PGMaps runs React 19; the toolkit's consumers may not, which is one reason the toolkit stays free of it (below).
 
 ## What T3 Code does, and what was taken
@@ -59,7 +59,7 @@ The phone app (`apps/mobile`) is to share state with the web app, as T3 Code's `
 
 **Web bindings** (`src/lib/state/web/`; a tool's `state/web.ts`):
 
-- `web/ToolState.tsx` (the registry in React, given the browser's services), `web/hooks.ts` (`useOwnedRun`), `web/services.ts` (`webServices`), `web/indexedDbStore.ts`, `web/appRegistry.ts` (the web app's registry and its hooks);
+- `web/ToolState.tsx` (the registry in React, given the browser's services), `web/hooks.ts` (`useOwnedRun`, `usePanelRead`, `useRefresh`), `web/services.ts` (`webServices`), `web/indexedDbStore.ts`, `web/appRegistry.ts` (the web app's registry and its hooks);
 - a tool's `state/web.ts`: its workers, each `new Worker(new URL('…', import.meta.url))` written out (Vite finds workers only by that literal), given to the portable factory atoms as `ToolState` initial values (`plannerWorkers`), and the hooks its components read atoms through (`useOldForestRun`). One file is enough for a tool; a tool with more bindings makes `state/web/`.
 - A shared store kept in `localStorage` or holding `Blob`s (**`useSyncExternalStore` stores**) is a web binding where it is, never moved into `src/lib/state/`.
 
@@ -93,10 +93,14 @@ The services (`src/lib/state/services.ts`):
 | `Fetch` | `fetch` | `globalThis.fetch`, called through an arrow | fails: "This test gave no fetch." (`{ fetch }` gives one) |
 | `GeoTiff` | `open`: the `geotiff` module with PGMaps' decoders registered | `openGeoTiffModule()` (AGENTS.md, **Raster file formats**) | fails (`{ geoTiff: () => import('geotiff') }` gives one) |
 | `LocalStore` | `open(place)`: one object store's records, by key | IndexedDB (`web/indexedDbStore.ts`) | `memoryStore()`, one per registry (`{ store }` gives another) |
+| `DataFiles` | PGMaps' data files: `url` (`withBase`), `json` (`fetchJson`), `bytes` (`fetchBytes`), `studyArea` (`loadStudyAreaRegions` as one collection, loaded only when asked) | those functions | `url` is the path; each read fails: "This test gave no data files." (`{ dataFiles }` gives some or all) |
+| `LocalFiles` | a file the person chose, held as a `LocalFile` (a `File` or `Blob` the portable module never names): `bytes(file, range?)`, `geoTiff(file)` | `Blob.slice(…).arrayBuffer()`; `openGeoTiffModule()` then `fromBlob`, read in slices | the runtime's own `Blob`s; `geoTiff` opens the bytes with the test's GeoTIFF module, else fails |
 | Effect's `Clock` | the time (`localDay`, `isoNow` in `clock.ts`) | the real clock | the real clock (`{ now }` fixes it) |
 
 - `LocalStore` opens the tool's own database at the tool's own version (`StorePlace`: `database`, `version`, `store`, and every `stores` the database has, created on an upgrade if missing), so what it reads and writes is the record the tool kept before. A database `STORE_CATALOGUE` does not list is refused before anything is opened (the catalogue's source scan cannot see a name passed in a variable). A database whose stores need key paths or indexes keeps its own opener for now. Values are kept as given: structured clone in the browser, the same object in memory.
 - An atom that stamps a date reads the clock (`yield* localDay`), never `new Date()`, so a test fixes the day.
+- A data file an atom reads goes through `DataFiles`, whose browser layer is `withBase` and the `fetchJson` family (AGENTS.md, **Data hosts**): never a bare `'/data/…'` handed to `Fetch`. A missing file rejects with `status` 404, read with `dataFileStatus(error)`. The shared fetch hooks (`useFetchData`, `useJsonManifest`, `useFetchAll`) stay hooks while unmigrated maps call them; a migrated tool's atom reads the same files through this service. CCISS's hosted GeoTIFFs are the first (`src/pages/cciss/state/raster.ts`); PG Data's `pgDataReadsAtom` (below, **A capability atom**) predates the service and can move to it.
+- A file the person chose is a `LocalFile` in a portable module and is read only through `LocalFiles`: CCISS's own GeoTIFF (`fileRasterAtom`, keyed by the file with `requestAtoms`), opened with PGMaps' decoders and closed when its atom is let go.
 - A registry made with no services (`AtomRegistry.make()`) has `missingServices`: each read fails with a message naming the service missing, never reaching a network.
 
 A module that reads the network keeps taking `fetch` as an argument. AGENTS.md's "free of DOM and network access (`fetch` passed in)" rules stay true word for word: the module imports no Effect and no atom, and its tests call it as before.
@@ -156,6 +160,34 @@ A page that already had a state type keeps it: `analysisAtom` maps the `AsyncRes
 
 Errors arrive as a `Cause`. Read one with `AsyncResult.error(result)` (the typed failure) or `Cause.squash(cause)` (anything, defects included); give each failure a `Data.TaggedError` whose `message` is what the page prints.
 
+### Showing a read
+
+`src/lib/state/results.ts` is how a panel prints an `AsyncResult`; use it rather than a `Cause.squash` of the tool's own. Two tools printed a failure differently, and both ways are kept:
+
+| Helper | What it gives | Used by |
+| --- | --- | --- |
+| `causeMessage(cause)` | an `Error`'s message (even empty), else `String(error)` | Food, Air Quality, PG Data (through `readStatus`), AVAST's candidates, CCISS's rasters |
+| `causeMessage(cause, fallback)` | an `Error`'s message when it has one, a thrown string as it is, else `fallback` | the block planner (through `failureText`) |
+| `failureText(result, fallback)` | a settled failure's `causeMessage(…, fallback)`, else `undefined` | the planner's Board check and FSP panels |
+| `settledSuccess(result)` | a settled success's value, else `undefined` (a failure's earlier success is not shown) | the planner's Board check |
+| `readStatus(result)` | `{ result, loading, error }`: loading before the first answer and while waiting, `error` a settled failure's `causeMessage` or `null` | PG Data's sections and its winter range |
+| `shownRead(result)` | `{ data, error }`: the value kept while the next is read, the typed failure's `message` (else `String` of the defect) once nothing newer runs, `''` otherwise | the LiDAR tools |
+
+`notAsked(label)` (`reads.ts`) is the atom a hook reads in place of a read it has switched off (Food's and Air Quality's `enabled`, LiDAR's `noRead`, CCISS's `noRasterAtom`): always `Initial`, so nothing starts.
+
+### Progress from a callback
+
+A plain function that reports progress through an `onProgress` callback and takes a `signal` stays as it is (it is a "free of DOM and network access" module); `readWithProgress(read, failure)` (`src/lib/state/reads.ts`) turns it into a stream of `{ progress }` steps and a last `{ done }`, and interrupting the stream aborts its `signal`. Two shapes consume it:
+
+- `readStates({ first, read, progress, done, failed })`: the panel's own state type, `first` at once, a failure a state (the stream never fails). `done` is where a record is written. The block planner's DataBC panels (`state/ground.ts`, `grazing.ts`, `crossingReads.ts`, `fsp.ts`) and the legal review's ground read (`legal-review/state/ground.ts`) are built this way, the panel reading it through `usePanelRead(atom, idle)`.
+- `progressStream(run, last)`: a stream of progress that **fails** with the read's error, so the atom keeps the last progress as its previous value (`shownRead` prints both). The LiDAR tree inspector's crown crop and pin restore (`dev-lidar/state/trees.ts`).
+
+Choose by what the panel shows on failure: its own failed state (`readStates`), or the last value with an error beside it (`progressStream`).
+
+### Read families
+
+`readFamily(label, read)` is an effect atom per request, keyed by `JSON.stringify(request)`, so equal requests share one read in a registry (the LiDAR products, `dev-lidar/state/products.ts`). `requestAtoms(make)` keys atoms by a request object's identity for a request JSON cannot key (a crown, a chosen file; LiDAR's trees, CCISS's `fileRasterAtom`). A request nobody reads is interrupted when its atom is let go, about 400 ms after its last reader (**Pitfalls**).
+
 ## What starts a run
 
 An effect atom re-runs when anything it `get`s changes, by identity. That is stricter than a `useEffect` dependency list and easy to break: `get(planAtom)` inside a run makes every plan edit start one.
@@ -184,7 +216,7 @@ const reading = AsyncResult.isWaiting(run)
 
 `src/lib/state/worker.ts` holds three shapes. It is portable: a `WorkerHandle` is anything shaped like the browser's `Worker` (which is one), so it names no browser global.
 
-- `workerCall(start, message, options)`: one question, one answer. An `Effect` that needs a `Scope`; inside an atom the atom's run is the scope, elsewhere wrap it in `Effect.scoped`. The worker is terminated when the answer comes, on failure, when a newer input supersedes it, and when the registry is disposed.
+- `workerCall(start, message, options)`: one question, one answer. The call is its own scope (`Effect.scoped` inside it): the worker is terminated when the answer comes, on failure, when a newer input supersedes it, when nobody reads its atom, and when the registry is disposed. Until 10 December 2026 it needed the caller's scope, and in a run atom (`Atom.make`) that scope is the atom's whole life, so the planner's `analysisRunAtom` kept its worker after the answer until the input changed; `state.test.ts` and `state/analysis.test.ts` now pin the answer terminating it. A caller that acquires something else in the same scope (BC Assessment's `parcelReviewAtom`, which starts the worker itself to tell a refused start apart) still wraps its own effect in `Effect.scoped`.
 - `workerReplies(start, message, { last })`: a worker that reports progress then answers. A `Stream` of its replies that ends after the one `last` accepts; the worker is terminated when the stream ends, fails or is interrupted.
 
 How a worker is started is a value atom, so a test can replace it with an in-process fake. The portable module declares it with a default that refuses; the tool's web bindings give the browser's through `ToolState`:
@@ -236,11 +268,50 @@ export const oldForestConnectionAtom = Atom.make((get): WorkerConnection<Ask, Ol
 ```
 
 - The connection is a plain object made synchronously; nothing starts until the first `ask`, and the worker is kept for the next (it keeps the session's reads). Each `ask(message)` posts `{ ...message, id }` and is a `Stream` of that ask's replies, to the one `last` accepts; a last reply whose `failure` is set fails it with `WorkerFailure`.
+- **The worker must echo the ask's id on every reply**, read back by `idOf`; a reply without it, or with an id nobody waits for, is dropped. A worker whose protocol names the id otherwise says so with `post: (message, id) => …` (AVAST's worker reads `runId`: `post: (ask, runId) => ({ ...ask, runId })`, `idOf: (reply) => reply.runId`), and its message types live in a protocol file of their own (`dev-avast/workerProtocol.ts`, `pgdata/warsWinterRangeProtocol.ts`, `block-planning/oldForest/protocol.ts`).
+- `cancel: (id) => message` is posted when an ask is interrupted before its last reply (Cancel, a newer run, its atom let go), so a worker that can stop work nobody waits for is told, and the worker is kept. Nothing is posted for an ask that ended, failed or was stopped. AVAST's run and VRI fill (`dev-avast/state/run.ts`, `vriFill.ts`): `cancel: (runId) => ({ type: 'cancel', runId })`, which its worker answers `cancelled`.
 - `stop(reason = 'Stopped.')` is Cancel: it terminates the worker and fails every waiting ask with `WorkerStopped(reason)`; the next ask starts another worker. A worker error outside an answer fails every waiting ask with `WorkerFailure` and drops the worker the same way. The atom's finalizer stops it, so leaving the page (the registry disposed) stops the worker and every ask.
-- Interrupting one ask drops its replies and nothing else: the worker keeps running for the others, as the old client's dropped promise did. Where a worker can skip work nobody waits for, it does so itself (the old forest worker answers an older draw `superseded`).
+- Interrupting one ask drops its replies and nothing else: the worker keeps running for the others, as the old client's dropped promise did, unless `cancel` tells it. Where a worker can skip work nobody waits for and takes no cancel, it does so itself (the old forest worker answers an older draw `superseded`).
 - Each use is an atom over `get(connectionAtom).ask(…)`. A run whose result must outlive its panel is a `keepAlive` function atom that writes its record into the plan (`oldForestCalculationAtom`: a reviewer who leaves the step still gets the record, as before). A read that should happen only while something is shown is an `Atom.family` by what is wanted, read only while shown (`oldForestDrawAtom(drawWanted(key, schedule, year))`, read by the map hook only while the layer is on and the record current, so nothing is drawn otherwise; the last drawing is a separate `keepAlive` atom, kept up while the next is drawn). It takes the plan with `get.once(planAtom)`, which reads without depending.
 - Cancel in a panel is `connection.stop()` and `set(Atom.Reset)` on its run atom (`useOldForestRun` in `state/web.ts`); a stop with the default reason reads as idle, any other as a failure.
 - The road designer's point-cloud and cable workers take the same shape.
+
+## Patterns from wave 2
+
+Each of these came up in more than one tool while P2 to P7 were moved; each names the code that does it.
+
+### A capability atom for what a portable module cannot import
+
+A dependency that names a browser global or a Vite-only import (gdal3.js, a GeoTIFF window reader, gzip in the browser, a Dexie database) is a value atom in the portable module with a default that refuses by name, and the browser's is given in `state/web.ts` through `ToolState`'s initial values, as a worker factory is. A test sets its own.
+
+- Timber volume's `windowReaderAtom` (`dev-forestry-volume/state/reads.ts`, `readSourceWindows` with `rasterDeps` given by `state/web.ts`); AVAST's `avastLayerReaderAtom` (gdal.ts's queue); Air Quality's monitor reader; PG Data's `pgDataReadsAtom` (`withBase`, `fetchJson`, the study-area loader).
+- When the capability is one every platform has a version of (the network, data files, a chosen file, the clock), it is a service in `src/lib/state/services.ts` instead. PG Data's reader predates `DataFiles`, which now gives all of it but `rfcRoot`; moving it is a change to its tests' capabilities only.
+
+### A store factory atom over a database the tool already opens
+
+`LocalStore` cannot open a Dexie database (Dexie opens at ten times its version, and its stores have key paths). A tool that keeps such a database gives a store as a capability atom over the opener it already has: the legal review's `reviewStoreAtom` (`legal-review/state/review.ts`, `{ keep(file) }`; the browser's is `store.ts`'s Dexie database, bound in `state/web.ts`). The 400 ms save is an effect atom over the file and that store (`reviewSaveAtom`), so a newer edit interrupts the wait as the cleared timer did. The rules workbench's library factory atom is the same shape.
+
+### A panel keyed by its subject
+
+A click-started read belongs to the panel that offers the click (`useOwnedRun`, or `usePanelRead` for a read whose value is its own state). Give the panel a `key` naming its subject, so choosing another subject remounts it, which resets the run and aborts the read: the legal review's `<CaseGround key={`ground:${legalCase.id}`} …>` (`steps/CaseReviewStep.tsx`). Without the key, the read for the case left keeps running and its state is shown under the next case.
+
+### A component used on many tools' maps
+
+A shared component with state of its own mounts its own `ToolState`: `<MapVolumeTool />` (`components/forestry-volume/MapVolumeTool.tsx`), on the road designer, the legal review and others, some of which have a registry and some none. **A nested `ToolState` shadows the page's registry** for everything rendered inside it: a child passed into the component (a render prop, `children`) that reads the page's atoms with `useAtomValue` reads a fresh copy in the component's registry, which never changes, with nothing reported. Pass such values in as props from outside the component's `ToolState`, or read them before it.
+
+A function atom has one value per registry, so two panels of one kind mounted together in one registry share one run: a click in one interrupts the other's read. Where two can be mounted at once, make the atom per reader with a factory (`vriAreaReadAtom()` in `components/forestry-volume/state/areaVolume.ts`, one per `useAreaVolume`), or key a family by the panel.
+
+### Protocol types in a file of their own
+
+A type a portable module needs from a worker, or from a module with Vite-only imports (`?url`, `import.meta.glob`, bundled boundary files), goes in a `.ts` both import: importing even a type from such a module takes it into the core check, which fails. `oldForest/protocol.ts`, `pgdata/warsWinterRangeProtocol.ts`, `bcassessment/parcelProtocol.ts`, `dev-avast/workerProtocol.ts` (with `AvastAsk`, the ask without its `runId`).
+
+### Mirroring a URL or a prop into an atom
+
+The address (and a page's props) stays the source; an atom that starts a read follows it. Write it in a layout effect so the read starts in the same frame: PG Data's `/misc` tab (`MiscDataSection.tsx`: `useLayoutEffect(() => setMiscTab(activeTab), [activeTab, setMiscTab])`), the winter range's arguments (`warsWinterRange.ts`, `warsWinterRangeAskAtom`). Give the atom `withEquality` over what the read uses, so a re-render with equal values starts nothing. Never write the atom back to the address: delayed URL writes follow AGENTS.md's `window.location.search` rule.
+
+### A run that writes per item
+
+A stream atom that reports each item as it ends (timber volume's `rasterReadsAtom`, AVAST's run and VRI fill) offers into its queue from callbacks. Once the run is interrupted its queue is shut and every later offer is dropped, so a slow item that ends after Cancel writes nothing on screen. A run that also writes to another atom or a kept object per item (AVAST's `avastResultsAtom`, `vriStoreAtom`) must check that it was not interrupted first (`if (!signal.aborted) emit(…)` in `vriFill.ts`), or give each run its own object, as both do, so a late write lands in an object nobody shows.
 
 ## `useSyncExternalStore` stores
 
@@ -280,7 +351,8 @@ A value that changes every frame (the road designer's station on a scrub, the ro
 The unit tests are the oracle: a migration adapts how a test supplies capabilities, never what it asserts.
 
 - `testRegistry({ fetch, geoTiff, store, now, initialValues })` gives a registry with the given services (or `services` for a whole layer); `settled(registry, atom)` waits for an effect atom's answer, keeping it mounted meanwhile; `settledValue` returns it or throws its error.
-- A worker is replaced by giving its factory atom a fake in `initialValues` or by `registry.set(planWorkerAtom, { start: () => fakeWorker })`, with a fake that calls the same calculation in-process (`state/analysis.test.ts`) or replays scripted replies (`state/baseline.test.ts`), and records `terminate`.
+- A worker is replaced by giving its factory atom a fake in `initialValues` or by `registry.set(planWorkerAtom, { start: () => fakeWorker })`, with a fake that calls the same calculation in-process (`state/analysis.test.ts`) or replays scripted replies (`state/baseline.test.ts`), and records `terminate`. `fakeWorkers()` (`testing.ts`) makes such fakes, each recording what it was sent and whether it was terminated and answering only when the test says; `tick(ms)` lets effects and timers run.
+- Data files and chosen files: `testRegistry({ dataFiles: { bytes, json } })`; a chosen file is a `Blob` (`cciss/state/raster.test.ts`).
 - What the pilot's tests pin, and every later migration should pin for its tool: what starts a run and what does not; that a superseded read's signal aborts; that the last value stays while the next is computed; that a worker is terminated on answer, failure, supersession, reset and registry dispose; for a shared worker, that asks share one worker, a read wanted only while shown is asked only then, a stop ends every ask, and the registry going stops the worker (`state/oldForest.test.ts`).
 - An app atom is tested through `appRegistry` after stubbing `window` and `localStorage` and `vi.resetModules()`, so each test gets a fresh registry (`web/appStores.test.ts`).
 
@@ -336,12 +408,18 @@ The road designer pays for Effect now because it reads the shared stores (my ras
 - An app atom read with `useAtomValue` reads the tool's registry, not the app's: a separate copy that never changes. Use `useAppAtomValue`.
 - A portable module that imports a `.tsx` (even for a type or a small helper) or a worker file drags React or `self` into the core type check: move the type or helper to a `.ts` both import.
 - Stack traces through effects are deeper; label every atom so a failure names its atom.
+- A superseded read in a family (a request nobody reads any more) is interrupted only when its atom is let go: the registry's idle time after its last reader, `IDLE_TTL_MS` (400 ms). Its signal aborts about 400 ms after the newer read starts, not at once. Where that matters (a costly request), make the input one atom the run `get`s, so a change interrupts at once (`publishedTilesAskAtom`), rather than a family keyed by the input.
+- `Atom.withEquality` inside `pipe` cannot infer its parameters from the atom before it: write the types out, `Atom.withEquality((a: Ask | null, b: Ask | null) => …)` (`cciss/state/publishedTiles.ts`, AVAST's candidate input).
+- `@effect/atom-react`'s `useAtomRefresh` mounts its atom, so it starts a read the page has switched off. Use `useRefresh(atom)` (`web/hooks.ts`), which refreshes without mounting: an atom nobody reads is left alone (Food's Reload).
+- A nested `ToolState` shadows the page's registry (**A component used on many tools' maps**).
+- A function atom is one per registry: two panels of one kind share its run.
 
 ## Migrating a tool
 
 1. Wrap the tool's lazy page component in `ToolState`, with starting values from its props.
 2. Move the state children read or set into `state/<topic>.ts` as `keepAlive` atoms; leave component-local UI state alone.
 3. Turn each `useEffect` that starts a read into an effect atom over a derived input with `withEquality`, or a function atom for a click; delete its guards.
-4. Give each worker a factory atom (default `noWorker`, the browser's in `state/web.ts`) and `workerCall` / `workerReplies`, or `workerConnection` for a long-lived shared one.
-5. Change each test's capabilities to `testRegistry` and fakes, keeping its assertions; add the run, supersession and termination tests above.
-6. List the tool's portable state modules in `scripts/core-typecheck/files.txt`. Run `npx tsc -b`, `npm run lint -- --max-warnings=0`, `npm run typecheck:core`, the tool's unit tests, `npm run road-design:check-boundary` when shared code was touched, `npm run build`, and the tool's e2e spec.
+4. Give each worker a factory atom (default `noWorker`, the browser's in `state/web.ts`) and `workerCall` / `workerReplies`, or `workerConnection` for a long-lived shared one (its worker echoing the ask's id, and a `cancel` if it can stop work).
+5. Use the shared helpers before writing one: `results.ts` to show a read, `reads.ts` for progress, families and `notAsked`, `web/hooks.ts` for owned runs, panel reads and refresh, the services for data files and chosen files. A helper a second tool needs goes in `src/lib/state/`.
+6. Change each test's capabilities to `testRegistry` and fakes, keeping its assertions; add the run, supersession and termination tests above.
+7. List the tool's portable state modules in `scripts/core-typecheck/files.txt`. Run `npx tsc -b`, `npm run lint -- --max-warnings=0`, `npm run typecheck:core`, the tool's unit tests, `npm run road-design:check-boundary` when shared code was touched, `npm run build`, and the tool's e2e spec.

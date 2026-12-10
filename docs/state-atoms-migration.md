@@ -62,51 +62,58 @@ Folders in brackets are what the package owns; nobody else edits them while it r
 - The shared worker: `workerConnection`, proved on the planner's old forest client (`state/oldForest.ts`; `oldForestClient.ts` is gone), taken from P2.
 - The three stores are atoms of the web app's registry (`web/appRegistry.ts`) with their keys, formats and old APIs kept; the two contexts stay contexts.
 
-### Wave 2: tools, in parallel (one agent each)
+### Wave 2: tools, in parallel (one agent each): done
 
-**P2. Finish the block planner** [`src/pages/block-planning/`]
-- The Board check, the riparian worker and the click reads in `RecordsSection`, `CrossingReads`, `CrossingEvidence`, `FspPanel`, `GrazingEvidence` and `GroundInstruments`. The old forest client moved in P1.
-- About 8 units: **about 6 agent-hours**. Risk: low. List each new portable state module in the core check, and put each worker's `new Worker(…)` in `state/web.ts` beside the others (`plannerWorkers`).
+The six packages ran at once on 10 December 2026 and were merged into `t3-unification` (`fc1b9b05`, `0717ce3f`, `c0aa999e`, `a9deaa8c`, `ac125a70`, `1e07a3fa`). **Each took about 1 to 2½ agent-hours from its branch to its report, against 5 to 22 estimated**: about 10 agent-hours in all against 78. Each agent was forbidden to edit `src/lib/state/`, so each built what it lacked in its own folder; the consolidation that followed (branch `effect-consolidate`) moved those helpers into the shared runtime and is not counted above.
 
-**P3. Legal review and the rules workbench** [`src/pages/legal-review/`, `src/pages/legal-workbench/`, `src/components/legal/`]
-- `useCaseColours`, the case file state and the ground read on click (`caseGroundKey`), whose offers stay **Use**-only.
-- About 6 units: **about 5 agent-hours**. Risk: low. `CaseReview` is shared with the planner and the visual quality page, so it takes props and holds no atoms.
+**P2. Finish the block planner** [`src/pages/block-planning/`] **Done** (`effect-p2-block-planner`: 3 commits, 22 files, 1,104 lines added, 325 removed; estimated 6 hours).
+- The Board check and the riparian overlap are atoms over `workerCall`; the click reads in `CrossingReads`, `FspPanel`, `GrazingEvidence` and `GroundInstruments` are function atoms their panels own, built from `readWithProgress` and `readStates` (now `src/lib/state/reads.ts`). `RecordsSection` starts no read of its own (the plan's FSP reads are `FspPanel`'s).
+- Left: nothing of the package. Its helpers moved to `src/lib/state/` in the consolidation; `analysisRunAtom` no longer keeps its worker after it answers (`docs/state-atoms.md`, **Workers**).
 
-**P4. LiDAR** [`src/pages/dev-lidar/`]
-- `useLidarWorkspace` (37 states), `imports/session.ts`, `useTreeInspection`, `lidarFrame.ts`, and the 18 files that read on an effect, the tile canopy folder run included.
-- About 25 units: **about 18 agent-hours**, in two slices (workspace, then the reads). Risk: medium. The style-switch rule (`onStyleReady`, `styleRevision`) must keep its effects keyed to the revision, and the chunked LAZ decode stays in its workers.
+**P3. Legal review and the rules workbench** [`src/pages/legal-review/`, `src/pages/legal-workbench/`, `src/components/legal/`] **Done** (`effect-p3-legal`: 2 commits, 18 files, 758 added, 203 removed; estimated 5 hours).
+- The review file, notes, the case chosen, the new cases' scope and the map's framing are atoms; the save is an effect atom over a store factory atom (Dexie stays the opener); the ground read is a function atom owned by a panel keyed by its case; the case colours a web-binding atom. The workbench mounts its own `ToolState`: the library is read by an effect atom over a library factory atom.
+- Left: nothing of the package. `CaseReview` still takes props and holds no atoms.
 
-**P5. Small forestry tools** [`src/pages/dev-forestry-volume/`, `src/components/forestry-volume/`, `src/pages/dev-avast/`, `src/pages/forestry-castor/`, `src/pages/forest-drought/`]
-- `useAreaVolume`, the AVAST run (gdal3.js stays behind `gdal.ts`'s queue), Castor and drought.
-- About 12 units: **about 9 agent-hours**. Risk: low.
+**P4. LiDAR** [`src/pages/dev-lidar/`] **Done, in part** (`effect-p4-lidar`: 2 commits, 36 files, 1,636 added, 813 removed; estimated 18 hours).
+- The workspace's basemap, 3D terrain and transect profile, the import session, the product reads (summary, workflow, tree isolation, inventory, comparisons, VRI volume), the tree inspector's crop and pin restore, and the tile canopy scan and run are atoms.
+- Left: the rest of `useLidarWorkspace` (its analysis and tree state adjust during render as inputs change, which an atom write cannot do; it needs the input derivations moved first), and the smaller per-component reads that start on an effect. `lidarFrame.ts` keeps its handles as a context.
 
-**P6. Maps, part 1** [`src/maps/` except Nechako and PG Data; `src/pages/cciss/`]
-- Score Builder and the labs (`ScoreBuilderSection`'s reducer), Air Quality, BC Assessment, Food (`RestaurantMap`'s store), the project story (`useStorySources`, the editorial contexts) and CCISS.
-- About 30 units: **about 22 agent-hours**, one slice a map. Risk: medium. URL state (`useMapViewUrlState`, `useMapTableState`) keeps building on `window.location.search`; a map's layer loading keeps `docs/map-layer-loading.md`'s rules.
+**P5. Small forestry tools** [`src/pages/dev-forestry-volume/`, `src/components/forestry-volume/`, `src/pages/dev-avast/`, `src/pages/forestry-castor/`, `src/pages/forest-drought/`] **Done** (`effect-p5-forestry-tools`: 7 commits, 45 files, 2,840 added, 1,036 removed; estimated 9 hours).
+- `useAreaVolume` (a function atom per reader; `MapVolumeTool` mounts its own `ToolState`), the timber volume page's biomass and raster reads, AVAST's inputs, candidate read, run and VRI fill (its worker now a `workerConnection` with a cancel), Castor's scenario run and report, drought's run and published table.
+- Left: nothing of the package.
 
-**P7. Maps, part 2** [`src/maps/nechako/`, `src/maps/pgdata/`]
-- Nechako (469 states) and PG Data. Most are component-local; expect about 25 shared units.
-- **About 18 agent-hours**. Risk: low to medium.
+**P6. Maps, part 1** [`src/maps/` except Nechako and PG Data; `src/pages/cciss/`] **Done, in part** (`effect-p6-maps-1`: 4 commits, 27 files, 1,390 added, 697 removed; estimated 22 hours).
+- Food's records, Air Quality's monitors, BC Assessment's parcel review, and CCISS's published tiles check; CCISS's rasters followed in the consolidation (`state/raster.ts`, on the `LocalFiles` and `DataFiles` services).
+- Left:
+  - **Score Builder and the labs' reducer** (`ScoreBuilderSection`, `src/maps/scorebuilder/hooks/scoreBuilderReducer.ts`): blocked because the reducer imports the `@/maps/airquality` index (which reaches the monitors' web bindings) and `@/hooks/useToggleArray`; the reducer must import `airquality/types` and drop the hook before it can be portable. Another agent has it now.
+  - **CCISS's `useLegacyData` and its dialogs** (`LegacyAnalysisDialog`, `ShinyReportDialog`, the comparison dialogs).
+  - **The project story** (`useStorySources`, the editorial contexts), left on purpose by P6; read `docs/project-map-stories.md`, **Changing the renderer**, before moving any of it.
+
+**P7. Maps, part 2** [`src/maps/nechako/`, `src/maps/pgdata/`] **Done, in part** (`effect-p7-maps-2`: 4 commits, 32 files, 1,798 added, 744 removed; estimated 18 hours).
+- PG Data mounts `PgDataState`: flood, BCER and transit reads, the water tab's 17 states, and the WARS winter range worker (a `workerConnection`). Nechako's portal session and local workbench lists are app atoms (no tool registry is above them).
+- Left: **about 25 Nechako panels' reads on mount**, which need a `ToolState` on the route pages `src/pages/DevNechako.tsx` and `src/pages/DevNechakoPortal.tsx` (outside the package; another agent has them now), and `usePortalWorkspace`. PG Data's reads through the shared fetch hooks stay until those hooks have an atom version, and its `pgDataReadsAtom` can move to the `DataFiles` service.
 
 ### Wave 3: the two large tools (one agent each, after wave 1; risky)
 
 **P8. Road designer** [`src/pages/dev-forestry-roads/`, `src/pages/help/`, `standalone/forestry-road-design/`]
 - The eleven stores, four contexts and `useRoadWorkspace` (undo history, `editGesture`, `commitValidated`), the cable layout edit store, the canopy and ICESat-2 session stores, the cost preferences, the files dialog.
-- About 40 units: **about 30 agent-hours**, slices: stores that hold browser preferences; session stores; the cable layout; the workspace and undo; last, the station.
+- About 43 units with the three below: **about 6 to 8 agent-hours** at wave 2's measured rate (wave 2 took about an eighth of its estimate), of which about 2 hours are the station scrub measured before and after and the road e2e suites run by hand. The first estimate was 30. Slices: stores that hold browser preferences; session stores; the cable layout; the workspace and undo; last, the station.
+- Arrived from `origin/main` after the inventory, and part of P8: `ownDemStore.ts` (the person's own large GeoTIFFs kept as `Blob`s in IndexedDB), `useRegionalGround.ts` (the regional DEM read round the roads) and `terrainData/useTerrainDataSource.ts`. **A kept DEM is a `Blob` read only through `readKeptOwnDem`**: an atom never holds the file's bytes or a second copy, and a desktop build changes only that function. Its database stays on its own opener (it keeps `Blob`s, which a phone's store would not), given to the atoms as a capability atom in `state/web.ts`; a window of it is read through `LocalFiles.bytes` with a range or the reader `ownDem.ts` already uses.
 - **Risks.** The station store (`stationStore.ts`, `roadStation.tsx`) is per-frame: move it only with `scripts/road-design/measure-station-scrub.mjs` run before and after and the figures held (about 107 components and no long frames a step); keep `memoWithLatestHandlers` and the sidebar's identity checks. Undo must stay one step a gesture, with Escape restoring the project with no step. The standalone build and `road-design:check-boundary` gain `effect`; run `npm run road-design:export` once to see the exported package list. Tourkit's `roadTourActions` reads the workspace: keep its snapshot paths.
 
 **P9. Visual quality** [`src/pages/dev-forestry/` except `driveController.ts`, `driveMath.ts`, `DriveCamera.tsx`; `src/lib/forestry/`]
 - `DevForestryVisuals` (119 states), `useVisualsExport`, `useAssessmentTools`, `useFieldPhoto` (36) and its queue, `useSceneRoads`, `useSceneWater`, the site checkpoint, `engineBrowserOptions`, `userRecipeStore`, `stepShown`, the legend context.
-- About 45 units: **about 35 agent-hours**, slices: the scene and its stale rules; the run (`runAnalysisJob` in its worker); Save & export; own photos; engines last.
+- About 45 units: **about 7 to 9 agent-hours** at wave 2's measured rate, of which about 2 hours are `forestry-visual-quality.spec.ts` run by hand and the own-photo window checked frame by frame on a real GPU. The first estimate was 35. Slices: the scene and its stale rules; the run (`runAnalysisJob` in its worker); Save & export; own photos; engines last.
 - **Risks.** `transitionSite`'s generation guard must be replaced by interruption without losing any of its cancellations (capture, renders, preview, run) or the checkpoint's `checkpointMayReplace`. The drive pose stays in `drivePoseRef` and the frame loops are not touched. Which edits stale the run is a large `withEquality` (`sceneFingerprint` already is the rule: compare by it). The own-photo queue's speed rules (workers, lanes, cache) stay as they are; only its state moves. `useVisualsExport` must still return before building anything while closed.
 
 ## Order and estimate
 
-1. Wave 1 (P1): done, about 1½ hours against 6 estimated. Wave 2 starts once it is merged.
-2. Wave 2 (P2–P7): six agents in parallel, about 80 agent-hours in all; the longest (P6) sets the wall time at about a day.
-3. Wave 3 (P8, P9): two agents in parallel, about 65 agent-hours; each should be reviewed slice by slice, and each needs its e2e suites run by hand (`forestry-road-*.spec.ts`, `forestry-visual-quality.spec.ts`).
+1. Wave 1 (P1): done, about 1½ hours against 6 estimated.
+2. Wave 2 (P2–P7): done, six agents in parallel, about 10 agent-hours against 78 estimated; then one agent consolidated the shared runtime.
+3. Wave 3 (P8, P9): two agents in parallel, **about 13 to 17 agent-hours** in all at the measured rate (65 first estimated). Each should still be reviewed slice by slice, and each needs its e2e suites run by hand (`forestry-road-*.spec.ts`, `forestry-visual-quality.spec.ts`): the rate was measured on tools whose risks were small, and these two hold the per-frame station, undo gestures and `transitionSite`, where a slip shows only in a browser.
+4. What wave 2 left (above): Score Builder and the labs, Nechako's panels (both in hand now), CCISS's legacy data and dialogs, LiDAR's remaining reads and workspace, about 3 to 5 agent-hours.
 
-In all about **145 agent-hours** for the rest of the application, against the pilot's measured rate. The shell stores are not counted.
+Why it came in so far under: the estimates priced each unit at 40 minutes plus an hour a tool, but most units were one read or one cluster that the contract's examples already showed, and tests that kept their assertions needed only their capabilities changed. The cost that did not shrink is verification (the type check, the core check, the e2e runs), about a third of each package.
 
 ## What P1 taught the later packages
 
@@ -116,4 +123,10 @@ In all about **145 agent-hours** for the rest of the application, against the pi
 - **`LocalStore` keeps a database only as its tool opens it.** It opens the tool's database at the tool's version and creates only missing out-of-line stores. A database with key paths or indexes (the visual quality page's `toolsStorage`, Dexie databases) keeps its own opener until the place descriptor can say so; never let `LocalStore` open a database at a higher version than the tool's own code, which then fails to open it. Dexie opens IndexedDB at ten times its declared version (`version(4)` is 40), so a Dexie database is never a `LocalStore` place.
 - **A function atom over a stream fails with `NoSuchElementError` in its type.** A hook that takes such atoms is generic in the error (`useOldForestRun<E>`).
 - **A run whose record must survive leaving the panel is `keepAlive`, not owned.** `useOwnedRun` interrupts on unmount; the old forest calculation keeps running and writes its record when the step is left, as the promise did.
-- **Left outside P1's folders.** `copiedSymbolStyle`, `copySymbolStyle` and `onCopiedSymbolStyle` in `src/lib/mapSheet/symbolStyle.ts` are no longer called (the copied look is `components/ui/copied-symbol-style.ts`); remove them with the next change there. `RecordsSection.tsx`'s `localToday` is still used by its own panel; P2 can read the clock there too.
+- **Left outside P1's folders.** `copiedSymbolStyle`, `copySymbolStyle` and `onCopiedSymbolStyle` in `src/lib/mapSheet/symbolStyle.ts` were removed in the consolidation. `RecordsSection.tsx`'s `localToday` is still used by its own panel.
+
+## What wave 2 taught wave 3
+
+- **Use the shared helpers.** Six agents built six versions of the same few things because they could not edit `src/lib/state/`. They are now one set (`docs/state-atoms.md`, **Showing a read**, **Progress from a callback**, **Read families**, **Workers**); a helper a tool still lacks goes there, not in the tool.
+- **The patterns are written down** in `docs/state-atoms.md`, **Patterns from wave 2**: capability atoms, store factory atoms over a Dexie database, panels keyed by subject, components that mount their own `ToolState` (and the shadowing that brings), protocol files, mirroring the address, runs that write per item.
+- **Measured rate.** About 1 to 2½ agent-hours a package of 6 to 30 estimated units. Expect a third of it to be verification.
