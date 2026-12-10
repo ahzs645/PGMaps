@@ -16,6 +16,8 @@ const initial = () => startHistory(createInitialScoreBuilderState(new URLSearchP
 const share: ScoreBuilderShareState = {
   version: 1,
   boundarySource: 'census',
+  healthBoundaryLevel: 'chsa',
+  censusBoundaryLevel: 'ct',
   enabledDataSources: ['parks'],
   selectedNetworks: [],
   weights: { parkDensity: 40 },
@@ -60,6 +62,7 @@ describe('the score builder’s control atoms', () => {
     expect(await settledValue(registry, shareLinkAppliedAtom)).toEqual(share)
     const state = registry.get(controlStateAtom)
     expect(state.boundarySource).toBe('census')
+    expect(state.censusBoundaryLevel).toBe('ct')
     expect(state.weights.parkDensity).toBe(40)
     expect(registry.get(controlHistoryAtom).past).toEqual([])
   })
