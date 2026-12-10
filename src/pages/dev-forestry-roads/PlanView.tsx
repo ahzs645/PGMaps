@@ -118,7 +118,7 @@ import {
 } from '@/components/ui/imagery-timeline'
 import { WAYBACK_FEED } from '@/lib/imageryFeeds/waybackFeed'
 import { waybackTimelineAvailable } from './WaybackTimeline'
-import { SENTINEL_ANCHOR_LAYER_ID } from './sentinel/planOrder'
+import { isPlanOverlay, SENTINEL_ANCHOR_LAYER_ID } from './sentinel/planOrder'
 import { GalleryMapLayers, type GalleryAnchor } from '@/components/layer-gallery/GalleryMapLayers'
 import { GalleryIdentifyClicks } from '@/components/layer-gallery/GalleryIdentifyClicks'
 import { LayerGalleryPanel } from '@/components/layer-gallery/LayerGalleryPanel'
@@ -135,13 +135,21 @@ import { planRasterAreas } from './planRasterAreas'
 import { CANOPY_AREA_COLOR, CANOPY_TILE_SOURCES, canopyLegendSection, canopySourceNote } from './canopy/canopyLegend'
 import { useCanopyColouring } from './canopy/useCanopyColouring'
 import { useCanopySource } from './canopy/useCanopySource'
-import { RasterViewLayer, useRasterView } from '@/components/raster-data/RasterViewLayer'
+import { RasterViewLayer, useRasterView, type WindowColouring } from '@/components/raster-data/RasterViewLayer'
+import { TERRAIN_LOOK_LABELS, terrainLegend, terrainOpacity, terrainRgba } from '@/lib/rasterSources/terrain'
+import { TerrainDataPanel } from './terrainData/TerrainDataPanel'
+import { useTerrainDataSource } from './terrainData/useTerrainDataSource'
 import { ForestDataPanel } from './forestData/ForestDataPanel'
 import { rasterLegendSection } from './forestData/forestDataLegend'
 import { useForestDataSource } from './forestData/useForestDataSource'
 
 /** The Forest data layer over the imagery: part-transparent, so the ground still reads. */
 const FOREST_DATA_OPACITY = 0.7
+/** Terrain rasters draw under every other overlay on the plan: the first one in the stack, else the anchor. */
+const TERRAIN_DATA_PREFIX = 'road-terrain-data'
+const terrainDataBeforeId = (m: MapLibreMap) =>
+  m.getStyle().layers.find((layer) => isPlanOverlay(layer.id) && !layer.id.startsWith(`${TERRAIN_DATA_PREFIX}-`))?.id ??
+  (m.getLayer(SENTINEL_ANCHOR_LAYER_ID) ? SENTINEL_ANCHOR_LAYER_ID : undefined)
 import { canopyYears, useCanopyHeight } from './canopy/useCanopyHeight'
 import { useCanopyView } from './canopy/useCanopyView'
 import { META_CHM_CREDIT, type LonLatBounds } from '@/lib/forestry/canopy/metaChm'
@@ -3482,6 +3490,8 @@ export function PlanView(input: PlanProps) {
     setShowCanopy,
     showForestData,
     setShowForestData,
+    showTerrainData,
+    setShowTerrainData,
     gallery,
     galleryIdentify,
     setGalleryReadBlocked,
@@ -3591,6 +3601,23 @@ export function PlanView(input: PlanProps) {
   })
   const [forestCardClosed, setForestCardClosed] = useState(false)
   if (!showForestData && forestCardClosed) setForestCardClosed(false)
+  // The Terrain rasters layer: a bare earth, hillshade or slope GeoTIFF of the person's, read by view window.
+  const terrainData = useTerrainDataSource()
+  const terrainDataView = useRasterView(props.display.navigationMap, {
+    source: terrainData.source,
+    files: terrainData.files,
+    enabled: showTerrainData,
+  })
+  const terrainDataSource = terrainData.source
+  const terrainDataLook = terrainData.look
+  const terrainColour = useCallback<WindowColouring>(
+    (window, style) => terrainRgba(window, terrainDataSource!, terrainDataLook, style),
+    [terrainDataSource, terrainDataLook],
+  )
+  const terrainDataLegend = terrainDataSource ? terrainLegend(terrainDataSource, terrainDataLook) : null
+  const terrainDataOpacity = terrainOpacity(terrainDataSource, terrainDataLook)
+  const [terrainCardClosed, setTerrainCardClosed] = useState(false)
+  if (!showTerrainData && terrainCardClosed) setTerrainCardClosed(false)
   // Closing the canopy card keeps the layer; the legend's row opens it again, and so does turning the layer on.
   const [canopyCardClosed, setCanopyCardClosed] = useState(false)
   if (!showCanopy && canopyCardClosed) setCanopyCardClosed(false)
@@ -3902,6 +3929,16 @@ export function PlanView(input: PlanProps) {
             />
           )}
           {galleryIdentify.active && !plane && <GalleryIdentifyClicks identify={galleryIdentify} />}
+          {showTerrainData && !plane && (
+            <RasterViewLayer
+              idPrefix={TERRAIN_DATA_PREFIX}
+              windows={terrainDataView.windows}
+              source={terrainDataSource}
+              colour={terrainColour}
+              opacity={terrainDataOpacity}
+              beforeId={terrainDataBeforeId}
+            />
+          )}
           {showForestData && !plane && (
             <RasterViewLayer
               idPrefix="road-forest-data"
@@ -4037,6 +4074,21 @@ export function PlanView(input: PlanProps) {
                       year: forest.year,
                       action: forestCardClosed
                         ? { label: 'Details', onClick: () => setForestCardClosed(false) }
+                        : undefined,
+                    }),
+                  ]
+                : []),
+              ...(showTerrainData && !plane && terrainDataSource
+                ? [
+                    rasterLegendSection({
+                      id: 'terrain-data',
+                      source: terrainDataSource,
+                      title: `${terrainDataSource.label} · ${TERRAIN_LOOK_LABELS[terrainDataLook]}`,
+                      style: terrainDataLegend?.style ?? null,
+                      unit: terrainDataLegend?.unit,
+                      opacity: terrainDataOpacity,
+                      action: terrainCardClosed
+                        ? { label: 'Details', onClick: () => setTerrainCardClosed(false) }
                         : undefined,
                     }),
                   ]
@@ -4256,6 +4308,7 @@ export function PlanView(input: PlanProps) {
                   ['Sentinel-2 imagery', showSentinel, setShowSentinel],
                   ['Canopy height', showCanopy, setShowCanopy],
                   ['Forest data', showForestData, setShowForestData],
+                  ['Terrain rasters', showTerrainData, setShowTerrainData],
                   ...(waybackAvailable
                     ? [[commandDef('waybackTimeline').label, waybackActive, props.display.setShowWayback] as const]
                     : []),
@@ -4424,6 +4477,7 @@ export function PlanView(input: PlanProps) {
         {(showSentinel ||
           showCanopy ||
           showForestData ||
+          showTerrainData ||
           (galleryCard && galleryShown && !galleryCardClosed) ||
           props.cornerPanel) && (
           <div className="road-plan-corner absolute right-12 z-30 flex max-w-[calc(100%-4rem)] flex-col items-end gap-2 overflow-hidden">
@@ -4482,6 +4536,18 @@ export function PlanView(input: PlanProps) {
                 viewBounds={canopyViewBounds}
                 drawing={forestDrawing}
                 drawnArea={forestDrawn}
+                onFit={fitPlanTo}
+              />
+            )}
+            {showTerrainData && !terrainCardClosed && (
+              <TerrainDataPanel
+                id={terrainData.id}
+                source={terrainDataSource}
+                look={terrainDataLook}
+                view={terrainDataView}
+                onSource={terrainData.setSource}
+                onLook={terrainData.setLook}
+                onClose={() => setTerrainCardClosed(true)}
                 onFit={fitPlanTo}
               />
             )}

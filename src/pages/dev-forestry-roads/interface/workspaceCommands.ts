@@ -112,6 +112,7 @@ import {
   LibraryBig,
   Library,
   Mountain,
+  SunDim,
   PencilLine,
   Route,
   Satellite,
@@ -344,6 +345,13 @@ export const workspaceCommands = {
     icon: Sprout,
     description:
       'Biomass, forest loss and land cover over the plan, or a raster of your own, from the shared source catalogue. Evidence only.',
+    investigation: true,
+  },
+  terrainData: {
+    label: 'Terrain rasters',
+    icon: SunDim,
+    description:
+      'A bare earth, hillshade or slope GeoTIFF of your own over the plan, drawn as shaded relief, a hillshade or slope classes. Display only: the project terrain is not changed.',
     investigation: true,
   },
   layerGallery: {

@@ -2,7 +2,9 @@
  * Adds a raster source of the person's own, three ways: a link to a cloud-optimized GeoTIFF (checked
  * here before it is kept: the host must let the page read it, and its CRS must be one PGMaps reads),
  * a source file in the built-in sources' format (`src/lib/rasterSources/sources/*.json`), or GeoTIFFs
- * from the computer for this visit. A link or a file is kept in this browser only.
+ * from the computer for this visit. A link or a file is kept in this browser only. A terrain raster
+ * says what it holds (a bare earth, a hillshade or a slope), which sets its unit and colours; a bare
+ * earth's colours span the range its coarsest overview reads (`sourceValueRange`).
  */
 import { useState } from 'react'
 import { FileJson, FileUp, Link2 } from 'lucide-react'
@@ -13,21 +15,41 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { CANOPY_HEIGHT_CLASSES } from '@/lib/forestry/blockSheet/styles'
 import { crsDefinition } from '@/lib/geo/projectedCrs'
 import { parseRasterSource } from '@/lib/rasterSources/parse'
-import { sourceLonLatBounds } from '@/lib/rasterSources/read'
+import { sourceLonLatBounds, sourceValueRange } from '@/lib/rasterSources/read'
+import { TERRAIN_KIND_LABELS, TERRAIN_UNITS, terrainStyle, type TerrainKind } from '@/lib/rasterSources/terrain'
 import type { LonLatBounds } from '@/lib/rasterSources/window'
 import { RASTER_THEME_LABELS, type RasterSource, type RasterStyle, type RasterTheme } from '@/lib/rasterSources/types'
 import { myRasterId, myRasterSources } from './myRasterSources'
 import { rasterDeps } from './rasterDeps'
 
-type Colouring = 'canopy' | 'ramp'
+type Colouring = 'canopy' | 'ramp' | TerrainKind
 
 const RAMP = ['#f7fcb9', '#addd8e', '#41ab5d', '#006837', '#00441b']
 
+/** A bare earth whose range cannot be read is coloured over BC's own range of heights until it is. */
+const FALLBACK_ELEVATION_RANGE: [number, number] = [0, 2500]
+
+const isTerrain = (colouring: Colouring): colouring is TerrainKind => colouring in TERRAIN_UNITS
+
 function styleFor(colouring: Colouring, min: number, max: number): RasterStyle {
+  if (isTerrain(colouring)) return terrainStyle(colouring, [min, max])
   return colouring === 'canopy'
     ? { kind: 'classes', classes: CANOPY_HEIGHT_CLASSES.map((c) => ({ ...c })) }
     : { kind: 'ramp', min, max, colors: RAMP }
 }
+
+/** What a theme is added as unless the person says otherwise. */
+const colouringFor = (theme: RasterTheme): Colouring =>
+  theme === 'canopy-height' ? 'canopy' : theme === 'terrain' ? 'elevation' : 'ramp'
+
+/** The colourings a theme offers: a terrain raster says what it holds. */
+const colouringsFor = (theme: RasterTheme): [Colouring, string][] =>
+  theme === 'terrain'
+    ? (Object.keys(TERRAIN_UNITS) as TerrainKind[]).map((kind) => [kind, TERRAIN_KIND_LABELS[kind]])
+    : [
+        ['canopy', 'Canopy height classes'],
+        ['ramp', 'Ramp from … to …'],
+      ]
 
 /** The first image's CRS, size and cell type, or why the link will not do. */
 async function checkLink(url: string) {
@@ -60,7 +82,7 @@ export function AddRasterSource({
   const [theme, setTheme] = useState<RasterTheme>(defaultTheme)
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
-  const [colouring, setColouring] = useState<Colouring>(defaultTheme === 'canopy-height' ? 'canopy' : 'ramp')
+  const [colouring, setColouring] = useState<Colouring>(colouringFor(defaultTheme))
   const [range, setRange] = useState<[number, number]>([0, 40])
   const [busy, setBusy] = useState(false)
   const [problems, setProblems] = useState<string[]>([])
@@ -73,9 +95,27 @@ export function AddRasterSource({
     page: url.startsWith('https://') ? url : 'https://pgmaps.ahmadjalil.com/',
     credit: label,
     licence: 'As its owner licenses it',
-    values: { unit: theme === 'canopy-height' ? 'm' : '', type: 'float32' },
+    values: {
+      unit: isTerrain(colouring) ? TERRAIN_UNITS[colouring] : theme === 'canopy-height' ? 'm' : '',
+      type: 'float32',
+    },
     style: styleFor(colouring, range[0], range[1]),
   })
+  /** A bare earth coloured over the range its values mostly fall in, and a line saying what that is. */
+  const withRange = async (
+    source: RasterSource,
+    files?: (Blob & { name: string })[],
+  ): Promise<{ source: RasterSource; said: string }> => {
+    if (colouring !== 'elevation') return { source, said: '' }
+    const found = await sourceValueRange(source, rasterDeps(), files).catch(() => null)
+    const [low, high] = found ?? FALLBACK_ELEVATION_RANGE
+    return {
+      source: { ...source, style: terrainStyle('elevation', [low, high]) },
+      said: found
+        ? ` Coloured from ${Math.floor(low)} to ${Math.ceil(high)} m, the range most of its ground falls in.`
+        : ` Its range could not be read from an overview, so it is coloured from ${low} to ${high} m.`,
+    }
+  }
   const done = (source: RasterSource, text: string, files?: (Blob & { name: string })[]) => {
     setProblems([])
     setNote(text)
@@ -92,11 +132,11 @@ export function AddRasterSource({
       if (!/^https:\/\/\S+$/.test(url)) throw Error('Paste an https link to a GeoTIFF.')
       const found = await checkLink(url)
       const label = name.trim() || decodeURIComponent(url.split('/').pop()!.split('?')[0])
-      const source: RasterSource = { ...base(label), access: { kind: 'cog', url } }
+      const { source, said } = await withRange({ ...base(label), access: { kind: 'cog', url } })
       myRasterSources.keep(source)
       done(
         source,
-        `Added ${label}: EPSG:${found.epsg}, ${found.width} × ${found.height} cells${found.overviews ? `, ${found.overviews} overviews` : ', no overviews (zoom in to draw it)'}.`,
+        `Added ${label}: EPSG:${found.epsg}, ${found.width} × ${found.height} cells${found.overviews ? `, ${found.overviews} overviews` : ', no overviews (zoom in to draw it)'}.${said}`,
       )
     } catch (error) {
       setProblems([error instanceof Error ? error.message : 'The link could not be read.'])
@@ -115,18 +155,30 @@ export function AddRasterSource({
       setProblems([`${file.name} is not a JSON source file.`])
     }
   }
-  const addFiles = (files: File[]) => {
+  const addFiles = async (files: File[]) => {
     const tiffs = files.filter((f) => /\.tiff?$/i.test(f.name))
     if (!tiffs.length) return setProblems(['Choose GeoTIFF files (.tif).'])
     const label = name.trim() || (tiffs.length === 1 ? tiffs[0].name : `${tiffs.length} GeoTIFFs`)
-    const source: RasterSource = { ...base(label), access: { kind: 'files' } }
-    myRasterSources.addFiles(source, tiffs)
-    done(source, `Added ${label} for this visit.`, tiffs)
+    setBusy(true)
+    try {
+      const { source, said } = await withRange({ ...base(label), access: { kind: 'files' } }, tiffs)
+      myRasterSources.addFiles(source, tiffs)
+      done(source, `Added ${label} for this visit.${said}`, tiffs)
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <div className="space-y-1.5 rounded-md border p-2" data-testid="raster-add-source">
       <div className="grid grid-cols-2 gap-1">
-        <StyledSelect value={theme} onValueChange={(v) => setTheme(v as RasterTheme)} aria-label="What it shows">
+        <StyledSelect
+          value={theme}
+          onValueChange={(v) => {
+            setTheme(v as RasterTheme)
+            setColouring(colouringFor(v as RasterTheme))
+          }}
+          aria-label="What it shows"
+        >
           {themes.map((t) => (
             <option key={t} value={t}>
               {RASTER_THEME_LABELS[t]}
@@ -146,10 +198,13 @@ export function AddRasterSource({
           className="min-w-0 flex-1"
           value={colouring}
           onValueChange={(v) => setColouring(v as Colouring)}
-          aria-label="Colours"
+          aria-label={theme === 'terrain' ? 'What it holds' : 'Colours'}
         >
-          <option value="canopy">Canopy height classes</option>
-          <option value="ramp">Ramp from … to …</option>
+          {colouringsFor(theme).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </StyledSelect>
         {colouring === 'ramp' &&
           ([0, 1] as const).map((i) => (
@@ -183,7 +238,8 @@ export function AddRasterSource({
           size="2xs"
           accept=".tif,.tiff,image/tiff"
           multiple
-          onFiles={addFiles}
+          disabled={busy}
+          onFiles={(files) => void addFiles(files)}
         >
           <FileUp className="size-3" aria-hidden="true" />
           GeoTIFF files…

@@ -5969,6 +5969,7 @@ export default function DevForestryRoads({
     sentinel2: () => togglePlanOption(planDisplay.setShowSentinel),
     canopyHeight: () => togglePlanOption(planDisplay.setShowCanopy),
     forestData: () => togglePlanOption(planDisplay.setShowForestData),
+    terrainData: () => togglePlanOption(planDisplay.setShowTerrainData),
     layerGallery: () => {
       // The layers added are listed in Layers, so it opens beside the gallery (an investigation has none).
       if (!investigation) setLayersOpen(true)
@@ -6256,6 +6257,11 @@ export default function DevForestryRoads({
       disabled: imageryOffMap,
       reason: imageryOffMap ? flatPlaneImageryReason : undefined,
       pressed: planDisplay.showForestData,
+    },
+    terrainData: {
+      disabled: imageryOffMap,
+      reason: imageryOffMap ? flatPlaneImageryReason : undefined,
+      pressed: planDisplay.showTerrainData,
     },
     layerGallery: {
       disabled: imageryOffMap,
@@ -8910,6 +8916,7 @@ export default function DevForestryRoads({
             ...planOverlayRow('sentinel2', planDisplay.setShowSentinel, true),
             ...planOverlayRow('canopyHeight', planDisplay.setShowCanopy, true),
             ...planOverlayRow('forestData', planDisplay.setShowForestData, true),
+            ...planOverlayRow('terrainData', planDisplay.setShowTerrainData, true),
             ...planOverlayRow('waybackTimeline', planDisplay.setShowWayback, true),
           ]}
           roadLayers={[

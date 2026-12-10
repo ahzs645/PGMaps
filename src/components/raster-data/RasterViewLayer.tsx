@@ -70,11 +70,15 @@ export function useRasterView(
   return { windows: state.data, loading: state.loading, error: state.error, belowMinZoom: state.belowMinZoom, minZoom }
 }
 
+/** A window's RGBA in place of the style's colour lookup (a bare earth's shaded relief, `terrainRgba`). */
+export type WindowColouring = (window: RasterWindow, style: RasterStyle) => Uint8ClampedArray<ArrayBuffer>
+
 function WindowPicture({
   id,
   window,
   source,
   style,
+  colour,
   opacity,
   beforeId,
 }: {
@@ -82,14 +86,17 @@ function WindowPicture({
   window: RasterWindow
   source: RasterSource
   style: RasterStyle
+  colour?: WindowColouring
   opacity: number
   beforeId?: string | ((map: MapLibreMap) => string | undefined)
 }) {
   const picture = useMemo(() => {
     const size = source.values?.type === 'uint8' ? 256 : 65_536
-    const rgba = colourCells(window.data, style, source.values, { size, nodata: window.nodata })
+    const rgba = colour
+      ? colour(window, style)
+      : colourCells(window.data, style, source.values, { size, nodata: window.nodata })
     return { image: new ImageData(rgba, window.width, window.height), corners: windowCorners(window) }
-  }, [window, source.values, style])
+  }, [window, source.values, style, colour])
   return (
     <MapImageLayer
       id={id}
@@ -103,12 +110,17 @@ function WindowPicture({
   )
 }
 
-/** The windows of a source on the map, each one picture, in `style` (else the source's own). */
+/**
+ * The windows of a source on the map, each one picture, in `style` (else the source's own), or
+ * coloured by `colour` where given: keep it the same function while the look is unchanged, or every
+ * window is coloured again.
+ */
 export function RasterViewLayer({
   idPrefix,
   windows,
   source,
   style,
+  colour,
   opacity = 0.7,
   beforeId,
 }: {
@@ -116,6 +128,7 @@ export function RasterViewLayer({
   windows: readonly RasterWindow[] | null
   source: RasterSource | null
   style?: RasterStyle
+  colour?: WindowColouring
   opacity?: number
   beforeId?: string | ((map: MapLibreMap) => string | undefined)
 }) {
@@ -131,6 +144,7 @@ export function RasterViewLayer({
           window={window}
           source={source}
           style={drawn}
+          colour={colour}
           opacity={opacity}
           beforeId={beforeId}
         />

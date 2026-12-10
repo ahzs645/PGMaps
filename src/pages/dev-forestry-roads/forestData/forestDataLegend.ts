@@ -15,21 +15,26 @@ export function rasterLegendSection({
   id,
   source,
   style = source.style,
+  unit = source.values?.unit ?? '',
+  title = source.label,
   opacity,
   year,
   action,
 }: {
   id: string
   source: RasterSource
-  style?: RasterStyle
+  /** Null keys no rows (a hillshade, which needs none). */
+  style?: RasterStyle | null
+  /** The unit of what is drawn, where it is not the source's own (a slope drawn from a bare earth). */
+  unit?: string
+  title?: string
   opacity: number
   year?: number
   action?: PlanLegendSection['action']
 }): PlanLegendSection {
-  const unit = source.values?.unit ?? ''
   return {
     id,
-    title: source.label,
+    title,
     description: `${year ? `${year} · ` : ''}${source.id.startsWith('my:') ? 'yours' : source.licence}`,
     ...(action ? { action } : {}),
     entries: (style ? styleLegend(style, unit) : []).map((row, i) => ({
