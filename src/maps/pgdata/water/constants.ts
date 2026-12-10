@@ -28,7 +28,7 @@ export const WATER_POINT_COLORS: Record<WaterPointCategory, string> = {
   notice: '#dc2626',
 }
 
-export const WATER_POINT_CATEGORIES: WaterPointCategory[] = ['facility', 'samples', 'notice']
+export { WATER_POINT_CATEGORIES } from './types'
 
 export const WATER_HAZARD_DOT_COLORS: Record<string, string> = {
   Low: '#22c55e',
