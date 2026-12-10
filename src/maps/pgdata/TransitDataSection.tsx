@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Bus, MapPin, Route } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
@@ -32,7 +32,9 @@ import { useTransitData, type TransitStop } from '@/maps/scorebuilder/hooks/useT
 import { bundleRoutes, type BundledFeatureCollection, type RouteInput } from './lib/transitiveBundling'
 import { useTransitiveZoom } from './hooks/useTransitiveZoom'
 import { formatLength, formatNumber } from '@/lib/format'
-import { withBase } from '@/lib/dataUrl'
+import { AsyncResult } from 'effect/reactivity'
+import { transitRoutesAtom, type RouteFeatureProperties } from './state/transit'
+import { useReadStatus } from './state/web'
 
 type TransitLayerId = 'stops' | 'routes'
 type StopCategory = 'shelter' | 'accessible' | 'other'
@@ -43,22 +45,6 @@ function stopCategory(stop: TransitStop): StopCategory {
   return 'other'
 }
 
-interface RouteFeatureProperties {
-  routeId: string
-  routeShortName: string
-  routeLongName: string
-  routeColor: string
-  routeTextColor: string
-  shapeId: string
-  headsigns: string[]
-  directions: string[]
-  pointCount?: number
-  snappedPointCount?: number
-}
-
-type RouteFeatureCollection = GeoJSON.FeatureCollection<GeoJSON.LineString, RouteFeatureProperties>
-
-const ROUTES_PATH = '/data/transit/prince_george_gtfs_routes.geojson'
 const LAYER_OPTIONS: Array<{ id: TransitLayerId; label: string }> = [
   { id: 'stops', label: 'Stops' },
   { id: 'routes', label: 'Routes' },
@@ -140,33 +126,8 @@ const STOP_COLUMNS = [
 ]
 
 function useRouteData() {
-  const [routes, setRoutes] = useState<RouteFeatureCollection | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    async function load() {
-      setLoading(true)
-      setError(null)
-      try {
-        const response = await fetch(withBase(ROUTES_PATH), { signal: controller.signal })
-        if (!response.ok) throw new Error(`Failed to fetch transit routes: ${response.status}`)
-        const geojson = (await response.json()) as RouteFeatureCollection
-        if (!controller.signal.aborted) setRoutes(geojson)
-      } catch (err) {
-        if ((err as Error).name === 'AbortError') return
-        setError((err as Error).message || 'Unable to load transit routes')
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
-      }
-    }
-
-    void load()
-    return () => controller.abort()
-  }, [])
-
+  const { result, loading, error } = useReadStatus(transitRoutesAtom)
+  const routes = AsyncResult.isSuccess(result) ? result.value : null
   return { routes, loading, error }
 }
 
