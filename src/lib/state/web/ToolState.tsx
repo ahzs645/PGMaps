@@ -8,8 +8,9 @@ import { RegistryContext, RegistryProvider } from '@effect/atom-react'
 import type * as Layer from 'effect/Layer'
 import type { Atom, AtomRegistry } from 'effect/reactivity'
 import { useContext, type ReactNode } from 'react'
-import { servicesAtom } from './runtime'
-import type { ToolServices } from './services'
+import { servicesAtom } from '../runtime'
+import type { ToolServices } from '../services'
+import { webServices } from './services'
 
 /** How long an atom nobody reads keeps its value (ms), so a remount (StrictMode, a pane moving) finds it. */
 export const IDLE_TTL_MS = 400
@@ -21,14 +22,14 @@ export function ToolState({
 }: {
   /** Atoms that start with a value the page already has (a plan read before the page mounted). */
   initialValues?: ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]>
-  /** Only for a harness: the browser's services otherwise. */
+  /** Only for a harness: the browser's services (`webServices`) otherwise. */
   services?: Layer.Layer<ToolServices>
   children: ReactNode
 }) {
   return (
     <RegistryProvider
       defaultIdleTTL={IDLE_TTL_MS}
-      initialValues={services ? [...initialValues, [servicesAtom, services] as const] : initialValues}
+      initialValues={[...initialValues, [servicesAtom, services ?? webServices] as const]}
     >
       {children}
     </RegistryProvider>

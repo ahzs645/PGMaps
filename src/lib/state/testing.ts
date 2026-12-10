@@ -3,24 +3,64 @@
  * gives the capabilities as services and reads atoms as the page would, with no React.
  */
 import * as Cause from 'effect/Cause'
+import * as Clock from 'effect/Clock'
+import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { AsyncResult, AtomRegistry, type Atom } from 'effect/reactivity'
+import { fixedClock } from './clock'
+import { memoryStore } from './memoryStore'
 import { servicesAtom } from './runtime'
-import { Fetch, type FetchFn, type ToolServices } from './services'
+import {
+  Fetch,
+  GeoTiff,
+  GeoTiffUnavailable,
+  LocalStore,
+  type FetchFn,
+  type GeoTiffModule,
+  type KeptRecords,
+  type StorePlace,
+  type ToolServices,
+} from './services'
 
-/** A registry with the given services (none by default: a read that needs one fails the test). */
+/**
+ * A registry with the given services. By default a read that needs the network or a GeoTIFF fails
+ * the test, kept records live in memory for this registry alone, and the clock is the real one.
+ */
 export function testRegistry(
   options: {
     fetch?: (url: string, init?: RequestInit) => Promise<unknown>
+    /** The GeoTIFF module a read gets (`import('geotiff')` in a test that reads one). */
+    geoTiff?: () => Promise<GeoTiffModule>
+    /** Kept records; `memoryStore()` by default. */
+    store?: { open: (place: StorePlace) => KeptRecords }
+    /** Fixes the clock at this instant (`localDay`, `isoNow`). */
+    now?: number | Date
+    /** Replaces every service above. */
     services?: Layer.Layer<ToolServices>
     initialValues?: ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]>
   } = {},
 ): AtomRegistry.AtomRegistry {
-  const services =
+  const geoTiff = options.geoTiff
+  let services: Layer.Layer<ToolServices> =
     options.services ??
-    Layer.succeed(Fetch, {
-      fetch: (options.fetch ?? (() => Promise.reject(Error('This test gave no fetch.')))) as unknown as FetchFn,
-    })
+    Layer.mergeAll(
+      Layer.succeed(Fetch, {
+        fetch: (options.fetch ?? (() => Promise.reject(Error('This test gave no fetch.')))) as unknown as FetchFn,
+      }),
+      Layer.succeed(GeoTiff, {
+        open: geoTiff
+          ? Effect.tryPromise({
+              try: geoTiff,
+              catch: () => new GeoTiffUnavailable({ message: 'geotiff failed to load.' }),
+            })
+          : Effect.fail(new GeoTiffUnavailable({ message: 'This test gave no GeoTIFF reader.' })),
+      }),
+      Layer.succeed(LocalStore, options.store ?? memoryStore()),
+    )
+  if (options.now !== undefined) {
+    const millis = typeof options.now === 'number' ? options.now : options.now.getTime()
+    services = Layer.merge(services, Layer.succeed(Clock.Clock, fixedClock(millis)))
+  }
   return AtomRegistry.make({ initialValues: [...(options.initialValues ?? []), [servicesAtom, services]] })
 }
 

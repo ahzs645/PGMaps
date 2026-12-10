@@ -9,12 +9,18 @@
  */
 import * as Effect from 'effect/Effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
-import { workerCall, WorkerFailure, type WorkerHandle } from '@/lib/state/worker'
+import { noWorker, workerCall, WorkerFailure, type WorkerStarter } from '@/lib/state/worker'
 import type { Plan } from '../plan'
 import { landscapeReady, type PlanAnalysis } from '../planAnalysis'
-import type { AnalysisState } from '../usePlanAnalysis'
 import { planAtom } from './plan'
 import { shownAtom, type Shown } from './shown'
+
+/** What the page shows of the calculation. */
+export type AnalysisState =
+  | { status: 'not-ready'; reason: string }
+  | { status: 'running'; previous?: PlanAnalysis }
+  | { status: 'ready'; result: PlanAnalysis }
+  | { status: 'failed'; error: string }
 
 interface CalculationInput {
   /** What the worker is sent: the plan without anything that does not change the figures. */
@@ -53,11 +59,11 @@ export const calculationInputAtom = Atom.make((get): CalculationInput => {
   }
 }).pipe(Atom.withEquality(sameCalculation), Atom.withLabel('block-planning:calculation-input'))
 
-const startPlanWorker = (): WorkerHandle =>
-  new Worker(new URL('../plan.worker.ts', import.meta.url), { type: 'module' })
-
-/** How the calculation's worker is started. A test's registry starts it with one of its own. */
-export const planWorkerAtom = Atom.make<{ start: () => WorkerHandle }>({ start: startPlanWorker }).pipe(
+/**
+ * How the calculation's worker is started: `state/web.ts` gives the browser's through `ToolState`,
+ * a test's registry its own.
+ */
+export const planWorkerAtom = Atom.make<WorkerStarter>(noWorker('the patch calculation')).pipe(
   Atom.keepAlive,
   Atom.withLabel('block-planning:plan-worker'),
 )

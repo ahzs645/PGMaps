@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useAtomValue } from '@effect/atom-react'
+import * as Option from 'effect/Option'
+import { AsyncResult, Atom } from 'effect/reactivity'
 import { drawingDisagrees, type OldForestDrawing } from './oldForest/drawing'
-import { drawOldForest, OldForestStopped } from './oldForest/oldForestClient'
 import type { Plan } from './plan'
 import { oldForestCurrent, type OldForestYear } from './records'
+import { drawWanted, oldForestDrawAtom, oldForestDrawingAtom, type OldForestDrawState } from './state/oldForest'
 
 export interface OldForestMap {
   /** The shapes on the map. They stay up while the next schedule or year is drawn. */
@@ -17,6 +19,11 @@ export interface OldForestMap {
 
 const OFF: OldForestMap = { drawing: null, pending: null, note: null, disagrees: null }
 
+/** What the hook reads while nothing is asked. */
+const NOT_ASKED = Atom.make(AsyncResult.initial<OldForestDrawState, never>()).pipe(
+  Atom.withLabel('block-planning:old-forest-not-asked'),
+)
+
 /**
  * The old forest map layer for the schedule and year on the map. Asked of the page's old forest
  * worker only while the layer is on and the record is current; the shapes come from the worker's
@@ -26,55 +33,24 @@ const OFF: OldForestMap = { drawing: null, pending: null, note: null, disagrees:
 export function useOldForestMap(plan: Plan, shown: { schedule: string; year: number }, on: boolean): OldForestMap {
   const record = plan.checks?.oldForest
   const current = !!record && oldForestCurrent(plan)
-  const [drawing, setDrawing] = useState<OldForestDrawing | null>(null)
-  const [pending, setPending] = useState<OldForestMap['pending']>(null)
-  const [failure, setFailure] = useState<string | null>(null)
-  const planRef = useRef(plan)
-  planRef.current = plan
-  const wanted = on && current && record ? `${record.key}|${shown.schedule}|${shown.year}` : null
-  const drawnKey = drawing ? `${drawing.key}|${drawing.schedule}|${drawing.year}` : null
-
-  useEffect(() => {
-    if (!wanted || wanted === drawnKey) {
-      setPending(null)
-      return
-    }
-    let live = true
-    const { schedule, year } = shown
-    setFailure(null)
-    setPending({ schedule, year, progress: `Drawing old forest for ${year}…` })
-    const p = planRef.current
-    drawOldForest(
-      {
-        plan: { ...p, reviews: {}, landscape: {}, packs: [], zones: undefined, checks: undefined },
-        key: p.checks!.oldForest!.key,
-        ranOn: new Date().toISOString().slice(0, 10),
-        schedule,
-        year,
-      },
-      (progress) => live && setPending({ schedule, year, progress }),
-    )
-      .then((next) => {
-        if (!live || !next) return
-        // One render: the shapes and the end of the wait change together.
-        setDrawing(next)
-        setPending(null)
-      })
-      .catch((e: unknown) => {
-        if (!live) return
-        setPending(null)
-        setFailure(
-          e instanceof OldForestStopped
-            ? 'Drawing stopped. Turn the layer off and on to draw it again.'
-            : `The old forest map could not be drawn: ${e instanceof Error ? e.message : 'unknown error'}`,
-        )
-      })
-    return () => {
-      live = false
-    }
-    // `wanted` names the record, schedule and year; the plan is read through the ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted, drawnKey])
+  const drawing = useAtomValue(oldForestDrawingAtom)
+  const wanted = on && current && record ? drawWanted(record.key, shown.schedule, shown.year) : null
+  const drawnKey = drawing ? drawWanted(drawing.key, drawing.schedule, drawing.year) : null
+  // Asked only while wanted and not yet drawn: the layer off, or the drawing up, asks nothing.
+  const asking = wanted && wanted !== drawnKey ? wanted : null
+  const draw = Option.getOrNull(AsyncResult.value(useAtomValue(asking ? oldForestDrawAtom(asking) : NOT_ASKED)))
+  const pending =
+    asking && draw?.status === 'drawing'
+      ? { schedule: draw.schedule, year: draw.year, progress: draw.progress }
+      : asking && !draw
+        ? { schedule: shown.schedule, year: shown.year, progress: `Drawing old forest for ${shown.year}…` }
+        : null
+  const failure =
+    asking && draw?.status === 'stopped'
+      ? 'Drawing stopped. Turn the layer off and on to draw it again.'
+      : asking && draw?.status === 'failed'
+        ? `The old forest map could not be drawn: ${draw.error}`
+        : null
 
   if (!on) return OFF
   if (!record) return { ...OFF, note: 'Calculate old and old interior forest (Compare) to draw it.' }

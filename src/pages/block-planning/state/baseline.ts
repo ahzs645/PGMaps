@@ -8,7 +8,7 @@
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
 import * as Stream from 'effect/Stream'
-import { workerReplies, WorkerFailure, type WorkerHandle } from '@/lib/state/worker'
+import { noWorker, workerReplies, WorkerFailure, type WorkerStarter } from '@/lib/state/worker'
 import { BASELINE_SOURCE_LABELS, fromSource, type BaselineRead, type BaselineSource } from '../baselineImport'
 import { replaceBaseline, setArea } from '../edits'
 import type { OrderUnit } from '../orderUnits'
@@ -36,11 +36,11 @@ export type BaselineAsk =
       marginMetres: number
     }
 
-const startBaselineWorker = (): WorkerHandle =>
-  new Worker(new URL('../baseline.worker.ts', import.meta.url), { type: 'module' })
-
-/** How the DataBC worker is started. A test's registry starts it with one of its own. */
-export const baselineWorkerAtom = Atom.make<{ start: () => WorkerHandle }>({ start: startBaselineWorker }).pipe(
+/**
+ * How the DataBC worker is started: `state/web.ts` gives the browser's through `ToolState`, a test's
+ * registry its own.
+ */
+export const baselineWorkerAtom = Atom.make<WorkerStarter>(noWorker('the DataBC reads')).pipe(
   Atom.keepAlive,
   Atom.withLabel('block-planning:baseline-worker'),
 )

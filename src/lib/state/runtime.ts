@@ -1,24 +1,33 @@
 /**
  * The runtime every tool's effectful atoms run on (`docs/state-atoms.md`, **Services**).
  *
- * `servicesAtom` holds the layer of services, and `toolRuntime` builds it once per registry: the
- * browser's by default, a test's own when its registry is made with other services. Atoms that need
- * a service are made with `toolRuntime.atom` or `toolRuntime.fn`; atoms that need none use `Atom`.
+ * `servicesAtom` holds the layer of services, and `toolRuntime` builds it once per registry. Nothing
+ * here knows a platform: the browser's services are given by `web/ToolState.tsx` (and the web app's
+ * registry, `web/appRegistry.ts`), a test's by `testRegistry`. A registry made with neither fails
+ * each read with a message naming the missing service rather than reaching a network. Portable.
  */
+import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { Atom } from 'effect/reactivity'
-import { Fetch, type ToolServices } from './services'
+import { Fetch, GeoTiff, GeoTiffUnavailable, LocalStore, StoreFailure, type ToolServices } from './services'
 
-/**
- * The browser's services. `fetch` is called through an arrow so the browser's function is never
- * called with another `this` (it refuses any but the window).
- */
-export const browserServices: Layer.Layer<ToolServices> = Layer.succeed(Fetch, {
-  fetch: (input, init) => globalThis.fetch(input, init),
-})
+const missing = (service: string) =>
+  `No ${service} was given: mount the tool in ToolState, or give the test registry one.`
 
-/** The layer the registry's runtime is built from. A test's registry starts it with its own. */
-export const servicesAtom = Atom.make<Layer.Layer<ToolServices>>(browserServices).pipe(
+/** Services that refuse: what a registry has until a platform gives its own. */
+export const missingServices: Layer.Layer<ToolServices> = Layer.mergeAll(
+  Layer.succeed(Fetch, { fetch: () => Promise.reject(Error(missing('fetch'))) }),
+  Layer.succeed(GeoTiff, { open: Effect.fail(new GeoTiffUnavailable({ message: missing('GeoTIFF reader') })) }),
+  Layer.succeed(LocalStore, {
+    open: () => {
+      const refuse = Effect.fail(new StoreFailure({ message: missing('local store') }))
+      return { get: () => refuse, set: () => refuse, remove: () => refuse, keys: refuse }
+    },
+  }),
+)
+
+/** The layer the registry's runtime is built from. A platform or a test starts it with its own. */
+export const servicesAtom = Atom.make<Layer.Layer<ToolServices>>(missingServices).pipe(
   Atom.keepAlive,
   Atom.withLabel('pgmaps:services'),
 )

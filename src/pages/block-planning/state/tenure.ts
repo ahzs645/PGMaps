@@ -7,9 +7,9 @@
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
+import { localDay } from '@/lib/state/clock'
 import { toolRuntime } from '@/lib/state/runtime'
 import { Fetch } from '@/lib/state/services'
-import { localToday } from '../acquire/RecordsSection'
 import { groundFootprint } from '../ground/record'
 import type { Block, Plan } from '../plan'
 import { readTenureSignals, type TenureSignalsRead } from '../review/tenureSignals'
@@ -40,6 +40,7 @@ export const tenureReadAtom = toolRuntime
       const { fetch } = yield* Fetch
       const { shape, signature } = groundFootprint(request.plan, request.block, request.schedule)
       const { groundOverlay } = yield* Effect.promise(() => import('../oldForest/oldForest'))
+      const readOn = yield* localDay
       const read = yield* Effect.tryPromise({
         try: (signal) =>
           readTenureSignals({
@@ -47,7 +48,7 @@ export const tenureReadAtom = toolRuntime
             fetch,
             signal,
             measure: groundOverlay.measure,
-            readOn: localToday(),
+            readOn,
           }),
         catch: (e) => new TenureReadFailure({ message: e instanceof Error ? e.message : 'The read failed.' }),
       })

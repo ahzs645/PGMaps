@@ -1,12 +1,7 @@
 import { useAtomValue } from '@effect/atom-react'
-import type { PlanAnalysis } from './planAnalysis'
-import { analysisAtom } from './state/analysis'
+import { analysisAtom, type AnalysisState } from './state/analysis'
 
-export type AnalysisState =
-  | { status: 'not-ready'; reason: string }
-  | { status: 'running'; previous?: PlanAnalysis }
-  | { status: 'ready'; result: PlanAnalysis }
-  | { status: 'failed'; error: string }
+export type { AnalysisState }
 
 /**
  * Every schedule's periods for the plan, from a worker (`state/analysis.ts`). Only what changes the

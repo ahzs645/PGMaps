@@ -63,7 +63,8 @@ import { IMAGERY_BASEMAPS, useStoredImageryBasemap } from '@/components/ui/map-s
 import { storePlan } from './store'
 import { planAtom } from './state/plan'
 import { shownAtom, shownChoiceAtom, shownFor } from './state/shown'
-import { ToolState } from '@/lib/state/ToolState'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { plannerWorkers } from './state/web'
 import { AreaStep } from './steps/AreaStep'
 import { BlocksStep } from './steps/BlocksStep'
 import { CompareStep } from './steps/CompareStep'
@@ -73,7 +74,6 @@ import type { Drawing, ImportKind, StepProps } from './steps/types'
 import { TrendChart } from './TrendChart'
 import { shownResult, usePlanAnalysis } from './usePlanAnalysis'
 import { useOldForestMap } from './useOldForestMap'
-import { stopOldForest } from './oldForest/oldForestClient'
 import { PLANNING_COLUMNS, PLANNING_WORKSPACE, type PlanningPane } from './workspace'
 
 const failure = (e: unknown) => (e instanceof Error ? e.message : 'The file could not be read.')
@@ -95,10 +95,7 @@ export interface BlockPlannerProps {
 export default function BlockPlanner(props: BlockPlannerProps) {
   return (
     <ToolState
-      initialValues={[
-        [planAtom, props.initialPlan],
-        [shownChoiceAtom, shownFor(props.initialPlan)],
-      ]}
+      initialValues={[[planAtom, props.initialPlan], [shownChoiceAtom, shownFor(props.initialPlan)], ...plannerWorkers]}
     >
       <BlockPlannerPage {...props} />
     </ToolState>
@@ -145,8 +142,6 @@ function BlockPlannerPage({
   const gallery = useLayerGallery('block-planning')
   const [galleryOpen, setGalleryOpen] = useState(false)
   const galleryIdentify = useGalleryIdentify(gallery.entries)
-  // The page's one old forest worker (panel and map) goes with the page.
-  useEffect(() => () => stopOldForest(), [])
   const result = shownResult(analysis)
   const patches =
     result?.shown.schedule === shown.schedule && result.shown.year === shown.year ? result.shown.patches : undefined

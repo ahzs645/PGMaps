@@ -20,27 +20,9 @@ import { mackenzieYears, outsideRows, LAKE_COVER } from './mackenzie'
 import { readMackenzieExcluded, readMackenzieUnit, type MackenzieUnitRead, type KeptTenure } from './mackenzieReads'
 import { mackenzieYoungerProblem, type MackenzieOldForestRecord } from './mackenzieRecord'
 import { mackenzieUnit, type MackenzieUnit } from './mackenzieUnits'
+import type { OldForestAsk, OldForestReply } from './protocol'
 
-/**
- * `calculate` runs Objectives A and B for every schedule and makes the record. `draw` runs the same
- * calculation for one schedule and year with the map's shapes (`drawing.ts`), on the same reads and
- * prepared units; it is asked only while the map layer is on, so a calculation without it costs
- * what it did. Each message carries an id its replies repeat.
- */
-export type OldForestAsk =
-  | { kind: 'calculate'; id: number; plan: Plan; key: string; ranOn: string }
-  | { kind: 'draw'; id: number; plan: Plan; key: string; ranOn: string; schedule: string; year: number }
-  | { kind: 'mackenzie'; id: number; plan: Plan; key: string; ranOn: string }
-export type OldForestReply = {
-  id: number
-  progress?: string
-  record?: OldForestRecord
-  mackenzie?: MackenzieOldForestRecord
-  drawing?: OldForestDrawing
-  /** A draw a newer one replaced before it started. */
-  superseded?: boolean
-  error?: string
-}
+export type { OldForestAsk, OldForestReply }
 
 /** Year whose Board figures the baseline is set beside. */
 export const CALIBRATION_YEAR = 2019
