@@ -13,7 +13,9 @@ import type { WorkerStarter } from '@/lib/state/worker'
 import type { Plan } from '../plan'
 import { planWorkerAtom } from './analysis'
 import { baselineWorkerAtom } from './baseline'
+import { boardCheckWorkerAtom } from './boardCheck'
 import { oldForestConnectionAtom, oldForestWorkerAtom, type OldForestRunState } from './oldForest'
+import { riparianWorkerAtom } from './riparian'
 
 const planWorker: WorkerStarter = {
   start: () => new Worker(new URL('../plan.worker.ts', import.meta.url), { type: 'module' }),
@@ -24,12 +26,20 @@ const baselineWorker: WorkerStarter = {
 const oldForestWorker: WorkerStarter = {
   start: () => new Worker(new URL('../oldForest/oldForest.worker.ts', import.meta.url), { type: 'module' }),
 }
+const boardCheckWorker: WorkerStarter = {
+  start: () => new Worker(new URL('../boardCheck.worker.ts', import.meta.url), { type: 'module' }),
+}
+const riparianWorker: WorkerStarter = {
+  start: () => new Worker(new URL('../riparian.worker.ts', import.meta.url), { type: 'module' }),
+}
 
 /** The browser's workers, as `ToolState`'s initial values. */
 export const plannerWorkers = [
   [planWorkerAtom, planWorker],
   [baselineWorkerAtom, baselineWorker],
   [oldForestWorkerAtom, oldForestWorker],
+  [boardCheckWorkerAtom, boardCheckWorker],
+  [riparianWorkerAtom, riparianWorker],
 ] as const
 
 const IDLE: OldForestRunState = { status: 'idle' }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useAtomValue } from '@effect/atom-react'
 import { PenLine, Shapes, Upload, Waves } from 'lucide-react'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { Button } from '@/components/ui/button'
@@ -10,26 +10,11 @@ import { TextButton } from '@/components/ui/text-button'
 import { ToolSection } from '@/components/ui/tool-section'
 import { cn } from '@/lib/utils'
 import { removeBlock, removeShape, renameBlock } from '../edits'
-import { entryOf, type Block, type Plan } from '../plan'
+import { entryOf } from '../plan'
+import { riparianOverlapAtom } from '../state/riparian'
 import type { StepProps } from './types'
 
 const ha = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
-
-/** Mapped riparian overlap of one shape, measured off the page's thread in BC Albers. */
-function useRiparianOverlap(geometry: Block['shapes'][number]['geometry'] | undefined, zones: Plan['zones']) {
-  const input = useMemo(() => ({ geometry, zones }), [geometry, zones])
-  const [answer, setAnswer] = useState<{ input: typeof input; ha?: number | null; error?: string }>()
-  useEffect(() => {
-    if (!input.geometry || !input.zones) return
-    const worker = new Worker(new URL('../riparian.worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = ({ data }) => setAnswer({ input, ...data })
-    worker.onerror = (e) => setAnswer({ input, error: e.message })
-    worker.postMessage(input)
-    return () => worker.terminate()
-  }, [input])
-  if (!zones || !geometry) return null
-  return answer?.input === input ? answer : { input, pending: true as const }
-}
 
 /** Step 2: the blocks, each with the shape as proposed and any reconfigured shapes. */
 export function BlocksStep({
@@ -46,7 +31,7 @@ export function BlocksStep({
   const shownShape = block
     ? (block.shapes.find((s) => s.id === entryOf(plan, shown.schedule, block.id).shape) ?? block.shapes[0])
     : undefined
-  const overlap = useRiparianOverlap(shownShape?.geometry, plan.zones)
+  const overlap = useAtomValue(riparianOverlapAtom(block?.id ?? ''))
   const busy = drawing !== null
   return (
     <>

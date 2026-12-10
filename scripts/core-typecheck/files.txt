@@ -576,7 +576,10 @@ src/lib/state/*.ts
 src/pages/block-planning/oldForest/protocol.ts
 src/pages/block-planning/state/analysis.ts
 src/pages/block-planning/state/baseline.ts
+src/pages/block-planning/state/boardCheck.ts
 src/pages/block-planning/state/oldForest.ts
 src/pages/block-planning/state/plan.ts
+src/pages/block-planning/state/riparian.ts
+src/pages/block-planning/state/runState.ts
 src/pages/block-planning/state/shown.ts
 src/pages/block-planning/state/tenure.ts
