@@ -26,6 +26,9 @@
       ],
       "@pgmaps/geo-toolkit/*": [
         "./packages/geo-toolkit/src/*"
+      ],
+      "@firstform/spinnerwheel": [
+        "./vendor/spinnerwheel/packages/spinner-wheel/src/index.ts"
       ]
     }
   },

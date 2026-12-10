@@ -1,6 +1,5 @@
 import { useMemo, useCallback, useEffect } from 'react'
 import { SpinnerWheel, useSpinnerWheelState } from '@firstform/spinnerwheel'
-import '@firstform/spinnerwheel/styles'
 import './RouletteWheel.css'
 import type { WheelEntry } from '@firstform/spinnerwheel'
 import type { RouletteRestaurant } from '../../types'
