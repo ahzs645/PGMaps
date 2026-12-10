@@ -4,7 +4,8 @@ import benchmarkUrl from '../treeBenchmarks.generated.json?url'
 import rgbUrl from './rgb.generated.json?url'
 import shapesUrl from './shapes.generated.json?url'
 import provenanceUrl from './provenance.generated.json?url'
-import { noRead, shownRead } from '../state/reads'
+import { shownRead } from '@/lib/state/results'
+import { noRead } from '../state/reads'
 import { comparisonReadAtom } from '../state/web/products'
 
 /** The model comparisons for the analysis's source, read through `comparisonReadAtom`. */

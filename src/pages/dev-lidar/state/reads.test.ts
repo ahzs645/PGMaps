@@ -4,7 +4,8 @@ import { AsyncResult } from 'effect/reactivity'
 import { afterEach, describe, expect, it } from 'vitest'
 import { settled, testRegistry } from '@/lib/state/testing'
 import { inventoryReadAtom, summaryReadAtom } from './products'
-import { limitedRead, shownRead } from './reads'
+import { shownRead } from '@/lib/state/results'
+import { limitedRead } from './reads'
 
 const disposers: (() => void)[] = []
 afterEach(() => disposers.splice(0).forEach((d) => d()))

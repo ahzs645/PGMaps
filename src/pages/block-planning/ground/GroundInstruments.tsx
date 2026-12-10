@@ -33,7 +33,7 @@ import {
   type PrecedentOpening,
 } from './record'
 import { groundReadAtom, type GroundReadState } from '../state/ground'
-import { usePanelRead } from '../state/web'
+import { usePanelRead } from '@/lib/state/web/hooks'
 import { documentRequests } from './requests'
 import { exceptionsToRequest, wildlifeCitesText, wildlifeRows, withheldRequests } from './wildlifeMeasures'
 

@@ -7,8 +7,8 @@
  * that literal.
  */
 import { useAtomValue } from '@effect/atom-react'
-import * as Cause from 'effect/Cause'
-import { AsyncResult, type Atom } from 'effect/reactivity'
+import type { AsyncResult, Atom } from 'effect/reactivity'
+import { readStatus } from '@/lib/state/results'
 import type { ReactNode } from 'react'
 import { fetchJson } from '@/lib/fetchJson'
 import { withBase } from '@/lib/dataUrl'
@@ -47,11 +47,4 @@ export function PgDataState({ children }: { children: ReactNode }) {
 export function useReadStatus<A, E>(atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>) {
   const result = useAtomValue(atom)
   return readStatus(result)
-}
-
-export function readStatus<A, E>(result: AsyncResult.AsyncResult<A, E>) {
-  const loading = AsyncResult.isInitial(result) || result.waiting
-  const failure = AsyncResult.isFailure(result) && !result.waiting ? Cause.squash(result.cause) : null
-  const error = failure === null ? null : failure instanceof Error ? failure.message : String(failure)
-  return { result, loading, error }
 }

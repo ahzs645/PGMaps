@@ -18,7 +18,7 @@ import { shapeSignature } from '../records'
 import { readMappedEvidence } from '../review/grazingEvidence'
 import { rangeReviewFor } from '../review/rangeReview'
 import { planAtom } from './plan'
-import { loaded, readFailure, readStates, readWithProgress } from './progressRead'
+import { loaded, readFailure, readStates, readWithProgress } from '@/lib/state/reads'
 
 export type GrazingReadState =
   | { status: 'idle' }

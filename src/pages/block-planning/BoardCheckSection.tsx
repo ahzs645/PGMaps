@@ -8,7 +8,7 @@ import { publishedUnit } from './observations'
 import type { Plan } from './plan'
 import { boardCheckCurrent } from './records'
 import { boardCheckRunAtom } from './state/boardCheck'
-import { failureText, settledSuccess } from './state/runState'
+import { failureText, settledSuccess } from '@/lib/state/results'
 
 const pct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const signed = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, signDisplay: 'exceptZero' })

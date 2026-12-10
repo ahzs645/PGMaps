@@ -4,8 +4,9 @@
  * map, the aq map, the explorer and the score builder read the monitors with.
  */
 import { useAtomValue } from '@effect/atom-react'
-import * as Cause from 'effect/Cause'
-import { AsyncResult, Atom } from 'effect/reactivity'
+import { AsyncResult } from 'effect/reactivity'
+import { notAsked } from '@/lib/state/reads'
+import { causeMessage } from '@/lib/state/results'
 import { withBase } from '@/lib/dataUrl'
 import { fetchGzipText, fetchJson } from '@/lib/fetchJson'
 import {
@@ -172,14 +173,7 @@ interface UseAirQualityDataOptions {
   aqmapCompatible?: boolean
 }
 
-const notAskedAtom: Atom.Atom<AsyncResult.AsyncResult<AirMonitor[], MonitorReadFailure>> = Atom.make(
-  AsyncResult.initial<AirMonitor[], MonitorReadFailure>(),
-).pipe(Atom.withLabel('airquality:monitors-not-asked'))
-
-const failureMessage = (cause: Cause.Cause<unknown>): string => {
-  const error = Cause.squash(cause)
-  return error instanceof Error ? error.message : String(error)
-}
+const notAskedAtom = notAsked<AirMonitor[], MonitorReadFailure>('airquality:monitors-not-asked')
 
 /**
  * The monitors, whether they are being read and why they could not be. While `enabled` is false
@@ -193,6 +187,6 @@ export function useAirQualityData(options: boolean | UseAirQualityDataOptions = 
   return {
     monitors: AsyncResult.isSuccess(result) ? result.value : kept,
     loading: enabled && (AsyncResult.isInitial(result) || result.waiting),
-    error: enabled && AsyncResult.isFailure(result) ? failureMessage(result.cause) : null,
+    error: enabled && AsyncResult.isFailure(result) ? causeMessage(result.cause) : null,
   }
 }

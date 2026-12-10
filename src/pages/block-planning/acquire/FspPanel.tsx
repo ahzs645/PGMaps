@@ -15,7 +15,7 @@ import { FspPlanText } from './FspPlanText'
 import { FspUnitList } from '@/components/legal/FspPlanText'
 import { FSP_BASES, FSP_BASIS_LABELS, recordIdsOf, type FspBasis } from './record'
 import { fspAmendmentsReadAtom, fspStandardsReadAtom, fspUnitsReadAtom } from '../state/fsp'
-import { failureText } from '../state/runState'
+import { failureText } from '@/lib/state/results'
 import { localToday } from './RecordsSection'
 
 type Edit = (change: (plan: Plan) => Plan) => void

@@ -9,7 +9,8 @@ import { validateComparisonData, type ComparisonData } from '../../comparisons/d
 import type { ForestData } from '../../forestry'
 import type { SpeciesContext, SpeciesData } from '../../species'
 import { checkVriVolumeData, type VriVolumeData } from '../../volume/vri'
-import { readFamily, timedRead } from '../reads'
+import { readFamily } from '@/lib/state/reads'
+import { timedRead } from '../reads'
 
 export interface WorkflowProducts {
   workflows: WorkflowData

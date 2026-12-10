@@ -1,6 +1,6 @@
 import { useAtomValue } from '@effect/atom-react'
 import { useState } from 'react'
-import { shownRead } from '../state/reads'
+import { shownRead } from '@/lib/state/results'
 import { vriVolumeReadAtom } from '../state/web/products'
 import dataUrl from './vri.generated.json?url'
 

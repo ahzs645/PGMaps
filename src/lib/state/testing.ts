@@ -21,6 +21,7 @@ import {
   type StorePlace,
   type ToolServices,
 } from './services'
+import type { WorkerHandle } from './worker'
 
 /**
  * A registry with the given services. By default a read that needs the network or a GeoTIFF fails
@@ -99,3 +100,43 @@ export async function settledValue<A, E>(
   if (AsyncResult.isSuccess(result)) return result.value
   throw AsyncResult.isFailure(result) ? Cause.squash(result.cause) : Error('The atom did not settle.')
 }
+
+/** One worker a test's `fakeWorkers` started: what it was sent, whether it was terminated, and its replies. */
+export interface FakeWorker {
+  sent: unknown[]
+  terminated: boolean
+  /** Replies as the worker would (`onmessage`). */
+  answer: (data: unknown) => void
+  /** Fails as the worker would outside an answer (`onerror`). */
+  fail: (message: string) => void
+}
+
+/**
+ * Fake workers for a worker factory atom (`registry.set(workerAtom, { start })`): each start is
+ * recorded with what it was sent and whether it was terminated, and answers only when the test says.
+ */
+export function fakeWorkers() {
+  const made: FakeWorker[] = []
+  const start = (): WorkerHandle => {
+    const handle: WorkerHandle = {
+      onmessage: null,
+      onerror: null,
+      postMessage: (message) => void entry.sent.push(message),
+      terminate: () => {
+        entry.terminated = true
+      },
+    }
+    const entry: FakeWorker = {
+      sent: [],
+      terminated: false,
+      answer: (data) => handle.onmessage?.({ data }),
+      fail: (message) => handle.onerror?.({ message }),
+    }
+    made.push(entry)
+    return handle
+  }
+  return { made, start }
+}
+
+/** Lets pending effects, microtasks and timers up to `ms` run. */
+export const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))

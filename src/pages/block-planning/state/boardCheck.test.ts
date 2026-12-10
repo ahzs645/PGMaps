@@ -6,9 +6,9 @@ import { addCrossing, setTitle } from '../edits'
 import { samplePlan, type Plan } from '../plan'
 import { boardCheckKey } from '../records'
 import { boardCheckRunAtom, boardCheckWorkerAtom } from './boardCheck'
-import { fakeWorkers, tick } from './fakeWorkers.testing'
+import { fakeWorkers, tick } from '@/lib/state/testing'
 import { planAtom } from './plan'
-import { failureText, settledSuccess } from './runState'
+import { failureText, settledSuccess } from '@/lib/state/results'
 
 const check = {
   firesLeftOut: 3,

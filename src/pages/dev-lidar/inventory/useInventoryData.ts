@@ -2,7 +2,7 @@ import { useAtomValue } from '@effect/atom-react'
 import { useState } from 'react'
 import url from './inventory.generated.json?url'
 import { inventoryReadAtom } from '../state/products'
-import { shownRead } from '../state/reads'
+import { shownRead } from '@/lib/state/results'
 
 /** The inventory run, read through `inventoryReadAtom`; shown only while it is of `source`. */
 export function useInventoryData(source?: string) {

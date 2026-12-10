@@ -1,7 +1,7 @@
 import { useAtomValue } from '@effect/atom-react'
 import { useState } from 'react'
 import { summaryReadAtom } from './state/products'
-import { shownRead } from './state/reads'
+import { shownRead } from '@/lib/state/results'
 
 const MISSING = import.meta.env.DEV
   ? 'The processed analysis is not in public/data/lidar-analysis. Run `npm run lidar:fetch-analysis` to copy the deployed one.'

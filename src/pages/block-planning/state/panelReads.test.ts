@@ -10,13 +10,13 @@ import { groundReadOf } from '../ground/record'
 import { samplePlan, type Plan } from '../plan'
 import { rangeReviewFor } from '../review/rangeReview'
 import { mappedCrossingReadAtom, type CrossingReadState } from './crossingReads'
-import { tick } from './fakeWorkers.testing'
+import { tick } from '@/lib/state/testing'
 import { fspAmendmentsReadAtom, fspStandardsReadAtom, fspUnitsReadAtom } from './fsp'
 import { grazingEvidenceReadAtom, type GrazingReadState } from './grazing'
 import { groundReadAtom, type GroundReadState } from './ground'
 import { planAtom } from './plan'
-import { readFailure, readStates, readWithProgress } from './progressRead'
-import { failureText } from './runState'
+import { readFailure, readStates, readWithProgress } from '@/lib/state/reads'
+import { failureText } from '@/lib/state/results'
 
 const empty = { type: 'FeatureCollection', features: [], numberMatched: 0, numberReturned: 0 }
 const answered = async () => ({

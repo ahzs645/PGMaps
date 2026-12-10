@@ -20,7 +20,7 @@ import {
 import { CROSSING_ORIGIN_LABELS, CROSSING_ROLE_LABELS, crossingFootprint, crossingsOf } from './record'
 import { designerRead } from './designerImport'
 import { mappedCrossingReadAtom, type CrossingReadState } from '../state/crossingReads'
-import { usePanelRead } from '../state/web'
+import { usePanelRead } from '@/lib/state/web/hooks'
 import { DEFAULT_CORRIDOR_M, MAX_CORRIDOR_M, type Corridor } from './mappedRead'
 
 const today = () => new Date().toISOString().slice(0, 10)

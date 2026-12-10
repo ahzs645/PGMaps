@@ -9,7 +9,7 @@
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import * as Option from 'effect/Option'
 import { AsyncResult, Atom } from 'effect/reactivity'
-import * as Cause from 'effect/Cause'
+import { causeMessage } from '@/lib/state/results'
 import * as Effect from 'effect/Effect'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useToolRegistry } from '@/lib/state/web/ToolState'
@@ -297,13 +297,7 @@ export function useCandidates() {
   const result = useAtomValue(candidatesAtom)
   return useMemo(() => {
     if (AsyncResult.isFailure(result) && !result.waiting) {
-      const error = Cause.squash(result.cause)
-      return {
-        candidates: [],
-        skipped: 0,
-        loading: false,
-        error: error instanceof Error ? error.message : String(error),
-      }
+      return { candidates: [], skipped: 0, loading: false, error: causeMessage(result.cause) }
     }
     const set = Option.getOrElse(AsyncResult.value(result), (): CandidateSet => ({ candidates: [], skipped: 0 }))
     return { ...set, loading: result.waiting || AsyncResult.isInitial(result), error: null as string | null }

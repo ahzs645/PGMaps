@@ -11,7 +11,8 @@ import { Atom } from 'effect/reactivity'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { toolRuntime } from '@/lib/state/runtime'
 import type { CrownFeature, TreeCrop, TreeIsolation } from '../treeIsolation'
-import { limitedRead, progressStream, requestAtoms } from './reads'
+import { progressStream, requestAtoms } from '@/lib/state/reads'
+import { limitedRead, type LidarReadFailure } from './reads'
 
 /** `isolateTreeReturns`: one crown's original returns, read from the EPT cloud. */
 export type IsolateTreeReturns = (
@@ -42,7 +43,7 @@ export interface TreeCropProgress {
 export const treeCropReadAtom = requestAtoms((request: TreeCropRequest) =>
   toolRuntime
     .atom(
-      progressStream<TreeCropProgress, TreeCrop, never>(
+      progressStream<TreeCropProgress, TreeCrop, LidarReadFailure, never>(
         (emit) =>
           limitedRead(
             (signal) =>
@@ -120,7 +121,7 @@ export const pinRestoreAtom = requestAtoms((request: PinRestoreRequest) =>
             failed: (error) => `Comparison restore failed: ${String(error)}. Remove/re-pin to retry.`,
           },
         )
-      return progressStream<string | null, string | null, never>(restore, (message) => message)
+      return progressStream<string | null, string | null, LidarReadFailure, never>(restore, (message) => message)
     })
     .pipe(Atom.withLabel(`lidar:pin-restore:${request.key}`)),
 )

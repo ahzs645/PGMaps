@@ -4,10 +4,11 @@
  * hook the Food map, the explorer and the score builder read the records with.
  */
 import { useAtomValue } from '@effect/atom-react'
-import * as Cause from 'effect/Cause'
-import { AsyncResult, Atom } from 'effect/reactivity'
-import { useCallback, useMemo } from 'react'
-import { useToolRegistry } from '@/lib/state/web/ToolState'
+import { AsyncResult } from 'effect/reactivity'
+import { notAsked } from '@/lib/state/reads'
+import { causeMessage } from '@/lib/state/results'
+import { useMemo } from 'react'
+import { useRefresh } from '@/lib/state/web/hooks'
 import { withBase } from '@/lib/dataUrl'
 import { RESTAURANT_SOURCE_PATHS, restaurantStats, type RestaurantSources } from '../restaurantData'
 import type { Restaurant, RestaurantStats } from '../types'
@@ -29,14 +30,7 @@ const resolvedSources: RestaurantSources = {
 export const restaurantBindings = [[restaurantSourcesAtom, resolvedSources]] as const
 
 /** What a page that is not asking for the records reads in place of the read. */
-const notAskedAtom: Atom.Atom<AsyncResult.AsyncResult<Restaurant[], RestaurantReadFailure>> = Atom.make(
-  AsyncResult.initial<Restaurant[], RestaurantReadFailure>(),
-).pipe(Atom.withLabel('foodmap:restaurants-not-asked'))
-
-const failureMessage = (cause: Cause.Cause<unknown>): string => {
-  const error = Cause.squash(cause)
-  return error instanceof Error ? error.message : String(error)
-}
+const notAskedAtom = notAsked<Restaurant[], RestaurantReadFailure>('foodmap:restaurants-not-asked')
 
 /**
  * The records, whether they are being read, why they could not be, and their counts. While
@@ -51,14 +45,13 @@ export function useRestaurantData(enabled = true): {
 } {
   const result = useAtomValue(enabled ? restaurantReadAtom : notAskedAtom)
   const kept = useAtomValue(keptRestaurantsAtom)
-  const registry = useToolRegistry()
-  const reload = useCallback(() => registry.refresh(restaurantReadAtom), [registry])
+  const reload = useRefresh(restaurantReadAtom)
   const restaurants = AsyncResult.isSuccess(result) ? result.value : kept
   const stats = useMemo(() => restaurantStats(restaurants), [restaurants])
   return {
     restaurants,
     loading: enabled && (AsyncResult.isInitial(result) || result.waiting),
-    error: enabled && AsyncResult.isFailure(result) ? failureMessage(result.cause) : null,
+    error: enabled && AsyncResult.isFailure(result) ? causeMessage(result.cause) : null,
     stats,
     reload,
   }

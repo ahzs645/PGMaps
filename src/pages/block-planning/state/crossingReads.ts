@@ -17,7 +17,7 @@ import { crossingFootprint } from '../crossings/record'
 import { saveCrossingRead } from '../edits'
 import type { Block, Plan } from '../plan'
 import { planAtom } from './plan'
-import { loaded, readFailure, readStates, readWithProgress } from './progressRead'
+import { loaded, readFailure, readStates, readWithProgress } from '@/lib/state/reads'
 
 export type CrossingReadState =
   | { status: 'idle' }

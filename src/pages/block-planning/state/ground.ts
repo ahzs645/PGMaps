@@ -16,7 +16,7 @@ import type { GroundStage } from '../ground/groundRead'
 import { groundFootprint, saveGroundRead } from '../ground/record'
 import type { Block, Plan } from '../plan'
 import { planAtom } from './plan'
-import { loaded, readFailure, readStates, readWithProgress } from './progressRead'
+import { loaded, readFailure, readStates, readWithProgress } from '@/lib/state/reads'
 
 export type GroundReadState =
   | { status: 'idle' }

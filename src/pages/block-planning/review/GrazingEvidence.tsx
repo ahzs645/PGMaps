@@ -4,7 +4,7 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import type { Block, MappedEvidence, Plan } from '../plan'
 import { grazingEvidenceReadAtom, type GrazingReadState } from '../state/grazing'
-import { usePanelRead } from '../state/web'
+import { usePanelRead } from '@/lib/state/web/hooks'
 import {
   featureMeasure,
   formatHa,

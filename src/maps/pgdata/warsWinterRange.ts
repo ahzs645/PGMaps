@@ -9,7 +9,7 @@ import type {
 } from './warsWinterRangeCore'
 import type { WarsWinterRangeMode } from './warsWinterRangeProtocol'
 import { warsWinterRangeAskAtom, warsWinterRangeLoadAtom, warsWinterRangeOverlapAtom } from './state/warsWinterRange'
-import { readStatus } from './state/web'
+import { readStatus } from '@/lib/state/results'
 import { winterRangePropertiesFromSource } from './warsWinterRangeCore'
 
 export {
