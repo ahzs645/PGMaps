@@ -5,9 +5,12 @@
  *
  * DOM-free apart from the `Worker` the caller's factory makes.
  */
+import * as Cause from 'effect/Cause'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
+import * as Queue from 'effect/Queue'
 import type * as Scope from 'effect/Scope'
+import * as Stream from 'effect/Stream'
 
 /** The worker could not start or reported an error outside its own answer. */
 export class WorkerFailure extends Data.TaggedError('WorkerFailure')<{ readonly message: string }> {}
@@ -36,6 +39,34 @@ export const workerCall = <Answer>(
         worker.onerror = (event) =>
           resume(
             Effect.fail(new WorkerFailure({ message: event.message || options.startFailure || 'The worker failed.' })),
+          )
+        worker.postMessage(message, options.transfer ?? [])
+      }),
+    ),
+  )
+
+/**
+ * A worker that answers more than once (progress, then a result) as a stream of its replies. The
+ * stream ends after the reply `last` accepts, and the worker is terminated when the stream ends,
+ * fails or is interrupted.
+ */
+export const workerReplies = <Reply>(
+  start: () => WorkerHandle,
+  message: unknown,
+  options: { last: (reply: Reply) => boolean; transfer?: Transferable[]; startFailure?: string },
+): Stream.Stream<Reply, WorkerFailure> =>
+  Stream.callback<Reply, WorkerFailure>((queue) =>
+    Effect.acquireRelease(Effect.sync(start), (worker) => Effect.sync(() => worker.terminate())).pipe(
+      Effect.map((worker) => {
+        worker.onmessage = (event) => {
+          const reply = event.data as Reply
+          Queue.offerUnsafe(queue, reply)
+          if (options.last(reply)) Queue.endUnsafe(queue)
+        }
+        worker.onerror = (event) =>
+          Queue.failCauseUnsafe(
+            queue,
+            Cause.fail(new WorkerFailure({ message: event.message || options.startFailure || 'The worker failed.' })),
           )
         worker.postMessage(message, options.transfer ?? [])
       }),

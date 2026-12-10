@@ -13,9 +13,9 @@ import { useEffect } from 'react'
  */
 export function useOwnedRun<Arg, A, E>(
   atom: Atom.AtomResultFn<Arg, A, E>,
-): readonly [AsyncResult.AsyncResult<A, E>, (arg: Arg) => void] {
+): readonly [AsyncResult.AsyncResult<A, E>, (arg: Arg | Atom.Reset | Atom.Interrupt) => void] {
   const result = useAtomValue(atom)
   const set = useAtomSet(atom)
   useEffect(() => () => set(Atom.Reset), [set])
-  return [result, set as (arg: Arg) => void] as const
+  return [result, set as (arg: Arg | Atom.Reset | Atom.Interrupt) => void] as const
 }

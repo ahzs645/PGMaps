@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import * as Option from 'effect/Option'
+import { AsyncResult, Atom } from 'effect/reactivity'
+import { useState } from 'react'
 import { DownloadCloud, Upload } from 'lucide-react'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { Button } from '@/components/ui/button'
@@ -7,30 +9,17 @@ import { FileButton } from '@/components/ui/file-button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToolSection } from '@/components/ui/tool-section'
-import {
-  BASELINE_MARGIN_METRES,
-  BASELINE_SOURCE_LABELS,
-  fromSource,
-  type BaselineRead,
-  type BaselineSource,
-} from '../baselineImport'
-import { DISTRICT_CODES, ORDER_UNITS_CATALOGUE, type OrderUnit } from '../orderUnits'
-import { replaceBaseline, setArea } from '../edits'
+import { BASELINE_MARGIN_METRES, BASELINE_SOURCE_LABELS, fromSource, type BaselineSource } from '../baselineImport'
+import { useOwnedRun } from '@/lib/state/hooks'
+import { DISTRICT_CODES, ORDER_UNITS_CATALOGUE } from '../orderUnits'
+import { setArea } from '../edits'
+import { baselineReadAtom, type BaselineReadState } from '../state/baseline'
 import type { StepProps } from './types'
 
 const ha = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 /** The Board's earlier year: reading from it lets the plan be checked against the published figures. */
 const BOARD_YEAR = 2015
-
-type ReadState =
-  | { status: 'idle' }
-  | { status: 'unit'; progress: string }
-  | { status: 'unit-read'; unit: OrderUnit }
-  | { status: 'reading'; progress: string }
-  | { status: 'done'; result: BaselineRead }
-  | { status: 'failed'; error: string }
-
-type WorkerReply = { progress?: string; result?: BaselineRead; unit?: OrderUnit; error?: string }
+const IDLE: BaselineReadState = { status: 'idle' }
 
 /**
  * The reporting unit's boundary, read from the order's own polygons on DataBC or loaded from a file,
@@ -39,75 +28,26 @@ type WorkerReply = { progress?: string; result?: BaselineRead; unit?: OrderUnit;
 export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'plan' | 'edit' | 'importFiles'>) {
   const unit = plan.area.unit
   const [sources, setSources] = useState<BaselineSource[]>(['cutblocks', 'fires'])
-  const [read, setRead] = useState<ReadState>({ status: 'idle' })
-  const worker = useRef<Worker | null>(null)
-  useEffect(() => () => worker.current?.terminate(), [])
+  // The read is this section's: leaving it stops the worker, as Cancel does.
+  const [run, ask] = useOwnedRun(baselineReadAtom)
+  const read: BaselineReadState = Option.getOrElse(AsyncResult.value(run), () => IDLE)
   const earliestYear = Math.min(plan.area.startYear, BOARD_YEAR)
 
   const whole = plan.area.patchExtent !== 'clipped'
   const orderHasUnit = Boolean(DISTRICT_CODES[plan.area.district] && plan.area.ndu)
 
-  function run(ask: object, onReply: (data: WorkerReply) => void) {
-    worker.current?.terminate()
-    const w = new Worker(new URL('../baseline.worker.ts', import.meta.url), { type: 'module' })
-    worker.current = w
-    w.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
-      if (!data.progress) {
-        w.terminate()
-        worker.current = null
-      }
-      onReply(data)
-    }
-    w.onerror = (e) => {
-      w.terminate()
-      worker.current = null
-      setRead({ status: 'failed', error: e.message || 'The read could not start.' })
-    }
-    w.postMessage(ask)
-  }
-
   function readUnit() {
     const readOn = new Date().toISOString().slice(0, 10)
-    setRead({ status: 'unit', progress: 'Asking DataBC for the order’s units…' })
-    run({ kind: 'unit', district: plan.area.district, ndu: plan.area.ndu, readOn }, (data) => {
-      if (data.progress) return setRead({ status: 'unit', progress: data.progress })
-      if (data.error || !data.unit) return setRead({ status: 'failed', error: data.error ?? 'Nothing came back.' })
-      const read = data.unit
-      edit((p) => setArea(p, { unit: { source: read.source, geometry: read.geometry } }))
-      setRead({ status: 'unit-read', unit: read })
-    })
+    ask({ kind: 'unit', district: plan.area.district, ndu: plan.area.ndu, readOn })
   }
 
   function start() {
     if (!unit) return
     const readOn = new Date().toISOString().slice(0, 10)
     const marginMetres = whole ? BASELINE_MARGIN_METRES : 0
-    setRead({ status: 'reading', progress: 'Asking DataBC…' })
-    run({ kind: 'baseline', unit: unit.geometry, sources, earliestYear, readOn, marginMetres }, (data) => {
-      if (data.progress) return setRead({ status: 'reading', progress: data.progress })
-      if (data.error || !data.result) return setRead({ status: 'failed', error: data.error ?? 'Nothing came back.' })
-      const result = data.result
-      edit((p) => {
-        const next = replaceBaseline(p, (d) => sources.some((s) => fromSource(d, s)), result.disturbances)
-        const stated = p.area.source.trim() && !p.area.source.startsWith('Inventory and disturbance history not yet')
-        return setArea(next, {
-          snapshotDate: result.readOn,
-          baselineRead: { fromYear: result.fromYear, marginMetres: result.marginMetres, readOn: result.readOn },
-          source: stated
-            ? p.area.source
-            : `${sources.map((s) => BASELINE_SOURCE_LABELS[s]).join(' and ')}, read ${result.readOn}${
-                result.marginMetres ? ` to ${result.marginMetres / 1000} km past` : ', clipped to'
-              } ${p.area.unit?.source}.`,
-        })
-      })
-      setRead({ status: 'done', result })
-    })
+    ask({ kind: 'baseline', unit: unit.geometry, sources, earliestYear, readOn, marginMetres })
   }
-  function cancel() {
-    worker.current?.terminate()
-    worker.current = null
-    setRead({ status: 'idle' })
-  }
+  const cancel = () => ask(Atom.Reset)
 
   const fromDataBc = plan.baseline.filter((d) => fromSource(d, 'cutblocks') || fromSource(d, 'fires')).length
   return (

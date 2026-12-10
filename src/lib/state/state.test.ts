@@ -1,10 +1,11 @@
 import * as Effect from 'effect/Effect'
+import * as Stream from 'effect/Stream'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { describe, expect, it } from 'vitest'
 import { toolRuntime } from './runtime'
 import { Fetch } from './services'
 import { settled, settledValue, testRegistry } from './testing'
-import { workerCall, type WorkerHandle } from './worker'
+import { workerCall, workerReplies, type WorkerHandle } from './worker'
 
 /**
  * The behaviours `docs/state-atoms.md` relies on, pinned against the Effect release in use: when an
@@ -156,5 +157,28 @@ describe('state atoms', () => {
     release()
     registry.dispose()
     expect(made[3].terminated).toBe(true)
+  })
+
+  it('streams a worker’s replies to its last, then terminates it', async () => {
+    let terminated = false
+    const start = (): WorkerHandle => {
+      const handle: WorkerHandle = {
+        onmessage: null,
+        onerror: null,
+        postMessage: () =>
+          ['a', 'b', 'done', 'ignored'].forEach((data, i) =>
+            setTimeout(() => handle.onmessage?.({ data } as MessageEvent), i + 1),
+          ),
+        terminate: () => {
+          terminated = true
+        },
+      }
+      return handle
+    }
+    const replies = await Effect.runPromise(
+      Stream.runCollect(workerReplies<string>(start, 'go', { last: (reply) => reply === 'done' })),
+    )
+    expect(replies).toEqual(['a', 'b', 'done'])
+    expect(terminated).toBe(true)
   })
 })
