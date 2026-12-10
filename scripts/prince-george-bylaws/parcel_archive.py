@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Store reproducible City parcel and zoning observations for PGMaps date comparison."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import json
 from datetime import datetime, timezone
@@ -33,7 +34,7 @@ def normalized_layer(features, kind):
     return b'{"type":"FeatureCollection","features":[' + b",".join(sorted(output)) + b"]}\n"
 
 
-def append_observation(directory, parcels, zones, parcel_source, zoning_source, observed_at):
+def append_observation(directory, parcels, zones, parcel_source, zoning_source, observed_at, *, backfill=False):
     stamp = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
     if stamp.tzinfo is None:
         raise ValueError("Observation time must include a time zone")
@@ -51,12 +52,16 @@ def append_observation(directory, parcels, zones, parcel_source, zoning_source, 
 
     entries = index["snapshots"]
     identity = [metadata["hash"] for _, metadata in blobs.values()]
-    if entries and observed_at < entries[-1]["observedAt"]:
+    if entries and observed_at < entries[-1]["observedAt"] and not backfill:
         raise ValueError("Append observations in chronological order")
-    if entries and identity == [entries[-1][kind]["hash"] for kind in blobs]:
+    for entry in entries:
+        if entry["observedAt"] == observed_at:
+            if identity == [entry[kind]["hash"] for kind in blobs]:
+                return None
+            raise ValueError("An observation with this timestamp already exists")
+    previous = next((entry for entry in reversed(entries) if entry["observedAt"] < observed_at), None)
+    if previous and identity == [previous[kind]["hash"] for kind in blobs]:
         return None
-    if entries and observed_at == entries[-1]["observedAt"]:
-        raise ValueError("An observation with this timestamp already exists")
 
     layers = directory / "layers"
     layers.mkdir(parents=True, exist_ok=True)
@@ -67,6 +72,7 @@ def append_observation(directory, parcels, zones, parcel_source, zoning_source, 
 
     entry = {"observedAt": observed_at, **{kind: metadata for kind, (_, metadata) in blobs.items()}}
     entries.append(entry)
+    entries.sort(key=lambda row: row["observedAt"])
     temporary = manifest.with_suffix(".tmp")
     temporary.write_bytes(encoded(index) + b"\n")
     temporary.replace(manifest)
@@ -74,15 +80,35 @@ def append_observation(directory, parcels, zones, parcel_source, zoning_source, 
 
 
 def main():
-    from refresh_parcel_audits import CADASTRE, ZONING
+    from refresh_parcel_audits import CADASTRE, ZONING, query_layer
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
-    parser.add_argument("parcels", type=Path)
-    parser.add_argument("zoning", type=Path)
+    parser.add_argument("parcels", type=Path, nargs="?")
+    parser.add_argument("zoning", type=Path, nargs="?")
+    parser.add_argument("--city-history", action="store_true", help="Query the City archive at the stated historic moment")
     parser.add_argument("--observed-at", required=True)
     parser.add_argument("--parcels-observed-at")
     parser.add_argument("--zoning-observed-at")
     args = parser.parse_args()
+    if args.city_history:
+        if args.parcels or args.zoning or args.parcels_observed_at or args.zoning_observed_at:
+            parser.error("Use only --observed-at with --city-history")
+        moment = datetime.fromisoformat(args.observed_at.replace("Z", "+00:00"))
+        if moment.tzinfo is None or moment >= datetime.now(timezone.utc):
+            parser.error("A historic City query needs a past timestamp and time zone")
+        with ThreadPoolExecutor(2) as pool:
+            parcel_result = pool.submit(query_layer, CADASTRE, "ParcelID,LegalPlanID", moment)
+            zone_result = pool.submit(query_layer, ZONING, "ZONECODE", moment)
+            parcels, parcel_source = parcel_result.result()
+            zones, zone_source = zone_result.result()
+        for source in (parcel_source, zone_source):
+            source["observedAt"] = args.observed_at
+            source["retrievedAt"] = datetime.now(timezone.utc).isoformat()
+        entry = append_observation(args.archive, parcels, zones, parcel_source, zone_source, args.observed_at, backfill=True)
+        print(f"Archived City layers as of {entry['observedAt']}" if entry else "Archive layers unchanged")
+        return
+    if not args.parcels or not args.zoning:
+        parser.error("Provide both archived GeoJSON files or use --city-history")
     entry = append_observation(
         args.archive,
         json.loads(args.parcels.read_text())["features"],

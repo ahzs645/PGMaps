@@ -29,7 +29,7 @@ export function parcelReportHtml(input: {
       (side, index) =>
         `<figure><h2>${escaped(side.label)}</h2><p>${escaped(side.date)}</p>
       ${maps[index].startsWith('data:image/png;base64,') ? `<img src="${escaped(maps[index])}" alt="Mapped ${index ? 'later' : 'earlier'} parcel outlines">` : ''}
-      <figcaption>${escaped([...new Set(side.zoning.map(({ code }) => code))].join(', ') || 'No mapped zoning found in the selected footprint')}
+      <figcaption>${escaped(side.parcels.length ? [...new Set(side.zoning.map(({ code }) => code))].join(', ') || 'No mapped zoning found in the selected footprint' : 'No matching or overlapping parcel footprint in this observation. Verify the earlier outline from the registered plan and dated exhibit.')}
       <ul>${side.sources.map((source) => `<li>${link(source)}</li>`).join('')}</ul></figcaption></figure>`,
     )
     .join('')

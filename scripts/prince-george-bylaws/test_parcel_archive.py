@@ -18,6 +18,19 @@ def feature(pid, fields=None):
 
 
 class ParcelArchiveTest(unittest.TestCase):
+    def test_backfill_inserts_the_city_historic_moment_without_replacing_the_live_capture(self):
+        with TemporaryDirectory() as location:
+            directory = Path(location)
+            recent = "2026-12-09T08:05:24Z"
+            older = "2025-07-28T19:00:00Z"
+            append_observation(directory, [feature("032592493")], [feature("0")], {}, {}, recent)
+            fields = {"historicMoment": 1753729200000, "retrievedAt": recent}
+            append_observation(directory, [feature("001234567")], [feature("0")], fields, fields, older, backfill=True)
+            observations = json.loads((directory / "index.json").read_text())["snapshots"]
+            self.assertEqual([older, recent], [row["observedAt"] for row in observations])
+            self.assertEqual(fields, observations[0]["parcels"]["source"])
+            self.assertEqual(observations[0]["zoning"]["hash"], observations[1]["zoning"]["hash"])
+
     def test_deduplicates_asset_versions_and_preserves_prior_observations(self):
         with TemporaryDirectory() as location:
             directory = Path(location)

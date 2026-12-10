@@ -106,6 +106,7 @@ export function ParcelComparisonPanel({
   selection,
   onSelection,
   result,
+  screenPending,
   overlay,
   overlayLabel,
   overlaySource,
@@ -116,6 +117,7 @@ export function ParcelComparisonPanel({
   selection: ComparisonSelection
   onSelection: (selection: ComparisonSelection) => void
   result?: ParcelScreen
+  screenPending: boolean
   overlay?: Shape | null
   overlayLabel?: string
   overlaySource?: BylawLink
@@ -143,7 +145,7 @@ export function ParcelComparisonPanel({
     return () => controller.abort()
   }, [selection.open, index, retry])
 
-  const from = selection.from ?? (exhibit ? 'exhibit' : (index?.[0]?.observedAt ?? ''))
+  const from = selection.from ?? index?.[0]?.observedAt ?? (index && exhibit ? 'exhibit' : '')
   const to = selection.to ?? 'live'
   const earlier = index?.find((value) => value.observedAt === from)
   const later = index?.find((value) => value.observedAt === to)
@@ -212,8 +214,8 @@ export function ParcelComparisonPanel({
       {selection.open && (
         <div className="mt-2 space-y-2">
           <p>
-            City archive dates are observation dates. Adopted exhibits show the cited amendment footprint and its
-            zoning.
+            City layers show capture dates or their GIS state as of a historical query date. Adopted exhibits show the
+            cited amendment footprint and zoning.
           </p>
           {archiveError && (
             <p className="text-warning">
@@ -275,7 +277,7 @@ export function ParcelComparisonPanel({
               </select>
             </label>
           </div>
-          {index?.[0] && <p>Earliest archived City observation · {captureLabel(index[0].observedAt)}</p>}
+          {index?.[0] && <p>Earliest City GIS date in this archive · {captureLabel(index[0].observedAt)}</p>}
           {unmatchedDate && <p className="text-warning">Choose an available earlier and later source.</p>}
           {valid && comparisonError === key && (
             <div className="space-y-1">
@@ -302,6 +304,12 @@ export function ParcelComparisonPanel({
                 <ComparisonMap side={displayed.later} shapes={shapes} overlay={overlay} />
               </div>
               {overlayLabel && <p>Dashed outline · {overlayLabel}</p>}
+              {!displayed.earlier.parcels.length && (
+                <p className="text-warning">
+                  Earlier GIS coverage gap. Use the dated exhibit where available and obtain the registered plan to
+                  verify the earlier outline.
+                </p>
+              )}
               {displayed.hasSplit && (
                 <p className="font-medium">Possible split from overlapping earlier and later footprints</p>
               )}
@@ -331,10 +339,13 @@ export function ParcelComparisonPanel({
                 <CopyButton className="rounded border px-2 py-1 text-primary" text={share}>
                   Copy comparison link
                 </CopyButton>
-                <Button size="sm" variant="outline" onClick={saveReport}>
+                <Button size="sm" variant="outline" onClick={saveReport} disabled={screenPending}>
                   Download parcel report
                 </Button>
               </div>
+              {screenPending && (
+                <p role="status">Waiting for live overlays and review flags before preparing the report.</p>
+              )}
               {downloadError && <p role="alert">The parcel report could not be downloaded.</p>}
             </>
           )}

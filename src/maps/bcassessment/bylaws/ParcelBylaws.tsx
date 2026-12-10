@@ -104,6 +104,7 @@ export function ParcelBylaws({
           selection={comparison}
           onSelection={onComparison}
           result={result}
+          screenPending={!result && !error}
           overlay={highlightedOverlap}
           overlayLabel={overlayLabel}
           overlaySource={overlaySource}

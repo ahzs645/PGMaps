@@ -18,7 +18,7 @@ export const captureLabel = (date: string) => comparisonDate.format(new Date(dat
 interface ArchivedLayer {
   hash: string
   count: number
-  source: { url: string; observedAt: string }
+  source: { url: string; observedAt: string; historicMoment?: number; retrievedAt?: string }
 }
 export interface ParcelObservation {
   observedAt: string
@@ -95,14 +95,26 @@ async function readLayer({ hash, count }: ArchivedLayer, signal: AbortSignal) {
 
 export async function readObservation(entry: ParcelObservation, signal: AbortSignal): Promise<ComparisonLayer> {
   const [parcels, zoning] = await Promise.all([readLayer(entry.parcels, signal), readLayer(entry.zoning, signal)])
+  const sourceLink = (label: string, { source }: ArchivedLayer): BylawLink => {
+    if (source.historicMoment === undefined) {
+      return { label: `${label} · captured ${captureLabel(source.observedAt)}`, url: source.url }
+    }
+    const params = new URLSearchParams({
+      f: 'pjson',
+      where: '1=1',
+      returnCountOnly: 'true',
+      historicMoment: String(source.historicMoment),
+    })
+    return {
+      label: `${label} · as of ${captureLabel(source.observedAt)}${source.retrievedAt ? ` · retrieved ${captureLabel(source.retrievedAt)}` : ''}`,
+      url: `${source.url}/query?${params}`,
+    }
+  }
   return {
-    label: 'Archived City layers',
+    label: entry.parcels.source.historicMoment === undefined ? 'Archived City layers' : 'City GIS historical view',
     date: captureLabel(entry.observedAt),
     kind: 'observation',
-    sources: [
-      { label: `City cadastre · ${captureLabel(entry.parcels.source.observedAt)}`, url: entry.parcels.source.url },
-      { label: `City Schedule A GIS · ${captureLabel(entry.zoning.source.observedAt)}`, url: entry.zoning.source.url },
-    ],
+    sources: [sourceLink('City cadastre', entry.parcels), sourceLink('City Schedule A GIS', entry.zoning)],
     parcels,
     zoning,
   }

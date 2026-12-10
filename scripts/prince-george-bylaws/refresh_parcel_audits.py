@@ -33,20 +33,21 @@ def read(url, **params):
         return response.read()
 
 
-def query_layer(url, fields):
-    count = json.loads(read(url + "/query", f="json", where="1=1", returnCountOnly="true"))["count"]
+def query_layer(url, fields, moment=None):
+    historical = {"historicMoment": int(moment.timestamp() * 1000)} if moment is not None else {}
+    count = json.loads(read(url + "/query", f="json", where="1=1", returnCountOnly="true", **historical))["count"]
     features = []
     for offset in range(0, count, 1000):
         page = json.loads(read(
             url + "/query", f="geojson", where="1=1", outSR=4326, resultOffset=offset, resultRecordCount=1000,
-            outFields="OBJECTID," + fields, orderByFields="OBJECTID",
+            outFields="OBJECTID," + fields, orderByFields="OBJECTID", **historical,
         ))
         features.extend(page["features"])
     ids = {feature["properties"]["OBJECTID"] for feature in features}
     if len(ids) != count or len(features) != count:
         raise ValueError(f"Source changed during pagination: {url}")
     version = sha256(json.dumps(features, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return features, {"url": url, "ordered_feature_sha256": version, "records": count}
+    return features, {"url": url, "ordered_feature_sha256": version, "records": count, **historical}
 
 
 def candidate_overlaps(candidates, parcels, eligible):
