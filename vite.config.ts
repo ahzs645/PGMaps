@@ -138,6 +138,12 @@ export default defineConfig({
       { find: /^brandkit\/artwork$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/engine/artwork.js') },
       { find: /^brandkit\/fonts$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/fonts/provider.js') },
       { find: /^brandkit\/pack\/host$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/pack/host.js') },
+      // The roulette wheel is compiled from its submodule's source, so its JSX uses this app's React.
+      // Its published build bundles React 18's JSX runtime, which crashes under React 19.
+      {
+        find: /^@firstform\/spinnerwheel$/,
+        replacement: path.resolve(__dirname, 'vendor/spinnerwheel/packages/spinner-wheel/src/index.ts'),
+      },
       { find: '@', replacement: path.resolve(__dirname, './src') },
       // MapLibre 6 locates its worker at run time in a way Vite cannot follow;
       // the entry sets the worker URL first (see src/lib/maplibre-gl-entry.ts).
@@ -170,6 +176,7 @@ export default defineConfig({
       '**/*.html',
       '!docs/forestry-visual-tools-trial/**',
       '!vendor/brandkit/**',
+      '!vendor/spinnerwheel/**',
       '!vendor/threejs-nanites/**',
       '!vendor/threejs-worldgen/**',
       '!vendor/smartimposter-webgpu/**',

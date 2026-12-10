@@ -36,3 +36,6 @@
 [submodule "vendor/legalkit"]
 	path = vendor/legalkit
 	url = https://github.com/ahzs645/legalkit.git
+[submodule "vendor/spinnerwheel"]
+	path = vendor/spinnerwheel
+	url = https://github.com/ahzs645/spinnerwheel-demo.git
