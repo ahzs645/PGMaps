@@ -30,6 +30,7 @@ import { CONE_BASE_DIAMETER, SPECIES_CROWN_RATIO, crownColor, stemTurn, treeDraw
 import { BILLBOARD_ASPECT, CLUMP_WIDTH_FACTOR, atlasCell, drawingCrownRatio, type ImpostorAtlas } from './impostor'
 import { coveragePreservingMips, type MipLevel } from './atlasMips'
 import { SPRAY_ALPHA_CUT, SPRAY_COLUMNS, SPRAY_ROWS, buildSpraySheet } from './treeSprays'
+import type { TreeLook } from './forestConfiguration'
 
 /** The alpha below which a card's pixel is cut away, as the fragment shader cuts it. */
 const CARD_ALPHA_CUT = 0.45
@@ -90,11 +91,7 @@ type RenderArgs = {
   defaultProjectionData?: { mainMatrix?: Float32Array | number[] }
 }
 
-/**
- * `baked` draws each stem as a card taken from its own detailed mesh, from the side the eye stands
- * on (`impostorBake.ts`); the others are the drawn silhouettes and the solid cones.
- */
-export type TreeStyle = 'billboard' | 'solid' | 'hybrid' | 'baked'
+export type { TreeStyle } from './forestConfiguration'
 
 const SOLID_VERTEX_SHADER = `#version 300 es
 precision highp float;
@@ -918,7 +915,7 @@ export type TreeLayerOptions = {
   crownBaseOf?: (drawing: TreeDrawingId) => number
 }
 
-export type TreeLook = 'flat' | 'lit'
+export type { TreeLook } from './forestConfiguration'
 
 export type TreeLayer = {
   id: string

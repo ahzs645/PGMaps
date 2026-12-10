@@ -5,6 +5,12 @@
 - Only `checks.yml` (typecheck, lint, format, unit tests) and `deploy.yml` (Pages build; deploys on `main`) run automatically.
 - Feature-specific browser or reference suites (forest drought, forestry roads, roads vs native R, MMGIS, Nechako, viewshed and any new one) are `workflow_dispatch` only. Do not add `pull_request` or `push` triggers to them; run them by hand (Actions → Run workflow, choosing the PR branch) when a change needs that evidence.
 
+## Core type check
+
+- `npm run typecheck:core` (`scripts/core-typecheck/check.mjs`, run in `checks.yml`) is how the compiler holds the "keep X free of DOM access" rules below. It compiles the files in `scripts/core-typecheck/files.txt`, and everything they import, with `tsconfig.core.json`: ES2022, no DOM lib, no ambient `@types`, and only the globals in `scripts/core-typecheck/runtime-globals.d.ts`, which Node, Hermes (React Native) and browsers all provide. A worker's `/// <reference lib="webworker" />` and a library's `/// <reference types="node" />` load nothing there. It guarantees that a listed file, and what it imports, names no browser or Node API, outside the files on the exceptions list.
+- To add a file, put its path (or its folder's `*.ts` glob) in `files.txt` and run the check. A path that names no file fails, so move the line when you move the file. Fix what it reports: a type a `.ts` file imports from a `.tsx` goes in a `.ts` both import (as `metric-summary-items.ts`, `savedFigure.ts`, `forestConfiguration.ts`), a DOM type alias is written out, a platform call is passed in.
+- A file that cannot pass yet for a real reason goes in `scripts/core-typecheck/exceptions.json` with that reason; every error in it is accepted. The check fails on an error in any other file, and on an excepted file that no longer errors, so the list only shrinks: remove the entry when you fix the file. Never add to `runtime-globals.d.ts` a name a phone's Hermes lacks (`WebAssembly`, `MessageChannel`, `caches`, `OffscreenCanvas`, `Worker`, `Blob`, `structuredClone`, `DOMException` …); `TextDecoder` waits until Hermes' support is confirmed. The toolkit's `/terrain` files are on the list until it is split upstream so the pure grid code no longer imports the browser tile loader.
+
 ## Scraper-owned data
 
 - `vendor/bcdatamapper` is the Git submodule and source of truth for scraper code, source archives, and deployable scraper snapshots.

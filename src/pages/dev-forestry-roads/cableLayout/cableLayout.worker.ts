@@ -4,7 +4,8 @@
  * search or analysis is asked for. One job per worker: the client terminates it afterwards, which
  * is also how Cancel stops a search mid-run.
  */
-import { CableLayoutInputError, instantiateCableLayout, type CableLayoutEngine } from './cableLayout'
+import { CableLayoutInputError, type CableLayoutEngine } from './cableLayout'
+import { instantiateCableLayout } from './cableLayoutWasm'
 import type { CableCoverInput, CableLayoutInput, LayoutToAnalyse } from './cableLayout'
 
 export type CableLayoutRequest =

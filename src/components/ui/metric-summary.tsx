@@ -1,34 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BarChart3, ChevronDown, ChevronUp, Settings2 } from 'lucide-react'
-import { StatTileBody, type StatItem } from '@/components/ui/stat-group'
+import { StatTileBody } from '@/components/ui/stat-group'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { CheckboxField } from '@/components/ui/form-field'
 import { AppSelect, compactSelectTriggerClass, workspaceSelectContentClass } from '@/components/ui/select'
 import { MetricSummaryResize, type MetricSummaryResizeOptions } from './metric-summary-resize'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import './metric-summary.css'
+import type { MetricLevel, MetricSummaryItem } from './metric-summary-items'
 
-/** How much of a row the summary shows. */
-export type MetricLevel = 'hidden' | 'value' | 'detailed'
+export type { MetricLevel, MetricSummaryItem } from './metric-summary-items'
 export type MetricSummaryPlacement = 'left' | 'top'
-
-/** One row. `key` stays stable when its value, warning or wording changes. */
-export interface MetricSummaryItem extends StatItem {
-  key: string
-  label: string
-  /**
-   * A short line under the label saying what the value is measured on or over, e.g. "perspective
-   * scale" or "whole road". It is part of the row's name, so keep the label itself short.
-   */
-  qualifier?: string
-  value: string
-  note: string
-  /**
-   * Where the row starts until someone chooses: `hidden` offers an extra measurement in the settings
-   * without taking room in the summary. Defaults to `value`.
-   */
-  defaultLevel?: MetricLevel
-}
 
 /** A row's level: the stored choice, else the row's own default, else its value. */
 export function metricLevel(

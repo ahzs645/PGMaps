@@ -1,0 +1,369 @@
+{
+  "about": [
+    "Files the core type check (scripts/core-typecheck/check.mjs) accepts errors in, each with why.",
+    "The check fails on an error in any file not listed here, and on a listed file that no longer errors,",
+    "so this list only shrinks. Every error in a listed file is accepted: fix the file and remove its entry.",
+    "Names not declared for the core (runtime-globals.d.ts) because Hermes lacks them or lacks them in full:",
+    "structuredClone, DOMException, Blob and File, crypto, Web Workers, MessageChannel, the Cache API,",
+    "IndexedDB, BroadcastChannel, streamed response bodies, AbortSignal.timeout and .any, WebAssembly.",
+    "TextDecoder is left out until Hermes' support is confirmed; Vite's import.meta is the bundler's, not a runtime's."
+  ],
+  "exceptions": [
+    {
+      "file": "packages/geo-toolkit/src/export/download.ts",
+      "reason": "Toolkit browser download helper (Blob, object URLs, document). Reached through src/branding/presentation.ts's lazy import('@/lib/download') (branding/pdf.ts, viaReport/html.ts); moving that download out of presentation.ts would drop it."
+    },
+    {
+      "file": "packages/geo-toolkit/src/terrain/demLoader.ts",
+      "reason": "Toolkit (fix upstream, not here): the DEM tile loader decodes PNG tiles with createImageBitmap and OffscreenCanvas and uses AbortSignal.timeout and Blob. Reached through @pgmaps/geo-toolkit/terrain, whose barrel also exports the pure grid code; split /terrain upstream so the grid code no longer imports the browser tile loader."
+    },
+    {
+      "file": "packages/geo-toolkit/src/terrain/terrainTileCache.ts",
+      "reason": "Toolkit (fix upstream, not here): the terrain tile cache uses the Cache API (caches, new Response) and DOMException. Same /terrain split as demLoader.ts."
+    },
+    {
+      "file": "src/branding/model.ts",
+      "reason": "Uses the DOM."
+    },
+    {
+      "file": "src/branding/pdf.ts",
+      "reason": "Uses the DOM."
+    },
+    {
+      "file": "src/branding/raster.ts",
+      "reason": "Uses the DOM."
+    },
+    {
+      "file": "src/branding/reportLook.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/branding/store.ts",
+      "reason": "Uses IndexedDB, BroadcastChannel."
+    },
+    {
+      "file": "src/lib/boundedText.ts",
+      "reason": "Uses DOMException for its abort errors, TextDecoder, streamed response bodies."
+    },
+    {
+      "file": "src/lib/forestry/blockSheet/sheetSeries.ts",
+      "reason": "Uses DOMException for its abort errors, Blob."
+    },
+    {
+      "file": "src/lib/forestry/canopy/sliderule.ts",
+      "reason": "Uses TextDecoder, streamed response bodies."
+    },
+    {
+      "file": "src/lib/geoPdf/rasterRead.ts",
+      "reason": "DecodedPdfImage.bitmap is an ImageBitmap the PDF worker draws (geoPdf.worker.ts); a structural stand-in would not satisfy drawImage there."
+    },
+    {
+      "file": "src/lib/geotiff/decoders.ts",
+      "reason": "Uses streamed response bodies (ReadableStream) to feed xz-decompress."
+    },
+    {
+      "file": "src/lib/geotiffBlob.ts",
+      "reason": "Uses Blob."
+    },
+    {
+      "file": "src/lib/heic/heicDecode.ts",
+      "reason": "Instantiates heic_decode.wasm (WebAssembly, BufferSource) and decodes text with TextDecoder; a phone builds the crate natively."
+    },
+    {
+      "file": "src/lib/imageryFeeds/waybackFeed.ts",
+      "reason": "Uses AbortSignal.timeout / AbortSignal.any."
+    },
+    {
+      "file": "src/lib/layerGallery/catalogue.ts",
+      "reason": "Uses Vite's import.meta."
+    },
+    {
+      "file": "src/lib/lidar/largeLaz.ts",
+      "reason": "Uses DOMException for its abort errors, Blob, TextDecoder."
+    },
+    {
+      "file": "src/lib/lidar/largeLaz.worker.ts",
+      "reason": "Web Worker entry (laz-perf's ?url WASM, File, DedicatedWorkerGlobalScope). Reached only for its message types, through largeLazRead.ts."
+    },
+    {
+      "file": "src/lib/lidar/largeLazRead.ts",
+      "reason": "Reads a LAS/LAZ File across Web Workers (new Worker, navigator, import.meta.url). Reached from the road designer's terrain.ts through pointCloudCropRead.ts."
+    },
+    {
+      "file": "src/lib/lidar/lasHeader.ts",
+      "reason": "Uses TextDecoder."
+    },
+    {
+      "file": "src/lib/lidar/lasInspect.ts",
+      "reason": "Uses DOMException for its abort errors, TextDecoder."
+    },
+    {
+      "file": "src/lib/lidar/sourceGridRead.ts",
+      "reason": "Uses crypto."
+    },
+    {
+      "file": "src/lib/lidar/sourceGrids.ts",
+      "reason": "Uses Vite's import.meta, Web Workers."
+    },
+    {
+      "file": "src/lib/lidar/tileChm.ts",
+      "reason": "Uses DOMException for its abort errors."
+    },
+    {
+      "file": "src/lib/mapImageCapture.ts",
+      "reason": "Uses DOMException for its abort errors, the DOM."
+    },
+    {
+      "file": "src/lib/mapRecording/recordingCaption.ts",
+      "reason": "Uses a Pick of CanvasRenderingContext2D."
+    },
+    {
+      "file": "src/lib/mapSheet/png.ts",
+      "reason": "Uses Blob, CompressionStream, new Response."
+    },
+    {
+      "file": "src/lib/mapSheet/printCapture.ts",
+      "reason": "Uses DOMException for its abort errors, the DOM."
+    },
+    {
+      "file": "src/lib/mapSheet/sheetFormats.ts",
+      "reason": "Uses DOMException for its abort errors, Blob."
+    },
+    {
+      "file": "src/lib/mapSheet/sheetPng.ts",
+      "reason": "Uses Blob, the DOM, object URLs."
+    },
+    {
+      "file": "src/lib/offline/inventoryCopies.ts",
+      "reason": "Uses Web Workers, BroadcastChannel, the Cache API, new Response."
+    },
+    {
+      "file": "src/lib/offline/keptReads.ts",
+      "reason": "Uses the Cache API, new Response."
+    },
+    {
+      "file": "src/lib/rasterSources/catalogue.ts",
+      "reason": "Uses Vite's import.meta."
+    },
+    {
+      "file": "src/lib/rasterSources/read.ts",
+      "reason": "Uses DOMException for its abort errors, Blob."
+    },
+    {
+      "file": "src/lib/sentinel2/stac.ts",
+      "reason": "Uses fetch's referrerPolicy."
+    },
+    {
+      "file": "src/lib/storage/siteStorage.ts",
+      "reason": "Uses Blob."
+    },
+    {
+      "file": "src/lib/styleExchange/arcgis/read.ts",
+      "reason": "Uses TextDecoder."
+    },
+    {
+      "file": "src/lib/styleExchange/iconGeometry.ts",
+      "reason": "Uses TextDecoder."
+    },
+    {
+      "file": "src/lib/styleExchange/qgis/read.ts",
+      "reason": "Uses TextDecoder."
+    },
+    {
+      "file": "src/lib/styleExchange/readStyleFile.ts",
+      "reason": "Uses TextDecoder."
+    },
+    {
+      "file": "src/lib/svgToPdf.ts",
+      "reason": "Uses the DOM."
+    },
+    {
+      "file": "src/lib/wayback.ts",
+      "reason": "Uses AbortSignal.timeout / AbortSignal.any."
+    },
+    {
+      "file": "src/pages/dev-avast/run.ts",
+      "reason": "Uses DOMException for its abort errors."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/blockSheet.ts",
+      "reason": "Uses DOMException for its abort errors, Blob."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/cdedDem.ts",
+      "reason": "Uses BufferSource, crypto."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/contourTerrain.ts",
+      "reason": "Uses crypto."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/cooperative.ts",
+      "reason": "Hands the page a turn through setImmediate or a MessageChannel (detected at run time, neither declared for the core) and makes its cancel error a DOMException; an AbortError of its own would change what callers catch."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/deployment.ts",
+      "reason": "Uses Vite's import.meta."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/dxfImport.ts",
+      "reason": "Uses TextDecoder."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/exportCatalog.ts",
+      "reason": "Uses Blob."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/fieldReview.ts",
+      "reason": "Uses structuredClone, globalThis.crypto."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/fsrNetwork.ts",
+      "reason": "Uses DOMException for its abort errors."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/fullCostPlanning.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/gem15Dem.ts",
+      "reason": "Uses crypto."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/haulReview.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/hrdem.ts",
+      "reason": "Uses streamed response bodies, AbortSignal.timeout / AbortSignal.any, crypto."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/investigationWorkspace.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/jobStandards.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/lasSurface.ts",
+      "reason": "Uses TextDecoder."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/localDemWindow.ts",
+      "reason": "Uses Blob, crypto."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/pdfMosaicPixels.ts",
+      "reason": "Uses Blob, OffscreenCanvas, createImageBitmap."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/pointCloud.worker.ts",
+      "reason": "Web Worker entry (DedicatedWorkerGlobalScope, MessageEvent). Reached only for its message types, through pointCloudClient.ts."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/pointCloudClient.ts",
+      "reason": "Browser client of pointCloud.worker.ts (new Worker, Blob, import.meta.url). Reached from the road designer's terrain.ts, which every road module reaches through project.ts: the import that brings it in is the debt."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/pointCloudCropRead.ts",
+      "reason": "Uses Blob, File, TextDecoder."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/roadEngTerrainOriginal.ts",
+      "reason": "Uses globalThis.crypto."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/sectionRangeApply.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/sentinel/areaSeries.ts",
+      "reason": "Uses DOMException for its abort errors."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/softreeTraverse.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/surveyInterchange.ts",
+      "reason": "Uses structuredClone, Blob."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/sweptPath.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/templates.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/terrain.ts",
+      "reason": "Uses crypto.subtle, DOMException, location and Vite's import.meta.env, and imports the point-cloud worker clients; it is the hub every road module reaches through project.ts."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/terrainDisplay.ts",
+      "reason": "Uses the DOM."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/terrainPreparation.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/pages/dev-forestry-roads/vehicleLibrary.ts",
+      "reason": "Uses structuredClone."
+    },
+    {
+      "file": "src/pages/dev-forestry/analysisReplay.ts",
+      "reason": "Uses Blob, BufferSource, crypto."
+    },
+    {
+      "file": "src/pages/dev-forestry/engineCapture.ts",
+      "reason": "Uses Blob, Web Workers."
+    },
+    {
+      "file": "src/pages/dev-forestry/impostor.ts",
+      "reason": "Draws the tree silhouettes into a canvas made with document.createElement."
+    },
+    {
+      "file": "src/pages/dev-forestry/pdf/fs1252.ts",
+      "reason": "Uses Blob, Vite's import.meta, crypto."
+    },
+    {
+      "file": "src/pages/dev-forestry/photoCache.ts",
+      "reason": "Uses DOMException for its abort errors."
+    },
+    {
+      "file": "src/pages/dev-forestry/photoDepth.ts",
+      "reason": "Uses Vite's import.meta, Web Workers, globalThis.crypto."
+    },
+    {
+      "file": "src/pages/dev-forestry/photoRecords.ts",
+      "reason": "Uses Blob."
+    },
+    {
+      "file": "src/pages/dev-forestry/photoWork.ts",
+      "reason": "Uses Web Workers."
+    },
+    {
+      "file": "src/pages/dev-forestry/referenceMeasurements.ts",
+      "reason": "Uses Blob."
+    },
+    {
+      "file": "src/pages/dev-forestry/scene.ts",
+      "reason": "Reads and writes the saved scene through window.localStorage (loadScene/saveScene) beside the scene's pure model."
+    },
+    {
+      "file": "src/pages/dev-forestry/shapeImport.ts",
+      "reason": "Uses File."
+    },
+    {
+      "file": "src/pages/dev-forestry/viaReport/recipeRoute.ts",
+      "reason": "Uses Vite's import.meta."
+    },
+    {
+      "file": "src/pages/dev-forestry/visualsBlockSheet.ts",
+      "reason": "Uses Blob."
+    }
+  ]
+}

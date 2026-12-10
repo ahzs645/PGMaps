@@ -6,7 +6,8 @@ import { chosenValues, type ReferenceRow } from './referenceMeasurements'
 import { replayEvidence } from './replayComparison'
 import type { ProjectAttachment } from './projectArchive'
 import { DIAGNOSTIC_LABEL, runFigures, withheldText } from './runFigures'
-import type { AnalysisInput, AnalysisResult, AnalysisWorkerRequest, AnalysisWorkerResponse } from './types'
+import type { AnalysisInput, AnalysisResult } from './types'
+import type { AnalysisWorkerRequest, AnalysisWorkerResponse } from './analysisWorkerMessages'
 
 /** A retained run's archive: its inputs, the terrain and inventory it read, its figures and their checksums. */
 export type SightlineArchive = { name: string; rowId: string; blob: Blob }

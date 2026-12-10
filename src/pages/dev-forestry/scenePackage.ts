@@ -33,7 +33,7 @@ import polygonClipping, { type MultiPolygon as ClipMultiPolygon } from 'polygon-
 import { PACKAGE_SPECIES_IDS, packageSpecies, type PackageSpeciesId, type TreeInstance } from './forest'
 import { CONE_BASE_DIAMETER, SPECIES_CROWN_RATIO } from './forest'
 import { forestBands, forestPatches, growForestPatch } from './forestPatches'
-import type { ForestConfiguration } from './ForestOverlay'
+import type { ForestConfiguration } from './forestConfiguration'
 import { placeDebris, type RoadScarStrip } from './harvestedGround'
 import { TREE_SPECIES_DRAWING } from './impostor'
 import {

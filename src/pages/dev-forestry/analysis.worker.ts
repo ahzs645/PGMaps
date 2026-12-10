@@ -14,7 +14,7 @@ import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
 import { DEFAULT_REVERSE_SETTINGS, computeReverseViewshed } from './reverseViewshed'
 import { MAX_DEM_TILES, demResolutionMeters, demTileRange } from '@/lib/forestry/terrain/terrain'
 import { polygonBounds } from './visibility'
-import type { AnalysisWorkerRequest, AnalysisWorkerResponse } from './types'
+import type { AnalysisWorkerRequest, AnalysisWorkerResponse } from './analysisWorkerMessages'
 
 const workerScope = globalThis as unknown as {
   onmessage: ((event: MessageEvent<AnalysisWorkerRequest>) => void) | null

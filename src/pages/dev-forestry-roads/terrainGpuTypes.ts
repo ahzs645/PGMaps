@@ -1,4 +1,4 @@
-import type { TerrainFace } from './TerrainGround'
+import type { TerrainFace } from './terrainFace'
 import type { TerrainVertex } from './terrainMesh'
 import type { PreviewCamera } from './previewCamera'
 import type { TerrainBackgroundLayer } from './terrainPreparation'

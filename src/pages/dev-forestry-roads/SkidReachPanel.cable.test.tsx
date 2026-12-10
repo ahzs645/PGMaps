@@ -22,7 +22,7 @@ vi.mock('./SidebarParts', () => ({
 }))
 // The page screens lines in the cable-layout worker; the test runs the same module in-process.
 vi.mock('./cableLayout/cableLayoutClient', async () => {
-  const { instantiateCableLayout } = await import('./cableLayout/cableLayout')
+  const { instantiateCableLayout } = await import('./cableLayout/cableLayoutWasm')
   const engine = await instantiateCableLayout(readFileSync(new URL('./cableLayout/cable_layout.wasm', import.meta.url)))
   return {
     screenCoverLines: async (

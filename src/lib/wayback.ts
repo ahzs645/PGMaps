@@ -1,4 +1,4 @@
-import { xyzTileTemplate } from '@pgmaps/geo-toolkit/map'
+import { xyzTileTemplate } from '@pgmaps/geo-toolkit/map/raster-tile-template'
 
 /** How long the release catalog may take before the request gives up, ms. */
 export const WAYBACK_CATALOG_TIMEOUT_MS = 20_000

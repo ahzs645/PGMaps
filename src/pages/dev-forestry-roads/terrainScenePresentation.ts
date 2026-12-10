@@ -1,5 +1,5 @@
 /** Presentation-only assembly. All terrain samples and design faces have already been calculated. */
-import type { TerrainFace } from './TerrainGround'
+import type { TerrainFace } from './terrainFace'
 import type { TerrainVertex } from './terrainMesh'
 import type { TerrainGpuData } from './terrainGpuTypes'
 import {

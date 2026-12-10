@@ -7,8 +7,6 @@ import {
   treeDrawing,
   inViewingGap,
   viewingGapFor,
-  type InventoryStand,
-  type Thinning,
   type TreeInstance,
   type ViewingGapTarget,
 } from './forest'
@@ -20,12 +18,11 @@ import {
   bakedImpostorAtlas,
   bakedTreeMesh,
 } from './impostorBake'
-import { FIXED_TREE_SUN, createTreeLayer, type TreeLook, type TreeStyle } from './treeLayer'
+import { FIXED_TREE_SUN, createTreeLayer } from './treeLayer'
 import { forestPatchBatch } from './forestPatchBatches'
 import { detailedCrownBase } from './treeGeometry'
 import { SHADOW_REACH_METERS, createTreeShadowLayer } from './treeShadows'
 import { debrisMesh, felledTreeMesh, logMesh, placeDebris, snagMesh, stumpMesh } from './harvestedGround'
-import type { TreatedStemKind } from './stand/prescribedCells'
 
 /**
  * Canopy tiles begin this far from the eye and are fully drawn by the second distance, metres.
@@ -67,9 +64,9 @@ import {
   type LngLatBox,
 } from './forestPatches'
 import { DRIVE_FOREST_CONTEXT_METERS } from './driveForestTerrain'
-import { haversineMeters, type PolygonGeometry } from './visibility'
-import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
+import { haversineMeters } from './visibility'
 import type { ForestBackground } from './driveForestTerrain'
+import type { ForestConfiguration } from './forestConfiguration'
 
 export type ForestStatus = {
   configuration?: ForestConfiguration
@@ -92,34 +89,7 @@ export type ForestStatus = {
    */
   backgroundPending?: boolean
 }
-export type ForestConfiguration = {
-  anchorLatitude?: number
-  stands: PolygonGeometry[]
-  clearings: PolygonGeometry[]
-  /**
-   * Ground actually cut (a block after harvest, an opening still counting):
-   * carries slash and stumps, and its edge a wall of timber at distance.
-   */
-  openings?: PolygonGeometry[]
-  thinnings?: ReadonlyArray<Thinning>
-  /**
-   * What stand prescriptions leave of each tree they take (`stand/prescribedCells.ts`, `treatedStems`):
-   * stumps, felled trees and logs, drawn near the eye like slash. Display only.
-   */
-  treated?: Record<TreatedStemKind, TreeInstance[]> | null
-  standHeightMeters: number
-  inventory?: ReadonlyArray<InventoryStand>
-  style?: TreeStyle
-  /** Shading: `flat` as before, `lit` crown-volume lighting. Never changes coverage. */
-  look?: TreeLook
-  /**
-   * Draw the stems within this many metres of the eye as detailed meshes
-   * whenever the view holds still; 0 or absent never does.
-   */
-  detailRadiusMeters?: number
-  farRadiusMeters?: number
-  elevation: ElevationSource | null
-}
+export type { ForestConfiguration } from './forestConfiguration'
 export type ForestOverlayProps = {
   active: boolean
   configuration: ForestConfiguration

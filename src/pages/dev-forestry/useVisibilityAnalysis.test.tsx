@@ -2,7 +2,8 @@ import { useEffect } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AnalysisInput, AnalysisResult, AnalysisWorkerResponse, ReverseInput } from './types'
+import type { AnalysisInput, AnalysisResult, ReverseInput } from './types'
+import type { AnalysisWorkerResponse } from './analysisWorkerMessages'
 import { useVisibilityAnalysis, type AnalysisController } from './useVisibilityAnalysis'
 
 /** A worker that only records what it was sent; the test answers for it. */
