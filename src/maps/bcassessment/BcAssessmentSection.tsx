@@ -230,6 +230,7 @@ export default function BcAssessmentSection() {
     <ParcelBylaws
       key={visibleSelectedProperty.id}
       pid={visibleSelectedProperty.pid}
+      address={visibleSelectedProperty.address}
       yearBuilt={visibleSelectedProperty.yearBuilt}
       result={bylawReview.result}
       error={bylawReview.error}

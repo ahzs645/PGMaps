@@ -342,6 +342,18 @@
     "ring": true
   },
   {
+    "number": "9476",
+    "document": "29114",
+    "sha256": "1fe7f2d149764d6d977ed265373a8b333210cb38d2fd60ea8f3847eeb261bb32",
+    "page": 3,
+    "expected": "M1",
+    "method": "native",
+    "layers": ["A91yhfpy3_174do4f_em4_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "subtractLayers": ["A91yhfpy3_174do4f_em4_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_RZ100819"],
+    "ring": true,
+    "scopeNote": "The original subject ring minus the native fill marked Remain M1 gives the hatched northern C5-to-M1 area."
+  },
+  {
     "number": "9480",
     "document": "26957",
     "sha256": "d0d55c261521354cedf108f92f9f0d1efe764ea10346b8d99322eace74d89018",
@@ -350,6 +362,30 @@
     "method": "native",
     "layers": ["A91n7co5j_iwb7hj_dgg_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
     "ring": true
+  },
+  {
+    "number": "9491",
+    "document": "28611",
+    "sha256": "029cbfdd1cb7c836568088a198bf5785d0f0666006939cd5bda620988200efd9",
+    "page": 3,
+    "expected": "RM3",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "032139047",
+      "lot": "B",
+      "districtLot": "933",
+      "plan": "727"
+    },
+    "scopeNote": "The signed map labels the whole site Parcel B. The current City cadastre identifies it as Lot B, Plan 727, with consolidation CB1119619."
+  },
+  {
+    "number": "9501",
+    "document": "29736",
+    "sha256": "f1caef2f4ef6740094d0c51734a3a0d93b9000edfa09a6b864f0779dcb12b863",
+    "page": 3,
+    "expected": "M2",
+    "method": "native",
+    "layers": ["A960ypi2_4sk8aw_c2o_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Area"]
   },
   {
     "number": "9527",
@@ -394,6 +430,28 @@
     }
   },
   {
+    "number": "9554",
+    "document": "40287",
+    "sha256": "e8b42c8e6015a940ec6677dde657b19e7c203e75c13459776af579a4099728f1",
+    "page": 3,
+    "expected": "C7",
+    "method": "cadastre",
+    "parcels": [
+      {
+        "pid": "011788470",
+        "lot": "15",
+        "districtLot": "343",
+        "plan": "1268"
+      },
+      {
+        "pid": "011788488",
+        "lot": "16",
+        "districtLot": "343",
+        "plan": "1268"
+      }
+    ]
+  },
+  {
     "number": "9558",
     "document": "33983",
     "sha256": "8c76d28d779da522aad34941c21bb177c248aa3691a9af0e64f50e2935d93b74",
@@ -402,6 +460,20 @@
     "method": "native",
     "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
     "ring": true
+  },
+  {
+    "number": "9567",
+    "document": "35513",
+    "sha256": "99dcd3fb419ac1fe3c8c6d7a6ddb2f5b077cf7fdd22c00a0f04f69b4ce68e97d",
+    "page": 4,
+    "expected": "P7",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "030387884",
+      "lot": "A",
+      "districtLot": "343",
+      "plan": "EPP61360"
+    }
   },
   {
     "number": "9568",
@@ -421,6 +493,16 @@
     "expected": "RM1",
     "method": "native",
     "layers": ["PGDOCS-#779701-v1-2025_RZ100852_Appendix_A_pdf_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9570",
+    "document": "35680",
+    "sha256": "4c9436aba9a51a95af4a9acd08d215b0352cd41d70c2a6726fcf0e53ddeae990",
+    "page": 3,
+    "expected": "RM1",
+    "method": "native",
+    "layers": ["2025_RZ100853_Appendix_A_pdf_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Area"],
     "ring": true
   },
   {
@@ -446,6 +528,20 @@
     "method": "native",
     "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
     "ring": true
+  },
+  {
+    "number": "9582",
+    "document": "36450",
+    "sha256": "289318f2180ca9e75f1d6b497ce92f288bbdfcc98a2639feb534b69784c2425e",
+    "page": 3,
+    "expected": "RM6",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "027457176",
+      "lot": "PCL A",
+      "districtLot": "1429",
+      "plan": "646"
+    }
   },
   {
     "number": "9591",
@@ -554,6 +650,19 @@
     ],
     "edgeReviewMetres": 8,
     "outsideMask": false
+  },
+  {
+    "number": "9592",
+    "document": "35835",
+    "sha256": "639199c71fb8a212dc8ebb02d876e109705904357347706ccd6827a16d6db991",
+    "page": 3,
+    "expected": "P2",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "subtractLayers": ["Appendix_Exhibit_Appendix/Exhibit_Map_RZ100861"],
+    "ring": true,
+    "scopeNote": "The original subject ring minus the native fill marked Remain P1 gives the hatched southwest area. The source map measures about 0.41 ha and the bylaw describes 0.38 ha. Verify the legal extent for site decisions.",
+    "scopeReview": true
   },
   {
     "number": "9593",

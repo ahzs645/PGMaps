@@ -18,6 +18,7 @@ export interface ZoningExhibit {
   adoptionSource: string | null
   edgeReviewMetres: number
   scopeNote?: string
+  scopeReview?: boolean
   geometry: Shape
 }
 
@@ -117,7 +118,7 @@ export function reviewExhibitFootprints(
     }
     if (gap) notes.push('The current zoning layer leaves part of the exhibit unclassified.')
     if (!currentZoning) notes.push('The current City zoning layer is unavailable for comparison.')
-    const needsReview = different.length > 0 || !!gap || !currentZoning
+    const needsReview = different.length > 0 || !!gap || !currentZoning || !!exhibit.scopeReview
     return {
       id: exhibit.id,
       status: needsReview ? 'review' : 'mapped',

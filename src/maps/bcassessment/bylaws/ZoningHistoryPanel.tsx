@@ -1,3 +1,7 @@
+import { AmendmentReviewList } from './AmendmentReviewList'
+import { useState } from 'react'
+import { ParcelTimeline, type DatedTimelineItem } from './ParcelTimeline'
+import { CITY_PROPERTY_RECORDS, type LegalParcel } from './parcelRecords'
 import { Button } from '@/components/ui/button'
 import {
   amendmentLink,
@@ -95,6 +99,7 @@ export function ZoningAmendmentMap({
         <p>
           <Citation link={AMENDMENT_INDEX} />
         </p>
+        <AmendmentReviewList year={year} />
       </div>
     </details>
   )
@@ -102,27 +107,71 @@ export function ZoningAmendmentMap({
 
 export function ParcelZoningHistory({
   pid,
+  address,
+  cityParcel,
   yearBuilt,
   exhibitNumbers,
 }: {
   pid: string | null
+  address: string
+  cityParcel?: { addresses: string[]; legal: LegalParcel | null }
   yearBuilt: number | null
   exhibitNumbers: string[]
 }) {
-  const entries = amendmentsOnExhibits(pid, exhibitNumbers)
+  const [opened, setOpened] = useState(false)
+  const amendments: DatedTimelineItem[] = amendmentsOnExhibits(pid, exhibitNumbers).map(({ amendment, basis }) => {
+    const exhibitLink = originalExhibitLink(amendment.number)
+    return {
+      id: amendment.number,
+      date: amendment.adopted,
+      content: (
+        <>
+          <p>
+            <Citation link={amendmentLink(amendment)} /> · adopted {date.format(new Date(amendment.adopted))}
+          </p>
+          <p>{basisLabel[basis]}</p>
+          <p>{amendment.purpose}</p>
+          {exhibitLink && (
+            <p>
+              <Citation link={exhibitLink} />
+            </p>
+          )}
+          {exhibitLink && basis !== 'exhibit' && (
+            <p>The register links this parcel. The reviewed exhibit has no measured overlap on the selected outline.</p>
+          )}
+          <p className="text-muted-foreground">{timingLabel[constructionTiming(yearBuilt, amendment.adopted)]}</p>
+        </>
+      ),
+    }
+  })
   const evidence = parcelHistoryEvidence(pid)
   const review = evidence.some(({ type }) => type === 'Legal description discrepancy · review required')
   return (
-    <details className="rounded-md border bg-background p-2">
+    <details className="rounded-md border bg-background p-2" onToggle={(event) => setOpened(event.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold">
         Zoning history and grandfathering
         {review ? ' · review required' : evidence.length ? ` · ${evidence.length} records` : ''}
       </summary>
       <div className="mt-2 space-y-2">
-        {evidence.map(({ amendment, type, detail, sources }) => (
+        {evidence.map(({ amendment, type, detail, sources, documentedUse }) => (
           <div key={`${amendment}-${type}`} className="space-y-1 rounded border p-2">
             <p className="font-medium text-warning">{type}</p>
             <p>{detail}</p>
+            {documentedUse && (
+              <dl className="space-y-1">
+                <div>
+                  <dt className="inline font-medium">Recorded use</dt> <dd className="inline">{documentedUse.use}</dd>
+                </div>
+                <div>
+                  <dt className="inline font-medium">Dated evidence</dt>{' '}
+                  <dd className="inline">{documentedUse.period}</dd>
+                </div>
+                <div>
+                  <dt className="inline font-medium">Continuity</dt>{' '}
+                  <dd className="inline">{documentedUse.continuity}</dd>
+                </div>
+              </dl>
+            )}
             <div className="flex flex-wrap gap-x-3 gap-y-1">
               {sources.map((link) => (
                 <Citation key={link.url} link={link} />
@@ -130,40 +179,15 @@ export function ParcelZoningHistory({
             </div>
           </div>
         ))}
+        <ParcelTimeline enabled={opened} pid={pid} address={address} cityParcel={cityParcel} amendments={amendments} />
         <p>
-          {entries.length} parcel links in the published amendment index. <Citation link={AMENDMENT_INDEX} />
+          <Citation link={AMENDMENT_INDEX} />
         </p>
-        {!!entries.length && (
-          <ul className="space-y-2">
-            {entries.map(({ amendment, basis }) => {
-              const exhibitLink = originalExhibitLink(amendment.number)
-              return (
-                <li key={amendment.number} className="space-y-1 border-t pt-2">
-                  <p>
-                    <Citation link={amendmentLink(amendment)} /> · adopted {date.format(new Date(amendment.adopted))}
-                  </p>
-                  <p>{basisLabel[basis]}</p>
-                  <p>{amendment.purpose}</p>
-                  {exhibitLink && (
-                    <p>
-                      <Citation link={exhibitLink} />
-                    </p>
-                  )}
-                  {exhibitLink && basis !== 'exhibit' && (
-                    <p>
-                      The register links this parcel. The reviewed exhibit has no measured overlap on the selected
-                      outline.
-                    </p>
-                  )}
-                  <p className="text-muted-foreground">
-                    {timingLabel[constructionTiming(yearBuilt, amendment.adopted)]}
-                  </p>
-                </li>
-              )
-            })}
-          </ul>
-        )}
         <p className="font-medium">Lawful non-conforming status · review required</p>
+        <p>
+          Public permit records add dates and authorized work to the timeline. Current status still needs dated evidence
+          of lawful use at adoption, later use and any discontinuance. <Citation link={CITY_PROPERTY_RECORDS} />
+        </p>
         <p>
           The City also recognizes development authorized by a variance, temporary use permit, or Board of Variance
           order. <Citation link={NONCONFORMING.city} />

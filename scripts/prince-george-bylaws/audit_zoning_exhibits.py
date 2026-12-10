@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 
 import numpy as np
-from osgeo import gdal, osr
 from pyproj import Transformer
 import shapely
 from shapely.geometry import Polygon, mapping, shape
@@ -29,6 +28,8 @@ def pdf_url(document, page):
 
 
 def native_geometry(spec, path):
+    from osgeo import gdal, osr
+
     dataset = gdal.OpenEx(f"PDF:{spec['page']}:{path}", gdal.OF_VECTOR | gdal.OF_READONLY)
     utm = osr.SpatialReference()
     utm.ImportFromEPSG(26910)
@@ -99,6 +100,9 @@ def compile_exhibits(specs, register, cadastre, cache):
             raise ValueError(f"Changed attachment for Bylaw {spec['number']}")
         if spec["method"] == "native":
             geometry = native_geometry(spec, pdf)
+            if spec.get("subtractLayers"):
+                retained = native_geometry({**spec, "layers": spec["subtractLayers"], "ring": False}, pdf)
+                geometry = geometry.difference(retained)
         elif spec["method"] == "trace":
             geometry = scan_geometry(spec, cadastre)
         else:
@@ -113,6 +117,7 @@ def compile_exhibits(specs, register, cadastre, cache):
             "adoptionSource": pdf_url(spec["adoptionDocument"], spec["adoptionPage"]) if spec.get("adoptionDocument") else None,
             "edgeReviewMetres": spec.get("edgeReviewMetres", EDGE_REVIEW_METRES),
             **({"scopeNote": spec["scopeNote"]} if "scopeNote" in spec else {}),
+            **({"scopeReview": True} if spec.get("scopeReview") else {}),
             "geometry": mapping(geometry),
         })
     return sorted(pieces, key=lambda e: (e["adopted"], e["number"], e["expected"]), reverse=True)
@@ -173,6 +178,8 @@ def compare(exhibits, parcels, zones):
 
 
 def run(args):
+    from osgeo import gdal
+
     gdal.UseExceptions()
     register = load(args.register)
     specs = load(args.spec)

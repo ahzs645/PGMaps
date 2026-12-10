@@ -38,6 +38,17 @@ export function TransitEligibilityPanel({
           {audit.publishedFeedEnd} gave the same result across {audit.stopsChecked} stops and {audit.routesChecked}{' '}
           routes.
         </p>
+        <p className="text-muted-foreground">
+          Checked {audit.checkedOn} · BC Transit feed {audit.publishedFeedVersion}.{' '}
+          <a
+            className="text-primary underline"
+            href="https://github.com/ahzs645/PGMaps/actions/workflows/checks.yml?query=event%3Aschedule"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Scheduled source checks
+          </a>
+        </p>
         <p>
           <span className="font-medium">{weekdayOrder}:</span> the strongest scheduled boarding service anywhere was{' '}
           {audit.highestDepartures.join(' / ')}, against the screen of {audit.neededDepartures.join(' / ')}. The maxima

@@ -42,6 +42,7 @@ interface ParcelHistoryEvidence {
     | 'Legal description discrepancy · review required'
   detail: string
   sources: BylawLink[]
+  documentedUse?: { use: string; period: string; continuity: string }
 }
 
 const councilDocument = (id: string, page: number) =>
@@ -68,6 +69,11 @@ const evidenceByPid: Record<string, ParcelHistoryEvidence[]> = {
       type: 'Historical lawful non-conforming use',
       detail:
         'The City’s 2019 summary describes the earlier fourplex as legal non-conforming and records a rezoning for a duplex. The location match is by civic address. Verify the legal parcel, use and permits since adoption.',
+      documentedUse: {
+        use: 'Fourplex',
+        period: 'Described as legal non-conforming in the April 29, 2019 amendment register entry.',
+        continuity: 'Later use and any discontinuance require dated records.',
+      },
       sources: [{ label: 'City amendment register · Bylaw 8993', url: `${bylaw}#page=16` }],
     },
   ],
@@ -77,6 +83,11 @@ const evidenceByPid: Record<string, ParcelHistoryEvidence[]> = {
       type: 'Historical lawful non-conforming use',
       detail:
         'City staff described two existing single-family dwellings and an animal boarding business as legal non-conforming before the May 2026 rezoning. Verify later permits, subdivision and use for current status.',
+      documentedUse: {
+        use: 'Two single-family dwellings and an animal boarding business',
+        period: 'The May 2026 staff report identifies the uses as predating the zoning bylaw.',
+        continuity: 'Check later subdivision and dated evidence of continuing or discontinued use.',
+      },
       sources: [{ label: 'Council staff report · existing use', url: councilDocument('37217', 3) }],
     },
     {

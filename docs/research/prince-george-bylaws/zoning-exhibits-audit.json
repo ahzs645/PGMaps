@@ -16,9 +16,9 @@
   "archiveIssues": [],
   "reviewMarginMetres": 2,
   "summary": {
-    "compared": 41,
-    "native map candidate": 11,
+    "compared": 49,
     "text amendment": 65,
+    "native map candidate": 3,
     "bylaw attachment located": 48,
     "scan or ambiguous map": 49,
     "no original bylaw attachment found": 239
@@ -50,6 +50,33 @@
           "pid": "012521787",
           "address": " 2869 HOPKINS RD",
           "m2": 849.82
+        }
+      ]
+    },
+    {
+      "number": "9554",
+      "expected": "C7",
+      "method": "cadastre",
+      "edgeReviewMetres": 2,
+      "m2": 533.41,
+      "m2AfterLaterExhibits": 533.41,
+      "currentCodesM2": {
+        "C7": 533.35,
+        "RT2": 0.02
+      },
+      "differentCodesBeyondEdgeMargin": [],
+      "currentUnclassifiedM2": 0.04,
+      "otherZoneM2BeyondEdgeMargin": {},
+      "currentCityParcels": [
+        {
+          "pid": "011788470",
+          "address": " 1970 TAMARACK ST;  1978 TAMARACK ST",
+          "m2": 260.94
+        },
+        {
+          "pid": "011788488",
+          "address": " 1970 TAMARACK ST;  1978 TAMARACK ST",
+          "m2": 272.41
         }
       ]
     },
@@ -352,6 +379,100 @@
       ]
     },
     {
+      "number": "9582",
+      "expected": "RM6",
+      "method": "cadastre",
+      "edgeReviewMetres": 2,
+      "m2": 3246.65,
+      "m2AfterLaterExhibits": 3246.65,
+      "currentCodesM2": {
+        "RM6": 3246.1
+      },
+      "differentCodesBeyondEdgeMargin": [],
+      "currentUnclassifiedM2": 0.56,
+      "otherZoneM2BeyondEdgeMargin": {},
+      "currentCityParcels": [
+        {
+          "pid": "027457176",
+          "address": " 2940 14TH AVE",
+          "m2": 3246.46
+        }
+      ]
+    },
+    {
+      "number": "9592",
+      "expected": "P2",
+      "method": "native",
+      "edgeReviewMetres": 2,
+      "m2": 4055.91,
+      "m2AfterLaterExhibits": 4055.91,
+      "currentCodesM2": {
+        "P1": 153.69,
+        "P2": 3827.39
+      },
+      "differentCodesBeyondEdgeMargin": [],
+      "currentUnclassifiedM2": 74.83,
+      "otherZoneM2BeyondEdgeMargin": {
+        "P1": 0.0
+      },
+      "currentCityParcels": [
+        {
+          "pid": "008362700",
+          "address": " 277 BECOTT PL;  505 BECOTT PL",
+          "m2": 84.73
+        },
+        {
+          "pid": "032830700",
+          "address": " 1950 GORSE ST",
+          "m2": 3826.9
+        },
+        {
+          "pid": "011351331",
+          "address": " 101 17TH AVE;  1934 GORSE ST",
+          "m2": 69.45
+        }
+      ]
+    },
+    {
+      "number": "9570",
+      "expected": "RM1",
+      "method": "native",
+      "edgeReviewMetres": 2,
+      "m2": 866.01,
+      "m2AfterLaterExhibits": 866.01,
+      "currentCodesM2": {
+        "RM1": 811.94,
+        "RS4": 28.0
+      },
+      "differentCodesBeyondEdgeMargin": [],
+      "currentUnclassifiedM2": 26.08,
+      "otherZoneM2BeyondEdgeMargin": {
+        "RS4": 0.0
+      },
+      "currentCityParcels": [
+        {
+          "pid": "004771583",
+          "address": " 1230 FREEMAN ST",
+          "m2": 28.0
+        },
+        {
+          "pid": "004771737",
+          "address": " 1206 FREEMAN ST",
+          "m2": 271.09
+        },
+        {
+          "pid": "004771702",
+          "address": " 1206 FREEMAN ST",
+          "m2": 282.65
+        },
+        {
+          "pid": "004771672",
+          "address": " 1206 FREEMAN ST",
+          "m2": 258.26
+        }
+      ]
+    },
+    {
       "number": "9577",
       "expected": "C6",
       "method": "native",
@@ -377,6 +498,29 @@
           "pid": "017653061",
           "address": " 1502 HWY 97",
           "m2": 68.24
+        }
+      ]
+    },
+    {
+      "number": "9567",
+      "expected": "P7",
+      "method": "cadastre",
+      "edgeReviewMetres": 2,
+      "m2": 91288.84,
+      "m2AfterLaterExhibits": 91288.84,
+      "currentCodesM2": {
+        "P2": 0.21,
+        "P7": 91287.54,
+        "RS4": 0.07
+      },
+      "differentCodesBeyondEdgeMargin": [],
+      "currentUnclassifiedM2": 1.02,
+      "otherZoneM2BeyondEdgeMargin": {},
+      "currentCityParcels": [
+        {
+          "pid": "030387884",
+          "address": " 1230 ALWARD ST;  1242 ALWARD ST;  1308 ALWARD ST;  1444 EDMONTON ST;  1475 EDMONTON ST; 5 more",
+          "m2": 91287.92
         }
       ]
     },
@@ -638,6 +782,78 @@
           "pid": "011424508",
           "address": " 3807 BALSUM RD;  3809 BALSUM RD;  3811 BALSUM RD;  3813 BALSUM RD;  3819 BALSUM RD; 1 more",
           "m2": 1964.16
+        }
+      ]
+    },
+    {
+      "number": "9501",
+      "expected": "M2",
+      "method": "native",
+      "edgeReviewMetres": 2,
+      "m2": 3987.42,
+      "m2AfterLaterExhibits": 3987.42,
+      "currentCodesM2": {
+        "M2": 3896.02,
+        "M3": 44.15
+      },
+      "differentCodesBeyondEdgeMargin": [],
+      "currentUnclassifiedM2": 47.25,
+      "otherZoneM2BeyondEdgeMargin": {
+        "M3": 0.0
+      },
+      "currentCityParcels": [
+        {
+          "pid": "026074141",
+          "address": " 4663 BANZER DR",
+          "m2": 44.15
+        },
+        {
+          "pid": "032397771",
+          "address": " 2262 KNELL RD",
+          "m2": 3896.0
+        }
+      ]
+    },
+    {
+      "number": "9476",
+      "expected": "M1",
+      "method": "native",
+      "edgeReviewMetres": 2,
+      "m2": 87975.87,
+      "m2AfterLaterExhibits": 87975.87,
+      "currentCodesM2": {
+        "M1": 87722.67
+      },
+      "differentCodesBeyondEdgeMargin": [],
+      "currentUnclassifiedM2": 253.21,
+      "otherZoneM2BeyondEdgeMargin": {},
+      "currentCityParcels": [
+        {
+          "pid": "025433181",
+          "address": " 3737 HWY 16",
+          "m2": 87722.63
+        }
+      ]
+    },
+    {
+      "number": "9491",
+      "expected": "RM3",
+      "method": "cadastre",
+      "edgeReviewMetres": 2,
+      "m2": 1481.62,
+      "m2AfterLaterExhibits": 1481.62,
+      "currentCodesM2": {
+        "RM3": 1481.32,
+        "RS2": 0.05
+      },
+      "differentCodesBeyondEdgeMargin": [],
+      "currentUnclassifiedM2": 0.24,
+      "otherZoneM2BeyondEdgeMargin": {},
+      "currentCityParcels": [
+        {
+          "pid": "032139047",
+          "address": " 1115 LA SALLE AVE",
+          "m2": 1481.31
         }
       ]
     },
@@ -1217,7 +1433,7 @@
       "number": "9554",
       "subject": "1970-1978 Tamarack Street",
       "adopted": "2026-11-30",
-      "status": "native map candidate",
+      "status": "compared",
       "attachments": [
         {
           "id": "37357",
@@ -1739,7 +1955,7 @@
       "number": "9582",
       "subject": "2940 14th Avenue",
       "adopted": "2026-02-23",
-      "status": "native map candidate",
+      "status": "compared",
       "attachments": [
         {
           "id": "35506",
@@ -1769,7 +1985,7 @@
       "number": "9592",
       "subject": "1950 Gorse Street",
       "adopted": "2026-01-12",
-      "status": "native map candidate",
+      "status": "compared",
       "attachments": [
         {
           "id": "35656",
@@ -1815,7 +2031,7 @@
       "number": "9570",
       "subject": "1206 Freeman Street",
       "adopted": "2025-12-15",
-      "status": "native map candidate",
+      "status": "compared",
       "attachments": [
         {
           "id": "35499",
@@ -1861,7 +2077,7 @@
       "number": "9567",
       "subject": "1475 Edmonton Street",
       "adopted": "2025-12-01",
-      "status": "native map candidate",
+      "status": "compared",
       "attachments": [
         {
           "id": "35098",
@@ -2348,7 +2564,7 @@
       "number": "9501",
       "subject": "2262 Knell Road East",
       "adopted": "2025-01-13",
-      "status": "native map candidate",
+      "status": "compared",
       "attachments": [
         {
           "id": "29138",
@@ -2385,7 +2601,7 @@
       "number": "9476",
       "subject": "3737 Highway 16 E",
       "adopted": "2024-11-18",
-      "status": "native map candidate",
+      "status": "compared",
       "attachments": [
         {
           "id": "26987",
@@ -2408,7 +2624,7 @@
       "number": "9491",
       "subject": "1115 La Salle Avenue",
       "adopted": "2024-10-07",
-      "status": "native map candidate",
+      "status": "compared",
       "attachments": [
         {
           "id": "26716",

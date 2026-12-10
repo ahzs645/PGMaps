@@ -48,13 +48,14 @@ interface ParcelBylawsProps {
   result: ParcelScreen | undefined
   error: string | undefined
   pid: string | null
+  address: string
   yearBuilt: number | null
   active: string | null
   onShow: (id: string) => void
   onRetry: () => void
 }
 
-export function ParcelBylaws({ result, error, pid, yearBuilt, active, onShow, onRetry }: ParcelBylawsProps) {
+export function ParcelBylaws({ result, error, pid, address, yearBuilt, active, onShow, onRetry }: ParcelBylawsProps) {
   const historical = historicalParcelLink(normalizePid(pid))
   const matched = result?.overlays.filter((item) => item.status !== 'no-overlap') ?? []
   const other = result?.overlays.filter((item) => item.status === 'no-overlap') ?? []
@@ -110,7 +111,13 @@ export function ParcelBylaws({ result, error, pid, yearBuilt, active, onShow, on
       )}
       {result && <SmallScaleHousing parcel={result} pid={normalizePid(pid)} active={active} onShow={onShow} />}
       {result && !result.outsideCity && (
-        <ParcelZoningHistory pid={pid} yearBuilt={yearBuilt} exhibitNumbers={zoningExhibitNumbers(result.overlays)} />
+        <ParcelZoningHistory
+          pid={normalizePid(pid)}
+          address={address}
+          cityParcel={result.cityParcel}
+          yearBuilt={yearBuilt}
+          exhibitNumbers={zoningExhibitNumbers(result.overlays)}
+        />
       )}
       {!!matched.length && (
         <ul className="space-y-2">

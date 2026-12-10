@@ -1,3 +1,4 @@
+import { cityLegalParcel, type LegalParcel } from './parcelRecords'
 import type { Shape } from '@/lib/geo/albersOverlay'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
 import { area, intersection, toAlbers, toLngLat } from '@/lib/geo/albersOverlay'
@@ -51,6 +52,7 @@ export interface ParcelScreen {
   notes: string[]
   overlays: OverlayResult[]
   cityFootprint?: Shape | null
+  cityParcel?: { addresses: string[]; legal: LegalParcel | null }
   scheduleK?: { assessment: ScheduleKResult; city: ScheduleKResult | null } | null
   utilityEvidence?: UtilityEvidence
   parcelMapArea?: ParcelMapArea
@@ -105,7 +107,12 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
   }
 
   const cadastre = pid
-    ? queryCityPolygons(CITY_CADASTRE, ['Zoning'], signal, { pid }).catch(() => null)
+    ? queryCityPolygons(
+        CITY_CADASTRE,
+        ['Zoning', 'CivicAddress', 'LotID', 'DistrictLotID', 'LegalPlanID', 'BlockID'],
+        signal,
+        { pid },
+      ).catch(() => null)
     : Promise.resolve(null)
   const parcelMap = pid
     ? readParcelMapArea(pid, signal).catch((): ParcelMapArea => ({ status: 'unavailable' }))
@@ -307,12 +314,19 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
     ),
     parcelMap,
   ])
+  const legalAttributes = cityParcels?.length === 1 ? cityParcels[0].properties : null
   return {
     parcelArea,
     outsideCity: false,
     notes,
     overlays,
     cityFootprint,
+    cityParcel: legalAttributes
+      ? {
+          addresses: typeof legalAttributes.CivicAddress === 'string' ? legalAttributes.CivicAddress.split(';') : [],
+          legal: cityLegalParcel(legalAttributes),
+        }
+      : undefined,
     scheduleK: published,
     utilityEvidence,
     parcelMapArea,
