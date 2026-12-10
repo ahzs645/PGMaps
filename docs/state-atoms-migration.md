@@ -6,6 +6,8 @@ What is left to move to Effect atoms after the block planner's pilot, split into
 
 The pilot moved four kinds of state in the block planner: the page's plan and the map's schedule and year (a `useState` cluster), the patch run (a worker started by an effect), the tenure read (a network read started by a click) and the DataBC reads (a worker reporting progress). Three slices, 20 files changed or added, about 790 lines added and 205 removed, about half of it tests. The shared runtime (`src/lib/state/`, 8 files, 359 lines with its tests) is done once and is not counted again.
 
+**P1, as measured** (branch `effect-p1-shared`, two slices): 36 files changed, about 1,420 lines added and 400 removed, 516 of them tests, in about 1½ hours of agent time from the branch to the report, against the 6 estimated. It came in under because two of its five units (the contexts) needed no change once assessed, the three stores were small, and the old forest client, priced as a risky unit, fitted the connection pattern with no change to its worker beyond moving its message types. The verification (type check, core check, lint, 54 unit files, boundary, build, the 11 e2e tests) was about a third of it. Expect wave 2's packages to come in under their estimates only where their units are as small; the per-unit rate below still stands for a page's own state.
+
 Per unit, as measured: **a unit of state (one store, one context, one page cluster or one asynchronous read) took about 30–45 minutes of agent time** including its tests, the type check and the lint; a unit whose test had to learn a fake worker took the upper end. Packages below are estimated at 40 minutes a unit plus an hour each for the tool's `ToolState`, its e2e run and its bundle check.
 
 ## What stays out
@@ -33,7 +35,7 @@ Within `src/maps`: Nechako 469, PG Data 153, Score Builder 90, Air Quality 70, p
 
 `useSyncExternalStore` stores outside the planner and the shell:
 
-- shared: `components/raster-data/myRasterSources.ts`, `components/ui/symbol-style-fields.tsx`, `components/ui/use-saved-contents.ts`
+- shared: `components/raster-data/myRasterSources.ts`, `components/ui/symbol-style-fields.tsx`, `components/ui/use-saved-contents.ts` (all three moved in P1)
 - road designer: `cableLayout/editStore.ts`, `cableLayout/useCableLayout.ts`, `canopy/icesat2Store.ts`, `canopy/useCanopyHeight.ts`, `costPlaces/useCostPreferences.ts`, `filesDialogStore.tsx`, `planSightlines.ts`, `roadStation.tsx` with `stationStore.ts`, `useRoadColouring.ts`, `vegetationEvidenceStore.ts`
 - visual quality: `engineBrowserOptions.ts`, `viaReport/userRecipeStore.ts`
 - LiDAR: `imports/session.ts`, `useTreeInspection.ts`
@@ -42,7 +44,7 @@ Within `src/maps`: Nechako 469, PG Data 153, Score Builder 90, Air Quality 70, p
 
 State-carrying contexts (configuration contexts such as the interface kit stay):
 
-- shared: `branding/PreparerProfile.tsx`, `components/ui/section-open-reporter.ts`
+- shared: `branding/PreparerProfile.tsx`, `components/ui/section-open-reporter.ts` (both assessed in P1 and kept as contexts: each carries a handle, not state; `docs/state-atoms.md`, **State-carrying contexts**)
 - road designer: `roadStation.tsx`, `Charts.tsx`, `RateAdoption.tsx`, `scheduleToolbar.tsx`
 - visual quality: `PlanMapLegend.tsx`, `stepShown.ts`
 - LiDAR: `lidarFrame.ts`
@@ -54,16 +56,17 @@ Folders in brackets are what the package owns; nobody else edits them while it r
 
 ### Wave 1: shared code (one agent, before everything else)
 
-**P1. Shared stores and services** [`src/lib/state/`, `src/components/raster-data/myRasterSources.ts`, `src/components/ui/use-saved-contents.ts`, `src/components/ui/symbol-style-fields.tsx`, `src/branding/PreparerProfile.tsx`, `src/components/ui/section-open-reporter.ts`]
-- Add the services the next waves need (an IndexedDB store, the GeoTIFF opener through `openGeoTiffModule`, the clock) and the long-lived shared worker pattern (`docs/state-atoms.md`, **Workers**), proved on the planner's `oldForestClient.ts` (P2 takes it if P1 runs late).
-- Move the three shared stores and two contexts, keeping their `localStorage` keys; each still works in an unmigrated tool through a thin `useSyncExternalStore` adapter over a module registry until every reader has moved.
-- 5 units plus the services: **about 6 agent-hours**. Risk: low, but every later package builds on it.
+**P1. Shared stores and services** [`src/lib/state/`, `src/components/raster-data/myRasterSources.ts`, `src/components/ui/use-saved-contents.ts`, `src/components/ui/symbol-style-fields.tsx`, `src/branding/PreparerProfile.tsx`, `src/components/ui/section-open-reporter.ts`] **Done** (`effect-p1-shared`).
+- `src/lib/state/` is split into portable modules (listed in the core type check) and web bindings (`web/`): `docs/state-atoms.md`, **Portable atoms and their bindings**. The planner's state follows the rule: its worker factories moved to `state/web.ts`, `AnalysisState` into `state/analysis.ts`, the old forest worker's message types into `oldForest/protocol.ts`, and `tenure.ts` stamps its day from the clock.
+- Services: `GeoTiff` (`openGeoTiffModule`), `LocalStore` (IndexedDB at the tool's own database and version; refuses a database `STORE_CATALOGUE` does not list), Effect's `Clock` (`localDay`, `isoNow`); `testRegistry` takes `geoTiff`, `store` and `now`. A registry with no services refuses each read by name.
+- The shared worker: `workerConnection`, proved on the planner's old forest client (`state/oldForest.ts`; `oldForestClient.ts` is gone), taken from P2.
+- The three stores are atoms of the web app's registry (`web/appRegistry.ts`) with their keys, formats and old APIs kept; the two contexts stay contexts.
 
 ### Wave 2: tools, in parallel (one agent each)
 
 **P2. Finish the block planner** [`src/pages/block-planning/`]
-- The old forest client (`oldForestClient.ts`, used by `useOldForestMap`, `OldForestSection`, `MackenzieOldForestSection`), the Board check, the riparian worker and the click reads in `RecordsSection`, `CrossingReads`, `CrossingEvidence`, `FspPanel`, `GrazingEvidence` and `GroundInstruments`.
-- About 10 units: **about 8 agent-hours**. Risk: medium (the old forest worker is shared by the map and two panels and must keep drawing only while the layer is on).
+- The Board check, the riparian worker and the click reads in `RecordsSection`, `CrossingReads`, `CrossingEvidence`, `FspPanel`, `GrazingEvidence` and `GroundInstruments`. The old forest client moved in P1.
+- About 8 units: **about 6 agent-hours**. Risk: low. List each new portable state module in the core check, and put each worker's `new Worker(…)` in `state/web.ts` beside the others (`plannerWorkers`).
 
 **P3. Legal review and the rules workbench** [`src/pages/legal-review/`, `src/pages/legal-workbench/`, `src/components/legal/`]
 - `useCaseColours`, the case file state and the ground read on click (`caseGroundKey`), whose offers stay **Use**-only.
@@ -99,8 +102,18 @@ Folders in brackets are what the package owns; nobody else edits them while it r
 
 ## Order and estimate
 
-1. Wave 1 (P1): one agent, about 6 hours. Nothing else starts until its services and the shared-worker pattern are merged.
+1. Wave 1 (P1): done, about 1½ hours against 6 estimated. Wave 2 starts once it is merged.
 2. Wave 2 (P2–P7): six agents in parallel, about 80 agent-hours in all; the longest (P6) sets the wall time at about a day.
 3. Wave 3 (P8, P9): two agents in parallel, about 65 agent-hours; each should be reviewed slice by slice, and each needs its e2e suites run by hand (`forestry-road-*.spec.ts`, `forestry-visual-quality.spec.ts`).
 
-In all about **150 agent-hours** for the rest of the application, against the pilot's measured rate. The shell stores are not counted.
+In all about **145 agent-hours** for the rest of the application, against the pilot's measured rate. The shell stores are not counted.
+
+## What P1 taught the later packages
+
+- **Portable or web, decided by imports.** Every module in a tool's `state/` is portable except `state/web.ts`, and the core type check holds it once the module is listed. Three things broke portability in the planner, and will elsewhere: a `new Worker(new URL(…))` in a state module (move it to `state/web.ts`, leaving a `noWorker` default), a type imported from a hook or worker module (move it to a `.ts` both import), and a helper imported from a `.tsx` (`localToday`; use the clock).
+- **App-wide state reads the app registry.** A store several tools share is an atom of `web/appRegistry.ts`, read with `useAppAtomValue`. Reading one with `useAtomValue` inside a tool reads a copy in the tool's registry that never changes, and nothing reports it.
+- **Moving a shared store moves Effect into every tool that reads it.** The road designer now loads Effect's shared chunk (52.8 KB gzipped) on its first visit because it reads my raster sources, saved contents and the copied look; P8 adds no further library cost, but a package that moves a store read by an unmigrated tool should say which tools start paying.
+- **`LocalStore` keeps a database only as its tool opens it.** It opens the tool's database at the tool's version and creates only missing out-of-line stores. A database with key paths or indexes (the visual quality page's `toolsStorage`, Dexie databases) keeps its own opener until the place descriptor can say so; never let `LocalStore` open a database at a higher version than the tool's own code, which then fails to open it. Dexie opens IndexedDB at ten times its declared version (`version(4)` is 40), so a Dexie database is never a `LocalStore` place.
+- **A function atom over a stream fails with `NoSuchElementError` in its type.** A hook that takes such atoms is generic in the error (`useOldForestRun<E>`).
+- **A run whose record must survive leaving the panel is `keepAlive`, not owned.** `useOwnedRun` interrupts on unmount; the old forest calculation keeps running and writes its record when the step is left, as the promise did.
+- **Left outside P1's folders.** `copiedSymbolStyle`, `copySymbolStyle` and `onCopiedSymbolStyle` in `src/lib/mapSheet/symbolStyle.ts` are no longer called (the copied look is `components/ui/copied-symbol-style.ts`); remove them with the next change there. `RecordsSection.tsx`'s `localToday` is still used by its own panel; P2 can read the clock there too.
