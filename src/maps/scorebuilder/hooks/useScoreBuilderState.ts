@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useAtomMount, useAtomSet, useAtomValue } from '@effect/atom-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import type { BoundarySource, RegionLevel } from '@/maps/airquality'
+import type { BoundarySource, RegionLevel } from '@/maps/airquality/types'
 import { getLevelOptionsForSource } from '@/lib/studyArea'
 import { SCORE_METRICS, SCORE_PRESETS, encodeWeightsToParams } from '../constants'
 import { metricRecipeToDefinition } from '../lib/metricDefinitions'
 import type { MetricRecipe } from '../lib/metricRecipes'
 import { createSavedIndexId, loadSavedIndexes, persistSavedIndexes, type SavedIndexEntry } from '../lib/savedIndexes'
-import {
-  decodeScoreBuilderShareState,
-  encodeScoreBuilderShareState,
-  type ScoreBuilderShareState,
-} from '../lib/shareState'
+import { encodeScoreBuilderShareState, type ScoreBuilderShareState } from '../lib/shareState'
+import { applyAction, dispatchAction, redo as redoStep, undo as undoStep } from '../lib/controlHistory'
+import { controlHistoryAtom, controlStateAtom, historyStatusAtom, shareLinkAppliedAtom } from '../state/controls'
 import { encodeCustomMetricRecipes, encodeCustomMetricWeights, getQuickIndexLabPresetKey } from '../lib/urlState'
 import { encodeWalkabilitySurfaceTuning, type WalkabilitySurfaceTuning } from '../lib/walkabilitySurface'
+import { rememberLabStudyArea } from '../lib/labStudyArea'
 import {
   LAB_URL_PARAMS,
   isOnLabPath,
@@ -20,7 +20,6 @@ import {
   type CorrelateVisStyle,
   type ScoreLabKind,
 } from '../lib/labs'
-import { rememberLabStudyArea } from '../lib/labStudyArea'
 import type {
   ScoreDataSource,
   ScoreFilterKey,
@@ -30,37 +29,12 @@ import type {
 } from '../types'
 import {
   canUseWalkabilitySourceSurface as deriveCanUseWalkabilitySourceSurface,
-  createInitialScoreBuilderState,
   getSelectedRegionLevel,
   hasUrlWeightParams,
-  scoreBuilderReducer,
   showsWalkabilitySourceSurface,
   type ScoreBuilderAction,
   type ScoreBuilderControlState,
 } from './scoreBuilderReducer'
-
-const UNDO_HISTORY_LIMIT = 50
-/** Slider drags emit a burst of setWeight actions; treat same-metric edits inside this window as one step. */
-const WEIGHT_COALESCE_MS = 1200
-
-/** Actions that change the index composition and therefore deserve an undo step. */
-const HISTORY_ACTION_TYPES = new Set<ScoreBuilderAction['type']>([
-  'setBoundarySource',
-  'setRegionLevel',
-  'setWeight',
-  'addMetric',
-  'applyExample',
-  'applyPreset',
-  'applyShareState',
-  'createCustomMetric',
-  'removeCustomMetric',
-  'toggleDataSource',
-  'enableDataSource',
-  'toggleNetwork',
-  'setSelectedNetworks',
-  'toggleScoreFilter',
-  'setMethodSettings',
-])
 
 /**
  * The URL form of the control state. Every lab writes the shared study state (boundary,
@@ -127,18 +101,24 @@ export function buildScoreBuilderSearchParams(
 }
 
 /**
- * Owns every piece of sidebar/control state for the score builder (boundary focus, weights,
- * data sources, presets/examples, map surface, analysis modes, selection) behind one reducer,
- * plus the URL synchronisation that goes with it.
+ * Every piece of sidebar/control state for the score builder (boundary focus, weights, data
+ * sources, presets/examples, map surface, analysis modes, selection): the reducer's state and its
+ * undo history are `controlHistoryAtom` (`state/controls.ts`), started from the lab's address by
+ * `ToolState`; this hook reads them, gives the page its handlers, and keeps the address in step.
  */
 export function useScoreBuilderState(lab: ScoreLabKind = 'index') {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [state, dispatch] = useReducer(scoreBuilderReducer, searchParams, (params) =>
-    createInitialScoreBuilderState(params, lab),
+  const state = useAtomValue(controlStateAtom)
+  const updateHistory = useAtomSet(controlHistoryAtom)
+  // A view-only action, or one the page applies without an undo step (a quick preset, the networks).
+  const dispatch = useCallback(
+    (action: ScoreBuilderAction) => updateHistory((history) => applyAction(history, action)),
+    [updateHistory],
   )
+  // The share link's state, decoded once and applied over the state, with no undo step.
+  useAtomMount(shareLinkAppliedAtom)
 
-  // Mount-time URL facts; both intentionally keep their first-render values.
-  const initialShareToken = useRef(searchParams.get('s'))
+  // A mount-time URL fact; intentionally keeps its first-render value.
   const [initializedFromUrlWeights] = useState(() => hasUrlWeightParams(searchParams))
   const appliedQuickPreset = useRef<string | null>(null)
 
@@ -151,65 +131,15 @@ export function useScoreBuilderState(lab: ScoreLabKind = 'index') {
   // The latest known air-monitor networks, fed in by the section once monitors load.
   const allNetworksRef = useRef<string[]>([])
 
-  // Undo/redo history. Snapshots are taken just before composition-changing actions;
-  // `stateRef` mirrors the committed state so snapshots never capture mid-dispatch values.
-  const stateRef = useRef(state)
-  useEffect(() => {
-    stateRef.current = state
-  }, [state])
-  const undoStack = useRef<ScoreBuilderControlState[]>([])
-  const redoStack = useRef<ScoreBuilderControlState[]>([])
-  const lastWeightEdit = useRef<{ metric: ScoreMetricKey; time: number } | null>(null)
-  const [historyStatus, setHistoryStatus] = useState({ canUndo: false, canRedo: false })
-
-  const syncHistoryStatus = useCallback(() => {
-    setHistoryStatus((current) => {
-      const canUndo = undoStack.current.length > 0
-      const canRedo = redoStack.current.length > 0
-      return current.canUndo === canUndo && current.canRedo === canRedo ? current : { canUndo, canRedo }
-    })
-  }, [])
-
+  // Undo/redo history (`lib/controlHistory.ts`): a snapshot is taken just before each
+  // composition-changing action, against the state as it stands when the action is applied.
   const dispatchTracked = useCallback(
-    (action: ScoreBuilderAction) => {
-      if (HISTORY_ACTION_TYPES.has(action.type)) {
-        const now = Date.now()
-        const coalesce =
-          action.type === 'setWeight' &&
-          lastWeightEdit.current?.metric === action.metric &&
-          now - lastWeightEdit.current.time < WEIGHT_COALESCE_MS
-        lastWeightEdit.current = action.type === 'setWeight' ? { metric: action.metric, time: now } : null
-        if (!coalesce) {
-          undoStack.current.push(stateRef.current)
-          if (undoStack.current.length > UNDO_HISTORY_LIMIT) undoStack.current.shift()
-          redoStack.current = []
-          syncHistoryStatus()
-        }
-      }
-      dispatch(action)
-    },
-    [syncHistoryStatus],
+    (action: ScoreBuilderAction) => updateHistory((history) => dispatchAction(history, action, Date.now())),
+    [updateHistory],
   )
-
-  const undo = useCallback(() => {
-    const previous = undoStack.current.pop()
-    if (!previous) return
-    redoStack.current.push(stateRef.current)
-    lastWeightEdit.current = null
-    dispatch({ type: 'restoreState', state: previous })
-    syncHistoryStatus()
-  }, [syncHistoryStatus])
-
-  const redo = useCallback(() => {
-    const next = redoStack.current.pop()
-    if (!next) return
-    undoStack.current.push(stateRef.current)
-    lastWeightEdit.current = null
-    dispatch({ type: 'restoreState', state: next })
-    syncHistoryStatus()
-  }, [syncHistoryStatus])
-
-  const { canUndo, canRedo } = historyStatus
+  const undo = useCallback(() => updateHistory(undoStep), [updateHistory])
+  const redo = useCallback(() => updateHistory(redoStep), [updateHistory])
+  const { canUndo, canRedo } = useAtomValue(historyStatusAtom)
 
   // Cmd/Ctrl+Z to undo, Shift+Cmd/Ctrl+Z (or Ctrl+Y) to redo, except while typing.
   useEffect(() => {
@@ -245,7 +175,7 @@ export function useScoreBuilderState(lab: ScoreLabKind = 'index') {
     const nextParams = new URLSearchParams(searchParams)
     nextParams.delete('quick')
     setSearchParams(nextParams, { replace: true })
-  }, [searchParams, setSearchParams])
+  }, [dispatch, searchParams, setSearchParams])
 
   const selectedRegionLevel = getSelectedRegionLevel(state)
 
@@ -277,24 +207,6 @@ export function useScoreBuilderState(lab: ScoreLabKind = 'index') {
     rememberLabStudyArea({ source: boundarySource, level: selectedRegionLevel })
   }, [boundarySource, selectedRegionLevel])
 
-  // Shared-state tokens are decoded asynchronously, then applied on top of the initial state.
-  useEffect(() => {
-    const token = initialShareToken.current
-    if (!token) return
-    let cancelled = false
-    decodeScoreBuilderShareState(token)
-      .then((share) => {
-        if (cancelled || share.version !== 1) return
-        dispatch({ type: 'applyShareState', share })
-      })
-      .catch(() => {
-        // Malformed share tokens should not block the regular score builder.
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
   const customMetricDefinitions = useMemo(
     () => state.customMetricRecipes.map(metricRecipeToDefinition),
     [state.customMetricRecipes],
@@ -315,10 +227,13 @@ export function useScoreBuilderState(lab: ScoreLabKind = 'index') {
     return options.map((option) => ({ value: option.value, label: option.label }))
   }, [state.boundarySource])
 
-  const onNetworksLoaded = useCallback((allNetworks: string[]) => {
-    allNetworksRef.current = allNetworks
-    dispatch({ type: 'networksLoaded', allNetworks })
-  }, [])
+  const onNetworksLoaded = useCallback(
+    (allNetworks: string[]) => {
+      allNetworksRef.current = allNetworks
+      dispatch({ type: 'networksLoaded', allNetworks })
+    },
+    [dispatch],
+  )
 
   const setBoundarySource = useCallback(
     (source: BoundarySource) => {
@@ -394,64 +309,112 @@ export function useScoreBuilderState(lab: ScoreLabKind = 'index') {
   }, [dispatchTracked])
   const togglePoints = useCallback(() => {
     dispatch({ type: 'togglePoints' })
-  }, [])
-  const handleMapSurfaceChange = useCallback((surface: 'source' | 'boundary') => {
-    dispatch({ type: 'setMapSurface', surface })
-  }, [])
-  const setWalkabilitySurfaceTuning = useCallback((tuning: WalkabilitySurfaceTuning) => {
-    dispatch({ type: 'setWalkabilitySurfaceTuning', tuning })
-  }, [])
-  const handleMapRegionClick = useCallback((regionId: string) => {
-    dispatch({ type: 'mapRegionClick', regionId })
-  }, [])
-  const selectRegion = useCallback((regionId: string | null) => {
-    dispatch({ type: 'selectRegion', regionId })
-  }, [])
+  }, [dispatch])
+  const handleMapSurfaceChange = useCallback(
+    (surface: 'source' | 'boundary') => {
+      dispatch({ type: 'setMapSurface', surface })
+    },
+    [dispatch],
+  )
+  const setWalkabilitySurfaceTuning = useCallback(
+    (tuning: WalkabilitySurfaceTuning) => {
+      dispatch({ type: 'setWalkabilitySurfaceTuning', tuning })
+    },
+    [dispatch],
+  )
+  const handleMapRegionClick = useCallback(
+    (regionId: string) => {
+      dispatch({ type: 'mapRegionClick', regionId })
+    },
+    [dispatch],
+  )
+  const selectRegion = useCallback(
+    (regionId: string | null) => {
+      dispatch({ type: 'selectRegion', regionId })
+    },
+    [dispatch],
+  )
   const clearRegionSelection = useCallback(() => {
     dispatch({ type: 'selectRegion', regionId: null })
-  }, [])
-  const handleOpenRegionInsight = useCallback((regionId: string) => {
-    dispatch({ type: 'openRegionInsight', regionId })
-  }, [])
-  const handleRegionInsightOpenChange = useCallback((open: boolean) => {
-    dispatch({ type: 'setRegionInsightOpen', open })
-  }, [])
+  }, [dispatch])
+  const handleOpenRegionInsight = useCallback(
+    (regionId: string) => {
+      dispatch({ type: 'openRegionInsight', regionId })
+    },
+    [dispatch],
+  )
+  const handleRegionInsightOpenChange = useCallback(
+    (open: boolean) => {
+      dispatch({ type: 'setRegionInsightOpen', open })
+    },
+    [dispatch],
+  )
   const closeRegionInsight = useCallback(() => {
     dispatch({ type: 'closeRegionInsight' })
-  }, [])
-  const toggleComparison = useCallback((regionId: string) => {
-    dispatch({ type: 'toggleComparison', regionId })
-  }, [])
+  }, [dispatch])
+  const toggleComparison = useCallback(
+    (regionId: string) => {
+      dispatch({ type: 'toggleComparison', regionId })
+    },
+    [dispatch],
+  )
   const clearComparison = useCallback(() => {
     dispatch({ type: 'clearComparison' })
-  }, [])
-  const setSearchQuery = useCallback((query: string) => {
-    dispatch({ type: 'setSearchQuery', query })
-  }, [])
-  const setDensityMetric = useCallback((metric: ScoreMetricKey) => {
-    dispatch({ type: 'setDensityMetric', metric, allNetworks: allNetworksRef.current })
-  }, [])
-  const setCorrelateMetricX = useCallback((metric: ScoreMetricKey) => {
-    dispatch({ type: 'setCorrelateMetricX', metric, allNetworks: allNetworksRef.current })
-  }, [])
-  const setCorrelateMetricY = useCallback((metric: ScoreMetricKey) => {
-    dispatch({ type: 'setCorrelateMetricY', metric, allNetworks: allNetworksRef.current })
-  }, [])
-  const setCorrelateVisStyle = useCallback((style: CorrelateVisStyle) => {
-    dispatch({ type: 'setCorrelateVisStyle', style })
-  }, [])
-  const setCorrelateClusterVariable = useCallback((variable: CorrelateClusterVariable) => {
-    dispatch({ type: 'setCorrelateClusterVariable', variable })
-  }, [])
-  const setClusterMap = useCallback((on: boolean) => {
-    dispatch({ type: 'setClusterMap', on })
-  }, [])
-  const setClusterFdr = useCallback((on: boolean) => {
-    dispatch({ type: 'setClusterFdr', on })
-  }, [])
-  const applyCorrelatePair = useCallback((metricX: ScoreMetricKey, metricY: ScoreMetricKey) => {
-    dispatch({ type: 'applyCorrelatePair', metricX, metricY, allNetworks: allNetworksRef.current })
-  }, [])
+  }, [dispatch])
+  const setSearchQuery = useCallback(
+    (query: string) => {
+      dispatch({ type: 'setSearchQuery', query })
+    },
+    [dispatch],
+  )
+  const setDensityMetric = useCallback(
+    (metric: ScoreMetricKey) => {
+      dispatch({ type: 'setDensityMetric', metric, allNetworks: allNetworksRef.current })
+    },
+    [dispatch],
+  )
+  const setCorrelateMetricX = useCallback(
+    (metric: ScoreMetricKey) => {
+      dispatch({ type: 'setCorrelateMetricX', metric, allNetworks: allNetworksRef.current })
+    },
+    [dispatch],
+  )
+  const setCorrelateMetricY = useCallback(
+    (metric: ScoreMetricKey) => {
+      dispatch({ type: 'setCorrelateMetricY', metric, allNetworks: allNetworksRef.current })
+    },
+    [dispatch],
+  )
+  const setCorrelateVisStyle = useCallback(
+    (style: CorrelateVisStyle) => {
+      dispatch({ type: 'setCorrelateVisStyle', style })
+    },
+    [dispatch],
+  )
+  const setCorrelateClusterVariable = useCallback(
+    (variable: CorrelateClusterVariable) => {
+      dispatch({ type: 'setCorrelateClusterVariable', variable })
+    },
+    [dispatch],
+  )
+  const setClusterMap = useCallback(
+    (on: boolean) => {
+      dispatch({ type: 'setClusterMap', on })
+    },
+    [dispatch],
+  )
+  const setClusterFdr = useCallback(
+    (on: boolean) => {
+      dispatch({ type: 'setClusterFdr', on })
+    },
+    [dispatch],
+  )
+  const applyCorrelatePair = useCallback(
+    (metricX: ScoreMetricKey, metricY: ScoreMetricKey) => {
+      dispatch({ type: 'applyCorrelatePair', metricX, metricY, allNetworks: allNetworksRef.current })
+    },
+    [dispatch],
+  )
   const toggleScoreFilter = useCallback(
     (filter: ScoreFilterKey) => {
       dispatchTracked({ type: 'toggleScoreFilter', filter })

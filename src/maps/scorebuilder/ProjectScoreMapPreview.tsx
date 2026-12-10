@@ -36,6 +36,8 @@ import {
   type BcEnviroScreenMapVariable,
 } from './lib/bcEnviroScreenMapView'
 import { regionsBounds } from './lib/spatial'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { datasetBindings } from './state/web'
 
 const TRANSPARENT_FILL = 'rgba(0, 0, 0, 0)'
 
@@ -50,14 +52,7 @@ const TRANSPARENT_FILL = 'rgba(0, 0, 0, 0)'
  * `onFactorsChange` reports whether the package draws that surface at all, and the
  * model it currently follows, so the host can offer or drop the tab.
  */
-export function ProjectScoreMapPreview({
-  project,
-  showScoreSurface,
-  showPoints,
-  factorsHost,
-  onFactorsChange,
-  className,
-}: {
+interface ProjectScoreMapPreviewProps {
   project: ProjectPackage
   showScoreSurface: boolean
   showPoints: boolean
@@ -65,7 +60,27 @@ export function ProjectScoreMapPreview({
   factorsHost?: HTMLElement | null
   onFactorsChange?: (factors: { available: boolean; model: string }) => void
   className?: string
-}) {
+}
+
+export function ProjectScoreMapPreview(props: ProjectScoreMapPreviewProps) {
+  // The datasets read through atoms (the monitors, the food records, BC EnviroScreen), so the
+  // preview has a registry of its own, given the browser's readers (`docs/state-atoms.md`).
+  const [initialValues] = useState(datasetBindings)
+  return (
+    <ToolState initialValues={initialValues}>
+      <ProjectScoreMapPreviewContent {...props} />
+    </ToolState>
+  )
+}
+
+function ProjectScoreMapPreviewContent({
+  project,
+  showScoreSurface,
+  showPoints,
+  factorsHost,
+  onFactorsChange,
+  className,
+}: ProjectScoreMapPreviewProps) {
   const isDesktop = !useIsMobile()
   const [bcEnviroScreenMapVariable, setBcEnviroScreenMapVariable] = useState<BcEnviroScreenMapVariable>(
     BC_ENVIRO_SCREEN_DEFAULT_MAP_VARIABLE,
