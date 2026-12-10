@@ -140,7 +140,7 @@ export function parcelReviewItems(pid: string | null, result: ParcelScreen | und
       (schedule.city.coverage !== schedule.assessment.coverage ||
         schedule.city.overlap !== schedule.assessment.overlap ||
         Math.abs(schedule.city.squareMetres - schedule.assessment.squareMetres) > alignmentTolerance(result.parcelArea))
-    if (!schedule || differs || reviewHousing(result).scheduleKOutsideUrban)
+    if (!schedule || differs || reviewHousing(result)?.scheduleKOutsideUrban)
       items.push({
         id: 'eligibility-map',
         title: 'Schedule K eligibility map',
