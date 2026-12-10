@@ -1,0 +1,284 @@
+# PGMaps Field (experimental)
+
+An iOS and Android app, Expo and React Native in TypeScript, for one job: the road designer's
+**field review** on a phone. The designer issues a road to a crew from
+`/dev/forestry/road-design` (Review → Field review → **Issue field pack**); the crew opens that
+pack on the phone, records what they find against its checks, and shares the observations back
+as KML, which the designer's **Import observations** reads. The loop and its rules are in
+[`docs/forestry-road-design/field-review.md`](../../docs/forestry-road-design/field-review.md).
+
+**This app has not run on a device or a simulator.** It type-checks, its tests pass in Node, Metro
+bundles it to Hermes bytecode for both platforms, and `expo-doctor` passes. Everything that needs
+the native app (the map drawing, GPS, the camera, the file picker, the share sheet, keeping data
+across a restart, airplane mode) is listed under [First device run](#first-device-run).
+
+## What this version does
+
+1. Opens an issued field pack (the `.kml` the designer writes, or a `.kmz` holding it) from the
+   phone's files. Several packs can be open; one is selected for new observations. Opening the same
+   issue again replaces it in place.
+2. Shows the issued road, its station ticks and its checks (points, and ranges along the road) on
+   a map over a basemap, with the phone's position and its reported accuracy as a circle.
+3. Records an observation at the phone's position (**Record here**, with the fix's accuracy) or at a
+   place tapped on the map (**Place on map**): a note, optionally a photo (camera or library), and
+   optionally the check it answers, chosen from the pack's checks. Before saving it shows, with the
+   designer's own rules, which check the designer will join it to and where it falls along the issued
+   road.
+4. Keeps everything in the app's own document folder, so it is there after the app is closed and
+   reopened, with no connection.
+5. Shares the observations through the phone's share sheet as KML, or as KMZ with the photos.
+   Sharing again is safe: the designer adds nothing it already holds.
+
+It never edits a pack, and nothing it records changes the design: the designer accepts or rejects
+each observation in PGMaps.
+
+## What it does not do yet
+
+- No offline basemap downloads. The default basemap is online. A PMTiles archive already on the
+  phone can be added as a basemap that works offline (see [Basemaps](#basemaps-and-offline-areas)).
+- No lines or areas: the designer's import reads points only, so the app records points only.
+- No editing of a saved observation. Delete it and record it again (an edited observation would be
+  new to the designer anyway, because its content changed).
+- No traverse or survey field book, no culvert or ground-horizon entries.
+- No accounts, no sync, no analytics. The only network use is the online basemap's tiles.
+
+## How it is built
+
+T3 Code (`pingdotgg/t3code`, MIT) was read for structure only; no code was copied. What was taken:
+an `apps/mobile` app beside the web and desktop apps; `app.config.ts` with an `APP_VARIANT` of
+development, preview or production that installs side by side under separate identifiers and
+schemes; `eas.json` profiles of the same names plus a simulator development build; and a Metro
+config that adds the shared source folder to `watchFolders` and resolves it. T3 Code's app is part of
+a pnpm workspace with shared packages; this one is installed on its own, like `apps/desktop`, and
+reaches into `../../src` directly.
+
+```
+apps/mobile/
+  app.config.ts         variants, identifiers, permission texts, config plugins
+  eas.json              development, development-simulator, preview, production
+  metro.config.js       watches ../../src and resolves `@/…` there
+  index.ts              registerRootComponent
+  scripts/typecheck.mjs type-checks the app (see "Type checking")
+  src/
+    shared/roadDesigner.ts   the only import from the web app's source
+    pack/readPack.ts         a field pack from its KML (pure)
+    pack/mapFeatures.ts      GeoJSON for the map (pure)
+    observations/model.ts    an observation, and its preview with the designer's rules (pure)
+    observations/exportKml.ts  the observations KML (pure)
+    observations/kmz.ts      KMZ with photos (JSZip)
+    storage/state.ts         the kept document and its edits (pure)
+    storage/expoStorage.ts   the document, photos and basemaps on the phone (expo-file-system)
+    storage/useAppStore.ts   load once, save after every edit
+    basemap/                 online style, PMTiles header and local style
+    location/useLocation.ts  foreground position with accuracy (expo-location)
+    components/              map, record sheet, lists
+    App.tsx
+  test/                      Vitest, in Node
+```
+
+Versions: Expo SDK 58 (`expo` 58.1.2, React Native 0.88.2, React 19.3.0), the current stable SDK on
+10 December 2026 (npm's `latest`; SDK 59 is `next`). SDK 58 runs on the New Architecture only, so
+there is no switch for it. The map is `@maplibre/maplibre-react-native` 11.5.2 (MapLibre Native iOS
+6.31.0, Android 13.6.1), which needs a development build, not Expo Go. Expo's own modules do the
+rest: `expo-location`, `expo-document-picker`, `expo-file-system`, `expo-sharing`,
+`expo-image-picker`, `expo-crypto` (observation ids) and `expo-dev-client`. Storage is
+`expo-file-system`: one JSON document written to a new file and moved over the old, and the photos
+and basemaps as files beside it. `jszip` and `yalps` are dependencies only because the shared
+modules import them (below).
+
+### Shared code
+
+The app imports the road designer's own modules from `../../src` instead of copying them
+(`src/shared/roadDesigner.ts`):
+
+- `src/pages/dev-forestry-roads/fieldReview.ts`: `FIELD_CHECK_KINDS`, `FIELD_PACK_TICK_M`,
+  `FIELD_REVIEW_LIMITS`, `namedCheck` (how a returned point names its issue and check),
+  `stationCandidates`, `issuedPositionAt` and the `FieldIssue`/`FieldCheck` types.
+- `src/pages/dev-forestry-roads/surveyInterchange.ts`: `parseKml` (the designer's KML reader, used to
+  read the pack) and `kmzDocument` (a KMZ's `doc.kml`).
+
+Metro watches `../../src`, resolves `@/…` there, and resolves any package a shared module imports
+from this app's `node_modules`, so the bundle never depends on the repository root being
+installed. `tsconfig.json` and `vitest.config.mts` map `@/*` the same way. The exported bundle
+holds 49 web-app modules: `fieldReview.ts` and the road engine it imports, `surveyInterchange.ts`
+with `scaleFactor.ts`, `stationEquations.ts` and `src/lib/geo/projectedCrs.ts`, and
+`emptyFields.ts`, `documentTitle.ts`, `jsonGuards.ts` and `src/branding/profile.ts`.
+
+What could not be used, and why. This list is for the next round of work on shared packages:
+
+1. **`fieldReview.ts` brings the whole road engine.** It imports `engine.ts` for `roadCentreline`
+   and `issueRoad` (`centrelineSamples`, `positionAt`), so 40 engine modules and the `yalps` and
+   `heap` packages are in the phone bundle although the phone runs none of them. It bundles for
+   Hermes (no DOM, no `import.meta`, no `?url`, no WebAssembly in that graph), but splitting the
+   pure review rules (kinds, labels, `namedCheck`, `stationCandidates`, `issuedPositionAt`, the
+   types, `parseFieldReview`) into a module that does not import the engine would drop it.
+2. **The types reach Vite-only web files.** `fieldReview.ts` imports its types from `types.ts`,
+   whose `import type` graph reaches about 255 web-app files, among them `deployment.ts` and
+   `terrain.ts` (`import.meta.env`), `src/lib/lidar/largeLaz.worker.ts`
+   (`laz-perf/lib/web/laz-perf.wasm?url`), `src/lib/geotiff/decoders.ts` (`lerc`,
+   `xz-decompress`) and `cutblockBuffers.ts`/`riparian.ts` (`@turf/*`). None is in the bundle, but
+   TypeScript checks them under the app's settings. The app adds Vite's client types for
+   `import.meta.env` and `?url`; the three diagnostics left (`@turf/buffer` and
+   `@turf/boolean-intersects` typings behind their package exports) are in web-app files, which the root project checks with
+   its own settings, so `npm run typecheck` lists them and fails only on errors in `apps/mobile`. Run
+   it with the repository root installed (`npm ci` there): without it the web files cannot find their
+   own packages' types (about 110 more diagnostics, all in `../../src` and `packages/`), and the
+   shared exports the app uses are checked less strictly. A
+   `Coordinate`/field-review types module that imports nothing would remove this.
+3. **`terrain.ts`** (`DEFAULT_TEMPLATE`, used by the designer's own field-review test fixture)
+   imports `proj4`, map and network code and reads `import.meta.env`. The app does not need it; the
+   round-trip test gives its road an empty template, which issuing does not read.
+4. **`readSpatialFile`** (the designer's import entry point) takes a browser `Blob` and calls
+   `text()`/`arrayBuffer()`. The phone reads files through `expo-file-system` and calls `parseKml`
+   and `kmzDocument` itself, which is what `readSpatialFile` calls.
+5. **`readObservations`' key (`observationKey`) is not exported.** The phone cannot compute the
+   designer's key for an observation. The round-trip test proves the behaviour that matters
+   instead: an unchanged observation is written the same bytes every export, and importing twice
+   adds nothing.
+6. Not used on the phone and not checked under Hermes: `issueRoad`'s default id
+   (`globalThis.crypto.randomUUID`) and `parseFieldReview`'s `structuredClone`. Neither is called;
+   whether Hermes provides them was not checked.
+
+Phone-side rules that are not copies but stand in for what the pack does not carry, each pinned by
+`test/fieldReviewRoundTrip.test.ts` against the designer's own code:
+
+- The pack's KML has no chainages for the centreline's vertices. The app measures along the line
+  and stretches it so each printed tick sits at its issued chainage (tick k at k ×
+  `FIELD_PACK_TICK_M`, as `issueRoad` places them). Pinned within 1 m of the designer's chainages.
+  Every station the phone shows says "about"; the designer reads each returned point against its own
+  copy of the issue.
+- A check's question is its placemark description without the station prefix and the closing
+  instruction `fieldPackKml` writes. Pinned equal to the issued question.
+- The observation's ExtendedData (`issue_id`, `issue_label`, `check`, `check_id`, `note`) are the
+  names `namedCheck` and `readObservations` read. Pinned by reading the export back through
+  `parseKml`, `readSpatialFile` and `readObservations`.
+
+### The exported KML
+
+One point placemark per observation: `id` is the phone's observation id (the designer's `kmlId`);
+`<name>` is the issue, check (or "note") and UTC minute; `<TimeStamp><when>` the instant;
+`ExtendedData` holds `obs_id`, `issue_id`, `issue_label`, `check` and `check_id` when a check was
+chosen, `note`, `position` (`GPS` or `Placed on map`), `accuracy_m` and `photo`
+(`photos/<file>` inside the KMZ). No `<description>` is written, so the designer's note is exactly
+the crew's. Altitude is not written (the designer's reader discards it).
+
+A free note can still join a check if its text names one (the designer's rule reads the note last);
+the record sheet says so before saving.
+
+## Basemaps and offline areas
+
+- **Online** (default): OpenFreeMap's Liberty style, OpenStreetMap data, no key or account. Tiles
+  already seen may come from MapLibre's ambient cache offline; nothing is promised.
+- **A PMTiles archive on the phone** (Packs and basemaps → **Add PMTiles archive…**): the app reads
+  the archive's 127-byte v3 header (`basemap/pmtilesHeader.ts`), copies the file into its own folder,
+  and draws it through `pmtiles://file://…`. Raster archives (PNG, JPEG, WebP) draw as they are.
+  Vector archives draw with a plain style that assumes the Protomaps basemap layer names (`earth`,
+  `water`, `landuse`, `roads`, `boundaries`); an archive with other layer names draws only the
+  background. A local style has no glyphs, so tick and check labels are not drawn over it. This is
+  written and unit-tested to the style it hands MapLibre; it has not drawn on a device.
+
+The design for downloading areas (not built): MapLibre Native's offline packs do not include
+PMTiles sources, so downloading is the app's job. The plan is to extract an area with
+`pmtiles extract` (bounding box and maximum zoom round the issued road plus a margin) on a host
+that allows keeping tiles, publish the extract beside the pack or on the object store the app's data
+hosts already use (never the Pages site, which is near its limit: `docs/data-hosts.md`), and have
+the app download it with `File.downloadFileAsync` into its basemap folder, check its size and
+header, and list it with its bounds and date. A pack could name its area's archive so the crew
+downloads both together before leaving a connection. Only hosts whose terms allow keeping tiles
+qualify; Esri World Imagery does not (`AGENTS.md`, Offline and caching).
+
+## Run it
+
+Use Node 22 or newer and npm. Install the app on its own; it is not a root workspace:
+
+```sh
+npm --prefix apps/mobile install
+```
+
+### Checks that need no native build
+
+```sh
+cd apps/mobile
+npm run typecheck            # node scripts/typecheck.mjs
+npm test                     # vitest run (Node)
+npx expo export --platform ios --platform android --output-dir /tmp/pgmaps-field-export
+npx expo-doctor
+```
+
+`expo export` writes Hermes bytecode bundles; add `--source-maps` to see which `src/` modules went
+in.
+
+### A development build on your own machine
+
+This needs Xcode and CocoaPods for iOS, or Android Studio with an SDK and an emulator or device.
+`expo run:*` generates the native projects from `app.config.ts` (`ios/` and `android/` are
+git-ignored; never edit them by hand), installs the pods or Gradle dependencies and installs the
+app:
+
+```sh
+cd apps/mobile
+npm run ios        # APP_VARIANT=development expo run:ios
+npm run android    # APP_VARIANT=development expo run:android
+npm start          # serve the JavaScript to an installed development build
+```
+
+### Through EAS
+
+```sh
+cd apps/mobile
+npx eas-cli login
+npx eas-cli init                 # links an EAS project; commit the projectId it writes only once the owner chooses the account
+npm run eas:dev:simulator        # iOS simulator build
+npm run eas:dev                  # development builds for devices (internal distribution)
+npm run eas:preview              # standalone internal build (Android APK)
+```
+
+EAS uploads the repository from its root, because the app reads `../../src`. Add a `.easignore` at
+the repository root before the first build so `public/data`, `vendor/`, `examples/` and other large
+folders are not uploaded (it was not added here, to keep this change inside `apps/mobile`). Builds
+do not need the submodules. No keys or tokens are committed; EAS credentials stay in the owner's
+account.
+
+## First device run
+
+To check on a real phone, and again in a simulator where it applies:
+
+- [ ] The online basemap draws; the issued line, ticks, check points and ranges draw over it; labels
+      show on the online basemap.
+- [ ] The location prompt shows the app's own text; position and the accuracy circle follow you;
+      denying location still lets you place observations on the map.
+- [ ] Open a pack from Files (iOS) and from Downloads/Drive (Android), as `.kml` and `.kmz`; open it
+      twice and see it replaced, not doubled.
+- [ ] Record here: the fix and accuracy are kept; Place on map: the tapped place is kept.
+- [ ] Take a photo and choose one from the library; the camera and photo prompts show the app's
+      text; no microphone prompt.
+- [ ] Share KML and KMZ through the share sheet to Files, Mail and AirDrop/Quick Share; import both
+      in the road designer and confirm ids, places, notes and checks; import again and see nothing
+      added.
+- [ ] Force-quit and reopen: packs, observations, photos and the basemap choice are all there.
+- [ ] Airplane mode: open a pack, record with GPS, attach a photo, share to Files; the app works with
+      the online basemap missing.
+- [ ] Add a small raster and a small Protomaps vector `.pmtiles`; both draw offline.
+- [ ] Rotate, background and return during recording; the record sheet keeps its text.
+
+## Before a store release
+
+- Register real identifiers (`com.pgmaps.mobile` is a placeholder) and add icons and a splash.
+- `expo-dev-client`'s launcher adds `NSLocalNetworkUsageDescription` to every variant's
+  `Info.plist`; check what a production build carries, and drop the dev client from release builds
+  if it is still there.
+- Android declares `READ_EXTERNAL_STORAGE`/`WRITE_EXTERNAL_STORAGE` through the pickers; check they
+  are needed on the Android versions supported.
+- Write the privacy statements: location, camera and photos are used on the phone only and leave it
+  only in a file the crew chooses to share.
+
+## Next version
+
+- Download offline basemap areas, as designed above, and name a pack's area archive in the pack.
+- Split the field-review rules out of `fieldReview.ts` and the shared types out of `types.ts` (items 1
+  and 2 above), then drop `yalps` from this app.
+- Edit a saved observation, with the designer told it replaces the earlier one (today it would be a
+  second observation).
+- Lines and areas once the designer's import reads them.
+- A test that runs the bundle under Hermes itself (for example `hermes` on the exported bytecode)
+  for the pack reader and the export, beyond Metro compiling it.

@@ -1,0 +1,172 @@
+/**
+ * Everything the app keeps on the phone, as one JSON document, and the edits that change it.
+ *
+ * A pack is kept as the KML text the designer wrote, and read again on every start
+ * (`readFieldPack`), so the phone never holds a second, drifting copy of the issue. Photos are files
+ * beside the document (see `expoStorage.ts`); the document holds only their names.
+ *
+ * Pure: no DOM, React Native or network access.
+ */
+import { readFieldPack, type FieldPack } from '../pack/readPack'
+import { FIELD_REVIEW_LIMITS } from '../shared/roadDesigner'
+import type { PhoneObservation } from '../observations/model'
+
+export const STATE_VERSION = 1
+
+export interface StoredPack {
+  fileName: string
+  kml: string
+  openedAt: string
+}
+
+export type BasemapChoice = { kind: 'online' } | { kind: 'pmtiles'; file: string; tileType: string }
+
+export interface AppState {
+  version: typeof STATE_VERSION
+  packs: StoredPack[]
+  /** The pack new observations are recorded under. */
+  activeIssueId: string | null
+  observations: PhoneObservation[]
+  /** Local PMTiles archives the crew added, by file name in the basemap folder. */
+  basemaps: { file: string; tileType: string; addedAt: string }[]
+  basemap: BasemapChoice
+  lastExport?: { at: string; count: number; file: string }
+}
+
+export const EMPTY_STATE: AppState = {
+  version: STATE_VERSION,
+  packs: [],
+  activeIssueId: null,
+  observations: [],
+  basemaps: [],
+  basemap: { kind: 'online' },
+}
+
+export const MAX_PACKS = 20
+
+/* ---------------------------------------------------------------- reading */
+
+const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max
+const isFinite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
+const FILE = /^[A-Za-z0-9._-]{1,120}$/
+
+function checkObservation(o: PhoneObservation): boolean {
+  return (
+    !!o &&
+    isText(o.id, 100) &&
+    !!o.id &&
+    (o.issueId === null || isText(o.issueId, 100)) &&
+    (o.checkId === null || isText(o.checkId, 100)) &&
+    isText(o.note, FIELD_REVIEW_LIMITS.text) &&
+    Array.isArray(o.coordinate) &&
+    o.coordinate.length === 2 &&
+    isFinite(o.coordinate[0]) &&
+    isFinite(o.coordinate[1]) &&
+    Math.abs(o.coordinate[0]) <= 180 &&
+    Math.abs(o.coordinate[1]) < 85 &&
+    (o.source === 'gps' || o.source === 'map') &&
+    (o.accuracyM === undefined || isFinite(o.accuracyM)) &&
+    isText(o.recordedAt, 40) &&
+    ISO.test(o.recordedAt) &&
+    (o.photo === undefined || (isText(o.photo, 120) && FILE.test(o.photo)))
+  )
+}
+
+/** The kept document, checked. Throws on anything it cannot read whole; the caller keeps the file aside. */
+export function parseAppState(text: string): AppState {
+  const raw = JSON.parse(text) as AppState
+  if (!raw || typeof raw !== 'object' || raw.version !== STATE_VERSION)
+    throw Error(`Saved data is not version ${STATE_VERSION}.`)
+  if (!Array.isArray(raw.packs) || !Array.isArray(raw.observations) || !Array.isArray(raw.basemaps))
+    throw Error('Saved data is missing its packs, observations or basemaps.')
+  for (const p of raw.packs)
+    if (!p || !isText(p.fileName, 300) || typeof p.kml !== 'string' || !isText(p.openedAt, 40))
+      throw Error('Saved data holds a pack it cannot read.')
+  const ids = new Set<string>()
+  for (const o of raw.observations) {
+    if (!checkObservation(o) || ids.has(o.id)) throw Error('Saved data holds an observation it cannot read.')
+    ids.add(o.id)
+  }
+  for (const b of raw.basemaps)
+    if (!b || !isText(b.file, 120) || !FILE.test(b.file) || !isText(b.tileType, 20))
+      throw Error('Saved data holds a basemap it cannot read.')
+  const basemap: BasemapChoice =
+    raw.basemap?.kind === 'pmtiles' && raw.basemaps.some((b) => b.file === (raw.basemap as { file: string }).file)
+      ? raw.basemap
+      : { kind: 'online' }
+  return {
+    version: STATE_VERSION,
+    packs: raw.packs,
+    activeIssueId: typeof raw.activeIssueId === 'string' ? raw.activeIssueId : null,
+    observations: raw.observations,
+    basemaps: raw.basemaps,
+    basemap,
+    ...(raw.lastExport ? { lastExport: raw.lastExport } : {}),
+  }
+}
+
+export function serializeAppState(state: AppState): string {
+  return JSON.stringify(state)
+}
+
+/** The packs a state holds, read again from their KML. A pack that no longer reads is named, not dropped. */
+export function readPacks(state: AppState): { packs: FieldPack[]; unreadable: string[] } {
+  const packs: FieldPack[] = []
+  const unreadable: string[] = []
+  for (const p of state.packs) {
+    try {
+      packs.push(readFieldPack(p.kml))
+    } catch {
+      unreadable.push(p.fileName)
+    }
+  }
+  return { packs, unreadable }
+}
+
+/* ------------------------------------------------------------------ edits */
+
+/** The state with a pack added, or replaced when the same issue was opened before. */
+export function withPack(state: AppState, fileName: string, kml: string, now: Date): { state: AppState; pack: FieldPack; replaced: boolean } {
+  const pack = readFieldPack(kml)
+  const held = readPacks(state).packs
+  const at = held.findIndex((p) => p.issue.id === pack.issue.id)
+  const entry: StoredPack = { fileName: fileName.slice(0, 300), kml, openedAt: now.toISOString() }
+  if (at < 0 && state.packs.length >= MAX_PACKS) throw Error(`The app holds at most ${MAX_PACKS} packs; remove one first.`)
+  const packs =
+    at < 0
+      ? [...state.packs, entry]
+      : state.packs.map((p) => {
+          try {
+            return readFieldPack(p.kml).issue.id === pack.issue.id ? entry : p
+          } catch {
+            return p
+          }
+        })
+  return { state: { ...state, packs, activeIssueId: pack.issue.id }, pack, replaced: at >= 0 }
+}
+
+/** The state without a pack. Refused while observations were recorded under it: they would lose their issue. */
+export function withoutPack(state: AppState, issueId: string): AppState {
+  const count = state.observations.filter((o) => o.issueId === issueId).length
+  if (count) throw Error(`${count} observation${count === 1 ? ' was' : 's were'} recorded under this pack. Export and delete them first.`)
+  const packs = state.packs.filter((p) => {
+    try {
+      return readFieldPack(p.kml).issue.id !== issueId
+    } catch {
+      return true
+    }
+  })
+  return { ...state, packs, activeIssueId: state.activeIssueId === issueId ? null : state.activeIssueId }
+}
+
+export function withObservation(state: AppState, o: PhoneObservation): AppState {
+  if (state.observations.length >= FIELD_REVIEW_LIMITS.observations)
+    throw Error(`A project keeps at most ${FIELD_REVIEW_LIMITS.observations} field observations; export and clear some first.`)
+  if (state.observations.some((x) => x.id === o.id)) throw Error('This observation is already recorded.')
+  return { ...state, observations: [...state.observations, o] }
+}
+
+export function withoutObservation(state: AppState, id: string): AppState {
+  return { ...state, observations: state.observations.filter((o) => o.id !== id) }
+}
