@@ -25,6 +25,10 @@ describe('raster file formats', () => {
   it('recommends LERC + DEFLATE for bare earth and canopy height, as the storage test found', () => {
     expect(recommendedFormat('elevation')).toBe('lerc-deflate')
     expect(recommendedFormat('height')).toBe('lerc-deflate')
+    // ZSTD is smaller than DEFLATE on measured values, but ArcMap cannot open it.
+    expect(recommendedFormat('values')).toBe('deflate')
+    for (const kind of ['elevation', 'height', 'classes', 'values'] as const)
+      expect(RASTER_FORMATS[recommendedFormat(kind)].notInArcMap).toBeFalsy()
   })
 
   it('lists the recommended format first, then smallest first, and keeps LERC within the stated error', () => {

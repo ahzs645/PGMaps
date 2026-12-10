@@ -14,7 +14,10 @@ import type { TiffFormat } from './writeGeoTiff'
 export type RasterKind = 'elevation' | 'height' | 'classes' | 'values'
 export type RasterFormatId =
   | 'lerc-deflate'
+  | 'lerc-zstd'
   | 'lerc'
+  | 'zstd-predictor'
+  | 'zstd'
   | 'deflate-predictor'
   | 'deflate'
   | 'lzw-predictor'
@@ -30,9 +33,13 @@ export interface RasterFormatInfo {
   predictor?: 2 | 3
   /** LERC: written within the kind's stated error; every other format is exact. */
   withinError?: boolean
-  /** Readers older than GDAL 2.4 (2018) or ArcGIS 10.3 cannot open it. */
-  newerReaders?: boolean
+  /** Which readers open it, where older ones cannot: shown under the picker. */
+  readers?: string
+  /** ArcMap cannot open it, so it is never the recommendation, however small. */
+  notInArcMap?: boolean
 }
+
+const LERC_READERS = 'Needs ArcGIS 10.3 or QGIS with GDAL 2.4 (2018) or newer.'
 
 export const RASTER_FORMATS: Record<RasterFormatId, RasterFormatInfo> = {
   'lerc-deflate': {
@@ -40,14 +47,38 @@ export const RASTER_FORMATS: Record<RasterFormatId, RasterFormatInfo> = {
     summary: "Esri's limited-error compression, then DEFLATE: the smallest file, every cell within the stated error.",
     codec: 'lerc-deflate',
     withinError: true,
-    newerReaders: true,
+    readers: LERC_READERS,
+  },
+  'lerc-zstd': {
+    label: 'LERC + ZSTD',
+    summary:
+      "Esri's limited-error compression, then ZSTD: about as small as LERC + DEFLATE, quicker to open elsewhere.",
+    codec: 'lerc-zstd',
+    withinError: true,
+    readers: 'Needs QGIS with GDAL 2.4 (2018) or newer; ArcMap cannot open it.',
+    notInArcMap: true,
   },
   lerc: {
     label: 'LERC',
     summary: "Esri's limited-error compression alone: quick to read, every cell within the stated error.",
     codec: 'lerc',
     withinError: true,
-    newerReaders: true,
+    readers: LERC_READERS,
+  },
+  'zstd-predictor': {
+    label: 'ZSTD + predictor',
+    summary: 'Zstandard after each cell is stored as its change from the cell beside it: exact.',
+    codec: 'zstd',
+    predictor: 3,
+    readers: 'Needs QGIS with GDAL 2.3 (2018) or newer; ArcMap cannot open it.',
+    notInArcMap: true,
+  },
+  zstd: {
+    label: 'ZSTD',
+    summary: 'Zstandard, a newer zip method, on the cells as they are: exact, quick to open.',
+    codec: 'zstd',
+    readers: 'Needs QGIS with GDAL 2.3 (2018) or newer; ArcMap cannot open it.',
+    notInArcMap: true,
   },
   'deflate-predictor': {
     label: 'DEFLATE + predictor',
@@ -86,25 +117,73 @@ export const RASTER_KINDS: Record<RasterKind, RasterKindInfo> = {
     label: 'Elevation (bare earth)',
     lercMaxError: 0.005,
     errorText: 'within 5 mm',
-    formats: ['lerc-deflate', 'lerc', 'deflate-predictor', 'lzw-predictor', 'deflate', 'lzw', 'packbits', 'none'],
+    formats: [
+      'lerc-deflate',
+      'lerc-zstd',
+      'lerc',
+      'zstd-predictor',
+      'deflate-predictor',
+      'lzw-predictor',
+      'zstd',
+      'deflate',
+      'lzw',
+      'packbits',
+      'none',
+    ],
   },
   height: {
     label: 'Canopy height',
     lercMaxError: 0.005,
     errorText: 'within 5 mm',
-    formats: ['lerc-deflate', 'lerc', 'deflate', 'deflate-predictor', 'lzw', 'lzw-predictor', 'packbits', 'none'],
+    formats: [
+      'lerc-deflate',
+      'lerc-zstd',
+      'lerc',
+      'zstd',
+      'deflate',
+      'zstd-predictor',
+      'deflate-predictor',
+      'lzw',
+      'lzw-predictor',
+      'packbits',
+      'none',
+    ],
   },
   classes: {
     label: 'Classes',
     lercMaxError: 0,
     errorText: 'exact',
-    formats: ['deflate', 'deflate-predictor', 'lerc-deflate', 'lzw', 'lzw-predictor', 'packbits', 'lerc', 'none'],
+    formats: [
+      'deflate',
+      'deflate-predictor',
+      'zstd',
+      'zstd-predictor',
+      'lerc-deflate',
+      'lerc-zstd',
+      'lzw',
+      'lzw-predictor',
+      'packbits',
+      'lerc',
+      'none',
+    ],
   },
   values: {
     label: 'Measured values',
     lercMaxError: 0,
     errorText: 'exact',
-    formats: ['deflate-predictor', 'deflate', 'lzw-predictor', 'lzw', 'lerc-deflate', 'packbits', 'lerc', 'none'],
+    formats: [
+      'deflate-predictor',
+      'deflate',
+      'zstd-predictor',
+      'zstd',
+      'lzw-predictor',
+      'lzw',
+      'lerc-deflate',
+      'lerc-zstd',
+      'packbits',
+      'lerc',
+      'none',
+    ],
   },
 }
 
@@ -142,7 +221,8 @@ export interface RasterFormatRating {
   exact: boolean
   /** "exact" or the kind's error, as the picker shows it. */
   accuracy: string
-  newerReaders: boolean
+  /** Which readers open it, where older ones cannot. */
+  readers?: string
   recommended: boolean
 }
 
@@ -164,9 +244,12 @@ export const FORMAT_MEASUREMENTS_SOURCE = `${MEASURED.source}, measured ${MEASUR
 
 const marks = (rate: number): 1 | 2 | 3 => (rate >= SPEED_MARKS.three ? 3 : rate >= SPEED_MARKS.two ? 2 : 1)
 
-/** The recommended format for a kind: the smallest file among those not slow to write or read. */
+/**
+ * The recommended format for a kind: the smallest file among those not slow to write or read and that
+ * ArcMap opens (ZSTD is offered, never recommended).
+ */
 export function recommendedFormat(kind: RasterKind): RasterFormatId {
-  const rows = ratingsWithout(kind)
+  const rows = ratingsWithout(kind).filter((r) => !RASTER_FORMATS[r.id].notInArcMap)
   const quick = rows.filter((r) => r.writeRate >= SLOWEST_RECOMMENDED && r.readRate >= SLOWEST_RECOMMENDED)
   return (quick.length ? quick : rows).reduce((best, r) => (r.sizeShare < best.sizeShare ? r : best)).id
 }
@@ -197,7 +280,7 @@ function ratingsWithout(kind: RasterKind): Omit<RasterFormatRating, 'recommended
         readRate: Math.round(readRate * 10) / 10,
         exact,
         accuracy: exact ? 'exact' : info.errorText,
-        newerReaders: Boolean(format.newerReaders),
+        readers: format.readers,
       },
     ]
   })

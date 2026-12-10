@@ -8,7 +8,9 @@ import { strToU8, zipSync, type Zippable } from 'fflate'
 import { readSourceWindows } from '@/lib/rasterSources/read'
 import { rasterGisFiles, rasterReadme, type RasterFileNote } from '@/lib/rasterSources/save'
 import type { RasterSource, RasterStyle } from '@/lib/rasterSources/types'
-import type { RasterFormatId } from '@/lib/geotiff/tiffFormats'
+import { formatFor, type RasterFormatId } from '@/lib/geotiff/tiffFormats'
+import { loadTiffCodecs } from '@/lib/geotiffCodecs'
+import { rasterKindOf } from '@/lib/rasterSources/save'
 import { shapeBounds, type ClipShape } from '@/lib/rasterSources/window'
 import { saveFileAs, type SaveFileResult } from '@/lib/saveFile'
 import { rasterDeps } from './rasterDeps'
@@ -53,6 +55,7 @@ export async function saveRasterForGis({
     rememberFolderAs: 'pgmaps-raster-data',
     content: async () => {
       const { writeArrayBuffer, fromArrayBuffer } = await import('geotiff')
+      const codecs = format ? await loadTiffCodecs(formatFor(rasterKindOf(source), format)) : undefined
       const zip: Zippable = {}
       for (const [index, area] of areas.entries()) {
         onProgress?.(index, areas.length)
@@ -72,6 +75,7 @@ export async function saveRasterForGis({
           write: writeArrayBuffer as never,
           read: fromArrayBuffer as never,
           format,
+          codecs,
         })
         for (const [name, content] of Object.entries(built.files))
           zip[name] =

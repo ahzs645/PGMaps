@@ -183,6 +183,7 @@
   },
   "dependencies": {
     "@ahzs645/legalkit": "file:vendor/legalkit",
+    "@bokuweb/zstd-wasm": "0.0.28",
     "@deck.gl/core": "^9.3.4",
     "@deck.gl/geo-layers": "^9.3.4",
     "@deck.gl/layers": "^9.3.4",
@@ -249,6 +250,7 @@
     "three": "0.186.1",
     "tourkit": "github:ahzs645/tourkit#59e92de5207ba8d81c97179d72fb093e3d706d01",
     "whitebox-wasm": "0.6.1",
+    "xz-decompress": "0.2.3",
     "yalps": "0.6.4",
     "zod": "4.6.7",
     "zstddec": "0.1.0"

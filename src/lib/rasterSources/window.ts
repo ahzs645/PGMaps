@@ -6,7 +6,7 @@
  */
 import proj4, { type Converter } from 'proj4'
 import { crsDefinition } from '@/lib/geo/projectedCrs'
-import { writeGeoTiff, type TiffFormat } from '@/lib/geotiff/writeGeoTiff'
+import { writeGeoTiff, type TiffCodecs, type TiffFormat } from '@/lib/geotiff/writeGeoTiff'
 import type { RasterValues } from './types'
 
 export type LonLatBounds = [west: number, south: number, east: number, north: number]
@@ -271,6 +271,7 @@ export function windowGeoTiffAs(
   nodata: number,
   format: TiffFormat,
   band: { description?: string; unit?: string; scale?: number; offset?: number } = {},
+  codecs?: TiffCodecs,
 ): Uint8Array {
   const Ctor = type === 'uint8' ? Uint8Array : type === 'uint16' ? Uint16Array : Float32Array
   const values = window.data instanceof Ctor ? window.data : Ctor.from(window.data)
@@ -288,6 +289,8 @@ export function windowGeoTiffAs(
       ...band,
     },
     format,
+    undefined,
+    codecs,
   )
 }
 

@@ -6,7 +6,7 @@
  *
  * No DOM and no network; the writer is `src/lib/geotiff/writeGeoTiff.ts`.
  */
-import { writeGeoTiff, type TiffFormat } from '../geotiff/writeGeoTiff'
+import { writeGeoTiff, type TiffCodecs, type TiffFormat } from '../geotiff/writeGeoTiff'
 import type { ChmGrid } from './tileChm'
 
 export const CHM_DEFAULT_FORMAT: TiffFormat = { codec: 'deflate', predictor: 3 }
@@ -16,6 +16,7 @@ export function chmGeoTiff(
   epsg: number,
   description: string,
   format: TiffFormat = CHM_DEFAULT_FORMAT,
+  codecs?: TiffCodecs,
 ): Uint8Array {
   return writeGeoTiff(
     {
@@ -32,5 +33,7 @@ export function chmGeoTiff(
       unit: 'm',
     },
     format,
+    undefined,
+    codecs,
   )
 }

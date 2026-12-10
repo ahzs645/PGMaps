@@ -21,9 +21,10 @@ export function createCastorReportHandler(
       const project = assembler.project(),
         result = assembler.result()
       assembler = null
-      const { brand, logo } = request
+      const { brand, logo, rasterFormat } = request
       const bytes = await castorReportBundleBytes(project, result, (progress) => post({ type: 'progress', progress }), {
         decorateHtml: brand || logo ? (html) => brandedHtml(html, brand, logo) : undefined,
+        rasterFormat,
       })
       post({ type: 'complete', bytes }, [bytes])
     } catch (cause: unknown) {

@@ -1,11 +1,13 @@
 /**
  * One tiled GeoTIFF band in any of the formats PGMaps writes (`TiffFormat`): no compression,
- * PackBits, LZW, Deflate, LERC or LERC + Deflate, with the predictor that suits the cells. North-up
+ * PackBits, LZW, Deflate, ZSTD, LERC, LERC + Deflate or LERC + ZSTD, with the predictor that suits
+ * the cells. North-up
  * on the grid's own cells and CRS, no data as GDAL_NODATA (NaN allowed), the band's description,
  * scale, offset and unit as GDAL_METADATA. GDAL, QGIS, ArcGIS and geotiff.js read every format.
  *
  * geotiff.js's own writer writes neither compression nor tiles; this replaces it for every raster
- * a person saves. No DOM and no network; Deflate is fflate's.
+ * a person saves. No DOM and no network; Deflate is fflate's, and ZSTD's compressor is passed in
+ * (`TiffCodecs`; `loadTiffCodecs` in `src/lib/geotiffCodecs.ts` loads it in the browser).
  */
 import { zlibSync } from 'fflate'
 import { encodeLerc } from './lercEncode'
@@ -22,14 +24,24 @@ export type GeoTiffValues =
   | Float32Array
   | Float64Array
 
-/** The compression ways PGMaps writes. ZSTD, LZMA and JPEG XL are read where a decoder exists, never written. */
-export type TiffCodec = 'none' | 'packbits' | 'lzw' | 'deflate' | 'lerc' | 'lerc-deflate'
+/** The compression ways PGMaps writes. LZMA and JPEG XL are read where a decoder exists, never written. */
+export type TiffCodec = 'none' | 'packbits' | 'lzw' | 'deflate' | 'zstd' | 'lerc' | 'lerc-deflate' | 'lerc-zstd'
+
+/** Encoders that are not part of this module, passed in where a format needs them. */
+export interface TiffCodecs {
+  /** ZSTD at a level, 1 to 22. */
+  zstd?: (bytes: Uint8Array, level: number) => Uint8Array
+}
+
+/** Whether a format needs ZSTD's compressor passed in. */
+export const usesZstd = (format: TiffFormat) => format.codec === 'zstd' || format.codec === 'lerc-zstd'
+const isLerc = (codec: TiffCodec) => codec === 'lerc' || codec === 'lerc-deflate' || codec === 'lerc-zstd'
 
 export interface TiffFormat {
   codec: TiffCodec
   /** A predictor before the codec: written as 2 for integer cells, 3 for float cells; never with LERC. */
   predictor?: 1 | 2 | 3
-  /** Deflate's level, 1 to 9; 6 by default. */
+  /** Deflate's level, 1 to 9, 6 by default; ZSTD's, 1 to 22, 9 by default (GDAL's). */
   level?: number
   /** LERC only: the largest change allowed in a float cell, in its own units; 0 keeps it exactly. */
   maxError?: number
@@ -45,6 +57,8 @@ export interface GeoTiffBand {
   cellX: number
   cellY: number
   epsg: number
+  /** The vertical CRS of the cell values, in metres (6647 for CGVD2013), where the source states one. */
+  verticalEpsg?: number
   /** The no-data value; NaN for a float band whose empty cells are NaN. */
   nodata?: number
   description?: string
@@ -59,9 +73,12 @@ const COMPRESSION: Record<TiffCodec, number> = {
   packbits: 32773,
   lzw: 5,
   deflate: 8,
+  zstd: 50000,
   lerc: 34887,
   'lerc-deflate': 34887,
+  'lerc-zstd': 34887,
 }
+const ZSTD_LEVEL = 9
 const FOUR_GB = 2 ** 32
 
 export function cellTypeOf(values: GeoTiffValues): GeoTiffCellType {
@@ -89,15 +106,22 @@ const isFloat = (type: GeoTiffCellType) => type === 'float32' || type === 'float
 
 /** The predictor a format uses for a cell type: none where it would not apply. */
 export function predictorFor(format: TiffFormat, type: GeoTiffCellType): 1 | 2 | 3 {
-  if (format.codec === 'none' || format.codec === 'lerc' || format.codec === 'lerc-deflate') return 1
+  if (format.codec === 'none' || isLerc(format.codec)) return 1
   if ((format.predictor ?? 1) === 1) return 1
   return isFloat(type) ? 3 : 2
 }
 
-/** GeoTIFF keys: geographic WGS 84 for EPSG:4326, a projected CRS in metres otherwise. */
-export function geoKeys(epsg: number): number[] {
-  if (epsg === 4326) return [1, 1, 0, 3, 1024, 0, 1, 2, 1025, 0, 1, 1, 2048, 0, 1, 4326]
-  return [1, 1, 0, 4, 1024, 0, 1, 1, 1025, 0, 1, 1, 3072, 0, 1, epsg, 3076, 0, 1, 9001]
+/**
+ * GeoTIFF keys: geographic WGS 84 for EPSG:4326, a projected CRS in metres otherwise, and a vertical
+ * CRS in metres where one is given.
+ */
+export function geoKeys(epsg: number, verticalEpsg?: number): number[] {
+  const keys =
+    epsg === 4326
+      ? [1024, 0, 1, 2, 1025, 0, 1, 1, 2048, 0, 1, 4326]
+      : [1024, 0, 1, 1, 1025, 0, 1, 1, 3072, 0, 1, epsg, 3076, 0, 1, 9001]
+  if (verticalEpsg) keys.push(4096, 0, 1, verticalEpsg, 4099, 0, 1, 9001)
+  return [1, 1, 0, keys.length / 4, ...keys]
 }
 
 const xml = (text: string) =>
@@ -131,12 +155,25 @@ function tileCells(band: GeoTiffBand, size: number, tx: number, ty: number, fill
   return cells
 }
 
-function encodeTile(cells: GeoTiffValues, size: number, type: GeoTiffCellType, format: TiffFormat) {
-  if (format.codec === 'lerc' || format.codec === 'lerc-deflate') {
+function zstdOf(codecs: TiffCodecs | undefined) {
+  if (!codecs?.zstd) throw Error('ZSTD needs its encoder loaded first (loadTiffCodecs).')
+  return codecs.zstd
+}
+
+function encodeTile(
+  cells: GeoTiffValues,
+  size: number,
+  type: GeoTiffCellType,
+  format: TiffFormat,
+  codecs: TiffCodecs | undefined,
+) {
+  if (isLerc(format.codec)) {
     // NaN cells go in LERC's mask; a numeric no-data value is stored as a value, as GDAL writes it,
     // because GDAL reads every masked float cell back as NaN whatever GDAL_NODATA says.
     const blob = encodeLerc(cells, size, size, { maxError: isFloat(type) ? (format.maxError ?? 0) : 0 })
-    return format.codec === 'lerc-deflate' ? zlibSync(blob, { level: (format.level ?? 6) as 6 }) : blob
+    if (format.codec === 'lerc-deflate') return zlibSync(blob, { level: (format.level ?? 6) as 6 })
+    if (format.codec === 'lerc-zstd') return zstdOf(codecs)(blob, format.level ?? ZSTD_LEVEL)
+    return blob
   }
   const bytes = new Uint8Array(cells.buffer, cells.byteOffset, cells.byteLength)
   const predictor = predictorFor(format, type)
@@ -149,6 +186,8 @@ function encodeTile(cells: GeoTiffValues, size: number, type: GeoTiffCellType, f
       return lzw(bytes)
     case 'deflate':
       return zlibSync(bytes, { level: (format.level ?? 6) as 6 })
+    case 'zstd':
+      return zstdOf(codecs)(bytes, format.level ?? ZSTD_LEVEL)
     default:
       return bytes.slice()
   }
@@ -163,14 +202,25 @@ export interface WriteProgress {
   (done: number, total: number): void
 }
 
-export function writeGeoTiff(band: GeoTiffBand, format: TiffFormat, onProgress?: WriteProgress): Uint8Array {
+export function writeGeoTiff(
+  band: GeoTiffBand,
+  format: TiffFormat,
+  onProgress?: WriteProgress,
+  codecs?: TiffCodecs,
+): Uint8Array {
   const { width, height } = band
   if (!(width > 0 && height > 0) || band.values.length < width * height)
     throw Error('The raster has no cells to write.')
   if (!Number.isInteger(band.epsg) || band.epsg <= 0 || band.epsg > 65535)
     throw Error('A CRS (EPSG code) is needed to write a GeoTIFF.')
+  if (
+    band.verticalEpsg !== undefined &&
+    !(Number.isInteger(band.verticalEpsg) && band.verticalEpsg > 0 && band.verticalEpsg <= 65535)
+  )
+    throw Error('The vertical CRS must be an EPSG code.')
   if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1)
     throw Error('GeoTIFFs are written on little-endian machines only.')
+  if (usesZstd(format)) zstdOf(codecs)
   const type = cellTypeOf(band.values)
   const size = band.tile ?? 256
   const fill = band.nodata ?? 0
@@ -180,7 +230,7 @@ export function writeGeoTiff(band: GeoTiffBand, format: TiffFormat, onProgress?:
   let written = 0
   for (let ty = 0; ty < down; ty++)
     for (let tx = 0; tx < across; tx++) {
-      const tile = encodeTile(tileCells(band, size, tx, ty, fill), size, type, format)
+      const tile = encodeTile(tileCells(band, size, tx, ty, fill), size, type, format, codecs)
       tiles.push(tile)
       written += tile.length
       if (written >= FOUR_GB) throw Error('The GeoTIFF would pass 4 GB; save a smaller area.')
@@ -206,14 +256,14 @@ export function writeGeoTiff(band: GeoTiffBand, format: TiffFormat, onProgress?:
     [339, 3, [isFloat(type) ? 3 : type.startsWith('int') ? 2 : 1]],
     [33550, 12, [band.cellX, band.cellY, 0]],
     [33922, 12, [0, 0, 0, band.west, band.north, 0]],
-    [34735, 3, geoKeys(band.epsg)],
+    [34735, 3, geoKeys(band.epsg, band.verticalEpsg)],
   )
   const metadata = gdalMetadata(band)
   if (metadata) tags.push([42112, 2, ascii(metadata)])
   if (band.nodata !== undefined) tags.push([42113, 2, Number.isNaN(band.nodata) ? 'nan' : String(band.nodata)])
   // LercParameters: LERC version 2.4 (as libtiff writes and checks), then the added compression.
-  if (format.codec === 'lerc' || format.codec === 'lerc-deflate')
-    tags.push([50674, 4, [4, format.codec === 'lerc-deflate' ? 1 : 0]])
+  if (isLerc(format.codec))
+    tags.push([50674, 4, [4, format.codec === 'lerc-deflate' ? 1 : format.codec === 'lerc-zstd' ? 2 : 0]])
   tags.sort((a, b) => a[0] - b[0])
 
   const bytesOf = ([, type, values]: Tag) =>

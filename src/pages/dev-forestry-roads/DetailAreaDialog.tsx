@@ -8,6 +8,8 @@ import { PanelDialog } from '@/components/ui/dialog-shell'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/styled-select'
+import { RasterFormatField, useRasterFormatChoice } from '@/components/ui/raster-format-field'
+import type { RasterFormatId } from '@/lib/geotiff/tiffFormats'
 import {
   demDownloadBatches,
   detailWindow,
@@ -75,7 +77,7 @@ export function DetailAreaDialog({
   onClose: () => void
   onPreview: (boxes: DemBox[]) => void
   onLoad: (window: DetailWindow, nearbyFsr: boolean) => void
-  onDownload: (boxes: DemBox[], nearbyFsr: boolean) => void
+  onDownload: (boxes: DemBox[], nearbyFsr: boolean, format: RasterFormatId) => void
   onDownloadBoxes: (boxes: DemBox[]) => void
   /** LidarBC: read `area` (lon/lat, widened by its buffer) out of the downloaded files at `cellFactor` × their cell. */
   onLoadFiles: (area: { coordinates: Coordinate[]; bufferM: number }, files: File[], cellFactor: number) => void
@@ -106,6 +108,7 @@ export function DetailAreaDialog({
   const cdedPicker = useRef<HTMLInputElement>(null)
   const [bufferM, setBufferM] = useState(100)
   const [nearbyFsr, setNearbyFsr] = useState(false)
+  const [demFormat, setDemFormat] = useRasterFormatChoice('road-hrdem', 'elevation')
   const [omitted, setOmitted] = useState<string[]>([])
   const selection = useMemo(() => {
     const areasToBox = batch ? features : areas.filter((a) => a.id === areaId)
@@ -271,7 +274,11 @@ export function DetailAreaDialog({
                   Load this area
                 </Button>
               )}
-              <Button size="sm" disabled={!boxes.length || !!problem} onClick={() => onDownload(boxes, nearbyFsr)}>
+              <Button
+                size="sm"
+                disabled={!boxes.length || !!problem}
+                onClick={() => onDownload(boxes, nearbyFsr, demFormat)}
+              >
                 Download 1 m DEMs
               </Button>
             </>
@@ -443,6 +450,7 @@ export function DetailAreaDialog({
               <input type="checkbox" checked={nearbyFsr} onChange={(e) => setNearbyFsr(e.target.checked)} />
               Show nearby active FSR records (1 km)
             </label>
+            <RasterFormatField kind="elevation" label="1 m DEM file format" value={demFormat} onChange={setDemFormat} />
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" disabled={!boxes.length} onClick={() => onPreview(boxes)}>
                 Show boxes on map

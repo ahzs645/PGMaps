@@ -289,6 +289,7 @@ import {
   type DemBox,
   type DetailArea,
 } from './dev-forestry-roads/hrdem'
+import type { RasterFormatId } from '@/lib/geotiff/tiffFormats'
 import { loadDetailFsrs } from './dev-forestry-roads/detailFsr'
 import {
   applyLayerImport,
@@ -2692,14 +2693,14 @@ export default function DevForestryRoads({
       { label: 'Cancel GEM-15 read', notice: 'GEM-15 read cancelled.' },
     )
   }
-  const downloadDetailAreas = (boxes: DemBox[], nearbyFsr: boolean) => {
+  const downloadDetailAreas = (boxes: DemBox[], nearbyFsr: boolean, format: RasterFormatId) => {
     setDetailOpen(false)
     setDetailBox(boxes.map((b) => b.window.quad))
     void run(
       'Preparing 1 m DEM download…',
       async (signal) => {
         const [archive, records] = await Promise.allSettled([
-          downloadHrdemBoxes(boxes, signal, w.setBusy),
+          downloadHrdemBoxes(boxes, signal, w.setBusy, format),
           nearbyFsr ? loadDetailFsrs(boxes, signal) : Promise.resolve({ roads: [], failures: [] }),
         ])
         if (signal.aborted) return

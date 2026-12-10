@@ -39,6 +39,7 @@ def main():
     write('lerc-zstd-float.tif', heights, float('nan'), compress='lerc_zstd', max_z_error=0.001)
     write('lerc-deflate-float.tif', heights, float('nan'), compress='lerc_deflate', max_z_error=0.001)
     write('lzma-float.tif', heights, float('nan'), compress='lzma')
+    write('lzma-uint16-p2.tif', classes, 65535, compress='lzma', predictor=2)
 
 
 if __name__ == '__main__':

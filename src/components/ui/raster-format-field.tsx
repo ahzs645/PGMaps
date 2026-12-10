@@ -165,7 +165,7 @@ export function RasterFormatField({
         </span>
         <span className="text-2xs text-muted-foreground">
           {chosen.summary}
-          {chosen.newerReaders && ' Needs ArcGIS 10.3 or QGIS with GDAL 2.4 (2018) or newer.'}
+          {chosen.readers && ` ${chosen.readers}`}
         </span>
       </div>
     </div>

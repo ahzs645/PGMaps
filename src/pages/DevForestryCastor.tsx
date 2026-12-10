@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FormField, SelectField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { useRasterFormatChoice } from '@/components/ui/raster-format-field'
 import { StatGroup } from '@/components/ui/stat-group'
 import { TabBar } from '@/components/ui/tab-bar'
 import { ExternalLink } from '@/components/ui/text-button'
@@ -67,6 +68,7 @@ export default function DevForestryCastor({ standalone = false }: { standalone?:
   const [draftError, setDraftError] = useState('')
   const [exportProgress, setExportProgress] = useState<CastorReportProgress | null>(null)
   const exportController = useRef<AbortController | null>(null)
+  const [rasterFormat, setRasterFormat] = useRasterFormatChoice('castor', 'values')
   const exportBusy = exportProgress !== null
   const [exportError, setExportError] = useState('')
   const [rasterRole, setRasterRole] = useState<RasterRole>('salvage')
@@ -150,6 +152,7 @@ export default function DevForestryCastor({ standalone = false }: { standalone?:
     try {
       const bundle = await buildCastorReportInWorker(project, result, {
         signal: controller.signal,
+        rasterFormat,
         brand: await (await import('@/branding/store')).brandForExport(),
         onProgress: (progress) => {
           if (!controller.signal.aborted) setExportProgress(progress)
@@ -164,7 +167,7 @@ export default function DevForestryCastor({ standalone = false }: { standalone?:
       // A newer export owns the progress display; otherwise this one (finished or cancelled) clears it.
       if (exportController.current === null) setExportProgress(null)
     }
-  }, [project, result])
+  }, [project, result, rasterFormat])
   const cancelExport = useCallback(() => {
     exportController.current?.abort()
     exportController.current = null
@@ -637,7 +640,14 @@ export default function DevForestryCastor({ standalone = false }: { standalone?:
               )}
             </div>
             <div role="tabpanel" id="castor-panel-map" aria-labelledby="castor-tab-map" hidden={view !== 'map'}>
-              {result && view === 'map' && <SpatialPanel project={project} result={result} />}
+              {result && view === 'map' && (
+                <SpatialPanel
+                  project={project}
+                  result={result}
+                  rasterFormat={rasterFormat}
+                  onRasterFormat={setRasterFormat}
+                />
+              )}
             </div>
             <div
               role="tabpanel"

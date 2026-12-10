@@ -3,6 +3,7 @@ import type { CastorProject, CastorResult } from '@/features/forestry-castor/typ
 import { castorChunks, yieldToPage } from './chunks'
 import type { CastorReportRequest, CastorReportResponse } from './protocol'
 import type { ExportBrand, UploadedLogo } from '@/branding/model'
+import type { RasterFormatId } from '@/lib/geotiff/tiffFormats'
 
 const PROGRESS_INTERVAL_MS = 200
 const cancelled = () => new DOMException('The report export was cancelled.', 'AbortError')
@@ -17,7 +18,7 @@ export async function sendCastorReportRequest(
   result: CastorResult,
   post: (request: CastorReportRequest, transfer: Transferable[]) => void,
   stopped: () => boolean = () => false,
-  brand: { brand?: ExportBrand; logo?: UploadedLogo | null } = {},
+  build: { brand?: ExportBrand; logo?: UploadedLogo | null; rasterFormat?: RasterFormatId } = {},
 ): Promise<boolean> {
   for (const [target, value] of [
     ['project', project],
@@ -29,7 +30,7 @@ export async function sendCastorReportRequest(
       await yieldToPage()
     }
   if (stopped()) return false
-  post({ type: 'build', ...brand }, [])
+  post({ type: 'build', ...build }, [])
   return true
 }
 
@@ -46,6 +47,8 @@ export function buildCastorReportInWorker(
     signal?: AbortSignal
     /** The export brand `report.html` is dressed in. */
     brand?: { brand?: ExportBrand; logo?: UploadedLogo | null }
+    /** The GeoTIFF format of the bundle's rasters. */
+    rasterFormat?: RasterFormatId
   } = {},
 ): Promise<Blob> {
   const { signal, onProgress } = options
@@ -98,7 +101,7 @@ export function buildCastorReportInWorker(
       result,
       (request, transfer) => worker.postMessage(request, transfer),
       () => settled,
-      options.brand,
+      { ...options.brand, rasterFormat: options.rasterFormat },
     )
       .then(() => undefined)
       .catch((cause: unknown) => {

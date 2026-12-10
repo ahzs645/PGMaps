@@ -5,6 +5,8 @@ import pointOnFeature from '@turf/point-on-feature'
 import type { Feature, FeatureCollection, Geometry, Point, Polygon } from 'geojson'
 import type { CastorPixel, CastorProject, CastorResult, CastorSnapshot } from './types'
 import { encodeCastorGeoTiff } from './geotiff'
+import { formatFor, recommendedFormat, type RasterFormatId } from '@/lib/geotiff/tiffFormats'
+import { loadTiffCodecs } from '@/lib/geotiffCodecs'
 import { serializeCastorSession } from './persistence'
 
 export type CastorReport =
@@ -244,6 +246,8 @@ export async function castorGeoTiff(
   result: CastorResult,
   period: number,
   metric: CastorMetric,
+  /** The GeoTIFF format chosen (`tiffFormats.ts`, measured values); the recommended one when left out. */
+  rasterFormat: RasterFormatId = recommendedFormat('values'),
 ): Promise<Blob> {
   if (!project.grid) throw new Error('GeoTIFF export requires a regular grid with an explicit CRS and cell placement.')
   castorToLonLat(project)
@@ -254,6 +258,7 @@ export async function castorGeoTiff(
       throw new Error(`Pixel ${pixel.id} has no grid index; it cannot be placed in a raster.`)
     gridValues[pixel.gridIndex] = values[index]
   })
+  const format = formatFor('values', rasterFormat)
   const buffer = encodeCastorGeoTiff(
     project.grid,
     gridValues,
@@ -265,8 +270,10 @@ export async function castorGeoTiff(
       units: CASTOR_METRICS[metric].units,
       noData: -9999,
     }),
+    format,
+    await loadTiffCodecs(format),
   )
-  return new Blob([buffer], { type: 'image/tiff' })
+  return new Blob([buffer as BlobPart], { type: 'image/tiff' })
 }
 
 function escapeHtml(value: string): string {
@@ -320,6 +327,8 @@ export async function castorReportBundle(
 export interface CastorReportOptions {
   /** Dresses `report.html` before it is archived (the export brand: `brandedHtml`). */
   decorateHtml?: (html: string) => string
+  /** The format of the GeoTIFFs in `rasters/`; the recommended one when left out. */
+  rasterFormat?: RasterFormatId
 }
 
 /** The archive bytes; a worker transfers this buffer instead of copying a Blob's contents. */
@@ -359,7 +368,7 @@ export async function castorReportBundleBytes(
     if (project.grid)
       zip.file(
         `rasters/final-${metric}.tif`,
-        await (await castorGeoTiff(project, result, last.period, metric)).arrayBuffer(),
+        await (await castorGeoTiff(project, result, last.period, metric, options.rasterFormat)).arrayBuffer(),
       )
   }
   if (!project.grid)

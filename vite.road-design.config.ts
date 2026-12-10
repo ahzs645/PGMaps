@@ -131,6 +131,8 @@ export default defineConfig(({ mode }) => {
     optimizeDeps: {
       include: ['whitebox-wasm', 'whitebox-wasm/tools', 'laz-perf', 'pdfjs-dist', 'pdf-lib'],
       entries: [path.join(standaloneRoot, 'index.html')],
+      // As in vite.config.ts: its WebAssembly is found relative to the module, which pre-bundling moves.
+      exclude: ['@bokuweb/zstd-wasm'],
     },
     build: {
       outDir: path.resolve(standaloneRoot, 'dist'),

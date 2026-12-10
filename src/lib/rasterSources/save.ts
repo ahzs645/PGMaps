@@ -7,6 +7,7 @@
 import { styleColourMap, styleQgis } from './style'
 import type { RasterSource, RasterStyle } from './types'
 import { formatDescription, type RasterFormatId, type RasterKind, formatFor } from '@/lib/geotiff/tiffFormats'
+import type { TiffCodecs } from '@/lib/geotiff/writeGeoTiff'
 import {
   clipWindow,
   SAVE_NODATA,
@@ -71,6 +72,7 @@ export async function rasterGisFiles({
   write,
   read,
   format,
+  codecs,
 }: {
   source: RasterSource
   style: RasterStyle
@@ -79,6 +81,8 @@ export async function rasterGisFiles({
   year?: number
   /** The file format chosen (`tiffFormats.ts`); uncompressed when left out. */
   format?: RasterFormatId
+  /** Encoders the format needs from outside the writer (ZSTD), loaded by the caller. */
+  codecs?: TiffCodecs
   write: Parameters<typeof windowGeoTiff>[3]['write']
   read: Parameters<typeof windowGeoTiff>[3]['read']
 }) {
@@ -106,12 +110,19 @@ export async function rasterGisFiles({
     const base = rasterFileStem(source, `${area.name}${year ? `-${year}` : ''}`)
     const stem = windows.length > 1 ? `${base}-${i + 1}` : base
     files[`${stem}.tif`] = format
-      ? windowGeoTiffAs(window, type, nodata, formatFor(rasterKindOf(source), format), {
-          description: source.label,
-          ...(source.values?.unit && source.values.unit !== 'class' ? { unit: source.values.unit } : {}),
-          ...(source.values?.scale !== undefined ? { scale: source.values.scale } : {}),
-          ...(source.values?.offset !== undefined ? { offset: source.values.offset } : {}),
-        })
+      ? windowGeoTiffAs(
+          window,
+          type,
+          nodata,
+          formatFor(rasterKindOf(source), format),
+          {
+            description: source.label,
+            ...(source.values?.unit && source.values.unit !== 'class' ? { unit: source.values.unit } : {}),
+            ...(source.values?.scale !== undefined ? { scale: source.values.scale } : {}),
+            ...(source.values?.offset !== undefined ? { offset: source.values.offset } : {}),
+          },
+          codecs,
+        )
       : new Uint8Array(await windowGeoTiff(window, type, nodata, { write, read }))
     if (type !== 'float32') files[`${stem}.clr`] = styleColourMap(style, source.values, listed + 1)
     files[`${stem}.qml`] = styleQgis(style, source.values, Math.max(listed, 1))

@@ -27,7 +27,9 @@ request starts until the user chooses an output or **Load this area**.
 
 **Download 1 m DEMs** writes a ZIP with one Float32 GeoTIFF per successful box, the boxes, and a
 coverage report naming every failed box. The native 1 m grid, EPSG:3979, CGVD2013 and no-data
-survive export. Downloads do not replace calculation terrain. **Load this area** loads a single
+survive export. Each GeoTIFF is written in the **1 m DEM file format** chosen in the dialog
+(`RasterFormatField`, kind elevation; `docs/raster-file-formats.md`): LERC + DEFLATE by default,
+every height within 5 mm, or an exact format; the coverage report names it. Downloads do not replace calculation terrain. **Load this area** loads a single
 box into the project's calculation terrain and embeds it in the project file; Undo restores the
 previous terrain. A failed or uncovered box leaves the existing terrain unchanged.
 

@@ -174,6 +174,9 @@ export default defineConfig({
       '!vendor/threejs-worldgen/**',
       '!vendor/smartimposter-webgpu/**',
     ],
+    // Finds its WebAssembly with `new URL('./zstd.wasm', import.meta.url)`, which pre-bundling moves away
+    // from the file; served as it is, the address holds in dev, and the build copies the file.
+    exclude: ['@bokuweb/zstd-wasm'],
   },
   build: {
     rollupOptions: {

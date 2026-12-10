@@ -6,13 +6,17 @@
  * - LERC (34887) with its mask: geotiff.js's own LERC decoder drops the mask and reads every masked
  *   cell as 0, a height of zero metres; here a masked cell reads as the file's no-data value, or NaN
  *   for a float band without one, as GDAL fills it;
- * - LZMA (34925) and JPEG XL (50002, 52546), which no decoder here reads, as a plain refusal that says
- *   how to save the file again, in place of "Unknown compression method".
+ * - LZMA (34925) as libtiff writes it, a delta filter ahead of LZMA2 (`xzTiff.ts`, through
+ *   xz-decompress);
+ * - JPEG XL (50002, 52546), which no decoder here reads, as a plain refusal that says how to save the
+ *   file again, in place of "Unknown compression method".
  *
  * geotiff.js's registry is one per JavaScript realm (the page, each worker): call
  * `registerGeoTiffDecoders` once in each, before reading. `openGeoTiffModule` (`geotiffModule.ts`)
  * does it for the page. No DOM and no network: the decoders' libraries are loaded on first use.
  */
+
+import { decodeTiffLzma } from './xzTiff'
 
 interface Directory {
   BitsPerSample?: ArrayLike<number>
@@ -35,9 +39,8 @@ export interface GeoTiffRegistry {
 }
 
 /** The compression codes this file reads, beyond geotiff.js's own. */
-export const ADDED_TIFF_CODECS = { zstd: 50000, lerc: 34887 } as const
+export const ADDED_TIFF_CODECS = { zstd: 50000, lerc: 34887, lzma: 34925 } as const
 export const REFUSED_TIFF_CODECS: Record<number, string> = {
-  34925: 'LZMA',
   50002: 'JPEG XL',
   52546: 'JPEG XL',
 }
@@ -95,6 +98,44 @@ function lercDecoder() {
   return lerc
 }
 
+type XzStream = new (compressed: ReadableStream<Uint8Array>) => ReadableStream<Uint8Array>
+
+let xz: Promise<XzStream> | null = null
+function xzStream() {
+  xz ??= import('xz-decompress').then((m) => {
+    const lib = m as { XzReadableStream?: XzStream; default?: { XzReadableStream: XzStream } }
+    return (lib.XzReadableStream ?? lib.default!.XzReadableStream) as XzStream
+  })
+  return xz
+}
+
+async function decodeXz(stream: Uint8Array): Promise<Uint8Array> {
+  const XzReadableStream = await xzStream()
+  const reader = new XzReadableStream(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(stream)
+        controller.close()
+      },
+    }),
+  ).getReader()
+  const parts: Uint8Array[] = []
+  let length = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    parts.push(value)
+    length += value.length
+  }
+  const out = new Uint8Array(length)
+  let at = 0
+  for (const part of parts) {
+    out.set(part, at)
+    at += part.length
+  }
+  return out
+}
+
 const registered = new WeakSet<object>()
 
 export function registerGeoTiffDecoders({ addDecoder, BaseDecoder }: GeoTiffRegistry) {
@@ -145,6 +186,16 @@ export function registerGeoTiffDecoders({ addDecoder, BaseDecoder }: GeoTiffRegi
             if (!mask[i]) for (let s = 0; s < per; s++) cells[i * per + s] = this.fill
         }
         return cells.buffer
+      }
+    }
+  })
+
+  addDecoder(ADDED_TIFF_CODECS.lzma, async () => {
+    await xzStream()
+    return class LzmaDecoder extends BaseDecoder {
+      async decodeBlock(buffer: ArrayBuffer): Promise<ArrayBuffer> {
+        const out = await decodeTiffLzma(new Uint8Array(buffer), decodeXz)
+        return out.buffer.byteLength === out.length ? (out.buffer as ArrayBuffer) : out.slice().buffer
       }
     }
   })

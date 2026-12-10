@@ -6,6 +6,7 @@ import { inspectLas } from './lasInspect'
 import { planLargeLaz, type NativeBox } from './largeLaz'
 import { chmGeoTiff } from './chmGeoTiff'
 import type { TiffFormat } from '../geotiff/writeGeoTiff'
+import { loadTiffCodecs } from '../geotiffCodecs'
 import { CHM_MAX_HEIGHT_M, groundNear, tileChm, type ChmGrid, type GroundPoints, type TileChmStats } from './tileChm'
 import { gridSummary } from './tileChmFolder'
 
@@ -82,11 +83,13 @@ scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
     })
     if (!plan.epsg) throw Error('The file names no CRS (EPSG code), so its canopy model cannot be placed on a map.')
     scope.postMessage({ id: job.id, type: 'progress', phase: 'writing', done: 0, total: 1 } satisfies TileChmReply)
+    const codecs = job.format ? await loadTiffCodecs(job.format) : undefined
     const tif = chmGeoTiff(
       grid,
       plan.epsg,
       `Canopy height (m): highest return in each ${grid.cellM} m cell above a ground TIN (classes 2 and 9), 0 to ${CHM_MAX_HEIGHT_M} m, from ${job.file.name}`,
       job.format,
+      codecs,
     )
     const small = preview(grid)
     const meta = { west: grid.west, north: grid.north, width: grid.width, height: grid.height, cellM: grid.cellM }

@@ -6,7 +6,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { registerGeoTiffDecoders, UnreadableCompression, type GeoTiffRegistry } from './decoders'
 import { encodeLerc } from './lercEncode'
 import { lzw, packBits } from './tiffEncode'
-import { writeGeoTiff, type GeoTiffValues, type TiffFormat } from './writeGeoTiff'
+import { writeGeoTiff, type GeoTiffValues, type TiffCodecs, type TiffFormat } from './writeGeoTiff'
+import { loadTiffCodecs } from '../geotiffCodecs'
 
 const FORMATS: TiffFormat[] = [
   { codec: 'none' },
@@ -17,7 +18,16 @@ const FORMATS: TiffFormat[] = [
   { codec: 'deflate', predictor: 2 },
   { codec: 'lerc', maxError: 0 },
   { codec: 'lerc-deflate', maxError: 0 },
+  { codec: 'zstd' },
+  { codec: 'zstd', predictor: 2 },
+  { codec: 'lerc-zstd', maxError: 0 },
 ]
+
+let codecs: TiffCodecs = {}
+beforeAll(async () => {
+  registerGeoTiffDecoders(geotiff as unknown as GeoTiffRegistry)
+  codecs = await loadTiffCodecs({ codec: 'zstd' })
+})
 
 async function readBack(bytes: Uint8Array) {
   const tiff = await geotiff.fromArrayBuffer(bytes.slice().buffer)
@@ -91,6 +101,8 @@ describe('writeGeoTiff', () => {
         const bytes = writeGeoTiff(
           { width: W, height: H, values, west: 1_200_000, north: 1_000_000, cellX: 1, cellY: 1, epsg: 3005, nodata },
           format,
+          undefined,
+          codecs,
         )
         const { image, band } = await readBack(bytes)
         expect(image.getWidth()).toBe(W)
@@ -114,6 +126,18 @@ describe('writeGeoTiff', () => {
       if (Number.isNaN(v)) continue
       expect(Math.abs(back[i] - v)).toBeLessThanOrEqual(0.005 + Math.abs(v) * 2 ** -23)
     }
+  })
+
+  it('refuses ZSTD without its encoder, and LERC + ZSTD marks its added compression', () => {
+    const band = { width: 8, height: 8, values: new Uint8Array(64), west: 0, north: 0, cellX: 1, cellY: 1, epsg: 3005 }
+    expect(() => writeGeoTiff(band, { codec: 'zstd' })).toThrow(/ZSTD/)
+    const bytes = writeGeoTiff(band, { codec: 'lerc-zstd' }, undefined, codecs)
+    const view = new DataView(bytes.buffer)
+    let params = -1
+    for (let i = 0, n = view.getUint16(8, true); i < n; i++)
+      if (view.getUint16(10 + i * 12, true) === 50674)
+        params = view.getUint32(view.getUint32(10 + i * 12 + 8, true) + 4, true)
+    expect(params).toBe(2)
   })
 
   it('writes the description, unit and no-data value', async () => {
@@ -188,6 +212,7 @@ describe('decoders', () => {
     ['zstd-float-p3.tif', 1e-4],
     ['lerc-zstd-float.tif', 0.0011],
     ['lerc-deflate-float.tif', 0.0011],
+    ['lzma-float.tif', 1e-4],
   ] as const)
     it(`reads GDAL's ${name}, empty cells as NaN`, async () => {
       const { band } = await read(name)
@@ -199,11 +224,12 @@ describe('decoders', () => {
         }
     })
 
-  it("reads GDAL's ZSTD integers with predictor 2", async () => {
-    const { band } = await read('zstd-uint16-p2.tif')
-    for (let r = 0; r < 72; r++)
-      for (let c = 0; c < 80; c++) expect(band[r * 80 + c]).toBe((Math.floor(r / 9) + Math.floor(c / 11)) % 6)
-  })
+  for (const name of ['zstd-uint16-p2.tif', 'lzma-uint16-p2.tif'])
+    it(`reads GDAL's ${name}, integers with predictor 2`, async () => {
+      const { band } = await read(name)
+      for (let r = 0; r < 72; r++)
+        for (let c = 0; c < 80; c++) expect(band[r * 80 + c]).toBe((Math.floor(r / 9) + Math.floor(c / 11)) % 6)
+    })
 
   it('reads our own LERC with NaN cells as NaN, not as zero metres', async () => {
     const values = new Float32Array(64 * 64).map((_, i) => (i % 5 === 0 ? NaN : 3 + i / 1000))
@@ -215,8 +241,15 @@ describe('decoders', () => {
     for (let i = 0; i < values.length; i++) if (Number.isNaN(values[i])) expect(band[i]).toBeNaN()
   })
 
-  it('refuses LZMA with a way forward', async () => {
-    await expect(read('lzma-float.tif')).rejects.toBeInstanceOf(UnreadableCompression)
-    await expect(read('lzma-float.tif')).rejects.toThrow(/LZMA.*DEFLATE/)
+  it('refuses JPEG XL with a way forward', async () => {
+    const bytes = writeGeoTiff(
+      { width: 8, height: 8, values: new Uint8Array(64), west: 0, north: 0, cellX: 1, cellY: 1, epsg: 3005 },
+      { codec: 'none' },
+    )
+    const view = new DataView(bytes.buffer)
+    for (let i = 0, n = view.getUint16(8, true); i < n; i++)
+      if (view.getUint16(10 + i * 12, true) === 259) view.setUint16(10 + i * 12 + 8, 50002, true)
+    await expect(readBack(bytes)).rejects.toBeInstanceOf(UnreadableCompression)
+    await expect(readBack(bytes)).rejects.toThrow(/JPEG XL.*DEFLATE/)
   })
 })

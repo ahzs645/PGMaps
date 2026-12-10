@@ -13,10 +13,11 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { performance } from 'node:perf_hooks'
+import { compress as zstdCompress, init as zstdInit } from '@bokuweb/zstd-wasm'
 import * as geotiff from 'geotiff'
 import { registerGeoTiffDecoders, type GeoTiffRegistry } from '../../src/lib/geotiff/decoders'
 import { RASTER_FORMATS, RASTER_KINDS, formatFor, type RasterKind } from '../../src/lib/geotiff/tiffFormats'
-import { writeGeoTiff, type GeoTiffBand } from '../../src/lib/geotiff/writeGeoTiff'
+import { writeGeoTiff, type GeoTiffBand, type TiffCodecs } from '../../src/lib/geotiff/writeGeoTiff'
 
 registerGeoTiffDecoders(geotiff as unknown as GeoTiffRegistry)
 const CLASS_BREAKS = [2, 5, 10, 15, 20, 25, 30, 40]
@@ -54,6 +55,9 @@ async function main() {
   const files = process.argv.slice(2)
   if (!files.length) throw Error('Give one or more BEM/CHM GeoTIFFs.')
   const sets = await Promise.all(files.map(bands))
+  // The Node build of the browser's ZSTD encoder (`src/lib/geotiffCodecs.ts` loads the web build).
+  await zstdInit()
+  const codecs: TiffCodecs = { zstd: (bytes, level) => zstdCompress(bytes, level) }
   const results: Record<
     string,
     Record<string, { bytes: number; writeMs: number; readMs: number; maxError: number }>
@@ -77,7 +81,7 @@ async function main() {
           file = new Uint8Array(0)
         for (let run = 0; run < 3; run++) {
           const t = performance.now()
-          file = writeGeoTiff(band, format)
+          file = writeGeoTiff(band, format, undefined, codecs)
           best = Math.min(best, performance.now() - t)
         }
         let back: ArrayLike<number> = []

@@ -4,6 +4,9 @@ import { preparedTerrain, roadProjection, MAX_ROAD_RASTER_CELLS } from './terrai
 import type { Coordinate, RoadProject } from './types'
 import type { LonLatBounds } from '@/lib/sentinel2/stac'
 import { createReadQueue } from '@/lib/sentinel2/readQueue'
+import { formatDescription, formatFor, recommendedFormat, type RasterFormatId } from '@/lib/geotiff/tiffFormats'
+import { writeGeoTiff } from '@/lib/geotiff/writeGeoTiff'
+import { loadTiffCodecs } from '@/lib/geotiffCodecs'
 
 export const HRDEM_COLLECTION = 'hrdem-mosaic-1m'
 export const HRDEM_SEARCH_URL = 'https://datacube.services.geo.ca/stac/api/search'
@@ -156,48 +159,48 @@ export function demBoxesGeoJson(boxes: readonly DemBox[]) {
   }
 }
 
-/** Native Float32 pixels and explicit no-data, so the downloaded raster reopens without rounding. */
+/**
+ * Native Float32 pixels, explicit no-data (-32767) and CGVD2013 heights, in the GeoTIFF format chosen
+ * (`src/lib/geotiff/tiffFormats.ts`, elevation; the recommended one when left out), so the downloaded
+ * raster reopens on its own 1 m cells.
+ */
 export async function hrdemGeoTiff(
   raster: NonNullable<Awaited<ReturnType<typeof loadHrdemArea>>['metadata']['raster']>,
-) {
-  const { writeArrayBuffer, fromArrayBuffer } = await import('geotiff')
-  // geotiff.js 2.x writes byte pixels only. Use its GeoTIFF tags, then write the declared Float32 strip.
-  const header = writeArrayBuffer(new Uint8Array(raster.values.length), {
-    width: raster.width,
-    height: raster.height,
-    BitsPerSample: [32],
-    SampleFormat: [3],
-    SamplesPerPixel: [1],
-    StripByteCounts: [raster.values.length * 4],
-    ModelPixelScale: [1, 1, 0],
-    ModelTiepoint: [0, 0, 0, raster.origin[0] - 0.5, raster.origin[1] + 0.5, 0],
-    GTModelTypeGeoKey: 1,
-    GTRasterTypeGeoKey: 1,
-    ProjectedCSTypeGeoKey: 3979,
-    ProjLinearUnitsGeoKey: 9001,
-    VerticalCSTypeGeoKey: 6647,
-    VerticalUnitsGeoKey: 9001,
-    GeoKeyDirectory: [
-      1, 1, 0, 6, 1024, 0, 1, 1, 1025, 0, 1, 1, 3072, 0, 1, 3979, 3076, 0, 1, 9001, 4096, 0, 1, 6647, 4099, 0, 1, 9001,
-    ],
-    GDAL_NODATA: '-32767',
-  }) as ArrayBuffer
-  const image = await (await fromArrayBuffer(header)).getImage()
-  const offset = image.fileDirectory.StripOffsets[0]
-  const bytes = new Uint8Array(offset + raster.values.length * 4)
-  bytes.set(new Uint8Array(header))
-  const view = new DataView(bytes.buffer)
-  const littleEndian = view.getUint16(0) === 0x4949
-  for (let i = 0; i < raster.values.length; i++)
-    view.setFloat32(offset + i * 4, raster.values[i] ?? -32767, littleEndian)
-  return bytes.buffer
+  rasterFormat: RasterFormatId = recommendedFormat('elevation'),
+): Promise<Uint8Array> {
+  const values = new Float32Array(raster.values.length)
+  for (let i = 0; i < raster.values.length; i++) values[i] = raster.values[i] ?? HRDEM_NODATA
+  const format = formatFor('elevation', rasterFormat)
+  return writeGeoTiff(
+    {
+      width: raster.width,
+      height: raster.height,
+      values,
+      // `origin` is the first cell's centre.
+      west: raster.origin[0] - 0.5,
+      north: raster.origin[1] + 0.5,
+      cellX: 1,
+      cellY: 1,
+      epsg: 3979,
+      verticalEpsg: 6647,
+      nodata: HRDEM_NODATA,
+      description: 'Bare-earth elevation (m, CGVD2013), NRCan HRDEM 1 m mosaic',
+      unit: 'm',
+    },
+    format,
+    undefined,
+    await loadTiffCodecs(format),
+  )
 }
+const HRDEM_NODATA = -32767
 
 /** Explicit batch download: one bounded box at a time; failures are recorded, never filled. */
 export async function downloadHrdemBoxes(
   boxes: readonly DemBox[],
   signal: AbortSignal,
   progress: (label: string) => void,
+  /** The GeoTIFF format chosen; the recommended one for elevation when left out. */
+  rasterFormat: RasterFormatId = recommendedFormat('elevation'),
 ) {
   if (
     !boxes.length ||
@@ -219,7 +222,10 @@ export async function downloadHrdemBoxes(
     try {
       const loaded = await loadHrdemArea(box.window, signal, session)
       const filename = `${index + 1}-${box.name.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 75)}.tif`
-      zip.file(filename, await hrdemGeoTiff(loaded.metadata.raster!))
+      // A compressed file is only stored: zipping it again saves nothing and costs time.
+      zip.file(filename, await hrdemGeoTiff(loaded.metadata.raster!, rasterFormat), {
+        compression: rasterFormat === 'none' ? 'DEFLATE' : 'STORE',
+      })
       outcomes.push({ name: box.name, file: filename, coveragePercent: loaded.coveragePercent })
     } catch (error) {
       signal.throwIfAborted()
@@ -229,7 +235,17 @@ export async function downloadHrdemBoxes(
   signal.throwIfAborted()
   zip.file(
     'sources-and-coverage.json',
-    JSON.stringify({ credit: HRDEM_CREDIT, verticalReference: 'CGVD2013', epsg: 3979, outcomes }, null, 2),
+    JSON.stringify(
+      {
+        credit: HRDEM_CREDIT,
+        verticalReference: 'CGVD2013',
+        epsg: 3979,
+        format: formatDescription('elevation', rasterFormat),
+        outcomes,
+      },
+      null,
+      2,
+    ),
   )
   progress('Packing 1 m DEM download…')
   const bytes = await zip.generateAsync({

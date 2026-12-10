@@ -89,20 +89,23 @@ describe('NRCan 1 m detail areas', () => {
   it('range-reads only native cells and keeps their heights, no-data, CRS and datum through save and GeoTIFF export', async () => {
     const window = detailWindow([[-122.72, 53.89]], 2)
     const values = Float32Array.from({ length: window.width * window.height }, (_, i) => (i ? 600.125 + i / 8 : -32767))
-    const bytes = await hrdemGeoTiff({
-      id: 'test',
-      name: 'Native fixture',
-      kind: 'terrain',
-      epsg: 3979,
-      width: window.width,
-      height: window.height,
-      origin: [window.bbox[0] + 0.5, window.bbox[3] - 0.5],
-      pixelSize: [1, -1],
-      values: Array.from(values, (v) => (v === -32767 ? null : v)),
-      verticalReference: 'CGVD2013',
-      acquired: '',
-      sha256: 'a'.repeat(64),
-    })
+    const bytes = await hrdemGeoTiff(
+      {
+        id: 'test',
+        name: 'Native fixture',
+        kind: 'terrain',
+        epsg: 3979,
+        width: window.width,
+        height: window.height,
+        origin: [window.bbox[0] + 0.5, window.bbox[3] - 0.5],
+        pixelSize: [1, -1],
+        values: Array.from(values, (v) => (v === -32767 ? null : v)),
+        verticalReference: 'CGVD2013',
+        acquired: '',
+        sha256: 'a'.repeat(64),
+      },
+      'deflate-predictor',
+    )
     const requests: string[] = []
     vi.stubGlobal(
       'fetch',
@@ -143,11 +146,19 @@ describe('NRCan 1 m detail areas', () => {
     const sampler = terrainFromMetadata(restored)!
     const at = roadProjection(3979).inverse([window.bbox[0] + 2.5, window.bbox[3] - 2.5])
     expect(sampler.elevationAt(at[0], at[1])).toBeCloseTo(values[2 * window.width + 2], 5)
-    const output = await (await fromArrayBuffer(await hrdemGeoTiff(loaded.metadata.raster!))).getImage()
+    const exact = await hrdemGeoTiff(loaded.metadata.raster!, 'deflate-predictor')
+    const output = await (await fromArrayBuffer(exact.slice().buffer)).getImage()
     expect(output.getGeoKeys().ProjectedCSTypeGeoKey).toBe(3979)
     expect(output.getGeoKeys().VerticalCSTypeGeoKey).toBe(6647)
     expect(output.getGDALNoData()).toBe(-32767)
     expect(Array.from((await output.readRasters({ interleave: true })) as Float32Array)).toEqual(Array.from(values))
+    // The default, LERC + DEFLATE, keeps every height within 5 mm and the no-data cells as they were.
+    vi.unstubAllGlobals() // LERC's decoder loads its WebAssembly through fetch.
+    const small = await hrdemGeoTiff(loaded.metadata.raster!)
+    expect(small.length).toBeLessThan(exact.length)
+    const lerc = (await (await fromArrayBuffer(small.slice().buffer)).getImage()).readRasters({ interleave: true })
+    const read = (await lerc) as Float32Array
+    values.forEach((v, i) => expect(Math.abs(read[i] - v)).toBeLessThanOrEqual(0.005 + Math.abs(v) * 2 ** -23))
   })
 })
 
