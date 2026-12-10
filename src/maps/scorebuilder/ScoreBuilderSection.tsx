@@ -76,6 +76,8 @@ import { getScoreLab, type ScoreLabKind } from './lib/labs'
 import { regionsBounds } from './lib/spatial'
 import { BIVARIATE_3X3_PALETTE, RESIDUAL_GRADIENT } from './lib/correlationColors'
 import { MINIMUM_DATA_COVERAGE, type ScoredBoundaryRegion, type ScoreMetricKey } from './types'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { restaurantBindings } from '@/maps/foodmap/state/web'
 
 /** Each lab keeps its own panel layout; the lens labs have a single sidebar. */
 function layoutStorageKey(lab: ScoreLabKind): string {
@@ -151,7 +153,7 @@ function writeLayoutPrefs(lab: ScoreLabKind, prefs: StoredLayoutPrefs) {
  * - `useScoreBuilderResults` — scoring, ranking, filtering, and derived analysis;
  * - `useScoreBuilderMapColors` — map fill colors for the active lens.
  */
-export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabKind }) {
+function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
   const sb = useScoreBuilderState(lab)
   const { state } = sb
   const isDesktop = !useIsMobile()
@@ -1191,5 +1193,14 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
         robustnessResults={results.robustnessResults}
       />
     </>
+  )
+}
+
+/** The score builder and its labs, each mount in its own registry (`docs/state-atoms.md`, **Registries**). */
+export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabKind }) {
+  return (
+    <ToolState initialValues={restaurantBindings}>
+      <ScoreBuilderPage lab={lab} />
+    </ToolState>
   )
 }

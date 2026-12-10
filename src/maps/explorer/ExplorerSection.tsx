@@ -18,8 +18,10 @@ import { useExplorerMapData } from './hooks/useExplorerMapData'
 import { useExplorerSearch } from './hooks/useExplorerSearch'
 import { useExplorerTimeline } from './hooks/useExplorerTimeline'
 import type { ExplorerDatasetId, ExplorerItem } from './types'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { restaurantBindings } from '@/maps/foodmap/state/web'
 
-export default function ExplorerSection() {
+function ExplorerPage() {
   const isMobileViewport = useIsMobile()
   const [neighborhoodPoint, setNeighborhoodPoint] = useState<{ lat: number; lng: number } | null>(null)
 
@@ -184,5 +186,14 @@ export default function ExplorerSection() {
         )}
       </div>
     </MapSectionLayout>
+  )
+}
+
+/** The explorer, in its own registry (`docs/state-atoms.md`, **Registries**). */
+export default function ExplorerSection() {
+  return (
+    <ToolState initialValues={restaurantBindings}>
+      <ExplorerPage />
+    </ToolState>
   )
 }
