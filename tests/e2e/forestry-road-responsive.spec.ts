@@ -161,7 +161,8 @@ test('road panes adapt across desktop, short, tablet and phone viewports without
       expect(await canvas.evaluate((element, original) => element === original, originalCanvas)).toBe(true)
       expect(await controls.evaluate((element, original) => element === original, originalControls)).toBe(true)
       await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport()
-      if (viewport.width < 768) {
+      // The one-line header (a phone, or a short screen such as 1366 × 400) keeps Open in its More panel.
+      if ((await page.getByTestId('road-workspace-header').getAttribute('data-one-line')) !== null) {
         await page.getByRole('button', { name: 'More workspace commands', exact: true }).click()
         const open = page
           .getByRole('dialog', { name: 'More workspace commands' })

@@ -18,9 +18,12 @@ async function prepare(page: Page) {
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   return errors
 }
-/** A phone's header keeps the project library in its More panel; a wider one shows the Projects icon itself. */
+/**
+ * The one-line header (a phone, or a short screen) keeps the project library in its More panel; the two-line header
+ * shows the Projects icon itself.
+ */
 async function openProjects(page: Page) {
-  if (page.viewportSize()!.width < 768) {
+  if ((await page.getByTestId('road-workspace-header').getAttribute('data-one-line')) !== null) {
     await page.getByRole('button', { name: 'More workspace commands', exact: true }).tap()
     await page
       .getByRole('dialog', { name: 'More workspace commands', exact: true })

@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 
-/** On a phone the header keeps the interface switch in its More panel; wider, it is the header's own button. */
-async function switchFromHeader(page: Page, width: number) {
-  if (width < 768) {
+/**
+ * The one-line header (a phone, or a short screen) keeps the interface switch in its More panel; the two-line header
+ * shows it as its own button.
+ */
+async function switchFromHeader(page: Page) {
+  if ((await page.getByTestId('road-workspace-header').getAttribute('data-one-line')) !== null) {
     await page
       .getByTestId('road-workspace-header')
       .getByRole('button', { name: 'More workspace commands', exact: true })
@@ -25,7 +28,7 @@ for (const width of [390, 1108, 1440]) {
     // The designer opens straight into the named interface: no chooser stands in front of it.
     await expect(page.getByTestId('road-workspace')).toHaveAttribute('data-interface', 'workbench')
     await expect(page.getByRole('heading', { name: 'Choose your workspace' })).toHaveCount(0)
-    await switchFromHeader(page, width)
+    await switchFromHeader(page)
     for (const preview of await page.locator('.lp-preview img').all()) {
       await expect.poll(() => preview.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
     }
@@ -89,10 +92,10 @@ for (const width of [390, 1108, 1440]) {
     await page.getByRole('button', { name: 'Road profile', exact: true }).click()
     await expect(page.getByTestId('road-profile-chart')).toBeVisible()
     await expect(station).toHaveValue('200')
-    await switchFromHeader(page, width)
+    await switchFromHeader(page)
     await page.keyboard.press('Escape')
     await expect(steps).toBeVisible()
-    await switchFromHeader(page, width)
+    await switchFromHeader(page)
     await page.getByRole('button', { name: 'Open Guided mode', exact: true }).click()
     await expect(page.getByTestId('road-workspace')).toHaveAttribute('data-interface', 'workbench')
     await expect(station).toHaveValue('200')
@@ -336,7 +339,7 @@ for (const width of [390, 1440]) {
     await sidebar.getByRole('tab', { name: 'Design', exact: true }).click()
     await sidebar.getByRole('button', { name: /^Crossing screening allowances/ }).click()
     await sidebar.getByRole('textbox', { name: 'New cost group', exact: true }).fill('Unpriced crossing survey')
-    await switchFromHeader(page, width)
+    await switchFromHeader(page)
     await page.getByRole('button', { name: 'Open Ribbon', exact: true }).click()
     await tab('Route editing').click()
     await ribbon.getByRole('button', { name: 'All settings' }).click()

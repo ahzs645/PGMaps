@@ -77,7 +77,15 @@ come from the defaults.
 ## The header's name, place, status and notice
 
 The header draws a tool's name and what it reports, so a fix made there reaches every tool on the
-kit. A tool inside the site passes words, never markup of its own:
+kit. It has two forms: two lines (a project line over a toolbar strip) from the tablet width up,
+and the phone's one icon row below it **and on any short screen** (`ONE_LINE_HEADER_QUERY`,
+`(max-width: 767px), (max-height: 480px)`). At 844 × 320, a phone on its side, the site's bar and
+the two lines left the road plan 70 px tall. "On a phone" below means the one-line form. Its styles
+key to the form the header chose (`[data-one-line]`), never to a width; a tool whose own `heading`
+changes with the form reads `useOneLineHeader()`, as the road designer does. A tool's page layout
+(a sheet or panes) still follows the width: only the header changes on a short screen.
+
+A tool inside the site passes words, never markup of its own:
 
 - `title` and `back` (the way out, `ForestryBackLink` for the forestry tools) are the heading from
   the tablet width up. On a phone the site's menu floats over the header's start and stands in for

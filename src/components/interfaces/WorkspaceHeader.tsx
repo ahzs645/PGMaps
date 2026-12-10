@@ -80,11 +80,23 @@ interface WorkspaceHeaderProps<C extends string, W extends string> {
  * the way back, the project's name, then the item being viewed; it ends with the project's
  * warnings and the file buttons, the one filled button among them. Under it one toolbar strip
  * holds every other tool in groups, so a dozen buttons read as four, with the notices and the
- * save line in the room between them. A phone keeps its single icon row.
+ * save line in the room between them. A phone, and any short screen, keeps its single icon row
+ * (`ONE_LINE_HEADER_QUERY`).
  */
 export function WorkspaceHeader<C extends string, W extends string>(props: WorkspaceHeaderProps<C, W>) {
-  const desktop = useMediaQuery('(min-width: 768px)')
-  return desktop ? <DesktopHeader {...props} /> : <PhoneHeader {...props} />
+  return useOneLineHeader() ? <PhoneHeader {...props} /> : <DesktopHeader {...props} />
+}
+
+/**
+ * When the header is the phone's one line: below the tablet width, and on a short screen of any
+ * width (a phone on its side, a window dragged short), where the two lines and the site's bar took
+ * a third of the height and left a map 70 px tall.
+ */
+export const ONE_LINE_HEADER_QUERY = '(max-width: 767px), (max-height: 480px)'
+
+/** Whether the header is in its one-line form; a tool's own `heading` reads it to match. */
+export function useOneLineHeader() {
+  return useMediaQuery(ONE_LINE_HEADER_QUERY)
 }
 
 /** A text status is set in the strip's quiet type; anything else is drawn as given. */
@@ -254,6 +266,7 @@ function useClearOfSiteToolbar(header: RefObject<HTMLElement | null>) {
 /** One icon row: the brand or the road switcher, four buttons, and More for everything else. */
 function PhoneHeader<C extends string, W extends string>({
   title,
+  back,
   place,
   heading,
   status,
@@ -279,14 +292,18 @@ function PhoneHeader<C extends string, W extends string>({
   const asCommand = (tool: T): T => (tool === 'interfaceSwitch' ? ('chooseInterface' as T) : tool)
   const headerRef = useRef<HTMLElement>(null)
   const clear = useClearOfSiteToolbar(headerRef)
+  // A short screen from the tablet width up: the site's bar runs above the header rather than floating over its
+  // start, so nothing stands in for the way back and the tool's name, and the line shows them.
+  const wide = useMediaQuery('(min-width: 768px)')
   // A tool inside the site: its name, what it has open and where the work stands head the More panel.
   const titled = heading === undefined && title !== undefined
+  // (From the tablet width up the line shows the name and place, so the panel keeps only the status.)
   const info =
     projectInfo ??
-    (titled && (
+    (titled && (!wide || typeof status === 'string') && (
       <div className="grid gap-0.5 text-xs">
-        <span className="font-semibold">{title}</span>
-        {place && <span className="text-muted-foreground">{place}</span>}
+        {!wide && <span className="font-semibold">{title}</span>}
+        {!wide && place && <span className="text-muted-foreground">{place}</span>}
         {typeof status === 'string' && <span className="text-muted-foreground">{status}</span>}
       </div>
     ))
@@ -294,10 +311,28 @@ function PhoneHeader<C extends string, W extends string>({
     <header
       ref={headerRef}
       className="road-workspace-header flex shrink-0 flex-wrap items-center justify-between gap-2"
+      data-one-line=""
       style={clear.start || clear.end ? { paddingInlineStart: clear.start, paddingInlineEnd: clear.end } : undefined}
       data-testid="road-workspace-header"
     >
-      {titled ? <h1 className="sr-only">{title}</h1> : heading}
+      {titled && wide ? (
+        <div className="road-workspace-heading flex min-w-0 flex-1 items-center gap-1">
+          {back}
+          <h1 className="shrink-0 truncate text-sm font-semibold">{title}</h1>
+          {place && (
+            <>
+              <ChevronRight className="road-header-crumb" aria-hidden="true" />
+              <span className="min-w-0 truncate text-sm text-muted-foreground" title={place}>
+                {place}
+              </span>
+            </>
+          )}
+        </div>
+      ) : titled ? (
+        <h1 className="sr-only">{title}</h1>
+      ) : (
+        heading
+      )}
       {!titled && crumb}
       {/* Not shown, but still announced. */}
       {status && !titled && <div className="hidden">{status}</div>}
@@ -312,7 +347,9 @@ function PhoneHeader<C extends string, W extends string>({
               surface="header"
               state={states[tool]}
               disabled={disabled}
-              presentation={presentations[tool]}
+              // An icon row at every width: a caption shown from a wide window up (Save & export's) was crushed
+              // into the row's square on a short, wide screen. The caption stays the button's name.
+              presentation={{ ...presentations[tool], captionFrom: false }}
               onRun={onCommand}
             />
           ) : (
