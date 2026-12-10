@@ -659,7 +659,9 @@ describe('the plan a permit relied on', () => {
     FSP_ID: 24,
     FSP_AMENDMENT_NUMBER: n,
     LIFE_CYCLE_STATUS_CODE: status,
-    ...(approved ? { AMENDMENT_APPROVAL_DATE: approved + 'Z' } : {}),
+    ...(approved
+      ? { AMENDMENT_APPROVAL_DATE: approved + 'Z', PLAN_START_DATE: approved, PLAN_END_DATE: '2027-01-01' }
+      : {}),
   })
 
   it('lists the amendments the layer holds, flags the first held and a skipped number, and a candidate at issue', () => {
