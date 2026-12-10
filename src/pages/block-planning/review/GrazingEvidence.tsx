@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { CalculationTable } from '@/components/ui/calculation-results'
 import { InlineAlert } from '@/components/ui/map-panels'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
-import { saveRangeReview } from '../edits'
-import { entryOf, shapeOf, type Block, type MappedEvidence, type MappedLayerId, type Plan } from '../plan'
-import { shapeSignature } from '../records'
-import type { StepProps } from '../steps/types'
+import type { Block, MappedEvidence, Plan } from '../plan'
+import { grazingEvidenceReadAtom, type GrazingReadState } from '../state/grazing'
+import { usePanelRead } from '../state/web'
 import {
   featureMeasure,
   formatHa,
@@ -16,16 +14,10 @@ import {
   mappedCurrent,
   measureLabel,
   NEAR_FOOTPRINT_METRES,
-  readMappedEvidence,
 } from './grazingEvidence'
 import { RANGE_INSTRUMENT, rangeReviewFor } from './rangeReview'
 
-type State =
-  | { status: 'idle' }
-  | { status: 'reading'; layer: MappedLayerId | null }
-  | { status: 'failed'; error: string }
-
-const today = () => new Date().toISOString().slice(0, 10)
+const IDLE: GrazingReadState = { status: 'idle' }
 
 /**
  * Mapped evidence for the grazing review: on the reviewer's click, the ADA/SRA, range tenure,
@@ -35,20 +27,16 @@ const today = () => new Date().toISOString().slice(0, 10)
  */
 export function GrazingEvidence({
   plan,
-  edit,
   block,
   schedule,
   library,
 }: {
   plan: Plan
-  edit: StepProps['edit']
   block: Block
   schedule: string
   library: Pack[]
 }) {
-  const [state, setState] = useState<State>({ status: 'idle' })
-  const abort = useRef<AbortController | null>(null)
-  useEffect(() => () => abort.current?.abort(), [])
+  const { state, start, cancel } = usePanelRead(grazingEvidenceReadAtom, IDLE)
 
   const { record } = rangeReviewFor(plan, block, schedule)
   const saved = plan.rangeReviews?.find((r) => r.block === block.id && r.schedule === schedule)
@@ -56,42 +44,6 @@ export function GrazingEvidence({
   const current = Boolean(record.mapped && mappedCurrent(record))
   const facts = library.find((p) => p.id === RANGE_INSTRUMENT)?.facts ?? []
   const factLabel = (id: string) => facts.find((f) => f.id === id)?.label
-
-  async function read() {
-    abort.current?.abort()
-    const controller = new AbortController()
-    abort.current = controller
-    const shape = shapeOf(block, entryOf(plan, schedule, block.id))
-    const signature = shapeSignature(shape.geometry)
-    setState({ status: 'reading', layer: null })
-    try {
-      const { nearFootprint, overlapsWith } = await import('../oldForest/oldForest')
-      const evidence = await readMappedEvidence({
-        footprint: shape.geometry,
-        shape: shape.id,
-        signature,
-        fetch: (url, init) => fetch(url, init),
-        signal: controller.signal,
-        measure: overlapsWith,
-        near: nearFootprint,
-        readOn: today(),
-        onProgress: (layer) => setState({ status: 'reading', layer }),
-      })
-      if (controller.signal.aborted) return
-      edit((p) => {
-        const next = rangeReviewFor(p, block, schedule).record
-        // The block was redrawn during the read: what came back describes other ground.
-        if (next.shape !== evidence.shape || next.footprint !== evidence.footprint) return p
-        return saveRangeReview(p, { ...next, mapped: evidence })
-      })
-      setState({ status: 'idle' })
-    } catch (e) {
-      if (controller.signal.aborted) return setState({ status: 'idle' })
-      setState({ status: 'failed', error: e instanceof Error ? e.message : 'The read failed.' })
-    } finally {
-      if (abort.current === controller) abort.current = null
-    }
-  }
 
   return (
     <div className="space-y-2" data-testid="block-planning-grazing-evidence">
@@ -109,20 +61,12 @@ export function GrazingEvidence({
           <InlineAlert loading>
             {state.layer ? `Reading ${MAPPED_LAYER_INFO[state.layer].title.toLowerCase()}…` : 'Starting the read…'}
           </InlineAlert>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              abort.current?.abort()
-              abort.current = null
-              setState({ status: 'idle' })
-            }}
-          >
+          <Button size="sm" variant="outline" onClick={cancel}>
             Cancel
           </Button>
         </div>
       ) : (
-        <Button size="sm" variant="outline" onClick={() => void read()}>
+        <Button size="sm" variant="outline" onClick={() => start({ plan, block, schedule })}>
           {mapped ? 'Read them again' : 'Read mapped tenures and areas'}
         </Button>
       )}

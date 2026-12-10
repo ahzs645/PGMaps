@@ -89,15 +89,7 @@ function PlanningIndexSection({ plan, edit, result }: Pick<StepProps, 'plan' | '
 }
 
 /** The Board's 2015 and 2018 shares for the reporting unit, with what changed between them. */
-function PublishedFigures({
-  unit,
-  plan,
-  edit,
-}: {
-  unit: PublishedUnit
-  plan: StepProps['plan']
-  edit: StepProps['edit']
-}) {
+function PublishedFigures({ unit, plan }: { unit: PublishedUnit; plan: StepProps['plan'] }) {
   return (
     <ToolSection
       title="Published 2015 and 2018"
@@ -156,7 +148,7 @@ function PublishedFigures({
         {unit.source.label}
       </a>
       <ToolDisclosure label="Check the method against these figures">
-        <BoardCheckSection plan={plan} edit={edit} />
+        <BoardCheckSection plan={plan} />
       </ToolDisclosure>
     </ToolSection>
   )
@@ -290,7 +282,7 @@ export function CompareStep({ plan, edit, analysis, shown, setShown, oldForestMa
         </p>
       </ToolSection>
 
-      {published && <PublishedFigures unit={published} plan={plan} edit={edit} />}
+      {published && <PublishedFigures unit={published} plan={plan} />}
 
       <OldForestSection
         plan={plan}

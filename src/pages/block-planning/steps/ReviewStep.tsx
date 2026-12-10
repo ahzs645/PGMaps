@@ -345,7 +345,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
               }}
             />
           </FormField>
-          <GrazingEvidence plan={plan} edit={edit} block={block} schedule={grazing.record.schedule} library={library} />
+          <GrazingEvidence plan={plan} block={block} schedule={grazing.record.schedule} library={library} />
           <CaseReview
             dateNote="Separate from the year on the map."
             library={library}
@@ -395,7 +395,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
           })()}
           help="Which legal instruments are mapped on the block shape under review, and what each can reach for harvest, replanting, roads and grazing, with the provision each answer rests on. A screen to plan the review, never a legal determination."
         >
-          <GroundInstruments plan={plan} edit={edit} block={block} schedule={plan.reviewSchedule} library={library} />
+          <GroundInstruments plan={plan} block={block} schedule={plan.reviewSchedule} library={library} />
         </ToolSection>
       )}
     </>
