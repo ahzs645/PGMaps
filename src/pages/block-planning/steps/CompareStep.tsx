@@ -89,13 +89,7 @@ function PlanningIndexSection({ plan, edit, result }: Pick<StepProps, 'plan' | '
 }
 
 /** The Board's 2015 and 2018 shares for the reporting unit, with what changed between them. */
-function PublishedFigures({
-  unit,
-  plan,
-}: {
-  unit: PublishedUnit
-  plan: StepProps['plan']
-}) {
+function PublishedFigures({ unit, plan }: { unit: PublishedUnit; plan: StepProps['plan'] }) {
   return (
     <ToolSection
       title="Published 2015 and 2018"
