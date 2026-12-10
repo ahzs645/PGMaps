@@ -542,7 +542,12 @@ describe('received records', () => {
     )
     const refused = applyReceivedAsFact(plan, library, id, 'value-2', TODAY)
     expect(refused).toEqual({ error: expect.stringMatching(/takes a number/) })
-    expect(scalarFor(water.facts.find((f) => f.id === 'culvert-diameter')!, '0.6 m')).toBe(0.6)
+    expect(
+      scalarFor(
+        water.facts.find((f) => f.id === 'culvert-diameter')!,
+        '0.6 m',
+      ),
+    ).toBe(0.6)
   })
 
   it('join a claim’s evidence, or the crossing’s evidence as received', () => {
@@ -659,7 +664,9 @@ describe('the plan a permit relied on', () => {
     FSP_ID: 24,
     FSP_AMENDMENT_NUMBER: n,
     LIFE_CYCLE_STATUS_CODE: status,
-    ...(approved ? { AMENDMENT_APPROVAL_DATE: approved + 'Z' } : {}),
+    ...(approved
+      ? { AMENDMENT_APPROVAL_DATE: approved + 'Z', PLAN_START_DATE: approved, PLAN_END_DATE: '2027-01-01' }
+      : {}),
   })
 
   it('lists the amendments the layer holds, flags the first held and a skipped number, and a candidate at issue', () => {

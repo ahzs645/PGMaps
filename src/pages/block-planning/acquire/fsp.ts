@@ -1,3 +1,4 @@
+export { fspHistory } from './fspHistory'
 /**
  * The forest stewardship plan a block's permit relied on, as far as public data names it, for the
  * review step's FSP panel. Every read is on the reviewer's click and kept for the session only.
@@ -27,31 +28,6 @@ export * from '@/lib/legal/ground/fspUnits'
 
 export const MAX_FSP_ROWS = 2000
 export const STANDARDS_FIELDS = ['OPENING_ID', 'STANDARDS_UNIT_ID', 'STANDARDS_REGIME_ID', 'VARIANCE_IND'] as const
-
-export interface FspAmendment {
-  number: number
-  status: string
-  approved?: string
-  decided?: string
-  starts?: string
-  ends?: string
-}
-
-export interface FspHistory {
-  fspId: string
-  amendments: FspAmendment[]
-  /** Numbers between the first and last held that the layer skips. */
-  skipped: number[]
-  /** The first amendment the layer holds, when it is not the original plan. */
-  firstHeld?: number
-  /** The latest amendment approved on or before the stated permit issue date, as the layer holds them. */
-  atIssue?: FspAmendment
-}
-
-const date = (v: unknown) => {
-  const t = valueText(v)
-  return t ? t.replace(/Z$/, '').slice(0, 10) : undefined
-}
 
 /**
  * Reads the plans' units over the footprint through the ground screen's reader. With `measure`
@@ -97,47 +73,6 @@ export async function readFspUnits({
     ]
   })
   return { units: rankUnits(dedupeUnits(units)), truncated: answer.status === 'truncated' }
-}
-
-/** Each plan's amendments as the layer's rows hold them; `permitIssued` picks the candidate in force then. */
-export function fspHistory(fspId: string, rows: readonly Record<string, unknown>[], permitIssued?: string): FspHistory {
-  const byNumber = new Map<number, FspAmendment>()
-  for (const p of rows) {
-    if (valueText(p.FSP_ID) !== fspId) continue
-    const n = Number(valueText(p.FSP_AMENDMENT_NUMBER))
-    if (!Number.isInteger(n) || n < 0) continue
-    const status = valueText(p.LIFE_CYCLE_STATUS_CODE) ?? 'UNKNOWN'
-    const previous = byNumber.get(n)
-    // An amendment's rows can differ by unit; the approved row's dates win over another status's.
-    if (previous && previous.status === 'APPROVED') continue
-    byNumber.set(n, {
-      number: n,
-      status,
-      approved: date(p.AMENDMENT_APPROVAL_DATE),
-      decided: date(p.PLAN_DECISION_DATE),
-      starts: date(p.PLAN_START_DATE),
-      ends: date(p.PLAN_END_DATE),
-    })
-  }
-  const amendments = [...byNumber.values()].sort((a, b) => a.number - b.number)
-  const numbers = amendments.map((a) => a.number)
-  const skipped: number[] = []
-  for (let n = numbers[0]; n < numbers[numbers.length - 1]; n++) if (!numbers.includes(n)) skipped.push(n)
-  const first = numbers[0]
-  const atIssue = permitIssued
-    ? amendments
-        .filter(
-          (a) => a.status !== 'SUBMITTED' && (a.approved ?? a.decided) && (a.approved ?? a.decided)! <= permitIssued,
-        )
-        .at(-1)
-    : undefined
-  return {
-    fspId,
-    amendments,
-    skipped,
-    ...(first !== undefined && first > 0 ? { firstHeld: first } : {}),
-    ...(atIssue ? { atIssue } : {}),
-  }
 }
 
 /** Reads every status of the plans' rows by id, cut to the catalogue's fields (no names). */
