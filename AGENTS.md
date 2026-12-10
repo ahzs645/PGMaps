@@ -388,6 +388,13 @@ Do not generalize this policy to app-owned files explicitly preserved by `script
 - Keep `src/lib/forestry/timberVolume/*` free of DOM and network access (`fetch` and raster windows passed in).
 - Never import a large data file as a JSON module (`vri.generated.json`, fixtures of more than a few kilobytes): read it with `readFileSync` in tests and fetch it by `?url` in pages. A JSON module is typed literal by literal and bundled; the whole-repository `tsc -b` already peaks near 4.8 GB (`checks.yml` gives it 8 GB).
 
+## State atoms
+
+- `docs/state-atoms.md` is the contract for state and asynchronous code as Effect atoms (`effect` and `@effect/atom-react` 4.2.0, pinned exactly; shared runtime in `src/lib/state/`, the block planner the first tool moved). `docs/state-atoms-migration.md` lists what is left, by package. Read both before moving a tool's state.
+- A tool's atoms live in its `state/` folder, its registry is `ToolState` in its lazy chunk, and every writable atom is `keepAlive`. Never import a state module from the shell or the route table: the build fails when Effect's atoms reach the shell (`scripts/offline-precache-plugin.ts`). The toolkit takes no Effect.
+- Modules kept free of DOM and network access keep taking `fetch` (or a worker, or a reader) as an argument; the atom asks for the `Fetch` service and passes it in. Unit tests supply services through `testRegistry` and workers through the tool's worker factory atom, and keep their assertions.
+- What starts a run is an input atom with `Atom.withEquality` over exactly what the calculation reads; values a click knows are the function atom's argument, never a `get`.
+
 ## MapLibre 6
 
 - Import MapLibre as a namespace (`import * as maplibregl from 'maplibre-gl'`); v6 has no default export, and a test mock must export names, not `default`.
