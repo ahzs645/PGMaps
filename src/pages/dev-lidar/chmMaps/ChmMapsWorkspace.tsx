@@ -23,7 +23,7 @@ import { cellValue, styleLegend } from '@/lib/rasterSources/style'
 import { crsProjection, windowCellOf, type RasterWindow } from '@/lib/rasterSources/window'
 import { LidarGalleryLayers, LidarLayersControl, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
-import { useLidarFrame } from '../lidarFrame'
+import { useLidarBasemap } from '../lidarFrame'
 import type { AnalysisSummary } from '../types'
 import {
   COMPARED_MAPS,
@@ -140,7 +140,7 @@ function Panel({
   note?: ReactNode
 }) {
   // Every panel shows the workspace's basemap and gallery layers; the first carries the Layers button.
-  const basemap = useLidarFrame()?.basemap ?? 'map'
+  const [basemap] = useLidarBasemap()
   // `onHover` is a state setter and `title` fixed, so the map is told once, when it is made.
   const attach = useCallback(
     (map: MapLibreMap) => {

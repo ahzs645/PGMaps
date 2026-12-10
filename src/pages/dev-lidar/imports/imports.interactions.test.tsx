@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ImportWorkspace } from './ImportWorkspace'
-import { getImportSession, resetImportSession } from './session'
+import { RegistryContext } from '@effect/atom-react'
+import { testRegistry } from '@/lib/state/testing'
+import { importSessionAtom } from './session'
 import { downloadText } from '@/lib/download'
 // Radix's menu needs a DOM; the double is a plain <select> with the same props.
 vi.mock('@/components/ui/styled-select', async (actual) => ({
@@ -29,6 +31,9 @@ vi.mock('@/components/ui/virtual-result-list', () => ({
   ),
 }))
 let renderer: ReactTestRenderer
+// The workspace's registry: the session lasts while it does, as the module-level store did within a test.
+let registry = testRegistry()
+const getImportSession = () => registry.get(importSessionAtom)
 const features = {
   type: 'FeatureCollection',
   features: [0, 1].map((candidate_id) => ({
@@ -49,7 +54,11 @@ const button = (label: string) =>
     .find((n) => n.children.join('') === label)!
 async function mount() {
   await act(async () => {
-    renderer = create(<ImportWorkspace basemap="none" cloudBase="https://example.org/data/lidar/" />)
+    renderer = create(
+      <RegistryContext.Provider value={registry}>
+        <ImportWorkspace basemap="none" cloudBase="https://example.org/data/lidar/" />
+      </RegistryContext.Provider>,
+    )
   })
 }
 async function importFiles(files: File[], label = 'Import LiDAR or processed layers') {
@@ -62,7 +71,8 @@ async function importFiles(files: File[], label = 'Import LiDAR or processed lay
 }
 afterEach(async () => {
   if (renderer) await act(async () => renderer.unmount())
-  resetImportSession()
+  registry.dispose()
+  registry = testRegistry()
   vi.clearAllMocks()
 })
 

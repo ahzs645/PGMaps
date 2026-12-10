@@ -33,7 +33,7 @@ import {
 } from '@/components/ui/map-satellite-imagery'
 import { MAX_DEM_ZOOM, TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
 import { applyBasemapLabels, IMAGERY_ANCHOR, installLidarAnchors, RELIEF_ANCHOR, type Basemap } from './basemaps'
-import { useLidarFrame } from './lidarFrame'
+import { useLidarBasemap, useLidarFrame, useLidarTerrain3d, useLidarTerrain3dOn } from './lidarFrame'
 
 const MAX_PITCH = 75
 
@@ -145,6 +145,8 @@ const ignorePick = () => undefined
  */
 export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapLayersOverlay> }) {
   const frame = useLidarFrame()
+  const [shownBasemap, setBasemap] = useLidarBasemap()
+  const [terrain3d, setTerrain3d] = useLidarTerrain3d()
   const { map } = useMap()
   const [open, setOpen] = useState(false)
   const [galleryOpen, setGalleryOpen] = useState(false)
@@ -153,21 +155,21 @@ export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapL
   const [lastShown, setLastShown] = useState<ImageryBasemap>('map')
   // A pick in *Change* shows the basemap it picks, which the row asks for right after the pick.
   const picked = useRef<ImageryBasemap | null>(null)
-  if (frame && frame.basemap !== 'none' && frame.basemap !== lastShown) setLastShown(frame.basemap)
+  if (frame && shownBasemap !== 'none' && shownBasemap !== lastShown) setLastShown(shownBasemap)
   if (!frame) return null
   const basemap: BasemapChoice = {
-    value: frame.basemap === 'none' ? lastShown : frame.basemap,
+    value: shownBasemap === 'none' ? lastShown : shownBasemap,
     options: IMAGERY_BASEMAPS,
     onChange: (value) => {
       picked.current = value as ImageryBasemap
-      frame.setBasemap(value as ImageryBasemap)
+      setBasemap(value as ImageryBasemap)
     },
-    shown: frame.basemap !== 'none',
+    shown: shownBasemap !== 'none',
     onShownChange: (shown) => {
       const choice = picked.current
       picked.current = null
-      if (!shown) frame.setBasemap('none')
-      else if (!choice && frame.basemap === 'none') frame.setBasemap(lastShown)
+      if (!shown) setBasemap('none')
+      else if (!choice && shownBasemap === 'none') setBasemap(lastShown)
     },
   }
   const mapLayers: MapLayerSwitch[] = (overlays ?? []).map((overlay) => ({
@@ -176,7 +178,7 @@ export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapL
     description: typeof overlay.description === 'string' ? overlay.description : '',
     visible: overlay.checked,
     unavailable: overlay.disabled
-      ? frame.basemap === 'none'
+      ? shownBasemap === 'none'
         ? 'Not drawn while the basemap is hidden'
         : 'Not available on this map now'
       : undefined,
@@ -186,8 +188,8 @@ export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapL
     key: 'terrain3d',
     name: '3D terrain',
     description: 'Light regional terrain (about 20 m), on every LiDAR map',
-    visible: frame.terrain3d,
-    onVisibleChange: frame.setTerrain3d,
+    visible: terrain3d,
+    onVisibleChange: setTerrain3d,
   }
   const gallery: GalleryLayersEntry = {
     state: frame.gallery,
@@ -253,9 +255,8 @@ export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapL
  * tilts the map so the relief shows. Outside the workspace it draws nothing.
  */
 export function LidarTerrain() {
-  const frame = useLidarFrame()
+  const on = useLidarTerrain3dOn()
   const { map, isLoaded } = useMap()
-  const on = !!frame?.terrain3d
   useEffect(() => {
     if (on && map && isLoaded && map.getPitch() < 20) map.easeTo({ pitch: 55, duration: 600 })
   }, [on, map, isLoaded])

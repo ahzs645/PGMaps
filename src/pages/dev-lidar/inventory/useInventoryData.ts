@@ -1,40 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useAtomValue } from '@effect/atom-react'
+import { useState } from 'react'
 import url from './inventory.generated.json?url'
-import type { InventoryData } from './types'
-import { checkInventoryData } from './summary'
+import { inventoryReadAtom } from '../state/products'
+import { shownRead } from '../state/reads'
+
+/** The inventory run, read through `inventoryReadAtom`; shown only while it is of `source`. */
 export function useInventoryData(source?: string) {
-  const [data, setData] = useState<InventoryData | null>(null),
-    [error, setError] = useState(''),
-    [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    let active = true
-    const abort = new AbortController(),
-      timer = setTimeout(() => abort.abort(), 45000)
-    fetch(url, { signal: abort.signal })
-      .then(async (r) => {
-        if (!r.ok) throw Error(`Inventory unavailable (${r.status})`)
-        return r.json()
-      })
-      .then((next) => {
-        checkInventoryData(next, source)
-        if (active) setData(next)
-      })
-      .catch((e) => {
-        if (active) setError(String(e))
-      })
-      .finally(() => clearTimeout(timer))
-    return () => {
-      active = false
-      abort.abort()
-      clearTimeout(timer)
-    }
-  }, [source, attempt])
+  const [attempt, setAttempt] = useState(0)
+  const { data, error } = shownRead(useAtomValue(inventoryReadAtom({ url, source, attempt })))
   return {
     data: data && (!source || data.source_sha256 === source) ? data : null,
     error,
-    retry: () => {
-      setError('')
-      setAttempt((n) => n + 1)
-    },
+    retry: () => setAttempt((n) => n + 1),
   }
 }

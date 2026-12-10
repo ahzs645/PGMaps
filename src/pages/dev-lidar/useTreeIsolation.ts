@@ -1,44 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useKeyedState } from './useKeyedState'
+import { useAtomValue } from '@effect/atom-react'
+import { useMemo, useState } from 'react'
+import { treeIsolationReadAtom } from './state/products'
+import { noRead, shownRead } from './state/reads'
+import { treeCropReadAtom } from './state/trees'
 import treeUrl from './treeIsolation.generated.json?url'
 import { readSourceGrid, sourceCell, sourceValue, toMetric } from '@/lib/lidar/sourceGrids'
 import { crownCells, type TreeIsolation, type CrownFeature, type TreeCrop } from './treeIsolation'
-import { DEFAULT_LOCALE } from '@/lib/format'
 export { treeUrl }
+/** The crown segmentation, read through `treeIsolationReadAtom` once the trees are first asked for. */
 export function useTreeIsolation(enabled: boolean, base: string, hash: string) {
-  const [data, setData] = useState<TreeIsolation | null>(null),
-    [attempt, setAttempt] = useState(0)
-  const requestKey = JSON.stringify([base, hash, attempt])
-  const [error, setError] = useKeyedState(requestKey, () => '', enabled && !!hash)
-  useEffect(() => {
-    if (!enabled || !hash) return
-    let active = true
-    const abort = new AbortController(),
-      timeout = setTimeout(() => abort.abort(), 30000)
-    Promise.all([
-      fetch(treeUrl, { signal: abort.signal }),
-      fetch(new URL('checksums.json', base), { signal: abort.signal }),
-    ])
-      .then(async (responses) => {
-        if (responses.some((r) => !r.ok)) throw Error('Crown data unavailable')
-        const [next, checksums]: [TreeIsolation, Record<string, { sha256: string }>] = (await Promise.all(
-          responses.map((r) => r.json()),
-        )) as never
-        if (next.schema_version !== 1 || next.source_sha256 !== hash) throw Error('Crown source mismatch')
-        for (const [name, digest] of Object.entries(next.input_sha256))
-          if (checksums[name]?.sha256 !== digest) throw Error('Crown input mismatch')
-        if (active) setData(next)
-      })
-      .catch((e) => {
-        if (active) setError(abort.signal.aborted ? 'Crown request timed out' : String(e))
-      })
-      .finally(() => clearTimeout(timeout))
-    return () => {
-      active = false
-      abort.abort()
-      clearTimeout(timeout)
-    }
-  }, [enabled, base, hash, attempt, setError])
+  const [attempt, setAttempt] = useState(0)
+  const request = { treeUrl, checksumsUrl: new URL('checksums.json', base).href, hash, attempt }
+  const { data, error } = shownRead(useAtomValue(enabled && hash ? treeIsolationReadAtom(request) : noRead))
   return { data, error, retry: () => setAttempt((n) => n + 1) }
 }
 export async function isolateTreeReturns(
@@ -137,6 +110,7 @@ export async function isolateTreeReturns(
     loader.destroy()
   }
 }
+/** The selected crown's original returns, read through `treeCropReadAtom` while `enabled`. */
 export function useTreeCrop(
   data: TreeIsolation | null,
   crown: CrownFeature | null,
@@ -145,36 +119,15 @@ export function useTreeCrop(
   cloudUrl: string,
 ) {
   const [attempt, setAttempt] = useState(0)
-  const requestKey = useMemo(
-    () => [data, crown, enabled, base, cloudUrl, attempt],
+  const request = useMemo(
+    () => (enabled && data && crown ? { data, crown, base, cloudUrl, attempt, isolate: isolateTreeReturns } : null),
     [data, crown, enabled, base, cloudUrl, attempt],
   )
-  const [crop, setCrop] = useKeyedState<TreeCrop | null>(requestKey, () => null)
-  const [status, setStatus] = useKeyedState(requestKey, () => '')
-  const [error, setError] = useKeyedState(requestKey, () => '')
-  useEffect(() => {
-    if (!enabled || !data || !crown) return
-    let active = true
-    const abort = new AbortController(),
-      timer = setTimeout(() => abort.abort(), 45000)
-    isolateTreeReturns(data, crown, base, cloudUrl, abort.signal, (s) => {
-      if (active) setStatus(s)
-    })
-      .then((next) => {
-        if (active) {
-          setCrop(next)
-          setStatus(`${next.points.length.toLocaleString(DEFAULT_LOCALE)} cropped original returns`)
-        }
-      })
-      .catch((e) => {
-        if (active) setError(String(e))
-      })
-      .finally(() => clearTimeout(timer))
-    return () => {
-      active = false
-      abort.abort()
-      clearTimeout(timer)
-    }
-  }, [data, crown, enabled, base, cloudUrl, attempt, setCrop, setStatus, setError])
-  return { crop, status, error, retry: () => setAttempt((n) => n + 1) }
+  const { data: progress, error } = shownRead(useAtomValue(request ? treeCropReadAtom(request) : noRead))
+  return {
+    crop: progress?.crop ?? null,
+    status: progress?.status ?? '',
+    error,
+    retry: () => setAttempt((n) => n + 1),
+  }
 }

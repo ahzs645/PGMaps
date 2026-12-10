@@ -1,16 +1,17 @@
+import { useAtom, useAtomValue } from '@effect/atom-react'
 import { createContext, useContext } from 'react'
 import type { LayerGalleryState } from '@/components/layer-gallery/useLayerGallery'
 import type { Basemap } from './basemaps'
+import { basemapAtom, terrain3dAtom, type LidarBasemap } from './state/frame'
 import type { LidarToolId } from './workspaceTools'
 
-/** What every LiDAR tool's sidebar header and map controls need from the workspace around them. */
+/**
+ * The handles every LiDAR tool's sidebar header and map controls need from the workspace around them.
+ * The workspace's map choices (basemap, 3D terrain) are atoms (`state/frame.ts`), read through
+ * `useLidarBasemap` and `useLidarTerrain3d` by the maps that draw them.
+ */
 export interface LidarFrame {
   toolId: LidarToolId
-  basemap: Basemap
-  setBasemap: (basemap: Basemap) => void
-  /** Raise every LiDAR map onto the app's light regional terrain (`RegionalTerrain`). */
-  terrain3d: boolean
-  setTerrain3d: (terrain3d: boolean) => void
   /** Reference layers from the layer gallery, on every LiDAR map (docs/layer-gallery.md); kept in this browser. */
   gallery: LayerGalleryState
   openTool: (id: LidarToolId | undefined) => void
@@ -23,3 +24,16 @@ export const LidarFrameProvider = LidarFrameContext.Provider
 export function useLidarFrame() {
   return useContext(LidarFrameContext)
 }
+
+// The atom's type and the maps' `Basemap` are the same choice; this fails to compile if they part.
+const sameChoice: [Basemap, LidarBasemap] extends [LidarBasemap, Basemap] ? true : never = true
+void sameChoice
+
+/** The workspace's basemap and its setter (`map` outside the workspace). */
+export const useLidarBasemap = (): readonly [Basemap, (basemap: Basemap) => void] => useAtom(basemapAtom)
+
+/** Whether every LiDAR map stands on the regional terrain, and its setter (off outside the workspace). */
+export const useLidarTerrain3d = (): readonly [boolean, (on: boolean) => void] => useAtom(terrain3dAtom)
+
+/** The workspace's 3D terrain choice, for a map that only follows it. */
+export const useLidarTerrain3dOn = () => useAtomValue(terrain3dAtom)

@@ -7,7 +7,7 @@ import { TextButton } from '@/components/ui/text-button'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { RASTER_RAMP_CSS } from './raster'
 import { featureName } from './vector'
-import { getImportSession, setImportSession } from './session'
+import { useImportSessionStore } from './session'
 import type { ImportSession } from './types'
 import { DEFAULT_LOCALE } from '@/lib/format'
 export function ImportSidebar({
@@ -27,6 +27,7 @@ export function ImportSidebar({
   onDownload: () => void
   onFit: () => void
 }) {
+  const { get: getImportSession, set: setImportSession } = useImportSessionStore()
   const [query, setQuery] = useState(''),
     deferred = useDeferredValue(query)
   const layer = session.layers.find((l) => l.id === selected)

@@ -36,7 +36,7 @@ import {
   type CanopyHeatmaps,
 } from './canopyHeatmaps'
 import { sceneOffset } from './roofInspection'
-import { useLidarFrame } from './lidarFrame'
+import { useLidarTerrain3dOn } from './lidarFrame'
 import type { Basemap } from './basemaps'
 import { orderControlStreaming } from './pointStreamingOrder'
 import { groundNear, nextViewGround } from './viewGround'
@@ -106,7 +106,7 @@ export function NativeLidarMap(props: Props) {
   const map = useRef<MapLibreMap | null>(null)
   const lidar = useRef<LidarControl | null>(null)
   // On 3D terrain the points and meshes stand at their own elevations (`sceneOffset`).
-  const onTerrain = useLidarFrame()?.terrain3d ?? false
+  const onTerrain = useLidarTerrain3dOn()
   // On the flat map, the ground under the view's centre (`viewGround.ts`), unless a tree or a
   // benchmark has set the scene's ground.
   const [viewGround, setViewGround] = useState<number | null>(null)
