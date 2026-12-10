@@ -16,6 +16,11 @@ interface EngineeringTableProps extends TableHTMLAttributes<HTMLTableElement> {
    * which would otherwise shrink a row header to a letter a line.
    */
   compact?: boolean
+  /**
+   * The tint of the `aria-selected` row: `rose` (the default, the road designer's schedules) or
+   * `primary` (the theme's accent), for a table whose selection is a choice rather than a station.
+   */
+  selectedTone?: 'rose' | 'primary'
 }
 
 /**
@@ -33,6 +38,7 @@ export function EngineeringTable({
   variant = 'numeric',
   rowHeaders = false,
   compact = false,
+  selectedTone = 'rose',
   ...props
 }: EngineeringTableProps) {
   const text = variant === 'text'
@@ -50,7 +56,10 @@ export function EngineeringTable({
         compact &&
           '[overflow-wrap:normal] [&_td]:px-1 [&_tbody_th]:px-1 [&_tbody_th]:whitespace-normal [&_thead_th]:px-1',
         '[&_tbody_tr:nth-child(even)]:bg-muted/25 [&_tbody_tr:hover]:bg-muted/50',
-        '[&_tbody_tr[aria-selected=true]]:bg-rose-500/15 [&_tbody_tr[aria-selected=true]]:font-medium',
+        selectedTone === 'primary'
+          ? '[&_tbody_tr[aria-selected=true]]:bg-primary/10'
+          : '[&_tbody_tr[aria-selected=true]]:bg-rose-500/15',
+        '[&_tbody_tr[aria-selected=true]]:font-medium',
         className,
       )}
       {...props}

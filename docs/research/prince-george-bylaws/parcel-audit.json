@@ -1,0 +1,99 @@
+{
+  "input_snapshots": {
+    "pgmaps-pinned-parcels.geojson": "40c19112317051cc5cf526245495958b96d9cd153a2282b191cf0ca2a32fe99f",
+    "cadastre-audit.geojson": "e502605c03c9274e851d9d913f0415eeac9b73661eb06fd651049ed2624f3bdf",
+    "zoning-05b1f1f6232a-city.geojson": "2b421de5e1a05921a011ea6f0073a98a2b440a1c9e70ab3f1c3241484b70b223",
+    "city-226a1663da87-city.geojson": "25eb577ae7c0b1df990a8b7f79103ad1272a109118bb9754c6e2183206861366"
+  },
+  "assessment_records": 30634,
+  "city_parcel_features": 33074,
+  "unique_assessment_footprints": 27204,
+  "assessment_records_with_shared_footprint": 3625,
+  "median_city_minus_assessment_centroid_m_east_north": [-1.057, 0.677],
+  "area_review_threshold": "Greater of 5 m² or 1% of the assessment footprint, EPSG:3005",
+  "counts": {
+    "inside_city_zoning_gap": 14993,
+    "matched_pid": 26613,
+    "pid_geometry_difference": 26379,
+    "compared_cadastre_labels_to_assessment": 26491,
+    "compared_schedule_a_by_footprint": 26573,
+    "compared_zone_labels_on_same_city_footprint": 26478,
+    "pid_not_found_in_city": 3193,
+    "multiple_material_zone_codes": 6746,
+    "cadastre_label_vs_assessment_zone_difference": 4777,
+    "schedule_a_zone_difference_by_footprint": 4688,
+    "zone_label_difference_on_same_city_footprint": 137,
+    "no_usable_pid": 828,
+    "partly_outside_city": 16,
+    "outside_city": 1
+  },
+  "example_records": {
+    "J0000020CF": {
+      "city_cadastre_zoning": ["C1l"],
+      "material_schedule_a_codes": ["C1", "C1l"],
+      "city_footprint_material_schedule_a_codes": ["C1", "C1l"],
+      "assessment_area_m2": 32785.935,
+      "schedule_a_overlap_by_code_m2": {
+        "C1": 8718.904,
+        "C1l": 23646.959
+      },
+      "city_cadastre_symmetric_difference_m2": 868.46,
+      "flags": [
+        "multiple_material_zone_codes",
+        "inside_city_zoning_gap",
+        "pid_geometry_difference",
+        "zone_label_difference_on_same_city_footprint"
+      ]
+    },
+    "D0000GLEQ0": {
+      "city_cadastre_zoning": ["C6"],
+      "material_schedule_a_codes": ["C6"],
+      "city_footprint_material_schedule_a_codes": ["C6"],
+      "assessment_area_m2": 3973.672,
+      "schedule_a_overlap_by_code_m2": {
+        "C6": 3640.582
+      },
+      "city_cadastre_symmetric_difference_m2": 250.926,
+      "flags": ["inside_city_zoning_gap", "pid_geometry_difference"]
+    },
+    "A0000MQX4C": {
+      "city_cadastre_zoning": ["P3"],
+      "material_schedule_a_codes": ["P3"],
+      "city_footprint_material_schedule_a_codes": ["P3"],
+      "assessment_area_m2": 5876.041,
+      "schedule_a_overlap_by_code_m2": {
+        "C1": 34.838,
+        "P3": 5755.242
+      },
+      "city_cadastre_symmetric_difference_m2": 239.078,
+      "flags": ["inside_city_zoning_gap", "pid_geometry_difference"]
+    },
+    "A0000MR221": {
+      "city_cadastre_zoning": ["P1", "Z2"],
+      "material_schedule_a_codes": ["P1", "Z2"],
+      "city_footprint_material_schedule_a_codes": ["P1", "Z2"],
+      "assessment_area_m2": 258792.411,
+      "schedule_a_overlap_by_code_m2": {
+        "P1": 7009.823,
+        "Z2": 251269.81
+      },
+      "city_cadastre_symmetric_difference_m2": 76456.369,
+      "flags": ["multiple_material_zone_codes", "pid_geometry_difference"]
+    },
+    "A0000MR4FE": {
+      "city_cadastre_zoning": ["AG", "P4"],
+      "material_schedule_a_codes": ["AG", "P4"],
+      "city_footprint_material_schedule_a_codes": ["AG", "P4"],
+      "assessment_area_m2": 2882193.452,
+      "schedule_a_overlap_by_code_m2": {
+        "AF": 1747.482,
+        "AG": 91396.017,
+        "P4": 2785743.422,
+        "RS2": 286.739,
+        "Z19": 381.96
+      },
+      "city_cadastre_symmetric_difference_m2": 11978.036,
+      "flags": ["multiple_material_zone_codes"]
+    }
+  }
+}

@@ -39,8 +39,18 @@ const answer = async (p: Pack, key: string) => (await decide(releaseQueries(p)))
 describe('solver checks', () => {
   it('finds a rule that can never fire', async () => {
     const p = pack([
-      rule('contradiction', [[{ fact: 'area', op: 'gt', value: { parameter: 'limit' } }, { fact: 'area', op: 'lt', value: 10 }]]),
-      rule('choices', [[{ fact: 'kind', op: 'eq', value: 'A' }, { fact: 'kind', op: 'in', value: ['B', 'C'] }]]),
+      rule('contradiction', [
+        [
+          { fact: 'area', op: 'gt', value: { parameter: 'limit' } },
+          { fact: 'area', op: 'lt', value: 10 },
+        ],
+      ]),
+      rule('choices', [
+        [
+          { fact: 'kind', op: 'eq', value: 'A' },
+          { fact: 'kind', op: 'in', value: ['B', 'C'] },
+        ],
+      ]),
       rule('fine', [[{ fact: 'area', op: 'gt', value: { parameter: 'limit' } }]]),
     ])
     expect((await answer(p, 'contradiction:fires')).answer).toBe('unsat')
@@ -56,7 +66,14 @@ describe('solver checks', () => {
   })
 
   it('finds an exception that can never hold, and one that swallows its rule', async () => {
-    const exception = (id: string, when: unknown) => ({ id, label: id, source: 'reg', provision: '2', kind: 'by-law', when })
+    const exception = (id: string, when: unknown) => ({
+      id,
+      label: id,
+      source: 'reg',
+      provision: '2',
+      kind: 'by-law',
+      when,
+    })
     const p = pack([
       rule('big', [[{ fact: 'area', op: 'gt', value: 50 }]], {
         exceptions: [
@@ -83,8 +100,7 @@ describe('solver checks', () => {
   })
 
   it('orders dated releases by window and keeps them apart from authored ones', () => {
-    const v = (version: string, from: string) =>
-      pack([], { version, coverage: { from, through: '2026-12-31' } })
+    const v = (version: string, from: string) => pack([], { version, coverage: { from, through: '2026-12-31' } })
     const chains = releaseChains([
       v('1.3.20180101', '2018-01-01'),
       v('1.3.2014063001', '2014-06-30'),

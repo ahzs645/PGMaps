@@ -1,0 +1,26 @@
+{
+  "snapshot_date": "2026-12-09",
+  "register_pages": 70,
+  "register_records": 697,
+  "records_by_status": {
+    "indexed": 695,
+    "no_pdf_listed": 2
+  },
+  "pdfs_by_status": {
+    "text_extracted": 615,
+    "ocr_text_extracted": 80
+  },
+  "pdf_pages_indexed": 4586,
+  "pages_with_ocr_text": 788,
+  "pages_with_little_text_after_indexing": 46,
+  "ocr_error_pages": 0,
+  "records_with_register_spatial_signals": 432,
+  "records_with_document_spatial_signals": 329,
+  "gis_review_hints": {
+    "boundary or parcel candidate": 253,
+    "project or finance context": 183,
+    "no spatial signal spotted": 124,
+    "site or layer candidate": 137
+  },
+  "record_links": 432
+}

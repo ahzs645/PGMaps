@@ -1,5 +1,5 @@
 import { InfoTip } from '@/components/ui/info-tip'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { FeatureCollection } from 'geojson'
 import type { StyleSpecification } from 'maplibre-gl'
 import { fitMapToPoints, type LngLatPoint } from '@pgmaps/geo-toolkit/map/map-fit'
@@ -48,10 +48,12 @@ export interface ReviewMapProps {
   onSelect: (id: string) => void
   sketch: MapSketchController
   fitKey: number
+  /** What drawing a block says and offers (Finish, Cancel), over the top of the map while drawing. */
+  drawingBar?: ReactNode
 }
 
 /** The cases with a shape, each coloured by its standing; a click chooses the case. */
-export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey }: ReviewMapProps) {
+export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey, drawingBar }: ReviewMapProps) {
   const CASE_COLOURS = useCaseColours()
   const data = useMemo<FeatureCollection>(() => {
     const byId = new globalThis.Map(summaries.map((s) => [s.id, s]))
@@ -141,6 +143,7 @@ export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey 
         <FitToCases file={file} fitKey={fitKey} />
         <MapVolumeTool />
       </Map>
+      {drawingBar && <div className="pointer-events-none absolute left-2 right-14 top-2 z-10">{drawingBar}</div>}
       {/* Only the standings drawn: a colour no case on the map has is left out, and so is the legend with no shape. */}
       {drawn.length > 0 && (
         <MapLegendPanel title="Cases" collapsible defaultCollapsed="mobile" width="md">

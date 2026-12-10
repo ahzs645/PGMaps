@@ -299,8 +299,14 @@ export function releaseChains(packs: Pack[]): Pack[][] {
       !dated(a)
         ? byVersion(a, b)
         : a.coverage.from !== b.coverage.from
-          ? a.coverage.from < b.coverage.from ? -1 : 1
-          : patch(a) < patch(b) ? -1 : patch(a) > patch(b) ? 1 : 0,
+          ? a.coverage.from < b.coverage.from
+            ? -1
+            : 1
+          : patch(a) < patch(b)
+            ? -1
+            : patch(a) > patch(b)
+              ? 1
+              : 0,
     ),
   )
 }

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { CommandPresentation } from '@/components/interfaces/CommandButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisclosureCard, DisclosureRow } from '@/components/ui/disclosure'
@@ -18,6 +19,12 @@ import { plainQuestion } from '@/lib/legal/review/questionWording'
 import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { splitQuestion } from '@/lib/legal/review/worklist'
 import { caseFootprint, caseGroundKey, caseGroundState, CASE_SCHEDULE, type LegalCase } from '../reviewFile'
+
+/**
+ * Draws one of the tool's shape commands (`drawBlock`, `importShapes`) as a sidebar `CommandButton`, with the page's
+ * own state and handler, so a step offers the command rather than a button of its own.
+ */
+export type ShapeCommands = (id: 'drawBlock' | 'importShapes', presentation?: CommandPresentation) => ReactNode
 
 type State = { status: 'idle' } | { status: 'reading'; stage: string } | { status: 'failed'; error: string }
 
@@ -74,6 +81,7 @@ export function CaseGround({
   onRead,
   onUse,
   onAddCase,
+  shapeCommands,
 }: {
   legalCase: LegalCase
   offers: CaseOffers
@@ -81,19 +89,43 @@ export function CaseGround({
   onUse: (item: FactOffer) => void
   /** Adds a case in another scope on this case's shape and date. */
   onAddCase?: (scope: ReviewScopeId) => void
+  /** Draw block and Import GeoJSON, offered while the case has no shape. */
+  shapeCommands?: ShapeCommands
 }) {
   const [state, setState] = useState<State>({ status: 'idle' })
   const abort = useRef<AbortController | null>(null)
   useEffect(() => () => abort.current?.abort(), [legalCase.id])
 
   const footprint = caseFootprint(legalCase)
-  if (!footprint)
+  if (!footprint && legalCase.shape)
     return (
       <p className="text-xs text-muted-foreground" data-testid="case-ground-none">
-        {legalCase.shape
-          ? `The ground is read on an area; this case’s shape is a ${legalCase.shape.type === 'LineString' || legalCase.shape.type === 'MultiLineString' ? 'line' : 'point'}.`
-          : 'Add a shape to this case (Cases → Import shapes, or draw a block) to read the ground under it and be offered answers.'}
+        The ground is read on an area; this case’s shape is a{' '}
+        {legalCase.shape.type === 'LineString' || legalCase.shape.type === 'MultiLineString' ? 'line' : 'point'}.
       </p>
+    )
+  if (!footprint)
+    return (
+      <div
+        className="space-y-1.5 rounded-md border border-border bg-card p-2 text-xs text-muted-foreground"
+        data-testid="case-ground-none"
+      >
+        <p className="flex items-start gap-1">
+          <span className="min-w-0 flex-1">
+            No shape, so no ground to read. A drawn or imported shape becomes a new case.
+          </span>
+          <InfoTip label="About adding a shape">
+            A block you draw, or the shapes in a GeoJSON file (in the scope chosen in Cases), become new cases with
+            their own answers; this case keeps its own.
+          </InfoTip>
+        </p>
+        {shapeCommands && (
+          <div className="grid grid-cols-2 gap-1.5">
+            {shapeCommands('drawBlock')}
+            {shapeCommands('importShapes', { caption: 'Import GeoJSON…' })}
+          </div>
+        )}
+      </div>
     )
 
   const ground = caseGroundState(legalCase)

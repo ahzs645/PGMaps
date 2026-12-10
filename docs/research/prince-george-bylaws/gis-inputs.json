@@ -1,0 +1,91 @@
+{
+  "parcels": {
+    "snapshot_url": "https://raw.githubusercontent.com/ahzs645/bcdatamapper/565012f75b50abec952a674c2f384f935c6941d3/datascrapers/bc/assessment/source/prince_george_parcels.geojson",
+    "snapshot_file": "prince_george_parcels.geojson",
+    "snapshot_sha256": "a358f44b187dcb5019d7defef92724dbfbd93f151578996938be3d0f65d37a76"
+  },
+  "city": {
+    "city_url": "https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/OpenData_Cadastre/FeatureServer/0",
+    "city_file": "city-226a1663da87-city.geojson",
+    "city_sha256": "25eb577ae7c0b1df990a8b7f79103ad1272a109118bb9754c6e2183206861366"
+  },
+  "zoning": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Land_Use_Planning/FeatureServer/1",
+    "city_file": "zoning-05b1f1f6232a-city.geojson",
+    "city_sha256": "2b421de5e1a05921a011ea6f0073a98a2b440a1c9e70ab3f1c3241484b70b223"
+  },
+  "hbo": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Land_Use_Planning/FeatureServer/4",
+    "city_file": "hbo-4e44add739c6-city.geojson",
+    "city_sha256": "29c347d01d347e1cc006c24e6dfd2f84d01dd81292d058023f7bea770a95697c"
+  },
+  "future": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/53",
+    "city_file": "future-b3c48cc1bcbc-city.geojson",
+    "city_sha256": "38f82f6dde8284d2d979396460d40ce74f127064dfc42927b24a3f4bc28d4266"
+  },
+  "flood": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/51",
+    "city_file": "flood-dd6c4b7a1943-city.geojson",
+    "city_sha256": "d66abde2128d9b0634b845d671dae149d7de2b8cb555007a267d13f048a0c237",
+    "snapshot_url": "https://raw.githubusercontent.com/ahzs645/bcdatamapper/565012f75b50abec952a674c2f384f935c6941d3/datascrapers/citypg/output/ocp_2025_flood_hazard.geojson",
+    "snapshot_file": "ocp_2025_flood_hazard.geojson",
+    "snapshot_sha256": "0388ef36f2e0f1487d298681265928bbebd5d17990e9cdc64f33a89a1dc99f26"
+  },
+  "wildfire": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/48",
+    "city_file": "wildfire-81c15eeffccc-city.geojson",
+    "city_sha256": "c243be01215ba18678784f66c67253b1757d4d7fe4275d2f29d5d0f742a2b37b",
+    "snapshot_url": "https://raw.githubusercontent.com/ahzs645/bcdatamapper/565012f75b50abec952a674c2f384f935c6941d3/datascrapers/citypg/output/ocp_2025_wildfire_development.geojson",
+    "snapshot_file": "ocp_2025_wildfire_development.geojson",
+    "snapshot_sha256": "ff97ad0b2c1d9e574da86775689a1778724743826a664f22e759b699f61eae23"
+  },
+  "slope": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/47",
+    "city_file": "slope-b2d7c04dcee9-city.geojson",
+    "city_sha256": "6f08ab79556124ae14fa375fc9e43da3286353d7f16d57804e4606b454f26a00"
+  },
+  "groundwater": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/50",
+    "city_file": "groundwater-17659d5c06f5-city.geojson",
+    "city_sha256": "559a3f346d2d1d2ef762cd0d83613fa7c8af50dc6a20580b5c2a75882e772f49"
+  },
+  "riparian": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/52",
+    "city_file": "riparian-8ce16bea97f4-city.geojson",
+    "city_sha256": "8c1f52e078f5608d72bfde2f0d57e15082aeeee028cd2348276bb0e9bf17c350"
+  },
+  "dcc": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Administrative_Boundaries/FeatureServer/4",
+    "city_file": "dcc-a597d9f76cbf-city.geojson",
+    "city_sha256": "db423992cd3702c7a179ace8f3182bf4eb2df1275c999129910c10fff05cd0ae"
+  },
+  "bia": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Administrative_Boundaries/FeatureServer/3",
+    "city_file": "bia-5543c57e4a9c-city.geojson",
+    "city_sha256": "7fda0869f48588dfb0b1706832b154cb9390c46867578c9bde35e180f4d02564"
+  },
+  "soil": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Administrative_Boundaries/FeatureServer/6",
+    "city_file": "soil-c6ec575b7d55-city.geojson",
+    "city_sha256": "a54b88f4c4210c43fd95cdadf1bb4b22e506b06453cfa30a5c359cfa75cbf571"
+  },
+  "parking": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/City_Services/FeatureServer/2",
+    "city_file": "parking-794a99517acb-city.geojson",
+    "city_sha256": "8d7b9e75cee370d6a71b9138125252bb197312bcdee64fb99c9652dc18d00ce3"
+  },
+  "garbage": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/City_Services/FeatureServer/1",
+    "city_file": "garbage-3556fac2b5d6-city.geojson",
+    "city_sha256": "25fbaa3622429ade8d862b469753b9ee73b37254e292fe2a72dee6a4832eeeec",
+    "snapshot_url": "https://raw.githubusercontent.com/ahzs645/bcdatamapper/565012f75b50abec952a674c2f384f935c6941d3/datascrapers/citypg/output/garbage_collection_zones.geojson",
+    "snapshot_file": "garbage_collection_zones.geojson",
+    "snapshot_sha256": "7eaf45b53ae5a3161187b5cd701c9a58962fb129e3863c8d55b1bdefc5bebb52"
+  },
+  "servicing": {
+    "city_url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Administrative_Boundaries/FeatureServer/5",
+    "city_file": "servicing-b38f117f87e8-city.geojson",
+    "city_sha256": "3a998721524800f0b53cf3bd47a40492ce5d07c8c872137fdce4a2d2df48b583"
+  }
+}

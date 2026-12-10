@@ -1,0 +1,31 @@
+{
+  "bylaw_number": "8389",
+  "bylaw_link": "https://www.princegeorge.ca/sites/default/files/2023-04/BL8389_BYLAW-ADOPTED.PDF#page=3",
+  "bylaw_sha256": "d77010a8eca605b69871abcaa5da67b5343b1fe866289db2e1bf614a5ede9ffa",
+  "provision": "Sections 1 and 2 and Schedule A",
+  "historical_adjacent_parcel": "Lot A, District Lot 343, Cariboo District Plan 17462",
+  "historical_highway_dedication_plans": ["1268", "17348"],
+  "pgmaps_assessment_feature": "D0000GLEQ0",
+  "tests": {
+    "historical_plan": {
+      "query": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Cadastre/FeatureServer/6/query?where=LegalPlanID+LIKE+%27%2517462%25%27&f=json&returnGeometry=false&outFields=OBJECTID%2CParcelID%2CDistrictLotID%2CLegalPlanID%2CLotID%2CFreeLegal%2CGlobalID",
+      "matches": []
+    },
+    "current_address": {
+      "query": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Cadastre/FeatureServer/6/query?where=CivicAddress+LIKE+%27%251011%25VICTORIA%25%27&f=json&returnGeometry=false&outFields=OBJECTID%2CParcelID%2CDistrictLotID%2CLegalPlanID%2CLotID%2CFreeLegal%2CGlobalID",
+      "matches": [
+        {
+          "OBJECTID": 31924,
+          "ParcelID": "028891830",
+          "DistrictLotID": "343",
+          "LegalPlanID": "EPP14218",
+          "LotID": "1",
+          "FreeLegal": "EXCEPT PLAN EPP14219",
+          "GlobalID": "{BADF6065-997A-417D-9E45-A669F4546AA5}"
+        }
+      ]
+    }
+  },
+  "result": "requires_schedule_geometry",
+  "explanation": "The modern civic-address parcel is a useful locator. The closure area is the portion of highway outlined in Schedule A. Historical plan 17462 had no match in the queried City cadastre, and the current address returned Lot 1, Plan EPP14218."
+}

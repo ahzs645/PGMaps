@@ -28,6 +28,9 @@ test('routes the same proposed road by responsible party and carries evidence in
     await page.getByRole('option', { name: option, exact: typeof option === 'string' }).click()
   }
   await review.getByLabel('Legal assessment date', { exact: true }).fill('2026-11-17')
+  // The pathways are folded under one row while nothing is recorded.
+  const fold = review.getByRole('button', { name: /^Proponent and approval pathways/ })
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click()
   await choose('Responsible party', 'BC Timber Sales / Timber Sales Manager')
   await choose('Activity to review', 'Construct a timber access road')
   await choose('Land status', 'Crown land')

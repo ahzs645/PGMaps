@@ -2,11 +2,14 @@ import { useEffect, useMemo, useRef } from 'react'
 import { formatCompactCurrency } from '@/lib/format'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
 import { Map as PgMap, MapScaleBar, type MapRef } from '@/components/ui/map'
-import { MapFillLayer } from '@/components/ui/map-layers'
+import { MapCircleLayer, MapFillLayer } from '@/components/ui/map-layers'
+import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { interpolateStopColor, stopColor } from '@/lib/valueBands'
 import { PG_CENTER, PG_DEFAULT_ZOOM } from '@/components/ui/map-styles'
 import { VALUE_STOPS, YEAR_STOPS } from '../constants'
 import type { Property, ColorMetric, BoundaryAggregate, BoundaryLevel } from '../types'
+import { TRANSIT_REVIEW_POINTS, TRANSIT_REVIEW_STOPS, UNBC_REVIEW_AREA } from '../bylaws/transitEvidence'
+import { SCHEDULE_J } from '../bylaws/publishedBoundaries'
 
 type ColorScaleMode = 'stepped' | 'continuous'
 
@@ -14,6 +17,11 @@ interface BcAssessmentMapProps {
   properties: Property[]
   colorMetric: ColorMetric
   selectedProperty: Property | null
+  highlightedOverlap?: Property['geometry'] | null
+  showTransitStops: boolean
+  unbcReviewParcels: GeoJSON.FeatureCollection
+  showScheduleJ: boolean
+  amendmentParcels: GeoJSON.FeatureCollection | null
   selectedBoundaryId: string | null
   boundaryLevel: BoundaryLevel
   boundaryData: GeoJSON.FeatureCollection | null
@@ -59,6 +67,11 @@ export function BcAssessmentMap({
   properties,
   colorMetric,
   selectedProperty,
+  highlightedOverlap,
+  showTransitStops,
+  unbcReviewParcels,
+  showScheduleJ,
+  amendmentParcels,
   selectedBoundaryId,
   boundaryLevel,
   boundaryData,
@@ -155,6 +168,23 @@ export function BcAssessmentMap({
     })
   }, [selectedProperty])
 
+  useEffect(() => {
+    if (!showTransitStops) return
+    const points = [
+      ...UNBC_REVIEW_AREA.features[0].geometry.coordinates[0],
+      ...TRANSIT_REVIEW_STOPS.map(({ coordinates }) => coordinates),
+    ]
+    const lng = points.map(([x]) => x)
+    const lat = points.map(([, y]) => y)
+    mapRef.current?.fitBounds(
+      [
+        [Math.min(...lng), Math.min(...lat)],
+        [Math.max(...lng), Math.max(...lat)],
+      ],
+      { padding: 48, maxZoom: 14, duration: 650 },
+    )
+  }, [showTransitStops])
+
   // Find selected feature index (parcels)
   const selectedIdx = useMemo(() => {
     if (!selectedProperty) return null
@@ -163,6 +193,16 @@ export function BcAssessmentMap({
   }, [properties, selectedProperty])
 
   const boundaryLineStyle = getBoundaryLineStyle(boundaryLevel)
+  const bylawOverlap = useMemo<GeoJSON.FeatureCollection>(
+    () =>
+      highlightedOverlap
+        ? {
+            type: 'FeatureCollection',
+            features: [{ type: 'Feature', properties: {}, geometry: highlightedOverlap }],
+          }
+        : EMPTY_FC,
+    [highlightedOverlap],
+  )
 
   return (
     <div className="h-full w-full">
@@ -205,6 +245,56 @@ export function BcAssessmentMap({
           visible={showBoundaries}
           onFeatureClick={onBoundaryClick}
         />
+        <MapFillLayer data={bylawOverlap} fillColor="#0e7490" fillOpacity={0.5} lineColor="#22d3ee" lineWidth={3} />
+        {amendmentParcels && (
+          <MapFillLayer
+            data={amendmentParcels}
+            fillColor={['case', ['get', 'precise'], '#7c3aed', '#d97706']}
+            fillOpacity={0.25}
+            lineColor={['case', ['get', 'precise'], '#6d28d9', '#b45309']}
+            lineWidth={2}
+          />
+        )}
+        {showScheduleJ && (
+          <MapFillLayer data={SCHEDULE_J} fillColor="#0284c7" fillOpacity={0.18} lineColor="#0369a1" lineWidth={2} />
+        )}
+        {showTransitStops && (
+          <>
+            <MapFillLayer
+              data={unbcReviewParcels}
+              fillColor="#d97706"
+              fillOpacity={0.07}
+              lineColor="#b45309"
+              lineWidth={2}
+            />
+            <MapFillLayer
+              data={UNBC_REVIEW_AREA}
+              fillColor="#f59e0b"
+              fillOpacity={0.15}
+              lineColor="#b45309"
+              lineWidth={2}
+            />
+          </>
+        )}
+        {showTransitStops && (
+          <MapCircleLayer
+            data={TRANSIT_REVIEW_POINTS}
+            color={['case', ['get', 'terminalReview'], '#b45309', '#475569']}
+            radius={7}
+            pickPriority={1}
+            hoverHtml={({ id }) => {
+              const stop = TRANSIT_REVIEW_STOPS.find((point) => point.id === id)
+              return stop
+                ? mapTooltipHtml({
+                    title: stop.name,
+                    subtitle: `Route ${stop.route} · six-unit transit screen`,
+                    rows: [['Weekday / Saturday / Sunday departures', stop.departures.join(' / ')]],
+                    footer: stop.terminalReview ? 'Terminal schedule reviewed' : 'Below the frequency threshold',
+                  })
+                : null
+            }}
+          />
+        )}
       </PgMap>
     </div>
   )

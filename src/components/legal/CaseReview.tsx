@@ -1,5 +1,5 @@
 import { reviewOutcome } from '@/lib/legal/review/outcome'
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -74,8 +74,8 @@ const windowText = (pack: Pack) => {
 }
 
 /**
- * One review case: its date and releases, what the review comes to in four numbers, and its rules
- * in two orders. *To do* lists what a reviewer acts on: the rules raised, then the questions still
+ * One review case: what the review comes to (a headline and four numbers) first, then its date, its
+ * approval pathways (folded) and releases, and its rules in two orders. *To do* lists what a reviewer acts on: the rules raised, then the questions still
  * open with the rules each decides (`ReviewWorklist`). *All rules* is the complete record under
  * Acts, Regulations, Orders, and Policy and letters (`ReviewByLaw`). Only questions a rule is
  * waiting on are asked; the rest appear as the answers unlock them (`questions.ts`).
@@ -99,6 +99,7 @@ export function CaseReview({
 }: CaseReviewProps) {
   const [view, setView] = useState<ReviewView>(defaultView)
   const [filter, setFilter] = useState<WorkFilter | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const packs = library.filter((p) => instruments.includes(p.id) && review.selected.includes(releaseKey(p)))
   const inputs = caseInputs(packs, review, measurements, { measures, enteredIn })
   let report: ReturnType<typeof assess> | undefined
@@ -229,8 +230,18 @@ export function CaseReview({
     className: 'px-1',
     pressed: view === 'todo' && filter === part,
     onToggle: () => {
-      setFilter(view === 'todo' && filter === part ? null : part)
+      const activating = !(view === 'todo' && filter === part)
+      setFilter(activating ? part : null)
       setView('todo')
+      // A tile filters the list below it: bring the list into view, or the click looks like it did nothing.
+      if (activating) {
+        window.requestAnimationFrame(() => {
+          const list = rootRef.current?.querySelector<HTMLElement>('[data-testid="review-worklist"]')
+          if (!list || list.getBoundingClientRect().top < window.innerHeight * 0.6) return
+          const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          list.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
+        })
+      }
     },
   })
   const settled = counts.notTriggered + counts.notApplicable
@@ -266,7 +277,32 @@ export function CaseReview({
   ]
   const used = instruments.filter((i) => review.selected.some((k) => instrumentOf(k) === i)).length
   return (
-    <div className="space-y-3" data-testid={testId} data-review-view={view}>
+    <div ref={rootRef} className="space-y-3" data-testid={testId} data-review-view={view}>
+      {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
+      {report && (
+        <div className="space-y-2">
+          <div className="space-y-0.5" data-testid="review-outcome" data-outcome={outcome.kind}>
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+              <span className="min-w-0">{outcome.headline}</span>
+              <InfoTip label="What to do next">
+                <ol className="list-decimal space-y-1 pl-4">
+                  {outcome.next.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              </InfoTip>
+            </p>
+            <p className="text-xs text-muted-foreground">{outcome.next[0]}</p>
+          </div>
+          <StatGroup
+            variant="tiles"
+            size="sm"
+            items={tiles}
+            aria-label="What the review comes to"
+            className="gap-1.5"
+          />
+        </div>
+      )}
       <div className="space-y-2">
         <FormField
           label="Legal assessment date"
@@ -330,43 +366,20 @@ export function CaseReview({
           </p>
         </DisclosureRow>
       </div>
-      {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
       {report && (
-        <>
-          <div className="space-y-0.5" data-testid="review-outcome" data-outcome={outcome.kind}>
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <span className="min-w-0">{outcome.headline}</span>
-              <InfoTip label="What to do next">
-                <ol className="list-decimal space-y-1 pl-4">
-                  {outcome.next.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-              </InfoTip>
-            </p>
-            <p className="text-xs text-muted-foreground">{outcome.next[0]}</p>
-          </div>
-          <StatGroup
-            variant="tiles"
-            size="sm"
-            items={tiles}
-            aria-label="What the review comes to"
-            className="gap-1.5"
-          />
-          <SegmentedControl<ReviewView>
-            label="Order of the review"
-            size="sm"
-            value={view}
-            onChange={(next) => {
-              setView(next)
-              setFilter(null)
-            }}
-            options={[
-              { value: 'todo', label: 'To do', title: 'The rules raised and the questions still open, first' },
-              { value: 'law', label: 'All rules, by law', title: 'Every rule under its Act, regulation or order' },
-            ]}
-          />
-        </>
+        <SegmentedControl<ReviewView>
+          label="Order of the review"
+          size="sm"
+          value={view}
+          onChange={(next) => {
+            setView(next)
+            setFilter(null)
+          }}
+          options={[
+            { value: 'todo', label: 'To do', title: 'The rules raised and the questions still open, first' },
+            { value: 'law', label: 'All rules, by law', title: 'Every rule under its Act, regulation or order' },
+          ]}
+        />
       )}
       {report && view === 'todo' && (
         <ReviewWorklist

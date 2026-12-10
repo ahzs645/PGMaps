@@ -5,7 +5,9 @@ import { unitsFromGroundRead } from '@/lib/legal/ground/fspUnits'
 import { offerHints } from '@/components/legal/GroundOffers'
 import { caseOffers, groundSignals, suggestedAnswers, takeOffer, type FactOffer } from '@/lib/legal/ground/caseOffers'
 import type { GroundRead } from '@/lib/legal/ground/groundRecord'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { landscapeSignals, type LandscapeReview } from '@/lib/legal/review/landscapeSignals'
@@ -13,11 +15,12 @@ import type { ReviewCase } from '@/lib/legal/review/reviewCase'
 import { REVIEW_SCOPES, scopeInstruments, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import type { LegalScenario } from '@/lib/legal/scenarios/scenarios'
-import { approvalFootprintOf, caseGroundState, ENTERED_IN, type LegalCase } from '../reviewFile'
+import { approvalFootprintOf, caseFootprint, caseGroundState, ENTERED_IN, type LegalCase } from '../reviewFile'
 import { CaseGround } from './CaseGround'
 import { CasePlans } from './CasePlans'
 import { CaseScenarioPanel } from './ScenarioSection'
 import { CaseSiteEvidence } from '../site-evidence/CaseSiteEvidence'
+import type { ShapeCommands } from './CaseGround'
 
 /**
  * Step 2: the shared review over the selected case. It asks for any figure its forestry rules read
@@ -32,6 +35,10 @@ export function CaseReviewStep({
   onGroundRead,
   onAddCase,
   landscape,
+  shapeCommands,
+  caseIndex,
+  caseCount,
+  onStepCase,
 }: {
   legalCase: LegalCase | undefined
   library: Pack[]
@@ -45,6 +52,12 @@ export function CaseReviewStep({
   onAddCase?: (scope: ReviewScopeId) => void
   /** A landscape case on the same shape, whose figures a claim may cite (`landscapeOf`). */
   landscape?: LandscapeReview
+  /** Draw block and Import GeoJSON, offered where the case has no shape (`CaseGround`). */
+  shapeCommands?: ShapeCommands
+  /** 0-based index of the current case and total case count for quick Prev/Next stepping. */
+  caseIndex?: number
+  caseCount?: number
+  onStepCase?: (delta: -1 | 1) => void
 }) {
   // The plans mapped over the shape, whose catalogued text a §12.4 or §12.5 claim may cite (`fspSignals`).
   const shownRead = legalCase ? currentRead(caseGroundState(legalCase)) : undefined
@@ -68,15 +81,45 @@ export function CaseReviewStep({
     offers.readOn && onChange(legalCase.id, takeOffer(legalCase.review, library, item, offers.readOn, ENTERED_IN))
   return (
     <div className="space-y-3 px-3 py-3">
-      <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-foreground">
-        <span className="min-w-0">{legalCase.name}</span>
-        <Badge tone="neutral" size="sm">
-          {REVIEW_SCOPES[legalCase.scope].label}
-        </Badge>
-        <InfoTip label="Advisory findings" showLabel className="font-normal">
-          A raised rule asks for review, never that the case fails, and nothing here decides that an exception applies.
-        </InfoTip>
-      </h3>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-foreground">
+          <span className="min-w-0">{legalCase.name}</span>
+          <Badge tone="neutral" size="sm">
+            {REVIEW_SCOPES[legalCase.scope].label}
+          </Badge>
+          <InfoTip label="Advisory findings" showLabel className="font-normal">
+            A raised rule asks for review, never that the case fails, and nothing here decides that an exception
+            applies.
+          </InfoTip>
+        </h3>
+        {onStepCase && caseCount !== undefined && caseIndex !== undefined && caseCount > 1 && (
+          <div role="group" className="flex shrink-0 items-center gap-0.5" aria-label="Switch case">
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Previous case"
+              title="Previous case"
+              onClick={() => onStepCase(-1)}
+            >
+              <ChevronLeft className="size-3.5" aria-hidden="true" />
+            </Button>
+            <span className="px-1 text-2xs tabular-nums text-muted-foreground">
+              {caseIndex + 1}/{caseCount}
+            </span>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Next case"
+              title="Next case"
+              onClick={() => onStepCase(1)}
+            >
+              <ChevronRight className="size-3.5" aria-hidden="true" />
+            </Button>
+          </div>
+        )}
+      </div>
       {scenario && (
         <CaseScenarioPanel
           scenario={scenario}
@@ -84,8 +127,16 @@ export function CaseReviewStep({
           onReplay={(date) => onReplay?.(legalCase.id, date)}
         />
       )}
-      <CaseSiteEvidence key={legalCase.id} legalCase={legalCase} />
-      <CaseGround legalCase={legalCase} offers={offers} onRead={onGroundRead} onUse={use} onAddCase={onAddCase} />
+      {/* Measured on an area only, so a case without one is not offered it. */}
+      {caseFootprint(legalCase) && <CaseSiteEvidence key={`site-evidence:${legalCase.id}`} legalCase={legalCase} />}
+      <CaseGround
+        legalCase={legalCase}
+        offers={offers}
+        onRead={onGroundRead}
+        onUse={use}
+        onAddCase={onAddCase}
+        shapeCommands={shapeCommands}
+      />
       <CasePlans read={ground.kind === 'current' ? ground.read : undefined} />
       <CaseReview
         key={legalCase.id}

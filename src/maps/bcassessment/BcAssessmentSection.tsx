@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { DEFAULT_LOCALE, formatCompactCurrency } from '@/lib/format'
 import { useSearchParams } from 'react-router-dom'
 import { useUrlParamSync } from '@/hooks/useUrlState'
@@ -13,6 +13,14 @@ import { Timeline } from '@/components/ui/timeline'
 import { toggleArrayItem } from '@/hooks/useToggleArray'
 import { BcAssessmentMap } from './components/BcAssessmentMap'
 import { BcAssessmentSidebar, PropertyDetails } from './components/BcAssessmentSidebar'
+import { ParcelBylaws } from './bylaws/ParcelBylaws'
+import { TransitEligibilityPanel } from './bylaws/TransitEligibilityPanel'
+import { UNBC_REVIEW_ASSESSMENT_IDS } from './bylaws/transitEvidence'
+import { useParcelBylaws } from './bylaws/useParcelBylaws'
+import { ZoningAmendmentMap } from './bylaws/ZoningHistoryPanel'
+import { mappedAmendmentPids } from './bylaws/zoningHistory'
+import { normalizePid } from './bylaws/cityLayers'
+import { ZONING_9446 } from './bylaws/publishedBoundaries'
 import { useBcAssessmentData } from './hooks/useBcAssessmentData'
 import { useBoundaryData } from './hooks/useBoundaryData'
 import { useBoundaryAggregates } from './hooks/useBoundaryAggregates'
@@ -117,6 +125,22 @@ export default function BcAssessmentSection() {
   })
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(() => searchParams.get('region'))
   const [showTimeline, setShowTimeline] = useState(false)
+  const [showTransitStops, setShowTransitStops] = useState(() => searchParams.get('sixUnitTransit') === '1')
+  const [showScheduleJ, setShowScheduleJ] = useState(false)
+  const [showAmendments, setShowAmendments] = useState(false)
+  const [includeAmendmentAddresses, setIncludeAmendmentAddresses] = useState(false)
+  const [amendmentYear, setAmendmentYear] = useState('all')
+  const unbcReviewParcels = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: showTransitStops
+        ? properties
+            .filter(({ id }) => UNBC_REVIEW_ASSESSMENT_IDS.has(id))
+            .map(({ id, geometry }) => ({ type: 'Feature', properties: { id }, geometry }))
+        : [],
+    }),
+    [properties, showTransitStops],
+  )
 
   const { boundaryData } = useBoundaryData(boundaryLevel)
 
@@ -174,6 +198,61 @@ export default function BcAssessmentSection() {
     return filteredProperties.find((property) => property.id === visibleSelectedProperty.id) ?? visibleSelectedProperty
   }, [filteredProperties, visibleSelectedProperty])
 
+  const amendmentParcels = useMemo<GeoJSON.FeatureCollection>(() => {
+    const pids = mappedAmendmentPids(amendmentYear)
+    const civicPids = includeAmendmentAddresses ? mappedAmendmentPids(amendmentYear, true) : new Set<string>()
+    const highlights: GeoJSON.Feature[] = filteredBaseProperties.flatMap(({ id, pid, geometry }) => {
+      const key = normalizePid(pid) ?? ''
+      const precise = pids.has(key)
+      return precise || civicPids.has(key) ? [{ type: 'Feature', properties: { id, precise }, geometry }] : []
+    })
+    if (amendmentYear === 'all' || amendmentYear === '2025') {
+      highlights.push(
+        ...ZONING_9446.features.map(
+          ({ geometry, properties }): GeoJSON.Feature => ({
+            type: 'Feature',
+            properties: { ...properties, precise: true },
+            geometry,
+          }),
+        ),
+      )
+    }
+    return {
+      type: 'FeatureCollection',
+      features: highlights,
+    }
+  }, [amendmentYear, filteredBaseProperties, includeAmendmentAddresses])
+
+  const bylawReview = useParcelBylaws(visibleSelectedProperty)
+  const [shownBylawOverlay, setShownBylawOverlay] = useState<{ parcelId: string; overlayId: string } | null>(null)
+  const activeBylawOverlay = shownBylawOverlay?.parcelId === visibleSelectedProperty?.id ? shownBylawOverlay : null
+  const displayedOverlay = activeBylawOverlay?.overlayId
+  const review = bylawReview.result
+  const highlightedOverlap =
+    displayedOverlay === 'city-cadastre'
+      ? review?.cityFootprint
+      : displayedOverlay === 'schedule-k'
+        ? review?.scheduleK?.assessment.geometry
+        : displayedOverlay === 'schedule-k-city'
+          ? review?.scheduleK?.city?.geometry
+          : review?.overlays.find(({ id }) => id === displayedOverlay)?.geometry
+  const parcelBylaws = visibleSelectedProperty && (
+    <ParcelBylaws
+      key={visibleSelectedProperty.id}
+      pid={visibleSelectedProperty.pid}
+      yearBuilt={visibleSelectedProperty.yearBuilt}
+      result={bylawReview.result}
+      error={bylawReview.error}
+      active={activeBylawOverlay?.overlayId ?? null}
+      onRetry={bylawReview.retry}
+      onShow={(overlayId) => {
+        setShownBylawOverlay(
+          activeBylawOverlay?.overlayId === overlayId ? null : { parcelId: visibleSelectedProperty.id, overlayId },
+        )
+      }}
+    />
+  )
+
   // A deep-linked property cannot resolve until its parcel records arrive.
   // Preserve the selection parameter while loading, as the parks section does.
   useUrlParamSync(
@@ -186,6 +265,7 @@ export default function BcAssessmentSection() {
           source: boundarySource === 'census' ? null : boundarySource,
           property: visibleSelectedProperty ? visibleSelectedProperty.id : null,
           region: selectedBoundaryId,
+          sixUnitTransit: showTransitStops ? '1' : null,
         },
   )
 
@@ -226,6 +306,7 @@ export default function BcAssessmentSection() {
   const handleClearSelection = useCallback(() => {
     propertySelection.clear()
     setSelectedBoundaryId(null)
+    setShownBylawOverlay(null)
   }, [propertySelection])
 
   const handlePropertyClick = useCallback(
@@ -236,6 +317,7 @@ export default function BcAssessmentSection() {
       }
       propertySelection.select(property)
       setSelectedBoundaryId(null)
+      setShownBylawOverlay(null)
     },
     [handleClearSelection, effectiveSelectedProperty, propertySelection],
   )
@@ -321,6 +403,26 @@ export default function BcAssessmentSection() {
           filteredProperties={filteredProperties}
           selectedCategories={selectedCategories}
           selectedProperty={selectedDisplayProperty}
+          parcelBylaws={parcelBylaws}
+          transitEligibility={
+            <TransitEligibilityPanel
+              showStops={showTransitStops}
+              onToggleStops={() => setShowTransitStops((show) => !show)}
+              showScheduleJ={showScheduleJ}
+              onToggleScheduleJ={() => setShowScheduleJ((show) => !show)}
+            />
+          }
+          amendmentMap={
+            <ZoningAmendmentMap
+              year={amendmentYear}
+              onYear={setAmendmentYear}
+              shown={showAmendments}
+              onToggle={() => setShowAmendments((show) => !show)}
+              parcels={amendmentParcels.features.filter(({ properties }) => properties?.id).length}
+              includeAddressMatches={includeAmendmentAddresses}
+              onIncludeAddressMatches={setIncludeAmendmentAddresses}
+            />
+          }
           boundaryAggregates={boundaryAggregates}
           searchQuery={searchQuery}
           colorMetric={colorMetric}
@@ -352,6 +454,11 @@ export default function BcAssessmentSection() {
           properties={filteredProperties}
           colorMetric={colorMetric}
           selectedProperty={selectedDisplayProperty}
+          highlightedOverlap={highlightedOverlap}
+          showTransitStops={showTransitStops}
+          unbcReviewParcels={unbcReviewParcels}
+          showScheduleJ={showScheduleJ}
+          amendmentParcels={showAmendments ? amendmentParcels : null}
           selectedBoundaryId={selectedBoundaryId}
           boundaryLevel={boundaryLevel}
           boundaryData={boundaryData}
@@ -386,6 +493,7 @@ export default function BcAssessmentSection() {
         {isMobileViewport && visibleSelectedProperty && (
           <MobileBcAssessmentFeatureCard
             property={selectedDisplayProperty ?? visibleSelectedProperty}
+            parcelBylaws={parcelBylaws}
             onClose={handleClearSelection}
           />
         )}
@@ -410,13 +518,22 @@ export default function BcAssessmentSection() {
   )
 }
 
-function MobileBcAssessmentFeatureCard({ property, onClose }: { property: Property; onClose: () => void }) {
+function MobileBcAssessmentFeatureCard({
+  property,
+  parcelBylaws,
+  onClose,
+}: {
+  property: Property
+  parcelBylaws: ReactNode
+  onClose: () => void
+}) {
   return (
     <MobileFeatureCard cardKey={property.id} title={property.address} subtitle={property.description} onClose={onClose}>
       <PropertyDetails
         property={property}
         className="mt-3 rounded-md border border-blue-300/60 bg-blue-50 p-3 text-blue-900 dark:border-blue-800/60 dark:bg-blue-950/25 dark:text-blue-100"
       />
+      <div className="mt-3">{parcelBylaws}</div>
     </MobileFeatureCard>
   )
 }
