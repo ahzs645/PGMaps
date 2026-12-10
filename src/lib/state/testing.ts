@@ -11,13 +11,18 @@ import { fixedClock } from './clock'
 import { memoryStore } from './memoryStore'
 import { servicesAtom } from './runtime'
 import {
+  DataFiles,
   Fetch,
+  FileReadFailure,
   GeoTiff,
   GeoTiffUnavailable,
+  LocalFiles,
   LocalStore,
+  type DataFilesApi,
   type FetchFn,
   type GeoTiffModule,
   type KeptRecords,
+  type LocalFile,
   type StorePlace,
   type ToolServices,
 } from './services'
@@ -34,6 +39,11 @@ export function testRegistry(
     geoTiff?: () => Promise<GeoTiffModule>
     /** Kept records; `memoryStore()` by default. */
     store?: { open: (place: StorePlace) => KeptRecords }
+    /**
+     * PGMaps' data files. By default a path is its own URL and every read fails the test ("This
+     * test gave no data files."); give the readers the test needs.
+     */
+    dataFiles?: Partial<DataFilesApi>
     /** Fixes the clock at this instant (`localDay`, `isoNow`). */
     now?: number | Date
     /** Replaces every service above. */
@@ -57,12 +67,50 @@ export function testRegistry(
           : Effect.fail(new GeoTiffUnavailable({ message: 'This test gave no GeoTIFF reader.' })),
       }),
       Layer.succeed(LocalStore, options.store ?? memoryStore()),
+      Layer.succeed(DataFiles, {
+        url: (path) => path,
+        json: () => Promise.reject(Error('This test gave no data files.')),
+        bytes: () => Promise.reject(Error('This test gave no data files.')),
+        studyArea: () => Promise.reject(Error('This test gave no data files.')),
+        ...options.dataFiles,
+      }),
+      Layer.succeed(LocalFiles, testLocalFiles(geoTiff)),
     )
   if (options.now !== undefined) {
     const millis = typeof options.now === 'number' ? options.now : options.now.getTime()
     services = Layer.merge(services, Layer.succeed(Clock.Clock, fixedClock(millis)))
   }
   return AtomRegistry.make({ initialValues: [...(options.initialValues ?? []), [servicesAtom, services]] })
+}
+
+/**
+ * Files in a test are the runtime's own `Blob`s (Node has them), read whole or by slice. A GeoTIFF
+ * is opened from its bytes with the test's GeoTIFF module (`testRegistry({ geoTiff })`), since
+ * `fromBlob` needs a `FileReader` Node lacks.
+ */
+function testLocalFiles(geoTiff: (() => Promise<GeoTiffModule>) | undefined) {
+  type Sliceable = { slice: (start?: number, end?: number) => Sliceable; arrayBuffer: () => Promise<ArrayBuffer> }
+  const bytes = (file: LocalFile, range?: { start: number; end: number }) =>
+    Effect.tryPromise({
+      try: () => {
+        const blob = file as unknown as Sliceable
+        return (range ? blob.slice(range.start, range.end) : blob).arrayBuffer()
+      },
+      catch: (error) => new FileReadFailure({ message: error instanceof Error ? error.message : 'Unreadable.' }),
+    })
+  return {
+    bytes,
+    geoTiff: (file: LocalFile) =>
+      geoTiff
+        ? Effect.flatMap(bytes(file), (buffer) =>
+            Effect.tryPromise({
+              try: async () => (await geoTiff()).fromArrayBuffer(buffer),
+              catch: (error) =>
+                new FileReadFailure({ message: error instanceof Error ? error.message : 'Not a GeoTIFF.' }),
+            }),
+          )
+        : Effect.fail(new FileReadFailure({ message: 'This test gave no GeoTIFF reader.' })),
+  }
 }
 
 /**

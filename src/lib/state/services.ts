@@ -68,9 +68,75 @@ export class LocalStore extends Context.Service<LocalStore, { readonly open: (pl
   'pgmaps/LocalStore',
 ) {}
 
+/** A study area's regions as one collection (`studyAreaRegionsToFeatureCollection`). */
+export type StudyAreaCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon>
+
+/** PGMaps' own data files, as the browser reaches them. */
+export interface DataFilesApi {
+  /** A `/data/...` path resolved for this deploy and its data hosts (`withBase`, `docs/data-hosts.md`). */
+  readonly url: (path: string) => string
+  /** A data file's JSON, gzip inflated and a static host's HTML fallback refused (`fetchJson`). */
+  readonly json: <T>(path: string, signal?: AbortSignal) => Promise<T>
+  /** A data file's bytes (`fetchBytes`); a missing file rejects with `status` 404 (`dataFileStatus`). */
+  readonly bytes: (path: string, signal?: AbortSignal) => Promise<Uint8Array>
+  /**
+   * A study area's regions (`loadStudyAreaRegions(source, level)`) as one collection. `source` and
+   * `level` are `@/lib/studyArea`'s `BoundarySource` and `RegionLevel`, kept strings here so this
+   * module imports nothing from the study area's modules.
+   */
+  readonly studyArea: (source: string, level: string, signal?: AbortSignal) => Promise<StudyAreaCollection>
+}
+
+/**
+ * PGMaps' data files (`docs/state-atoms.md`, **Services**): what `withBase`, `fetchJson`,
+ * `fetchBytes` and the study-area loaders give a page, for atoms. Every data URL still goes through
+ * `withBase` (AGENTS.md, **Data hosts**): the browser's layer is those functions.
+ */
+export class DataFiles extends Context.Service<DataFiles, DataFilesApi>()('pgmaps/DataFiles') {}
+
+/** The HTTP status a data file's read failed with (404 for a missing file), if it says one. */
+export const dataFileStatus = (error: unknown): number | undefined => {
+  const status = typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined
+  return typeof status === 'number' ? status : undefined
+}
+
+/**
+ * A file the person chose: a browser `File` or `Blob`, held by a portable module without naming
+ * either. Only the `LocalFiles` service reads one.
+ */
+export interface LocalFile {
+  readonly size: number
+  readonly name?: string
+  readonly type?: string
+}
+
+/** An opened GeoTIFF (`geotiff`'s `GeoTIFF`). Close it when done (`close()`). */
+export type GeoTiffFile = Awaited<ReturnType<GeoTiffModule['fromArrayBuffer']>>
+
+/** A chosen file could not be read; `message` is what the page prints. */
+export class FileReadFailure extends Data.TaggedError('FileReadFailure')<{ readonly message: string }> {}
+
+/**
+ * Files the person chose (`docs/state-atoms.md`, **Services**). In the browser a GeoTIFF is opened
+ * with `fromBlob` after PGMaps' decoders are registered, so it is read in slices and never whole.
+ */
+export class LocalFiles extends Context.Service<
+  LocalFiles,
+  {
+    /** The file's bytes, or `[start, end)` of them. */
+    readonly bytes: (
+      file: LocalFile,
+      range?: { start: number; end: number },
+    ) => Effect.Effect<ArrayBuffer, FileReadFailure>
+    /** The file opened as a GeoTIFF. The caller closes it. */
+    readonly geoTiff: (file: LocalFile) => Effect.Effect<GeoTiffFile, FileReadFailure>
+  }
+>()('pgmaps/LocalFiles') {}
+
 /**
  * Every service a tool's atoms may ask for. Add a capability here, then its browser layer in
- * `web/services.ts` and its test default in `testing.ts`. The clock is Effect's own (`effect/Clock`,
- * read through `clock.ts`), present in every runtime; a test fixes it with `testRegistry({ now })`.
+ * `web/services.ts`, its refusal in `runtime.ts`'s `missingServices` and its test default in
+ * `testing.ts`. The clock is Effect's own (`effect/Clock`, read through `clock.ts`), present in every
+ * runtime; a test fixes it with `testRegistry({ now })`.
  */
-export type ToolServices = Fetch | GeoTiff | LocalStore
+export type ToolServices = Fetch | GeoTiff | LocalStore | DataFiles | LocalFiles

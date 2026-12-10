@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { localDay, localDayOf } from './clock'
 import { memoryStore } from './memoryStore'
 import { toolRuntime } from './runtime'
-import { GeoTiff, LocalStore, type StorePlace } from './services'
+import { DataFiles, dataFileStatus, GeoTiff, LocalFiles, LocalStore, type StorePlace } from './services'
 import { settled, settledValue, testRegistry } from './testing'
 import { AtomRegistry } from 'effect/reactivity'
 import { indexedDbStore } from './web/indexedDbStore'
@@ -37,6 +37,22 @@ describe('services', () => {
     await expect(settledValue(testRegistry(), open)).rejects.toThrow(/gave no GeoTIFF reader/)
     const module = { fromArrayBuffer: () => null } as never
     expect(await settledValue(testRegistry({ geoTiff: async () => module }), open)).toBe(module)
+  })
+
+  it('refuses data files and chosen files with no services, and a test’s data files fail unless given', async () => {
+    const json = toolRuntime.atom(
+      Effect.flatMap(DataFiles, (files) => Effect.tryPromise(() => files.json<number>('/data/x.json'))),
+    )
+    const bytes = toolRuntime.atom(
+      Effect.flatMap(LocalFiles, (files) => files.bytes(new Blob(['abc']), { start: 1, end: 3 })),
+    )
+    await expect(settledValue(AtomRegistry.make(), json)).rejects.toThrow()
+    await expect(settledValue(AtomRegistry.make(), bytes)).rejects.toThrow(/No file reader was given/)
+    await expect(settledValue(testRegistry(), json)).rejects.toThrow()
+    expect(await settledValue(testRegistry({ dataFiles: { json: async () => 7 as never } }), json)).toBe(7)
+    expect(new TextDecoder().decode(await settledValue(testRegistry(), bytes))).toBe('bc')
+    expect(dataFileStatus(Object.assign(Error('Gone.'), { status: 404 }))).toBe(404)
+    expect(dataFileStatus(Error('No status.'))).toBeUndefined()
   })
 
   it('keeps records in memory for one registry', async () => {

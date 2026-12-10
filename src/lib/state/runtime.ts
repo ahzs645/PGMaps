@@ -9,7 +9,17 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { Atom } from 'effect/reactivity'
-import { Fetch, GeoTiff, GeoTiffUnavailable, LocalStore, StoreFailure, type ToolServices } from './services'
+import {
+  DataFiles,
+  Fetch,
+  FileReadFailure,
+  GeoTiff,
+  GeoTiffUnavailable,
+  LocalFiles,
+  LocalStore,
+  StoreFailure,
+  type ToolServices,
+} from './services'
 
 const missing = (service: string) =>
   `No ${service} was given: mount the tool in ToolState, or give the test registry one.`
@@ -23,6 +33,16 @@ export const missingServices: Layer.Layer<ToolServices> = Layer.mergeAll(
       const refuse = Effect.fail(new StoreFailure({ message: missing('local store') }))
       return { get: () => refuse, set: () => refuse, remove: () => refuse, keys: refuse }
     },
+  }),
+  Layer.succeed(DataFiles, {
+    url: (path) => path,
+    json: () => Promise.reject(Error(missing('data file reader'))),
+    bytes: () => Promise.reject(Error(missing('data file reader'))),
+    studyArea: () => Promise.reject(Error(missing('data file reader'))),
+  }),
+  Layer.succeed(LocalFiles, {
+    bytes: () => Effect.fail(new FileReadFailure({ message: missing('file reader') })),
+    geoTiff: () => Effect.fail(new FileReadFailure({ message: missing('file reader') })),
   }),
 )
 
