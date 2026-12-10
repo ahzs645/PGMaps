@@ -61,9 +61,12 @@ beforeEach(() => {
   vi.stubGlobal('window', withWindowTimers(new EventTarget()))
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
 })
-afterEach(() => {
+afterEach(async () => {
   if (tree) act(() => tree!.unmount())
   tree = undefined
+  // The app registry lets go of the portal session (`state/portalSession.ts`) a task after the last
+  // reader unmounts; let it, so the next test's window starts a session of its own.
+  await new Promise((resolve) => setImmediate(resolve))
   vi.unstubAllGlobals()
 })
 

@@ -588,3 +588,7 @@ src/maps/pgdata/state/bcer.ts
 src/maps/pgdata/state/transit.ts
 src/maps/pgdata/state/water.ts
 src/maps/pgdata/state/warsWinterRange.ts
+
+# Nechako (/dev/nechako, /dev/nechako/portal): its portable state modules (docs/state-atoms.md)
+src/maps/nechako/state/portalSession.ts
+src/maps/nechako/state/localWorkbench.ts
