@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
@@ -62,14 +63,24 @@ import {
   removeCase,
   scenarioReviewFile,
   summarize,
-  saveCaseGroundRead,
   updateCase,
   type ReviewFile,
 } from './reviewFile'
 import { CaseReviewStep } from './steps/CaseReviewStep'
 import { CasesStep } from './steps/CasesStep'
 import { ReleasesStep } from './steps/ReleasesStep'
-import { storeReview } from './store'
+import {
+  fitKeyAtom,
+  newCaseScopeAtom,
+  openNotesAtom,
+  reviewFileAtom,
+  reviewStart,
+  saveErrorAtom,
+  savingAtom,
+  selectedCaseAtom,
+} from './state/review'
+import { reviewWebBindings } from './state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
 import { REVIEW_COLUMNS, REVIEW_WORKSPACE, type ReviewPane } from './workspace'
 
 const failure = (e: unknown) => (e instanceof Error ? e.message : 'The file could not be read.')
@@ -107,27 +118,30 @@ export interface LegalReviewToolProps {
  * review against the releases its scope starts with, on the map and in one findings table. Arranged by the shared
  * interface kit (`docs/workspace-interfaces.md`) like the road designer, visual quality and the block planner.
  */
-export default function LegalReviewTool({
-  layouts,
-  initialInterface,
-  layoutsFallback,
-  initialFile,
-  initialNotes,
-  storageBroken,
-}: LegalReviewToolProps) {
+export default function LegalReviewTool(props: LegalReviewToolProps) {
+  return (
+    <ToolState
+      initialValues={[...reviewStart(props.initialFile, props.initialNotes, props.storageBroken), ...reviewWebBindings]}
+    >
+      <LegalReviewPage {...props} />
+    </ToolState>
+  )
+}
+
+/**
+ * The page inside its registry. The review, its notes, the case chosen, the scope of new cases and the map's framing are
+ * atoms (`state/review.ts`), started from the props; keeping the review in this browser is `reviewSaveAtom`.
+ */
+function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFile }: LegalReviewToolProps) {
   const navigate = useNavigate()
   // --- The review --------------------------------------------------------------------------------
-  const [file, setFile] = useState(initialFile)
-  const [notes, setNotes] = useState(initialNotes)
-  const [selected, setSelected] = useState<string | null>(initialFile.cases[0]?.id ?? null)
-  const [scope, setScope] = useState<ReviewScopeId>('block')
-  const [fitKey, setFitKey] = useState(0)
-  const [saveError, setSaveError] = useState(
-    storageBroken
-      ? 'The stored review could not be opened, so nothing is saved in this browser until you open or start one.'
-      : '',
-  )
-  const [saving, setSaving] = useState(!storageBroken)
+  const [file, setFile] = useAtom(reviewFileAtom)
+  const [notes, setNotes] = useAtom(openNotesAtom)
+  const [selected, setSelected] = useAtom(selectedCaseAtom)
+  const [scope, setScope] = useAtom(newCaseScopeAtom)
+  const [fitKey, setFitKey] = useAtom(fitKeyAtom)
+  const saveError = useAtomValue(saveErrorAtom)
+  const setSaving = useAtomSet(savingAtom)
   const [notice, setNotice] = useState<Notice | null>(null)
   const inform = (text: string, at: ReviewFile, undo?: () => void) => setNotice({ text, tone: 'info', at, undo })
   const fail = (e: unknown) => setNotice({ text: failure(e), tone: 'error' })
@@ -135,16 +149,6 @@ export default function LegalReviewTool({
   const library = useLibrary(defaults)
   const summaries = useMemo(() => summarize(file, library), [file, library])
   const current = file.cases.find((c) => c.id === selected)
-
-  useEffect(() => {
-    if (!saving) return
-    const timer = window.setTimeout(() => {
-      storeReview(file)
-        .then(() => setSaveError(''))
-        .catch(() => setSaveError('This browser did not keep the review. Save the review file to keep a copy.'))
-    }, 400)
-    return () => window.clearTimeout(timer)
-  }, [file, saving])
 
   const replaceFile = (next: ReviewFile, nextNotes: string[] = []) => {
     setFile(next)
@@ -167,7 +171,7 @@ export default function LegalReviewTool({
         fail(e)
       }
     },
-    [file, library],
+    [file, library, setFile, setSelected],
   )
 
   function updatePitField(id: string, field: 'recordReferences' | 'pitAnswers', key: string, value: string) {
@@ -213,7 +217,7 @@ export default function LegalReviewTool({
         return null
       }
     },
-    [file, library],
+    [file, library, setFile, setFitKey, setSelected],
   )
   /** A case moved to another of its scenario's dates: rebuilt from the scenario while it holds only its answers. */
   const replay = (id: string, date: string) => {
@@ -772,7 +776,6 @@ export default function LegalReviewTool({
               onReplay={replay}
               onReference={(id, key, value) => updatePitField(id, 'recordReferences', key, value)}
               onPitAnswer={(id, key, value) => updatePitField(id, 'pitAnswers', key, value)}
-              onGroundRead={(read) => setFile((f) => saveCaseGroundRead(f, read))}
               landscape={current ? landscapeOf(file, current, library) : undefined}
               shapeCommands={sidebarCommand}
               caseIndex={current ? file.cases.findIndex((c) => c.id === current.id) : undefined}
