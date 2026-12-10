@@ -330,19 +330,6 @@ export function symbolStyleForShape(style: SymbolStyle, shape: 'point' | 'line' 
   return kept
 }
 
-let copied: SymbolStyle | null = null
-const copyListeners = new Set<() => void>()
-/** The look last copied on this page, for pasting onto another layer. Kept in memory only. */
-export const copiedSymbolStyle = () => copied
-export function copySymbolStyle(style: SymbolStyle | null): void {
-  copied = style && !symbolStyleIsEmpty(style) ? { ...style } : null
-  for (const listener of copyListeners) listener()
-}
-export function onCopiedSymbolStyle(listener: () => void): () => void {
-  copyListeners.add(listener)
-  return () => copyListeners.delete(listener)
-}
-
 /** A style with one value changed; `undefined` returns that value to the layer's default. */
 export function withSymbolStyle<K extends keyof SymbolStyle>(
   style: SymbolStyle | undefined,
