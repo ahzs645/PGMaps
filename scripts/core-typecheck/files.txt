@@ -650,3 +650,4 @@ src/maps/scorebuilder/state/reads.ts
 # leaving out its web bindings (`src/pages/dev-forestry/state/web.ts`).
 src/pages/dev-forestry/state/scene.ts
 src/pages/dev-forestry/state/analysis.ts
+src/pages/dev-forestry/state/exportPackage.ts

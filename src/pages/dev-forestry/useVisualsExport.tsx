@@ -1,5 +1,14 @@
 import { groupIdForName } from './viewGroups'
+import {
+  exportOpeningAtom,
+  figureRendererAtom,
+  openedOn,
+  openedOnPackage,
+  packageRecipeIdAtom,
+  withOpen,
+} from './state/exportPackage'
 import { savedViewPitch } from './viewCamera'
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { standFileSummary, standTreeCsv, standTreeGeoJson, type PrescribedStandFile } from './stand/standExport'
@@ -273,37 +282,32 @@ type BeforeRenders = {
   notes: string[]
 }
 
-/** Whether Save & export is open and on which output; made before the panels that open it. */
+/**
+ * Whether Save & export is open and on which output, and the package's two choices, made before the panels that open
+ * it (`state/exportPackage.ts`): the views panel says who draws the figures while the dialog is closed, and a project
+ * file keeps and restores the renderer and the recipe.
+ */
 export function useExportOpener() {
-  const [open, setOpen] = useState(false)
-  const [initialOutput, setInitialOutput] = useState<VisualsExport>('block-note')
-  // Opened on the package's entry rather than an output (*Figures drawn by · Change* in the views panel).
-  const [initialPackage, setInitialPackage] = useState(false)
-  // Who draws the figures of the sheet, the document and the report: PGMaps as saved, or another engine. Held here,
-  // made before the panels, so the views panel can say it while the dialog is closed.
-  const [figureRenderer, setFigureRenderer] = useState<FigureRendererId>('pgmaps')
-  // The package's recipe, held here beside the renderer so a project file can keep and restore both.
-  const [packageRecipeId, setPackageRecipeId] = useState<string | null>(null)
-  const openExport = useCallback((kind: VisualsExport = 'block-note') => {
-    setInitialOutput(kind)
-    setInitialPackage(false)
-    setOpen(true)
-  }, [])
-  const openPackage = useCallback(() => {
-    setInitialPackage(true)
-    setOpen(true)
-  }, [])
+  const opening = useAtomValue(exportOpeningAtom)
+  const setOpening = useAtomSet(exportOpeningAtom)
+  const figureRenderer = useAtomValue(figureRendererAtom)
+  const setFigureRenderer = useAtomSet(figureRendererAtom)
+  const packageRecipeId = useAtomValue(packageRecipeIdAtom)
+  const setPackageRecipeId = useAtomSet(packageRecipeIdAtom)
+  const setOpen = useCallback((open: boolean) => setOpening((current) => withOpen(current, open)), [setOpening])
+  const openExport = useCallback((kind: VisualsExport = 'block-note') => setOpening(openedOn(kind)), [setOpening])
+  const openPackage = useCallback(() => setOpening(openedOnPackage), [setOpening])
   return {
-    open,
+    open: opening.open,
     setOpen,
-    initialOutput,
-    initialPackage,
+    initialOutput: opening.initialOutput,
+    initialPackage: opening.initialPackage,
     openExport,
     openPackage,
     figureRenderer,
-    setFigureRenderer,
+    setFigureRenderer: useCallback((id: FigureRendererId) => setFigureRenderer(id), [setFigureRenderer]),
     packageRecipeId,
-    setPackageRecipeId,
+    setPackageRecipeId: useCallback((id: string | null) => setPackageRecipeId(id), [setPackageRecipeId]),
   }
 }
 export type ExportOpener = ReturnType<typeof useExportOpener>
