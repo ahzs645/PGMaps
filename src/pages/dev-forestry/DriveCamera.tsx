@@ -18,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { useMap } from '@/components/ui/map'
+import { useEyeLevelCamera } from '@pgmaps/geo-toolkit/eye-level/react'
 import { MapOverlay } from '@/components/ui/map-panels'
 import { PlaybackControls } from '@/components/ui/playback-controls'
 import { cn } from '@/lib/utils'
@@ -117,7 +118,6 @@ const BAR_BOTTOM =
 
 export function DriveCamera(props: Props) {
   const { map, isLoaded } = useMap()
-  const controllerRef = useRef<DriveController | null>(null)
   const [status, setStatus] = useState<DriveStatus>('waiting-for-terrain')
   const [view, setView] = useState(() => props.restoredLook ?? { yaw: 0, tilt: 0 })
   // Walking off the road: an offset the render loop moves while keys are held.
@@ -170,13 +170,6 @@ export function DriveCamera(props: Props) {
   // below being torn down and rebuilt, which would restart playback per render.
   const viewRef = useRef(view)
   const propsRef = useRef(props)
-  // Wakes the camera's frame loop, which sleeps while nothing moves (`DRIVE_AWAKE_MS`).
-  const wakeRef = useRef<() => void>(() => {})
-  useEffect(() => {
-    viewRef.current = view
-    propsRef.current = props
-    wakeRef.current()
-  })
   const coordinates = useMemo(
     () => props.roadCoordinates ?? props.stations.map((p): [number, number] => [p.lng, p.lat]),
     [props.roadCoordinates, props.stations],
@@ -188,9 +181,6 @@ export function DriveCamera(props: Props) {
   useEffect(() => {
     propsRef.current.onStatusChange?.(status)
   }, [status])
-  useEffect(() => {
-    controllerRef.current?.seek(propsRef.current.seekMeters)
-  }, [props.seekVersion]) // reports do not trigger seeks
   useEffect(() => {
     if (!map || !isLoaded || !props.active || !props.verticalFovDegrees) return
     const previous = map.getVerticalFieldOfView()
@@ -222,52 +212,41 @@ export function DriveCamera(props: Props) {
       map.triggerRepaint()
     }
   }, [map, isLoaded, props.active, lensHfov])
-  useEffect(() => {
-    if (!props.active || !map || !isLoaded || !path.length) return
-    const controller = new DriveController(map as unknown as DriveMap, path, props.stations, props.elevation)
-    controllerRef.current = controller
-    controller.start(propsRef.current.seekMeters)
-    let frame = 0,
-      disposed = false
-    const budget = new PreviewFrameBudget()
+  // The camera's lifecycle and frame loop are the toolkit's eye-level view (`useEyeLevelCamera`). The loop runs every
+  // frame only while something can move the camera: playing, a walk key held, the camera not yet placed (terrain
+  // loading), or within `DRIVE_AWAKE_MS` of a change (a look, a prop, a resize, map data). A still road view then asks
+  // the page for no frames: it drew about 120 a second while an export waited on it.
+  const runRef = useRef<{ controller: DriveController; budget: PreviewFrameBudget; downgraded: boolean } | null>(null)
+  const { controllerRef, wake } = useEyeLevelCamera<DriveController>({
+    map: isLoaded ? map : null,
+    active: props.active,
+    path,
+    stations: props.stations,
+    elevation: props.elevation,
+    startDistance: props.seekMeters,
+    createController: (eyeMap, line, stations, elevation) =>
+      new DriveController(eyeMap as DriveMap, line, stations, elevation),
+    awakeMs: DRIVE_AWAKE_MS,
     // The road view may be in another window (*Open panel in a separate window or tab*): its frames and whether it is
-    // hidden are that window's, never the page's, or a road view in a tab stopped with the page behind it.
-    const view = map.getContainer().ownerDocument.defaultView ?? window
-    const started = performance.now()
-    let previousFrame = 0,
-      downgraded = false
-    // The loop runs every frame only while something can move the camera: playing, a walk key held, the camera not
-    // yet placed (terrain loading), or within `DRIVE_AWAKE_MS` of a change (a look, a prop, a resize, map data). A
-    // still road view then asks the page for no frames: it drew about 120 a second while an export waited on it.
-    let awakeUntil = performance.now() + DRIVE_AWAKE_MS
-    const wake = () => {
-      awakeUntil = performance.now() + DRIVE_AWAKE_MS
-      if (frame || disposed) return
-      // A sleep is not a slow frame, and a walker does not leap the time it slept.
-      previousFrame = 0
-      frame = view.requestAnimationFrame(render)
-    }
-    wakeRef.current = wake
-    const render = (time: number) => {
-      frame = 0
-      if (disposed) return
+    // hidden are that window's (`view`), never the page's, or a road view in a tab stopped with the page behind it.
+    frame: ({ time, dt, gapMs, startedAt, controller, view }) => {
+      if (runRef.current?.controller !== controller)
+        runRef.current = { controller, budget: new PreviewFrameBudget(), downgraded: false }
+      const run = runRef.current
       const current = propsRef.current
       if (
-        !downgraded &&
+        !run.downgraded &&
         current.onSlowFrames &&
         current.playing &&
         current.forestReady &&
         !view.document.hidden &&
-        time - started > 5000 &&
-        previousFrame &&
-        budget.push(time - previousFrame)
+        time - startedAt > 5000 &&
+        gapMs !== null &&
+        run.budget.push(gapMs)
       ) {
-        downgraded = true
+        run.downgraded = true
         current.onSlowFrames?.()
       }
-      // Up to the controller's own stall limit, so a slow frame rate does not slow the walker down.
-      const dt = previousFrame ? Math.min(0.5, (time - previousFrame) / 1000) : 0
-      previousFrame = time
       const held = heldRef.current
       if (current.playing && (walkRef.current.east || walkRef.current.north)) {
         walkRef.current = NO_WALK
@@ -292,9 +271,22 @@ export function DriveCamera(props: Props) {
       const options: DriveOptions = { ...current, ...viewRef.current, walk, onStatus: setStatus }
       controller.tick(time, options)
       if (current.liveEye) current.liveEye.current = controller.placed
-      if (current.playing || held.size > 0 || controller.currentStatus !== 'ready' || time < awakeUntil)
-        frame = view.requestAnimationFrame(render)
-    }
+      return current.playing || held.size > 0
+    },
+  })
+  // Wakes the camera's frame loop, which sleeps while nothing moves (`DRIVE_AWAKE_MS`).
+  useEffect(() => {
+    viewRef.current = view
+    propsRef.current = props
+    wake()
+  })
+  useEffect(() => {
+    controllerRef.current?.seek(propsRef.current.seekMeters)
+  }, [props.seekVersion, controllerRef]) // reports do not trigger seeks
+  // The page's own controls: pointer look, walking and keys. They wake the camera's loop.
+  useEffect(() => {
+    if (!props.active || !map || !isLoaded || !path.length) return
+    const view = map.getContainer().ownerDocument.defaultView ?? window
     const canvas = map.getCanvas()
     const oldTouchAction = canvas.style.touchAction
     canvas.style.touchAction = 'none'
@@ -361,8 +353,6 @@ export function DriveCamera(props: Props) {
     const hidden = () => {
       if (view.document.hidden) propsRef.current.onPause?.()
     }
-    map.on('data', wake)
-    map.on('resize', wake)
     canvas.addEventListener('pointerdown', down)
     canvas.addEventListener('pointermove', move)
     canvas.addEventListener('pointerup', up)
@@ -371,13 +361,7 @@ export function DriveCamera(props: Props) {
     canvas.addEventListener('keyup', release)
     canvas.addEventListener('blur', clearHeld)
     view.document.addEventListener('visibilitychange', hidden)
-    frame = view.requestAnimationFrame(render)
     return () => {
-      disposed = true
-      view.cancelAnimationFrame(frame)
-      wakeRef.current = () => {}
-      map.off('data', wake)
-      map.off('resize', wake)
       canvas.removeEventListener('pointerdown', down)
       canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('pointerup', up)
@@ -388,10 +372,9 @@ export function DriveCamera(props: Props) {
       clearHeld()
       view.document.removeEventListener('visibilitychange', hidden)
       canvas.style.touchAction = oldTouchAction
-      controller.stop()
-      controllerRef.current = null
     }
-  }, [props.active, map, isLoaded, path, props.stations, props.elevation])
+    // The same occasions as the camera's: a new line lets go of held keys.
+  }, [props.active, map, isLoaded, path, props.stations, props.elevation, wake])
   if (!props.active) return null
   const km = (metres: number) => (metres / 1000).toFixed(2)
   // Where the eye walks back to: the road, or the spot a viewpoint stands it on.
