@@ -419,7 +419,8 @@ describe('a drag in the undo history', () => {
     await dragTo(clock, 810)
     await dragTo(clock, 820)
     await act(async () => workspace.editGesture('cancel'))
-    expect(workspace.project).toEqual(kept)
+    // The very state the drag started from, not its old points committed again.
+    expect(workspace.project).toBe(kept)
     expect(steps()).toBe(rows + 1)
     await act(async () => workspace.undo())
     expect(workspace.project.alignments).toEqual(start.alignments)
@@ -432,5 +433,30 @@ describe('a drag in the undo history', () => {
     expect(workspace.canRedo).toBe(true)
     await act(async () => workspace.redo())
     expect(workspace.project).toEqual(kept)
+  }, 30_000)
+})
+
+describe('an edit committed after parsing', () => {
+  it('keeps what it did not change as the same objects, names only its change, and commits nothing when invalid', async () => {
+    await openWorkspace()
+    const before = workspace.project
+    const rows = workspace.historyRows().length
+    const edited = structuredClone(before)
+    edited.settings = { ...edited.settings, maxGradePercent: edited.settings.maxGradePercent + 1 }
+    await act(async () => workspace.commitParsed(edited, undefined, true))
+    expect(workspace.project.settings.maxGradePercent).toBe(before.settings.maxGradePercent + 1)
+    // Parsing rebuilds every part; sharing after it puts the unchanged ones back.
+    workspace.project.alignments.forEach((road, i) => expect(road).toBe(before.alignments[i]))
+    expect(workspace.project.terrain).toBe(before.terrain)
+    const history = workspace.historyRows()
+    expect(history).toHaveLength(rows + 1)
+    expect(history.at(-1)!.label).toBe('Design settings')
+
+    const now = workspace.project
+    await act(async () => {
+      expect(() => workspace.commitParsed({ ...now, alignments: [] }, undefined, true)).toThrow()
+    })
+    expect(workspace.project).toBe(now)
+    expect(workspace.historyRows()).toHaveLength(rows + 1)
   }, 30_000)
 })

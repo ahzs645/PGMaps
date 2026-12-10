@@ -9,6 +9,7 @@ import {
 import { createDemoProject, demoTerrain, terrainFromMetadata } from './terrain'
 import { loadRoadScenario } from './scenarios'
 import { parseProject } from './project'
+import { shareUnchanged } from './shareUnchanged'
 import { investigationAnalysis, isAccessInvestigation } from './investigationWorkspace'
 import { snapshotActiveVerticalAlternative } from './verticalAlternatives'
 import { terrainReferenceSurfaces } from './terrain'
@@ -193,6 +194,17 @@ export function useRoadWorkspace() {
   const update = useCallback(
     (change: (previous: RoadProject) => RoadProject, label?: string, options?: { ownStep?: boolean }) =>
       commit(change(currentProject()), true, label, options?.ownStep),
+    [commit, currentProject],
+  )
+  /**
+   * Commits an edited project once it parses (`parseProject`), keeping every part the edit did not
+   * change as the very object it was (`shareUnchanged`, after parsing, which rebuilds every part), so
+   * the undo history names only what this edit changed. Builds on the project as it stands now.
+   * Throws what `parseProject` throws, and then nothing is committed.
+   */
+  const commitParsed = useCallback(
+    (next: RoadProject, label?: string, ownStep = false) =>
+      commit(shareUnchanged(currentProject(), parseProject(next)), true, label, ownStep),
     [commit, currentProject],
   )
   const updateAlignment = useCallback(
@@ -627,6 +639,7 @@ export function useRoadWorkspace() {
     profileSearchBand,
     setProfileSearchBand,
     commit,
+    commitParsed,
     update,
     updateAlignment,
     restore,
