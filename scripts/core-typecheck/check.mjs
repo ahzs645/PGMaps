@@ -55,7 +55,10 @@ const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, root, un
 // A worker file's `/// <reference lib="webworker" />` (or `lib="dom"`) would add that lib to the
 // whole program and declare the browser's globals for every file reached. The host hands those libs
 // over empty, so a file that needs the browser's globals fails here, as it should.
-const browserLib = /[\\/]lib\.(dom|webworker|scripthost)[.a-z]*\.d\.ts$/
+// React 19's types do the same in `@types/react/global.d.ts`: empty `Blob`, `File`, `HTMLElement`
+// and other DOM interfaces, declared for every file once any checked file reaches a component's
+// types. A `Blob` parameter then compiles here although no phone declares it.
+const browserLib = /[\\/](lib\.(dom|webworker|scripthost)[.a-z]*\.d\.ts|@types[\\/]react[\\/]global\.d\.ts)$/
 const host = ts.createCompilerHost(parsed.options)
 const getSourceFile = host.getSourceFile
 host.getSourceFile = (fileName, languageVersion, ...rest) =>
