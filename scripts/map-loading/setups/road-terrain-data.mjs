@@ -30,10 +30,12 @@ export async function setup({ page }) {
   await page.waitForTimeout(1500)
 }
 
-const look = (value) => async ({ page }) => {
-  await page.getByTestId('road-terrain-data-panel').getByRole('combobox', { name: 'Draw as' }).click()
-  await page.getByRole('listbox').last().locator(`[role="option"][data-value="${value}"]`).click()
-}
+const look =
+  (value) =>
+  async ({ page }) => {
+    await page.getByTestId('road-terrain-data-panel').getByRole('combobox', { name: 'Draw as' }).click()
+    await page.getByRole('listbox').last().locator(`[role="option"][data-value="${value}"]`).click()
+  }
 
 export const actions = ['slope', 'hillshade', 'relief'].map((value) => ({
   name: `look-${value}`,
