@@ -13,7 +13,7 @@ import type {
   PostalBoundaryLevel,
   RegionalDistrictBoundaryLevel,
   WatershedBoundaryLevel,
-} from '@/maps/airquality'
+} from '@/maps/airquality/types'
 import type { ScoreDataSource, ScoreMetricWeightMap, ScoreMethodSettings } from '../types'
 import type { MetricRecipe } from './metricRecipes'
 import type { WalkabilitySurfaceTuning } from './walkabilitySurface'

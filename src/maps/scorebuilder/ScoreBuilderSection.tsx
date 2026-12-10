@@ -59,11 +59,7 @@ import {
   buildBcEnviroScreenMapView,
   type BcEnviroScreenMapVariable,
 } from './lib/bcEnviroScreenMapView'
-import {
-  buildProjectPackageFromShareState,
-  downloadProjectPackage,
-  findProjectPackageBySlug,
-} from '@/lib/projectPackages'
+import { buildProjectPackageFromShareState, downloadProjectPackage } from '@/lib/projectPackages'
 import {
   formatMetricValue,
   formatRegionCount,
@@ -76,9 +72,11 @@ import { getScoreLab, type ScoreLabKind } from './lib/labs'
 import { regionsBounds } from './lib/spatial'
 import { BIVARIATE_3X3_PALETTE, RESIDUAL_GRADIENT } from './lib/correlationColors'
 import { MINIMUM_DATA_COVERAGE, type ScoredBoundaryRegion, type ScoreMetricKey } from './types'
+import { useAtomValue } from '@effect/atom-react'
+import { AsyncResult } from 'effect/reactivity'
 import { ToolState } from '@/lib/state/web/ToolState'
-import { restaurantBindings } from '@/maps/foodmap/state/web'
-import { monitorBindings } from '@/maps/airquality/state/web'
+import { projectSlugAtom, projectTitleAtom } from './state/reads'
+import { labBindings } from './state/web'
 
 /** Each lab keeps its own panel layout; the lens labs have a single sidebar. */
 function layoutStorageKey(lab: ScoreLabKind): string {
@@ -162,16 +160,17 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
   const labInfo = getScoreLab(lab)
 
   // Build/Explore split: same state, two layouts. The choice is linkable via `view=`.
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [, setSearchParams] = useSearchParams()
   const [viewMode, setViewModeState] = useState<LabViewMode>(() => initialLabViewMode(lab))
   const setViewMode = useCallback(
     (mode: LabViewMode) => {
       setViewModeState(mode)
-      const next = new URLSearchParams(searchParams)
+      // Built on the address as it stands: the router's params can lag it.
+      const next = new URLSearchParams(window.location.search)
       next.set('view', mode)
       setSearchParams(next, { replace: true })
     },
-    [searchParams, setSearchParams],
+    [setSearchParams],
   )
 
   // Panel visibility: explicit user choice (localStorage) wins; otherwise default to open,
@@ -372,20 +371,8 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
   // Deep links from a project package carry a `project` param (read once at mount — the
   // URL-persistence effect strips it). Once the recipe's data is fully scored, pin the
   // project as the baseline so edits are compared against the published version.
-  const [projectContextSlug] = useState(() =>
-    typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('project'),
-  )
-  const [projectContextTitle, setProjectContextTitle] = useState<string | null>(null)
-  useEffect(() => {
-    if (!projectContextSlug) return
-    let cancelled = false
-    findProjectPackageBySlug(projectContextSlug).then((pkg) => {
-      if (!cancelled) setProjectContextTitle(pkg?.title ?? projectContextSlug)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [projectContextSlug])
+  const projectContextSlug = useAtomValue(projectSlugAtom)
+  const projectContextTitle = AsyncResult.getOrElse(useAtomValue(projectTitleAtom), () => null)
   const projectBaselinePinned = useRef(false)
   useEffect(() => {
     if (!projectContextSlug || !projectContextTitle || projectBaselinePinned.current) return
@@ -1197,12 +1184,15 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
   )
 }
 
-const scoreBuilderBindings = [...restaurantBindings, ...monitorBindings]
-
-/** The score builder and its labs, each mount in its own registry (`docs/state-atoms.md`, **Registries**). */
+/**
+ * The score builder and its labs, each mount in its own registry (`docs/state-atoms.md`,
+ * **Registries**), started from the address it opens on (`labBindings`).
+ */
 export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabKind }) {
+  const [searchParams] = useSearchParams()
+  const [initialValues] = useState(() => labBindings(searchParams, lab))
   return (
-    <ToolState initialValues={scoreBuilderBindings}>
+    <ToolState initialValues={initialValues}>
       <ScoreBuilderPage lab={lab} />
     </ToolState>
   )

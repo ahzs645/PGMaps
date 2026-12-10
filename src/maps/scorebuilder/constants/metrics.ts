@@ -1,4 +1,4 @@
-import type { BoundarySource } from '@/lib/studyArea'
+import type { BoundarySource } from '@/lib/studyArea/types'
 import type {
   ScoreIndexDomain,
   ScoreIndexModule,

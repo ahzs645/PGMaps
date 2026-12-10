@@ -637,3 +637,11 @@ src/maps/nechako/state/portalSession.ts
 src/maps/nechako/state/localWorkbench.ts
 src/maps/nechako/state/workspace.ts
 src/maps/nechako/state/catalogue.ts
+
+
+# Score Builder and the labs (/score-builder, /density-lab, /correlation-lab): their portable state
+# modules (docs/state-atoms.md), leaving out their web bindings (`state/web.ts`), and the pure
+# control history the state atom holds.
+src/maps/scorebuilder/lib/controlHistory.ts
+src/maps/scorebuilder/state/controls.ts
+src/maps/scorebuilder/state/reads.ts

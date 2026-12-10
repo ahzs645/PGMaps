@@ -1,8 +1,7 @@
 import { useCallback } from 'react'
+import { toggleArrayItem } from '@/lib/toggleArrayItem'
 
-export function toggleArrayItem<T>(items: readonly T[], item: T): T[] {
-  return items.includes(item) ? items.filter((current) => current !== item) : [...items, item]
-}
+export { toggleArrayItem }
 
 /**
  * Returns a stable callback that toggles an item's membership in a controlled

@@ -4,14 +4,8 @@ import { Activity, ArrowRight, Calculator, Flame, type LucideIcon } from 'lucide
 import { TextButton } from '@/components/ui/text-button'
 import { BOUNDARY_SOURCE_OPTIONS, getLevelOptionsForSource, type BoundarySource } from '@/lib/studyArea'
 import { cn } from '@/lib/utils'
-import {
-  SCORE_LABS,
-  forgetLabStudyArea,
-  labHref,
-  recallLabStudyArea,
-  type LabStudyArea,
-  type ScoreLabKind,
-} from '@/maps/scorebuilder/lib/labs'
+import { SCORE_LABS, labHref, type LabStudyArea, type ScoreLabKind } from '@/maps/scorebuilder/lib/labs'
+import { forgetLabStudyArea, recallLabStudyArea } from '@/maps/scorebuilder/lib/labStudyArea'
 
 const LAB_CARDS: Record<ScoreLabKind, { icon: LucideIcon; color: string; detail: string }> = {
   index: {
