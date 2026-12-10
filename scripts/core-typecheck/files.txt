@@ -482,6 +482,10 @@ src/pages/dev-avast/run.ts
 src/pages/dev-avast/slope.ts
 src/pages/dev-avast/workbookRows.ts
 
+# Castor: state atoms
+src/pages/forestry-castor/state/report.ts
+src/pages/forestry-castor/state/simulation.ts
+
 # Forest drought: state atoms
 src/pages/forest-drought/state/published.ts
 src/pages/forest-drought/state/simulation.ts

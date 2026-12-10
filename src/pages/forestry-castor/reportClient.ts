@@ -1,11 +1,23 @@
 import type { CastorReportProgress } from '@/features/forestry-castor/outputs'
 import type { CastorProject, CastorResult } from '@/features/forestry-castor/types'
-import { castorChunks, yieldToPage } from './chunks'
+import { castorChunks } from './chunks'
 import type { CastorReportRequest, CastorReportResponse } from './protocol'
 import type { ExportBrand, UploadedLogo } from '@/branding/model'
 import type { RasterFormatId } from '@/lib/geotiff/tiffFormats'
 
 const PROGRESS_INTERVAL_MS = 200
+
+/** Lets the page paint and handle input between chunks; unlike setTimeout it is not clamped to 4 ms. */
+function yieldToPage(): Promise<void> {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel()
+    channel.port1.onmessage = () => {
+      channel.port1.close()
+      resolve()
+    }
+    channel.port2.postMessage(null)
+  })
+}
 const cancelled = () => new DOMException('The report export was cancelled.', 'AbortError')
 
 /**

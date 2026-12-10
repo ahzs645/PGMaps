@@ -24,7 +24,7 @@ export const CASTOR_ITEMS_PER_CHUNK = 5_000
 export function* castorChunks(
   target: CastorChunkTarget,
   value: CastorProject | CastorResult,
-): Generator<{ chunk: CastorChunk; transfer: Transferable[] }> {
+): Generator<{ chunk: CastorChunk; transfer: ArrayBuffer[] }> {
   const shell: Record<string, unknown> = {}
   const sliced: string[] = []
   for (const [key, entry] of Object.entries(value)) {
@@ -76,16 +76,4 @@ export class CastorChunkAssembler {
     if (!this.values.result) throw new Error('No scenario result was received.')
     return this.values.result as unknown as CastorResult
   }
-}
-
-/** Lets the page paint and handle input between chunks; unlike setTimeout it is not clamped to 4 ms. */
-export function yieldToPage(): Promise<void> {
-  return new Promise((resolve) => {
-    const channel = new MessageChannel()
-    channel.port1.onmessage = () => {
-      channel.port1.close()
-      resolve()
-    }
-    channel.port2.postMessage(null)
-  })
 }
