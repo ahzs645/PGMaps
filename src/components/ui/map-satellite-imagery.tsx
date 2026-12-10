@@ -5,6 +5,7 @@ import { BasemapThumbnailLabel } from '@/components/ui/basemap-thumbnail'
 import { MapLayersControl, useMap, type MapLayersBasemap, type MapLayersOverlay } from '@/components/ui/map'
 import { MapRasterLayer } from '@/components/ui/map-layers'
 import { PLAIN_MAP_RASTER_TILES } from '@/lib/geo/basemapThumbnail'
+import type { ImageryBasemap } from './imagery-basemap'
 
 /** The imagery DevView, DevViewshed and the LiDAR basemaps already use. */
 export const SATELLITE_TILES = [
@@ -12,8 +13,7 @@ export const SATELLITE_TILES = [
 ]
 export const SATELLITE_ATTRIBUTION = 'Imagery © Esri — Esri, Vantor, Earthstar Geographics, and the GIS User Community'
 
-/** A basemap a page's Layers control offers: the vector map, or Esri imagery under its labels. */
-export type ImageryBasemap = 'map' | 'satellite'
+export type { ImageryBasemap } from './imagery-basemap'
 
 /**
  * Map and Satellite, for `MapBasemapControl`'s `choices`, shared so every page that offers

@@ -13,19 +13,13 @@ import { formatPercentValue } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
-import {
-  landformFromTerrain,
-  TERRAIN_LANDFORM_DEFAULTS,
-  type LandformBoundary,
-  type TerrainLandform,
-} from './landformFromTerrain'
+import { landformFromTerrain, TERRAIN_LANDFORM_DEFAULTS, type LandformBoundary } from './landformFromTerrain'
 import {
   MAX_RIDGE_STATIONS,
   RIDGE_LAYER_DEFAULTS,
   ridgeLayerLandform,
   VISIBLE_FACE_DEFAULTS,
   visibleFaceLandform,
-  type RidgeLayer,
 } from './ridgeLayers'
 import { nearestPointOnLine } from './roadSnap'
 import type { ForestryScene } from './scene'
@@ -35,6 +29,7 @@ import { LANDFORM_METHOD_COLORS } from './planMapStyle'
 import { demTileRange } from '@/lib/forestry/terrain/terrain'
 import type { AnalysisResult, TargetPolygon } from './types'
 import { metersPerDegree, polygonBounds, type PolygonGeometry } from './visibility'
+import type { LandformMethod, TerrainCandidate } from './terrainCandidate'
 
 /** Zoom 12 is about 22 m a pixel here: finer than the 50 m grid the face is read on. */
 const TERRAIN_ZOOM = 12
@@ -52,22 +47,7 @@ const BOUNDARY_LABELS: Record<LandformBoundary, string> = {
   'nearer-ridge': 'A nearer ridge in front',
 }
 
-export type TerrainCandidate = TerrainLandform & {
-  blockId: string
-  blockName: string
-  /** The block's geometry as read, so an edited block no longer matches its candidate. */
-  blockGeometry: TargetPolygon['geometry']
-  /** How it was read: the face turned to the viewer, or the ridge layer seen from it. Absent is `facing`. */
-  method?: LandformMethod
-  /** Ridge layer only: the bands seen from the first station that sees the block, nearest first. */
-  layers?: RidgeLayer[]
-  stationsSeeing?: number
-  stationCount?: number
-  /** Where it was read from: "the road", an inventory viewpoint's name, or a picked point. */
-  vantageName?: string
-}
-
-export type LandformMethod = 'facing' | 'ridge-layer' | 'visible-face'
+export type { LandformMethod, TerrainCandidate } from './terrainCandidate'
 
 export const LANDFORM_METHOD_LABELS: Record<LandformMethod, string> = {
   'visible-face': 'Visible face from the viewpoint',

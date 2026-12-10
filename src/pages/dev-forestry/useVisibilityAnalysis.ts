@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { ReverseViewshedResult } from './reverseViewshed'
-import type { AnalysisInput, AnalysisProgress, AnalysisResult, AnalysisWorkerResponse, ReverseInput } from './types'
+import type { AnalysisInput, AnalysisProgress, AnalysisResult, ReverseInput } from './types'
+import type { AnalysisWorkerResponse } from './analysisWorkerMessages'
 
 export type AnalysisState = {
   status: 'idle' | 'running' | 'ready' | 'error'

@@ -16,7 +16,7 @@
  *
  * `fetch` is passed in: no DOM or network access of its own.
  */
-import type { MetricSummaryItem } from '@/components/ui/metric-summary'
+import type { MetricSummaryItem } from '@/components/ui/metric-summary-items'
 import type { Fetch } from '@/lib/forestry/wfsReads'
 import { groundLayer, matches, type GroundLayer } from '@/lib/legal/groundInstruments'
 import { layerInstruments, readGroundLayer } from '@/lib/legal/groundLayerRead'

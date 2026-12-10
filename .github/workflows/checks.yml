@@ -41,6 +41,9 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run ci:prepare
+      # The files AGENTS.md keeps free of DOM access, compiled without the DOM lib (AGENTS.md,
+      # **Core type check**). Seconds, and it fails before the slow whole-repository check below.
+      - run: npm run typecheck:core
       - run: node scripts/sync-bcdatamapper-data.mjs
       # The whole-repository type check peaks near 4.8 GB; Node's default heap (about 4 GB here) is not
       # enough. GitHub's runners for public repositories have 16 GB.

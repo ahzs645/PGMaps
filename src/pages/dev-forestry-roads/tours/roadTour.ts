@@ -1,6 +1,6 @@
 import type { TutorialSemanticAction, TutorialStep, TutorialViewContext } from 'tourkit/core'
 import { roadDetailViews } from '../detailViews'
-import type { RoadPaneId } from '../RoadPaneLayout'
+import type { RoadPaneId } from '../roadPaneId'
 
 /**
  * The road designer's side of a live lesson (guide `docs/forestry-road-design/live-lessons.md`):
