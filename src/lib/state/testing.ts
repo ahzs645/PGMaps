@@ -71,7 +71,6 @@ export function testRegistry(
         url: (path) => path,
         json: () => Promise.reject(Error('This test gave no data files.')),
         bytes: () => Promise.reject(Error('This test gave no data files.')),
-        studyArea: () => Promise.reject(Error('This test gave no data files.')),
         ...options.dataFiles,
       }),
       Layer.succeed(LocalFiles, testLocalFiles(geoTiff)),

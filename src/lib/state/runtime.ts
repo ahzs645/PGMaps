@@ -38,7 +38,6 @@ export const missingServices: Layer.Layer<ToolServices> = Layer.mergeAll(
     url: (path) => path,
     json: () => Promise.reject(Error(missing('data file reader'))),
     bytes: () => Promise.reject(Error(missing('data file reader'))),
-    studyArea: () => Promise.reject(Error(missing('data file reader'))),
   }),
   Layer.succeed(LocalFiles, {
     bytes: () => Effect.fail(new FileReadFailure({ message: missing('file reader') })),

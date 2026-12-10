@@ -16,7 +16,6 @@ import {
   LocalFiles,
   LocalStore,
   type LocalFile,
-  type StudyAreaCollection,
   type ToolServices,
 } from '../services'
 import { indexedDbStore } from './indexedDbStore'
@@ -44,16 +43,6 @@ export const webServices: Layer.Layer<ToolServices> = Layer.mergeAll(
     url: (path) => withBase(path),
     json: (path, signal) => fetchJson(path, signal),
     bytes: async (path, signal) => (await fetchBytes(path, signal)).bytes,
-    // Loaded when asked: the study-area modules are large and most tools never read one.
-    studyArea: async (source, level, signal) => {
-      const { loadStudyAreaRegions, studyAreaRegionsToFeatureCollection } = await import('@/lib/studyArea')
-      const regions = await loadStudyAreaRegions(
-        source as Parameters<typeof loadStudyAreaRegions>[0],
-        level as Parameters<typeof loadStudyAreaRegions>[1],
-        signal,
-      )
-      return studyAreaRegionsToFeatureCollection(regions) as StudyAreaCollection
-    },
   }),
   Layer.succeed(LocalFiles, {
     bytes: (file, range) =>

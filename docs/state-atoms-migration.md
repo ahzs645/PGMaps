@@ -91,7 +91,7 @@ The six packages ran at once on 10 December 2026 and were merged into `t3-unific
 
 **P7. Maps, part 2** [`src/maps/nechako/`, `src/maps/pgdata/`] **Done, in part** (`effect-p7-maps-2`: 4 commits, 32 files, 1,798 added, 744 removed; estimated 18 hours).
 - PG Data mounts `PgDataState`: flood, BCER and transit reads, the water tab's 17 states, and the WARS winter range worker (a `workerConnection`). Nechako's portal session and local workbench lists are app atoms (no tool registry is above them).
-- Left: **about 25 Nechako panels' reads on mount**, which need a `ToolState` on the route pages `src/pages/DevNechako.tsx` and `src/pages/DevNechakoPortal.tsx` (outside the package; another agent has them now), and `usePortalWorkspace`. PG Data's reads through the shared fetch hooks stay until those hooks have an atom version, and its `pgDataReadsAtom` can move to the `DataFiles` service.
+- Left: **about 25 Nechako panels' reads on mount**, which need a `ToolState` on the route pages `src/pages/DevNechako.tsx` and `src/pages/DevNechakoPortal.tsx` (outside the package; another agent has them now), and `usePortalWorkspace`. PG Data's reads through the shared fetch hooks stay until those hooks have an atom version, and its `pgDataReadsAtom`'s `url` and `json` can move to the `DataFiles` service (its study-area loader stays its own: `docs/state-atoms.md`, **Services**).
 
 ### Wave 3: the two large tools (one agent each, after wave 1; risky)
 

@@ -68,9 +68,6 @@ export class LocalStore extends Context.Service<LocalStore, { readonly open: (pl
   'pgmaps/LocalStore',
 ) {}
 
-/** A study area's regions as one collection (`studyAreaRegionsToFeatureCollection`). */
-export type StudyAreaCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon>
-
 /** PGMaps' own data files, as the browser reaches them. */
 export interface DataFilesApi {
   /** A `/data/...` path resolved for this deploy and its data hosts (`withBase`, `docs/data-hosts.md`). */
@@ -79,17 +76,13 @@ export interface DataFilesApi {
   readonly json: <T>(path: string, signal?: AbortSignal) => Promise<T>
   /** A data file's bytes (`fetchBytes`); a missing file rejects with `status` 404 (`dataFileStatus`). */
   readonly bytes: (path: string, signal?: AbortSignal) => Promise<Uint8Array>
-  /**
-   * A study area's regions (`loadStudyAreaRegions(source, level)`) as one collection. `source` and
-   * `level` are `@/lib/studyArea`'s `BoundarySource` and `RegionLevel`, kept strings here so this
-   * module imports nothing from the study area's modules.
-   */
-  readonly studyArea: (source: string, level: string, signal?: AbortSignal) => Promise<StudyAreaCollection>
 }
 
 /**
- * PGMaps' data files (`docs/state-atoms.md`, **Services**): what `withBase`, `fetchJson`,
- * `fetchBytes` and the study-area loaders give a page, for atoms. Every data URL still goes through
+ * PGMaps' data files (`docs/state-atoms.md`, **Services**): what `withBase`, `fetchJson` and
+ * `fetchBytes` give a page, for atoms. The study-area loaders are not here: `@/lib/studyArea`
+ * reaches a map's own modules, which the road designer's boundary refuses, so a tool that reads a
+ * study area gives it as a capability atom (PG Data's `pgDataReadsAtom`). Every data URL still goes through
  * `withBase` (AGENTS.md, **Data hosts**): the browser's layer is those functions.
  */
 export class DataFiles extends Context.Service<DataFiles, DataFilesApi>()('pgmaps/DataFiles') {}
