@@ -22,6 +22,11 @@ const sources = {
 type RecordKind = keyof typeof sources
 type Attributes = Record<string, unknown>
 type Address = { number: number; street: string; unit?: string }
+export interface CivicParcelCandidate {
+  pid: string
+  aliases: string[]
+  match: 'unit and civic address' | 'civic address'
+}
 export type LegalParcel = { lot: string; block?: string; districtLot: string; plan: string }
 export interface ParcelRecord {
   kind: RecordKind
@@ -52,33 +57,116 @@ export const CITY_PROPERTY_RECORDS: BylawLink = {
 const asText = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().toUpperCase() : '')
 const safeValue = (value: string) => "'" + value.replace(/'/g, "''") + "'"
 
+const streetWords: Record<string, string> = {
+  STREET: 'ST',
+  ROAD: 'RD',
+  AVENUE: 'AVE',
+  DRIVE: 'DR',
+  CRESCENT: 'CRES',
+  CR: 'CRES',
+  PLACE: 'PL',
+  BOULEVARD: 'BLVD',
+  HIGHWAY: 'HWY',
+  COURT: 'CRT',
+  CT: 'CRT',
+  LANE: 'LN',
+  TERRACE: 'TER',
+  CLOSE: 'CL',
+  CIRCLE: 'CIR',
+  WAY: 'WAY',
+  NORTH: 'N',
+  SOUTH: 'S',
+  EAST: 'E',
+  WEST: 'W',
+}
+
+function normalizeStreet(value: string) {
+  const words = value.toUpperCase().trim().replace(/\./g, '').split(/\s+/)
+  const last = words.length - 1
+  for (const i of [last - 1, last]) {
+    if (i > 0 && streetWords[words[i]]) words[i] = streetWords[words[i]]
+  }
+  return words.join(' ')
+}
+
+function streetVariants(street: string) {
+  const words = street.split(' ')
+  const final = words.length - 1
+  const choices = words.map((word, i) =>
+    i > 0 && i >= final - 1
+      ? [word, ...Object.keys(streetWords).filter((alias) => streetWords[alias] === word && alias !== word)]
+      : [word],
+  )
+  return choices.reduce<string[]>(
+    (paths, next) => paths.flatMap((path) => next.map((word) => [path, word].filter(Boolean).join(' '))),
+    [''],
+  )
+}
+
 export function parseCivicAddress(value: string): Address | null {
   const match = value
     .toUpperCase()
     .trim()
-    .replace(/\s+PRINCE GEORGE(?:\s+BC)?$/, '')
-    .match(/^(?:(?:UNIT |#)?(\d+[A-Z]?)\s*(?:-\s*|\s+(?=\d+\s)))?(\d+)\s+([A-Z0-9][A-Z0-9 .'-]*)$/)
-  if (!match || Number(match[2]) === 0) return null
-  const street = match[3]
-    .replace(/\./g, '')
-    .replace(/\s+/g, ' ')
-    .replace(
-      /\b(STREET|ROAD|AVENUE|DRIVE|CRESCENT|PLACE|BOULEVARD|HIGHWAY|COURT|LANE)$/,
-      (suffix) =>
-        ({
-          STREET: 'ST',
-          ROAD: 'RD',
-          AVENUE: 'AVE',
-          DRIVE: 'DR',
-          CRESCENT: 'CRES',
-          PLACE: 'PL',
-          BOULEVARD: 'BLVD',
-          HIGHWAY: 'HWY',
-          COURT: 'CRT',
-          LANE: 'LANE',
-        })[suffix] ?? suffix,
+    .replace(/[, ]+PRINCE GEORGE(?:[, ]+B\.?C\.?)?(?:\s+[A-Z]\d[A-Z] ?\d[A-Z]\d)?$/, '')
+    .match(
+      /^(?:(?:UNIT|APT|SUITE|STE|#)\s*([A-Z0-9]+)\s*[- ]+|(\d+[A-Z]?)\s*(?:-\s*|\s+(?=\d+\s)))?(\d+)\s+([A-Z0-9][A-Z0-9 .'-]*)$/,
     )
-  return { number: Number(match[2]), street, ...(match[1] ? { unit: match[1] } : {}) }
+  if (!match || Number(match[3]) === 0) return null
+  const unit = match[1] || match[2]
+  return { number: Number(match[3]), street: normalizeStreet(match[4]), ...(unit ? { unit } : {}) }
+}
+
+function matchesAddress(a: Address, b: Address) {
+  return a.number === b.number && a.street === b.street && (!a.unit || !b.unit || a.unit === b.unit)
+}
+
+export async function readCivicCandidates(
+  values: string[],
+  signal: AbortSignal,
+  read = fetch,
+): Promise<CivicParcelCandidate[]> {
+  const keys = values.map(parseCivicAddress).filter((address) => address != null)
+  const clauses = new Set(
+    keys.flatMap(({ number, street }) =>
+      streetVariants(street).map(
+        (variant) => `UPPER(CivicAddress) LIKE ${safeValue('%' + number + ' ' + variant + '%')}`,
+      ),
+    ),
+  )
+  if (!clauses.size) return []
+  const source = 'https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Cadastre/FeatureServer/6'
+  const params = new URLSearchParams({
+    where: [...clauses].join(' OR '),
+    outFields: 'ParcelID,CivicAddress',
+    f: 'json',
+    returnGeometry: 'false',
+  })
+  const result: Record<string, CivicParcelCandidate> = {}
+  // Filter City free-text aliases again as complete street and house-number keys.
+  const response = await read(`${source}/query?${params}`, { signal, credentials: 'omit' })
+  if (!response.ok) throw new Error('City civic address lookup failed.')
+  const page = await response.json()
+  if (!Array.isArray(page.features) || page.exceededTransferLimit) throw new Error('Incomplete civic lookup.')
+  for (const { attributes } of page.features as { attributes: Attributes }[]) {
+    const pid = asText(attributes.ParcelID)
+    if (!/^\d{9}$/.test(pid)) continue
+    for (const alias of asText(attributes.CivicAddress)
+      .split(';')
+      .map((value) => value.trim())) {
+      const address = parseCivicAddress(alias)
+      const matches = address && keys.filter((key) => matchesAddress(key, address))
+      if (!address || !matches || !matches.length) continue
+      const match =
+        address.unit && matches.some((key) => key.unit === address.unit) ? 'unit and civic address' : 'civic address'
+      const prior = result[pid]
+      result[pid] = {
+        pid,
+        aliases: [...new Set([...(prior?.aliases ?? []), alias])],
+        match: prior?.match === 'unit and civic address' ? prior.match : match,
+      }
+    }
+  }
+  return Object.values(result).sort((a, b) => a.pid.localeCompare(b.pid))
 }
 
 export function cityLegalParcel(row: Attributes): LegalParcel | null {
@@ -119,12 +207,10 @@ function cityDate(value: unknown): string | null {
 
 function rowRecord(kind: RecordKind, row: Attributes, addresses: Address[], legal: LegalParcel[]): ParcelRecord | null {
   const id = asText(row.FolderNumber)
-  const street = asText(row.StreetName)
+  const street = normalizeStreet(asText(row.StreetName))
   const unit = asText(row.Unit)
   const description = kind === 'subdivision' && legal.some((site) => legalMatch(row, site))
-  const civic = addresses.some(
-    (a) => a.number === row.Address && a.street === street && (!a.unit || !unit || a.unit === unit),
-  )
+  const civic = addresses.some((a) => matchesAddress(a, { number: Number(row.Address), street, unit }))
   if (!id || (!description && !civic)) return null
   const events = [
     ['Applied', row.ApplicationDate],
@@ -176,7 +262,10 @@ export async function readParcelRecords(
       const source = `${openData}/${service}`
       const empty: ParcelRecordFeed = { kind, label, source, version: null, readAt, status: 'unavailable', records: [] }
       const clauses = new Set(
-        parsed.map((a) => `(Address = ${a.number} AND UPPER(StreetName) = ${safeValue(a.street)})`),
+        parsed.map(
+          (a) =>
+            `(Address = ${a.number} AND UPPER(StreetName) IN (${streetVariants(a.street).map(safeValue).join(',')}))`,
+        ),
       )
       if (kind === 'subdivision') for (const site of legal) clauses.add(`(${legalClause(site)})`)
       if (!clauses.size) return { ...empty, status: 'no-key' }

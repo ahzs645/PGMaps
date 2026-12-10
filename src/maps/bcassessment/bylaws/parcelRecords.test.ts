@@ -96,3 +96,31 @@ describe('public parcel timeline', () => {
     })
   })
 })
+
+describe('civic aliases and candidate parcels', () => {
+  it('normalizes directions and recovers candidates without treating a substring as an address', async () => {
+    const { readCivicCandidates } = await import('./parcelRecords')
+    expect(parseCivicAddress('Suite 2 - 4076 Weisbrod Road North, Prince George BC')).toEqual({
+      number: 4076,
+      street: 'WEISBROD RD N',
+      unit: '2',
+    })
+    const read = vi.fn<typeof fetch>(async () =>
+      Response.json({
+        features: [
+          { attributes: { ParcelID: '011689684', CivicAddress: '4054 WEISBROD RD; 4076 WEISBROD RD' } },
+          { attributes: { ParcelID: '011689685', CivicAddress: '4076 WEISBROD ROAD' } },
+          { attributes: { ParcelID: '011689686', CivicAddress: '14076 WEISBROD RD' } },
+          { attributes: { ParcelID: '011689687', CivicAddress: '4076 WEISBROD RD W' } },
+        ],
+      }),
+    )
+    const candidates = await readCivicCandidates(
+      ['4076 Weisbrod Road', '4054 Weisbrod Rd'],
+      new AbortController().signal,
+      read,
+    )
+    expect(candidates.map(({ pid }) => pid)).toEqual(['011689684', '011689685'])
+    expect(candidates[0].aliases).toEqual(['4054 WEISBROD RD', '4076 WEISBROD RD'])
+  })
+})

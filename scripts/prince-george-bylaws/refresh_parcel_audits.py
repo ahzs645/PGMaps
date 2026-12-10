@@ -16,6 +16,7 @@ from shapely.geometry import Point, shape
 
 from audit_six_unit_transit import audit
 from audit_zoning_exhibits import ALBERS, compare, load, projected
+from parcel_archive import append_observation
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,9 +77,16 @@ def material_by_zoning(rows):
     return {(row["number"], row["expected"], code) for row in rows for code in row["differentCodesBeyondEdgeMargin"]}
 
 
-def run(output):
+def run(output, archive=None):
     parcels, cadastre_version = query_layer(CADASTRE, "ParcelID,Zoning,LegalPlanID,LotID,DistrictLotID,CivicAddress")
+    cadastre_version["observedAt"] = datetime.now(timezone.utc).isoformat()
     zones, zoning_version = query_layer(ZONING, "ZONECODE")
+    zoning_version["observedAt"] = datetime.now(timezone.utc).isoformat()
+    if archive is not None:
+        observation = append_observation(
+            archive, parcels, zones, cadastre_version, zoning_version, zoning_version["observedAt"],
+        )
+        print(f"Parcel archive observation {observation['observedAt']}" if observation else "Parcel archive layers unchanged")
     exhibit_path = SPATIAL / "prince-george-zoning-exhibits.json"
     results = compare(load(exhibit_path), parcels, zones)
     before = material_by_zoning(load(RESEARCH / "zoning-exhibits-audit.json")["exhibits"])
@@ -124,4 +132,6 @@ def run(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    run(parser.parse_args().output)
+    parser.add_argument("--archive", type=Path)
+    args = parser.parse_args()
+    run(args.output, args.archive)

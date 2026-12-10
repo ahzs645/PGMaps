@@ -1,3 +1,6 @@
+import { ParcelComparisonPanel, type ComparisonSelection } from './ParcelComparisonPanel'
+import { parcelReviewItems } from './parcelReviewEvidence'
+import type { Shape } from '@/lib/geo/albersOverlay'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -49,13 +52,35 @@ interface ParcelBylawsProps {
   error: string | undefined
   pid: string | null
   address: string
+  geometry: Shape
+  comparison: ComparisonSelection
+  onComparison: (selection: ComparisonSelection) => void
+  highlightedOverlap?: Shape | null
+  overlayLabel?: string
+  overlaySource?: BylawLink
   yearBuilt: number | null
   active: string | null
   onShow: (id: string) => void
   onRetry: () => void
 }
 
-export function ParcelBylaws({ result, error, pid, address, yearBuilt, active, onShow, onRetry }: ParcelBylawsProps) {
+export function ParcelBylaws({
+  result,
+  error,
+  pid,
+  address,
+  geometry,
+  comparison,
+  onComparison,
+  highlightedOverlap,
+  overlayLabel,
+  overlaySource,
+  yearBuilt,
+  active,
+  onShow,
+  onRetry,
+}: ParcelBylawsProps) {
+  const reviewItems = parcelReviewItems(normalizePid(pid), result)
   const historical = historicalParcelLink(normalizePid(pid))
   const matched = result?.overlays.filter((item) => item.status !== 'no-overlap') ?? []
   const other = result?.overlays.filter((item) => item.status === 'no-overlap') ?? []
@@ -71,6 +96,42 @@ export function ParcelBylaws({ result, error, pid, address, yearBuilt, active, o
         City layers are screened against the assessment parcel. Confirm the project and any exceptions with the cited
         provisions.
       </p>
+      {!result?.outsideCity && (
+        <ParcelComparisonPanel
+          pid={normalizePid(pid)}
+          address={address}
+          geometry={geometry}
+          selection={comparison}
+          onSelection={onComparison}
+          result={result}
+          overlay={highlightedOverlap}
+          overlayLabel={overlayLabel}
+          overlaySource={overlaySource}
+        />
+      )}
+      {!!reviewItems.length && (
+        <details className="rounded-md border bg-background p-2">
+          <summary className="cursor-pointer font-semibold">Open review flags · {reviewItems.length}</summary>
+          <ul className="mt-2 space-y-2">
+            {reviewItems.map((item) => (
+              <li key={item.id} className="space-y-1 border-t pt-2">
+                <p className="font-semibold">{item.title}</p>
+                {item.details.map((detail) => (
+                  <p key={detail}>{detail}</p>
+                ))}
+                <p>
+                  <strong>Next evidence</strong> {item.nextEvidence}
+                </p>
+                <div className="flex flex-wrap gap-x-2">
+                  {item.sources.map((source, i) => (
+                    <SourceLink key={`${source.url}-${i}`} link={source} />
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {!result && !error && <InlineAlert loading>Checking City layers…</InlineAlert>}
       {error && <InlineAlert tone="warning">{error}</InlineAlert>}
       {result?.outsideCity && <InlineAlert>The footprint is outside the mapped City boundary.</InlineAlert>}

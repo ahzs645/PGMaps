@@ -20,6 +20,7 @@ const vista = ['032689314', '032399481', '032689284', '032689292', '032689306', 
 const weisbrod = ['011689684']
 
 interface ParcelLineage {
+  amendment: string
   current: string[]
   earlier: string
   finding: string
@@ -31,6 +32,7 @@ export function parcelLineage(pid: string | null): ParcelLineage | undefined {
   if (!pid) return undefined
   if (glendale.includes(pid)) {
     return {
+      amendment: '9436',
       current: glendale,
       earlier: 'Lot 8 · District Lot 2433 · Plan 16589',
       earlierLegal: { lot: '8', districtLot: '2433', plan: '16589' },
@@ -41,6 +43,7 @@ export function parcelLineage(pid: string | null): ParcelLineage | undefined {
   }
   if (vista.includes(pid) || pid === '005287391') {
     return {
+      amendment: '9446',
       current: vista,
       earlier: 'Part of Lot 1 · District Lot 1605 · Plan 30863',
       earlierLegal: { lot: '1', districtLot: '1605', plan: '30863' },
@@ -54,6 +57,7 @@ export function parcelLineage(pid: string | null): ParcelLineage | undefined {
   }
   if (weisbrod.includes(pid)) {
     return {
+      amendment: '9435',
       current: weisbrod,
       earlier: 'Lot 2 · District Lot 2433 · Plan 16774',
       finding:

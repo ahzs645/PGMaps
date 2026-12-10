@@ -209,3 +209,22 @@ python scripts/prince-george-bylaws/collect_amendment_exhibits.py "$register" ar
 python scripts/prince-george-bylaws/inspect_amendment_exhibits.py archive.json archive-cache inspection.json
 python scripts/prince-george-bylaws/audit_zoning_exhibits.py "$register" "$spec" cadastre.geojson zoning.geojson archive.json inspection.json archive-cache zoning-exhibits.json zoning-exhibits-audit.json
 ```
+
+## Dated parcel and zoning comparison
+
+Open **Compare parcel and zoning dates** in the selected parcel's bylaw panel. Choose an archived City observation, an available adopted exhibit, or live City layers for the later view. The maps use the same extent and scale. Parcel outlines, mapped zoning, and any selected live overlay are shown with their sources. A dashed outline is the selected live overlay.
+
+The first verified citywide observation combines the cadastre captured December 9, 2026 at 12:05 a.m. Pacific and zoning captured December 8 at 11:54 p.m. Pacific. The [parcel audit](research/prince-george-bylaws/parcel-audit.json) and [GIS input register](research/prince-george-bylaws/gis-inputs.json) record the input hashes. A second City read later on December 9 had the same normalized parcel and zoning layers and was deduplicated. The timestamp is the observation date. The available chronology begins with that capture. Earlier site views are separate, dated bylaw exhibits. Glendale's exhibit outline is reconstructed from its two current parcels, Vista Ridge uses the original amendment footprint, Weisbrod uses its documented lot outline, and Old Summit Lake uses the registered traces of its two adopted areas.
+
+Use **Measured parcel links** to see overlap area in BC Albers and the percentage of each footprint. The default comparison keeps overlaps of at least 5 m² and 2% of the smaller footprint, with same-PID links shown as identity evidence. Multiple links from one earlier footprint suggest a split, and multiple links into a later footprint suggest a consolidation when both sides are City observations. An exhibit link describes spatial overlap with the amendment. Registered plans and title history establish legal parcel succession. **Open review flags** lists the specific next evidence for each mapped discrepancy or historical review. [LTSA title and plan records](https://ltsa.ca/property-owners/how-can-i/search-for-a-title/)
+
+The zoning timeline shows City filing, approval, issue, completion and listed expiry as separate milestones when the source provides dates. Council adoption retains its own dated source. **City civic matches** shows the candidate PIDs and the aliases that matched. Unit and civic-only matches are labeled, and multiple candidate parcels call for the permit's PID or legal description. **Copy comparison link** pins both source selections and keeps visible overlay settings. **Download parcel report** creates a printable HTML report with embedded maps, dates, area shares, bylaw provisions, source links and review actions. The live comparison stays live when a recipient opens a link.
+
+The existing scheduled parcel audit appends changed, normalized City observations to the [parcel evidence archive branch](https://github.com/ahzs645/PGMaps/tree/prince-george-parcel-history). Its manifest identifies each layer by a content hash. Layer files are compressed, immutable, and reused across unchanged layers. The comparison fetches them only when opened. An unchanged observation leaves the archive unchanged. The archive contains mapped parcel identifiers, plan numbers, zoning codes and shapes. The [Winnipeg lineage code](https://github.com/jayschellenberg/winnipeg-opendata-parcelsearch/blob/main/r/build_lineage.R) informed the treatment of overlap as evidence to verify.
+
+Run the audit with `--archive /path/to/parcel-history-worktree` to append a live capture locally. To add a verified existing observation, use the original City GeoJSON files and their capture times:
+
+```sh
+python scripts/prince-george-bylaws/parcel_archive.py ARCHIVE PARCELS.geojson ZONING.geojson \
+  --observed-at 2026-12-09T08:05:24Z --zoning-observed-at 2026-12-09T07:54:45Z
+```
