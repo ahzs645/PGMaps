@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { appRegistry } from '@/lib/state/web/appRegistry'
+import { useToolRegistry } from '@/lib/state/web/ToolState'
 import { portalConnectionAtom } from '../state/portalSession'
 import { usePortalSessionState } from '../state/web'
 
@@ -8,10 +8,11 @@ import { usePortalSessionState } from '../state/web'
  * `onSessionChange` called on each connection change, in the same event that drops the capabilities.
  */
 export function usePortalSession(onSessionChange?: () => void) {
+  const registry = useToolRegistry()
   const state = usePortalSessionState()
   useEffect(() => {
     if (!onSessionChange) return
-    return appRegistry.get(portalConnectionAtom).onChange(() => onSessionChange())
-  }, [onSessionChange])
+    return registry.get(portalConnectionAtom).onChange(() => onSessionChange())
+  }, [onSessionChange, registry])
   return state
 }

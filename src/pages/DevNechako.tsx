@@ -34,6 +34,7 @@ import { PortalProjectManager } from '@/maps/nechako/PortalProjectManager'
 import { PortalFormReports } from '@/maps/nechako/PortalFormReports'
 import { portalWrite } from '@/lib/nechakoPortal'
 import { usePortalWorkspace } from '@/maps/nechako/data/usePortalWorkspace'
+import { NechakoState } from '@/maps/nechako/state/web'
 import type { InventoryPanel } from '@/maps/nechako/data/portalInventory'
 import type { ProjectPackage } from '@/lib/projectPackages'
 
@@ -187,7 +188,16 @@ function Comparison() {
   )
 }
 
+/** The route's lazy entry: one Nechako registry for this visit (`state/web.tsx`). */
 export default function DevNechako() {
+  return (
+    <NechakoState>
+      <DevNechakoPage />
+    </NechakoState>
+  )
+}
+
+function DevNechakoPage() {
   const [monitoringContext, setMonitoringContext] = useState<{
     submissionId: string
     formId: string

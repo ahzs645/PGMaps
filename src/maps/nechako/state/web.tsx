@@ -1,0 +1,120 @@
+/**
+ * Nechako's web bindings (`docs/state-atoms.md`, **Portable atoms and their bindings**): the
+ * browser's portal connection and local workbench, given to the portable atoms through `ToolState`,
+ * and the hooks the panels read them through.
+ *
+ * Each of Nechako's two routes (`src/pages/DevNechako.tsx`, `DevNechakoPortal.tsx`, both lazy) mounts
+ * one registry (`NechakoState`), so the session and the workbench lists start afresh on each visit and
+ * go with the page. Nothing outside Nechako reads them. Neither the session nor a list is `keepAlive`:
+ * the listeners and live query end when the last panel reading them goes.
+ */
+import { useAtomValue } from '@effect/atom-react'
+import * as Cause from 'effect/Cause'
+import { AsyncResult } from 'effect/reactivity'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ToolState, useToolRegistry } from '@/lib/state/web/ToolState'
+import { getPortalConnectionMode, getPortalConnectionStatus, PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
+import { isHostedPortalGateway } from '@/lib/nechakoConnection'
+import {
+  listLocalWorkbench,
+  subscribeLocalWorkbench,
+  type LocalWorkbenchKind,
+  type LocalWorkbenchRecord,
+} from '../data/localWorkbench'
+import { localWorkbenchRecordsAtom, localWorkbenchStoreAtom } from './localWorkbench'
+import { portalConnectionAtom, portalSessionAtom, type PortalConnection } from './portalSession'
+
+/** GET status observes idle expiry without allocating sessions or extending their idle clock. */
+const PEEK_EVERY_MS = 60000
+
+/** Each registry's peek listeners, asked by a panel joining a session another panel holds. */
+const joinPeeks = new WeakMap<PortalConnection, Set<() => void>>()
+
+/** The browser's portal connection, one for each registry so a join peeks only its own session. */
+function browserConnection(): PortalConnection {
+  const peeks = new Set<() => void>()
+  const connection: PortalConnection = {
+    status: (signal) => getPortalConnectionStatus(signal),
+    throughGateway: () => getPortalConnectionMode() === 'gateway',
+    onChange: (listener) => {
+      const changed = (event: Event) =>
+        listener((event as CustomEvent<{ reason?: string; sourceReason?: string }>).detail ?? {})
+      // Removed from the window it was added to: the registry lets go of a node after a render.
+      const target = window
+      target.addEventListener(PORTAL_CONNECTION_EVENT, changed)
+      return () => target.removeEventListener(PORTAL_CONNECTION_EVENT, changed)
+    },
+    onPeek: (listener) => {
+      const peekWhileVisible = () => {
+        if (isHostedPortalGateway() && document.visibilityState !== 'hidden') listener()
+      }
+      peeks.add(listener)
+      const [target, page] = [window, document]
+      const poll = isHostedPortalGateway() ? target.setInterval(peekWhileVisible, PEEK_EVERY_MS) : undefined
+      target.addEventListener('focus', peekWhileVisible)
+      page.addEventListener('visibilitychange', peekWhileVisible)
+      return () => {
+        if (poll !== undefined) target.clearInterval(poll)
+        target.removeEventListener('focus', peekWhileVisible)
+        page.removeEventListener('visibilitychange', peekWhileVisible)
+        peeks.delete(listener)
+      }
+    },
+  }
+  joinPeeks.set(connection, peeks)
+  return connection
+}
+
+const browserWorkbench = { list: listLocalWorkbench, subscribe: subscribeLocalWorkbench }
+
+/** Nechako's registry, with the browser's connection and workbench. Each route mounts one. */
+export function NechakoState({ children }: { children: ReactNode }) {
+  const [bindings] = useState(
+    () =>
+      [
+        [portalConnectionAtom, browserConnection()],
+        [localWorkbenchStoreAtom, browserWorkbench],
+      ] as const,
+  )
+  return <ToolState initialValues={bindings}>{children}</ToolState>
+}
+
+/**
+ * What the portal connection allows now, shared by every panel that asks. A panel that mounts while
+ * another holds the session (or just after the last let go, before the registry drops it) peeks the
+ * status again, so a new panel never keeps an answer it did not see asked, as each panel's own read
+ * did before; the first panel's mount is the session's own read.
+ */
+export function usePortalSessionState() {
+  const registry = useToolRegistry()
+  const [joined] = useState(() => registry.getNodes().has(portalSessionAtom))
+  const session = useAtomValue(portalSessionAtom)
+  useEffect(() => {
+    if (joined) joinPeeks.get(registry.get(portalConnectionAtom))?.forEach((peek) => peek())
+  }, [joined, registry])
+  return session
+}
+
+const NO_RECORDS: LocalWorkbenchRecord[] = []
+
+/** One kind of this device's local workbench (every kind without one), kept in step with its writes. */
+export function useLocalWorkbenchList(kind?: LocalWorkbenchKind) {
+  const registry = useToolRegistry()
+  const atom = localWorkbenchRecordsAtom(kind ?? 'all')
+  const result = useAtomValue(atom)
+  const reload = useCallback(() => registry.refresh(atom), [atom, registry])
+  return useMemo(() => {
+    const loading = AsyncResult.isInitial(result) || result.waiting
+    if (AsyncResult.isFailure(result)) {
+      const reason = Cause.squash(result.cause)
+      return {
+        records: NO_RECORDS,
+        loading,
+        error: reason instanceof Error ? reason.message : String(reason),
+        reload,
+      }
+    }
+    const records = AsyncResult.isSuccess(result) ? (result.value as LocalWorkbenchRecord[]) : NO_RECORDS
+    return { records, loading, error: '', reload }
+  }, [reload, result])
+}

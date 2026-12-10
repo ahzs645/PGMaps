@@ -34,6 +34,7 @@ import { PortalProjectManager } from '@/maps/nechako/PortalProjectManager'
 import { PortalFormReports } from '@/maps/nechako/PortalFormReports'
 import { portalWrite } from '@/lib/nechakoPortal'
 import { usePortalWorkspace } from '@/maps/nechako/data/usePortalWorkspace'
+import { NechakoState } from '@/maps/nechako/state/web'
 import { TabBar } from '@/components/ui/tab-bar'
 
 const ProjectWorkspace = lazy(() => import('@/maps/project-workspace/ProjectWorkspace'))
@@ -85,7 +86,16 @@ const TITLES: Record<Panel, string> = {
   'map-export': 'Export map image',
 }
 
+/** The route's lazy entry: one Nechako registry for this visit (`state/web.tsx`). */
 export default function DevNechakoPortal() {
+  return (
+    <NechakoState>
+      <DevNechakoPortalPage />
+    </NechakoState>
+  )
+}
+
+function DevNechakoPortalPage() {
   const [reportsView, setReportsView] = useState<'forms' | 'monitoring'>('forms')
   const [monitoringContext, setMonitoringContext] = useState<{
     submissionId: string
