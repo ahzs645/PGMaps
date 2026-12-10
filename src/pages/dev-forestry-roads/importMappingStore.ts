@@ -1,39 +1,32 @@
-import { parseSavedMappings, rememberMapping, type ImportMapping, type SavedMapping } from './importMapping'
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
+import { useCallback } from 'react'
+import { rememberMapping, type ImportMapping, type SavedMapping } from './importMapping'
+import { savedMappingsAtom } from './state/preferences'
 
 /**
  * Import mappings saved in this browser (guide `exports-and-project-files.md`, **Mapping a layer's
- * fields**). Never in a project file: a mapping describes the person's files, not the project.
+ * fields**), kept by `savedMappingsAtom` (`state/preferences.ts`). Never in a project file: a mapping
+ * describes the person's files, not the project.
  */
-const STORAGE_KEY = 'pgmaps-road-import-mappings'
-
-export function readSavedMappings(): SavedMapping[] {
-  try {
-    const text = localStorage.getItem(STORAGE_KEY)
-    return text ? parseSavedMappings(JSON.parse(text)) : []
-  } catch {
-    return []
-  }
-}
-
-/** Records the mappings an import used; storage that refuses (private mode, full) only loses the memory. */
-export function rememberImportMappings(
-  entries: readonly { key: string; fileName: string; mapping: ImportMapping; guess: ImportMapping }[],
-) {
-  if (!entries.length) return
-  const now = new Date().toISOString()
-  const saved = entries.reduce((list, entry) => rememberMapping(list, entry, now), readSavedMappings())
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved))
-  } catch {
-    // Nothing to tell the person: the import itself succeeded.
-  }
-}
-
-/** Forgets the mapping saved for `key`, so the next file of that shape starts from the guess. */
-export function forgetSavedMapping(key: string) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(readSavedMappings().filter((item) => item.key !== key)))
-  } catch {
-    // As above.
-  }
+export function useSavedMappings(): {
+  saved: readonly SavedMapping[]
+  /** Records the mappings an import used; storage that refuses (private mode, full) only loses the memory. */
+  remember: (
+    entries: readonly { key: string; fileName: string; mapping: ImportMapping; guess: ImportMapping }[],
+  ) => void
+  /** Forgets the mapping saved for `key`, so the next file of that shape starts from the guess. */
+  forget: (key: string) => void
+} {
+  const saved = useAtomValue(savedMappingsAtom)
+  const set = useAtomSet(savedMappingsAtom)
+  const remember = useCallback(
+    (entries: readonly { key: string; fileName: string; mapping: ImportMapping; guess: ImportMapping }[]) => {
+      if (!entries.length) return
+      const now = new Date().toISOString()
+      set((list) => entries.reduce((next, entry) => rememberMapping(next, entry, now), [...list]))
+    },
+    [set],
+  )
+  const forget = useCallback((key: string) => set((list) => list.filter((item) => item.key !== key)), [set])
+  return { saved, remember, forget }
 }

@@ -158,6 +158,8 @@ import { sketchStats } from '@/lib/geo/mapSketch'
 import { MapToolPanel } from '@/components/ui/map-tool-panel'
 import { leavesDrawingOnEscape } from './dev-forestry-roads/PlanTools'
 import { useRoadColouring } from './dev-forestry-roads/useRoadColouring'
+import { roadDesignerBindings } from './dev-forestry-roads/state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
 import { RoadColouringFields } from './dev-forestry-roads/RoadColouringFields'
 import { attributeCosts, type CostSeriesId } from './dev-forestry-roads/costAttribution'
 import { costBreakdownRows } from './dev-forestry-roads/costBreakdownRows'
@@ -637,16 +639,27 @@ const DRAW_MODE_ICONS: Partial<Record<DrawMode, LucideIcon>> = {
 
 /** How many frames a lesson's anchor move waits for its anchor to be drawn. */
 const ANCHOR_SETTLE_FRAMES = 20
-export default function DevForestryRoads({
-  initialInterface,
-  layouts,
-  layoutsFallback = false,
-}: {
+interface RoadDesignerProps {
   initialInterface: WorkspaceLayout
   layouts: WorkspaceLayout[]
   /** The served layout file could not be read, so only the built-in workbench is offered. */
   layoutsFallback?: boolean
-}) {
+}
+
+/**
+ * The designer's lazy entry: its page in a registry of its own (`docs/state-atoms.md`,
+ * **Registries**), given the browser's capabilities (`state/web.ts`). PGMaps' route and the
+ * stand-alone build both reach the designer through this, so each has its `ToolState`.
+ */
+export default function DevForestryRoads(props: RoadDesignerProps) {
+  return (
+    <ToolState initialValues={roadDesignerBindings}>
+      <RoadDesignerPage {...props} />
+    </ToolState>
+  )
+}
+
+function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }: RoadDesignerProps) {
   const {
     active,
     selectLayout,

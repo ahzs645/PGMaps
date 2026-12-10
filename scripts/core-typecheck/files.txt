@@ -645,3 +645,7 @@ src/maps/nechako/state/catalogue.ts
 src/maps/scorebuilder/lib/controlHistory.ts
 src/maps/scorebuilder/state/controls.ts
 src/maps/scorebuilder/state/reads.ts
+
+# Road designer: the portable state modules (docs/state-atoms.md), leaving out its web bindings
+# (`src/pages/dev-forestry-roads/state/web.ts`).
+src/pages/dev-forestry-roads/state/preferences.ts
