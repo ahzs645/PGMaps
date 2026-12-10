@@ -638,3 +638,4 @@ src/maps/pgdata/state/warsWinterRange.ts
 src/maps/nechako/state/portalSession.ts
 src/maps/nechako/state/localWorkbench.ts
 src/maps/nechako/state/workspace.ts
+src/maps/nechako/state/catalogue.ts

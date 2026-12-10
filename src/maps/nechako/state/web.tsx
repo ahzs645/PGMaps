@@ -10,7 +10,8 @@
  */
 import { useAtomValue } from '@effect/atom-react'
 import * as Cause from 'effect/Cause'
-import { AsyncResult } from 'effect/reactivity'
+import * as Option from 'effect/Option'
+import { AsyncResult, type Atom } from 'effect/reactivity'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ToolState, useToolRegistry } from '@/lib/state/web/ToolState'
 import {
@@ -18,9 +19,14 @@ import {
   getPortalConnectionStatus,
   PORTAL_CONNECTION_EVENT,
   type PortalSource,
+  type WmsCapabilities,
   type WmsLayer,
 } from '@/lib/nechakoPortal'
-import type { PortalSource as WorkspacePortalSource, WmsLayer as WorkspaceWmsLayer } from '../data/portalTypes'
+import type {
+  PortalSource as WorkspacePortalSource,
+  WmsCapabilities as WorkspaceWmsCapabilities,
+  WmsLayer as WorkspaceWmsLayer,
+} from '../data/portalTypes'
 import { isHostedPortalGateway } from '@/lib/nechakoConnection'
 import {
   listLocalWorkbench,
@@ -30,10 +36,11 @@ import {
 } from '../data/localWorkbench'
 import { fetchJson } from '@/lib/fetchJson'
 import { loadNechakoBoundary } from '../data/boundary'
-import { SHOWCASE_BASE } from '../data/showcase'
+import { loadSnapshotCapabilities, SHOWCASE_BASE } from '../data/showcase'
+import { snapshotFileAtom, snapshotLayersAtom, type SnapshotLayers } from './catalogue'
 import { localWorkbenchRecordsAtom, localWorkbenchStoreAtom } from './localWorkbench'
 import { portalConnectionAtom, portalSessionAtom, type PortalConnection } from './portalSession'
-import { nechakoReadsAtom, researchWorkspacePathAtom, type NechakoReads } from './workspace'
+import { nechakoReadsAtom, type NechakoReads } from './workspace'
 
 /** GET status observes idle expiry without allocating sessions or extending their idle clock. */
 const PEEK_EVERY_MS = 60000
@@ -79,8 +86,10 @@ function browserConnection(): PortalConnection {
 const browserWorkbench = { list: listLocalWorkbench, subscribe: subscribeLocalWorkbench }
 
 const browserReads: NechakoReads = {
+  showcaseBase: SHOWCASE_BASE,
   json: (path, signal) => fetchJson(path, signal),
   boundary: (signal) => loadNechakoBoundary(signal),
+  capabilities: (source, signal) => loadSnapshotCapabilities(source, signal),
 }
 
 /** Nechako's registry, with the browser's connection and workbench. Each route mounts one. */
@@ -91,7 +100,6 @@ export function NechakoState({ children }: { children: ReactNode }) {
         [portalConnectionAtom, browserConnection()],
         [localWorkbenchStoreAtom, browserWorkbench],
         [nechakoReadsAtom, browserReads],
-        [researchWorkspacePathAtom, `${SHOWCASE_BASE}research-workspace.json`],
       ] as const,
   )
   return <ToolState initialValues={bindings}>{children}</ToolState>
@@ -145,5 +153,41 @@ export function portalStartMessage(cause: Cause.Cause<unknown>) {
 
 /** The workspace's copies of the portal's source and layer types stay the portal's (`data/portalTypes.ts`). */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
-const portalTypesMatch: [Same<PortalSource, WorkspacePortalSource>, Same<WmsLayer, WorkspaceWmsLayer>] = [true, true]
+const portalTypesMatch: [
+  Same<PortalSource, WorkspacePortalSource>,
+  Same<WmsLayer, WorkspaceWmsLayer>,
+  Same<WmsCapabilities, WorkspaceWmsCapabilities>,
+] = [true, true, true]
 void portalTypesMatch
+
+/** A read's last value, whether it is going, its failure (as `errorText` prints it) and its retry. */
+function useRead<A>(atom: Atom.Atom<AsyncResult.AsyncResult<A, unknown>>) {
+  const registry = useToolRegistry()
+  const result = useAtomValue(atom)
+  const retry = useCallback(() => registry.refresh(atom), [atom, registry])
+  return useMemo(() => {
+    const failure = AsyncResult.isFailure(result) && !result.waiting ? Cause.squash(result.cause) : undefined
+    return {
+      data: Option.getOrUndefined(AsyncResult.value(result)),
+      loading: AsyncResult.isInitial(result) || result.waiting,
+      /** The failure itself, for a panel that prints it with `String`. */
+      failure,
+      error: failure === undefined ? '' : failure instanceof Error ? failure.message : String(failure),
+      retry,
+    }
+  }, [result, retry])
+}
+
+/**
+ * A bundled snapshot file (`state/catalogue.ts`), read once a visit for every panel. `T` is what the
+ * panel expects the file to hold, unchecked, as `fetchJson<T>` was.
+ */
+export function useSnapshotFile<T>(name: string) {
+  const read = useRead(snapshotFileAtom(name))
+  return read as Omit<typeof read, 'data'> & { data: T | undefined }
+}
+
+/** Every snapshot service's layers, for Search (`snapshotLayersAtom`). */
+export function useSnapshotLayers() {
+  return useRead<SnapshotLayers>(snapshotLayersAtom)
+}

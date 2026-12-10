@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -8,6 +8,7 @@ import { formatBytes, DEFAULT_LOCALE } from '@/lib/format'
 import { errorText } from '@/lib/nechakoPortal'
 import { importWorkspace, type Workspace } from './data/workspace'
 import { SHOWCASE_BASE, type ShowcaseAttachment, type ShowcaseManifest } from './data/showcase'
+import { useSnapshotFile } from './state/web'
 
 export function PortalShowcase({
   onView,
@@ -16,22 +17,14 @@ export function PortalShowcase({
   onView: (view: 'research' | 'research-map' | 'layers' | 'files') => void
   onWorkspace: (workspace: Workspace) => void
 }) {
-  const [data, setData] = useState<{ manifest: ShowcaseManifest; attachments: ShowcaseAttachment[] }>()
-  const [error, setError] = useState('')
-  const [retry, setRetry] = useState(0)
+  // Read once a visit and shared with Data inventory (`state/catalogue.ts`).
+  const manifest = useSnapshotFile<ShowcaseManifest>('manifest.json')
+  const attachments = useSnapshotFile<ShowcaseAttachment[]>('attachments.json')
+  const data =
+    manifest.data && attachments.data ? { manifest: manifest.data, attachments: attachments.data } : undefined
+  const [loadError, setError] = useState('')
+  const error = loadError || manifest.error || attachments.error
   const [loadingWorkspace, setLoadingWorkspace] = useState(false)
-  useEffect(() => {
-    const controller = new AbortController()
-    Promise.all([
-      fetchJson<ShowcaseManifest>(`${SHOWCASE_BASE}manifest.json`, controller.signal),
-      fetchJson<ShowcaseAttachment[]>(`${SHOWCASE_BASE}attachments.json`, controller.signal),
-    ])
-      .then(([manifest, attachments]) => setData({ manifest, attachments }))
-      .catch((reason) => {
-        if (!controller.signal.aborted) setError(errorText(reason))
-      })
-    return () => controller.abort()
-  }, [retry])
   const loadWorkspace = async () => {
     setLoadingWorkspace(true)
     setError('')
@@ -62,7 +55,8 @@ export function PortalShowcase({
             className="ml-2"
             onClick={() => {
               setError('')
-              setRetry((value) => value + 1)
+              if (manifest.error) manifest.retry()
+              if (attachments.error) attachments.retry()
             }}
           >
             Retry showcase

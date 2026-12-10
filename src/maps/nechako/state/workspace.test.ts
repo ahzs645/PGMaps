@@ -8,7 +8,6 @@ import {
   nechakoReadsAtom,
   PORTAL_START_TIMEOUT_MS,
   portalStartAtom,
-  researchWorkspacePathAtom,
   SESSION_CHANGED_WARNING,
   workspaceAtom,
   workspaceGuardAtom,
@@ -32,6 +31,8 @@ const bounds: [number, number, number, number] = [-127, 53, -123, 55]
 function pendingReads() {
   const asked: { path: string; signal: AbortSignal; answer: () => void; fail: (reason: unknown) => void }[] = []
   const reads: NechakoReads = {
+    showcaseBase: '/data/nechako-showcase/',
+    capabilities: () => Promise.reject(Error('no capabilities in this test')),
     json: (path, signal) =>
       new Promise((resolve, reject) => {
         asked.push({ path, signal, answer: () => resolve(saved), fail: reject })
@@ -43,12 +44,7 @@ function pendingReads() {
 }
 
 function registryWith(reads: NechakoReads) {
-  return testRegistry({
-    initialValues: [
-      [nechakoReadsAtom, reads],
-      [researchWorkspacePathAtom, '/data/nechako-showcase/research-workspace.json'],
-    ],
-  })
+  return testRegistry({ initialValues: [[nechakoReadsAtom, reads]] })
 }
 
 afterEach(() => {

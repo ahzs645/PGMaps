@@ -18,6 +18,7 @@
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
+import type { PortalSource, WmsCapabilities } from '../data/portalTypes'
 import { EMPTY_WORKSPACE, importWorkspace, type VectorData, type Workspace } from '../data/workspace'
 import { portalConnectionAtom } from './portalSession'
 
@@ -41,26 +42,26 @@ export const workspaceGuardAtom = Atom.make((get) => {
   get.addFinalizer(get(portalConnectionAtom).onChange(() => get.registry.update(workspaceAtom, withoutSessionData)))
 }).pipe(Atom.withLabel('nechako:workspace-guard'))
 
-/** How the native portal reads its bundled files (given by `state/web.tsx`). */
+/** How Nechako reads its bundled files (given by `state/web.tsx`). */
 export interface NechakoReads {
+  /** Where the bundled public snapshot is (`SHOWCASE_BASE`). */
+  readonly showcaseBase: string
   /** A bundled data file's JSON (`fetchJson`). */
   readonly json: (path: string, signal: AbortSignal) => Promise<unknown>
   /** The Nechako outline as a vector, with its bounds (`loadNechakoBoundary`). */
   readonly boundary: (signal: AbortSignal) => Promise<{ vector: VectorData; bounds: [number, number, number, number] }>
+  /** A snapshot service's WMS capabilities (`loadSnapshotCapabilities`). */
+  readonly capabilities: (source: PortalSource, signal: AbortSignal) => Promise<WmsCapabilities>
 }
 
 const refuse = () => Promise.reject(Error('No reader was given: mount Nechako in NechakoState.'))
 
-export const nechakoReadsAtom = Atom.make<NechakoReads>({ json: refuse, boundary: refuse }).pipe(
-  Atom.keepAlive,
-  Atom.withLabel('nechako:reads'),
-)
-
-/** Where the bundled research workspace is (`SHOWCASE_BASE`), given with the readers. */
-export const researchWorkspacePathAtom = Atom.make('').pipe(
-  Atom.keepAlive,
-  Atom.withLabel('nechako:research-workspace-path'),
-)
+export const nechakoReadsAtom = Atom.make<NechakoReads>({
+  showcaseBase: '',
+  json: refuse,
+  boundary: refuse,
+  capabilities: refuse,
+}).pipe(Atom.keepAlive, Atom.withLabel('nechako:reads'))
 
 export const PORTAL_START_TIMEOUT_MS = 30000
 
@@ -79,7 +80,7 @@ export const initialBoundsAtom = Atom.make<[number, number, number, number] | un
  */
 export const portalStartAtom = Atom.fn((_: void, get) => {
   const reads = get(nechakoReadsAtom)
-  const path = get(researchWorkspacePathAtom)
+  const path = `${reads.showcaseBase}research-workspace.json`
   return Effect.tryPromise({
     try: (signal) => Promise.all([reads.json(path, signal), reads.boundary(signal)]),
     catch: (reason) =>

@@ -18,3 +18,9 @@ export type WmsLayer = {
   styles: { name: string; title: string }[]
   bounds?: [number, number, number, number]
 }
+
+export type WmsCapabilities = {
+  layers: WmsLayer[]
+  featureInfoFormats: string[]
+  mapFormats: string[]
+}
