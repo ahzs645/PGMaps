@@ -1,5 +1,7 @@
 import { createElement, useEffect, type ReactNode } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
+import { RegistryContext } from '@effect/atom-react'
+import { AtomRegistry } from 'effect/reactivity'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BRIDGE_RESET, useBackgroundRenders, type RenderJob, type RenderRunner } from './BackgroundRenders'
@@ -16,7 +18,12 @@ const engineWindow = { postMessage: vi.fn() }
 const send = (origin: string, data: unknown) =>
   listeners.forEach((listener) => listener({ source: engineWindow, origin, data }))
 
+// The queue is the page's atoms (`state/renders.ts`): each test has a registry of its own, as each page does.
+let registry: AtomRegistry.AtomRegistry
+const inRegistry = (element: ReactNode) => createElement(RegistryContext.Provider, { value: registry }, element)
+
 beforeEach(() => {
+  registry = AtomRegistry.make()
   listeners = new Set()
   engineWindow.postMessage.mockReset()
   vi.stubGlobal('window', {
@@ -30,7 +37,10 @@ beforeEach(() => {
   })
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  registry.dispose()
+  vi.unstubAllGlobals()
+})
 
 const scene = {
   origin: { lng: -122.7, lat: 53.9 },
@@ -75,7 +85,7 @@ describe('background renders', () => {
     }
     let renderer!: ReactTestRenderer
     await act(async () => {
-      renderer = create(createElement(Host), {
+      renderer = create(inRegistry(createElement(Host)), {
         createNodeMock: (element) => (element.type === 'iframe' ? { contentWindow: engineWindow } : null),
       })
     })
@@ -121,7 +131,7 @@ describe('background renders', () => {
     }
     let renderer!: ReactTestRenderer
     await act(async () => {
-      renderer = create(createElement(Host), {
+      renderer = create(inRegistry(createElement(Host)), {
         createNodeMock: (element) => (element.type === 'iframe' ? { contentWindow: engineWindow } : null),
       })
     })
@@ -164,7 +174,7 @@ describe('background renders', () => {
     const options = { createNodeMock: () => ({ contentWindow: engineWindow }) }
     let renderer!: ReactTestRenderer
     await act(async () => {
-      renderer = create(createElement(Host, { url: 'http://127.0.0.1:8460/', run }), options)
+      renderer = create(inRegistry(createElement(Host, { url: 'http://127.0.0.1:8460/', run })), options)
     })
     await act(async () => seen.current!.enqueue([job]))
     // The engine page (on the other loopback name, `separateSiteUrl`) says hello; the scene is posted to it.
@@ -175,7 +185,7 @@ describe('background renders', () => {
     expect(seen.current!.jobs[0].status).toBe('running')
     // The bridge re-subscribes (a hot reload re-runs its effect; here the engine page's address changes): the capture
     // in flight is rejected and the job drawn again, instead of waiting out the 15 min capture timeout.
-    await act(async () => renderer.update(createElement(Host, { url: 'http://127.0.0.1:8461/', run })))
+    await act(async () => renderer.update(inRegistry(createElement(Host, { url: 'http://127.0.0.1:8461/', run }))))
     await act(async () => {})
     expect(calls).toBe(2)
     expect(seen.current!.jobs[0]).toMatchObject({ status: 'done', error: null })
@@ -214,7 +224,7 @@ describe('background renders', () => {
       }
       let renderer!: ReactTestRenderer
       await act(async () => {
-        renderer = create(createElement(Host), options)
+        renderer = create(inRegistry(createElement(Host)), options)
       })
       await act(async () => seen.current!.enqueue([{ ...job, key: 'silent' }]))
       const framesBefore = frames
@@ -277,7 +287,7 @@ describe('background renders', () => {
     const status = () => Object.fromEntries(seen.current!.jobs.map((entry) => [entry.job.key, entry.status]))
     let renderer!: ReactTestRenderer
     await act(async () => {
-      renderer = create(createElement(Host), options)
+      renderer = create(inRegistry(createElement(Host)), options)
     })
     // The first place: drawn once the engine says hello.
     await act(async () => seen.current!.enqueue([{ ...job, key: 'first' }]))
@@ -308,6 +318,56 @@ describe('background renders', () => {
     expect(status()).toEqual({ first: 'done', held: 'done', queued: 'done' })
     // The engine's box stays in the tray throughout.
     expect(renderer.root.findAllByType('iframe')).toHaveLength(1)
+    await act(async () => renderer.unmount())
+  })
+
+  it('keeps one engine up, in a box the tray shows, while jobs for two engines wait, and queues without waiting', async () => {
+    const seen: { current: ReturnType<typeof useBackgroundRenders> | null } = { current: null }
+    const asked: string[] = []
+    const run: RenderRunner = () => new Promise(() => {})
+    function Host(): ReactNode {
+      const renders = useBackgroundRenders({
+        urlFor: (engine) => {
+          asked.push(engine)
+          return engine === 'worldgen' ? 'http://127.0.0.1:8460/' : 'http://127.0.0.1:8470/'
+        },
+        environment: DEFAULT_ENGINE_ENVIRONMENT,
+        run,
+      })
+      useEffect(() => {
+        seen.current = renders
+      })
+      return renders.tray
+    }
+    const options = {
+      createNodeMock: (element: { type: unknown }) =>
+        element.type === 'iframe' ? { contentWindow: engineWindow } : null,
+    }
+    let renderer!: ReactTestRenderer
+    await act(async () => {
+      renderer = create(inRegistry(createElement(Host)), options)
+    })
+    // Queueing is a plain write: it answers at once, whatever the engine is doing.
+    let answered = false
+    await act(async () => {
+      seen.current!.enqueue([job, { ...job, key: 'view-2|nanite|scene', viewId: 'view-2', engine: 'nanite' }])
+      answered = true
+    })
+    expect(answered).toBe(true)
+    await act(async () => send('http://localhost:8460', { type: 'pgmaps-engine-hello' }))
+    expect(seen.current!.jobs.map((entry) => entry.status)).toEqual(['running', 'waiting'])
+    // One engine, the running job's: the next engine waits for it.
+    const frames = renderer.root.findAllByType('iframe')
+    expect(frames).toHaveLength(1)
+    expect(frames[0].props.src).toContain('8460')
+    // In the tray's visible box: nothing round it is hidden or `display: none`, which would stop it drawing.
+    for (let node = frames[0].parent; node; node = node.parent) {
+      const props = node.props as { hidden?: unknown; style?: { display?: string; visibility?: string } }
+      expect(props.hidden).toBeFalsy()
+      expect(props.style?.display).not.toBe('none')
+      expect(props.style?.visibility).not.toBe('hidden')
+    }
+    expect(renderer.root.findByProps({ 'data-testid': 'background-renders' })).toBeTruthy()
     await act(async () => renderer.unmount())
   })
 })
