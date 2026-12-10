@@ -424,8 +424,21 @@ def finish(a, order: list[dict], poly, listed: int):
     print("AREA PRODUCTS DONE", json.dumps({k: v for k, v in run.items() if k != "parts"}), flush=True)
 
 
-DERIVED_FILES = ["hillshade.tif", "slope_pct.tif", "slope_class.tif", "chm_class.tif", "bem.qml", "chm.qml", "products.json"]
+DERIVED_FILES = ["hillshade.tif", "slope_pct.tif", "slope_class.tif", "chm_class.tif", "slope_class.tif.aux.xml", "chm_class.tif.aux.xml",
+                 "bem.qml", "chm.qml", "products.json"]
 DERIVED_MARK = "Made from the bare earth and CHM"
+
+
+def class_names(out: Path):
+    """The classes' names beside the class rasters (`<file>.aux.xml`, which QGIS and ArcGIS read): the COG
+    driver keeps the colour table but not the names."""
+    import mosaic as mz
+    from osgeo import gdal
+
+    for f, labels, unit in (("slope_class.tif", mz.SLOPE_LABELS, " %"), ("chm_class.tif", mz.CHM_LABELS, " m")):
+        ds = gdal.Open(str(out / f))
+        ds.GetRasterBand(1).SetCategoryNames(["no data", *(lab + unit for lab in labels)])
+        ds = None
 
 
 def derived(out: Path, poly) -> dict:
@@ -479,6 +492,7 @@ def derived(out: Path, poly) -> dict:
     subprocess.run(["gdal_translate", "-q", str(rounded), str(out / "slope_pct.tif"), *mz.COG, "-co", "PREDICTOR=YES", "-co", "RESAMPLING=AVERAGE"], check=True)
     mz.classify(rounded, out / "slope_class.tif", mz.SLOPE_BREAKS, mz.SLOPE_COLOURS, mz.SLOPE_LABELS)
     mz.classify(chm, out / "chm_class.tif", mz.CHM_BREAKS, mz.CHM_COLOURS, mz.CHM_LABELS)
+    class_names(out)
     # the polygon on the same grid, for the hectares in each class
     area = mz.W / "area.geojson"
     gpd.GeoDataFrame(geometry=[poly], crs=3153).to_file(area, driver="GeoJSON")
