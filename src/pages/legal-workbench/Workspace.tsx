@@ -1,4 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAtom, useAtomValue } from '@effect/atom-react'
+import { AsyncResult } from 'effect/reactivity'
+import { ToolState } from '@/lib/state/web/ToolState'
 import type { ChangeEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -16,7 +19,14 @@ import {
   type Scalar,
 } from '../../../packages/legal-rules/src/contract'
 import profile from '../../../packages/legal-rules/forestry-profile.json'
-import { defaults, loadLibrary, installPacks } from '@/lib/legal/library'
+import {
+  libraryAtom,
+  libraryOpenAtom,
+  loadedScenarioAtom,
+  packLibraryAtom,
+  workbenchReviewAtom,
+} from './state/workbench'
+import { workbenchWebBindings } from './state/web'
 import { currentReleases } from '@/lib/legal/review/releaseHistory'
 import type { ReviewCase } from '@/lib/legal/review/reviewCase'
 import { replayOn, scenarioById, scenarioReview, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
@@ -61,19 +71,34 @@ const emptyReview = (): ReviewCase => ({
  * with the legal review tool, one case reviewed against any releases, and the law coverage map.
  */
 export default function LegalWorkbench() {
+  return (
+    <ToolState initialValues={[...workbenchWebBindings, [workbenchReviewAtom, emptyReview()]]}>
+      <LegalWorkbenchPage />
+    </ToolState>
+  )
+}
+
+/**
+ * The page inside its registry: the library and the case reviewed are atoms (`state/workbench.ts`), the library read
+ * once as the page opens (`libraryOpenAtom`).
+ */
+function LegalWorkbenchPage() {
   useDocumentTitle('Legal rules workbench · PGMaps')
   const [params, setParams] = useSearchParams()
-  const [review, setReview] = useState(emptyReview)
+  const [review, setReview] = useAtom(workbenchReviewAtom)
   const { selected, sets, date } = review
-  const [library, setLibrary] = useState(defaults)
+  const [library, setLibrary] = useAtom(libraryAtom)
+  const packLibrary = useAtomValue(packLibraryAtom)
+  const opening = useAtomValue(libraryOpenAtom)
   const [info, setInfo] = useState('')
-  const [busy, setBusy] = useState(true)
+  const [reading, setReading] = useState(false)
+  const busy = reading || !AsyncResult.isSuccess(opening) || opening.waiting
   const initialTab = params.get('tab') as WorkbenchTab | null
   const [tab, setTab] = useState<WorkbenchTab>(
     initialTab && TAB_IDS.includes(initialTab) ? initialTab : params.get('scenario') ? 'review' : 'overview',
   )
   /** The scenario loaded, and whether the case still holds only its answers. */
-  const [scenario, setScenario] = useState<{ id: string; untouched: boolean } | null>(null)
+  const [scenario, setScenario] = useAtom(loadedScenarioAtom)
   const [coverageSeen, setCoverageSeen] = useState(tab === 'coverage')
   // Read before the address is rewritten to the tab shown.
   const [startScenario] = useState(() => {
@@ -104,32 +129,20 @@ export default function LegalWorkbench() {
       setTab('review')
       window.scrollTo({ top: 0 })
     },
-    [library],
+    [library, setReview, setScenario],
   )
 
+  // Once the library is read (or could not be): say why it could not, and open the scenario a link from the legal
+  // review tool names, against the library as read.
+  const opened = useRef(false)
   useEffect(() => {
-    let live = true
-    loadLibrary()
-      .then((v) => {
-        if (!live) return
-        setLibrary(v)
-        // A link from the legal review tool names a scenario to open.
-        if (startScenario) loadScenario(startScenario, undefined, v)
-      })
-      .catch((e) => {
-        if (!live) return
-        setInfo('Local pack storage unavailable. ' + failure(e))
-        if (startScenario) loadScenario(startScenario, undefined, defaults)
-      })
-      .finally(() => {
-        if (live) setBusy(false)
-      })
-    return () => {
-      live = false
-    }
+    if (opened.current || !AsyncResult.isSuccess(opening)) return
+    opened.current = true
+    if (opening.value.error) setInfo('Local pack storage unavailable. ' + opening.value.error)
+    if (startScenario) loadScenario(startScenario, undefined, library)
     // Opened once; a later scenario is chosen on the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [opening])
   // Keep the address on the tab shown, so a link opens the same view.
   useEffect(() => {
     const current = new URLSearchParams(window.location.search)
@@ -180,13 +193,13 @@ export default function LegalWorkbench() {
     const files = Array.from(e.target.files ?? [])
     e.target.value = ''
     if (!files.length) return
-    setBusy(true)
+    setReading(true)
     setInfo('')
     try {
       const payload = await Promise.all(files.map(async (f) => JSON.parse(await f.text())))
       if (mode === 'packs') {
-        const installed = await installPacks(payload)
-        const updated = await loadLibrary()
+        const installed = await packLibrary.install(payload)
+        const updated = await packLibrary.load()
         setLibrary(updated)
         const chosen = new Map(packs.map((p) => [p.id, releaseKey(p)]))
         installed.forEach((p) => chosen.set(p.id, releaseKey(p)))
@@ -201,8 +214,8 @@ export default function LegalWorkbench() {
           const ps: Pack[] = data.releases.map((r: { pack: unknown }) => parsePack(r.pack))
           const fs = ps.map((p, i) => parseFacts(data.releases[i].facts, p))
           assess(data.assessmentDate, ps, fs)
-          await installPacks(ps)
-          setLibrary(await loadLibrary())
+          await packLibrary.install(ps)
+          setLibrary(await packLibrary.load())
           setScenario(null)
           setReview({
             selected: ps.map(releaseKey),
@@ -217,7 +230,7 @@ export default function LegalWorkbench() {
               ? await (await import('../forest-patches/legacyFacts')).legacyPatchFacts(data)
               : data)
           // Read the library as stored now: an install started just before may not have reached this render.
-          const current = await loadLibrary()
+          const current = await packLibrary.load()
           const p = current.find((p) => p.id === raw?.pack && p.version === raw?.version)
           if (!p) throw Error('Install the matching pack release before importing its fact set.')
           const incoming = parseFacts(raw, p)
@@ -250,7 +263,7 @@ export default function LegalWorkbench() {
     } catch (e) {
       setInfo(failure(e))
     } finally {
-      setBusy(false)
+      setReading(false)
     }
   }
 
