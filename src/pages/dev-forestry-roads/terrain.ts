@@ -28,6 +28,7 @@ import {
   type PointCloudCropChoice,
 } from './pointCloudCrop'
 import { analysisTin, tinGround, tinTerrainSource, type TinData, type TinGround } from './tinGround'
+import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 
 export const DEFAULT_TEMPLATE: RoadTemplate = {
   leftWidth: 3,
@@ -825,7 +826,7 @@ export async function loadRaster(
   if (verticalReference.trim().length > 300) throw Error('Shorten the vertical datum to at most 300 characters.')
   if (file.size > 64_000_000) throw Error('Crop the terrain GeoTIFF first; the file limit is 64 MB.')
   const bytes = await file.arrayBuffer(),
-    { fromArrayBuffer } = await import('geotiff'),
+    { fromArrayBuffer } = await openGeoTiffModule(),
     image = await (await fromArrayBuffer(bytes)).getImage()
   const width = image.getWidth(),
     height = image.getHeight(),

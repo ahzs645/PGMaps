@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRasterFormatChoice } from '@/components/ui/raster-format-field'
+import { formatFor } from '@/lib/geotiff/tiffFormats'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { colourCells } from '@/lib/rasterSources/style'
 import { crsProjection } from '@/lib/rasterSources/window'
@@ -150,6 +152,7 @@ export function useTileChmRun() {
   const [running, setRunning] = useState(false)
   const [workerCount, setWorkerCount] = useState(defaultWorkers)
   const [matchEdges, setMatchEdges] = useState(true)
+  const [formatId, setFormatId] = useRasterFormatChoice('lidar-chm', 'height')
   const [runError, setRunError] = useState<string | null>(null)
   const [started, setStarted] = useState<number | null>(null)
   const workers = useRef<ChmWorker[]>([])
@@ -325,7 +328,12 @@ export function useTileChmRun() {
               extraGround.push(groundInBox(decodeGround(new Uint8Array(await blob.arrayBuffer())), reach))
             }
             const reply = await worker.run<Extract<TileChmReply, { type: 'chm' }>>(
-              { type: 'chm', file: folder.files.find((f) => f.name === t.name)!, extraGround },
+              {
+                type: 'chm',
+                file: folder.files.find((f) => f.name === t.name)!,
+                extraGround,
+                format: formatFor('height', formatId),
+              },
               (phase, share) => update(t.name, { status: 'working', phase, share }),
               extraGround.flatMap((g) => [g.xy.buffer, g.z.buffer]),
             )
@@ -339,6 +347,7 @@ export function useTileChmRun() {
               stats: reply.stats,
               filledCells: reply.summary.filledCells,
               maxHeightM: reply.summary.maxHeightM,
+              format: formatId,
               seconds: (performance.now() - t0) / 1000,
               made: new Date().toISOString(),
             }
@@ -369,7 +378,7 @@ export function useTileChmRun() {
         setRunning(false)
       }
     }
-  }, [folder, running, tiles, states, matchEdges, workerCount, setState, writeMosaics])
+  }, [folder, running, tiles, states, matchEdges, workerCount, formatId, setState, writeMosaics])
 
   const stop = useCallback(() => {
     stopRef.current = true
@@ -402,6 +411,8 @@ export function useTileChmRun() {
     setWorkerCount,
     matchEdges,
     setMatchEdges,
+    formatId,
+    setFormatId,
     neighbourNames,
     open,
     start,

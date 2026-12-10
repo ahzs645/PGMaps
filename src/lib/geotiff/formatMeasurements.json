@@ -1,0 +1,220 @@
+{
+  "note": "Written by scripts/geotiff/measure-formats.ts with the encoders the browser runs; sizes summed, times the fastest of three runs, in Node.",
+  "source": "2 LidarBC 1 m bare earth and canopy height tiles from FAIB (5,105,871 cells each kind)",
+  "measuredOn": "2026-12-10",
+  "formats": ["lerc-deflate", "lerc", "deflate-predictor", "deflate", "lzw-predictor", "lzw", "packbits", "none"],
+  "uncompressedBytes": {
+    "elevation": 20423484,
+    "height": 20423484,
+    "classes": 5105871,
+    "values": 20423484
+  },
+  "cells": {
+    "elevation": 5105871,
+    "height": 5105871,
+    "classes": 5105871,
+    "values": 5105871
+  },
+  "results": {
+    "elevation": {
+      "lerc-deflate": {
+        "bytes": 4424597,
+        "writeMs": 385,
+        "readMs": 254,
+        "maxError": 0.000061
+      },
+      "lerc": {
+        "bytes": 4679100,
+        "writeMs": 228,
+        "readMs": 195,
+        "maxError": 0.000061
+      },
+      "deflate-predictor": {
+        "bytes": 8190088,
+        "writeMs": 824,
+        "readMs": 426,
+        "maxError": 0
+      },
+      "lzw-predictor": {
+        "bytes": 9878206,
+        "writeMs": 388,
+        "readMs": 1768,
+        "maxError": 0
+      },
+      "deflate": {
+        "bytes": 7494507,
+        "writeMs": 987,
+        "readMs": 254,
+        "maxError": 0
+      },
+      "lzw": {
+        "bytes": 9846517,
+        "writeMs": 352,
+        "readMs": 1656,
+        "maxError": 0
+      },
+      "packbits": {
+        "bytes": 23777758,
+        "writeMs": 77,
+        "readMs": 550,
+        "maxError": 0
+      },
+      "none": {
+        "bytes": 23594356,
+        "writeMs": 10,
+        "readMs": 104,
+        "maxError": 0
+      }
+    },
+    "height": {
+      "lerc-deflate": {
+        "bytes": 6543263,
+        "writeMs": 507,
+        "readMs": 285,
+        "maxError": 0.00000381
+      },
+      "lerc": {
+        "bytes": 6904906,
+        "writeMs": 268,
+        "readMs": 198,
+        "maxError": 0.00000381
+      },
+      "deflate": {
+        "bytes": 9357699,
+        "writeMs": 1200,
+        "readMs": 288,
+        "maxError": 0
+      },
+      "deflate-predictor": {
+        "bytes": 13473068,
+        "writeMs": 1038,
+        "readMs": 493,
+        "maxError": 0
+      },
+      "lzw": {
+        "bytes": 11622316,
+        "writeMs": 350,
+        "readMs": 1802,
+        "maxError": 0
+      },
+      "lzw-predictor": {
+        "bytes": 16300212,
+        "writeMs": 447,
+        "readMs": 2423,
+        "maxError": 0
+      },
+      "packbits": {
+        "bytes": 23768943,
+        "writeMs": 79,
+        "readMs": 534,
+        "maxError": 0
+      },
+      "none": {
+        "bytes": 23594356,
+        "writeMs": 11,
+        "readMs": 98,
+        "maxError": 0
+      }
+    },
+    "classes": {
+      "deflate": {
+        "bytes": 1097039,
+        "writeMs": 520,
+        "readMs": 111,
+        "maxError": 0
+      },
+      "deflate-predictor": {
+        "bytes": 1210071,
+        "writeMs": 529,
+        "readMs": 124,
+        "maxError": 0
+      },
+      "lerc-deflate": {
+        "bytes": 1212067,
+        "writeMs": 254,
+        "readMs": 173,
+        "maxError": 0
+      },
+      "lzw": {
+        "bytes": 1064120,
+        "writeMs": 78,
+        "readMs": 294,
+        "maxError": 0
+      },
+      "lzw-predictor": {
+        "bytes": 1111324,
+        "writeMs": 89,
+        "readMs": 292,
+        "maxError": 0
+      },
+      "packbits": {
+        "bytes": 2779961,
+        "writeMs": 44,
+        "readMs": 175,
+        "maxError": 0
+      },
+      "lerc": {
+        "bytes": 1771719,
+        "writeMs": 150,
+        "readMs": 135,
+        "maxError": 0
+      },
+      "none": {
+        "bytes": 5899636,
+        "writeMs": 3,
+        "readMs": 74,
+        "maxError": 0
+      }
+    },
+    "values": {
+      "deflate-predictor": {
+        "bytes": 15940933,
+        "writeMs": 1096,
+        "readMs": 446,
+        "maxError": 0
+      },
+      "deflate": {
+        "bytes": 11031319,
+        "writeMs": 725,
+        "readMs": 292,
+        "maxError": 0
+      },
+      "lzw-predictor": {
+        "bytes": 21254546,
+        "writeMs": 408,
+        "readMs": 2921,
+        "maxError": 0
+      },
+      "lzw": {
+        "bytes": 17806213,
+        "writeMs": 403,
+        "readMs": 2465,
+        "maxError": 0
+      },
+      "lerc-deflate": {
+        "bytes": 11048109,
+        "writeMs": 828,
+        "readMs": 374,
+        "maxError": 0
+      },
+      "packbits": {
+        "bytes": 23763073,
+        "writeMs": 74,
+        "readMs": 532,
+        "maxError": 0
+      },
+      "lerc": {
+        "bytes": 19414636,
+        "writeMs": 152,
+        "readMs": 185,
+        "maxError": 0
+      },
+      "none": {
+        "bytes": 23594356,
+        "writeMs": 12,
+        "readMs": 96,
+        "maxError": 0
+      }
+    }
+  }
+}

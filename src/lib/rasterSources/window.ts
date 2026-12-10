@@ -1,10 +1,12 @@
 /**
  * Cells read from a source over an area, on the source's own grid in its own CRS: what the map draws
  * (at its four corners), what a block is clipped to, and what Save for GIS writes, never resampled.
- * DOM and network free; the GeoTIFF writer is passed in (geotiff.js's `writeArrayBuffer`).
+ * DOM and network free. A saved file is written by `src/lib/geotiff/writeGeoTiff.ts` in the format the
+ * person chose (`windowGeoTiffAs`), or uncompressed by geotiff.js's `writeArrayBuffer`, passed in.
  */
 import proj4, { type Converter } from 'proj4'
 import { crsDefinition } from '@/lib/geo/projectedCrs'
+import { writeGeoTiff, type TiffFormat } from '@/lib/geotiff/writeGeoTiff'
 import type { RasterValues } from './types'
 
 export type LonLatBounds = [west: number, south: number, east: number, north: number]
@@ -257,6 +259,36 @@ export function windowGeoKeys(window: Pick<RasterWindow, 'epsg' | 'corner' | 'ce
     ProjLinearUnitsGeoKey: 9001,
     GeoKeyDirectory: [1, 1, 0, 4, 1024, 0, 1, 1, 1025, 0, 1, 1, 3072, 0, 1, window.epsg, 3076, 0, 1, 9001],
   }
+}
+
+/**
+ * A window as a tiled GeoTIFF of its own cell type in a chosen format (`src/lib/geotiff/tiffFormats.ts`),
+ * with `nodata`, on its own grid and CRS.
+ */
+export function windowGeoTiffAs(
+  window: RasterWindow,
+  type: RasterValues['type'],
+  nodata: number,
+  format: TiffFormat,
+  band: { description?: string; unit?: string; scale?: number; offset?: number } = {},
+): Uint8Array {
+  const Ctor = type === 'uint8' ? Uint8Array : type === 'uint16' ? Uint16Array : Float32Array
+  const values = window.data instanceof Ctor ? window.data : Ctor.from(window.data)
+  return writeGeoTiff(
+    {
+      width: window.width,
+      height: window.height,
+      values,
+      west: window.corner[0],
+      north: window.corner[1],
+      cellX: Math.abs(window.cell[0]),
+      cellY: Math.abs(window.cell[1]),
+      epsg: window.epsg,
+      nodata,
+      ...band,
+    },
+    format,
+  )
 }
 
 /**

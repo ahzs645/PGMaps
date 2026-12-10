@@ -6,7 +6,23 @@
  */
 import { styleColourMap, styleQgis } from './style'
 import type { RasterSource, RasterStyle } from './types'
-import { clipWindow, SAVE_NODATA, windowCellSizeM, windowGeoTiff, type ClipShape, type RasterWindow } from './window'
+import { formatDescription, type RasterFormatId, type RasterKind, formatFor } from '@/lib/geotiff/tiffFormats'
+import {
+  clipWindow,
+  SAVE_NODATA,
+  windowCellSizeM,
+  windowGeoTiff,
+  windowGeoTiffAs,
+  type ClipShape,
+  type RasterWindow,
+} from './window'
+
+/** What a source's cells are, for choosing its file format: canopy heights, classes, or other values. */
+export function rasterKindOf(source: Pick<RasterSource, 'theme' | 'values'>): RasterKind {
+  if (source.theme === 'canopy-height') return 'height'
+  if (source.values?.unit === 'class' || source.theme === 'land-cover') return 'classes'
+  return 'values'
+}
 
 export interface RasterFileNote {
   stem: string
@@ -54,12 +70,15 @@ export async function rasterGisFiles({
   year,
   write,
   read,
+  format,
 }: {
   source: RasterSource
   style: RasterStyle
   windows: readonly RasterWindow[]
   area: { name: string; shape: ClipShape }
   year?: number
+  /** The file format chosen (`tiffFormats.ts`); uncompressed when left out. */
+  format?: RasterFormatId
   write: Parameters<typeof windowGeoTiff>[3]['write']
   read: Parameters<typeof windowGeoTiff>[3]['read']
 }) {
@@ -86,7 +105,14 @@ export async function rasterGisFiles({
     const listed = Math.min(maxCell, Math.ceil(top))
     const base = rasterFileStem(source, `${area.name}${year ? `-${year}` : ''}`)
     const stem = windows.length > 1 ? `${base}-${i + 1}` : base
-    files[`${stem}.tif`] = new Uint8Array(await windowGeoTiff(window, type, nodata, { write, read }))
+    files[`${stem}.tif`] = format
+      ? windowGeoTiffAs(window, type, nodata, formatFor(rasterKindOf(source), format), {
+          description: source.label,
+          ...(source.values?.unit && source.values.unit !== 'class' ? { unit: source.values.unit } : {}),
+          ...(source.values?.scale !== undefined ? { scale: source.values.scale } : {}),
+          ...(source.values?.offset !== undefined ? { offset: source.values.offset } : {}),
+        })
+      : new Uint8Array(await windowGeoTiff(window, type, nodata, { write, read }))
     if (type !== 'float32') files[`${stem}.clr`] = styleColourMap(style, source.values, listed + 1)
     files[`${stem}.qml`] = styleQgis(style, source.values, Math.max(listed, 1))
     notes.push({
@@ -108,7 +134,7 @@ export async function rasterGisFiles({
 export function rasterReadme(
   source: RasterSource,
   notes: readonly RasterFileNote[],
-  { classesNote }: { classesNote: string },
+  { classesNote, format }: { classesNote: string; format?: RasterFormatId },
 ) {
   const type = source.values?.type ?? 'uint8'
   const unit = source.values?.unit ?? ''
@@ -134,6 +160,7 @@ export function rasterReadme(
       : []),
     ...(source.values?.nodata?.length ? [`  ${source.values.nodata.join(', ')}: no data in the source.`] : []),
     `  ${SAVE_NODATA[type]} is no data: outside the area you chose.`,
+    ...(format ? [`  Saved as GeoTIFF, ${formatDescription(rasterKindOf(source), format)}.`] : []),
     "  Each file is on the source's own grid and CRS, never resampled. ArcGIS Pro and QGIS draw it in place;",
     '  project it with nearest-neighbour resampling if you need its cells in EPSG:3005.',
     '',

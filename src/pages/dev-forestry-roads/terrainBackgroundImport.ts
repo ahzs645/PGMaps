@@ -7,6 +7,7 @@ import {
   resampleBackground,
   type TerrainBackgroundLayer,
 } from './terrainPreparation'
+import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 
 /** Source pixels a background file may hold before it is resampled; every one is read into memory. */
 export const MAX_BACKGROUND_SOURCE_PIXELS = 33_554_432
@@ -24,7 +25,7 @@ export async function loadTerrainBackground(
 ): Promise<TerrainBackgroundLayer> {
   if (file.size > 64_000_000) throw Error(`${file.name} is over 64 MB. Crop the image to the area of the job.`)
   const bytes = await file.arrayBuffer(),
-    { fromArrayBuffer } = await import('geotiff'),
+    { fromArrayBuffer } = await openGeoTiffModule(),
     tif = await fromArrayBuffer(bytes),
     image = await tif.getImage()
   const width = image.getWidth(),

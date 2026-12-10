@@ -149,6 +149,8 @@ export interface TileRecord {
   /** Cells holding a height, and the highest. */
   filledCells: number
   maxHeightM: number | null
+  /** The file format the model was written in (`tiffFormats.ts`); absent before the choice existed. */
+  format?: string
   seconds: number
   made: string
 }

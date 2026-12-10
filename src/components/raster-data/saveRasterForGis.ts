@@ -8,6 +8,7 @@ import { strToU8, zipSync, type Zippable } from 'fflate'
 import { readSourceWindows } from '@/lib/rasterSources/read'
 import { rasterGisFiles, rasterReadme, type RasterFileNote } from '@/lib/rasterSources/save'
 import type { RasterSource, RasterStyle } from '@/lib/rasterSources/types'
+import type { RasterFormatId } from '@/lib/geotiff/tiffFormats'
 import { shapeBounds, type ClipShape } from '@/lib/rasterSources/window'
 import { saveFileAs, type SaveFileResult } from '@/lib/saveFile'
 import { rasterDeps } from './rasterDeps'
@@ -29,6 +30,7 @@ export async function saveRasterForGis({
   year,
   files,
   zipName,
+  format,
   onProgress,
 }: {
   source: RasterSource
@@ -38,6 +40,8 @@ export async function saveRasterForGis({
   year?: number
   files?: readonly (Blob & { name: string })[]
   zipName: string
+  /** The GeoTIFF format chosen; each file is already compressed, so the ZIP only stores it. */
+  format?: RasterFormatId
   onProgress?: (done: number, total: number) => void
 }): Promise<{ save: SaveFileResult; notes: RasterFileNote[] }> {
   if (!areas.length) throw Error('Choose an area to save.')
@@ -67,15 +71,18 @@ export async function saveRasterForGis({
           year,
           write: writeArrayBuffer as never,
           read: fromArrayBuffer as never,
+          format,
         })
         for (const [name, content] of Object.entries(built.files))
           zip[name] =
-            typeof content === 'string' ? strToU8(content) : [content, { level: name.endsWith('.tif') ? 6 : 0 }]
+            typeof content === 'string'
+              ? strToU8(content)
+              : [content, { level: name.endsWith('.tif') && (!format || format === 'none') ? 6 : 0 }]
         notes.push(...built.notes)
       }
       onProgress?.(areas.length, areas.length)
       if (!notes.length) throw Error(`${source.label} holds no cells over the area chosen.`)
-      zip['README.txt'] = strToU8(rasterReadme(source, notes, { classesNote }))
+      zip['README.txt'] = strToU8(rasterReadme(source, notes, { classesNote, format }))
       return new Blob([zipSync(zip, { level: 0 })], { type: 'application/zip' })
     },
   })

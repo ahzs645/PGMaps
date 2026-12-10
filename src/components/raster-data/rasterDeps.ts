@@ -5,9 +5,13 @@
  * slices, and LERC tiles decoded with `lerc`. A host that refuses the page (no CORS headers) is
  * named as that, not as a broken file.
  */
-import { fromCustomClient, type BaseClient, type GeoTIFF } from 'geotiff'
+import { addDecoder, BaseDecoder, fromCustomClient, type BaseClient, type GeoTIFF } from 'geotiff'
+import { registerGeoTiffDecoders, type GeoTiffRegistry } from '@/lib/geotiff/decoders'
 import { blobTiff } from '@/lib/geotiffBlob'
 import type { ReadDeps, TiffFile } from '@/lib/rasterSources/read'
+
+// ZSTD, LERC's no-data mask and a plain refusal for LZMA, before any file is read.
+registerGeoTiffDecoders({ addDecoder, BaseDecoder } as unknown as GeoTiffRegistry)
 
 /** Remote GeoTIFF headers kept open: a view crosses a few files, a pan reaches their neighbours. */
 export const RASTER_FILES_KEPT = 16

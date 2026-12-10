@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-import { fromArrayBuffer } from 'geotiff'
+import { addDecoder, BaseDecoder, fromArrayBuffer } from 'geotiff'
+import { registerGeoTiffDecoders, type GeoTiffRegistry } from '@/lib/geotiff/decoders'
 import { CASTOR_IMPORT_LIMIT_BYTES } from './inputTables'
 import { requireCastorProject } from './inputs'
 import type { CastorProject, CastorScheduledHarvest } from './types'
+
+// ZSTD, LERC's no-data mask and a plain refusal for LZMA, before any file is read.
+registerGeoTiffDecoders({ addDecoder, BaseDecoder } as unknown as GeoTiffRegistry)
 
 export type CastorRasterRole = 'salvage' | 'blocks' | 'zone' | 'harvest-period' | 'harvest-schedule'
 

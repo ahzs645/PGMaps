@@ -7,6 +7,7 @@
  */
 import { MAX_VOLUME_PER_HA } from './cableVolume'
 import { MAX_ROAD_RASTER_CELLS, roadProjection } from './terrain'
+import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 
 /** Largest volume raster file read, bytes. */
 export const MAX_VOLUME_RASTER_BYTES = 64_000_000
@@ -36,7 +37,7 @@ export function rasterSampler(
 
 export async function loadVolumeRaster(file: File): Promise<VolumeRaster> {
   if (file.size > MAX_VOLUME_RASTER_BYTES) throw Error('Crop the volume GeoTIFF first; the file limit is 64 MB.')
-  const { fromArrayBuffer } = await import('geotiff')
+  const { fromArrayBuffer } = await openGeoTiffModule()
   const image = await (await fromArrayBuffer(await file.arrayBuffer())).getImage()
   const width = image.getWidth(),
     height = image.getHeight()

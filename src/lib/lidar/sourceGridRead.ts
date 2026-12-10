@@ -1,4 +1,5 @@
 import type { SourceGrid } from './sourceGrids'
+import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 
 /**
  * Fetches a published 1 m source grid, checks its bytes against `hash` and decodes it. Runs in
@@ -13,7 +14,7 @@ export async function fetchSourceGrid(url: string, name: string, hash: string): 
     b.toString(16).padStart(2, '0'),
   ).join('')
   if (actual !== hash) throw Error(`Source raster hash mismatch: ${name}`)
-  const { fromArrayBuffer } = await import('geotiff'),
+  const { fromArrayBuffer } = await openGeoTiffModule(),
     image = await (await fromArrayBuffer(bytes)).getImage()
   if (image.getGeoKeys().ProjectedCSTypeGeoKey !== 3157 || image.getSamplesPerPixel() !== 1)
     throw Error('Unsupported source grid')

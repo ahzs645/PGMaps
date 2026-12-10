@@ -1,7 +1,11 @@
-import { fromArrayBuffer } from 'geotiff'
+import { addDecoder, BaseDecoder, fromArrayBuffer } from 'geotiff'
+import { registerGeoTiffDecoders, type GeoTiffRegistry } from '@/lib/geotiff/decoders'
 import proj4 from 'proj4'
 import { definition, geographic } from './coordinates'
 import { LIMITS, checkAborted, type RasterLayer } from './types'
+
+// ZSTD, LERC's no-data mask and a plain refusal for LZMA, before any file is read.
+registerGeoTiffDecoders({ addDecoder, BaseDecoder } as unknown as GeoTiffRegistry)
 /** A real EPSG code from GeoTIFF keys; 32767 means user-defined, which PGMaps cannot interpret. */
 const epsgKey = (value: unknown) =>
   typeof value === 'number' && Number.isInteger(value) && value > 0 && value !== 32767 ? value : undefined

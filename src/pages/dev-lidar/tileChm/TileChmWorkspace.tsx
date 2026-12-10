@@ -10,6 +10,7 @@ import { basemapStyles, SatelliteImagery } from '@/components/ui/map-satellite-i
 import { MapGeoJsonLayer, MapImageLayer } from '@/components/ui/map-layers'
 import { InlineAlert, KeyValueRows, MapSwatch, SidebarSection } from '@/components/ui/map-panels'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
+import { RasterFormatField } from '@/components/ui/raster-format-field'
 import { AppSelect } from '@/components/ui/select'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { downloadBlob } from '@/lib/download'
@@ -247,6 +248,7 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
               label="Join the ground over shared edges"
               description={`Each tile borrows its neighbours’ ground returns within ${CHM_NEIGHBOUR_BUFFER_M} m of its edge, so the ground model runs on over the edge. Costs one more read of each tile.`}
             />
+            <RasterFormatField kind="height" value={run.formatId} onChange={run.setFormatId} />
             <div className="flex items-center justify-between gap-2 text-xs">
               <span>
                 Tiles at once

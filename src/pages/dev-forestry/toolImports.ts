@@ -5,6 +5,7 @@ import { MAX_RASTER_CELLS, parseRasters, rasterProjection } from '@/lib/forestry
 import type { LocalRaster } from './types'
 import type { FieldRecord } from './assessmentTools'
 import { takenAtUtc as photoTakenAtFromTags } from './photoFlight'
+import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 
 export async function importFieldImage(
   file: File,
@@ -123,7 +124,7 @@ export async function importLocalRaster(
     throw new Error('Record the terrain vertical datum, or confirm canopy heights are metres above ground.')
   if (file.size > 64_000_000) throw new Error('Crop the raster to the assessment area; the file limit is 64 MB.')
   const data = await file.arrayBuffer(),
-    { fromArrayBuffer } = await import('geotiff'),
+    { fromArrayBuffer } = await openGeoTiffModule(),
     tiff = await fromArrayBuffer(data),
     image = await tiff.getImage()
   const width = image.getWidth(),

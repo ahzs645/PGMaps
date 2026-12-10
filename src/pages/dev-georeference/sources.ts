@@ -1,4 +1,5 @@
-import { addDecoder, fromBlob, fromUrl, type GeoTIFF, type GeoTIFFImage } from 'geotiff'
+import { addDecoder, BaseDecoder, fromBlob, fromUrl, type GeoTIFF, type GeoTIFFImage } from 'geotiff'
+import { registerGeoTiffDecoders, type GeoTiffRegistry } from '@/lib/geotiff/decoders'
 import proj4 from 'proj4'
 import { crsDefinition } from '@/lib/geo/projectedCrs'
 import { httpsURL, type Bounds, type RasterRecord } from '../dev-view/catalogue'
@@ -35,29 +36,9 @@ export function undoBytePredictor(data: Uint8Array, width: number, samples: numb
       data[row + i] = (data[row + i] + data[row + i - samples]) & 255
   return data
 }
-let zstdReady = false
+/** ZSTD of any cell type and predictor, LERC's mask, and a plain refusal for LZMA (`decoders.ts`). */
 function registerZstd() {
-  if (zstdReady) return
-  zstdReady = true
-  addDecoder(50000, async () => {
-    const { ZSTDDecoder } = await import('zstddec')
-    const decoder = new ZSTDDecoder()
-    await decoder.init()
-    return class {
-      async decode(directory: Directory, buffer: ArrayBuffer): Promise<ArrayBuffer> {
-        const bits = Array.from(directory.BitsPerSample as ArrayLike<number>)
-        if (bits.some((value) => value !== 8)) throw Error('ZSTD previews currently support 8-bit map imagery.')
-        const samples = directory.PlanarConfiguration === 2 ? 1 : bits.length
-        const width = Number(directory.TileWidth || directory.ImageWidth)
-        const height = Number(directory.TileLength || directory.RowsPerStrip || directory.ImageLength)
-        const bytes = decoder.decode(new Uint8Array(buffer), width * height * samples)
-        const predictor = Number(directory.Predictor || 1)
-        if (predictor === 2) undoBytePredictor(bytes, width, samples)
-        else if (predictor !== 1) throw Error('Unsupported TIFF predictor for this source.')
-        return bytes.slice().buffer as ArrayBuffer
-      }
-    }
-  })
+  registerGeoTiffDecoders({ addDecoder, BaseDecoder } as unknown as GeoTiffRegistry)
 }
 
 export async function fileSha256(file: Blob): Promise<string> {

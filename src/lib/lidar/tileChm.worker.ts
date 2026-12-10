@@ -5,6 +5,7 @@ import wasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
 import { inspectLas } from './lasInspect'
 import { planLargeLaz, type NativeBox } from './largeLaz'
 import { chmGeoTiff } from './chmGeoTiff'
+import type { TiffFormat } from '../geotiff/writeGeoTiff'
 import { CHM_MAX_HEIGHT_M, groundNear, tileChm, type ChmGrid, type GroundPoints, type TileChmStats } from './tileChm'
 import { gridSummary } from './tileChmFolder'
 
@@ -27,7 +28,7 @@ function preview(grid: ChmGrid) {
 }
 
 export type TileChmJob =
-  | { id: number; type: 'chm'; file: File; extraGround?: GroundPoints[]; box?: NativeBox }
+  | { id: number; type: 'chm'; file: File; extraGround?: GroundPoints[]; box?: NativeBox; format?: TiffFormat }
   | { id: number; type: 'ground'; file: File; boxes: NativeBox[] }
 export type TileChmReply =
   | { id: number; type: 'progress'; phase: string; done: number; total: number }
@@ -85,6 +86,7 @@ scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
       grid,
       plan.epsg,
       `Canopy height (m): highest return in each ${grid.cellM} m cell above a ground TIN (classes 2 and 9), 0 to ${CHM_MAX_HEIGHT_M} m, from ${job.file.name}`,
+      job.format,
     )
     const small = preview(grid)
     const meta = { west: grid.west, north: grid.north, width: grid.width, height: grid.height, cellM: grid.cellM }

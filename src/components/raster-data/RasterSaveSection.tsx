@@ -9,8 +9,9 @@ import { Pentagon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { RasterFormatField, useRasterFormatChoice } from '@/components/ui/raster-format-field'
 import { StyledSelect } from '@/components/ui/styled-select'
-import { rasterFileStem } from '@/lib/rasterSources/save'
+import { rasterFileStem, rasterKindOf } from '@/lib/rasterSources/save'
 import type { RasterSource, RasterStyle } from '@/lib/rasterSources/types'
 import type { LonLatBounds } from '@/lib/rasterSources/window'
 import { saveRasterForGis, type RasterSaveArea } from './saveRasterForGis'
@@ -70,6 +71,8 @@ export function RasterSaveSection({
   const first = groups[0]
   const [picked, setPicked] = useState('')
   const [save, setSave] = useState<SaveState>({ status: 'idle' })
+  const kind = rasterKindOf(source)
+  const [formatId, setFormatId] = useRasterFormatChoice(`raster-save-${kind}`, kind)
   const [lastDrawn, setLastDrawn] = useState(drawnArea)
   if (drawnArea !== lastDrawn) {
     setLastDrawn(drawnArea)
@@ -114,6 +117,7 @@ export function RasterSaveSection({
       year,
       files,
       zipName: rasterFileStem(source, `${chosen.name}${year ? `-${year}` : ''}`),
+      format: formatId,
       onProgress: (done, total) => setSave({ status: 'saving', done, total }),
     }).then(
       ({ save: result, notes }) => {
@@ -173,6 +177,7 @@ export function RasterSaveSection({
           </optgroup>
         ))}
       </StyledSelect>
+      <RasterFormatField className="mt-1" kind={kind} value={formatId} onChange={setFormatId} />
       {drawing.active ? (
         <InlineAlert className="mt-1">
           <span>
