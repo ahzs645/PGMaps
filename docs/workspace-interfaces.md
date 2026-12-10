@@ -97,6 +97,10 @@ kit. A tool inside the site passes words, never markup of its own:
   header. `workspaceNotice({ text, error })` turns a page's notice into one (a text ending in an
   ellipsis is a job under way), and `noticeTestId` names its line and its card alike.
 
+On a phone the header also keeps its own buttons clear of the site's floating menu and search
+(`useClearOfSiteToolbar`, which measures the row marked `data-map-mobile-toolbar`): a header that
+shares that row had its More button under the site's search.
+
 Never hand-build a heading, a notice line or a copy of the notice for the phone in a page: the
 phone overlap and the missing phone notices were each fixed once, here, for every tool.
 
