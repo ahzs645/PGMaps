@@ -493,6 +493,10 @@ src/pages/forestry-castor/state/simulation.ts
 src/pages/forest-drought/state/published.ts
 src/pages/forest-drought/state/simulation.ts
 
+# Timber volume: state atoms
+src/components/forestry-volume/state/areaVolume.ts
+src/pages/dev-forestry-volume/state/reads.ts
+
 # Map sheets, GIS files and styles
 src/lib/documentContents/*.ts
 src/lib/gis/*.ts

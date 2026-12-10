@@ -52,18 +52,27 @@ import {
 import { EstimatesPane, MethodsPane } from './Panes'
 import { AreaStep, SettingsStep, SourcesStep, UTILIZATION_OPTIONS } from './Steps'
 import { useTimberVolume } from './useTimberVolume'
+import { timberVolumeBindings } from './state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
 import { HEAT_MAP_MIN_ZOOM, VolumeMap, type HeatMapStatus } from './VolumeMap'
 import { VOLUME_COLUMNS, VOLUME_WORKSPACE, type VolumePane } from './workspace'
 
-export default function TimberVolumeTool({
-  layouts,
-  initialInterface,
-  layoutsFallback,
-}: {
+interface ToolProps {
   layouts: VolumeInterface[]
   initialInterface: VolumeInterface
   layoutsFallback: boolean
-}) {
+}
+
+/** The tool's lazy entry: its reads' registry (`docs/state-atoms.md`, **Registries**) round the page. */
+export default function TimberVolumeTool(props: ToolProps) {
+  return (
+    <ToolState initialValues={timberVolumeBindings}>
+      <TimberVolumePage {...props} />
+    </ToolState>
+  )
+}
+
+function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolProps) {
   const state = useTimberVolume()
   const [heatMap, setHeatMap] = useState(true)
   const [heat, setHeat] = useState<HeatMapStatus | null>(null)
