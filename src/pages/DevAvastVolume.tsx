@@ -32,9 +32,8 @@ import { guessProjectName } from './dev-avast/inputs'
 import { datasetName, geodatabaseLayers } from './dev-avast/outputs'
 import { albersBoxToLngLat, multiPolygonToLngLat } from './dev-avast/projection'
 import { DEFAULT_SETTINGS, summarize } from './dev-avast/report'
-import { useAvastInputs, useCandidates } from './dev-avast/useAvastInputs'
 import { runSignature } from './dev-avast/state/run'
-import { avastBindings, useAvastRun, useVriFill } from './dev-avast/state/web'
+import { avastBindings, useAvastInputs, useAvastRun, useCandidates, useVriFill } from './dev-avast/state/web'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { blockRowsTsv, exportBlockRows } from './dev-avast/workbookRows'
 import type { AvastSettings, BBox, CandidateSummary, GeometrySettings, MultiPolygonCoords } from './dev-avast/types'
@@ -148,7 +147,7 @@ export default function DevAvastVolume() {
 
 function AvastVolumePage() {
   const inputs = useAvastInputs()
-  const candidateState = useCandidates(inputs.entries, inputs.datasets)
+  const candidateState = useCandidates()
   const { candidates } = candidateState
   const [settings, setSettings] = useState<AvastSettings>(loadSettings)
   const [tab, setTab] = useState<Tab>('inputs')
