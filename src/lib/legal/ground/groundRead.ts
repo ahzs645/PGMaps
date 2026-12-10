@@ -332,6 +332,7 @@ export async function readGroundInstruments({
   asOf,
   onProgress,
   catalogue = GROUND_CATALOGUE,
+  withPrecedent = true,
   radiusM = PRECEDENT_RADIUS_METRES,
   grouping,
   concurrency = GROUND_READ_CONCURRENCY,
@@ -353,6 +354,7 @@ export async function readGroundInstruments({
   asOf?: string
   onProgress?: (stage: GroundStage) => void
   catalogue?: GroundCatalogue
+  withPrecedent?: boolean
   radiusM?: number
   /** How the footprint's parts are put into reads (`GROUND_PART_GROUPING` unless given). */
   grouping?: PartGrouping
@@ -487,20 +489,21 @@ export async function readGroundInstruments({
         regions.push({ instrument: x.id, feature: f.id, effective: f.effective ?? null, geometry: f.geometry })
     }
   })
-  const precedent = regions.length
-    ? await readPrecedent({
-        footprint,
-        regions,
-        dated: Object.fromEntries(
-          catalogue.instruments.map((x) => [x.id, Boolean(catalogue.layers.find((l) => l.id === x.layer)?.date)]),
-        ),
-        fetch,
-        signal,
-        overlay,
-        radiusM,
-        onProgress: (step) => onProgress?.({ kind: 'precedent', step }),
-      })
-    : undefined
+  const precedent =
+    withPrecedent && regions.length
+      ? await readPrecedent({
+          footprint,
+          regions,
+          dated: Object.fromEntries(
+            catalogue.instruments.map((x) => [x.id, Boolean(catalogue.layers.find((l) => l.id === x.layer)?.date)]),
+          ),
+          fetch,
+          signal,
+          overlay,
+          radiusM,
+          onProgress: (step) => onProgress?.({ kind: 'precedent', step }),
+        })
+      : undefined
   return {
     block,
     schedule,

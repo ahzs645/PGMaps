@@ -44,6 +44,7 @@ import {
   type ReviewInterface,
   type ReviewWidget,
 } from './interface/layouts'
+import { addPitProject, bcReviewDay } from './gravelPit'
 import { ReviewMap } from './ReviewMap'
 import { replayOn, scenarioById, scenarioReview, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import {
@@ -765,6 +766,17 @@ export default function LegalReviewTool({
               unavailable={UNAVAILABLE}
               scenariosOpen={scenariosOpen}
               onScenariosOpen={setScenariosOpen}
+              onAddPit={() => {
+                try {
+                  const made = addPitProject(file, library, bcReviewDay())
+                  setFile(made.file)
+                  setSelected(made.id)
+                  setFitKey((k) => k + 1)
+                  selectWorkflow('review')
+                } catch (e) {
+                  fail(e)
+                }
+              }}
               onAddScenario={(sc, date) => {
                 if (addScenario(sc, date)) selectWorkflow('review')
               }}
@@ -786,6 +798,12 @@ export default function LegalReviewTool({
               onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
               scenario={caseScenario(current)}
               onReplay={replay}
+              onReference={(id, key, reference) =>
+                setFile((f) => {
+                  const c = f.cases.find((item) => item.id === id)
+                  return c ? updateCase(f, id, { recordReferences: { ...c.recordReferences, [key]: reference } }) : f
+                })
+              }
               onGroundRead={(read) => setFile((f) => saveCaseGroundRead(f, read))}
               landscape={current ? landscapeOf(file, current, library) : undefined}
               shapeCommands={sidebarCommand}

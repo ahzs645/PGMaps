@@ -36,6 +36,7 @@ export interface CasesStepProps {
   scenariosOpen: boolean
   onScenariosOpen: (open: boolean) => void
   onAddScenario: (s: LegalScenario, date?: string) => void
+  onAddPit: () => void
   onLoadAllScenarios: () => void
   scenariosRef?: (el: HTMLDivElement | null) => void
 }
@@ -59,6 +60,7 @@ export function CasesStep({
   scenariosOpen,
   onScenariosOpen,
   onAddScenario,
+  onAddPit,
   onLoadAllScenarios,
   scenariosRef,
 }: CasesStepProps) {
@@ -204,6 +206,9 @@ export function CasesStep({
             {shapeCommands('importShapes', { caption: 'Import GeoJSON…' })}
             <div className="col-span-2 grid">{shapeCommands('drawBlock')}</div>
           </div>
+          <Button size="sm" variant="outline" onClick={onAddPit}>
+            Add gravel pit and access road example
+          </Button>
           {unavailable[scope] && <p className="text-xs text-muted-foreground">{unavailable[scope]}</p>}
         </div>
       </ToolSection>

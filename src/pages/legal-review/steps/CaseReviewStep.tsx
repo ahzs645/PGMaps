@@ -33,6 +33,7 @@ export function CaseReviewStep({
   scenario,
   onReplay,
   onGroundRead,
+  onReference,
   onAddCase,
   landscape,
   shapeCommands,
@@ -47,6 +48,7 @@ export function CaseReviewStep({
   scenario?: LegalScenario
   onReplay?: (id: string, date: string) => void
   /** Keeps a ground read on its case (`saveCaseGroundRead`). */
+  onReference: (id: string, key: string, value: string) => void
   onGroundRead: (read: GroundRead) => void
   /** Adds a case in another scope on the selected case's shape and date. */
   onAddCase?: (scope: ReviewScopeId) => void
@@ -71,12 +73,14 @@ export function CaseReviewStep({
       </div>
     )
   const ground = caseGroundState(legalCase)
-  const offers = caseOffers(legalCase.review, library, ground.kind === 'current' ? ground.read : undefined, {
-    stale: ground.kind === 'stale' ? ground.why : '',
-    lead: legalCase.shape
-      ? 'Read the ground under From the map, above,'
-      : 'Add a shape to the case and read the ground',
-  })
+  const offers = legalCase.pitPart
+    ? { facts: [], notMapped: {}, readOn: undefined }
+    : caseOffers(legalCase.review, library, ground.kind === 'current' ? ground.read : undefined, {
+        stale: ground.kind === 'stale' ? ground.why : '',
+        lead: legalCase.shape
+          ? 'Read the ground under From the map, above,'
+          : 'Add a shape to the case and read the ground',
+      })
   const use = (item: FactOffer) =>
     offers.readOn && onChange(legalCase.id, takeOffer(legalCase.review, library, item, offers.readOn, ENTERED_IN))
   return (
@@ -130,6 +134,8 @@ export function CaseReviewStep({
       {/* Measured on an area only, so a case without one is not offered it. */}
       {caseFootprint(legalCase) && <CaseSiteEvidence key={`site-evidence:${legalCase.id}`} legalCase={legalCase} />}
       <CaseGround
+        key={`ground:${legalCase.id}`}
+        onReference={(key, value) => onReference(legalCase.id, key, value)}
         legalCase={legalCase}
         offers={offers}
         onRead={onGroundRead}

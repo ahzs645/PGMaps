@@ -1,3 +1,5 @@
+import { PitRecords } from './PitRecords'
+import { bcReviewDay, pitCatalogue } from '../gravelPit'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { CommandPresentation } from '@/components/interfaces/CommandButton'
 import { GroundSourceLinks } from '@/components/legal/GroundOffers'
@@ -80,12 +82,14 @@ function OfferRow({ item, onUse }: { item: FactOffer; onUse: () => void }) {
 export function CaseGround({
   legalCase,
   offers,
+  onReference,
   onRead,
   onUse,
   onAddCase,
   shapeCommands,
 }: {
   legalCase: LegalCase
+  onReference: (key: string, value: string) => void
   offers: CaseOffers
   onRead: (read: GroundRead) => void
   onUse: (item: FactOffer) => void
@@ -156,7 +160,9 @@ export function CaseGround({
         import('@/lib/geo/albersOverlay'),
         import('@/lib/legal/ground/groundRead'),
       ])
+      const readOn = legalCase.pitPart ? bcReviewDay() : today()
       const result = await readGroundInstruments({
+        ...(legalCase.pitPart ? { catalogue: pitCatalogue, withPrecedent: false } : {}),
         footprint,
         block: key.block,
         schedule: CASE_SCHEDULE,
@@ -165,8 +171,8 @@ export function CaseGround({
         fetch: (url, init) => fetch(url, init),
         signal: controller.signal,
         overlay: groundOverlay,
-        readOn: today(),
-        asOf: groundReadFor(date, today()),
+        readOn,
+        asOf: groundReadFor(date, readOn),
         onProgress: (stage) => setState({ status: 'reading', stage: stageText(stage) }),
       })
       if (controller.signal.aborted) return
@@ -179,6 +185,20 @@ export function CaseGround({
       if (abort.current === controller) abort.current = null
     }
   }
+
+  if (legalCase.pitPart)
+    return (
+      <section className="space-y-2 rounded border p-3">
+        <h4 className="font-semibold">Parcels and mineral tenures on this footprint</h4>
+        <Button size="sm" onClick={run} disabled={state.status === 'reading'}>
+          Check this footprint
+        </Button>
+        {state.status === 'reading' && <p role="status">{state.stage}</p>}
+        {state.status === 'failed' && <InlineAlert tone="error">{state.error}</InlineAlert>}
+        {ground.kind === 'stale' && <InlineAlert tone="warning">{ground.why}Check this footprint again.</InlineAlert>}
+        <PitRecords legalCase={legalCase} onReference={onReference} />
+      </section>
+    )
 
   const summary =
     state.status === 'reading'

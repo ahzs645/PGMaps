@@ -8,6 +8,7 @@
  * Nothing here decides applicability: a case's scope only chooses which releases it starts with,
  * and every finding is the shared evaluator's. DOM- and network-free.
  */
+import type { PitPart } from './gravelPit'
 import type { Geometry, MultiPolygon, Polygon } from 'geojson'
 import { hashKey, shapeSignature } from '@/lib/geo/shapeSignature'
 import { groundReadDate, groundReadServes, parseGroundRead, type GroundRead } from '@/lib/legal/ground/groundRecord'
@@ -42,6 +43,8 @@ export interface LegalCase {
   review: ReviewCase
   /** WGS84, for the map only: no rule reads it. */
   shape?: Geometry
+  pitPart?: PitPart
+  recordReferences?: Record<string, string>
   note?: string
   /** The example scenario the case was loaded from (`@/lib/legal/scenarios`), when it was. */
   scenario?: string
@@ -295,6 +298,16 @@ export function parseReviewFile(raw: unknown): { file: ReviewFile; notes: string
       ...(shape ? { shape } : {}),
       ...(typeof c.note === 'string' && c.note ? { note: c.note.slice(0, 4000) } : {}),
       ...(typeof c.scenario === 'string' && scenarioById(c.scenario) ? { scenario: c.scenario } : {}),
+      ...(c.pitPart === 'pit' || c.pitPart === 'access' ? { pitPart: c.pitPart } : {}),
+      ...(c.recordReferences && typeof c.recordReferences === 'object'
+        ? {
+            recordReferences: Object.fromEntries(
+              Object.entries(c.recordReferences).filter(
+                ([k, v]) => k.length <= 500 && typeof v === 'string' && v.length <= 2000,
+              ),
+            ),
+          }
+        : {}),
       ...(groundRead ? { groundRead } : {}),
     })
   })
