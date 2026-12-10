@@ -136,6 +136,7 @@ function assess(
     source?: TerrainSource
     slopeSheet?: ReadinessInput['slopeSheet']
     icesat2?: ReadinessInput['icesat2']
+    ground?: ReadinessInput['ground']
   } = {},
 ) {
   const alignment = options.alignment ?? road()
@@ -147,6 +148,7 @@ function assess(
     settings,
     standards,
     terrain: options.terrain ?? terrain,
+    ...(options.ground ? { ground: options.ground } : {}),
     context,
     alignment,
     analysis,
@@ -674,6 +676,18 @@ describe('assessReadiness: limits and states', () => {
       severity: 'limit',
       result: 'Terrain is too coarse for earthworks where 68% of its cells come from the regional DEM (about 22 m)',
     })
+    // A fine terrain read beside the regional DEM is judged by the share of the road the regional DEM gives.
+    const regionalText = 'Reads the terrain and the regional DEM, the finer cells first'
+    const beside = assess({ ground: { text: regionalText, regionalPercent: 41.6, regionalCellM: 22.4 } })
+    expect(beside.row('terrain-source')).toMatchObject({
+      state: 'attention',
+      severity: 'limit',
+      result: 'Terrain is too coarse for earthworks where 42% of the road reads the regional DEM (about 22 m cells)',
+    })
+    expect(beside.row('terrain-source').measured).toContain(regionalText)
+    expect(
+      assess({ ground: { text: regionalText, regionalPercent: 0, regionalCellM: 22.4 } }).row('terrain-source').state,
+    ).toBe('met')
   })
 
   it('states a RoadEng TIN by its point spacing, not the grid drawn from it', () => {

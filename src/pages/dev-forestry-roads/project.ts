@@ -108,6 +108,7 @@ import { BATTER_SOURCE_KEYS, parseBatterSource } from './groundBatters'
 import { parseRoadEngSource } from './roadEngImport'
 import { parseRoadEngTerrainSource } from './roadEngTerrain'
 import { parseOwnDemRef } from './ownDem'
+import { parseGroundChoice } from './groundLayers'
 import { parseRoadEngDLineRecord } from './roadEngDLines'
 import { parseReferenceFeatures, referenceGeoJson } from './referenceFeatures'
 import { parsePdfSource, sourceAttributes } from './sourceMetadata'
@@ -1024,6 +1025,7 @@ export function parseProject(raw: unknown): RoadProject {
     activeAlignmentId,
     alignments,
     terrain: parseTerrain(r.terrain),
+    ...(r.ground === undefined ? {} : { ground: parseGroundChoice(r.ground) }),
     settings: parseSettings(r.settings),
     ...(rateEvidence === undefined ? {} : { rateEvidence }),
     ...(costLocation === undefined ? {} : { costLocation }),

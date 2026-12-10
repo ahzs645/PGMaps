@@ -38,6 +38,7 @@ import {
 import { describeProjectChange } from './projectChangeLabel'
 import type { ProfileSearchBand } from './profileSearchBand'
 import { createStationStore } from './stationStore'
+import { useRegionalGround } from './useRegionalGround'
 
 const training = () => new URLSearchParams(location.search).get('example') === 'training'
 
@@ -62,7 +63,8 @@ export function useRoadWorkspace() {
   }, [])
   const [project, setProject] = useState(createDemoProject)
   const current = useRef(project)
-  const [source, setSource] = useState<TerrainSource>(demoTerrain)
+  /** The terrain's own source; the analysis reads `source`, the ground the project chose (`groundLayers.ts`). */
+  const [terrainSource, setSource] = useState<TerrainSource>(demoTerrain)
   /**
    * True from mount until startup has decided which project opens: the one saved in this browser,
    * or the training example when there is none. Until then `project` is the training example as a
@@ -463,6 +465,8 @@ export function useRoadWorkspace() {
   // (`analysisReuse.ts`). Recalculating every road on every edit cost seven analyses per keystroke on a
   // seven-road project and pinned ~93 MB of fresh section points per edit in renders kept alive.
   const investigation = isAccessInvestigation(project)
+  const ground = useRegionalGround(project, terrainSource, opening)
+  const source = ground.source
   const referenceSurfaces = useMemo(() => terrainReferenceSurfaces(project.terrain), [project.terrain])
   const analysisCache = useRef<AnalysisCache<Alignment, RoadAnalysis> | null>(null)
   const analyses = useMemo(() => {
@@ -611,7 +615,12 @@ export function useRoadWorkspace() {
     skipExampleLoad,
     loadingExample,
     project,
+    /** The ground the roads are analysed on: the terrain, the regional DEM or both (`groundLayers.ts`). */
     source,
+    /** The terrain's own source, for work on the terrain itself (filling it, tracing roads on it). */
+    terrainSource,
+    /** The ground the project reads, its reading order and the regional DEM's state. */
+    ground,
     referenceSurfaces,
     alignment,
     analysis,

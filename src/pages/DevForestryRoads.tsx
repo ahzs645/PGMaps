@@ -419,6 +419,13 @@ import {
   type TerrainImportNeeds,
 } from './dev-forestry-roads/terrain'
 import { terrainCellLabel, terrainDisplayName } from './dev-forestry-roads/terrainName'
+import {
+  TERRAIN_ONLY,
+  groundJoins,
+  groundStretches,
+  storedGround,
+  type GroundLayerId,
+} from './dev-forestry-roads/groundLayers'
 import { IMAGERY_BASEMAPS } from '@/components/ui/map-satellite-imagery'
 import { ProjectsDialog, type NewProject } from './dev-forestry-roads/ProjectsDialog'
 import { loadRoadScenario, type RoadScenarioId } from './dev-forestry-roads/scenarios'
@@ -704,9 +711,10 @@ export default function DevForestryRoads({
   const lessonSavedCopy = useRef<string | null>(null)
   // The detail pane's chart header, so a lesson can unfold the readouts a short pane folds away.
   const detailChart = useRef<ChartHeaderHandle | null>(null)
-  const { project, analysis, alignment, source, update, updateAlignment, setStation, busy } = w
+  const { project, analysis, alignment, source, terrainSource, update, updateAlignment, setStation, busy } = w
   const investigation = isAccessInvestigation(project)
-  const blockSheet = useBlockSheet(project, source, () => setStyleLibraryRevision((n) => n + 1))
+  // Block sheets and road tracing read the terrain itself; the roads read the ground the project chose.
+  const blockSheet = useBlockSheet(project, terrainSource, () => setStyleLibraryRevision((n) => n + 1))
   // Save & export → Map PDF → Options: this browser's, never the project's.
   const [mapPdfSettings, setMapPdfSettings] = useMapPdfSettings()
   const { ref, fullscreen, toggle } = useElementFullscreen<HTMLDivElement>()
@@ -940,7 +948,12 @@ export default function DevForestryRoads({
     [source],
   )
   const [routeLines, setRouteLines] = useState<RoutePreviewLine[] | null>(null)
-  const trace = useRoadTrace({ active: mode === 'trace', clicks: draft, source, terrain: project.terrain })
+  const trace = useRoadTrace({
+    active: mode === 'trace',
+    clicks: draft,
+    source: terrainSource,
+    terrain: project.terrain,
+  })
   const [terrainRoadOverlay, setTerrainRoadOverlay] = useState<GeoJSON.FeatureCollection | null>(null)
   const [terrainRoadsOverlay, setTerrainRoadsOverlay] = useState<GeoJSON.FeatureCollection | null>(null)
   // Drawing an area makes an avoidance area unless "Draw block" asked for a harvest block, the
@@ -3605,7 +3618,7 @@ export default function DevForestryRoads({
     if (signal.aborted) return
     const { fillBeyondContours } = await import('./dev-forestry-roads/contourTerrain')
     const widened = await fillBeyondContours(
-      { metadata: terrain, source, summary: '' },
+      { metadata: terrain, source: terrainSource, summary: '' },
       extent,
       { source: regional.source, resolutionM: regional.metadata.resolutionM, name: 'the regional DEM' },
       signal,
@@ -5818,6 +5831,22 @@ export default function DevForestryRoads({
   const profileAnalysis = terrainProfile
     ? { ...displayedAnalysis, stations: displayedAnalysis.stations.map((s) => ({ ...s, designElevation: null })) }
     : displayedAnalysis
+  // Where the profile's ground comes from the regional DEM, read the way Review reads it.
+  const appliedGround = w.ground.applied.join(',')
+  const profileGroundStretches = useMemo(
+    () =>
+      terrainProfile
+        ? []
+        : groundStretches(displayedAnalysis.stations, appliedGround.split(',') as GroundLayerId[], terrainSource),
+    [terrainProfile, displayedAnalysis.stations, appliedGround, terrainSource],
+  )
+  const profileGroundJoins = useMemo(
+    () =>
+      w.ground.regionalSource
+        ? groundJoins(profileGroundStretches, displayedAnalysis.stations, terrainSource, w.ground.regionalSource)
+        : [],
+    [profileGroundStretches, displayedAnalysis.stations, terrainSource, w.ground.regionalSource],
+  )
   // Profile + grade: one Shift-click measurement spans both charts, and the profile prints its readout.
   const profileGradeMeasurement = useChartMeasurement(
     `${displayedAlignment.id}:${profileAnalysis.length}:${!!terrainProfile}:profile-grade`,
@@ -8179,6 +8208,9 @@ export default function DevForestryRoads({
                                                   : undefined
                                               }
                                               sight={sightBand}
+                                              groundStretches={profileGroundStretches}
+                                              groundJoins={profileGroundJoins}
+                                              regionalCellM={w.ground.cellM.regional}
                                               searchBand={
                                                 terrainProfile
                                                   ? null
@@ -9127,6 +9159,22 @@ export default function DevForestryRoads({
             states: commandStates,
             onCommand: runCommand,
             layers: planOverlayRow('contours', planDisplay.setShowContours),
+            ground: {
+              choice: w.ground.stored ?? TERRAIN_ONLY,
+              order: w.ground.order,
+              layers: {
+                terrain: {
+                  name: terrainDisplayName(project.terrain.name),
+                  detail: terrainCellLabel(w.ground.cellM.terrain),
+                },
+                regional: { name: 'Regional DEM', detail: `about ${Math.round(w.ground.cellM.regional)} m` },
+              },
+              regional: w.ground.regional,
+              unavailable: w.ground.unavailable,
+              disabled: !!busy,
+              onChange: (next) =>
+                w.commit({ ...project, ground: storedGround(next) }, true, 'Change the ground the road reads', true),
+            },
           }}
         />
       )}

@@ -240,6 +240,42 @@ and nothing else of the file is held in memory.
 This is a step towards a terrain read in tiles on demand (the approach of Cesium's terrain tiles or
 Civil 3D's data clip boundaries); every analysis still reads one grid.
 
+## Ground the road reads
+
+The Layers pane's **Terrain** group says which ground the roads are analysed on (`RoadProject.ground`,
+`groundLayers.ts`, `GroundSourcesField.tsx`): **the terrain**, **the regional DEM**, or both. With both,
+**Where both have ground** chooses between **the finer cells** (the usual choice: a 1 m terrain first,
+the regional DEM where it has no cells) and **the one listed first**, with each row's arrows setting the
+order. Each row shows its cell size and, with both read, its place in the reading order.
+
+- **One point, one layer.** Every point a section, the profile, a quantity or a route search reads is
+  read from the first layer that has ground there (`groundSource`). The layers are never merged into
+  one grid and nothing here changes the terrain; that is what Review's **Fill from the regional DEM**
+  does for a contour terrain, by baking the fill into its grid.
+- **Absent is as before.** A project with no choice stored reads its terrain alone, through the
+  terrain's own source object, so every figure and every analysis cache is unchanged; turning the
+  regional DEM off again removes the choice from the project (`storedGround`).
+- **The regional DEM is loaded for the session**, round the roads, `REGIONAL_GROUND_MARGIN_M` past
+  them for sections and 1.5 km wider so a few edits do not load it again (`useRegionalGround.ts`), and
+  again when a road goes past it. It is the Terrarium DEM at zoom 12, about 20 m cells in BC, from mixed
+  sources with an unverified vertical datum: expect a step of a metre or two where it meets the terrain.
+  While it loads, the roads read the terrain alone; a load past the loader's 64 tiles is said in the pane.
+- **Said where it is used.** The profile dots the stretches whose centreline ground comes from the
+  regional DEM and keys them; Review's terrain row reads _too coarse for earthworks where N% of the road
+  reads the regional DEM_, judged like a contour fill. Both find the stretches from the terrain's own
+  source (`groundStretches`: a station the terrain has no ground for, whose ground is known, read the
+  regional DEM), so Review, the report and the profile agree without the regional DEM at hand.
+- **The step at a join is shown, never smoothed.** At each place the ground passes between the terrain
+  and the regional DEM the profile draws a dashed line with the step between them there
+  (`groundJoins`, read at the terrain's last station). On the Saxton test file the regional DEM sat
+  5.9 m below the LiDAR at the file's edge, and between 8.8 m below and 5.8 m above it along the road
+  (median 2.4 m below). Neither surface is moved to meet the other, as for the contour fill; until a
+  profile is designed the formation follows the ground, so Review's grade row reads the step as a grade.
+- **Not offered** beside the regional DEM itself, the synthetic training terrain or a project on the
+  flat plane (`regionalGroundUnavailable`). Block sheets and road tracing read the terrain alone.
+- **With your own large DEM**, the finer cells still come first: a road past the window reads more of
+  the file, and the regional DEM answers only where neither has ground.
+
 ## Limits and budgets
 
 | Limit                           | Value                     | Enforcing constant/code                                 | When exceeded                                                                     |
@@ -276,6 +312,9 @@ Civil 3D's data clip boundaries); every analysis still reads one grid.
 | Own GeoTIFF rows read at once   | 4,194,304 cells           | `localDemWindow.ts` `LOCAL_DEM_STRIP_CELLS`             | Read in strips of rows                                                            |
 | Own GeoTIFF fingerprint         | 1 MiB from each end       | `OWN_DEM_FINGERPRINT_BYTES`                             | —                                                                                 |
 | Kept file grace before pruning  | 24 h                      | `ownDemStore.ts` `OWN_DEM_PRUNE_GRACE_MS`               | Kept until a project delete finds no project naming it                            |
+| Regional ground past the roads  | 300 m                     | `groundLayers.ts` `REGIONAL_GROUND_MARGIN_M`            | Loaded again, wider, when a road goes past it                                     |
+| Regional ground load margin     | 1,500 m                   | `useRegionalGround.ts` `REGIONAL_LOAD_MARGIN_M`         | Past 64 tiles, the roads' own box with 300 m is loaded instead                    |
+| Regional DEM tiles per load     | 64                        | `loadRegionalTerrain`                                   | The pane says the roads span more than one load                                   |
 
 Provider requests do not poll or automatically retry failures. Large native loads and downloads
 require the explicit action in the review dialog. The geometry and budgets are covered by unit

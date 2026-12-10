@@ -661,6 +661,11 @@ export interface RoadProject {
   activeAlignmentId: string
   alignments: Alignment[]
   terrain: TerrainMetadata
+  /**
+   * Which ground the road reads: the terrain, the regional DEM, or both in an order (`groundLayers.ts`).
+   * Absent, the terrain alone, exactly as before.
+   */
+  ground?: import('./groundLayers').GroundChoice
   settings: RoadSettings
   /**
    * The evidence record a rate in `settings` was adopted from, as it was read, with the reason for

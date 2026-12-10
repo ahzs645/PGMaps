@@ -45,7 +45,16 @@ import { STREAM_STATUS_LABELS } from './streamClass'
 import { reviewTurnoutSight, TURNOUT_MAX_SPACING_M } from './turnoutSight'
 import type { SweptPathResult } from './sweptPath'
 import { reviewRoadHaul, type RoadHaulReview } from './haulReview'
-import { DEFAULT_TEMPLATE } from './terrain'
+import { DEFAULT_TEMPLATE, terrainFromMetadata } from './terrain'
+import {
+  GROUND_LAYER_NAMES,
+  effectiveGround,
+  groundChoiceText,
+  groundShares,
+  groundStretches,
+  readingOrder,
+  regionalCellM,
+} from './groundLayers'
 import { terrainResolution } from './tinGround'
 import { isContourTerrain } from './contourTerrain'
 import type {
@@ -168,6 +177,16 @@ export function vehicleFit(result: SweptPathResult): VehicleFit {
   }
 }
 
+/** The ground the road reads beside its terrain, as the terrain row judges it. */
+export interface ReadinessGround {
+  /** How the project reads its ground (`groundChoiceText`). */
+  text: string
+  /** Percent of the road's length whose centreline ground comes from the regional DEM. */
+  regionalPercent: number
+  /** The regional DEM's cell size there, in metres. */
+  regionalCellM: number
+}
+
 export interface ReadinessInput {
   settings: RoadSettings
   standards?: DesignStandards
@@ -184,6 +203,8 @@ export interface ReadinessInput {
     | 'ownDem'
     | 'sha256'
   >
+  /** How the road reads its ground, when it reads the regional DEM (`groundLayers.ts`). Absent: the terrain alone. */
+  ground?: ReadinessGround
   context: readonly ContextFeature[]
   alignment: Alignment
   analysis: RoadAnalysis
@@ -534,6 +555,25 @@ function assessReadinessInChainage(input: ReadinessInput): ReadinessRow[] {
       severity: 'limit',
       result: 'Synthetic training terrain: every quantity and location is illustrative',
       measured: sourceText,
+      judgedOn: siteLimit,
+      action: { label: 'Terrain', target: 'terrain' },
+    })
+  else if (
+    input.ground &&
+    input.ground.regionalPercent >= 0.05 &&
+    input.ground.regionalCellM > MAX_CONNECTOR_SITE_TERRAIN_RESOLUTION_M + EPS
+  )
+    add({
+      id: 'terrain-source',
+      group: 'terrain',
+      check: 'Terrain fit for site quantities',
+      state: 'attention',
+      severity: 'limit',
+      result:
+        input.ground.regionalPercent >= 99.95
+          ? `Terrain is too coarse for earthworks: the road reads the regional DEM (about ${trim(input.ground.regionalCellM, 0)} m cells)`
+          : `Terrain is too coarse for earthworks where ${trim(input.ground.regionalPercent, 0)}% of the road reads the regional DEM (about ${trim(input.ground.regionalCellM, 0)} m cells)`,
+      measured: `${sourceText} · ${input.ground.text} · the regional DEM's vertical datum is unverified; expect a step where it meets the terrain`,
       judgedOn: siteLimit,
       action: { label: 'Terrain', target: 'terrain' },
     })
@@ -2668,12 +2708,39 @@ export function junctionTurnRow(haul: RoadHaulReview): ReadinessRow {
 }
 
 /**
+ * How much of the road reads the regional DEM, for the terrain row: from the terrain's own source alone
+ * (`groundStretches`), so the Review step, the report and the station jumps agree.
+ */
+function readinessGroundOf(
+  project: Pick<RoadProject, 'terrain'> & Partial<Pick<RoadProject, 'ground'>>,
+  analysis: RoadAnalysis,
+): { ground?: ReadinessGround } {
+  const choice = effectiveGround(project.ground, project.terrain)
+  if (!choice.read.includes('regional') || !analysis.stations.length) return {}
+  const latitudes = analysis.stations.map((s) => s.coordinate[1])
+  const regionalCell = regionalCellM((Math.min(...latitudes) + Math.max(...latitudes)) / 2)
+  const resolution = terrainResolution(project.terrain)
+  const order = readingOrder(choice, {
+    terrain: resolution.kind === 'tin' ? resolution.spacingM : project.terrain.resolutionM,
+    regional: regionalCell,
+  })
+  const stretches = groundStretches(analysis.stations, order, terrainFromMetadata(project.terrain))
+  return {
+    ground: {
+      text: groundChoiceText(choice, GROUND_LAYER_NAMES),
+      regionalPercent: groundShares(stretches, analysis.length).regional ?? 0,
+      regionalCellM: regionalCell,
+    },
+  }
+}
+
+/**
  * The list and the crossing register for one road of a project, as the Review step shows them and the
  * report prints them. `drainageStale` comes from the caller, which knows whether a live run matches.
  */
 export function projectReadiness(
   project: Pick<RoadProject, 'settings' | 'standards' | 'terrain' | 'context' | 'drainage'> &
-    Partial<Pick<RoadProject, 'alignments' | 'haulDestination' | 'reference' | 'costLocation'>>,
+    Partial<Pick<RoadProject, 'alignments' | 'haulDestination' | 'reference' | 'costLocation' | 'ground'>>,
   alignment: Alignment,
   analysis: RoadAnalysis,
   options: { drainageStale: boolean; vehicle?: VehicleFit | null; icesat2?: Icesat2CheckResult | null },
@@ -2692,6 +2759,7 @@ export function projectReadiness(
       settings: project.settings,
       standards: project.standards,
       terrain: project.terrain,
+      ...readinessGroundOf(project, analysis),
       context: project.context,
       alignment,
       analysis,
