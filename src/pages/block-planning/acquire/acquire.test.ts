@@ -542,12 +542,7 @@ describe('received records', () => {
     )
     const refused = applyReceivedAsFact(plan, library, id, 'value-2', TODAY)
     expect(refused).toEqual({ error: expect.stringMatching(/takes a number/) })
-    expect(
-      scalarFor(
-        water.facts.find((f) => f.id === 'culvert-diameter')!,
-        '0.6 m',
-      ),
-    ).toBe(0.6)
+    expect(scalarFor(water.facts.find((f) => f.id === 'culvert-diameter')!, '0.6 m')).toBe(0.6)
   })
 
   it('join a claim’s evidence, or the crossing’s evidence as received', () => {

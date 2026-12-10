@@ -26,7 +26,10 @@ import { localToday } from './RecordsSection'
 
 type Edit = (change: (plan: Plan) => Plan) => void
 type Read<T> =
-  { status: 'idle' } | { status: 'reading' } | { status: 'failed'; error: string } | { status: 'read'; value: T }
+  | { status: 'idle' }
+  | { status: 'reading' }
+  | { status: 'failed'; error: string }
+  | { status: 'read'; value: T }
 
 const failure = (e: unknown) => (e instanceof Error ? e.message : 'The read failed.')
 const fetchOf = (url: string, init?: RequestInit) => fetch(url, init)

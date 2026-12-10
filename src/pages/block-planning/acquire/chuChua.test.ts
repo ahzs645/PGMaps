@@ -73,6 +73,30 @@ describe('permit-date evidence', () => {
     expect(fspHistory('684', [{ ...am14, ...overrides }], day).atIssue).toBeUndefined()
   })
 
+  const am13 = {
+    ...am14,
+    FSP_AMENDMENT_NUMBER: 13,
+    LIFE_CYCLE_STATUS_CODE: 'PREVIOUS',
+    AMENDMENT_APPROVAL_DATE: '2024-08-16',
+    PLAN_START_DATE: '2024-08-16',
+  }
+
+  it('preserves an independently dated earlier candidate before later approval or commencement', () => {
+    expect(fspHistory('684', [am13, am14], '2026-04-14').atIssue?.number).toBe(13)
+    expect(fspHistory('684', [am13, am14], '2026-04-20').atIssue?.number).toBe(14)
+    expect(fspHistory('684', [am13, { ...am14, PLAN_START_DATE: '2026-04-30' }], '2026-04-21').atIssue?.number).toBe(13)
+  })
+
+  it.each([
+    ['unknown start', { PLAN_START_DATE: undefined }, '2026-04-21'],
+    ['unknown end', { PLAN_END_DATE: undefined }, '2026-04-21'],
+    ['inverted term', { PLAN_END_DATE: '2026-04-13' }, '2026-04-21'],
+    ['lapsed term', { PLAN_END_DATE: '2029-07-29' }, '2029-07-30'],
+    ['unknown approval', { AMENDMENT_APPROVAL_DATE: undefined }, '2026-04-21'],
+  ])('does not fall back to a previous amendment when the newer one has %s', (_, overrides, day) => {
+    expect(fspHistory('684', [am13, { ...am14, ...overrides }], day).atIssue).toBeUndefined()
+  })
+
   it('does not choose whichever equally ranked conflicting approval row arrived first', () => {
     const other = { ...am14, PLAN_END_DATE: '2029-07-31' }
     expect(fspHistory('684', [am14, other], '2026-04-20').atIssue).toBeUndefined()
