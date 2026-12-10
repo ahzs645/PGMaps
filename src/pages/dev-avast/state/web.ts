@@ -231,7 +231,11 @@ export function useAvastInputs() {
 }
 
 /** What the candidate read depends on: the ready candidate inputs, compared by their layer and fields. */
-const candidateInputAtom = Atom.make((get) => {
+interface CandidateInput {
+  ready: InputEntry[]
+  signature: string
+}
+const candidateInputAtom = Atom.make((get): CandidateInput => {
   const entries = get(avastEntriesAtom)
   const ready = entries.filter((entry) => entry.role === 'candidates' && entry.status === 'ready' && entry.layer)
   return {
@@ -239,7 +243,7 @@ const candidateInputAtom = Atom.make((get) => {
     signature: JSON.stringify(ready.map((entry) => [entry.dataset.id, entry.layer, entry.candidateFields])),
   }
 }).pipe(
-  Atom.withEquality((a, b) => a.signature === b.signature),
+  Atom.withEquality((a: CandidateInput, b: CandidateInput) => a.signature === b.signature),
   Atom.withLabel('avast:candidate-input'),
 )
 
