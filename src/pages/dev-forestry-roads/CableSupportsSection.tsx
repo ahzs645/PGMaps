@@ -1,3 +1,4 @@
+import { useToolRegistry } from '@/lib/state/web/ToolState'
 import { useState } from 'react'
 import { CheckCircle2, CircleDashed, OctagonAlert, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -87,6 +88,7 @@ export function CableSupportsSection({
 }) {
   const settings = line.supportLayout ?? DEFAULT_SUPPORT_LAYOUT
   const key = layoutKey(line, terrain)
+  const registry = useToolRegistry()
   const entry = useCableLayoutEntry(line.id)
   const current = entry?.key === key ? entry : undefined
   const result = current?.status === 'done' ? current.result : undefined
@@ -103,7 +105,7 @@ export function CableSupportsSection({
     const prepared = layoutRun(line, terrain, settings)
     if (!prepared.ok) return setRefused({ key, message: prepared.error })
     setRefused(null)
-    startLayoutSearch(line.id, key, prepared.run, (found) => {
+    startLayoutSearch(registry, line.id, key, prepared.run, (found) => {
       if (found.status === 'no-layout' || found.preTensionKN === null) return
       const supports = found.supports
         .filter((s) => s.kind !== 'anchor')
@@ -124,7 +126,7 @@ export function CableSupportsSection({
   }
   const prepared = !running && !result && settings.saved ? layoutRun(line, terrain, settings) : null
   const savedLayout = prepared?.ok ? savedLayoutToAnalyse(prepared.run, settings.saved) : null
-  const check = () => prepared?.ok && savedLayout && startLayoutCheck(line.id, key, prepared.run, savedLayout)
+  const check = () => prepared?.ok && savedLayout && startLayoutCheck(registry, line.id, key, prepared.run, savedLayout)
   const runError =
     (entry?.key === key && entry.status === 'error' ? entry.error : undefined) ??
     (refused?.key === key ? refused.message : undefined)
@@ -317,7 +319,7 @@ export function CableSupportsSection({
       <div className="flex flex-wrap items-center gap-1">
         {running ? (
           <>
-            <Button size="sm" variant="outline" onClick={() => cancelLayout(line.id)}>
+            <Button size="sm" variant="outline" onClick={() => cancelLayout(registry, line.id)}>
               Cancel
             </Button>
             <span role="status" className="text-2xs text-muted-foreground">

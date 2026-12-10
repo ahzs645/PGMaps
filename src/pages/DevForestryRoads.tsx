@@ -159,7 +159,7 @@ import { MapToolPanel } from '@/components/ui/map-tool-panel'
 import { leavesDrawingOnEscape } from './dev-forestry-roads/PlanTools'
 import { useRoadColouring } from './dev-forestry-roads/useRoadColouring'
 import { roadDesignerBindings } from './dev-forestry-roads/state/web'
-import { ToolState } from '@/lib/state/web/ToolState'
+import { ToolState, useToolRegistry } from '@/lib/state/web/ToolState'
 import { RoadColouringFields } from './dev-forestry-roads/RoadColouringFields'
 import { attributeCosts, type CostSeriesId } from './dev-forestry-roads/costAttribution'
 import { costBreakdownRows } from './dev-forestry-roads/costBreakdownRows'
@@ -465,6 +465,7 @@ import { SHEET_PRESETS } from '@/lib/forestry/blockSheet/sheets'
 import { LayoutPicker, readSavedLayouts, resolveLayout, type SavedLayout } from './dev-forestry-roads/LayoutPicker'
 import type {
   Alignment,
+  CableLine,
   ContextFeature,
   Coordinate,
   RoadAnalysis,
@@ -660,6 +661,8 @@ export default function DevForestryRoads(props: RoadDesignerProps) {
 }
 
 function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }: RoadDesignerProps) {
+  /** The designer's atom registry: the D-line outputs read the shown support layout from it. */
+  const toolRegistry = useToolRegistry()
   const {
     active,
     selectLayout,
@@ -1806,7 +1809,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
         analysis: cableAnalysis,
         terrain: source,
         ground: cableGround,
-        layout: shownLayoutResult(cableLine, cableGround),
+        layout: shownLayoutResult(toolRegistry, cableLine, cableGround),
         grid: frame ? exportGrid(project.terrain, frame.yarder) : undefined,
         riggingSets: project.riggingSets,
       })
@@ -4961,6 +4964,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       project: safe,
       line,
       terrain: source,
+      shownLayout: (shown: CableLine, ground: TerrainSource) => shownLayoutResult(toolRegistry, shown, ground),
       issue: {
         date: stamp.date,
         preparedBy: stamp.preparedBy,

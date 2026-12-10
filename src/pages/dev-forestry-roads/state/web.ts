@@ -4,9 +4,12 @@
  * values (`roadDesignerBindings`). Everything else in `state/` is portable.
  *
  * Keep each `new Worker(new URL('…', import.meta.url))` written out here: Vite finds workers only by
- * that literal.
+ * that literal. The cable-layout worker is the exception: it is `cableLayoutClient.ts`'s, the one place
+ * its WASM loads.
  */
+import { analyzeCableLayout, searchCableLayout } from '../cableLayout/cableLayoutClient'
 import { loadRegionalTerrain } from '../terrain'
+import { cableLayoutClientAtom, type CableLayoutClient } from './cableLayout'
 import { preferenceStorageAtom, type PreferenceStorage } from './preferences'
 import { regionalLoaderAtom, type RegionalLoader } from './regionalGround'
 
@@ -22,8 +25,15 @@ const regionalLoader: RegionalLoader = {
   load: (box, signal) => loadRegionalTerrain([...box] as Parameters<typeof loadRegionalTerrain>[0], signal),
 }
 
+/** The cable-layout worker: a fresh worker each call, terminated when it settles or its signal aborts. */
+const cableLayoutClient: CableLayoutClient = {
+  search: (input, options) => searchCableLayout(input, options),
+  analyze: (input, layout, options) => analyzeCableLayout(input, layout, options),
+}
+
 /** The browser's capabilities, as `ToolState`'s initial values. */
 export const roadDesignerBindings = [
   [preferenceStorageAtom, browserPreferences],
   [regionalLoaderAtom, regionalLoader],
+  [cableLayoutClientAtom, cableLayoutClient],
 ] as const

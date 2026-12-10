@@ -653,3 +653,4 @@ src/pages/dev-forestry-roads/state/preferences.ts
 src/pages/dev-forestry-roads/state/session.ts
 src/pages/dev-forestry-roads/state/icesat2.ts
 src/pages/dev-forestry-roads/state/regionalGround.ts
+src/pages/dev-forestry-roads/state/cableLayout.ts
