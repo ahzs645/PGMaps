@@ -625,3 +625,15 @@ src/pages/block-planning/state/riparian.ts
 src/pages/block-planning/state/runState.ts
 src/pages/block-planning/state/shown.ts
 src/pages/block-planning/state/tenure.ts
+
+# PG Data (/pgdata, /misc): its portable state modules (docs/state-atoms.md)
+src/maps/pgdata/state/reads.ts
+src/maps/pgdata/state/flood.ts
+src/maps/pgdata/state/bcer.ts
+src/maps/pgdata/state/transit.ts
+src/maps/pgdata/state/water.ts
+src/maps/pgdata/state/warsWinterRange.ts
+
+# Nechako (/dev/nechako, /dev/nechako/portal): its portable state modules (docs/state-atoms.md)
+src/maps/nechako/state/portalSession.ts
+src/maps/nechako/state/localWorkbench.ts

@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useAtom } from '@effect/atom-react'
+import { useCallback, useMemo } from 'react'
 import { useTimelineState } from '@/hooks/useTimelineState'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
@@ -11,7 +12,6 @@ import {
   WATER_HEALTH_LEVEL_OPTIONS,
   WATER_HAZARD_DOT_COLORS,
   WATER_NR_ADMIN_LEVEL_OPTIONS,
-  WATER_POINT_CATEGORIES,
   WATER_POINT_COLORS,
   WATER_REGIONAL_DISTRICT_LEVEL_OPTIONS,
   WATER_ROOT,
@@ -38,18 +38,32 @@ import type {
   CombinedWaterNoticesSummary,
   GeocodedLocationsFile,
   WaterBoundaryAggregateProperties,
-  WaterBoundaryLevel,
-  WaterBoundaryMetric,
   WaterBoundarySource,
   WaterFacility,
   WaterFacilityFeatureProperties,
-  WaterLayerMode,
   WaterManifest,
   WaterNoticeRow,
   WaterPointCategory,
-  WaterSampleKindFilter,
   WaterSampleRow,
 } from './types'
+import {
+  waterBoundaryLevelAtom,
+  waterBoundaryMetricAtom,
+  waterBoundarySourceAtom,
+  waterFacilityTypesAtom,
+  waterHazardRatingsAtom,
+  waterLayerModeAtom,
+  waterNoticeKindsAtom,
+  waterPointCategoriesAtom,
+  waterSampleKindAtom,
+  waterSampleParameterAtom,
+  waterSelectedBoundaryAtom,
+  waterSelectedFacilityAtom,
+  waterShowBoundariesAtom,
+  waterShowHeatmapAtom,
+  waterShowPointsAtom,
+  waterShowReportAtom,
+} from '../state/water'
 import { buildWaterTableSources, findRowFacility, WATER_FACILITIES_SOURCE } from './waterTable'
 import {
   latestScrapedAt,
@@ -74,27 +88,23 @@ function useWaterJson<T>(active: boolean, filename: string) {
 }
 
 export function useWaterData(active: boolean) {
-  const [boundarySource, setBoundarySource] = useState<WaterBoundarySource>('bcHealth')
-  const [boundaryLevel, setBoundaryLevel] = useState<WaterBoundaryLevel>('chsa')
-  const [showBoundaries, setShowBoundaries] = useState(true)
-  const [boundaryMetric, setBoundaryMetric] = useState<WaterBoundaryMetric>('facilities')
-  const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(null)
-  const [layerMode, setLayerMode] = useState<WaterLayerMode>('facilities')
-  const [selectedHazardRatings, setSelectedHazardRatings] = useState<string[] | null>(null)
-  const [selectedFacilityTypes, setSelectedFacilityTypes] = useState<string[] | null>(null)
-  const [selectedNoticeKinds, setSelectedNoticeKinds] = useState<WaterNoticeKind[] | null>(null)
-  const [sampleKindFilter, setSampleKindFilter] = useState<WaterSampleKindFilter>('all')
-  const [sampleParameterFilter, setSampleParameterFilter] = useState('all')
-  const [showPoints, setShowPoints] = useState(true)
-  const [visiblePointCategories, setVisiblePointCategories] = useState<WaterPointCategory[]>(WATER_POINT_CATEGORIES)
-  const [showHeatmap, setShowHeatmap] = useState(false)
-  const [selectedFacilityId, setSelectedFacilityIdState] = useState<string | null>(null)
-  const [showSelectedFacilityReport, setShowSelectedFacilityReport] = useState(false)
-  const setSelectedFacilityId = useCallback((facilityId: string | null) => {
-    if (facilityId) setSelectedBoundaryId(null)
-    setSelectedFacilityIdState(facilityId)
-    if (!facilityId) setShowSelectedFacilityReport(false)
-  }, [])
+  // The tab's choices are atoms of the page's registry (`state/water.ts`).
+  const [boundarySource, setBoundarySource] = useAtom(waterBoundarySourceAtom)
+  const [boundaryLevel, setBoundaryLevel] = useAtom(waterBoundaryLevelAtom)
+  const [showBoundaries, setShowBoundaries] = useAtom(waterShowBoundariesAtom)
+  const [boundaryMetric, setBoundaryMetric] = useAtom(waterBoundaryMetricAtom)
+  const [selectedBoundaryId, setSelectedBoundaryId] = useAtom(waterSelectedBoundaryAtom)
+  const [layerMode, setLayerMode] = useAtom(waterLayerModeAtom)
+  const [selectedHazardRatings, setSelectedHazardRatings] = useAtom(waterHazardRatingsAtom)
+  const [selectedFacilityTypes, setSelectedFacilityTypes] = useAtom(waterFacilityTypesAtom)
+  const [selectedNoticeKinds, setSelectedNoticeKinds] = useAtom(waterNoticeKindsAtom)
+  const [sampleKindFilter, setSampleKindFilter] = useAtom(waterSampleKindAtom)
+  const [sampleParameterFilter, setSampleParameterFilter] = useAtom(waterSampleParameterAtom)
+  const [showPoints, setShowPoints] = useAtom(waterShowPointsAtom)
+  const [visiblePointCategories, setVisiblePointCategories] = useAtom(waterPointCategoriesAtom)
+  const [showHeatmap, setShowHeatmap] = useAtom(waterShowHeatmapAtom)
+  const [selectedFacilityId, setSelectedFacilityId] = useAtom(waterSelectedFacilityAtom)
+  const [showSelectedFacilityReport, setShowSelectedFacilityReport] = useAtom(waterShowReportAtom)
   const {
     timelineEnabled,
     setTimelineEnabled,
@@ -395,7 +405,7 @@ export function useWaterData(active: boolean) {
       const current = selectedNoticeKinds ?? noticeKindOptions
       setSelectedNoticeKinds(current.includes(kind) ? current.filter((value) => value !== kind) : [...current, kind])
     },
-    [noticeKindOptions, selectedNoticeKinds],
+    [noticeKindOptions, selectedNoticeKinds, setSelectedNoticeKinds],
   )
 
   const shownNotices = useMemo(
@@ -728,11 +738,14 @@ export function useWaterData(active: boolean) {
     [mappedFacilities],
   )
 
-  const togglePointCategory = useCallback((category: WaterPointCategory) => {
-    setVisiblePointCategories((current) =>
-      current.includes(category) ? current.filter((item) => item !== category) : [...current, category],
-    )
-  }, [])
+  const togglePointCategory = useCallback(
+    (category: WaterPointCategory) => {
+      setVisiblePointCategories((current) =>
+        current.includes(category) ? current.filter((item) => item !== category) : [...current, category],
+      )
+    },
+    [setVisiblePointCategories],
+  )
 
   const boundaryLevelOptions =
     boundarySource === 'bcHealth'
@@ -801,22 +814,25 @@ export function useWaterData(active: boolean) {
     [boundaryData, selectedBoundaryId],
   )
 
-  const handleBoundarySourceChange = useCallback((source: WaterBoundarySource) => {
-    setBoundarySource(source)
-    setBoundaryLevel(
-      source === 'bcHealth'
-        ? 'chsa'
-        : source === 'regionalDistrict'
-          ? 'regionalDistrict'
-          : source === 'census'
-            ? 'da'
-            : source === 'watershed'
-              ? 'watershedGroup'
-              : 'nrDistrict',
-    )
-    setShowBoundaries(true)
-    setSelectedBoundaryId(null)
-  }, [])
+  const handleBoundarySourceChange = useCallback(
+    (source: WaterBoundarySource) => {
+      setBoundarySource(source)
+      setBoundaryLevel(
+        source === 'bcHealth'
+          ? 'chsa'
+          : source === 'regionalDistrict'
+            ? 'regionalDistrict'
+            : source === 'census'
+              ? 'da'
+              : source === 'watershed'
+                ? 'watershedGroup'
+                : 'nrDistrict',
+      )
+      setShowBoundaries(true)
+      setSelectedBoundaryId(null)
+    },
+    [setBoundaryLevel, setBoundarySource, setSelectedBoundaryId, setShowBoundaries],
+  )
 
   const toggleHazardRating = useCallback(
     (rating: string) => {
@@ -825,7 +841,7 @@ export function useWaterData(active: boolean) {
         current.includes(rating) ? current.filter((value) => value !== rating) : [...current, rating],
       )
     },
-    [hazardOptions, selectedHazardRatings],
+    [hazardOptions, selectedHazardRatings, setSelectedHazardRatings],
   )
 
   const toggleFacilityType = useCallback(
@@ -833,7 +849,7 @@ export function useWaterData(active: boolean) {
       const current = selectedFacilityTypes ?? facilityTypeOptions
       setSelectedFacilityTypes(current.includes(type) ? current.filter((value) => value !== type) : [...current, type])
     },
-    [facilityTypeOptions, selectedFacilityTypes],
+    [facilityTypeOptions, selectedFacilityTypes, setSelectedFacilityTypes],
   )
 
   return {

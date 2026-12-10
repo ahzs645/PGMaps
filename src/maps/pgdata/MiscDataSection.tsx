@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAtomSet } from '@effect/atom-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { miscTabAtom } from './state/reads'
+import { PgDataState } from './state/web'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSearchParams } from 'react-router-dom'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
@@ -352,10 +355,22 @@ function getEvStationsInRegion(features: EvChargingFeature[], region: StudyAreaR
   })
 }
 
+/** `/misc`: its tabs' reads are atoms of one registry for the visit (`state/`). */
 export default function MiscDataSection() {
+  return (
+    <PgDataState>
+      <MiscDataTabs />
+    </PgDataState>
+  )
+}
+
+function MiscDataTabs() {
   const [searchParams, setSearchParams] = useSearchParams()
   const isMobileViewport = useIsMobile()
   const activeTab = parseMiscDataTab(searchParams.get('tab'))
+  // A tab's read follows the address's tab: mirror it before the tab's hooks read it.
+  const setMiscTab = useAtomSet(miscTabAtom)
+  useLayoutEffect(() => setMiscTab(activeTab), [activeTab, setMiscTab])
   const setActiveTab = useCallback(
     (tab: MiscDataTab) => {
       const params = new URLSearchParams(searchParams)
