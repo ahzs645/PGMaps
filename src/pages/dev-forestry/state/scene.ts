@@ -115,26 +115,31 @@ export const sceneLoadAtom = Atom.make((get) => {
 }).pipe(Atom.keepAlive, Atom.withLabel('visual-quality:scene-load'))
 
 /**
- * Writes the scene each time it changes once it is ready: localStorage at once with the next revision, IndexedDB queued
- * behind the last write. Read by the page for as long as it is open.
+ * The scene's save, an effect the page mounts (`usePersistentScene`): each time the scene changes once it is ready, the
+ * effect writes it, localStorage at once with the next revision, IndexedDB queued behind the last write. Reading the
+ * atom only describes the write; it is made when the registry runs the effect, and nothing is written before the
+ * stored copy has been read (`sceneReadyAtom`). Answers the revision written, or null before ready.
  */
 export const sceneSaveAtom = Atom.make((get) => {
-  if (!get(sceneReadyAtom)) return 0
+  if (!get(sceneReadyAtom)) return Effect.succeed<number | null>(null)
   const scene = get(sceneValueAtom)
   const store = get(sceneStoreAtom)
   const kept = get.once(scenePersistenceAtom)
-  const next = ++kept.revision
-  store.keep(scene, next)
-  kept.queue = kept.queue
-    .catch(() => {})
-    .then(() => store.save(scene, next))
-    .catch((e) =>
-      get.registry.set(
-        sceneWarningAtom,
-        `Scene storage failed: ${String(e)}. Export the scene or workspace to preserve your changes.`,
-      ),
+  const warn = (e: unknown) =>
+    get.registry.set(
+      sceneWarningAtom,
+      `Scene storage failed: ${String(e)}. Export the scene or workspace to preserve your changes.`,
     )
-  return next
+  return Effect.sync(() => {
+    const next = ++kept.revision
+    store.keep(scene, next)
+    // Queued behind the last write, and kept going when a newer edit replaces this effect: a write once started ends.
+    kept.queue = kept.queue
+      .catch(() => {})
+      .then(() => store.save(scene, next))
+      .catch(warn)
+    return next
+  }).pipe(Effect.catchCause((cause) => Effect.sync(() => (warn(cause), null))))
 }).pipe(Atom.withLabel('visual-quality:scene-save'))
 
 /**

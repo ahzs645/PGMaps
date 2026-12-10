@@ -1,4 +1,4 @@
-import { useAtomSet, useAtomValue } from '@effect/atom-react'
+import { useAtomMount, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useMemo } from 'react'
 
 import { useToolRegistry } from '@/lib/state/web/ToolState'
@@ -20,9 +20,9 @@ import {
 export function usePersistentScene() {
   const scene = useAtomValue(sceneAtom)
   const setScene = useAtomSet(sceneAtom)
-  // Read for as long as the page is open: the IndexedDB copy is read once, and every edit is written.
-  useAtomValue(sceneLoadAtom)
-  useAtomValue(sceneSaveAtom)
+  // Mounted for as long as the page is open: the IndexedDB copy is read once, and the save writes every edit.
+  useAtomMount(sceneLoadAtom)
+  useAtomMount(sceneSaveAtom)
   const ready = useAtomValue(sceneReadyAtom)
   const warning = useAtomValue(sceneWarningAtom)
   const registry = useToolRegistry()
