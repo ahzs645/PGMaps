@@ -1,25 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { AsyncResult } from 'effect/reactivity'
+import { useOwnedRun } from '@/lib/state/web/hooks'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { setRecordIds } from '../edits'
 import type { Block, Plan } from '../plan'
-import { groundFootprint, groundReadCurrent, groundReadOf } from '../ground/record'
+import { groundReadCurrent, groundReadOf } from '../ground/record'
 import { bctsPlanOf, CHANNEL_CATALOGUE } from './channels'
 import { reviewedPermitTenure } from './gaps'
-import {
-  fspHistory,
-  readFspAmendments,
-  readFspUnits,
-  readStandardsRegimes,
-  unitsFromGroundRead,
-  type FspUnit,
-  type StandardsRegime,
-} from './fsp'
+import { fspHistory, unitsFromGroundRead } from './fsp'
 import { FspPlanText } from './FspPlanText'
 import { FspUnitList } from '@/components/legal/FspPlanText'
 import { FSP_BASES, FSP_BASIS_LABELS, recordIdsOf, type FspBasis } from './record'
+import { fspAmendmentsReadAtom, fspStandardsReadAtom, fspUnitsReadAtom } from '../state/fsp'
+import { failureText } from '../state/runState'
 import { localToday } from './RecordsSection'
 
 type Edit = (change: (plan: Plan) => Plan) => void
@@ -29,8 +25,13 @@ type Read<T> =
   | { status: 'failed'; error: string }
   | { status: 'read'; value: T }
 
-const failure = (e: unknown) => (e instanceof Error ? e.message : 'The read failed.')
-const fetchOf = (url: string, init?: RequestInit) => fetch(url, init)
+/** A read's result as the panel shows it. */
+function readOf<T, E>(result: AsyncResult.AsyncResult<T, E>): Read<T> {
+  if (result.waiting) return { status: 'reading' }
+  if (AsyncResult.isSuccess(result)) return { status: 'read', value: result.value }
+  const error = failureText(result, 'The read failed.')
+  return error === undefined ? { status: 'idle' } : { status: 'failed', error }
+}
 
 /**
  * Review → *Forest stewardship plan*: which plan a block's permit relied on, as far as public data
@@ -46,57 +47,20 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
   const tenure = reviewedPermitTenure(plan, block.id)
   const ground = groundReadOf(plan, block.id, schedule)
   const fromGround = ground && groundReadCurrent(plan, ground) ? unitsFromGroundRead(ground) : null
-  const [units, setUnits] = useState<Read<FspUnit[]>>({ status: 'idle' })
-  const [rows, setRows] = useState<Read<Record<string, unknown>[]>>({ status: 'idle' })
-  const [standards, setStandards] = useState<Read<StandardsRegime[]>>({ status: 'idle' })
-  const abort = useRef<AbortController | null>(null)
-  useEffect(() => () => abort.current?.abort(), [])
+  const [unitsRun, readUnitsFor] = useOwnedRun(fspUnitsReadAtom)
+  const [rowsRun, readAmendmentsOf] = useOwnedRun(fspAmendmentsReadAtom)
+  const [standardsRun, readStandardsOf] = useOwnedRun(fspStandardsReadAtom)
+  const units = readOf(unitsRun)
+  const rows = readOf(rowsRun)
+  const standards = readOf(standardsRun)
 
   const shownUnits = units.status === 'read' ? units.value : fromGround
   const fspIds = [...new Set([...(shownUnits ?? []).map((u) => u.fspId), ...(ids.fsp ? [ids.fsp.id] : [])])]
 
-  const begin = () => {
-    abort.current?.abort()
-    abort.current = new AbortController()
-    return abort.current.signal
-  }
-  const readUnits = async () => {
-    const signal = begin()
-    setUnits({ status: 'reading' })
-    try {
-      const { shape } = groundFootprint(plan, block, schedule)
-      const { groundOverlay } = await import('../oldForest/oldForest')
-      const { units: value } = await readFspUnits({
-        footprint: shape.geometry,
-        fetch: fetchOf,
-        signal,
-        measure: groundOverlay.measure,
-      })
-      if (!signal.aborted) setUnits({ status: 'read', value })
-    } catch (e) {
-      if (!signal.aborted) setUnits({ status: 'failed', error: failure(e) })
-    }
-  }
-  const readAmendments = async () => {
-    const signal = begin()
-    setRows({ status: 'reading' })
-    try {
-      const { rows: value } = await readFspAmendments({ fspIds, fetch: fetchOf, signal })
-      if (!signal.aborted) setRows({ status: 'read', value })
-    } catch (e) {
-      if (!signal.aborted) setRows({ status: 'failed', error: failure(e) })
-    }
-  }
-  const readStandards = async () => {
-    if (!ids.opening) return
-    const signal = begin()
-    setStandards({ status: 'reading' })
-    try {
-      const value = await readStandardsRegimes({ opening: ids.opening, fetch: fetchOf, signal })
-      if (!signal.aborted) setStandards({ status: 'read', value })
-    } catch (e) {
-      if (!signal.aborted) setStandards({ status: 'failed', error: failure(e) })
-    }
+  const readUnits = () => readUnitsFor({ plan, block, schedule })
+  const readAmendments = () => readAmendmentsOf(fspIds)
+  const readStandards = () => {
+    if (ids.opening) readStandardsOf(ids.opening)
   }
 
   const [draft, setDraft] = useState({
@@ -130,7 +94,7 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
           may have relied on an earlier plan. Plans are listed by how much of the block a unit of theirs covers, which
           says where the units lie, never which plan the permit relied on.
         </p>
-        <Button size="sm" variant="outline" disabled={units.status === 'reading'} onClick={() => void readUnits()}>
+        <Button size="sm" variant="outline" disabled={units.status === 'reading'} onClick={readUnits}>
           {units.status === 'reading'
             ? 'Reading…'
             : shownUnits
@@ -145,12 +109,7 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
       {fspIds.length > 0 && (
         <div className="space-y-1.5">
           <p className="font-medium">Amendments, as the layer holds them</p>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={rows.status === 'reading'}
-            onClick={() => void readAmendments()}
-          >
+          <Button size="sm" variant="outline" disabled={rows.status === 'reading'} onClick={readAmendments}>
             {rows.status === 'reading' ? 'Reading…' : `Read the amendments of FSP ${fspIds.join(', ')}`}
           </Button>
           {rows.status === 'failed' && <InlineAlert tone="error">Not read: {rows.error}</InlineAlert>}
@@ -205,12 +164,7 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
         <p className="font-medium">The opening&apos;s stocking standards</p>
         {ids.opening ? (
           <>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={standards.status === 'reading'}
-              onClick={() => void readStandards()}
-            >
+            <Button size="sm" variant="outline" disabled={standards.status === 'reading'} onClick={readStandards}>
               {standards.status === 'reading' ? 'Reading…' : `Read opening ${ids.opening}'s standards from RESULTS`}
             </Button>
             {standards.status === 'failed' && <InlineAlert tone="error">Not read: {standards.error}</InlineAlert>}

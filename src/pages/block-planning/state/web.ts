@@ -9,6 +9,7 @@
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import * as Option from 'effect/Option'
 import { AsyncResult, Atom } from 'effect/reactivity'
+import { useOwnedRun } from '@/lib/state/web/hooks'
 import type { WorkerStarter } from '@/lib/state/worker'
 import type { Plan } from '../plan'
 import { planWorkerAtom } from './analysis'
@@ -60,5 +61,19 @@ export function useOldForestRun<E>(atom: Atom.AtomResultFn<{ plan: Plan; key: st
       connection.stop()
       set(Atom.Reset)
     },
+  }
+}
+
+/**
+ * A panel's click-started read whose value is its own state (`readStates`): the state (`idle`
+ * before the first click and after Cancel), the click, and Cancel. The panel owns the run, so
+ * leaving it aborts the read, as its `AbortController` did.
+ */
+export function usePanelRead<Ask, S, E>(atom: Atom.AtomResultFn<Ask, S, E>, idle: S) {
+  const [result, set] = useOwnedRun(atom)
+  return {
+    state: Option.getOrElse(AsyncResult.value(result), () => idle),
+    start: (ask: Ask) => set(ask),
+    cancel: () => set(Atom.Reset),
   }
 }

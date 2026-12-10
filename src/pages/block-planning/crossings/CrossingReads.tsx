@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,12 +19,14 @@ import {
 } from './candidates'
 import { CROSSING_ORIGIN_LABELS, CROSSING_ROLE_LABELS, crossingFootprint, crossingsOf } from './record'
 import { designerRead } from './designerImport'
-import { DEFAULT_CORRIDOR_M, MAX_CORRIDOR_M, readMappedCrossings, type Corridor } from './mappedRead'
+import { mappedCrossingReadAtom, type CrossingReadState } from '../state/crossingReads'
+import { usePanelRead } from '../state/web'
+import { DEFAULT_CORRIDOR_M, MAX_CORRIDOR_M, type Corridor } from './mappedRead'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const metres = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 
-type Reading = { status: 'idle' } | { status: 'reading'; stage: string } | { status: 'failed'; error: string }
+const IDLE: CrossingReadState = { status: 'idle' }
 
 /** How far a candidate lies, in words. */
 const whereText = (c: CrossingCandidate) =>
@@ -260,13 +262,11 @@ export function CrossingReads({
   schedule: string
   onAdded: (key: string) => void
 }) {
-  const [reading, setReading] = useState<Reading>({ status: 'idle' })
+  const { state: reading, start, cancel } = usePanelRead(mappedCrossingReadAtom, IDLE)
   const [designerNote, setDesignerNote] = useState<string | null>(null)
   const [kind, setKind] = useState<Corridor['by']>('distance')
   const [distance, setDistance] = useState<number | null>(DEFAULT_CORRIDOR_M)
   const [id, setId] = useState('')
-  const abort = useRef<AbortController | null>(null)
-  useEffect(() => () => abort.current?.abort(), [])
   const reads = crossingReadsOf(plan, block.id, schedule)
   const readOf = (source: CrossingReadSource) => reads.find((r) => r.source === source)
 
@@ -295,10 +295,7 @@ export function CrossingReads({
     }
   }
 
-  async function readMapped() {
-    abort.current?.abort()
-    const controller = new AbortController()
-    abort.current = controller
+  function readMapped() {
     const metresValue = Math.min(MAX_CORRIDOR_M, Math.max(0, distance ?? DEFAULT_CORRIDOR_M))
     const corridor: Corridor =
       kind === 'file'
@@ -306,34 +303,7 @@ export function CrossingReads({
         : kind === 'timber-mark'
           ? { by: 'timber-mark', mark: id, metres: metresValue }
           : { by: 'distance', metres: metresValue }
-    setReading({ status: 'reading', stage: 'Starting the read…' })
-    try {
-      // JSTS loads with the overlays, on the first read only.
-      const { crossingOverlay } = await import('../oldForest/oldForest')
-      const { shape, signature } = crossingFootprint(plan, block, schedule)
-      const read = await readMappedCrossings({
-        footprint: shape.geometry,
-        block: block.id,
-        schedule,
-        shape: shape.id,
-        signature,
-        corridor,
-        fetch: (url, init) => fetch(url, init),
-        signal: controller.signal,
-        overlay: crossingOverlay,
-        readOn: today(),
-        onProgress: (stage) => setReading({ status: 'reading', stage }),
-      })
-      if (controller.signal.aborted) return
-      // The block was redrawn during the read: `saveCrossingRead` refuses an answer for other ground.
-      edit((p) => saveCrossingRead(p, read))
-      setReading({ status: 'idle' })
-    } catch (e) {
-      if (controller.signal.aborted) return setReading({ status: 'idle' })
-      setReading({ status: 'failed', error: e instanceof Error ? e.message : 'The read failed.' })
-    } finally {
-      if (abort.current === controller) abort.current = null
-    }
+    start({ plan, block, schedule, corridor })
   }
 
   const designer = readOf('designer')
@@ -367,7 +337,7 @@ export function CrossingReads({
         className="grid grid-cols-2 items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          void readMapped()
+          readMapped()
         }}
       >
         <FormField label="Roads to read" group>
@@ -411,7 +381,7 @@ export function CrossingReads({
               <span className="text-2xs text-muted-foreground" role="status">
                 {reading.stage}
               </span>
-              <Button size="sm" variant="ghost" type="button" onClick={() => abort.current?.abort()}>
+              <Button size="sm" variant="ghost" type="button" onClick={cancel}>
                 Stop
               </Button>
             </>
