@@ -1,3 +1,4 @@
+import { useAtom } from '@effect/atom-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
@@ -60,6 +61,8 @@ import { BaseMapGroup, LayerSwitchGroup, type BasemapChoice } from '@/components
 import { MapLayersPane } from '@/components/map-layers/MapLayersPane'
 import { IMAGERY_BASEMAPS, useStoredImageryBasemap } from '@/components/ui/map-satellite-imagery'
 import { storePlan } from './store'
+import { planAtom } from './state/plan'
+import { ToolState } from '@/lib/state/ToolState'
 import { AreaStep } from './steps/AreaStep'
 import { BlocksStep } from './steps/BlocksStep'
 import { CompareStep } from './steps/CompareStep'
@@ -84,7 +87,19 @@ export interface BlockPlannerProps {
   storageBroken: boolean
 }
 
-export default function BlockPlanner({
+/**
+ * The planner's state lives in its own atom registry (`docs/state-atoms.md`), mounted here in the
+ * page's lazy chunk so Effect never reaches the shell, and started with the plan read from this browser.
+ */
+export default function BlockPlanner(props: BlockPlannerProps) {
+  return (
+    <ToolState initialValues={[[planAtom, props.initialPlan]]}>
+      <BlockPlannerPage {...props} />
+    </ToolState>
+  )
+}
+
+function BlockPlannerPage({
   layouts,
   initialInterface,
   layoutsFallback,
@@ -93,8 +108,8 @@ export default function BlockPlanner({
   storageBroken,
 }: BlockPlannerProps) {
   // --- The plan and what is shown ------------------------------------------------------------
-  const [plan, setPlan] = useState(initialPlan)
-  const edit = useCallback((change: (plan: Plan) => Plan) => setPlan((current) => change(current)), [])
+  const [plan, setPlan] = useAtom(planAtom)
+  const edit = useCallback((change: (plan: Plan) => Plan) => setPlan((current) => change(current)), [setPlan])
   const [notes, setNotes] = useState(initialNotes)
   const [saveError, setSaveError] = useState(
     storageBroken

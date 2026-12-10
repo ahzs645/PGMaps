@@ -19,8 +19,7 @@ export function testRegistry(
   const services =
     options.services ??
     Layer.succeed(Fetch, {
-      fetch: (options.fetch ??
-        (() => Promise.reject(Error('This test gave no fetch.')))) as unknown as FetchFn,
+      fetch: (options.fetch ?? (() => Promise.reject(Error('This test gave no fetch.')))) as unknown as FetchFn,
     })
   return AtomRegistry.make({ initialValues: [...(options.initialValues ?? []), [servicesAtom, services]] })
 }

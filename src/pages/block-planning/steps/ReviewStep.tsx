@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useAtomValue } from '@effect/atom-react'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
@@ -39,7 +39,8 @@ import { currentBlockRead, landOfferHints, landSignals, landSuggestions } from '
 import { readTexts, useFspTexts } from '@/components/legal/useFspTexts'
 import { fspSignals } from '@/lib/legal/ground/fspSignals'
 import { unitsFromGroundRead } from '@/lib/legal/ground/fspUnits'
-import { currentTenureRead, TenureRecords, type KeptTenureRead } from '../review/TenureRecords'
+import { currentTenureRead, TenureRecords } from '../review/TenureRecords'
+import { keptTenureReadAtom } from '../state/tenure'
 
 /** The Prince George order is reviewed once for the landscape; every other instrument per block. */
 export const ORDER_INSTRUMENT = 'bc.pgtsa.biodiversity'
@@ -56,7 +57,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
   const result = shownResult(analysis)
   const block = plan.blocks.find((b) => b.id === selectedBlock) ?? null
   // The block's tenure records, read on the reviewer's click and kept for the session only.
-  const [tenure, setTenure] = useState<KeptTenureRead | null>(null)
+  const tenure = useAtomValue(keptTenureReadAtom)
   const tenureRead = block ? currentTenureRead(plan, block, plan.reviewSchedule, tenure) : null
   // The plans the block's current ground read maps, whose text a §12.4 or §12.5 claim may cite.
   const groundRead = block
@@ -235,7 +236,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
           }
           help="The harvesting authorities, cut blocks and RESULTS openings on the block's ground, and what they record about a catastrophic or salvage harvest, a permit's issue date or a site plan exemption. Each is offered beside the exception it bears on; none answers a question or claims one."
         >
-          <TenureRecords plan={plan} block={block} schedule={plan.reviewSchedule} kept={tenure} onRead={setTenure} />
+          <TenureRecords plan={plan} block={block} schedule={plan.reviewSchedule} />
         </ToolSection>
       )}
       {block && (

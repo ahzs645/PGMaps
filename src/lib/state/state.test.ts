@@ -119,7 +119,12 @@ describe('state atoms', () => {
       return handle
     }
     const answers = await Effect.runPromise(
-      Effect.scoped(workerCall<number>(fakeWorker((post) => setTimeout(() => post(7), 1)), 'go')),
+      Effect.scoped(
+        workerCall<number>(
+          fakeWorker((post) => setTimeout(() => post(7), 1)),
+          'go',
+        ),
+      ),
     )
     expect(answers).toBe(7)
     expect(made[0].terminated).toBe(true)
@@ -137,7 +142,12 @@ describe('state atoms', () => {
     expect(made[1].terminated).toBe(true)
 
     const input = Atom.make(1).pipe(Atom.keepAlive)
-    const run = Atom.make((get) => workerCall<number>(fakeWorker(() => {}), get(input)))
+    const run = Atom.make((get) =>
+      workerCall<number>(
+        fakeWorker(() => {}),
+        get(input),
+      ),
+    )
     const registry = testRegistry()
     const release = registry.mount(run)
     expect(made[2].terminated).toBe(false)
