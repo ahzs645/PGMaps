@@ -4,8 +4,7 @@ import { BookOpen, Database, FolderOpen, HelpCircle, Library, List, Search, Uplo
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { fetchJson } from '@/lib/fetchJson'
-import { errorText, NECHAKO_PORTAL } from '@/lib/nechakoPortal'
+import { NECHAKO_PORTAL } from '@/lib/nechakoPortal'
 import { PortalLayers } from '@/maps/nechako/PortalLayers'
 import { PortalResearchMap } from '@/maps/nechako/PortalResearch'
 import { PortalSearch } from '@/maps/nechako/PortalChecks'
@@ -13,9 +12,7 @@ import { PortalMonitoring } from '@/maps/nechako/PortalMonitoring'
 import { PortalFiles } from '@/maps/nechako/PortalFiles'
 import { PortalSourceLayers } from '@/maps/nechako/PortalSourceLayers'
 import { PortalLocalWorkbench } from '@/maps/nechako/PortalLocalWorkbench'
-import { SHOWCASE_BASE } from '@/maps/nechako/data/showcase'
-import { loadNechakoBoundary } from '@/maps/nechako/data/boundary'
-import { importWorkspace, type VectorData, type Workspace } from '@/maps/nechako/data/workspace'
+import { type VectorData, type Workspace } from '@/maps/nechako/data/workspace'
 import { PortalInventory } from '@/maps/nechako/PortalInventory'
 import { PortalCollections, EMPTY_COLLECTION_SESSION, type CollectionSession } from '@/maps/nechako/PortalCollections'
 import { PortalOptions } from '@/maps/nechako/PortalOptions'
@@ -34,7 +31,11 @@ import { PortalProjectManager } from '@/maps/nechako/PortalProjectManager'
 import { PortalFormReports } from '@/maps/nechako/PortalFormReports'
 import { portalWrite } from '@/lib/nechakoPortal'
 import { usePortalWorkspace } from '@/maps/nechako/data/usePortalWorkspace'
-import { NechakoState } from '@/maps/nechako/state/web'
+import { NechakoState, portalStartMessage } from '@/maps/nechako/state/web'
+import { initialBoundsAtom, portalStartAtom } from '@/maps/nechako/state/workspace'
+import { useOwnedRun } from '@/lib/state/web/hooks'
+import { useAtom } from '@effect/atom-react'
+import { AsyncResult } from 'effect/reactivity'
 import { TabBar } from '@/components/ui/tab-bar'
 
 const ProjectWorkspace = lazy(() => import('@/maps/project-workspace/ProjectWorkspace'))
@@ -109,10 +110,7 @@ function DevNechakoPortalPage() {
   const adminView = parsePortalAdministrationView(params.get('admin'))
   const { workspace, setWorkspace, session, addLocalVectors: appendLocalVectors } = usePortalWorkspace()
   const [bounds, setBounds] = useState<[number, number, number, number]>()
-  const [initialBounds, setInitialBounds] = useState<[number, number, number, number]>()
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [retry, setRetry] = useState(0)
+  const [initialBounds, setInitialBounds] = useAtom(initialBoundsAtom)
   const [collectionSession, setCollectionSession] = useState<CollectionSession>(EMPTY_COLLECTION_SESSION)
   const [selectedProject, setSelectedProject] = useState<ProjectPackage | null>(learningProject)
   const [requestedPane, setRequestedPane] = useState<{ pane: 'tools' | 'layers'; revision: number }>()
@@ -127,41 +125,12 @@ function DevNechakoPortalPage() {
     [setParams],
   )
 
-  useEffect(() => {
-    const controller = new AbortController()
-    let timedOut = false
-    const timeout = setTimeout(() => {
-      timedOut = true
-      controller.abort()
-    }, 30000)
-    const initialize = async () => {
-      const [saved, boundary] = await Promise.all([
-        fetchJson(`${SHOWCASE_BASE}research-workspace.json`, controller.signal),
-        loadNechakoBoundary(controller.signal),
-      ])
-      const initial = importWorkspace(saved)
-      const researchLocations = initial.vectors.find((vector) => vector.id === 'nechako-research-locations')
-      if (researchLocations) researchLocations.visible = false
-      initial.vectors.push(boundary.vector)
-      if (!controller.signal.aborted) {
-        setInitialBounds(boundary.bounds)
-        setWorkspace(initial)
-      }
-    }
-    void initialize()
-      .catch((reason) => {
-        if (!controller.signal.aborted) setError(errorText(reason))
-        else if (timedOut) setError('The bundled map data took too long to load. Retry to open the preview.')
-      })
-      .finally(() => {
-        clearTimeout(timeout)
-        if (!controller.signal.aborted || timedOut) setLoading(false)
-      })
-    return () => {
-      clearTimeout(timeout)
-      controller.abort()
-    }
-  }, [retry, setWorkspace])
+  // The bundled research workspace and the outline, read on entering and again on Retry
+  // (`state/workspace.ts`); leaving the page aborts the read.
+  const [start, readStart] = useOwnedRun(portalStartAtom)
+  useEffect(() => readStart(undefined), [readStart])
+  const loading = AsyncResult.isInitial(start) || start.waiting
+  const error = AsyncResult.isFailure(start) && !start.waiting ? portalStartMessage(start.cause) : ''
 
   const showAdministration = (view: PortalAdministrationView) =>
     setParams((current) => {
@@ -264,15 +233,7 @@ function DevNechakoPortalPage() {
             >
               {error || 'Loading research locations and the watershed catalogue…'}
               {error && (
-                <Button
-                  className="ml-2"
-                  variant="outline"
-                  onClick={() => {
-                    setLoading(true)
-                    setError('')
-                    setRetry((value) => value + 1)
-                  }}
-                >
+                <Button className="ml-2" variant="outline" onClick={() => readStart(undefined)}>
                   Retry preview
                 </Button>
               )}

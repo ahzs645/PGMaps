@@ -1,6 +1,6 @@
 /**
  * Nechako's web bindings (`docs/state-atoms.md`, **Portable atoms and their bindings**): the
- * browser's portal connection and local workbench, given to the portable atoms through `ToolState`,
+ * browser's portal connection, local workbench and bundled-file readers, given to the portable atoms through `ToolState`,
  * and the hooks the panels read them through.
  *
  * Each of Nechako's two routes (`src/pages/DevNechako.tsx`, `DevNechakoPortal.tsx`, both lazy) mounts
@@ -13,7 +13,14 @@ import * as Cause from 'effect/Cause'
 import { AsyncResult } from 'effect/reactivity'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ToolState, useToolRegistry } from '@/lib/state/web/ToolState'
-import { getPortalConnectionMode, getPortalConnectionStatus, PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
+import {
+  getPortalConnectionMode,
+  getPortalConnectionStatus,
+  PORTAL_CONNECTION_EVENT,
+  type PortalSource,
+  type WmsLayer,
+} from '@/lib/nechakoPortal'
+import type { PortalSource as WorkspacePortalSource, WmsLayer as WorkspaceWmsLayer } from '../data/portalTypes'
 import { isHostedPortalGateway } from '@/lib/nechakoConnection'
 import {
   listLocalWorkbench,
@@ -21,8 +28,12 @@ import {
   type LocalWorkbenchKind,
   type LocalWorkbenchRecord,
 } from '../data/localWorkbench'
+import { fetchJson } from '@/lib/fetchJson'
+import { loadNechakoBoundary } from '../data/boundary'
+import { SHOWCASE_BASE } from '../data/showcase'
 import { localWorkbenchRecordsAtom, localWorkbenchStoreAtom } from './localWorkbench'
 import { portalConnectionAtom, portalSessionAtom, type PortalConnection } from './portalSession'
+import { nechakoReadsAtom, researchWorkspacePathAtom, type NechakoReads } from './workspace'
 
 /** GET status observes idle expiry without allocating sessions or extending their idle clock. */
 const PEEK_EVERY_MS = 60000
@@ -67,6 +78,11 @@ function browserConnection(): PortalConnection {
 
 const browserWorkbench = { list: listLocalWorkbench, subscribe: subscribeLocalWorkbench }
 
+const browserReads: NechakoReads = {
+  json: (path, signal) => fetchJson(path, signal),
+  boundary: (signal) => loadNechakoBoundary(signal),
+}
+
 /** Nechako's registry, with the browser's connection and workbench. Each route mounts one. */
 export function NechakoState({ children }: { children: ReactNode }) {
   const [bindings] = useState(
@@ -74,6 +90,8 @@ export function NechakoState({ children }: { children: ReactNode }) {
       [
         [portalConnectionAtom, browserConnection()],
         [localWorkbenchStoreAtom, browserWorkbench],
+        [nechakoReadsAtom, browserReads],
+        [researchWorkspacePathAtom, `${SHOWCASE_BASE}research-workspace.json`],
       ] as const,
   )
   return <ToolState initialValues={bindings}>{children}</ToolState>
@@ -118,3 +136,14 @@ export function useLocalWorkbenchList(kind?: LocalWorkbenchKind) {
     return { records, loading, error: '', reload }
   }, [reload, result])
 }
+
+/** A failed first read's message, as the native portal prints it. */
+export function portalStartMessage(cause: Cause.Cause<unknown>) {
+  const reason = Cause.squash(cause)
+  return reason instanceof Error ? reason.message : String(reason)
+}
+
+/** The workspace's copies of the portal's source and layer types stay the portal's (`data/portalTypes.ts`). */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+const portalTypesMatch: [Same<PortalSource, WorkspacePortalSource>, Same<WmsLayer, WorkspaceWmsLayer>] = [true, true]
+void portalTypesMatch
