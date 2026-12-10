@@ -99,7 +99,10 @@ kit. A tool inside the site passes words, never markup of its own:
 
 On a phone the header also keeps its own buttons clear of the site's floating menu and search
 (`useClearOfSiteToolbar`, which measures the row marked `data-map-mobile-toolbar`): a header that
-shares that row had its More button under the site's search.
+shares that row had its More button under the site's search. A tool renders the header first in
+its interface root, the page's top row, on a phone as on a desktop: never inside a map's content.
+A phone sheet opened all the way stops just below the site's row, so a header drawn in the map
+under that row was covered by it (visual quality's was, until it took the top row like the rest).
 
 Never hand-build a heading, a notice line or a copy of the notice for the phone in a page: the
 phone overlap and the missing phone notices were each fixed once, here, for every tool.
