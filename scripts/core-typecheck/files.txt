@@ -649,3 +649,4 @@ src/maps/scorebuilder/state/reads.ts
 # Visual quality (/dev/forestry/visual-quality): its portable state modules (docs/state-atoms.md),
 # leaving out its web bindings (`src/pages/dev-forestry/state/web.ts`).
 src/pages/dev-forestry/state/scene.ts
+src/pages/dev-forestry/state/analysis.ts
