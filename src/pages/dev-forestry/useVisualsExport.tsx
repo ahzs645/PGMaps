@@ -104,7 +104,7 @@ import { ReportDetailsFields } from './ReportDetailsFields'
 import { recipeContentsControls } from './viaReportContentsControls'
 import type { DraftPicture, ReportDraftPages, ReportDraftResult } from './ReportDraftView'
 import { withReportEdit } from './viaReport/edits'
-import { useOwnRecipes } from './userRecipeStore'
+import { useOwnRecipeEdits, useOwnRecipes } from './userRecipeStore'
 import { timed } from './exportTiming'
 import {
   ExportPackagePane,
@@ -599,6 +599,7 @@ export function useVisualsExport(input: {
   const [pictureTick, setPictureTick] = useState(0)
   // Your own recipes, kept in this browser.
   const ownRecipes = useOwnRecipes()
+  const ownRecipeEdits = useOwnRecipeEdits()
   // The with-timber measures made this session, by scene, view and save: a before render moves the road view for a
   // few seconds, so a view is rendered once. Only measured ones are kept; an absent one is looked for again.
   const timberMeasures = useRef(new Map<string, TimberMeasure>())
@@ -2565,6 +2566,7 @@ export function useVisualsExport(input: {
         'via-report': recipeContentsControls({
           recipe: reportRecipe,
           recipes: allRecipes,
+          edits: ownRecipeEdits,
           onChoose: setPackageRecipeId,
         }),
         // The block note's one switch is its land status checks; the rest is the planner's layout.

@@ -21,7 +21,7 @@ import {
   type EngineEnvironmentChoice,
   type RoadRendererId,
 } from './externalRenderers'
-import { setEngineBrowserOptions, useEngineBrowserOptions } from './engineBrowserOptions'
+import { useEngineBrowserOptions, useSetEngineBrowserOptions } from './engineBrowserOptions'
 import { EngineRenderControls } from './EngineRenderControls'
 import { RoadOptionsRows, type RoadOptionsRowsProps } from './RoadOptionsRows'
 import { DrawnTimberPanel, type DriveState } from './Sidebar'
@@ -173,6 +173,7 @@ export function RoadViewOptions({
   }
   const arrowAt = (bearing: number) => lookArrows.find((entry) => Math.abs(entry.bearing - bearing) < 0.5)
   const engineOptions = useEngineBrowserOptions()
+  const setEngineBrowserOptions = useSetEngineBrowserOptions()
   const setEnvironment = (change: Partial<EngineEnvironmentChoice>) =>
     onDriveChange({ engineEnvironment: { ...drive.engineEnvironment, ...change } })
   /**
