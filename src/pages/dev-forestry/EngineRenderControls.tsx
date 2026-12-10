@@ -1,11 +1,12 @@
 import { CheckboxField, SelectField } from '@/components/ui/form-field'
-import { setEngineBrowserOptions, useEngineBrowserOptions } from './engineBrowserOptions'
+import { useEngineBrowserOptions, useSetEngineBrowserOptions } from './engineBrowserOptions'
 import { parseEngineRenderOptions, type EngineRenderOptions } from './engineRenderOptions'
 import type { RoadRendererId } from './externalRenderers'
 
 /** Browser-local quality controls for the external road renderer only. */
 export function EngineRenderControls({ renderer }: { renderer: Exclude<RoadRendererId, 'pgmaps'> }) {
   const browser = useEngineBrowserOptions()
+  const setEngineBrowserOptions = useSetEngineBrowserOptions()
   const options = browser.render[renderer]
   const update = (patch: Partial<EngineRenderOptions>) =>
     setEngineBrowserOptions({ render: { ...browser.render, [renderer]: parseEngineRenderOptions(patch, options) } })

@@ -158,7 +158,6 @@ import {
   PREVIOUS_SITE_MAX_BYTES,
   shelvedWithSaved,
   siteWorthKeeping,
-  untouchedNewSite,
   workspaceHoldsSiteRecords,
 } from './dev-forestry/siteTransition'
 import { loadPreviousSite, savePreviousSite } from './dev-forestry/toolsStorage'
@@ -391,7 +390,8 @@ import { figureMapStyle } from './dev-forestry/visualsBlockSheet'
 import { captureReportMap, waitUntil } from './dev-forestry/reportMapCapture'
 import type { ReportImages } from './dev-forestry/viaReport/parts'
 import { DEFAULT_OBLIQUE_PITCH, REPORT_RECIPES } from './dev-forestry/viaReport/recipes'
-import { ownRecipesNow } from './dev-forestry/userRecipeStore'
+import { ownRecipesAtom } from './dev-forestry/userRecipeStore'
+import { ToolState, useToolRegistry } from '@/lib/state/web/ToolState'
 import type { ReportFigure } from './dev-forestry/viaReport/model'
 import { matchingDesign, plannedToolViews } from './dev-forestry/assessmentTools'
 import {
@@ -479,7 +479,6 @@ import {
   createSampleScene,
   corridorExposureToGeoJson,
   draftLineToGeoJson,
-  loadStoredScene,
   pointsToGeoJson,
   samplesToGeoJson,
   sceneBounds,
@@ -530,6 +529,9 @@ import {
   type PlanShow,
 } from './dev-forestry/planLayers'
 import { useVisibilityAnalysis } from './dev-forestry/useVisibilityAnalysis'
+import { visualQualityStart } from './dev-forestry/state/web'
+import { sceneKeyAtom } from './dev-forestry/state/scene'
+import { useAtomValue } from '@effect/atom-react'
 import { useVisualQualityTable } from './dev-forestry/useVisualQualityTable'
 import { ViewpointSummary, useViewpointSummaryPreferences } from './dev-forestry/ViewpointSummary'
 import {
@@ -910,13 +912,28 @@ function previewRecordIsPrevious(record: NonNullable<ReturnType<typeof parsePrev
  * opened gives way to the example: one the reviewer has started on (a spot, one
  * end of a road, a mask, a setting) opens again as they left it.
  */
-function loadInitialScene(): ForestryScene {
-  const stored = loadStoredScene()
-  return stored && !untouchedNewSite(stored) ? stored : createSampleScene()
-}
-
 /** Gallery layers sit under the plan's first label, over the imagery and under the scene's own layers. */
 const planGalleryAnchor: GalleryAnchor = firstSymbolLayerId
+
+type VisualQualityProps = {
+  layouts: VisualsInterface[]
+  initialInterface: VisualsInterface
+  /** The served layout file could not be read, so only the built-in Guided mode is offered. */
+  layoutsFallback?: boolean
+}
+
+/**
+ * The page's lazy entry: its atoms live in a registry of this mount (`docs/state-atoms.md`, **Registries**), started
+ * with the browser's bindings (`dev-forestry/state/web.ts`).
+ */
+export default function VisualQuality(props: VisualQualityProps) {
+  const [initialValues] = useState(visualQualityStart)
+  return (
+    <ToolState initialValues={initialValues}>
+      <DevForestryVisuals {...props} />
+    </ToolState>
+  )
+}
 
 function DevForestryVisuals({
   layouts,
@@ -932,6 +949,8 @@ function DevForestryVisuals({
   // Opened once online, the page's code and everything it loads later stays available with no network.
   // Its inventory reads still need one unless *Keep inventory copies* is on: docs/app-updates-and-caching.md.
   useOfflineTool('visual-quality')
+  // The page's atoms (`dev-forestry/state/`), for handlers that read them at the time they run.
+  const toolRegistry = useToolRegistry()
   /** The 2D plan map; the eye-level road view has its own (`eyeMapRef`), mounted while it is open. */
   const mapRef = useRef<MapRef>(null)
   const eyeMapRef = useRef<MapRef>(null)
@@ -949,7 +968,7 @@ function DevForestryVisuals({
     warning: sceneStorageWarning,
     ready: sceneRead,
     revisions: sceneRevisions,
-  } = usePersistentScene(loadInitialScene)
+  } = usePersistentScene()
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   // Brings a step forward, its ribbon pane opened (`useWorkflowPlacement`, placed further down): a new site starts on
   // step 1, and a link to a step goes there rather than clicking a tab that may be folded away.
@@ -1175,7 +1194,8 @@ function DevForestryVisuals({
   const analysis = useVisibilityAnalysis()
   const { run: runAnalysis, cancel: cancelAnalysis } = analysis
   const rawResult = analysis.state.result
-  const key = useMemo(() => sceneFingerprint(scene), [scene])
+  // The run's key for the scene (`sceneFingerprint`): only an edit that changes it stales the run.
+  const key = useAtomValue(sceneKeyAtom)
   const isStale = useMemo(
     () =>
       !!rawResult &&
@@ -6829,7 +6849,10 @@ function DevForestryVisuals({
       )
       // The receipt reads the opened state only: the saved figures against the scene, the run still to make, the recipe
       // (shipped, yours in this browser, or not here) and any earlier captures of edited views.
-      const status = projectOpenStatus(state, { shipped: REPORT_RECIPES, own: ownRecipesNow().recipes })
+      const status = projectOpenStatus(state, {
+        shipped: REPORT_RECIPES,
+        own: toolRegistry.get(ownRecipesAtom).own.recipes,
+      })
       setProjectMessage({
         text:
           projectOpenedLine(label, summary, status) +
@@ -11023,5 +11046,3 @@ function DevForestryVisuals({
     </RibbonPaneHost.Provider>
   )
 }
-
-export default DevForestryVisuals

@@ -654,3 +654,9 @@ src/pages/dev-forestry-roads/state/session.ts
 src/pages/dev-forestry-roads/state/icesat2.ts
 src/pages/dev-forestry-roads/state/regionalGround.ts
 src/pages/dev-forestry-roads/state/cableLayout.ts
+
+# Visual quality (/dev/forestry/visual-quality): its portable state modules (docs/state-atoms.md),
+# leaving out its web bindings (`src/pages/dev-forestry/state/web.ts`).
+src/pages/dev-forestry/state/scene.ts
+src/pages/dev-forestry/state/analysis.ts
+src/pages/dev-forestry/state/exportPackage.ts

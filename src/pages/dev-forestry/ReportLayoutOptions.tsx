@@ -7,7 +7,7 @@
  */
 import { CheckboxField, NullableNumberField, SelectField } from '@/components/ui/form-field'
 
-import { putOwnRecipe } from './userRecipeStore'
+import { useOwnRecipeEdits } from './userRecipeStore'
 import { editRecipeOption } from './viaReport/recipeContents'
 import type { ReportRecipe } from './viaReport/recipes'
 import { layoutOptionFields } from './viaReport/userRecipes'
@@ -24,13 +24,14 @@ export function ReportLayoutOptions({
   /** Chooses the package's recipe (its own copy, after the first change to a shipped one). */
   onChoose: (id: string) => void
 }) {
+  const edits = useOwnRecipeEdits()
   const fields = layoutOptionFields(recipe.parts)
   if (!fields.length) return null
   const taken = { ids: new Set(recipes.map((entry) => entry.id)), names: new Set(recipes.map((entry) => entry.name)) }
   const set = (key: (typeof fields)[number]['key'], value: unknown) => {
     const next = editRecipeOption(recipe, key, value as never, taken)
     if (!next) return
-    putOwnRecipe(next.recipe)
+    edits.put(next.recipe)
     if (next.copied) onChoose(next.recipe.id)
   }
   return (
