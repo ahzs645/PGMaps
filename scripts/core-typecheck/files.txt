@@ -575,6 +575,8 @@ src/maps/airquality/state/monitors.ts
 # BC Assessment
 src/maps/bcassessment/bylaws/parcelProtocol.ts
 src/maps/bcassessment/state/parcelReview.ts
+# CCISS
+src/pages/cciss/state/publishedTiles.ts
 
 # Not yet: named DOM-free in AGENTS.md, left out because what they import is a UI module.
 # src/pages/dev-avast/outputs.ts  (gdal.ts imports the toolkit's picked-files, which reads FileSystemEntry)
