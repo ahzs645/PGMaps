@@ -528,7 +528,8 @@ width (`DriveCamera`'s `horizontalFovDegrees`; the vertical field follows the
 canvas's shape), and a view saved with a lens set frames its sheet with it. A
 lined-up field photo's lens wins while it is lined up, but never for a planned
 view's capture. The drive controller keys the pose on the vertical field as it
-does on the canvas size (`driveController.ts`): MapLibre keeps the zoom through
+does on the canvas size (the toolkit's `EyeLevelController`,
+`@pgmaps/geo-toolkit/eye-level`, which `driveController.ts` adapts): MapLibre keeps the zoom through
 a change of field, which moves an eye-level camera along its view.
 
 **Capture** (`useViewCapture.ts`; its decisions, DOM-free, in
@@ -2214,18 +2215,21 @@ A resize of the road view (*Fullscreen*, a pane drag, the window) places the
 camera again: MapLibre keeps the zoom and centre through a resize, and at eye
 level that moves the camera off its station — going fullscreen once stood it
 29 m behind, with the stems behind the station drawn in front of it. The
-controller keeps the canvas size in the pose it compares (`driveController.ts`),
+controller keeps the canvas size in the pose it compares (the toolkit's
+`EyeLevelController`, which `driveController.ts` adapts),
 and the vertical field of view too: a lens change (*View options → Lens*, a
 field photo) keeps the zoom the same way.
 
 **Steering from the plan.** While the road view is open the plan's viewer is
 two handles (`PlanViewerHandles`): drag the dot along the road to move the road
-view there (snapped by `distanceAlongRoad`, seeking at most every 120 ms), and
+view there (snapped by `distanceAlongRoad`, the toolkit's `distanceAlongPath`,
+seeking at most every 120 ms), and
 drag the tip of the view cone to turn it, which sets `drive.lookBearing` exactly
 as facing an inventory arrow does (*Where to look* then reads "Turned on the
 map"). The tip rides the cone's arc, and a second wedge shows where the view
 will face; the road view turns once, when the tip is let go. A plain click anywhere on the plan moves the road view to the nearest
-point on the road (`PlanClickToMove`), so you can look at one area, click the
+point on the road (`PlanClickToMove`: the toolkit's `EyeLevelPlanClickToMove`
+with the viewpoint rule as its `ignore`), so you can look at one area, click the
 next and look again. A click on an inventory viewpoint, rec site or arrow still
 opens its card (an arrow clicked, or one aimed at the block, leads; *facing the
 block* is offered only when no arrow already does that), as a
@@ -2331,7 +2335,8 @@ Two MapLibre details this depends on:
   the horizon is framed slightly high rather than centred.
 - A **fixed look** (a lined-up photo) can ask for the horizon exactly, which is
   a map pitch of 90°. MapLibre's renderer crashes the page's GPU process at
-  exactly 90° with 3D terrain on, so `horizonSafePitch` holds any requested
+  exactly 90° with 3D terrain on, so `horizonSafePitch`
+  (`@pgmaps/geo-toolkit/eye-level`, re-exported by `driveMath.ts`) holds any requested
   pitch 0.1° short of it — too little to see, measured as the cause of a
   "target crashed" on the first panorama that was lined up level.
 - **The eye stands on the drawn ground, not the analysis grid.** MapLibre's
@@ -4430,8 +4435,9 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
 | `src/pages/dev-forestry/scene.ts` | The page's document: persistence, export, map features |
 | `src/pages/dev-forestry/shapeImport.ts` | Zipped shapefile and GeoJSON import |
 | `src/pages/dev-forestry/bcVisualInventory.ts` | DataBC parsers, the inventory WFS request, and live harvest/forest-cover queries; `visualInventoryQuery.ts` reads the inventory |
-| `src/pages/dev-forestry/DriveCamera.tsx` | Eye-level camera and playback |
-| `src/pages/dev-forestry/TerrainSupport.tsx` | Hillshade, 3D terrain, and sky |
+| `src/pages/dev-forestry/DriveCamera.tsx` | The road view's controls, walking and playback over the toolkit's eye-level camera (`useEyeLevelCamera`, `@pgmaps/geo-toolkit/eye-level/react`) |
+| `src/pages/dev-forestry/driveController.ts`, `driveMath.ts` | PGMaps' adapters of the toolkit's `EyeLevelController` and its geometry: the surveyed eye, haze and speeds |
+| `src/pages/dev-forestry/TerrainSupport.tsx` | Hillshade, 3D terrain, and sky: the toolkit's `EyeLevelTerrain` on PGMaps' Terrarium tiles |
 | `src/pages/dev-forestry/reverseViewshed.ts` | Working backwards: which roads can see a block |
 | `src/pages/dev-forestry/roadSnap.ts` | Roads from the basemap; locking a drawn line onto one |
 | `src/pages/dev-forestry/forest.ts` | Cone geometry, stem placement, species mix, and the road buffer |
@@ -4645,14 +4651,15 @@ a pane dragged narrow folds too; *Show options* opens the harvest phase, *Save*
 and *Image*. While the map shares the screen with the road view or the summary,
 its legend starts folded; opening it holds until the arrangement changes.
 
-While the road view is open the plan map marks the viewer with the shared
-`MapViewerCone`: a dot at the viewing station (the pose's ground position,
+While the road view is open the plan map marks the viewer with the toolkit's
+`MapViewerCone` (`@pgmaps/geo-toolkit/eye-level/react`): a dot at the viewing station (the pose's ground position,
 never the eye map's centre) and a wedge along the look bearing, as wide as the
 road view's horizontal field of view (`horizontalFov`, from its vertical field
 of view and frame). Dot and wedge are one GeoJSON source updated by a single
 `setData`, rounded to about 10 m and 5° so the plan redraws a few times a
 second, not every frame. A click on the plan's road line seeks the road view to
-the nearest point along the road (`distanceAlongRoad`, `driveMath.ts`); at a
+the nearest point along the road (`distanceAlongRoad`, `driveMath.ts`, the
+toolkit's `distanceAlongPath`); at a
 single spot there is nothing to seek.
 
 The **Viewpoint summary** is the shared `MetricSummary` over
@@ -4766,7 +4773,7 @@ button: the figure chip shows only the share of the block's ground in view
 (`data-ground-visible`) and opens the harvest phase, the block and what the
 figure measures; a pin, while the eye stands at a viewpoint off the road, opens
 where it stands and _Back to_ the road. The heading is a flat needle under the
-zoom buttons (`MapHeadingIndicator`) that turns with the bearing only: the
+zoom buttons (the toolkit's `MapHeadingIndicator`) that turns with the bearing only: the
 toolkit's compass button tilts with the pitch, which at eye level flattened it
 to a sliver, and its reset to north would turn the camera off the road, so the
 road view shows an indicator, not a button. Loading, saving and data issues are
@@ -4785,7 +4792,8 @@ ridge-layer landform, its other bands. **Distance haze** (off by default)
 drapes rings around the eye faded by Koschmieder's law, `1 − exp(−3.912 d / V)`
 with `V = 60 km` (`hazeRings`); MapLibre's own fog is unusable at eye level. Both
 are display only. The road view's sky keeps MapLibre's fog off the ground
-(`fog-ground-blend: 1`, `TerrainSupport.tsx`): MapLibre places terrain fog from
+(`fog-ground-blend: 1`, the toolkit's `EYE_LEVEL_SKY`, which `TerrainSupport.tsx`
+draws): MapLibre places terrain fog from
 the camera's height above sea level, so from a shore or the water it began tens
 of metres out and every coastal hill drew the fog colour, white behind the
 unfogged trees. Mapped water is drawn over the road surface and its scar, so a
@@ -6436,7 +6444,8 @@ written again. The page keeps the visual inventory read for each area
 (`SCENE_INVENTORY_AREAS_KEPT`), so a capture standing at a view of interest and
 stepping back reads nothing again. After a capture, the file waits for the run
 made where the reviewer stood, whatever output it is. The road view's frame
-loops sleep when nothing moves: the camera loop (`DriveCamera.tsx`,
+loops sleep when nothing moves: the camera loop (the toolkit's
+`startEyeLevelFrameLoop` through `useEyeLevelCamera`, with `DriveCamera.tsx`'s
 `DRIVE_AWAKE_MS`) wakes on a look, a prop, a key, a resize or map data, and the
 stand's loop (`ForestOverlay.tsx`) looks at the eye five times a second once it
 is whole. Before, a still road view asked for about 120 frames a second while an
