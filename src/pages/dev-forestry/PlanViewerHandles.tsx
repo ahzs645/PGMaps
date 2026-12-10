@@ -1,7 +1,8 @@
 import type * as MapLibreGL from 'maplibre-gl'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
-import { MapMarker, MarkerContent, useMap } from '@/components/ui/map'
+import { MapMarker, MarkerContent } from '@/components/ui/map'
+import { EyeLevelPlanClickToMove } from '@pgmaps/geo-toolkit/eye-level/react'
 import { MapTurnHandle } from '@/components/ui/map-turn-handle'
 import { MapViewerCone, type MapViewer } from '@/components/ui/map-viewer-cone'
 
@@ -94,34 +95,17 @@ export function PlanViewerHandles({
   )
 }
 
+/** An inventory viewpoint or a rec site keeps its own click: its card, to stand there. */
+const isViewpoint = (feature: MapLibreGL.MapGeoJSONFeature) =>
+  feature.properties?.kind === 'vli' || feature.properties?.kind === 'rec-site'
+
 /**
  * While the road view is open, a plain click on the plan moves it there: the
  * page snaps the point to the road. A click on an inventory viewpoint or rec
  * site is left to that point's own handler (its card to stand there), and nothing
- * happens while a drawing tool or a point pick owns the map's clicks.
+ * happens while a drawing tool or a point pick owns the map's clicks. It is the
+ * toolkit's `EyeLevelPlanClickToMove` with that rule.
  */
 export function PlanClickToMove({ onMove }: { onMove: ((point: { lng: number; lat: number }) => void) | null }) {
-  const { map, isLoaded } = useMap()
-  const onMoveRef = useRef(onMove)
-  useEffect(() => {
-    onMoveRef.current = onMove
-  })
-  const enabled = !!onMove
-  useEffect(() => {
-    if (!map || !isLoaded || !enabled) return
-    const click = (event: MapLibreGL.MapMouseEvent) => {
-      const onPoint = onMoveRef.current
-      if (!onPoint) return
-      const hitViewpoint = map
-        .queryRenderedFeatures(event.point)
-        .some((feature) => feature.properties?.kind === 'vli' || feature.properties?.kind === 'rec-site')
-      if (hitViewpoint) return
-      onPoint({ lng: event.lngLat.lng, lat: event.lngLat.lat })
-    }
-    map.on('click', click)
-    return () => {
-      map.off('click', click)
-    }
-  }, [map, isLoaded, enabled])
-  return null
+  return <EyeLevelPlanClickToMove onMove={onMove} ignore={isViewpoint} />
 }
