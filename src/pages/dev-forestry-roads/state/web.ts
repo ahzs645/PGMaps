@@ -7,9 +7,13 @@
  * that literal. The cable-layout worker is the exception: it is `cableLayoutClient.ts`'s, the one place
  * its WASM loads.
  */
+import { CHM_CORRIDOR_MAX_PIXELS, type ChmTileDates } from '@/lib/forestry/canopy/chmView'
+import { readMetaChm } from '@/lib/forestry/canopy/metaChm'
 import { analyzeCableLayout, searchCableLayout } from '../cableLayout/cableLayoutClient'
+import { openChmTiff } from '../canopy/chmFiles'
 import { loadRegionalTerrain } from '../terrain'
 import { cableLayoutClientAtom, type CableLayoutClient } from './cableLayout'
+import { canopyReaderAtom, type CanopyReader } from './canopy'
 import { preferenceStorageAtom, type PreferenceStorage } from './preferences'
 import { regionalLoaderAtom, type RegionalLoader } from './regionalGround'
 
@@ -31,9 +35,21 @@ const cableLayoutClient: CableLayoutClient = {
   analyze: (input, layout, options) => analyzeCableLayout(input, layout, options),
 }
 
+let datesTable: Promise<ChmTileDates> | null = null
+
+/** Meta CHM v2: the imagery dates of every BC tile (bundled, loaded once a page) and a box at full resolution. */
+const canopyReader: CanopyReader = {
+  dates: () =>
+    (datesTable ??= import('@/lib/forestry/canopy/metaChmDates.bc.generated.json').then(
+      (m) => m.default as unknown as ChmTileDates,
+    )),
+  corridor: (box) => readMetaChm(box, openChmTiff, { overview: 0, maxPixels: CHM_CORRIDOR_MAX_PIXELS }),
+}
+
 /** The browser's capabilities, as `ToolState`'s initial values. */
 export const roadDesignerBindings = [
   [preferenceStorageAtom, browserPreferences],
   [regionalLoaderAtom, regionalLoader],
   [cableLayoutClientAtom, cableLayoutClient],
+  [canopyReaderAtom, canopyReader],
 ] as const
