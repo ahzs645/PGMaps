@@ -1,21 +1,24 @@
 import { Button } from '@/components/ui/button'
 import {
   amendmentLink,
+  amendmentsOnExhibits,
   AMENDMENT_INDEX,
   AMENDMENT_YEARS,
   constructionTiming,
-  historicalNonconformingUse,
   NONCONFORMING,
-  parcelAmendments,
+  originalExhibitLink,
+  parcelHistoryEvidence,
   ZONING_AMENDMENTS,
 } from './zoningHistory'
-import { ZONING_9446_LINKS, type BylawLink } from './sources'
+import type { BylawLink } from './sources'
+import { ZONING_EXHIBITS } from './zoningExhibits'
 
 const date = new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeZone: 'UTC' })
 const basisLabel = {
   'legal-description': 'Legal description match',
   'published-pid': 'Published PID match',
   address: 'Civic address match · verify the legal parcel',
+  exhibit: 'Published exhibit overlaps the selected parcel',
 }
 const timingLabel = {
   earlier: 'Assessment construction year predates adoption.',
@@ -55,7 +58,8 @@ export function ZoningAmendmentMap({
       <div className="mt-2 space-y-2">
         <p>
           {ZONING_AMENDMENTS.length} dated amendments in the published register. The overlay highlights current
-          assessment footprints linked by PID or legal description.
+          assessment footprints linked by PID or legal description. Reviewed exhibits use their native footprint, a
+          registered scan or a match to whole legal lots.
         </p>
         <label className="flex items-center gap-2">
           Adoption year
@@ -73,9 +77,10 @@ export function ZoningAmendmentMap({
           </select>
         </label>
         <p>{parcels} linked assessment records in the current map filters.</p>
-        {(year === 'all' || year === '2025') && (
-          <p>The 2025 layer includes the published Bylaw 9446 rezoning footprint.</p>
-        )}
+        <p>
+          {ZONING_EXHIBITS.filter(({ adopted }) => year === 'all' || adopted.startsWith(year)).length} reviewed exhibit
+          footprints for this year selection.
+        </p>
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -95,36 +100,67 @@ export function ZoningAmendmentMap({
   )
 }
 
-export function ParcelZoningHistory({ pid, yearBuilt }: { pid: string | null; yearBuilt: number | null }) {
-  const entries = parcelAmendments(pid)
+export function ParcelZoningHistory({
+  pid,
+  yearBuilt,
+  exhibitNumbers,
+}: {
+  pid: string | null
+  yearBuilt: number | null
+  exhibitNumbers: string[]
+}) {
+  const entries = amendmentsOnExhibits(pid, exhibitNumbers)
+  const evidence = parcelHistoryEvidence(pid)
+  const review = evidence.some(({ type }) => type === 'Legal description discrepancy · review required')
   return (
     <details className="rounded-md border bg-background p-2">
-      <summary className="cursor-pointer font-semibold">Zoning history and grandfathering</summary>
+      <summary className="cursor-pointer font-semibold">
+        Zoning history and grandfathering
+        {review ? ' · review required' : evidence.length ? ` · ${evidence.length} records` : ''}
+      </summary>
       <div className="mt-2 space-y-2">
+        {evidence.map(({ amendment, type, detail, sources }) => (
+          <div key={`${amendment}-${type}`} className="space-y-1 rounded border p-2">
+            <p className="font-medium text-warning">{type}</p>
+            <p>{detail}</p>
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              {sources.map((link) => (
+                <Citation key={link.url} link={link} />
+              ))}
+            </div>
+          </div>
+        ))}
         <p>
           {entries.length} parcel links in the published amendment index. <Citation link={AMENDMENT_INDEX} />
         </p>
         {!!entries.length && (
           <ul className="space-y-2">
-            {entries.map(({ amendment, basis }) => (
-              <li key={amendment.number} className="space-y-1 border-t pt-2">
-                <p>
-                  <Citation link={amendmentLink(amendment)} /> · adopted {date.format(new Date(amendment.adopted))}
-                </p>
-                <p>{basisLabel[basis]}</p>
-                <p>{amendment.purpose}</p>
-                {amendment.number === '9446' && (
+            {entries.map(({ amendment, basis }) => {
+              const exhibitLink = originalExhibitLink(amendment.number)
+              return (
+                <li key={amendment.number} className="space-y-1 border-t pt-2">
                   <p>
-                    The legal description identifies the former parcel. Use the mapped rezoning fill for the amended
-                    portion. <Citation link={ZONING_9446_LINKS[0]} />
+                    <Citation link={amendmentLink(amendment)} /> · adopted {date.format(new Date(amendment.adopted))}
                   </p>
-                )}
-                {historicalNonconformingUse(amendment) && (
-                  <p className="text-warning">{historicalNonconformingUse(amendment)}</p>
-                )}
-                <p className="text-muted-foreground">{timingLabel[constructionTiming(yearBuilt, amendment.adopted)]}</p>
-              </li>
-            ))}
+                  <p>{basisLabel[basis]}</p>
+                  <p>{amendment.purpose}</p>
+                  {exhibitLink && (
+                    <p>
+                      <Citation link={exhibitLink} />
+                    </p>
+                  )}
+                  {exhibitLink && basis !== 'exhibit' && (
+                    <p>
+                      The register links this parcel. The reviewed exhibit has no measured overlap on the selected
+                      outline.
+                    </p>
+                  )}
+                  <p className="text-muted-foreground">
+                    {timingLabel[constructionTiming(yearBuilt, amendment.adopted)]}
+                  </p>
+                </li>
+              )
+            })}
           </ul>
         )}
         <p className="font-medium">Lawful non-conforming status · review required</p>

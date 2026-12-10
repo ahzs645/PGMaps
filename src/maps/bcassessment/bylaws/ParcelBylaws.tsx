@@ -21,6 +21,7 @@ import {
 import type { OverlayResult, ParcelScreen } from './screen'
 import { UTILITY_SOURCES, type UtilityEvidence } from './utilityEvidence'
 import { ParcelZoningHistory } from './ZoningHistoryPanel'
+import { zoningExhibitNumbers, zoningExhibitSource } from './zoningExhibits'
 
 const areaFormat = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 })
 const statuses = {
@@ -108,14 +109,16 @@ export function ParcelBylaws({ result, error, pid, yearBuilt, active, onShow, on
         </Button>
       )}
       {result && <SmallScaleHousing parcel={result} pid={normalizePid(pid)} active={active} onShow={onShow} />}
-      {result && !result.outsideCity && <ParcelZoningHistory pid={pid} yearBuilt={yearBuilt} />}
+      {result && !result.outsideCity && (
+        <ParcelZoningHistory pid={pid} yearBuilt={yearBuilt} exhibitNumbers={zoningExhibitNumbers(result.overlays)} />
+      )}
       {!!matched.length && (
         <ul className="space-y-2">
           {matched.map((item) => (
             <OverlayRow
               key={item.id}
               item={item}
-              source={OVERLAYS.find(({ id }) => id === item.id)!}
+              source={(zoningExhibitSource(item.id) ?? OVERLAYS.find(({ id }) => id === item.id))!}
               active={active === item.id}
               onShow={onShow}
             />
@@ -132,7 +135,7 @@ export function ParcelBylaws({ result, error, pid, yearBuilt, active, onShow, on
               <OverlayRow
                 key={item.id}
                 item={item}
-                source={OVERLAYS.find(({ id }) => id === item.id)!}
+                source={(zoningExhibitSource(item.id) ?? OVERLAYS.find(({ id }) => id === item.id))!}
                 active={false}
                 onShow={onShow}
               />

@@ -11,7 +11,7 @@ import {
   nonSharedArea,
 } from './measure'
 import { readParcelMapArea, type ParcelMapArea } from './parcelMap'
-import { biaAppendixFeatures, BIA_APPENDIX, scheduleJFeatures, ZONING_9446 } from './publishedBoundaries'
+import { biaAppendixFeatures, BIA_APPENDIX, scheduleJFeatures } from './publishedBoundaries'
 import { assessScheduleK, readScheduleK, type ScheduleKResult } from './scheduleK'
 import {
   BIA_APPENDIX_ID,
@@ -23,13 +23,13 @@ import {
   OCP_LAND_USE_ID,
   OVERLAYS,
   SCHEDULE_J_ID,
-  ZONING_9446_ID,
   ZONING_SOURCE,
   zoneProvision,
   type BylawLink,
 } from './sources'
 import { checkUtilityEvidence, type UtilityEvidence } from './utilityEvidence'
 import { amendmentLink, latestZoningAmendment } from './zoningHistory'
+import { screenZoningExhibits } from './zoningExhibits'
 
 export interface ParcelInput {
   geometry: Shape
@@ -75,7 +75,6 @@ const ocpLandUse = OVERLAYS.find(({ id }) => id === OCP_LAND_USE_ID)!
 const fixedFeatures: Record<string, CityFeature[] | undefined> = {
   [SCHEDULE_J_ID]: scheduleJFeatures,
   [BIA_APPENDIX_ID]: biaAppendixFeatures,
-  [ZONING_9446_ID]: ZONING_9446.features,
 }
 const biaTrace = toAlbers(BIA_APPENDIX.features[0].geometry)
 const biaMargin = BIA_APPENDIX.features[0].properties.margin_m
@@ -282,17 +281,10 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
       )
     }
   }
-  const adopted9446 = overlays.find(({ id }) => id === ZONING_9446_ID)
-  if (adopted9446?.geometry && zoning && zoning.status !== 'unavailable') {
-    const footprint = toAlbers(adopted9446.geometry)
-    const current = measure(footprint, await zoningFeatures, ZONING_SOURCE.field)
-    const expected = ZONING_9446.features[0].properties.to
-    const codes = materialCodes(current.labels, alignmentTolerance(area(footprint)))
-    if (codes.length && !codes.includes(expected)) {
-      adopted9446.notes.push(
-        `On the Appendix A rezoning footprint, Schedule A GIS shows ${codes.join(', ')}. The adopted amendment specifies ${expected}.`,
-      )
-    }
+  try {
+    overlays.push(...screenZoningExhibits(parcel, input.geometry, await zoningFeatures.catch(() => null)))
+  } catch {
+    notes.push('The published zoning exhibits could not be compared on this parcel.')
   }
 
   const [published, utilityEvidence, parcelMapArea] = await Promise.all([

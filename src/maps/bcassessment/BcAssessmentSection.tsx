@@ -20,7 +20,7 @@ import { useParcelBylaws } from './bylaws/useParcelBylaws'
 import { ZoningAmendmentMap } from './bylaws/ZoningHistoryPanel'
 import { mappedAmendmentPids } from './bylaws/zoningHistory'
 import { normalizePid } from './bylaws/cityLayers'
-import { ZONING_9446 } from './bylaws/publishedBoundaries'
+import { exhibitsForYear } from './bylaws/zoningExhibits'
 import { useBcAssessmentData } from './hooks/useBcAssessmentData'
 import { useBoundaryData } from './hooks/useBoundaryData'
 import { useBoundaryAggregates } from './hooks/useBoundaryAggregates'
@@ -206,17 +206,7 @@ export default function BcAssessmentSection() {
       const precise = pids.has(key)
       return precise || civicPids.has(key) ? [{ type: 'Feature', properties: { id, precise }, geometry }] : []
     })
-    if (amendmentYear === 'all' || amendmentYear === '2025') {
-      highlights.push(
-        ...ZONING_9446.features.map(
-          ({ geometry, properties }): GeoJSON.Feature => ({
-            type: 'Feature',
-            properties: { ...properties, precise: true },
-            geometry,
-          }),
-        ),
-      )
-    }
+    highlights.push(...exhibitsForYear(amendmentYear))
     return {
       type: 'FeatureCollection',
       features: highlights,
