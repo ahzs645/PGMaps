@@ -54,6 +54,7 @@ export function latestZoningAmendment(rawPid: string | null) {
   const record = parcelAmendments(rawPid).find(({ amendment }) => /Schedule\s+["“]?A\b/i.test(amendment.sections))
   if (record?.basis !== 'legal-description') return null
   const { amendment } = record
+  if (amendment.number === '9446') return null // Use the exhibit geometry for this split-site rezoning.
   if (!/\brezon(?:e|ed|ing) from\b/i.test(amendment.purpose)) return null
   const targets = [...amendment.purpose.matchAll(/\bto\s+["“]?([A-Z]{1,3}\d{0,2}[a-z]?)\s*:/g)]
   return targets.length === 1 ? { amendment, zone: targets[0][1] } : null
@@ -63,8 +64,8 @@ export const AMENDMENT_YEARS = [...new Set(ZONING_AMENDMENTS.map(({ adopted }) =
 
 export function mappedAmendmentPids(year: string, addressOnly = false): Set<string> {
   return new Set(
-    ZONING_AMENDMENTS.flatMap(({ adopted, matches }) =>
-      year === 'all' || adopted.startsWith(year)
+    ZONING_AMENDMENTS.flatMap(({ number, adopted, matches }) =>
+      number !== '9446' && (year === 'all' || adopted.startsWith(year))
         ? matches.filter(({ basis }) => (basis === 'address') === addressOnly).map(({ pid }) => pid)
         : [],
     ),

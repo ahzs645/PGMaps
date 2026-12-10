@@ -9,7 +9,7 @@ import {
   parcelAmendments,
   ZONING_AMENDMENTS,
 } from './zoningHistory'
-import type { BylawLink } from './sources'
+import { ZONING_9446_LINKS, type BylawLink } from './sources'
 
 const date = new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeZone: 'UTC' })
 const basisLabel = {
@@ -73,6 +73,9 @@ export function ZoningAmendmentMap({
           </select>
         </label>
         <p>{parcels} linked assessment records in the current map filters.</p>
+        {(year === 'all' || year === '2025') && (
+          <p>The 2025 layer includes the published Bylaw 9446 rezoning footprint.</p>
+        )}
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -110,6 +113,12 @@ export function ParcelZoningHistory({ pid, yearBuilt }: { pid: string | null; ye
                 </p>
                 <p>{basisLabel[basis]}</p>
                 <p>{amendment.purpose}</p>
+                {amendment.number === '9446' && (
+                  <p>
+                    The legal description identifies the former parcel. Use the mapped rezoning fill for the amended
+                    portion. <Citation link={ZONING_9446_LINKS[0]} />
+                  </p>
+                )}
                 {historicalNonconformingUse(amendment) && (
                   <p className="text-warning">{historicalNonconformingUse(amendment)}</p>
                 )}

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { area, toAlbers } from '@/lib/geo/albersOverlay'
+import { ZONING_9446 } from './publishedBoundaries'
 import {
   amendmentLink,
   constructionTiming,
@@ -40,5 +42,13 @@ describe('published zoning amendment history', () => {
 
   it('retains the single expected zone from the linked Weisbrod Road amendment', () => {
     expect(latestZoningAmendment('011689684')).toMatchObject({ zone: 'RM2', amendment: { number: '9435' } })
+  })
+
+  it('uses the actual partial rezoning exhibit instead of the old Vista Ridge parcel description', () => {
+    expect(parcelAmendments('005287391').some(({ amendment }) => amendment.number === '9446')).toBe(true)
+    expect(latestZoningAmendment('005287391')).toBeNull()
+    expect(mappedAmendmentPids('2025').has('005287391')).toBe(false)
+    expect(ZONING_9446.features[0].properties.to).toBe('RM5')
+    expect(area(toAlbers(ZONING_9446.features[0].geometry))).toBeGreaterThan(3400)
   })
 })

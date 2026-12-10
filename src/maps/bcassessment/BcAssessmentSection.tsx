@@ -20,6 +20,7 @@ import { useParcelBylaws } from './bylaws/useParcelBylaws'
 import { ZoningAmendmentMap } from './bylaws/ZoningHistoryPanel'
 import { mappedAmendmentPids } from './bylaws/zoningHistory'
 import { normalizePid } from './bylaws/cityLayers'
+import { ZONING_9446 } from './bylaws/publishedBoundaries'
 import { useBcAssessmentData } from './hooks/useBcAssessmentData'
 import { useBoundaryData } from './hooks/useBoundaryData'
 import { useBoundaryAggregates } from './hooks/useBoundaryAggregates'
@@ -200,13 +201,25 @@ export default function BcAssessmentSection() {
   const amendmentParcels = useMemo<GeoJSON.FeatureCollection>(() => {
     const pids = mappedAmendmentPids(amendmentYear)
     const civicPids = includeAmendmentAddresses ? mappedAmendmentPids(amendmentYear, true) : new Set<string>()
+    const highlights: GeoJSON.Feature[] = filteredBaseProperties.flatMap(({ id, pid, geometry }) => {
+      const key = normalizePid(pid) ?? ''
+      const precise = pids.has(key)
+      return precise || civicPids.has(key) ? [{ type: 'Feature', properties: { id, precise }, geometry }] : []
+    })
+    if (amendmentYear === 'all' || amendmentYear === '2025') {
+      highlights.push(
+        ...ZONING_9446.features.map(
+          ({ geometry, properties }): GeoJSON.Feature => ({
+            type: 'Feature',
+            properties: { ...properties, precise: true },
+            geometry,
+          }),
+        ),
+      )
+    }
     return {
       type: 'FeatureCollection',
-      features: filteredBaseProperties.flatMap(({ id, pid, geometry }) => {
-        const key = normalizePid(pid) ?? ''
-        const precise = pids.has(key)
-        return precise || civicPids.has(key) ? [{ type: 'Feature', properties: { id, precise }, geometry }] : []
-      }),
+      features: highlights,
     }
   }, [amendmentYear, filteredBaseProperties, includeAmendmentAddresses])
 
@@ -405,7 +418,7 @@ export default function BcAssessmentSection() {
               onYear={setAmendmentYear}
               shown={showAmendments}
               onToggle={() => setShowAmendments((show) => !show)}
-              parcels={amendmentParcels.features.length}
+              parcels={amendmentParcels.features.filter(({ properties }) => properties?.id).length}
               includeAddressMatches={includeAmendmentAddresses}
               onIncludeAddressMatches={setIncludeAmendmentAddresses}
             />
