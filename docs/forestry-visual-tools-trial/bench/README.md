@@ -31,6 +31,25 @@ SmartImposter's model format with PGMaps' own needle spray, and prints its
 projected area against PGMaps' pine. Steps and findings:
 `../smartimposter-ez-tree-pine.md`.
 
+## test-scenes.json — road view sites outside Prince George
+
+Four highway sites for looking at a renderer away from the bundled samples, all
+of which are near Prince George. Each has a `road` (longitude, latitude), a test
+`block` and a test `landform`; the block and landform were drawn for testing and
+are no one's plan.
+
+- `cameron` — Hwy 4 at Cameron Lake: a forested hill across open water, where the
+  far forest's crown closure shows (the 10 December closure fix was checked here).
+- `cranbrook` — Hwy 3 east of Cranbrook: dry Interior ground, where the dry grass
+  and Interior plants show.
+- `kennedy` — Hwy 4 at Kennedy Lake: wet west-coast forest.
+- `malahat` — Hwy 1 on the Malahat: south-coast forest on a steep slope.
+
+The page has no way to open them. On 10 December a throwaway Vite config swapped
+one in for the Purden Lake sample (`createPurdenLakeScene` returning a scene whose
+viewpoint is the road in corridor mode and whose targets are the block and the
+landform); making them sample sites is a feature still to build.
+
 ## giro3d/ — LidarBC DEM and DSM
 
 Download tile `093g097_1_2_1` (2024) DEM and DSM into `public/data/dem.tif` and
