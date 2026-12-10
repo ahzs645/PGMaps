@@ -16,11 +16,11 @@ import { encodeWalkabilitySurfaceTuning, type WalkabilitySurfaceTuning } from '.
 import {
   LAB_URL_PARAMS,
   isOnLabPath,
-  rememberLabStudyArea,
   type CorrelateClusterVariable,
   type CorrelateVisStyle,
   type ScoreLabKind,
 } from '../lib/labs'
+import { rememberLabStudyArea } from '../lib/labStudyArea'
 import type {
   ScoreDataSource,
   ScoreFilterKey,

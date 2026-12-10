@@ -1,4 +1,4 @@
-import type { BoundarySource } from '@/maps/airquality'
+import type { BoundarySource } from '@/maps/airquality/types'
 import { SCORE_METRICS, SCORE_PRESETS, getScoreDataSourcesForWeights } from '../constants'
 import type { ScoreDataSource, ScoreMetricWeightMap, ScorePreset } from '../types'
 

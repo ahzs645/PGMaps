@@ -1,5 +1,5 @@
-import type { BoundarySource } from '@/lib/studyArea'
-import type { RegionLevel } from '@/maps/airquality'
+import type { BoundarySource } from '@/lib/studyArea/types'
+import type { RegionLevel } from '@/maps/airquality/types'
 import { SCORE_METRICS } from '../constants'
 import type {
   RegionDataCounts,

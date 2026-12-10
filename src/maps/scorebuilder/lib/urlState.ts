@@ -12,7 +12,7 @@ import type {
   PostalBoundaryLevel,
   RegionalDistrictBoundaryLevel,
   WatershedBoundaryLevel,
-} from '@/maps/airquality'
+} from '@/maps/airquality/types'
 import {
   CENSUS_BOUNDARY_LEVEL_OPTIONS,
   CITY_BOUNDARY_LEVEL_OPTIONS,

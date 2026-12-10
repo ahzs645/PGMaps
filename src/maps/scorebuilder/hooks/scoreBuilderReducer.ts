@@ -14,8 +14,8 @@ import type {
   RegionalDistrictBoundaryLevel,
   RegionLevel,
   WatershedBoundaryLevel,
-} from '@/maps/airquality'
-import { toggleArrayItem } from '@/hooks/useToggleArray'
+} from '@/maps/airquality/types'
+import { toggleArrayItem } from '@/lib/toggleArrayItem'
 import {
   DENSITY_METRIC_OPTIONS,
   SCORE_BUILDER_EXAMPLES,

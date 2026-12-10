@@ -1,4 +1,4 @@
-import type { BoundarySource, RegionLevel, StudyAreaRegion } from '@/lib/studyArea'
+import type { BoundarySource, RegionLevel, StudyAreaRegion } from '@/lib/studyArea/types'
 import type { ScorePaletteKey } from './constants/paletteTypes'
 import type { BcEnviroScreenFormulaSettings } from './lib/bcEnviroScreenFormula'
 import type { WalkabilitySurfaceModel } from './lib/walkabilitySurface'
