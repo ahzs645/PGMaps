@@ -54,6 +54,8 @@ test('a case with a shape reads the ground, is offered answers it takes only on 
 
   // The land is offered, and nothing is answered until Use.
   const land = ground.getByTestId('case-offer-land')
+  const parcelUrl = 'https://catalogue.data.gov.bc.ca/dataset/4cf233c2-f020-4f7a-9b87-1923252fbc24'
+  await expect(land.getByRole('link', { name: /ParcelMap BC/ })).toHaveAttribute('href', parcelUrl)
   await expect(land).toContainText('Crown land')
   const caseReview = page.getByTestId('legal-review-case')
   await expect(caseReview.getByTestId('review-outcome')).toHaveAttribute('data-outcome', 'unanswered')
@@ -70,6 +72,7 @@ test('a case with a shape reads the ground, is offered answers it takes only on 
     .click()
   const summary = page.getByTestId('legal-review-summary')
   const frame = summary.frameLocator('iframe')
+  await expect(frame.locator('body')).toContainText(parcelUrl)
   await expect(frame.locator('.status')).toContainText(/Not finished|Finished/)
   await expect(frame.getByText(/Mapped on \d{4}-\d{2}-\d{2}/).first()).toBeVisible()
 })

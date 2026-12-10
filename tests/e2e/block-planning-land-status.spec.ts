@@ -64,6 +64,11 @@ test('Local Government land is offered as private, answers only on Use, and take
   await expect(land).toBeVisible()
   // Before the ground is read, the question says where its candidates come from.
   await expect(land).toContainText('Read On this ground')
+  const source = land.getByRole('link', { name: 'Parcels by owner type (ParcelMap BC)', exact: true })
+  await expect(source).toHaveAttribute(
+    'href',
+    'https://catalogue.data.gov.bc.ca/dataset/4cf233c2-f020-4f7a-9b87-1923252fbc24',
+  )
 
   // Read the ground: the parcel, and the reserves and treaty land, which hold nothing here.
   await page.getByRole('button', { name: /^On this ground/ }).click()

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { CommandPresentation } from '@/components/interfaces/CommandButton'
+import { GroundSourceLinks } from '@/components/legal/GroundOffers'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisclosureCard, DisclosureRow } from '@/components/ui/disclosure'
@@ -65,6 +66,7 @@ function OfferRow({ item, onUse }: { item: FactOffer; onUse: () => void }) {
           </Button>
         )}
       </span>
+      <GroundSourceLinks sources={item.sources} />
     </li>
   )
 }

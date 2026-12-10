@@ -11,7 +11,7 @@
  * DOM- and network-free.
  */
 import { releaseKey, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
-import { groundInstrument } from '../groundInstruments'
+import { groundInstrument, groundLayer, type GroundLayer } from '../groundInstruments'
 import { evidenceAids } from '../readingAids'
 import { setLinkedFact } from '../review/linkedFacts'
 import type { ExceptionSignal, ReviewCase } from '../review/reviewCase'
@@ -59,6 +59,13 @@ export const AREA_FACTS = [
   ],
 ] as const
 
+/** Ground catalogue layers consulted for each land or tenure question. */
+const landSourceLayers: Record<string, readonly string[]> = {
+  land: ['private', 'indian-reserves', 'national-parks', 'treaty-lands'],
+  'licence-area': ['tfl', 'managed-licences'],
+  'mineral-title': ['mineral-tenure'],
+}
+
 /** One question a read bears on, under the release that asks it. */
 export interface FactOffer {
   /** `land` for land status and mineral title, `area` for an order's reach. */
@@ -71,6 +78,8 @@ export interface FactOffer {
   offer?: { value: Scalar; shown: string; basis: string }
   /** What the read could not settle, or why it offers nothing. */
   notes: string[]
+  /** Datasets for the question, available even before a footprint is read. */
+  sources: Pick<GroundLayer, 'title' | 'catalogue'>[]
   /** The release already holds the offered answer. */
   answered: boolean
   /** The release holds another answer than the one offered. */
@@ -128,6 +137,7 @@ export function caseOffers(
       pack,
       fact,
       label: labelOf(pack, fact),
+      sources: kind === 'land' ? landSourceLayers[fact].map((id) => groundLayer(id)!) : [],
       ...(offer ? { offer: { ...offer, shown: shownValue(offer.value) } } : {}),
       notes,
       answered: offer !== undefined && has === offer.value,
@@ -191,7 +201,8 @@ export function caseOffers(
 }
 
 /** The evidence an answer taken from an offer carries. */
-export const offerEvidence = (readOn: string, basis: string) => `Mapped on ${readOn}: ${basis}`
+export const offerEvidence = (readOn: string, basis: string, sources: FactOffer['sources'] = []) =>
+  [`Mapped on ${readOn}: ${basis}`, ...sources.map((s) => `${s.title}: ${s.catalogue}`)].join('\n')
 
 /**
  * The review with an offer used: the fact set under its release, and copied to the releases asking
@@ -208,7 +219,7 @@ export function takeOffer(
   if (!offer.offer) return review
   const packs = library.filter((p) => review.selected.includes(releaseKey(p)))
   return setLinkedFact(review, packs, offer.pack, offer.fact, offer.offer.value, {
-    evidence: offerEvidence(readOn, offer.offer.basis),
+    evidence: offerEvidence(readOn, offer.offer.basis, offer.sources),
     ...(enteredIn ? { enteredIn } : {}),
   })
 }

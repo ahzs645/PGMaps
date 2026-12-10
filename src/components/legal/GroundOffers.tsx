@@ -2,6 +2,23 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import type { CaseOffers, FactOffer } from '@/lib/legal/ground/caseOffers'
 
+export function GroundSourceLinks({ sources }: Pick<FactOffer, 'sources'>) {
+  if (!sources.length) return null
+  return (
+    <span className="block text-xs text-muted-foreground">
+      BC Data Catalogue ·{' '}
+      {sources.map((source, index) => (
+        <span key={source.catalogue}>
+          {index > 0 && ' · '}
+          <a href={source.catalogue} target="_blank" rel="noreferrer" className="underline">
+            {source.title}
+          </a>
+        </span>
+      ))}
+    </span>
+  )
+}
+
 /** A mapped candidate with **Use**, which answers the question and records what the answer rests on. */
 export function OfferLine({
   testId,
@@ -36,6 +53,7 @@ export function OfferLine({
           {n}
         </span>
       ))}
+      <GroundSourceLinks sources={item.sources} />
     </span>
   )
 }

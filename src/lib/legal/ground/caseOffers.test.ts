@@ -37,7 +37,7 @@ const crownRead: GroundRead = {
     'private-land',
     'parcel-owner-unsettled',
     'federal-land',
-    'mineral-tenure',
+    'mineral-placer-tenure',
     ...LICENCE_AREAS.map((l) => l.instrument),
   ].map((instrument) => ({ instrument, status: 'read' as const, features: [], coveredHa: 0 })),
   context: ['indian-reserves', 'national-parks', 'treaty-lands'].map((layer) => ({
@@ -58,6 +58,25 @@ describe('the offers a ground read makes to a case', () => {
     expect(land.offer).toBeUndefined()
     expect(land.notes[0]).toMatch(/^The shape changed\. Read the ground above for mapped private/)
     expect(offers.readOn).toBeUndefined()
+  })
+
+  it('ties each question to the layers it reads even when the parcel lookup fails', () => {
+    const failed: GroundRead = {
+      ...crownRead,
+      instruments: crownRead.instruments.map((r) => (r.instrument === 'private-land' ? { ...r, status: 'failed' } : r)),
+    }
+    const facts = caseOffers(review, library, failed).facts
+    for (const [id, layers] of Object.entries({
+      land: ['private', 'indian-reserves', 'national-parks', 'treaty-lands'],
+      'licence-area': ['tfl', 'managed-licences'],
+      'mineral-title': ['mineral-tenure'],
+    })) {
+      const item = facts.find((f) => f.fact === id)!
+      expect(item.sources.map((s) => s.catalogue)).toEqual(
+        layers.map((l) => GROUND_CATALOGUE.layers.find((s) => s.id === l)!.catalogue),
+      )
+    }
+    expect(facts.find((f) => f.fact === 'land')?.offer).toBeUndefined()
   })
 
   it('offers land and licence answers from a current read, each with what it rests on', () => {
@@ -94,7 +113,8 @@ describe('the offers a ground read makes to a case', () => {
     const used = takeOffer(review, library, land, offers.readOn!, 'the legal review tool')
     const own = valueIn(used, 'bc.land-status', 'land')!
     expect(own.value).toBe(LAND.crown)
-    expect(own.evidence).toBe(`Mapped on ${DATE}: ${land.offer!.basis}`)
+    expect(own.evidence?.split('\n')[0]).toBe(`Mapped on ${DATE}: ${land.offer!.basis}`)
+    for (const source of land.sources) expect(own.evidence).toContain(source.catalogue)
     // bc.private-managed-forest and bc.woodlot-practices ask the land question too (`sameAs`).
     for (const linked of ['bc.private-managed-forest', 'bc.woodlot-practices']) {
       const copy = valueIn(used, linked, 'land')

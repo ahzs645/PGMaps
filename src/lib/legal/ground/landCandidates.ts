@@ -263,6 +263,8 @@ export function landCandidates(read: GroundRead | undefined): LandCandidates | n
     notes.push(
       `Not read: ${licenceUnread.map((l) => l.choice.replace(/^An? /, '')).join(', ')}. No licence area is offered.`,
     )
+  } else if (licences.some((l) => l.read?.status === 'truncated')) {
+    notes.push('The licence records for this footprint are incomplete. No licence area is offered.')
   } else {
     const mapped = licences
       .map((l) => ({ ...l, share: shareOf(l.read!, read.footprintHa) }))
@@ -297,6 +299,8 @@ export function landCandidates(read: GroundRead | undefined): LandCandidates | n
   const tenure = instrument('mineral-placer-tenure')
   if (!tenure || tenure.status === 'failed')
     notes.push('Not read: mineral and placer tenures. No mineral title is offered.')
+  else if (tenure.status === 'truncated')
+    notes.push('The mineral and placer tenure records for this footprint are incomplete. No mineral title is offered.')
   else if (shareOf(tenure, read.footprintHa) > 0)
     offers.push({
       fact: 'mineral-title',
