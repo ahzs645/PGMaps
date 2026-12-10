@@ -567,6 +567,10 @@ src/maps/outdoors/bcLayers.ts
 src/maps/outdoors/leh.ts
 src/maps/outdoors/railways.ts
 
+# LiDAR tools: the portable state modules (docs/state-atoms.md), leaving out their web bindings
+# (`src/pages/dev-lidar/state/web.ts`, `state/web/`).
+src/pages/dev-lidar/state/frame.ts
+
 # Not yet: named DOM-free in AGENTS.md, left out because what they import is a UI module.
 # src/pages/dev-avast/outputs.ts  (gdal.ts imports the toolkit's picked-files, which reads FileSystemEntry)
 
