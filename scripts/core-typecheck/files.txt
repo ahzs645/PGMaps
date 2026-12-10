@@ -482,6 +482,10 @@ src/pages/dev-avast/run.ts
 src/pages/dev-avast/slope.ts
 src/pages/dev-avast/workbookRows.ts
 
+# Forest drought: state atoms
+src/pages/forest-drought/state/published.ts
+src/pages/forest-drought/state/simulation.ts
+
 # Map sheets, GIS files and styles
 src/lib/documentContents/*.ts
 src/lib/gis/*.ts

@@ -9,10 +9,20 @@ import { Badge } from '@/components/ui/badge'
 import { TabBar } from '@/components/ui/tab-bar'
 import { PublishedExplorer } from './forest-drought/PublishedExplorer'
 import { CustomCalculator } from './forest-drought/CustomCalculator'
+import { droughtBindings } from './forest-drought/state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
 
 type View = 'published' | 'custom'
 
 export default function DevForestDrought() {
+  return (
+    <ToolState initialValues={droughtBindings}>
+      <ForestDroughtPage />
+    </ToolState>
+  )
+}
+
+function ForestDroughtPage() {
   const { search } = useLocation()
   const [view, setView] = useState<View>('published')
   useDocumentTitle('Forest drought risk · PGMaps')

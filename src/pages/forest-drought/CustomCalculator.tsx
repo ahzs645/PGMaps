@@ -22,7 +22,7 @@ import {
   type SimulationResult,
   type Soil,
 } from '@/features/forest-drought/model'
-import { useDroughtSimulation } from './useDroughtSimulation'
+import { useDroughtSimulation } from './state/web'
 
 function annualChartData(result: SimulationResult, soilId: number) {
   return result.baseline.annual.map((year) => ({
