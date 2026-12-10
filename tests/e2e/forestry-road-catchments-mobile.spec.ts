@@ -18,6 +18,17 @@ async function prepare(page: Page) {
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   return errors
 }
+/** A phone's header keeps the project library in its More panel; a wider one shows the Projects icon itself. */
+async function openProjects(page: Page) {
+  if (page.viewportSize()!.width < 768) {
+    await page.getByRole('button', { name: 'More workspace commands', exact: true }).tap()
+    await page
+      .getByRole('dialog', { name: 'More workspace commands', exact: true })
+      .getByRole('button', { name: 'Project library', exact: true })
+      .tap()
+  } else await page.getByRole('button', { name: 'Projects', exact: true }).tap()
+}
+
 async function showDrainage(page: Page) {
   const tabs = page.getByRole('tablist', { name: 'Visible road pane', exact: true })
   if (await tabs.isVisible()) await tabs.getByRole('tab', { name: 'Detail', exact: true }).tap()
@@ -174,7 +185,7 @@ for (const viewport of [
     // A fresh page load loses the in-memory flow grids. Import the actual downloaded project through the UI.
     await openWorkbench(page, '/dev/forestry/road-design?example=training')
     await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
-    await page.getByRole('button', { name: 'Projects', exact: true }).tap()
+    await openProjects(page)
     const chooser = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'Open project file', exact: true }).tap()
     await (

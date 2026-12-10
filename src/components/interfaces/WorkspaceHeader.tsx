@@ -202,6 +202,15 @@ function DesktopHeader<C extends string, W extends string>({
 }
 
 /** The site's floating phone row: its menu at the start, search and info at the end. */
+/**
+ * Whether an accessible name holds the caption shown beside it (WCAG 2.5.3, label in name): "Undo
+ * road edit" holds "Undo", the icon's "Projects" does not hold "Project library".
+ */
+export function carriesCaption(name: string, caption: string) {
+  const plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
+  return plain(name).includes(plain(caption))
+}
+
 const SITE_TOOLBAR = '[data-map-mobile-toolbar="true"]'
 const SITE_TOOLBAR_GAP_PX = 6
 
@@ -324,6 +333,10 @@ function PhoneHeader<C extends string, W extends string>({
                 .filter((tool) => !phoneTools.includes(tool) && !(info && tool === 'saveState'))
                 .map((tool) => {
                   const command = asCommand(tool)
+                  const name = presentations[command as C]?.ariaLabel
+                  const caption = isWorkspaceCommand(command)
+                    ? resolveCommandIn(kit.commands, command, states[command], disabled).label
+                    : undefined
                   return isWorkspaceCommand(command) ? (
                     <CommandButton
                       key={tool}
@@ -331,10 +344,10 @@ function PhoneHeader<C extends string, W extends string>({
                       surface="sidebar"
                       state={states[command]}
                       disabled={disabled}
-                      // The header's accessible name ("Undo road edit") carries over; its sizing does not.
-                      presentation={
-                        presentations[command]?.ariaLabel ? { ariaLabel: presentations[command].ariaLabel } : undefined
-                      }
+                      // The header's accessible name ("Undo road edit") carries over where it holds the caption
+                      // the panel shows; its sizing does not. An icon's shorter name ("Projects" for "Project
+                      // library") stays on the icon, or the panel would read out a name it does not show.
+                      presentation={name && caption && carriesCaption(name, caption) ? { ariaLabel: name } : undefined}
                       onRun={(id) => {
                         close()
                         onCommand(id)

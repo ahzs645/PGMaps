@@ -254,6 +254,13 @@
   z-index: 20;
 }
 
+/* An opened credit is read whole and closed from its own button. On a short plan (a phone on its
+   side) its lines reach the plan's toolbar and Fit buttons (z 30), which hid the text and the
+   button that closes it; while open it is drawn over them, as a popover is. */
+.road-workspace [data-testid='road-plan-view'] .maplibregl-ctrl-bottom-right:has(> .maplibregl-compact-show) {
+  z-index: 31;
+}
+
 /* Road dialogs share the workspace surface and the panel radius. Side drawers have their own
    edge geometry, and the sheet's bottom corners stay square where it meets the phone edge. */
 .road-workspace :is(.geo-motion-dialog-content, .lp-chooser-dialog):not(.lp-task-sheet) {
