@@ -107,6 +107,7 @@ import { parseMapNotes } from './mapNotes'
 import { BATTER_SOURCE_KEYS, parseBatterSource } from './groundBatters'
 import { parseRoadEngSource } from './roadEngImport'
 import { parseRoadEngTerrainSource } from './roadEngTerrain'
+import { parseOwnDemRef } from './ownDem'
 import { parseRoadEngDLineRecord } from './roadEngDLines'
 import { parseReferenceFeatures, referenceGeoJson } from './referenceFeatures'
 import { parsePdfSource, sourceAttributes } from './sourceMetadata'
@@ -750,6 +751,12 @@ function parseTerrain(raw: unknown): TerrainMetadata {
       throw Error('Terrain resolution does not agree with the embedded native raster cells.')
   }
   if (r.roadEngSource !== undefined) result.roadEngSource = parseRoadEngTerrainSource(r.roadEngSource)
+  if (r.ownDem !== undefined) {
+    if (!result.raster) throw Error('Only an embedded terrain grid records the file it was read from.')
+    const ref = parseOwnDemRef(r.ownDem)
+    if (ref.epsg !== result.raster.epsg) throw Error('The own DEM record names another CRS than its terrain.')
+    result.ownDem = ref
+  }
   if (r.fill !== undefined) {
     const f = object(r.fill, 'Terrain fill')
     if (!result.raster) throw Error('Only an embedded terrain grid records a filling source.')

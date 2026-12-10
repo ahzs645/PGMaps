@@ -86,6 +86,8 @@ export type ReadinessTarget =
   | 'cross-drain-guide'
   /** Widen a contour terrain to every road with the regional DEM (`fillBeyondContours`). */
   | 'regional-fill'
+  /** Read more of the own large GeoTIFF the terrain was read from (`ownDem.ts`). */
+  | 'own-dem'
 
 export interface ReadinessRow {
   id: string
@@ -171,7 +173,16 @@ export interface ReadinessInput {
   standards?: DesignStandards
   terrain: Pick<
     TerrainMetadata,
-    'kind' | 'name' | 'resolutionM' | 'verticalReference' | 'fill' | 'relief' | 'preparation' | 'raster'
+    | 'kind'
+    | 'name'
+    | 'resolutionM'
+    | 'verticalReference'
+    | 'fill'
+    | 'relief'
+    | 'preparation'
+    | 'raster'
+    | 'ownDem'
+    | 'sha256'
   >
   context: readonly ContextFeature[]
   alignment: Alignment
@@ -604,9 +615,12 @@ function assessReadinessInChainage(input: ReadinessInput): ReadinessRow[] {
         isContourTerrain(terrain.raster) &&
         stations.some((s) => s.groundElevation === null || s.section.some((p) => p.ground === null))
           ? { label: 'Fill from the regional DEM', target: 'regional-fill' }
-          : gaps.length
-            ? { label: `Go to ${station(gaps[0].start)}`, target: 'station', chainage: gaps[0].start }
-            : undefined,
+          : // A window of the person's own large file, still as read: more of the file may reach the road.
+            terrain.ownDem && terrain.sha256 === terrain.ownDem.readSha256 && gaps.length
+            ? { label: `Read more of ${terrain.ownDem.name}`, target: 'own-dem' }
+            : gaps.length
+              ? { label: `Go to ${station(gaps[0].start)}`, target: 'station', chainage: gaps[0].start }
+              : undefined,
     })
 
   const sheet = input.slopeSheet

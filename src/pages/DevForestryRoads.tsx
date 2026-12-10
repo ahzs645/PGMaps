@@ -313,6 +313,7 @@ import type { SymbolStyle } from '@/lib/mapSheet/symbolStyle'
 import type { PickedFile } from '@/components/ui/picked-files'
 import { useFileDrop } from '@/components/ui/file-drop-target'
 import { isContourTerrain, roadsPastGrid } from './dev-forestry-roads/contourTerrain'
+import { OWN_DEM_FOLLOW_MARGIN_M } from './dev-forestry-roads/ownDem'
 import type { EngineeringInputTab, PointCloudChoice, SidebarTab } from './dev-forestry-roads/DesignSidebarBody'
 import { FullCostPlanningDialog, type FullCostPreview } from './dev-forestry-roads/FullCostPlanningDialog'
 import { NetworkPlanningDialog } from './dev-forestry-roads/NetworkPlanningDialog'
@@ -407,6 +408,7 @@ import {
   loadLas,
   loadRaster,
   loadRegionalTerrain,
+  roadProjection,
   exportGrid,
   localMetricGrid,
   starterAlignment,
@@ -476,7 +478,7 @@ import {
 const uid = () => crypto.randomUUID()
 /** What each spatial picker is for; the reader asks about anything in the file outside it. */
 const SPATIAL_INTENTS: Record<
-  Exclude<FileKind, 'project' | 'terrain' | 'breaklines' | 'crop-area' | 'landxml' | 'roadeng'>,
+  Exclude<FileKind, 'project' | 'terrain' | 'breaklines' | 'crop-area' | 'landxml' | 'roadeng' | 'own-dem'>,
   ImportIntent
 > = {
   alignment: 'road',
@@ -2910,13 +2912,15 @@ export default function DevForestryRoads({
       fileRef.current.accept =
         kind === 'terrain'
           ? '.tif,.tiff,.las,.laz,.terx,.txt,.csv'
-          : kind === 'project'
-            ? '.json,.dsnx,.terx,.zip,.ilt,.tr1,.tr2'
-            : kind === 'landxml'
-              ? '.xml,application/xml,text/xml'
-              : kind === 'alignment'
-                ? `${SPATIAL_ACCEPT},.xml,application/xml,text/xml,.dsnx,.txt,.csv`
-                : SPATIAL_ACCEPT
+          : kind === 'own-dem'
+            ? '.tif,.tiff'
+            : kind === 'project'
+              ? '.json,.dsnx,.terx,.zip,.ilt,.tr1,.tr2'
+              : kind === 'landxml'
+                ? '.xml,application/xml,text/xml'
+                : kind === 'alignment'
+                  ? `${SPATIAL_ACCEPT},.xml,application/xml,text/xml,.dsnx,.txt,.csv`
+                  : SPATIAL_ACCEPT
       // Several LAS/LAZ tiles of one job import together as one surface; a RoadEng design comes
       // with its terrain files.
       fileRef.current.multiple = kind === 'terrain' || kind === 'project' || kind === 'alignment'
@@ -3251,7 +3255,23 @@ export default function DevForestryRoads({
                     onTiles: setCropTiles,
                     onCrop: ({ kept, inside, message }) => setCropFootprint({ kept, inside, message }),
                   })
-                : loadRaster(file, answers.verticalReference ?? '').then((raster) => ({ ...raster, summary: '' })),
+                : loadRaster(file, answers.verticalReference ?? '', {
+                    window: answers.window,
+                    // A file too large to read whole offers the piece under the open project's roads
+                    // (not for a new project) or round the map view.
+                    where: {
+                      view: (() => {
+                        const centre = planMap.current?.getCenter()
+                        return centre ? ([centre.lng, centre.lat] as Coordinate) : undefined
+                      })(),
+                      roads:
+                        name === null && !awaitingFirstRoad(project)
+                          ? project.alignments.flatMap((road) => road.points.map((point) => point.coordinate))
+                          : undefined,
+                      roadMarginM: project.settings.crossSectionHalfWidth + OWN_DEM_FOLLOW_MARGIN_M,
+                    },
+                    signal,
+                  }).then((raster) => ({ ...raster, summary: raster.summary ?? '' })),
           askTerrain,
           // A datum typed for the open project's imports is not one for a new project's file: ask.
           name === null ? { verticalReference } : {},
@@ -3261,6 +3281,7 @@ export default function DevForestryRoads({
           w.setNotice('Terrain import cancelled. Nothing was changed.')
           return
         }
+        if (loaded.metadata.ownDem) keepOwnDemFile(loaded.metadata.ownDem, file)
         if (name !== null) {
           const bounds = terrainBounds(loaded.metadata)
           if (!bounds) throw Error('Could not locate the imported terrain.')
@@ -3289,6 +3310,16 @@ export default function DevForestryRoads({
         w.setNotice(
           `${lines.length} breakline${lines.length === 1 ? '' : 's'} from ${file.name} will be used by the next LAS/LAZ TIN import.`,
         )
+        return
+      } else if (fileKind.current === 'own-dem') {
+        const ref = project.terrain.ownDem
+        if (!ref) return
+        const { isOwnDemFile } = await import('./dev-forestry-roads/ownDemStore')
+        if (!(await isOwnDemFile(ref, file)))
+          throw Error(
+            `${file.name} is not ${ref.name} as it was read: its size or its header differs. Nothing was changed.`,
+          )
+        await readMoreOwnDem(project.alignments, signal, file)
         return
       } else if (fileKind.current === 'crop-area') {
         if (file.size > 50_000_000) throw Error('Crop area file is too large; the limit is 50 MB.')
@@ -3629,6 +3660,139 @@ export default function DevForestryRoads({
       })
       .finally(() => w.setBusy(''))
     // fillUnderRoads reads this render's project and terrain; the key keeps it to one try a set of roads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.terrain, project.alignments, busy, w.ready, investigation])
+  // A terrain read as a window of the person's own large GeoTIFF (`ownDem.ts`) follows the roads: a
+  // road that runs past the window reads the next piece from the file, held for the visit and kept in
+  // this browser (`ownDemStore.ts`), once for each set of roads (Undo stays undone). A terrain edited
+  // since it was read is never re-read over.
+  const ownDemFiles = useRef(new Map<string, File>())
+  const ownDemFile = async (ref: NonNullable<TerrainMetadata['ownDem']>) =>
+    ownDemFiles.current.get(ref.fingerprint) ??
+    (await (await import('./dev-forestry-roads/ownDemStore')).readKeptOwnDem(ref))
+  const keepOwnDemFile = (ref: NonNullable<TerrainMetadata['ownDem']>, file: File) => {
+    ownDemFiles.current.set(ref.fingerprint, file)
+    void import('./dev-forestry-roads/ownDemStore')
+      .then(({ keepOwnDem }) => keepOwnDem(ref, file))
+      .catch((cause: unknown) =>
+        w.setNotice(
+          `This browser did not keep ${ref.name} (${cause instanceof Error ? cause.message : 'storage refused'}). The terrain read stands; to read more of it after a reload, choose the file again.`,
+        ),
+      )
+  }
+  const readMoreOwnDem = async (roads: readonly Alignment[], signal: AbortSignal, chosen?: File) => {
+    const terrain = project.terrain,
+      ref = terrain.ownDem
+    if (!ref || !terrain.raster) throw Error('This terrain was not read from a file of your own.')
+    if (terrain.sha256 !== ref.readSha256)
+      throw Error(
+        `The terrain has been changed since it was read from ${ref.name}, so more of the file is not read over it.`,
+      )
+    const file = chosen ?? (await ownDemFile(ref))
+    if (signal.aborted) return
+    if (!file) {
+      w.setNotice(
+        `${roads.map((road) => road.name).join(', ')} run past the terrain read from ${ref.name}, and this browser does not hold the file. Review → Read more of ${ref.name} asks for it.`,
+      )
+      return
+    }
+    const {
+      ownDemExtension,
+      roadsBox,
+      boxSize,
+      isRefused,
+      OWN_DEM_FOLLOW_MARGIN_M: margin,
+      OWN_DEM_REACH_SLACK_M: slack,
+    } = await import('./dev-forestry-roads/ownDem')
+    const projection = roadProjection(ref.epsg)
+    const inFile = (road: Alignment) =>
+      road.points.map((p) => projection.forward([...p.coordinate]) as [number, number])
+    const [ex0, ey0, ex1, ey1] = ref.extent
+    // Every road that stands on the file keeps its ground, not only those past the window: reading
+    // round one road alone could let go of the ground under another, which would then read again.
+    const onFile = project.alignments.filter((road) =>
+      inFile(road).some(([x, y]) => x >= ex0 && x <= ex1 && y >= ey0 && y <= ey1),
+    )
+    const box = roadsBox([...new Set([...roads, ...onFile])].flatMap(inFile), 0)
+    if (!box) throw Error('These roads have no points.')
+    // Their sections are required; the margin past them is read where the cell limit allows.
+    const reach = project.settings.crossSectionHalfWidth
+    const plan = ownDemExtension(ref, terrain.raster, { box, reachM: reach + slack, marginM: reach + margin })
+    if (isRefused(plan)) {
+      w.setNotice(plan.refused)
+      return
+    }
+    w.setBusy(`Reading ${boxSize(plan.box)} of ${ref.name}…`)
+    const { readOwnDemBox } = await import('./dev-forestry-roads/ownDemImport')
+    const [x0, , , y1] = ref.extent
+    const read = await readOwnDemBox(
+      file,
+      {
+        epsg: ref.epsg,
+        corner: [x0, y1],
+        cell: [ref.cellM, -ref.cellM],
+        width: Math.round((ref.extent[2] - x0) / ref.cellM),
+        height: Math.round((y1 - ref.extent[1]) / ref.cellM),
+      },
+      plan.box,
+      ref.cellFactor,
+      terrain.verticalReference,
+      signal,
+    )
+    if (signal.aborted) return
+    if (chosen) keepOwnDemFile(read.metadata.ownDem!, chosen)
+    const metadata: TerrainMetadata = {
+      ...read.metadata,
+      ...(terrain.backgrounds ? { backgrounds: terrain.backgrounds } : {}),
+      ...(terrain.referenceSurfaces ? { referenceSurfaces: terrain.referenceSurfaces } : {}),
+    }
+    w.setSource(read.source)
+    w.commit(
+      shareUnchanged(project, { ...project, terrain: metadata, scenario: undefined }),
+      true,
+      `Read more of ${ref.name}`,
+      true,
+    )
+    w.setNotice(
+      `The terrain now reaches ${roads.map((road) => road.name).join(', ')}. ${read.summary}${plan.roadsOnly ? ' The ground read before and the roads together passed the cell limit, so the ground farthest from the roads was let go.' : ''} Use Undo to go back.`,
+    )
+  }
+  /** Review's action: every road, from the held file, else the file chosen again. */
+  const readMoreOwnDemAction = () => {
+    const ref = project.terrain.ownDem
+    if (!ref) return
+    void (async () => {
+      if (await ownDemFile(ref))
+        void run(`Reading more of ${ref.name}…`, (signal) => readMoreOwnDem(project.alignments, signal))
+      else requestFile('own-dem')
+    })()
+  }
+  const followedOwnDem = useRef(new Set<string>())
+  const followOwnDem = useRef<AbortController | null>(null)
+  useEffect(() => () => followOwnDem.current?.abort(), [])
+  useEffect(() => {
+    const terrain = project.terrain,
+      ref = terrain.ownDem
+    if (busy || !w.ready || investigation || !ref || !terrain.raster || terrain.sha256 !== ref.readSha256) return
+    const past = roadsPastGrid(terrain.raster, project.alignments, Math.min(project.settings.crossSectionHalfWidth, 90))
+    if (!past.length) return
+    const key = `${terrain.sha256}|${past
+      .map((road) => `${road.id}:${road.points.map((p) => p.coordinate.map((v) => v.toFixed(5)).join(',')).join(';')}`)
+      .join('|')}`
+    if (followedOwnDem.current.has(key)) return
+    followedOwnDem.current.add(key)
+    const controller = new AbortController()
+    followOwnDem.current = controller
+    w.setBusy(`Reading more of ${ref.name} under the roads…`)
+    readMoreOwnDem(past, controller.signal)
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted)
+          w.setNotice(
+            `More of ${ref.name} was not read under the roads: ${cause instanceof Error ? cause.message : 'it could not be read'}`,
+          )
+      })
+      .finally(() => w.setBusy(''))
+    // readMoreOwnDem reads this render's project and terrain; the key keeps it to one try a set of roads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.terrain, project.alignments, busy, w.ready, investigation])
   const commitLayerImport = (choices: LayerImportChoice[], options?: LayerImportOptions) => {
@@ -7484,6 +7648,7 @@ export default function DevForestryRoads({
                             onCommand={runCommand}
                             onFindTerrain={(id) => openDetailArea({ source: 'lidarbc', areaId: `road:${id}` })}
                             onFillTerrainFromRegional={fillTerrainFromRegional}
+                            onReadMoreOwnDem={readMoreOwnDemAction}
                             onRemoveAlignment={deleteRoad}
                             onSuggest={suggest}
                             onLoadMappedRoad={loadMappedRoad}

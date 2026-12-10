@@ -108,6 +108,8 @@ export function ReviewTab(
         return p.onShowDrainage?.()
       case 'regional-fill':
         return p.onFillTerrainFromRegional?.()
+      case 'own-dem':
+        return p.onReadMoreOwnDem?.()
       case 'vehicle': {
         // The standards' design vehicle is run on a road that has no check of its own yet.
         const check = alignment.vehicleCheck ? null : standardVehicleCheck(project.standards)

@@ -199,35 +199,83 @@ Sources: [GEM-15 v1.1 in the Earth Engine catalogue](https://developers.google.c
 [its STAC catalogue](https://storage.googleapis.com/climate-and-sustainability/gem-15_v1.1.0/stac/catalog.json),
 Batchu et al. (2026), doi:10.31223/X55N75.
 
+## Your own large DEM
+
+**Import your own terrain** (and _Add GeoTIFFs to ground mosaic_) reads a bare-earth GeoTIFF whole
+when it holds at most 4,194,304 cells and 64 MB. A larger file, such as a 5 × 5 km cut-out at 1 m or a
+whole operating area, is read by window instead (`ownDem.ts`, `ownDemImport.ts`), through the same
+`Blob`-slice reader as LidarBC (`readLocalDemWindow`), so only the rows the window crosses are read
+and nothing else of the file is held in memory.
+
+- **What is asked.** The import asks the part to read and its cells, with the vertical datum when the
+  file names none: _Under the roads_ (the open project's roads with their section reach and 300 m),
+  _Around the map view_, _Around the middle of the file_, or _The whole file_; at the file's own cells or
+  2, 3 or 4 times them, each the mean of the file's cells under it, as Load 1 m DEM reads them. A piece
+  is the largest square the cell limit allows (2,048 cells across), moved inside the file where it would
+  run off it. The dialog says what each choice reads, and refuses one past the limit. It starts on the
+  roads, else the view, else the whole file at 1 or 2 m, else the middle of the file.
+- **What is recorded.** The terrain embeds only the window, as every terrain does, and names the file
+  it came from (`TerrainMetadata.ownDem`): its name, size, CRS, cell, extent, the cells read and a
+  fingerprint, the SHA-256 of its size and its first and last 1 MiB (the header and tile index). The
+  whole file is not hashed: that would hold a 1 GB file in memory. A project file opens anywhere
+  without the file.
+- **Kept in this browser.** The file is kept as a `Blob` in the `pgmaps-forestry-roads-dems-v1`
+  database (`ownDemStore.ts`), listed under **Offline and storage** as _Your own terrain files_. The
+  browser keeps a stored `Blob` on disk and reads its slices on demand. It is removed with the last
+  project that names it. If the browser will not keep it (storage full, a private window), the terrain
+  read stands and the notice says so.
+- **Following the road.** When a road runs past the window (`roadsPastGrid`, the contour fill's rule),
+  the next window is read from the kept file at the same cells: the window and the roads together,
+  snapped to the file's grid from its corner so every cell lines up with the one read before; if that
+  passes the cell limit, the roads with as much ground round them as the limit allows, the ground
+  farthest from them let go and the notice saying so; if the roads alone
+  pass it, refused with their size (`ownDemExtension`). It happens once for each set of roads, as one
+  undo step, _Read more of …_; Undo stays undone. A terrain changed since it was read (pads, a mosaic,
+  road surfaces) is never read over: its checksum no longer matches the one recorded.
+- **Without the file.** Review's terrain row offers _Read more of …_ while the road has gaps. Where this
+  browser does not hold the file it asks for it, and takes it only when its size and fingerprint match.
+- **A desktop build.** The terrain names the file the same way; a desktop build would keep its path
+  rather than a copy, and only `readKeptOwnDem` would change.
+
+This is a step towards a terrain read in tiles on demand (the approach of Cesium's terrain tiles or
+Civil 3D's data clip boundaries); every analysis still reads one grid.
+
 ## Limits and budgets
 
-| Limit                           | Value                 | Enforcing constant/code                               | When exceeded                                                                     |
-| ------------------------------- | --------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Native cells per box            | 4,194,304             | `terrain.ts` `MAX_ROAD_RASTER_CELLS` / `detailWindow` | Larger feature envelopes split into bounded native tiles                          |
-| Boxes per download              | 64                    | `hrdem.ts` `HRDEM_MAX_DOWNLOAD_BOXES`                 | Boxes are cut into batches (`demDownloadBatches`); the dialog starts on the first |
-| Native cells per download       | 32 million            | `HRDEM_MAX_DOWNLOAD_CELLS`                            | As above; or omit boxes or reduce the buffer                                      |
-| Buffer                          | 0–2,000 m             | `detailWindow`                                        | Invalid input refused; UI offers 0–1,000 m                                        |
-| Mosaic items per box            | 4                     | `HRDEM_MAX_ITEMS`                                     | Refused, with no unbounded pagination                                             |
-| Time per box                    | 90 s                  | `HRDEM_TIMEOUT_MS`                                    | Aborted and recorded as unread                                                    |
-| Individual byte response        | 32 MiB                | `HRDEM_MAX_RANGE_BYTES` / `RangeClient`               | Refused; whole-file HTTP 200 also refused                                         |
-| Byte transfer per mosaic/window | 64 MiB                | `RangeClient`                                         | Refused; choose a smaller box                                                     |
-| Range requests at once          | 4                     | `RangeClient` read queue                              | Further ranges queue                                                              |
-| Open mosaics in a batch         | 2                     | `readHrdemWindow` session cache                       | Older handles released                                                            |
-| Native boxes at once            | 1                     | `downloadHrdemBoxes`                                  | Reads sequentially and can be cancelled                                           |
-| FSR queries at once             | 2                     | `detailFsr.ts` `loadDetailFsrs`                       | Further local windows queue                                                       |
-| LidarBC tiles listed per area   | 60                    | `lidarBcDem.ts` `LIDAR_BC_MAX_TILES`                  | List is cut and says so; choose a smaller area                                    |
-| LidarBC files read at once      | 12                    | `localDemWindow.ts` `LOCAL_DEM_MAX_FILES`             | Refused; load fewer files                                                         |
-| LidarBC cells read back         | 4,194,304             | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`        | Refused, naming the cell size that fits; pick one road or a smaller buffer        |
-| LidarBC cell size               | 1–4 × the file's cell | `LOCAL_DEM_MAX_CELL_FACTOR`                           | Refused                                                                           |
-| GEM-15 cells per area           | 4                     | `gem15Dem.ts` `GEM15_MAX_CELLS`                       | Refused before any read; pick one road or a smaller buffer                        |
-| GEM-15 cells read back          | 4,194,304             | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`        | Refused; pick one road or a smaller buffer                                        |
-| Coverage check sample           | 32 × 32 points        | `demAvailability.ts` `DEM_CHECK_SAMPLES`              | Shares are counted to about 0.1%; loading reports the share read                  |
-| NRCan projects per check        | 12                    | `DEM_CHECK_MAX_PROJECTS`                              | Share left _Not checked_                                                          |
-| GEM-15 overview pixels per file | 262,144               | `DEM_CHECK_MAX_PIXELS`                                | A coarser overview is read; past the coarsest, the file is not counted            |
-| Delay before the checks         | 350 ms                | `DetailAreaDialog.tsx` `CHECK_DELAY_MS`               | Checks start once the area stays put; a change cancels them                       |
-| Share that covers an area       | 95%                   | `demSources.ts` `DEM_FULL_SHARE`                      | Below it a source reads _Partial_                                                 |
-| Share taken as nothing          | 2%                    | `DEM_MIN_SHARE`                                       | Reads _Not here_                                                                  |
-| Partial 1 m LiDAR still best    | 50%                   | `DEM_PARTIAL_LIDAR_SHARE`                             | Below it, GEM-15's full 15 m terrain is recommended instead                       |
+| Limit                           | Value                     | Enforcing constant/code                                 | When exceeded                                                                     |
+| ------------------------------- | ------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Native cells per box            | 4,194,304                 | `terrain.ts` `MAX_ROAD_RASTER_CELLS` / `detailWindow`   | Larger feature envelopes split into bounded native tiles                          |
+| Boxes per download              | 64                        | `hrdem.ts` `HRDEM_MAX_DOWNLOAD_BOXES`                   | Boxes are cut into batches (`demDownloadBatches`); the dialog starts on the first |
+| Native cells per download       | 32 million                | `HRDEM_MAX_DOWNLOAD_CELLS`                              | As above; or omit boxes or reduce the buffer                                      |
+| Buffer                          | 0–2,000 m                 | `detailWindow`                                          | Invalid input refused; UI offers 0–1,000 m                                        |
+| Mosaic items per box            | 4                         | `HRDEM_MAX_ITEMS`                                       | Refused, with no unbounded pagination                                             |
+| Time per box                    | 90 s                      | `HRDEM_TIMEOUT_MS`                                      | Aborted and recorded as unread                                                    |
+| Individual byte response        | 32 MiB                    | `HRDEM_MAX_RANGE_BYTES` / `RangeClient`                 | Refused; whole-file HTTP 200 also refused                                         |
+| Byte transfer per mosaic/window | 64 MiB                    | `RangeClient`                                           | Refused; choose a smaller box                                                     |
+| Range requests at once          | 4                         | `RangeClient` read queue                                | Further ranges queue                                                              |
+| Open mosaics in a batch         | 2                         | `readHrdemWindow` session cache                         | Older handles released                                                            |
+| Native boxes at once            | 1                         | `downloadHrdemBoxes`                                    | Reads sequentially and can be cancelled                                           |
+| FSR queries at once             | 2                         | `detailFsr.ts` `loadDetailFsrs`                         | Further local windows queue                                                       |
+| LidarBC tiles listed per area   | 60                        | `lidarBcDem.ts` `LIDAR_BC_MAX_TILES`                    | List is cut and says so; choose a smaller area                                    |
+| LidarBC files read at once      | 12                        | `localDemWindow.ts` `LOCAL_DEM_MAX_FILES`               | Refused; load fewer files                                                         |
+| LidarBC cells read back         | 4,194,304                 | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`          | Refused, naming the cell size that fits; pick one road or a smaller buffer        |
+| LidarBC cell size               | 1–4 × the file's cell     | `LOCAL_DEM_MAX_CELL_FACTOR`                             | Refused                                                                           |
+| GEM-15 cells per area           | 4                         | `gem15Dem.ts` `GEM15_MAX_CELLS`                         | Refused before any read; pick one road or a smaller buffer                        |
+| GEM-15 cells read back          | 4,194,304                 | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`          | Refused; pick one road or a smaller buffer                                        |
+| Coverage check sample           | 32 × 32 points            | `demAvailability.ts` `DEM_CHECK_SAMPLES`                | Shares are counted to about 0.1%; loading reports the share read                  |
+| NRCan projects per check        | 12                        | `DEM_CHECK_MAX_PROJECTS`                                | Share left _Not checked_                                                          |
+| GEM-15 overview pixels per file | 262,144                   | `DEM_CHECK_MAX_PIXELS`                                  | A coarser overview is read; past the coarsest, the file is not counted            |
+| Delay before the checks         | 350 ms                    | `DetailAreaDialog.tsx` `CHECK_DELAY_MS`                 | Checks start once the area stays put; a change cancels them                       |
+| Share that covers an area       | 95%                       | `demSources.ts` `DEM_FULL_SHARE`                        | Below it a source reads _Partial_                                                 |
+| Share taken as nothing          | 2%                        | `DEM_MIN_SHARE`                                         | Reads _Not here_                                                                  |
+| Partial 1 m LiDAR still best    | 50%                       | `DEM_PARTIAL_LIDAR_SHARE`                               | Below it, GEM-15's full 15 m terrain is recommended instead                       |
+| Own GeoTIFF read whole          | 4,194,304 cells and 64 MB | `ownDem.ts` `readsByWindow`, `OWN_DEM_WHOLE_READ_BYTES` | Read by window; the import asks the part and its cells                            |
+| Own GeoTIFF window              | 4,194,304 cells           | `ownDemPlan` / `MAX_ROAD_RASTER_CELLS`                  | Refused in the dialog, naming the size and cells; choose coarser cells or a piece |
+| Own GeoTIFF cell size           | 1–4 × the file's cell     | `OWN_DEM_MAX_CELL_FACTOR`                               | Not offered                                                                       |
+| Ground read past a road         | section reach + 300 m     | `OWN_DEM_FOLLOW_MARGIN_M`                               | —                                                                                 |
+| Own GeoTIFF rows read at once   | 4,194,304 cells           | `localDemWindow.ts` `LOCAL_DEM_STRIP_CELLS`             | Read in strips of rows                                                            |
+| Own GeoTIFF fingerprint         | 1 MiB from each end       | `OWN_DEM_FINGERPRINT_BYTES`                             | —                                                                                 |
+| Kept file grace before pruning  | 24 h                      | `ownDemStore.ts` `OWN_DEM_PRUNE_GRACE_MS`               | Kept until a project delete finds no project naming it                            |
 
 Provider requests do not poll or automatically retry failures. Large native loads and downloads
 require the explicit action in the review dialog. The geometry and budgets are covered by unit

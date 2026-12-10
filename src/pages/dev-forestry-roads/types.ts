@@ -635,6 +635,11 @@ export interface TerrainMetadata {
   relief?: { name: string; sharePercent: number; medianChangeM: number; p99ChangeM: number }
   /** What the RoadEng terrain this came from holds that the grid does not (`roadEngTerrain.ts`), written back unchanged. */
   roadEngSource?: import('./roadEngTerrain').RoadEngTerrainSource
+  /**
+   * Embedded grids only: the person's own GeoTIFF this window was read from (`ownDem.ts`), so the
+   * browser's copy of the file can be read further when a road runs past the window.
+   */
+  ownDem?: import('./ownDem').OwnDemRef
 }
 export interface RoadProject {
   schema: 'pgmaps-road-project-v1'
