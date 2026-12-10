@@ -572,6 +572,9 @@ src/maps/outdoors/railways.ts
 src/maps/foodmap/state/restaurants.ts
 # Air Quality (its monitors are read by the aq map, the explorer and the score builder too)
 src/maps/airquality/state/monitors.ts
+# BC Assessment
+src/maps/bcassessment/bylaws/parcelProtocol.ts
+src/maps/bcassessment/state/parcelReview.ts
 
 # Not yet: named DOM-free in AGENTS.md, left out because what they import is a UI module.
 # src/pages/dev-avast/outputs.ts  (gdal.ts imports the toolkit's picked-files, which reads FileSystemEntry)
