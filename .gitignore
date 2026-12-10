@@ -184,3 +184,6 @@ public/models/
 
 # Browser-tool page snapshots
 .playwright-mcp/
+
+# Python bytecode caches, wherever a script runs
+__pycache__/
