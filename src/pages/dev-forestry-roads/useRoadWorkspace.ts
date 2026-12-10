@@ -24,17 +24,24 @@ import {
 import type { Alignment, RoadAnalysis, RoadProject, TerrainSource } from './types'
 import { reuseAnalyses, type AnalysisCache } from './analysisReuse'
 import type { BrowserSave } from './saveState'
+import { useAtomValue } from '@effect/atom-react'
+import { useToolRegistry } from '@/lib/state/web/ToolState'
+import { checkpointName, historyRows } from './undoHistory'
 import {
-  addCheckpoint,
-  checkpointName,
-  emptyHistory,
-  historyRows,
-  recordStep,
-  startsUndoStep,
-  travel,
-  type Checkpoint,
-  type History,
-} from './undoHistory'
+  cancelGesture,
+  commitEdit,
+  deleteCheckpoint as withoutCheckpoint,
+  endGesture,
+  openInTimeline,
+  restoreCheckpoint as returnToCheckpoint,
+  roadTimelineAtom,
+  saveCheckpoint as withCheckpoint,
+  shownTimelineAtom,
+  startGesture,
+  startTimeline,
+  travelTimeline,
+  type Timeline,
+} from './state/workspace'
 import { describeProjectChange } from './projectChangeLabel'
 import type { ProfileSearchBand } from './profileSearchBand'
 import { createStationStore } from './stationStore'
@@ -61,8 +68,33 @@ export function useRoadWorkspace() {
       )
     }
   }, [])
-  const [project, setProject] = useState(createDemoProject)
-  const current = useRef(project)
+  // The project and its undo history are one kept-alive atom in the designer's registry
+  // (`state/workspace.ts`). Every write reads the timeline as it stands in the registry, never a
+  // value from the last render, and the page re-renders only for what it draws from it.
+  const registry = useToolRegistry()
+  const [seed] = useState(() => {
+    const kept = registry.get(roadTimelineAtom)
+    if (kept) return kept
+    const started = startTimeline(createDemoProject())
+    registry.set(roadTimelineAtom, started)
+    return started
+  })
+  const timeline = useCallback(() => registry.get(roadTimelineAtom) ?? seed, [registry, seed])
+  const writeTimeline = useCallback(
+    (change: (timeline: Timeline<RoadProject>) => Timeline<RoadProject>) =>
+      registry.set(roadTimelineAtom, change(timeline())),
+    [registry, timeline],
+  )
+  const shown = useAtomValue(shownTimelineAtom) ?? {
+    project: seed.project,
+    revision: seed.revision,
+    canUndo: false,
+    canRedo: false,
+    checkpoints: seed.checkpoints,
+  }
+  const project = shown.project
+  /** The open project as it stands now, after any write in this handler. */
+  const currentProject = useCallback(() => timeline().project, [timeline])
   /** The terrain's own source; the analysis reads `source`, the ground the project chose (`groundLayers.ts`). */
   const [terrainSource, setSource] = useState<TerrainSource>(demoTerrain)
   /**
@@ -99,8 +131,7 @@ export function useRoadWorkspace() {
   const [saving, setSaving] = useState('')
   // The same state as `saving`, structured for the header's save line (`saveState.ts`).
   const [browserSave, setBrowserSave] = useState<BrowserSave>({ kind: 'pending' })
-  const [revision, setRevision] = useState(0)
-  const revisionRef = useRef(0)
+  const revision = shown.revision
   // The project file last written or opened in this session, and the revision it holds.
   const [fileSaved, setFileSaved] = useState<{ at: number; revision: number } | null>(null)
   /** True while the example opened on a first visit is still the open project and the hint was not dismissed. */
@@ -131,50 +162,38 @@ export function useRoadWorkspace() {
     libraryRef.current = entries
     setLibraryState(entries)
   }, [])
-  const history = useRef<History<RoadProject>>(emptyHistory())
   // Named states to return to within the session (`undoHistory.ts`); cleared when another project opens.
-  const [checkpoints, setCheckpoints] = useState<Checkpoint<RoadProject>[]>([])
+  const checkpoints = shown.checkpoints
   // Each road's section and engineering inputs as last calculated, for when an edit is invalid.
   const [lastValidInputs] = useState(() => new Map<string, DesignInputs>())
-  const lastEdit = useRef(0)
-  // A drag in progress (`editGesture`): its edits make one undo step, and cancelling it returns to
-  // where it started without one.
-  const gesture = useRef<{
-    before: RoadProject
-    history: History<RoadProject>
-    lastEdit: number
-    recorded: boolean
-  } | null>(null)
   const abort = useRef<AbortController | null>(null)
 
   /**
    * `label` names the step in the undo history; without one it is named from what changed. Edits
    * within `UNDO_MERGE_MS` merge into one step unless `ownStep` is set (a button, not typing or a drag).
    */
-  const commit = useCallback((next: RoadProject, remember = true, label?: string, ownStep = false) => {
-    next = { ...next, alignments: next.alignments.map(snapshotActiveVerticalAlternative) }
-    const drag = gesture.current
-    if (remember && drag) {
-      // However long the drag pauses, it is one step.
-      if (!drag.recorded) history.current = recordStep(history.current, current.current, label, Date.now())
-      drag.recorded = true
-    } else if (remember && startsUndoStep(lastEdit.current, Date.now(), ownStep))
-      history.current = recordStep(history.current, current.current, label, Date.now())
-    if (remember) {
-      history.current.future = []
-      lastEdit.current = Date.now()
-    }
-    current.current = next
-    setProject(next)
-    revisionRef.current += 1
-    setRevision(revisionRef.current)
-  }, [])
+  const commit = useCallback(
+    (next: RoadProject, remember = true, label?: string, ownStep = false) => {
+      next = { ...next, alignments: next.alignments.map(snapshotActiveVerticalAlternative) }
+      // However long a drag pauses, it is one step (`commitEdit`).
+      writeTimeline((t) => commitEdit(t, next, { remember, label, ownStep, at: Date.now() }))
+    },
+    [writeTimeline],
+  )
+  /** Opens `next` with a fresh history: no step, no drag, no checkpoints. */
+  const open = useCallback(
+    (next: RoadProject) => {
+      next = { ...next, alignments: next.alignments.map(snapshotActiveVerticalAlternative) }
+      writeTimeline((t) => openInTimeline(t, next))
+    },
+    [writeTimeline],
+  )
   /** Records that a project file now holds exactly what is open. */
-  const markFileSaved = useCallback(() => setFileSaved({ at: Date.now(), revision: revisionRef.current }), [])
+  const markFileSaved = useCallback(() => setFileSaved({ at: Date.now(), revision: timeline().revision }), [timeline])
   const update = useCallback(
     (change: (previous: RoadProject) => RoadProject, label?: string, options?: { ownStep?: boolean }) =>
-      commit(change(current.current), true, label, options?.ownStep),
-    [commit],
+      commit(change(currentProject()), true, label, options?.ownStep),
+    [commit, currentProject],
   )
   const updateAlignment = useCallback(
     (change: (alignment: Alignment) => Alignment, label?: string) =>
@@ -228,11 +247,8 @@ export function useRoadWorkspace() {
       if (!training) leaveTraining()
       setSource(terrain)
       lastValidInputs.clear()
-      commit(next, false)
+      open(next)
       setStation(0)
-      history.current = emptyHistory()
-      gesture.current = null
-      setCheckpoints([])
       setOpenedCount((count) => count + 1)
       setProjectId(training ? null : id)
       if (!training) setCanPersist(true)
@@ -241,7 +257,7 @@ export function useRoadWorkspace() {
       setExampleStart(false)
       setOpening(false)
     },
-    [commit, setProjectId, lastValidInputs, leaveTraining, setStation],
+    [open, setProjectId, lastValidInputs, leaveTraining, setStation],
   )
   /** Makes an already-built project the open one, in a new library slot. */
   const startProject = useCallback(
@@ -249,12 +265,9 @@ export function useRoadWorkspace() {
       leaveTraining()
       setSource(terrain)
       lastValidInputs.clear()
-      commit(next, false)
+      open(next)
       setStation(0)
       setFeatureSelection(null)
-      history.current = emptyHistory()
-      gesture.current = null
-      setCheckpoints([])
       setOpenedCount((count) => count + 1)
       setProjectId(crypto.randomUUID())
       setCanPersist(true)
@@ -263,7 +276,7 @@ export function useRoadWorkspace() {
       setExampleStart(false)
       setOpening(false)
     },
-    [commit, setProjectId, lastValidInputs, leaveTraining, setStation],
+    [open, setProjectId, lastValidInputs, leaveTraining, setStation],
   )
 
   /** The first visit's example road while it loads; null once loaded, or on a return visit. */
@@ -400,7 +413,7 @@ export function useRoadWorkspace() {
       try {
         persist(parseProject(project))
           .then((kind) => {
-            if (current.current !== project || (kind === 'training' && !trainingRef.current)) return
+            if (currentProject() !== project || (kind === 'training' && !trainingRef.current)) return
             setSaving(
               kind === 'training'
                 ? 'Training session saved · reload starts fresh; download to keep edits'
@@ -419,16 +432,16 @@ export function useRoadWorkspace() {
       }
     }, 650)
     return () => window.clearTimeout(timer)
-  }, [project, ready, canPersist, busy, error, persist, trainingSession])
+  }, [project, ready, canPersist, busy, error, persist, trainingSession, currentProject])
 
   /** Saves the open project now, so switching away never loses the last edits. */
   const flush = useCallback(async () => {
     try {
-      await persist(parseProject(current.current))
+      await persist(parseProject(currentProject()))
     } catch {
       // An invalid draft keeps its last valid save, as autosave does.
     }
-  }, [persist])
+  }, [persist, currentProject])
   const openProject = useCallback(
     async (id: string, signal?: AbortSignal) => {
       await flush()
@@ -446,12 +459,12 @@ export function useRoadWorkspace() {
   )
   const duplicateProject = useCallback(
     async (id: string) => {
-      const stored = id === projectId ? current.current : await readProject(id)
+      const stored = id === projectId ? currentProject() : await readProject(id)
       if (!stored) throw Error('That project is no longer saved in this browser.')
       const copy = parseProject({ ...stored, name: `${stored.name} copy`.slice(0, 200) })
       setLibrary(await addProject(crypto.randomUUID(), copy, libraryRef.current))
     },
-    [projectId, setLibrary],
+    [projectId, setLibrary, currentProject],
   )
   const removeProject = useCallback(
     async (id: string) => {
@@ -532,18 +545,17 @@ export function useRoadWorkspace() {
   const calculatedAlignment = useMemo(() => calculatedRoad(alignment, analysis), [alignment, analysis])
   /** Undoes (negative) or redoes (positive) `steps` steps at once: the history list's jump. */
   const goToHistory = (steps: number) => {
-    gesture.current = null
-    const moved = travel(history.current, current.current, steps)
-    if (!moved) return
-    const terrain = terrainFromMetadata(moved.state.terrain)
-    if (!terrain) {
-      if (steps < 0) setError('Reload this terrain before undoing the source change.')
+    const now = timeline()
+    const landing = travelTimeline(now, steps)
+    const terrain = landing && terrainFromMetadata(landing.project.terrain)
+    if (!landing || !terrain) {
+      // A jump that does not happen still ends any drag, as it always has.
+      if (now.gesture) registry.set(roadTimelineAtom, { ...now, gesture: null })
+      if (landing && steps < 0) setError('Reload this terrain before undoing the source change.')
       return
     }
-    history.current = moved.history
     setSource(terrain)
-    commit(moved.state, false)
-    lastEdit.current = 0
+    registry.set(roadTimelineAtom, landing)
   }
   /**
    * Brackets a drag: 'start' before its first edit, then 'end' to keep it as one undo step, or
@@ -551,30 +563,9 @@ export function useRoadWorkspace() {
    * the redo list as it stood.
    */
   const editGesture = useCallback(
-    (phase: 'start' | 'end' | 'cancel') => {
-      const drag = gesture.current
-      if (phase === 'start') {
-        const { past, future } = history.current
-        gesture.current = {
-          before: current.current,
-          history: { past: [...past], future: [...future] },
-          lastEdit: lastEdit.current,
-          recorded: false,
-        }
-        return
-      }
-      gesture.current = null
-      if (!drag) return
-      if (phase === 'end') {
-        // The next edit starts its own step rather than merging into the drag.
-        lastEdit.current = drag.recorded ? 0 : drag.lastEdit
-        return
-      }
-      history.current = drag.history
-      lastEdit.current = drag.lastEdit
-      if (current.current !== drag.before) commit(drag.before, false)
-    },
-    [commit],
+    (phase: 'start' | 'end' | 'cancel') =>
+      writeTimeline(phase === 'start' ? startGesture : phase === 'end' ? endGesture : cancelGesture),
+    [writeTimeline],
   )
   const undo = () => goToHistory(-1)
   const redo = () => goToHistory(1)
@@ -582,27 +573,27 @@ export function useRoadWorkspace() {
   const saveCheckpoint = (name: string) => {
     const checkpoint = {
       id: crypto.randomUUID(),
-      name: checkpointName(name, checkpoints),
-      state: current.current,
+      name: checkpointName(name, timeline().checkpoints),
+      state: currentProject(),
       at: Date.now(),
     }
-    setCheckpoints((list) => addCheckpoint(list, checkpoint))
+    writeTimeline((t) => withCheckpoint(t, checkpoint))
     return checkpoint.name
   }
   /** Returns to a checkpoint as one undoable step, so Undo goes back to where you were. */
   const restoreCheckpoint = (id: string) => {
-    const checkpoint = checkpoints.find((entry) => entry.id === id)
-    if (!checkpoint || checkpoint.state === current.current) return
+    const checkpoint = timeline().checkpoints.find((entry) => entry.id === id)
+    if (!checkpoint || checkpoint.state === currentProject()) return
     const terrain = terrainFromMetadata(checkpoint.state.terrain)
     if (!terrain) {
       setError('Reload this terrain before returning to that checkpoint.')
       return
     }
     setSource(terrain)
-    lastEdit.current = 0
-    commit(checkpoint.state, true, `Returned to checkpoint ${checkpoint.name}`)
-    // A following edit starts a step of its own rather than merging into the return.
-    lastEdit.current = 0
+    // One step of its own, which a following edit does not merge into.
+    writeTimeline((t) =>
+      returnToCheckpoint(t, checkpoint.state, `Returned to checkpoint ${checkpoint.name}`, Date.now()),
+    )
   }
   return {
     /** The open project is the synthetic training example (`?example=training`). */
@@ -677,16 +668,19 @@ export function useRoadWorkspace() {
     dismissExampleStart: () => setExampleStart(false),
     undo,
     redo,
-    canUndo: revision >= 0 && history.current.past.length > 0,
-    canRedo: history.current.future.length > 0,
+    canUndo: shown.canUndo,
+    canRedo: shown.canRedo,
     /** The undo history, oldest first, each state named by the step that made it; read when shown. */
-    historyRows: () => historyRows(history.current, current.current, describeProjectChange),
+    historyRows: () => {
+      const { history, project } = timeline()
+      return historyRows(history, project, describeProjectChange)
+    },
     goToHistory,
     editGesture,
     checkpoints,
     saveCheckpoint,
     restoreCheckpoint,
-    deleteCheckpoint: (id: string) => setCheckpoints((list) => list.filter((entry) => entry.id !== id)),
+    deleteCheckpoint: (id: string) => writeTimeline((t) => withoutCheckpoint(t, id)),
   }
 }
 export type RoadWorkspace = ReturnType<typeof useRoadWorkspace>

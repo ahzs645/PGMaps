@@ -7,6 +7,7 @@ import { createDemoProject, demoTerrain, loadLidarTerrain, roadProjection, start
 import { startInvestigationDesign } from './investigationWorkspace'
 import type { Coordinate, RoadProject } from './types'
 import { useRoadWorkspace, type RoadWorkspace } from './useRoadWorkspace'
+import { ToolState } from '@/lib/state/web/ToolState'
 
 vi.mock('./terrain', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./terrain')>()
@@ -66,8 +67,10 @@ async function openWorkspace() {
     })
     return null
   }
+  // Each mount has its own registry, as each visit to the designer does: the project and its
+  // history are an atom kept alive in it (`state/workspace.ts`).
   await act(async () => {
-    renderer = create(createElement(Harness))
+    renderer = create(createElement(ToolState, null, createElement(Harness)))
   })
   // Startup loads and analyses the default scenario; CI runners need more than waitFor's 1 s default.
   await vi.waitFor(() => expect(workspace.ready).toBe(true), { timeout: 5000 })
