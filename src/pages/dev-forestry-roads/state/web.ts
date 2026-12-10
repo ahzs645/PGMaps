@@ -6,7 +6,9 @@
  * Keep each `new Worker(new URL('…', import.meta.url))` written out here: Vite finds workers only by
  * that literal.
  */
+import { loadRegionalTerrain } from '../terrain'
 import { preferenceStorageAtom, type PreferenceStorage } from './preferences'
+import { regionalLoaderAtom, type RegionalLoader } from './regionalGround'
 
 /** `localStorage`, read and written at the time of each call, so a browser that refuses still opens. */
 const browserPreferences: PreferenceStorage = {
@@ -15,7 +17,13 @@ const browserPreferences: PreferenceStorage = {
   remove: (key) => localStorage.removeItem(key),
 }
 
+/** The regional DEM, read tile by tile from the network (`terrain.ts`). */
+const regionalLoader: RegionalLoader = {
+  load: (box, signal) => loadRegionalTerrain([...box] as Parameters<typeof loadRegionalTerrain>[0], signal),
+}
+
 /** The browser's capabilities, as `ToolState`'s initial values. */
 export const roadDesignerBindings = [
   [preferenceStorageAtom, browserPreferences],
+  [regionalLoaderAtom, regionalLoader],
 ] as const

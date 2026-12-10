@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
+import * as Option from 'effect/Option'
+import { AsyncResult } from 'effect/reactivity'
+import { useLayoutEffect, useMemo } from 'react'
 import {
   REGIONAL_GROUND_MARGIN_M,
   boxHolds,
@@ -11,12 +14,9 @@ import {
   type GroundChoice,
   type GroundLayerId,
 } from './groundLayers'
-import { loadRegionalTerrain } from './terrain'
+import { regionalAskAtom, regionalAskOf, regionalHeldAtom, regionalLoadAtom } from './state/regionalGround'
 import { terrainResolution } from './tinGround'
 import type { RoadProject, TerrainSource } from './types'
-
-/** The regional DEM is loaded this far past the roads, so a few edits do not load it again. */
-const REGIONAL_LOAD_MARGIN_M = 1500
 
 export type RegionalGroundState =
   | { state: 'off' }
@@ -46,7 +46,8 @@ export interface ProjectGround {
 
 /**
  * The ground the open project reads: its terrain, and the regional DEM round the roads while the
- * choice reads it. The regional DEM is loaded for the session only and again when a road goes past it.
+ * choice reads it. The regional DEM is loaded for the session only and again when a road goes past it
+ * (`state/regionalGround.ts`).
  */
 export function useRegionalGround(project: RoadProject, terrain: TerrainSource, opening: boolean): ProjectGround {
   const choice = effectiveGround(project.ground, project.terrain)
@@ -60,55 +61,16 @@ export function useRegionalGround(project: RoadProject, terrain: TerrainSource, 
     () => (wantsRegional ? regionalBox(points, REGIONAL_GROUND_MARGIN_M) : null),
     [wantsRegional, points],
   )
-  const [held, setHeld] = useState<{ box: number[]; source: TerrainSource; cellM: number; missing: boolean } | null>(
-    null,
-  )
-  const [status, setStatus] = useState<{ loading: boolean; failed?: string; tried?: string }>({ loading: false })
-  const neededKey = needed?.map((n) => n.toFixed(5)).join(',') ?? ''
+  // The box is mirrored into the regional read's ask in the same frame (`state/regionalGround.ts`):
+  // the read starts only when its rounded corners change and the ground held does not cover them.
+  const ask = useMemo(() => regionalAskOf(needed), [needed])
+  const setAsk = useAtomSet(regionalAskAtom)
+  useLayoutEffect(() => setAsk(ask), [ask, setAsk])
+  const held = useAtomValue(regionalHeldAtom)
+  const load = useAtomValue(regionalLoadAtom)
+  const failure = Option.getOrNull(AsyncResult.value(load))
+  const neededKey = ask?.key ?? ''
   const covered = !!needed && !!held && boxHolds(held.box, needed)
-  useEffect(() => {
-    if (!needed || covered) return
-    const wide = regionalBox(
-      [
-        [needed[0], needed[1]],
-        [needed[2], needed[3]],
-      ],
-      REGIONAL_LOAD_MARGIN_M,
-    )!
-    const controller = new AbortController()
-    setStatus({ loading: true })
-    // The wide box first, then the roads' own when the wide one is past the 64 tiles the loader reads.
-    loadRegionalTerrain(wide, controller.signal)
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) throw cause
-        return loadRegionalTerrain(needed, controller.signal)
-      })
-      .then((loaded) => {
-        if (controller.signal.aborted) return
-        const box = loaded.metadata.bounds ?? needed
-        setHeld({
-          box: [...box],
-          source: loaded.source,
-          cellM: loaded.metadata.resolutionM,
-          missing: /missing tiles/.test(loaded.metadata.name),
-        })
-        setStatus({ loading: false })
-      })
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) return
-        const message = cause instanceof Error ? cause.message : String(cause)
-        setStatus({
-          loading: false,
-          failed: /maximum 64 tiles/.test(message)
-            ? 'The roads span more ground than the regional DEM loads at once (64 tiles).'
-            : message,
-          tried: neededKey,
-        })
-      })
-    return () => controller.abort()
-    // `neededKey` stands for `needed`, which is a new array whenever a road is edited.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [neededKey, covered])
   const latitude = needed ? (needed[1] + needed[3]) / 2 : centreLatitude(points)
   const terrainCell = useMemo(() => {
     const resolution = terrainResolution(project.terrain)
@@ -134,8 +96,8 @@ export function useRegionalGround(project: RoadProject, terrain: TerrainSource, 
   )
   const regional: RegionalGroundState = !wantsRegional
     ? { state: 'off' }
-    : status.failed && status.tried === neededKey && !covered
-      ? { state: 'failed', message: status.failed }
+    : failure && failure.tried === neededKey && !covered && !AsyncResult.isWaiting(load)
+      ? { state: 'failed', message: failure.message }
       : covered && held
         ? { state: 'ready', cellM: held.cellM, missingTiles: held.missing }
         : { state: 'loading' }

@@ -1,21 +1,19 @@
-import { useRef } from 'react'
-import { fromUrl } from 'geotiff'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { stationBounds } from '@/lib/forestry/canopy/chmView'
-import { EGM2008_URL, geoidAt, readGeoid, type GeoidTiff } from '@/lib/forestry/canopy/geoid'
-import {
-  fetchGroundPhotons,
-  granuleDate,
-  ICESAT2_MAX_BOX_DEG2,
-  SLIDERULE_CREDIT,
-} from '@/lib/forestry/canopy/sliderule'
+import { ICESAT2_MAX_BOX_DEG2, SLIDERULE_CREDIT } from '@/lib/forestry/canopy/sliderule'
 import { RoadSection } from '../SidebarParts'
-import { isoDate } from '../projectIssue'
 import { terrainFromMetadata } from '../terrain'
 import type { Alignment, RoadAnalysis, TerrainMetadata } from '../types'
-import { ICESAT2_CHECK, icesat2Check } from './icesat2Check'
-import { getIcesat2Run, icesat2Key, setIcesat2Run, useIcesat2Run } from './icesat2Store'
+import { ICESAT2_CHECK } from './icesat2Check'
+import {
+  cancelIcesat2Check,
+  getIcesat2Run,
+  icesat2Key,
+  setIcesat2Error,
+  startIcesat2Check,
+  useIcesat2Run,
+} from './icesat2Store'
 
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)} m`
 
@@ -35,7 +33,6 @@ export function Icesat2Section({
 }) {
   const key = icesat2Key(terrain, alignment.id)
   const run = useIcesat2Run(key)
-  const abort = useRef<AbortController | null>(null)
   const unavailable =
     terrain.kind === 'demo'
       ? 'The training terrain is synthetic: there is nothing to check it against.'
@@ -50,51 +47,16 @@ export function Icesat2Section({
     : null
   const tooLarge = box && (box[2] - box[0]) * (box[3] - box[1]) > ICESAT2_MAX_BOX_DEG2
 
-  const start = async () => {
+  const start = () => {
     if (!box || getIcesat2Run(key)?.status === 'running') return
     const source = terrainFromMetadata(terrain)
-    if (!source) return setIcesat2Run(key, { status: 'error', message: 'The terrain is not loaded in this session.' })
-    const controller = new AbortController()
-    abort.current = controller
-    const startedAt = Date.now()
-    let stage = 'Listing ICESat-2 passes (NASA CMR)'
-    setIcesat2Run(key, { status: 'running', startedAt, bytes: 0, stage })
-    try {
-      const reply = await fetchGroundPhotons(box, fetch, {
-        signal: controller.signal,
-        onStage: (next) => {
-          stage = next
-          setIcesat2Run(key, { status: 'running', startedAt, bytes: 0, stage })
-        },
-        onProgress: (bytes) => setIcesat2Run(key, { status: 'running', startedAt, bytes, stage }),
-      })
-      setIcesat2Run(key, { status: 'running', startedAt, bytes: 0, stage: 'Reading the EGM2008 geoid' })
-      const geoid = await readGeoid(
-        box,
-        (await fromUrl(EGM2008_URL, { allowFullFile: false, credentials: 'omit' })) as unknown as GeoidTiff,
-      )
-      const result = icesat2Check({
-        photons: reply.photons,
-        allDates: reply.allDates,
-        unreadDates: reply.granulesFailed.flatMap((g) => granuleDate(g) ?? []),
-        passesAsked: reply.granulesRead,
-        geoidAt: (lon, lat) => geoidAt(geoid, lon, lat),
-        elevationAt: (lon, lat) => source.elevationAt(lon, lat),
-        terrainName: terrain.name,
-        terrainDatum: terrain.verticalReference || 'no vertical datum',
-        box,
-        checkedOn: isoDate(new Date()),
-        seconds: (Date.now() - startedAt) / 1000,
-      })
-      setIcesat2Run(key, { status: 'done', result })
-    } catch (error) {
-      setIcesat2Run(
-        key,
-        controller.signal.aborted
-          ? null
-          : { status: 'error', message: error instanceof Error ? error.message : 'The ICESat-2 check failed.' },
-      )
-    }
+    if (!source) return setIcesat2Error(key, 'The terrain is not loaded in this session.')
+    startIcesat2Check(key, {
+      box,
+      elevationAt: (lon, lat) => source.elevationAt(lon, lat),
+      terrainName: terrain.name,
+      terrainDatum: terrain.verticalReference || 'no vertical datum',
+    })
   }
 
   const result = run?.status === 'done' ? run.result : null
@@ -172,24 +134,11 @@ export function Icesat2Section({
       )}
       {!unavailable && !tooLarge && (
         <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            className="flex-1"
-            disabled={run?.status === 'running'}
-            onClick={() => void start()}
-          >
+          <Button size="sm" variant="outline" className="flex-1" disabled={run?.status === 'running'} onClick={start}>
             {result ? 'Check again' : 'Check against ICESat-2'}
           </Button>
           {run?.status === 'running' && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                abort.current?.abort()
-                setIcesat2Run(key, null)
-              }}
-            >
+            <Button size="sm" variant="ghost" onClick={() => cancelIcesat2Check(key)}>
               Cancel
             </Button>
           )}

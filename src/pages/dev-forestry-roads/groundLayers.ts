@@ -13,6 +13,7 @@
 import { demResolutionMeters } from '@/lib/forestry/terrain/terrain'
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
 import type { Coordinate, TerrainMetadata, TerrainSource } from './types'
+export { boxHolds, regionalBox } from './groundBoxes'
 
 export type GroundLayerId = 'terrain' | 'regional'
 export const GROUND_LAYER_IDS: readonly GroundLayerId[] = ['terrain', 'regional']
@@ -246,24 +247,6 @@ export function groundShares(
   if (!(lengthM > 0)) return shares
   for (const { layer, start, end } of stretches) shares[layer] = (shares[layer] ?? 0) + ((end - start) / lengthM) * 100
   return shares
-}
-
-/** The geographic box round some points, `marginM` wider each way, or null with none. */
-export function regionalBox(points: readonly Coordinate[], marginM: number): [number, number, number, number] | null {
-  const finite = points.filter(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))
-  if (!finite.length) return null
-  const lons = finite.map((p) => p[0]),
-    lats = finite.map((p) => p[1])
-  const south = Math.min(...lats),
-    north = Math.max(...lats)
-  const dLat = marginM / 111_320
-  const dLon = marginM / (111_320 * Math.max(0.05, Math.cos((((south + north) / 2) * Math.PI) / 180)))
-  return [Math.min(...lons) - dLon, south - dLat, Math.max(...lons) + dLon, north + dLat]
-}
-
-/** Whether a box holds another. */
-export function boxHolds(outer: readonly number[], inner: readonly number[]): boolean {
-  return outer[0] <= inner[0] && outer[1] <= inner[1] && outer[2] >= inner[2] && outer[3] >= inner[3]
 }
 
 /** A short sentence for the choice, as Review and the notice say it. */

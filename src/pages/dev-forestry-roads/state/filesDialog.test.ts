@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createFilesDialogStore } from './filesDialogStore'
+import { testRegistry } from '@/lib/state/testing'
+import { filesDialogStore } from './session'
+
+const createFilesDialogStore = () => filesDialogStore(testRegistry())
 
 describe('createFilesDialogStore', () => {
   it('opens on an output, follows the shown one and closes', () => {
