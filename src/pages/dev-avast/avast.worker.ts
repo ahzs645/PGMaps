@@ -12,18 +12,21 @@ import { buildVriIndex, vriFillCandidate } from './vriFill'
 import type { AvastWorkerRequest, AvastWorkerResponse } from './workerProtocol'
 
 let controller: AbortController | null = null
+let current: number | null = null
 
 const post = (message: AvastWorkerResponse) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(message)
 
 self.onmessage = async (event: MessageEvent<AvastWorkerRequest>) => {
   const message = event.data
   if (message.type === 'cancel') {
-    controller?.abort()
+    // A cancel for a run already replaced by a newer one must not stop the newer one.
+    if (message.runId === undefined || message.runId === current) controller?.abort()
     return
   }
   controller?.abort()
   const local = new AbortController()
   controller = local
+  current = message.runId
   if (message.type === 'vri') {
     const { runId, candidates, avastPieces, vri, minPieceHa } = message
     const search = buildVriIndex(vri)

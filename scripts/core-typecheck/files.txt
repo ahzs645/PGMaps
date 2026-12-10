@@ -481,6 +481,9 @@ src/pages/dev-avast/report.ts
 src/pages/dev-avast/run.ts
 src/pages/dev-avast/slope.ts
 src/pages/dev-avast/workbookRows.ts
+src/pages/dev-avast/state/run.ts
+src/pages/dev-avast/state/vriFill.ts
+src/pages/dev-avast/state/workerSession.ts
 
 # Castor: state atoms
 src/pages/forestry-castor/state/report.ts

@@ -12,7 +12,8 @@ export type AvastWorkerRequest =
       settings: GeometrySettings
     }
   | { type: 'vri'; runId: number; candidates: Candidate[]; avastPieces: Piece[]; vri: VriFeature[]; minPieceHa: number }
-  | { type: 'cancel' }
+  /** Stops the run with this id (any run without one). */
+  | { type: 'cancel'; runId?: number }
 
 export type AvastWorkerResponse =
   | { type: 'candidate'; runId: number; index: number; total: number; key: string; overlay: CandidateOverlay }

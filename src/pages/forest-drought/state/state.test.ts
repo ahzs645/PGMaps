@@ -26,7 +26,20 @@ function scriptedWorker(replies: SimulationResponse[], fail?: string) {
       postMessage: (message) => {
         entry.sent.push(message)
         if (fail !== undefined) return void setTimeout(() => handle.onerror?.({ message: fail }), 1)
-        replies.forEach((data, i) => setTimeout(() => !entry.terminated && handle.onmessage?.({ data }), i + 1))
+        // One reply a tick, in order, as a worker posts them.
+        void replies.reduce(
+          (chain, data) =>
+            chain.then(
+              () =>
+                new Promise<void>((resolve) =>
+                  setTimeout(() => {
+                    if (!entry.terminated) handle.onmessage?.({ data })
+                    resolve()
+                  }, 0),
+                ),
+            ),
+          Promise.resolve(),
+        )
       },
       terminate: () => {
         entry.terminated = true

@@ -18,7 +18,6 @@ import { InputsPanel } from './dev-avast/InputsPanel'
 import { ResultsPanel } from './dev-avast/ResultsPanel'
 import { SettingsPanel } from './dev-avast/SettingsPanel'
 import { VriWhatIfPanel, whatIfRows, type WhatIfRow } from './dev-avast/VriWhatIfPanel'
-import { useVriFill } from './dev-avast/useVriFill'
 import {
   DEFAULT_VRI_RULES,
   describeVriRules,
@@ -34,7 +33,9 @@ import { datasetName, geodatabaseLayers } from './dev-avast/outputs'
 import { albersBoxToLngLat, multiPolygonToLngLat } from './dev-avast/projection'
 import { DEFAULT_SETTINGS, summarize } from './dev-avast/report'
 import { useAvastInputs, useCandidates } from './dev-avast/useAvastInputs'
-import { runSignature, useAvastRun } from './dev-avast/useAvastRun'
+import { runSignature } from './dev-avast/state/run'
+import { avastBindings, useAvastRun, useVriFill } from './dev-avast/state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
 import { blockRowsTsv, exportBlockRows } from './dev-avast/workbookRows'
 import type { AvastSettings, BBox, CandidateSummary, GeometrySettings, MultiPolygonCoords } from './dev-avast/types'
 
@@ -138,6 +139,14 @@ const unionBox = (boxes: BBox[]): BBox | null =>
     : null
 
 export default function DevAvastVolume() {
+  return (
+    <ToolState initialValues={avastBindings}>
+      <AvastVolumePage />
+    </ToolState>
+  )
+}
+
+function AvastVolumePage() {
   const inputs = useAvastInputs()
   const candidateState = useCandidates(inputs.entries, inputs.datasets)
   const { candidates } = candidateState
