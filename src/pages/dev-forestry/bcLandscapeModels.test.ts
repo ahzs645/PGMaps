@@ -8,8 +8,8 @@ describe('BC landscape, disturbance and understory models', () => {
   const byId = new Map<string, SmartImposterModel>(models.map((m) => [m.id, m]))
   const spray = buildSpraySheet()
 
-  it('produces 18 unique, valid procedural models covering disturbance, understory and props', () => {
-    expect(models).toHaveLength(18)
+  it('produces 20 unique, valid procedural models covering disturbance, understory, grass and props', () => {
+    expect(models).toHaveLength(20)
     expect(byId.size).toBe(models.length)
     for (const expectedId of [
       'debris',
@@ -30,6 +30,8 @@ describe('BC landscape, disturbance and understory models', () => {
       'sedgeGrass',
       'coniferSeedling',
       'boulder',
+      'dryGrass',
+      'meadowGrass',
     ]) {
       expect(byId.has(expectedId)).toBe(true)
     }

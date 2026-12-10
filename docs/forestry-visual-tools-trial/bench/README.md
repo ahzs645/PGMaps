@@ -24,6 +24,13 @@ cd docs/forestry-visual-tools-trial/bench/maplibre && npm install && ./make-pgtr
 `make-pgtree.sh` writes `pgTree.js`, a plain-JS copy of
 `src/pages/dev-forestry/treeGeometry.ts`.
 
+## smartimposter-ez-tree/ — an ez-tree pine as a SmartImposter model
+
+`make-model.mjs` grows an ez-tree tree from `lodgepole.json`, writes it in
+SmartImposter's model format with PGMaps' own needle spray, and prints its
+projected area against PGMaps' pine. Steps and findings:
+`../smartimposter-ez-tree-pine.md`.
+
 ## giro3d/ — LidarBC DEM and DSM
 
 Download tile `093g097_1_2_1` (2024) DEM and DSM into `public/data/dem.tif` and

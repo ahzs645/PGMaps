@@ -658,6 +658,53 @@ function buildSedgePatch(seed = 613): Builder {
   return b
 }
 
+/**
+ * A wide, low patch of grass tufts that tiles into a continuous carpet: many narrow crossed blade
+ * cards of uneven height, leaning a little outward, with `tipShare` of the tufts cured pale at the tip
+ * (`bark` = 1 draws the palette's second colour).
+ */
+function buildGrassPatch(seed: number, tufts: number, tipShare: number): Builder {
+  const b = makeBuilder(true)
+  const random = mulberry32(seed)
+  const uvBox = sprayCellUv('sedge')
+  for (let i = 0; i < tufts; i += 1) {
+    const a = i * 2.399963 + (random() - 0.5) * 0.6
+    // Denser and taller at the middle, thinning and lower toward the rim, so neighbouring
+    // patches run into each other rather than ending in a square-cut edge.
+    const edge = Math.pow((i + random() * 0.8) / tufts, 0.62)
+    const r = edge * 0.5
+    const cx = Math.cos(a) * r
+    const cy = Math.sin(a) * r
+    const h = (0.5 + random() * 0.5) * (1 - 0.6 * edge * edge)
+    const halfW = 0.07 + random() * 0.05
+    const tip = random() < tipShare ? 0.85 : 0.15
+    const lean = 0.25 + random() * 0.35
+    const planes = 2 + (random() < 0.5 ? 1 : 0)
+    for (let plane = 0; plane < planes; plane += 1) {
+      const pa = a + (plane * Math.PI) / planes + random() * 0.4
+      const sx = Math.cos(pa) * halfW
+      const sy = Math.sin(pa) * halfW
+      const leanX = Math.cos(a) * h * lean * 0.22
+      const leanY = Math.sin(a) * h * lean * 0.22
+      const nBase: [number, number, number] = [0, 0, 1]
+      const nTip: [number, number, number] = [leanX * 2, leanY * 2, 0.85]
+      addSprayQuad(
+        b,
+        [
+          [cx - sx, cy - sy, 0],
+          [cx + sx, cy + sy, 0],
+          [cx + sx * 1.3 + leanX, cy + sy * 1.3 + leanY, h],
+          [cx - sx * 1.3 + leanX, cy - sy * 1.3 + leanY, h],
+        ],
+        [nBase, nBase, nTip, nTip],
+        uvBox,
+        [0, 0, tip, tip],
+      )
+    }
+  }
+  return b
+}
+
 /** Compact 1–3 m planted conifer seedling branched all the way to z = 0.02. */
 function buildConiferSeedling(seed = 733): Builder {
   const b = makeBuilder(true)
@@ -749,8 +796,8 @@ function buildBoulderCluster(seed = 829): Builder {
 }
 
 /**
- * All 18 procedural BC disturbance, harvested-ground, understory, cutblock-regeneration and terrain-prop
- * models ready for SmartImposter's CPU baker.
+ * All 20 procedural BC disturbance, harvested-ground, understory, cutblock-regeneration, grass and
+ * terrain-prop models ready for SmartImposter's CPU baker. New models go on the end.
  */
 export function buildBcLandscapeModels(): SmartImposterModel[] {
   const pinePalette = drawingPalette('pine')
@@ -987,6 +1034,32 @@ export function buildBcLandscapeModels(): SmartImposterModel[] {
       solid: true,
       ...fromBuilder(buildBoulderCluster(829)),
       palette: { foliage: rgb(78, 96, 62), bark: rgb(128, 126, 122) },
+    },
+
+    // --- Grass carpets (2 models): the Interior's bunchgrass, cured at the tips, and a green meadow ---
+    {
+      id: 'dryGrass',
+      kind: 3,
+      height: 0.55,
+      width: 3.0,
+      cull: 260,
+      lodScale: 0.4,
+      texelScale: 1.6,
+      atlasResolution: 32,
+      ...fromBuilder(buildGrassPatch(1009, 34, 0.55)),
+      palette: { foliage: rgb(132, 136, 76), bark: rgb(204, 186, 128) },
+    },
+    {
+      id: 'meadowGrass',
+      kind: 3,
+      height: 0.6,
+      width: 3.0,
+      cull: 260,
+      lodScale: 0.4,
+      texelScale: 1.6,
+      atlasResolution: 32,
+      ...fromBuilder(buildGrassPatch(1013, 34, 0.12)),
+      palette: { foliage: rgb(78, 110, 52), bark: rgb(152, 150, 98) },
     },
   ]
 }
