@@ -1,5 +1,6 @@
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { ColorField } from '@/components/ui/color-field'
+import { copySymbolStyle, useCopiedSymbolStyle } from '@/components/ui/copied-symbol-style'
 import { CheckboxField, FORM_INPUT_CLASS, NumberField } from '@/components/ui/form-field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -22,9 +23,6 @@ import {
   SYMBOL_GROUND_WIDTH_LIMITS,
   SYMBOL_SIZE_LIMITS,
   SYMBOL_WIDTH_LIMITS,
-  copiedSymbolStyle,
-  copySymbolStyle,
-  onCopiedSymbolStyle,
   parseDashPattern,
   styledAreaSymbol,
   styledLineSymbol,
@@ -198,8 +196,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-const useCopiedLook = () => useSyncExternalStore(onCopiedSymbolStyle, copiedSymbolStyle, () => null)
-
 /** A custom dash typed as lengths. A dash a line cannot draw stays in the box, flagged, until it is fixed. */
 function DashPatternInput({
   label,
@@ -294,7 +290,7 @@ export function SymbolStyleEditor({
   disabled,
   className,
 }: SymbolStyleEditorProps) {
-  const copied = useCopiedLook()
+  const copied = useCopiedSymbolStyle()
   const [notes, setNotes] = useState<{ title: string; lines: string[] } | null>(null)
   const set = <K extends keyof SymbolStyle>(key: K, next: SymbolStyle[K]) => onChange(withSymbolStyle(value, key, next))
   const width = value?.width ?? defaults.width
