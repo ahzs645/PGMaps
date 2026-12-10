@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { lowerSheet, settled } from './visuals-plan-tools'
 
 /**
  * The visual-quality page on phones, short windows and the keyboard: every plan tool stays in reach as the map gets
@@ -58,44 +59,6 @@ async function openPage(page: Page) {
   await page.goto(PAGE_PATH)
   await expect(page.locator('[data-testid="visuals-plan-map"] .maplibregl-canvas')).toBeVisible({ timeout: 60_000 })
   await expect(page.locator('[data-testid="visuals-plan-map"] [data-map-control-overflow]')).toBeVisible()
-}
-
-const sheetHandle = (page: Page) => page.locator('[data-map-mobile-sheet-handle]')
-
-/** On a phone the sheet covers the map: lower it to its peek, as a swipe down does. */
-async function lowerSheet(page: Page) {
-  const handle = sheetHandle(page)
-  if (!(await handle.isVisible())) return
-  if ((await handle.getAttribute('aria-valuenow')) === '0') return
-  const sheetTop = () =>
-    page.evaluate(() => document.querySelector('[data-map-mobile-sheet="true"]')!.getBoundingClientRect().top)
-  await expect(async () => {
-    await handle.focus()
-    await page.keyboard.press('Home')
-    await expect(handle).toHaveAttribute('aria-valuenow', '0')
-    // Down to its peek, not caught part way by a snap the page asked for as a tool closed.
-    expect(await sheetTop()).toBeGreaterThan(page.viewportSize()!.height - 120)
-  }).toPass({ timeout: 15_000 })
-  await settled(page)
-}
-
-/** Waits out the sheet's slide and the stack's refold: the sheet's top and the More button hold still. */
-async function settled(page: Page) {
-  let last = ''
-  await expect
-    .poll(async () => {
-      const now = await page.evaluate(() =>
-        JSON.stringify([
-          Math.round(document.querySelector('[data-map-mobile-sheet="true"]')?.getBoundingClientRect().top ?? 0),
-          document.querySelector('[data-map-control-overflow]')?.getAttribute('data-folded') ?? '',
-          document.querySelector('[data-map-control-overflow]')?.childElementCount ?? 0,
-        ]),
-      )
-      const still = now === last
-      last = now
-      return still
-    })
-    .toBe(true)
 }
 
 /** Whether the control's centre is on screen and nothing else takes a tap there. */

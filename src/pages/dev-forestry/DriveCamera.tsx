@@ -504,11 +504,18 @@ export function DriveCamera(props: Props) {
         <div className={`${props.spot ? '' : 'mt-1.5 '}flex flex-wrap items-center gap-1.5`}>
           {/* Not the `hidden` attribute: the flex class would override it. */}
           {optionsExpanded && (
-            <div className="order-2 flex w-full flex-wrap items-center gap-1.5 sm:order-1 sm:w-auto sm:min-w-0 sm:flex-1">
+            // A narrow view keeps the actions on a row of their own, as a phone does, whatever the window's width: shared
+            // with the speed and the buttons beside it in a pane beside the plan, they were squeezed under the speed.
+            <div
+              className={cn(
+                'order-2 flex w-full flex-wrap items-center gap-1.5',
+                !narrowView && 'sm:order-1 sm:w-auto sm:min-w-0 sm:flex-1',
+              )}
+            >
               {props.actions}
             </div>
           )}
-          <div className="order-1 ml-auto flex items-center gap-1 sm:order-2">
+          <div className={cn('order-1 ml-auto flex items-center gap-1', !narrowView && 'sm:order-2')}>
             {props.onSpeedChange && !props.spot && (
               <StyledSelect
                 aria-label="Driving speed"
