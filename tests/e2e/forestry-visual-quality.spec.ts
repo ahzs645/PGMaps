@@ -416,8 +416,8 @@ test.describe('forestry visual quality', () => {
 
     // Flat ground plus an eye well above it leaves no terrain to hide behind,
     // and a long enough view distance to keep both blocks in range.
-    await setNumberField(page, 'Eye height above the road', '500')
-    await setNumberField(page, 'Max view distance', '40')
+    await setNumberField(page, 'Eye height above the road m', '500')
+    await setNumberField(page, 'Max view distance km', '40')
 
     // Without the assumptions stated the run is provisional and shows no scales.
     await showStep(page, 'design')
@@ -673,7 +673,7 @@ test.describe('forestry visual quality', () => {
     await closeVisualsExport(page)
 
     // Well above the default 1.6 m, and inside the field's own 100 m ceiling.
-    await setNumberField(page, 'Eye height above the road', '90')
+    await setNumberField(page, 'Eye height above the road m', '90')
     await confirmScenarioAssumptions(page)
     await showStep(page, 'design')
     await page.getByRole('button', { name: 'Run visibility' }).click()
@@ -808,8 +808,8 @@ test.describe('forestry visual quality', () => {
     await stubVegetation(page)
     await openPage(page)
 
-    await setNumberField(page, 'Eye height above the road', '500')
-    await setNumberField(page, 'Max view distance', '40')
+    await setNumberField(page, 'Eye height above the road m', '500')
+    await setNumberField(page, 'Max view distance km', '40')
     await confirmScenarioAssumptions(page)
     await showStep(page, 'design')
     await page.getByRole('button', { name: 'Run visibility' }).click()
