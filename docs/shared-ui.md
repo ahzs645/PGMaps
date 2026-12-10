@@ -1428,6 +1428,15 @@ are never pickable.
   toolkit). The picker's layout is the toolkit's own; do not port a third-party picker's design
   into it without checking its licence.
 
+### Raster file formats
+
+- Wherever a person saves a raster, the GeoTIFF format is `RasterFormatField`
+  (`src/components/ui/raster-format-field.tsx`) for the raster's kind (elevation, height, classes,
+  values), with `useRasterFormatChoice(tool, kind)` keeping the choice in this browser. Each option
+  shows its measured storage saving, save speed and whether it is exact; the recommended format
+  comes first. Write the file through `writeGeoTiff` with `formatFor(kind, id)`. Guide:
+  `docs/raster-file-formats.md`.
+
 ### Map style previews
 
 - A dropdown that chooses how a printed map draws its features is `MapStyleField`

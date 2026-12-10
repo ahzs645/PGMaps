@@ -127,7 +127,7 @@ export function RasterFormatField({
       ratings.map((rating) => ({
         value: rating.id,
         label: <FormatRow rating={rating} />,
-        selectedLabel: rating.recommended ? `${rating.label} (recommended)` : rating.label,
+        selectedLabel: rating.label,
         searchText: rating.label,
       })),
     [ratings],
@@ -152,6 +152,8 @@ export function RasterFormatField({
       />
       <div className={cn(insetBox({ padding: 'sm' }), 'grid min-w-0 gap-1')} data-raster-format-chosen={chosen.id}>
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-2xs">
+          {chosen.recommended && <span className="rounded-sm bg-primary/10 px-1 text-primary">Recommended</span>}
+          <span className="text-muted-foreground">{chosen.accuracy}</span>
           <Saving percent={chosen.savedPercent} />
           <span className="inline-flex items-center gap-1">
             Saving <Marks count={chosen.writeSpeed} label="Saving speed" />
