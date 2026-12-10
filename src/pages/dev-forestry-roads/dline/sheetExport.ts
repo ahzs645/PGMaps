@@ -11,7 +11,6 @@ import type { CableLayoutResult, LayoutToAnalyse } from '../cableLayout/cableLay
 import { layoutLimitRows } from '../cableLayout/limits'
 import { DEFAULT_SUPPORT_LAYOUT, layoutRun, savedLayoutToAnalyse, supportLayoutErrors } from '../cableLayout/settings'
 import { editedLayoutToAnalyse } from '../cableLayout/layoutEdit'
-import { shownLayoutResult } from '../cableLayout/useCableLayout'
 import { analyzeCable } from '../engine'
 import { exportGrid } from '../terrain'
 import type { CableLine, RoadProject, TerrainSource } from '../types'
@@ -49,6 +48,11 @@ export interface DLineSheetRequest {
   project: RoadProject
   line: CableLine
   terrain: TerrainSource
+  /**
+   * The result of the layout the chart shows, when one is current (`shownLayoutResult` over the
+   * designer's registry), read on the D-line's own ground; absent or null checks it in the worker.
+   */
+  shownLayout?: (line: CableLine, ground: TerrainSource) => CableLayoutResult | null
   issue: DLineSheetInput['issue']
   stamp?: string
   caveat: string
@@ -66,7 +70,7 @@ export async function prepareDLineSheet(request: DLineSheetRequest): Promise<DLi
   let layout: CableLayoutResult | null = null
   const settings = line.supportLayout ?? DEFAULT_SUPPORT_LAYOUT
   if (line.sagModel === 'mechanics' && line.rigging) {
-    layout = shownLayoutResult(line, ground)
+    layout = request.shownLayout?.(line, ground) ?? null
     const { edited, saved } = settings
     if (!layout && (edited || saved)) {
       const prepared = layoutRun(line, ground, settings)

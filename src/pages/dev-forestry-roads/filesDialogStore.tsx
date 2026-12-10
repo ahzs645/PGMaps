@@ -1,51 +1,20 @@
-import { useState, useSyncExternalStore, type ComponentProps } from 'react'
-import { FilesDialog, type RoadExport } from './FilesDialog'
+import { useMemo, useSyncExternalStore, type ComponentProps } from 'react'
+import { useToolRegistry } from '@/lib/state/web/ToolState'
+import { FilesDialog } from './FilesDialog'
+import { filesDialogStore, type FilesDialogState, type FilesDialogStore } from './state/session'
 
 /**
- * Which Save & export output is open and shown, kept outside the designer page's state. Opening,
- * closing or choosing an output then renders the dialog alone: as page state, each click re-rendered
- * the charts, the cost breakdown and the plan (59–118 ms a click in the dev build).
+ * Which Save & export output is open and shown: `filesDialogAtom` (`state/session.ts`), kept outside
+ * the designer page's state. Opening, closing or choosing an output then renders the dialog alone: as
+ * page state, each click re-rendered the charts, the cost breakdown and the plan (59–118 ms a click
+ * in the dev build).
  */
-export type FilesDialogState = {
-  /** The output the dialog was opened on, or null while it is closed. */
-  output: RoadExport | null
-  /** The output shown; a live lesson reads and sets it. */
-  selected: RoadExport
-  /** The day the dialog was opened (YYYY-MM-DD), printed while the issue stamp has no date. */
-  today: string
-}
+export type { FilesDialogState, FilesDialogStore } from './state/session'
 
-export type FilesDialogStore = {
-  get: () => FilesDialogState
-  subscribe: (listener: () => void) => () => void
-  open: (output: RoadExport, today: string) => void
-  select: (output: RoadExport) => void
-  close: () => void
-}
-
-export function createFilesDialogStore(): FilesDialogStore {
-  let state: FilesDialogState = { output: null, selected: 'project', today: '' }
-  const listeners = new Set<() => void>()
-  const set = (next: Partial<FilesDialogState>) => {
-    if (Object.entries(next).every(([key, value]) => state[key as keyof FilesDialogState] === value)) return
-    state = { ...state, ...next }
-    for (const listener of listeners) listener()
-  }
-  return {
-    get: () => state,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    open: (output, today) => set({ output, selected: output, today }),
-    select: (selected) => set({ selected }),
-    close: () => set({ output: null }),
-  }
-}
-
-/** One store for the component's lifetime. */
+/** The dialog's store over the designer's registry; the same object on every render. */
 export function useFilesDialogStore(): FilesDialogStore {
-  return useState(createFilesDialogStore)[0]
+  const registry = useToolRegistry()
+  return useMemo(() => filesDialogStore(registry), [registry])
 }
 
 const NO_SUBSCRIPTION = () => () => {}

@@ -7,6 +7,7 @@
  *
  * The pure edits live in `cableLayout/layoutEdit.ts` and the comparison in `layoutCompare.ts`.
  */
+import { useToolRegistry } from '@/lib/state/web/ToolState'
 import type { ReactNode } from 'react'
 import { CheckCircle2, CircleDashed, Crosshair, OctagonAlert, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -98,6 +99,7 @@ export function LocateRow({
   edited?: EditedLayout
   children: ReactNode
 }) {
+  const registry = useToolRegistry()
   const focus = useLayoutFocus(line.id)
   const frame = lineFrame(line)
   const pressed = focus?.rowId === rowId
@@ -106,7 +108,7 @@ export function LocateRow({
     const marks = focusMarks(rowId, result, settings, edited ? placementIssues(edited, settings) : [])
     const at = marks.points[0]?.stationM ?? marks.range?.[0]
     const x = at === undefined ? null : chartDistance(frame, Math.min(frame.lengthM, Math.max(0, at)))
-    focusLayoutRow(line.id, rowId, x)
+    focusLayoutRow(registry, line.id, rowId, x)
   }
   return (
     <button

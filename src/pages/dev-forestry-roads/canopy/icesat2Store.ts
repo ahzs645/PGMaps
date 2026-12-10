@@ -1,39 +1,34 @@
 /**
- * ICESat-2 terrain checks made this session, by terrain and road. Never in the project file: the
- * photons are re-read from SlideRule on demand, and a check belongs to the terrain it was made on.
+ * ICESat-2 terrain checks made this session, by terrain and road (`state/icesat2.ts`), read from the
+ * web app's registry so a check outlives its section and the designer's visit, as the module's map
+ * did. Never in the project file: the photons are re-read from SlideRule on demand, and a check
+ * belongs to the terrain it was made on.
  */
-import { useSyncExternalStore } from 'react'
-import type { TerrainMetadata } from '../types'
-import type { Icesat2CheckResult } from './icesat2Check'
+import { Atom } from 'effect/reactivity'
+import { appRegistry, useAppAtomValue } from '@/lib/state/web/appRegistry'
+import { icesat2CheckAtom, icesat2RunAtom, type Icesat2Ask } from '../state/icesat2'
 
-export type Icesat2Run =
-  | { status: 'running'; startedAt: number; bytes: number; stage: string }
-  | { status: 'done'; result: Icesat2CheckResult }
-  | { status: 'error'; message: string }
-
-const runs = new Map<string, Icesat2Run>()
-const listeners = new Set<() => void>()
-
-export const icesat2Key = (
-  terrain: Pick<TerrainMetadata, 'kind' | 'name' | 'resolutionM' | 'sha256'>,
-  alignmentId: string,
-) => `${terrain.kind}:${terrain.sha256 ?? terrain.name}:${terrain.resolutionM}|${alignmentId}`
-
-export function setIcesat2Run(key: string, run: Icesat2Run | null) {
-  if (run) runs.set(key, run)
-  else runs.delete(key)
-  for (const l of listeners) l()
-}
+export { icesat2Key, type Icesat2Run } from '../state/icesat2'
 
 export function getIcesat2Run(key: string) {
-  return runs.get(key) ?? null
-}
-
-const subscribe = (l: () => void) => {
-  listeners.add(l)
-  return () => listeners.delete(l)
+  return appRegistry.get(icesat2RunAtom(key))
 }
 
 export function useIcesat2Run(key: string) {
-  return useSyncExternalStore(subscribe, () => runs.get(key) ?? null)
+  return useAppAtomValue(icesat2RunAtom(key))
+}
+
+/** Starts the check for `key`; the run's state is `useIcesat2Run(key)`. */
+export function startIcesat2Check(key: string, ask: Icesat2Ask) {
+  appRegistry.set(icesat2CheckAtom(key), ask)
+}
+
+/** Cancel: aborts the check's reads and forgets it. */
+export function cancelIcesat2Check(key: string) {
+  appRegistry.set(icesat2CheckAtom(key), Atom.Interrupt)
+}
+
+/** Records why a check could not start. */
+export function setIcesat2Error(key: string, message: string) {
+  appRegistry.set(icesat2RunAtom(key), { status: 'error', message })
 }

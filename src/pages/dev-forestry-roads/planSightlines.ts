@@ -1,28 +1,14 @@
 /**
- * The sightlines the plan draws, handed from the Sight distance section to the plan. The section
- * computes them only while it is open, so it publishes them here and clears them when it closes;
- * the plan reads them without the page threading a prop through the sidebar.
+ * The sightlines the plan draws, handed from the Sight distance section to the plan
+ * (`planSightlinesAtom`, `state/session.ts`). The section computes them only while it is open, so it
+ * publishes them and clears them when it closes; the plan reads them without the page threading a
+ * prop through the sidebar.
  */
-import { useSyncExternalStore } from 'react'
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
+import { planSightlinesAtom } from './state/session'
 
-let current: GeoJSON.FeatureCollection | null = null
-const listeners = new Set<() => void>()
-
-export function setPlanSightlines(next: GeoJSON.FeatureCollection | null) {
-  if (next === current) return
-  current = next
-  for (const listener of listeners) listener()
-}
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-const snapshot = () => current
+/** Sets the sightlines the plan draws (null clears them). */
+export const usePlanSightlinesSetter = () => useAtomSet(planSightlinesAtom)
 
 /** The sightlines to draw on the plan, or null when the Sight distance section is closed or hides them. */
-export function usePlanSightlines() {
-  return useSyncExternalStore(subscribe, snapshot, snapshot)
-}
+export const usePlanSightlines = () => useAtomValue(planSightlinesAtom)
