@@ -1082,7 +1082,8 @@ test.describe('forestry visual quality', () => {
 
   test('previews and saves a comparison without opening the assessment steps', async ({ page }) => {
     // A saved view's capture runs about 35 s on software WebGL (SwiftShader) before the road view sleeps again.
-    test.setTimeout(360_000)
+    // Under load it can take the capture's whole 240 s budget.
+    test.setTimeout(720_000)
     await stubBasemap(page)
     await stubTerrain(page)
     await stubVegetation(page)
@@ -1102,7 +1103,10 @@ test.describe('forestry visual quality', () => {
     await controls.getByRole('button', { name: 'Back 10 m', exact: true }).click()
     await expect(controls.getByLabel('Route position')).toHaveValue(String(previousPosition))
     await page.getByRole('button', { name: 'View opening', exact: true }).click()
-    await expect(controls.getByRole('button', { name: 'Save viewpoint', exact: true })).toBeEnabled({ timeout: 60000 })
+    // A save waits for the whole stand (`saveBlocker`); on software WebGL under load it took past 60 s.
+    await expect(controls.getByRole('button', { name: 'Save viewpoint', exact: true })).toBeEnabled({
+      timeout: 180_000,
+    })
     await page.getByTestId('visuals-road-view').locator('canvas.maplibregl-canvas').press('ArrowRight')
     await controls.getByRole('button', { name: 'Save viewpoint', exact: true }).click()
     // A saved view is named by its planning-note caption, "View from <road> going <direction>".
@@ -1117,6 +1121,13 @@ test.describe('forestry visual quality', () => {
       await row.getByRole('button', { name: 'Reopen saved', exact: true }).click()
     }
     await expect(page.locator('li[data-view-of-interest]')).toHaveCount(1)
+    // The save ends with its analysis sheet's framed capture, which stands the eye camera on the landform's frames and
+    // puts it back after (`captureFramed`). The row reads screenshot-only as soon as the screenshot is in, while that
+    // capture still holds the camera, so wait for the save's own last word before reading or moving the camera.
+    await expect(
+      controls.getByText(/Saved View from .+(analysis sheet is ready|analysis sheet could not be drawn)/),
+      // The capture's own budget, both tries, is FRAMED_CAPTURE_DEADLINE_MS (240 s).
+    ).toBeVisible({ timeout: 250_000 })
     await expect(page.locator('li[data-view-of-interest] [data-capture-state]')).toHaveAttribute(
       'data-capture-state',
       /captured|no-figure|screenshot-only/,
