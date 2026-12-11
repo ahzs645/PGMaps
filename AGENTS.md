@@ -4,6 +4,7 @@
 
 - Only `checks.yml` (typecheck, lint, format, unit tests) and `deploy.yml` (Pages build; deploys on `main`) run automatically.
 - Feature-specific browser or reference suites (forest drought, forestry roads, roads vs native R, MMGIS, Nechako, viewshed and any new one) are `workflow_dispatch` only. Do not add `pull_request` or `push` triggers to them; run them by hand (Actions → Run workflow, choosing the PR branch) when a change needs that evidence.
+- To verify a change locally, run `npm run check:changed` (`--base <ref>`, default `origin/main`; rules in `scripts/check-changed/plan.mjs`): lint, format, related tests, the tests that scan the whole source, and the core, boundary and mobile checks the change reaches. Run the whole `tsc -b` or the full suite only when a change is repository-wide; both stay CI's job. A new test that scans the source goes in its `SOURCE_SCANS`.
 
 ## Core type check
 
