@@ -27,6 +27,8 @@ export default defineConfig({
       'src/**/*.test.mjs',
       'packages/geo-toolkit/src/**/*.test.ts',
       'packages/geo-toolkit/src/**/*.test.mjs',
+      // PGMaps' own lint rules and their allowlist.
+      'scripts/eslint-plugin-pgmaps/**/*.test.mjs',
     ],
   },
 })

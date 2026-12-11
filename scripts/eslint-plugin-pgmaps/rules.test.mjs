@@ -1,0 +1,161 @@
+import { RuleTester } from 'eslint'
+import tseslint from 'typescript-eslint'
+import { afterAll, describe, expect, it } from 'vitest'
+import plugin, { SCOPES } from './index.mjs'
+import { checkAllowlist } from './check-allowlist.mjs'
+
+RuleTester.afterAll = afterAll
+RuleTester.describe = describe
+RuleTester.it = it
+RuleTester.itOnly = it.only
+
+const tester = new RuleTester({
+  languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+})
+
+const run = (name, valid, invalid) =>
+  tester.run(name, plugin.rules[name], {
+    valid: valid.map((code) => ({ code, filename: 'src/x.tsx' })),
+    invalid: invalid.map((code) => ({ code, filename: 'src/x.tsx', errors: [{ messageId: 'use' }] })),
+  })
+
+run(
+  'no-empty-inert',
+  ['<div {...inertProps(hidden)} />', 'node.inert = true', '<div inert={on} />', 'const p = { inert: true }'],
+  ['<div inert="" />', "<div inert={''} />", "const p = { inert: '' }"],
+)
+
+run(
+  'no-color-input',
+  ['<ColorField value={c} onChange={set} />', '<input type="text" />', '<input type={kind} />'],
+  ['<input type="color" />', "<input type={'color'} value={c} />"],
+)
+
+run(
+  'no-native-select',
+  ['<StyledSelect value={v} />', '<select multiple value={v} />', '<select {...props} />'],
+  ['<select value={v} onChange={f}><option /></select>'],
+)
+
+run(
+  'maplibre-namespace-import',
+  [
+    "import * as maplibregl from 'maplibre-gl'",
+    "import { Map } from 'maplibre-gl'",
+    "import type { StyleSpecification } from 'maplibre-gl'",
+  ],
+  ["import maplibregl from 'maplibre-gl'", "import { default as maplibregl } from 'maplibre-gl'"],
+)
+
+run(
+  'no-mapbox-overlay',
+  ['useDeckOverlay(layers)', 'new Overlay()'],
+  ['const o = new MapboxOverlay({ interleaved: true })'],
+)
+
+run(
+  'no-empty-glyphs',
+  [
+    'const style = { version: 8, sources: {}, layers: [] }',
+    "const style = { glyphs: 'https://x/{fontstack}/{range}.pbf' }",
+  ],
+  ["const style = { version: 8, glyphs: '' }"],
+)
+
+run(
+  'no-use-atom-refresh',
+  ["import { useRefresh } from '@/lib/state/web/hooks'", "import { useAtomValue } from '@effect/atom-react'"],
+  ["import { useAtomRefresh } from '@effect/atom-react'"],
+)
+
+run(
+  'no-base-url-data',
+  [
+    "withBase('/data/flatten-pg/sources.json')",
+    '`${import.meta.env.BASE_URL}help?${search}`',
+    '`${import.meta.env.BASE_URL}brand/access.css`',
+    '`${base}data/x.json`',
+  ],
+  [
+    '`${import.meta.env.BASE_URL}data/flatten-pg/sources.json`',
+    '`${import.meta.env.BASE_URL}/data/lidar/`',
+    "import.meta.env.BASE_URL + 'data/x.json'",
+  ],
+)
+
+run(
+  'no-plain-add-image',
+  ['keepSymbolImages(map, images)', "pdf.addImage(url, 'PNG', 0, 0, 10, 10)", 'workbook.addImage({ base64 })'],
+  ['map.addImage(id, image)', 'mapRef.current.addImage(id, image)', 'this.map.addImage(id, image)'],
+)
+
+run(
+  'no-forestry-map-layers',
+  ['<MapFillLayer id="blocks" data={data} />', 'map.getSource(id)'],
+  ["map.addSource('x', { type: 'geojson', data })", "map.addLayer({ id: 'x', type: 'line', source: 'x' })"],
+)
+
+run(
+  'no-static-whitebox',
+  [
+    "const w = await import('whitebox-wasm')",
+    "type Whitebox = typeof import('whitebox-wasm')",
+    "import type { Tool } from 'whitebox-wasm/tools'",
+  ],
+  ["import { initTools } from 'whitebox-wasm/tools'", "import * as whitebox from 'whitebox-wasm'"],
+)
+
+run(
+  'geotiff-through-shared-modules',
+  [
+    'const geotiff = await openGeoTiffModule()',
+    "import { fromArrayBuffer } from 'geotiff'",
+    "import type { GeoTIFF } from 'geotiff'",
+  ],
+  ["const geotiff = await import('geotiff')", "import { writeArrayBuffer } from 'geotiff'"],
+)
+
+run(
+  'no-native-scrollbar-styles',
+  [
+    '<div className="overflow-auto [scrollbar-width:none]" />',
+    "<div className={cn('overflow-x-auto', open && 'p-2')} />",
+    "const label = 'scrollbar-gutter'",
+  ],
+  [
+    '<div className="overflow-auto [scrollbar-gutter:stable]" />',
+    '<div className="[&::-webkit-scrollbar]:hidden" />',
+    "<div className={cn('overflow-auto', 'scrollbar-thin')} />",
+    '<div className={`a ${b} [scrollbar-width:thin]`} />',
+    "<div style={{ scrollbarGutter: 'stable' }} />",
+  ],
+)
+
+describe('the plugin', () => {
+  it('scopes every rule and has a rule for every scope', () => {
+    expect(Object.keys(SCOPES).sort()).toEqual(Object.keys(plugin.rules).sort())
+  })
+
+  it('names what to use instead and a document in every message', () => {
+    for (const [name, rule] of Object.entries(plugin.rules))
+      expect(rule.meta.messages.use, name).toMatch(/(docs\/[\w./-]+\.md|AGENTS\.md)/)
+  })
+})
+
+describe('allowlist.json', () => {
+  it('excuses only files that still break their rule', async () => {
+    expect(await checkAllowlist()).toEqual([])
+  }, 60_000)
+
+  it('fails on a listed file that is clean, missing or under an unknown rule', async () => {
+    const problems = await checkAllowlist({
+      'no-native-select': ['src/lib/dataUrl.ts', 'src/no/such/file.tsx'],
+      'no-such-rule': [],
+    })
+    expect(problems).toEqual([
+      'no-native-select: src/no/such/file.tsx does not exist; remove it from the list',
+      'no-such-rule: no such rule',
+      'no-native-select: src/lib/dataUrl.ts no longer breaks the rule; remove it from allowlist.json',
+    ])
+  }, 60_000)
+})
