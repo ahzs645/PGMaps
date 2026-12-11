@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { choose } from './styled-select'
 import { openRoadPanel } from './road-sidebar'
-import { openProjectLibrary, openRoadProjectFile } from './road-files'
+import { openProjectLibrary, openRoadProjectFile, replaceSavedProjectWhenAsked } from './road-files'
 import {
   createAccessHistoryTrainingProject,
   ACCESS_HISTORY_TRAINING_IDS,
@@ -41,6 +41,8 @@ async function prepare(page: Page, baseURL: string) {
     return route.continue()
   })
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
+  // The tests reopen projects they saved, which asks whether to replace the one this browser holds.
+  await replaceSavedProjectWhenAsked(page)
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   await openProjectLibrary(page)
   await page.getByRole('button', { name: /Browse \d+ example scenarios/ }).click()

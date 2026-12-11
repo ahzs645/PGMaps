@@ -2,6 +2,7 @@ import { openWorkbench } from './road-workbench'
 import { expect, test, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { openRoadPanel } from './road-sidebar'
+import { replaceSavedProjectWhenAsked } from './road-files'
 import { choose, optionEntries, optionLabels } from './styled-select'
 import { BC_ACCESS_EXAMPLES } from '../../src/pages/dev-forestry-roads/bcAccessExamples'
 import { ROAD_SCENARIOS } from '../../src/pages/dev-forestry-roads/scenarios'
@@ -15,6 +16,8 @@ async function openTraining(page: Page) {
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
+  // A test that reopens a project it saved is asked whether to replace the one this browser holds.
+  await replaceSavedProjectWhenAsked(page)
   if ((page.viewportSize()?.width ?? 1512) < 768)
     await expect(page.getByRole('button', { name: 'Main menu', exact: true })).toHaveText('Road design')
   else await expect(page.getByRole('heading', { name: 'Forest road design', exact: true })).toBeVisible()
