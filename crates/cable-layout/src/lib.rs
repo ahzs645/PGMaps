@@ -16,12 +16,17 @@
 //! `cl_analyze` analyses a given layout without searching. `cl_cover` screens a batch of
 //! candidate lines for block coverage (`coverage.rs`): the longest line along each with at most N
 //! supports.
+//!
+//! Off `wasm32` the crate also has a one-call C interface for native callers (`native.rs`,
+//! declared in `include/cable_layout.h`).
 
 pub mod analysis;
 pub mod catenary;
 pub mod codec;
 pub mod context;
 pub mod coverage;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod native;
 pub mod params;
 pub mod search;
 pub mod span;
