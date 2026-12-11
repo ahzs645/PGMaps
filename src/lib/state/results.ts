@@ -65,3 +65,26 @@ export function shownRead<A>(result: AsyncResult.AsyncResult<A, { readonly messa
   const failure = Option.getOrUndefined(AsyncResult.error(result))
   return { data, error: failure ? failure.message : String(Cause.squash(result.cause)) }
 }
+
+/** What a panel shows of a read it can retry: its last value, whether one is going, and its failure. */
+export interface LastRead<A> {
+  /** The last success, kept while the next is read and after a failure. */
+  readonly data: A | undefined
+  /** Before the first answer, or while a newer run is going. */
+  readonly loading: boolean
+  /** A settled failure itself (`Cause.squash`), for a panel that prints it with `String`; else `undefined`. */
+  readonly failure: unknown
+  /** That failure's message (`causeMessage` without a fallback), else `''`. */
+  readonly error: string
+}
+
+/** A read's last value and its settled failure (Nechako's snapshot files and layers, through `useRead`). */
+export function lastRead<A, E>(result: AsyncResult.AsyncResult<A, E>): LastRead<A> {
+  const failure = AsyncResult.isFailure(result) && !result.waiting ? Cause.squash(result.cause) : undefined
+  return {
+    data: Option.getOrUndefined(AsyncResult.value(result)),
+    loading: AsyncResult.isInitial(result) || result.waiting,
+    failure,
+    error: failure === undefined ? '' : failure instanceof Error ? failure.message : String(failure),
+  }
+}

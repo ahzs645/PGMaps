@@ -12,12 +12,18 @@
  *
  * Portable: the worker comes from `analysisWorkerAtom`, given by `state/web.ts`.
  */
-import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import * as Stream from 'effect/Stream'
 import { AsyncResult, Atom } from 'effect/reactivity'
 
-import { noWorker, workerConnection, type WorkerHandle, type WorkerStarter } from '@/lib/state/worker'
+import {
+  exclusiveAsks,
+  noWorker,
+  withErrorText,
+  workerConnection,
+  type ExclusiveConnection,
+  type WorkerStarter,
+} from '@/lib/state/worker'
 import type { ReverseViewshedResult } from '../reverseViewshed'
 import type { AnalysisInput, AnalysisProgress, AnalysisResult, ReverseInput } from '../types'
 
@@ -58,34 +64,10 @@ export const analysisWorkerAtom = Atom.make<WorkerStarter>(noWorker('the visibil
 /** What a worker that stops with no message of its own says. */
 export const WORKER_STOPPED = 'The analysis worker stopped unexpectedly'
 
-/** A worker whose error with no message reads as `text`, as the page said before. */
-export function withErrorText(worker: WorkerHandle, text: string): WorkerHandle {
-  let onerror: WorkerHandle['onerror'] = null
-  return {
-    postMessage: (message, transfer) => worker.postMessage(message, transfer),
-    terminate: () => worker.terminate(),
-    get onmessage() {
-      return worker.onmessage
-    },
-    set onmessage(listener) {
-      worker.onmessage = listener
-    },
-    get onerror() {
-      return onerror
-    },
-    set onerror(listener) {
-      onerror = listener
-      worker.onerror = listener ? (event) => listener({ message: event.message || text }) : null
-    },
-  }
-}
+/** The shared worker, one ask at a time (`exclusiveAsks`): a busy worker is stopped for the next run, an idle one kept. */
+export type AnalysisChannel = ExclusiveConnection<AnalysisAsk, AnalysisReply>
 
-/** The shared worker and whether it holds an unanswered ask (`busy`, the ask's own token). */
-export type AnalysisChannel = {
-  readonly connection: ReturnType<typeof workerConnection<AnalysisAsk, AnalysisReply>>
-  busy: number | null
-  asks: number
-}
+const lastReply = (reply: AnalysisReply) => reply.type !== 'progress'
 
 /** The one analysis worker forward and reverse runs share, stopped when the registry goes. */
 export const analysisChannelAtom = Atom.make((get): AnalysisChannel => {
@@ -95,11 +77,11 @@ export const analysisChannelAtom = Atom.make((get): AnalysisChannel => {
     {
       post: (ask, requestId) => ({ ...ask, requestId }),
       idOf: (reply) => reply.requestId,
-      last: (reply) => reply.type !== 'progress',
+      last: lastReply,
     },
   )
   get.addFinalizer(() => connection.stop())
-  return { connection, busy: null, asks: 0 }
+  return exclusiveAsks(connection, { last: lastReply })
 }).pipe(Atom.keepAlive, Atom.withLabel('visual-quality:analysis-channel'))
 
 /**
@@ -111,27 +93,16 @@ function runStates<S>(
   ask: AnalysisAsk,
   options: { idle: S; running: S; state: (reply: AnalysisReply) => S | null; failed: (message: string) => S },
 ): Stream.Stream<S> {
-  return Stream.suspend(() => {
-    // A worker still working on another run is stopped; an idle one is kept.
-    if (channel.busy !== null) channel.connection.stop('Superseded.')
-    const token = ++channel.asks
-    channel.busy = token
-    const settled = () => {
-      if (channel.busy === token) channel.busy = null
-    }
-    const replies = channel.connection.ask(ask).pipe(
-      Stream.tap((reply) => Effect.sync(() => (reply.type === 'progress' ? undefined : settled()))),
-      Stream.map(options.state),
-      Stream.filter((state): state is S => state !== null),
-      Stream.catchTags({
-        // Another run or Cancel stopped the worker: this run reads as cancelled.
-        WorkerStopped: () => Stream.fromEffect(Effect.sync(settled)).pipe(Stream.map(() => options.idle)),
-        WorkerFailure: (failure) =>
-          Stream.fromEffect(Effect.sync(settled)).pipe(Stream.map(() => options.failed(failure.message))),
-      }),
-    )
-    return Stream.concat(Stream.succeed(options.running), replies)
-  })
+  const replies = channel.ask(ask).pipe(
+    Stream.map(options.state),
+    Stream.filter((state): state is S => state !== null),
+    Stream.catchTags({
+      // Another run or Cancel stopped the worker: this run reads as cancelled.
+      WorkerStopped: () => Stream.succeed(options.idle),
+      WorkerFailure: (failure) => Stream.succeed(options.failed(failure.message)),
+    }),
+  )
+  return Stream.concat(Stream.succeed(options.running), replies)
 }
 
 /** The forward run: written the scene's input, it runs. Reset (Cancel) puts it back to idle. */

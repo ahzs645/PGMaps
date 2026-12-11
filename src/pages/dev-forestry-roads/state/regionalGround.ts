@@ -8,6 +8,7 @@
  */
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
+import { capabilityAtom, refusing } from '@/lib/state/capability'
 import { boxHolds, regionalBox } from '../groundBoxes'
 import type { TerrainMetadata, TerrainSource } from '../types'
 
@@ -22,9 +23,9 @@ export interface RegionalLoader {
   ): Promise<{ metadata: Pick<TerrainMetadata, 'bounds' | 'resolutionM' | 'name'>; source: TerrainSource }>
 }
 
-export const regionalLoaderAtom = Atom.make<RegionalLoader>({
-  load: () => Promise.reject(Error('No regional DEM reader was given.')),
-}).pipe(Atom.keepAlive, Atom.withLabel('road-design:regional-loader'))
+export const regionalLoaderAtom = capabilityAtom<RegionalLoader>('road-design:regional-loader', {
+  load: refusing('No regional DEM reader was given.'),
+})
 
 /** The box the roads need the regional DEM over, and its key (corners to five decimals); null when it is not read. */
 export interface RegionalAsk {

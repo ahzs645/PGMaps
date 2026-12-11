@@ -235,3 +235,76 @@ export function workerConnection<Ask extends object, Reply>(
     waiting: () => waiting.size,
   }
 }
+
+/**
+ * A worker whose error event carries no message reads as `text` (the browser gives none when a
+ * worker's script fails to load or it dies). Visual quality's analysis worker: "The analysis worker
+ * stopped unexpectedly", as the page said before.
+ */
+export function withErrorText(worker: WorkerHandle, text: string): WorkerHandle {
+  let onerror: WorkerHandle['onerror'] = null
+  return {
+    postMessage: (message, transfer) => worker.postMessage(message, transfer),
+    terminate: () => worker.terminate(),
+    get onmessage() {
+      return worker.onmessage
+    },
+    set onmessage(listener) {
+      worker.onmessage = listener
+    },
+    get onerror() {
+      return onerror
+    },
+    set onerror(listener) {
+      onerror = listener
+      worker.onerror = listener ? (event) => listener({ message: event.message || text }) : null
+    },
+  }
+}
+
+/** A shared worker that works on one ask at a time (`exclusiveAsks`). */
+export interface ExclusiveConnection<Ask, Reply> {
+  readonly connection: WorkerConnection<Ask, Reply>
+  /**
+   * Asks alone: a worker still working on an earlier ask is stopped first (that ask fails with
+   * `WorkerStopped(reason)`), and an idle one is kept, with what it has read.
+   */
+  readonly ask: (
+    message: Ask,
+    options?: { transfer?: Transfer[] },
+  ) => Stream.Stream<Reply, WorkerFailure | WorkerStopped>
+  /** Whether an ask is unanswered: the worker is working, or was when its ask was interrupted. */
+  readonly busy: () => boolean
+}
+
+/**
+ * One ask at a time over `connection`, for a worker with no safe point to stop work from inside (a
+ * sightline loop) and no `cancel`: a newer ask stops a busy worker and keeps an idle one. Each ask
+ * takes a token; its last reply, its failure or a stop frees it. An ask interrupted before its last
+ * reply (Cancel, its atom let go) leaves the worker busy, because the worker is still working on it:
+ * the next ask stops it. Visual quality's forward and reverse runs (`dev-forestry/state/analysis.ts`).
+ */
+export function exclusiveAsks<Ask extends object, Reply>(
+  connection: WorkerConnection<Ask, Reply>,
+  options: { readonly last: (reply: Reply) => boolean; readonly reason?: string },
+): ExclusiveConnection<Ask, Reply> {
+  let busy: number | null = null
+  let asks = 0
+  return {
+    connection,
+    busy: () => busy !== null,
+    ask: (message, askOptions) =>
+      Stream.suspend(() => {
+        if (busy !== null) connection.stop(options.reason ?? 'Superseded.')
+        const token = ++asks
+        busy = token
+        const settled = Effect.sync(() => {
+          if (busy === token) busy = null
+        })
+        return connection.ask(message, askOptions).pipe(
+          Stream.tap((reply) => (options.last(reply) ? settled : Effect.void)),
+          Stream.tapError(() => settled),
+        )
+      }),
+  }
+}

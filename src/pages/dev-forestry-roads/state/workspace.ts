@@ -9,6 +9,7 @@
  * Portable: no React, no browser global.
  */
 import { Atom } from 'effect/reactivity'
+import { undoStatusOf } from '@/lib/state/undo'
 import type { RoadProject } from '../types'
 import {
   addCheckpoint,
@@ -180,8 +181,7 @@ export const shownTimelineAtom = Atom.make((get): ShownTimeline | null => {
   return {
     project: timeline.project,
     revision: timeline.revision,
-    canUndo: timeline.history.past.length > 0,
-    canRedo: timeline.history.future.length > 0,
+    ...undoStatusOf(timeline.history),
     checkpoints: timeline.checkpoints,
   }
 }).pipe(

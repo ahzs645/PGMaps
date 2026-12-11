@@ -13,9 +13,10 @@
  *
  * Every command takes the designer's registry (`useCableLayoutStore`), never a module-level one.
  */
-import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import { Atom, type AtomRegistry } from 'effect/reactivity'
+import { capabilityAtom, refusing } from '@/lib/state/capability'
+import { afterQuiet } from '@/lib/state/quiet'
 import type { CableLayoutInput, CableLayoutResult, LayoutToAnalyse } from '../cableLayout/cableLayout'
 import { EDIT_CHECK_DELAY_MS } from '../cableLayout/layoutEdit'
 
@@ -39,12 +40,12 @@ export const OUTSIDE_DESIGNER =
   'This cable component is rendered outside the road designer’s ToolState, so it has no cable-layout worker: ' +
   'render it inside the designer’s page, or give `cableLayoutClientAtom` in a test registry.'
 
-const noClient = () => Promise.reject(Error(OUTSIDE_DESIGNER))
+const noClient = refusing(OUTSIDE_DESIGNER)
 
-export const cableLayoutClientAtom = Atom.make<CableLayoutClient>({ search: noClient, analyze: noClient }).pipe(
-  Atom.keepAlive,
-  Atom.withLabel('road-design:cable-layout-client'),
-)
+export const cableLayoutClientAtom = capabilityAtom<CableLayoutClient>('road-design:cable-layout-client', {
+  search: noClient,
+  analyze: noClient,
+})
 
 const message = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback)
 
@@ -206,14 +207,14 @@ export const editCheckRunAtom = Atom.family((cableId: string) =>
     const write = (entry: EditCheckEntry) =>
       get.registry.update(editChecksAtom, (map) => withCheck(map, cableId, entry))
     write({ lineKey, checkKey, status: 'pending', last })
-    return Effect.sleep(Duration.millis(ask.delayMs)).pipe(
-      Effect.andThen(Effect.sync(() => write({ lineKey, checkKey, status: 'running', last }))),
-      Effect.andThen(
-        Effect.tryPromise({
-          try: (signal) => client.analyze(ask.input, ask.layout, { signal }),
-          catch: (error): string => message(error, 'The layout check failed.'),
-        }),
-      ),
+    return afterQuiet(
+      ask.delayMs,
+      Effect.tryPromise({
+        try: (signal) => client.analyze(ask.input, ask.layout, { signal }),
+        catch: (error): string => message(error, 'The layout check failed.'),
+      }),
+      Effect.sync(() => write({ lineKey, checkKey, status: 'running', last })),
+    ).pipe(
       Effect.map((result) => {
         write({ lineKey, checkKey, status: 'done', result, last: { lineKey, checkKey, result } })
         return result

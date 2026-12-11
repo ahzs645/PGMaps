@@ -12,14 +12,16 @@
  * promise, not an Effect fiber: its answer lands in the same microtask the hook's did, which the
  * panels' tests (and a status that answers at once) rely on.
  *
- * Each read is numbered (`asked`), and the state says which read its answer came from (`answerOf`),
- * so a panel that mounts can ignore every answer asked before it (`state/web.tsx`,
- * `usePortalStatus`), as its own read on mount did.
+ * Each read is numbered (`asked`, `numberedReads` in `@/lib/state/numberedReads`), and the state
+ * says which read its answer came from (`answerOf`), so a panel that mounts can ignore every answer
+ * asked before it (`state/web.tsx`, `usePortalStatus`, through `useJoinedRead`), as its own read on
+ * mount did.
  *
  * The connection itself (the gateway's status read, its window event, focus and visibility) is
  * given by the web bindings (`state/web.tsx`), so this module names no browser global.
  */
 import { Atom } from 'effect/reactivity'
+import { numberedReads, type NumberedRead } from '@/lib/state/numberedReads'
 
 /** The gateway's answer (`PortalConnectionStatus`). */
 export interface PortalStatus {
@@ -54,15 +56,13 @@ export const portalConnectionAtom = Atom.make<PortalConnection>(noConnection).pi
   Atom.withLabel('nechako:portal-connection'),
 )
 
-export interface PortalStatusState {
+export interface PortalStatusState extends NumberedRead {
   /** The last answer, with logged-in, write and admin dropped since a change; none after a failed read. */
   readonly status: PortalStatus | undefined
   /** Whether the portal was reached through the gateway when that answer came. */
   readonly throughGateway: boolean
   /** The last read's failure, as the read gave it. */
   readonly failure: unknown
-  /** Reads asked so far: the read now going (or last asked) is number `asked`. */
-  readonly asked: number
   /** Which read `status` (or `failure`) answered, 0 before any. A change keeps it: what it drops is still that answer. */
   readonly answerOf: number
   /** Bumped on each connection change, so panels holding private state remount. */
@@ -76,27 +76,20 @@ const SIGNED_OUT = { loggedIn: false, canWrite: false, isAdmin: false } as const
 /** Read while some panel reads it: the listeners and any read still going end when the last goes. */
 export const portalStatusAtom = Atom.make((get): PortalStatusState => {
   const connection = get(portalConnectionAtom)
-  let reading: AbortController | undefined
+  const reads = numberedReads()
   let current: PortalStatusState
   const set = (next: Partial<PortalStatusState>) => {
     current = { ...current, ...next }
     get.setSelf(current)
   }
-  const stopReading = () => {
-    reading?.abort()
-    reading = undefined
-  }
   const read = (changed: boolean): Promise<unknown> => {
-    stopReading()
-    const controller = new AbortController()
-    reading = controller
+    const { number: asked, signal } = reads.next()
     // Numbered without telling the panels: only an answer changes what they show.
-    const asked = current.asked + 1
     current = { ...current, asked }
     const bump = changed ? 1 : 0
-    return connection.status(controller.signal).then(
+    return connection.status(signal).then(
       (status) => {
-        if (controller.signal.aborted) return
+        if (signal.aborted) return
         set({
           status,
           throughGateway: connection.throughGateway(),
@@ -107,7 +100,7 @@ export const portalStatusAtom = Atom.make((get): PortalStatusState => {
         })
       },
       (failure) => {
-        if (controller.signal.aborted) return
+        if (signal.aborted) return
         set({ status: undefined, failure, answerOf: asked, revision: current.revision + bump })
         return failure
       },
@@ -127,14 +120,14 @@ export const portalStatusAtom = Atom.make((get): PortalStatusState => {
       // Drop logged-in, write and admin before waiting for the gateway: a slow read must not keep the
       // old identity. Whether the gateway is there at all is not the identity's, so it stays.
       set({ status: current.status && { ...current.status, ...SIGNED_OUT }, revision: current.revision + 1 })
-      stopReading()
+      reads.stop()
       // While the session changes hands, its status may still describe the previous identity.
       if (detail.reason === 'session-changing' || detail.sourceReason === 'session-changing') return
       void read(true)
     }),
   )
   get.addFinalizer(connection.onPeek(() => void read(false)))
-  get.addFinalizer(stopReading)
+  get.addFinalizer(reads.stop)
   void read(false)
   return current
 }).pipe(Atom.withLabel('nechako:portal-status'))

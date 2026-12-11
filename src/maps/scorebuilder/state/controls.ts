@@ -10,6 +10,7 @@
  */
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
+import { undoStatusAtom } from '@/lib/state/undo'
 import { applyAction, startHistory, type ControlHistory } from '../lib/controlHistory'
 import { decodeScoreBuilderShareState, type ScoreBuilderShareState } from '../lib/shareState'
 import { createInitialScoreBuilderState, type ScoreBuilderControlState } from '../hooks/scoreBuilderReducer'
@@ -24,19 +25,8 @@ export const controlStateAtom = Atom.make((get): ScoreBuilderControlState => get
   Atom.withLabel('scorebuilder:control-state'),
 )
 
-export interface HistoryStatus {
-  readonly canUndo: boolean
-  readonly canRedo: boolean
-}
-
 /** Whether Undo and Redo have a step, changing only when one of the two does. */
-export const historyStatusAtom = Atom.make((get): HistoryStatus => {
-  const { past, future } = get(controlHistoryAtom)
-  return { canUndo: past.length > 0, canRedo: future.length > 0 }
-}).pipe(
-  Atom.withEquality((a: HistoryStatus, b: HistoryStatus) => a.canUndo === b.canUndo && a.canRedo === b.canRedo),
-  Atom.withLabel('scorebuilder:history-status'),
-)
+export const historyStatusAtom = undoStatusAtom(controlHistoryAtom, (history) => history, 'scorebuilder:history-status')
 
 /** The share link's token (`s`) the page was opened with, if any; read once, at mount. */
 export const shareTokenAtom = Atom.make<string | null>(null).pipe(

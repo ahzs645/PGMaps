@@ -10,6 +10,7 @@
  */
 import * as Effect from 'effect/Effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
+import { afterQuiet } from '@/lib/state/quiet'
 import type { ReviewScopeId } from '@/lib/legal/review/scopes'
 import { emptyReviewFile, type ReviewFile } from '../reviewFile'
 
@@ -62,8 +63,10 @@ export const reviewSaveAtom = Atom.make((get) => {
   const file = get(reviewFileAtom)
   if (!get(savingAtom)) return Effect.succeed<SaveOutcome>('off')
   const store = get(reviewStoreAtom)
-  return Effect.sleep(SAVE_DELAY_MS).pipe(
-    Effect.andThen(Effect.tryPromise(() => store.keep(file))),
+  return afterQuiet(
+    SAVE_DELAY_MS,
+    Effect.tryPromise(() => store.keep(file)),
+  ).pipe(
     Effect.as<SaveOutcome>('kept'),
     Effect.catch(() => Effect.succeed<SaveOutcome>('failed')),
   )

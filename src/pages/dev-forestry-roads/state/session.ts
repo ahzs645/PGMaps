@@ -9,6 +9,7 @@
  *   the plan while it is open.
  */
 import { Atom, type AtomRegistry } from 'effect/reactivity'
+import { atomStore, sameFields } from '@/lib/state/atomStore'
 import type { RoadExport } from '../exportCatalog'
 
 export type FilesDialogState = {
@@ -34,18 +35,16 @@ export type FilesDialogStore = {
 }
 
 /**
- * `filesDialogAtom` in a registry as the store the page and a live lesson call: a handler reads it
- * when it runs, and a change that changes nothing keeps the state object and tells nobody.
+ * `filesDialogAtom` in a registry as the store the page and a live lesson call (`atomStore`): a
+ * handler reads it when it runs, and a change that changes nothing keeps the state object and tells
+ * nobody.
  */
 export function filesDialogStore(registry: AtomRegistry.AtomRegistry): FilesDialogStore {
-  const set = (next: Partial<FilesDialogState>) => {
-    const state = registry.get(filesDialogAtom)
-    if (Object.entries(next).every(([key, value]) => state[key as keyof FilesDialogState] === value)) return
-    registry.set(filesDialogAtom, { ...state, ...next })
-  }
+  const store = atomStore(registry, filesDialogAtom, sameFields)
+  const set = (next: Partial<FilesDialogState>) => store.set({ ...store.get(), ...next })
   return {
-    get: () => registry.get(filesDialogAtom),
-    subscribe: (listener) => registry.subscribe(filesDialogAtom, () => listener()),
+    get: store.get,
+    subscribe: store.subscribe,
     open: (output, today) => set({ output, selected: output, today }),
     select: (selected) => set({ selected }),
     close: () => set({ output: null }),

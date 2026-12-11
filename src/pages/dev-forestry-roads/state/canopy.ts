@@ -7,6 +7,7 @@
  */
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
+import { capabilityAtom, refusing } from '@/lib/state/capability'
 import {
   chmImageryDates,
   corridorSummary,
@@ -23,12 +24,12 @@ export interface CanopyReader {
   corridor(box: LonLatBounds): Promise<CanopyGrid>
 }
 
-const noReader = () => Promise.reject(Error('No canopy height reader was given.'))
+const noReader = refusing('No canopy height reader was given.')
 
-export const canopyReaderAtom = Atom.make<CanopyReader>({ dates: noReader, corridor: noReader }).pipe(
-  Atom.keepAlive,
-  Atom.withLabel('road-design:canopy-reader'),
-)
+export const canopyReaderAtom = capabilityAtom<CanopyReader>('road-design:canopy-reader', {
+  dates: noReader,
+  corridor: noReader,
+})
 
 export interface CanopyDates {
   from: string

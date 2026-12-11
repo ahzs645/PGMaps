@@ -9,10 +9,12 @@
  * the listeners and live query end when the last panel reading them goes.
  */
 import { useAtomValue } from '@effect/atom-react'
-import * as Cause from 'effect/Cause'
-import * as Option from 'effect/Option'
-import { AsyncResult, type Atom } from 'effect/reactivity'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type * as Cause from 'effect/Cause'
+import { AsyncResult } from 'effect/reactivity'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { answeredSince } from '@/lib/state/numberedReads'
+import { causeMessage } from '@/lib/state/results'
+import { useJoinedRead, useRead } from '@/lib/state/web/hooks'
 import { ToolState, useToolRegistry } from '@/lib/state/web/ToolState'
 import {
   getPortalConnectionMode,
@@ -37,7 +39,7 @@ import {
 import { fetchJson } from '@/lib/fetchJson'
 import { loadNechakoBoundary } from '../data/boundary'
 import { loadSnapshotCapabilities, SHOWCASE_BASE } from '../data/showcase'
-import { snapshotFileAtom, snapshotLayersAtom, type SnapshotLayers } from './catalogue'
+import { snapshotFileAtom, snapshotLayersAtom } from './catalogue'
 import { localWorkbenchRecordsAtom, localWorkbenchStoreAtom } from './localWorkbench'
 import {
   portalConnectionAtom,
@@ -51,13 +53,9 @@ import { nechakoReadsAtom, type NechakoReads } from './workspace'
 /** GET status observes idle expiry without allocating sessions or extending their idle clock. */
 const PEEK_EVERY_MS = 60000
 
-/** Each registry's peek listeners, asked by a panel joining a session another panel holds. */
-const joinPeeks = new WeakMap<PortalConnection, Set<() => void>>()
-
-/** The browser's portal connection, one for each registry so a join peeks only its own session. */
+/** The browser's portal connection, one for each registry. */
 function browserConnection(): PortalConnection {
-  const peeks = new Set<() => void>()
-  const connection: PortalConnection = {
+  return {
     status: (signal) => getPortalConnectionStatus(signal),
     throughGateway: () => getPortalConnectionMode() === 'gateway',
     onChange: (listener) => {
@@ -72,7 +70,6 @@ function browserConnection(): PortalConnection {
       const peekWhileVisible = () => {
         if (isHostedPortalGateway() && document.visibilityState !== 'hidden') listener()
       }
-      peeks.add(listener)
       const [target, page] = [window, document]
       const poll = isHostedPortalGateway() ? target.setInterval(peekWhileVisible, PEEK_EVERY_MS) : undefined
       target.addEventListener('focus', peekWhileVisible)
@@ -81,12 +78,9 @@ function browserConnection(): PortalConnection {
         if (poll !== undefined) target.clearInterval(poll)
         target.removeEventListener('focus', peekWhileVisible)
         page.removeEventListener('visibilitychange', peekWhileVisible)
-        peeks.delete(listener)
       }
     },
   }
-  joinPeeks.set(connection, peeks)
-  return connection
 }
 
 const browserWorkbench = { list: listLocalWorkbench, subscribe: subscribeLocalWorkbench }
@@ -112,21 +106,11 @@ export function NechakoState({ children }: { children: ReactNode }) {
 }
 
 /**
- * Joins the route's status read. The first panel's mount is the read's own; a panel that mounts while
- * another holds it (or just after the last let go, before the registry drops it) peeks the status
- * again. Returns the first read whose answer this panel may show: any earlier one was asked before
- * it mounted.
+ * Joins the route's status read (`useJoinedRead`): a panel that mounts while another holds it reads
+ * the status again, in this registry only. Returns the first read whose answer this panel may show.
  */
-function useJoinedStatus() {
-  const registry = useToolRegistry()
-  const [joined] = useState(() => registry.getNodes().has(portalStatusAtom))
-  // Reading builds the status read when this panel is the first, which asks read 1.
-  const [firstFresh] = useState(() => registry.get(portalStatusAtom).asked + (joined ? 1 : 0))
-  useEffect(() => {
-    if (joined) joinPeeks.get(registry.get(portalConnectionAtom))?.forEach((peek) => peek())
-  }, [joined, registry])
-  return firstFresh
-}
+const useJoinedStatus = () =>
+  useJoinedRead(portalStatusAtom, { asked: (state) => state.asked, peek: (state) => void state.check() })
 
 /**
  * What the portal connection allows now, shared by every panel that asks. A panel joining a session
@@ -151,7 +135,7 @@ export function usePortalStatus(): {
 } {
   const firstFresh = useJoinedStatus()
   const state = useAtomValue(portalStatusAtom)
-  const fresh = state.answerOf > 0 && state.answerOf >= firstFresh
+  const fresh = answeredSince(state, firstFresh)
   return {
     status: fresh ? state.status : undefined,
     failure: fresh ? state.failure : undefined,
@@ -170,25 +154,15 @@ export function useLocalWorkbenchList(kind?: LocalWorkbenchKind) {
   const reload = useCallback(() => registry.refresh(atom), [atom, registry])
   return useMemo(() => {
     const loading = AsyncResult.isInitial(result) || result.waiting
-    if (AsyncResult.isFailure(result)) {
-      const reason = Cause.squash(result.cause)
-      return {
-        records: NO_RECORDS,
-        loading,
-        error: reason instanceof Error ? reason.message : String(reason),
-        reload,
-      }
-    }
+    if (AsyncResult.isFailure(result))
+      return { records: NO_RECORDS, loading, error: causeMessage(result.cause), reload }
     const records = AsyncResult.isSuccess(result) ? (result.value as LocalWorkbenchRecord[]) : NO_RECORDS
     return { records, loading, error: '', reload }
   }, [reload, result])
 }
 
 /** A failed first read's message, as the native portal prints it. */
-export function portalStartMessage(cause: Cause.Cause<unknown>) {
-  const reason = Cause.squash(cause)
-  return reason instanceof Error ? reason.message : String(reason)
-}
+export const portalStartMessage = (cause: Cause.Cause<unknown>) => causeMessage(cause)
 
 /** The workspace's copies of the portal's source and layer types stay the portal's (`data/portalTypes.ts`). */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
@@ -198,24 +172,6 @@ const portalTypesMatch: [
   Same<WmsCapabilities, WorkspaceWmsCapabilities>,
 ] = [true, true, true]
 void portalTypesMatch
-
-/** A read's last value, whether it is going, its failure (as `errorText` prints it) and its retry. */
-function useRead<A>(atom: Atom.Atom<AsyncResult.AsyncResult<A, unknown>>) {
-  const registry = useToolRegistry()
-  const result = useAtomValue(atom)
-  const retry = useCallback(() => registry.refresh(atom), [atom, registry])
-  return useMemo(() => {
-    const failure = AsyncResult.isFailure(result) && !result.waiting ? Cause.squash(result.cause) : undefined
-    return {
-      data: Option.getOrUndefined(AsyncResult.value(result)),
-      loading: AsyncResult.isInitial(result) || result.waiting,
-      /** The failure itself, for a panel that prints it with `String`. */
-      failure,
-      error: failure === undefined ? '' : failure instanceof Error ? failure.message : String(failure),
-      retry,
-    }
-  }, [result, retry])
-}
 
 /**
  * A bundled snapshot file (`state/catalogue.ts`), read once a visit for every panel. `T` is what the
@@ -228,5 +184,5 @@ export function useSnapshotFile<T>(name: string) {
 
 /** Every snapshot service's layers, for Search (`snapshotLayersAtom`). */
 export function useSnapshotLayers() {
-  return useRead<SnapshotLayers>(snapshotLayersAtom)
+  return useRead(snapshotLayersAtom)
 }

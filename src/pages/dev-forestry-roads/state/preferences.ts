@@ -9,6 +9,7 @@
  * stores did before.
  */
 import { Atom } from 'effect/reactivity'
+import { capabilityAtom } from '@/lib/state/capability'
 import { BARE_EARTH_LOOKS, type TerrainLook } from '@/lib/rasterSources/terrain'
 import { DEFAULT_ROAD_COLOURING, isRoadColourMode, parseRoadColouring, type RoadColouring } from '../roadColouring'
 import { EMPTY_PREFERENCES, parseCostPreferences, type CostPreferences } from '../costPlaces/costPreferences'
@@ -30,10 +31,7 @@ export const sessionOnlyStorage: PreferenceStorage = {
   remove: () => {},
 }
 
-export const preferenceStorageAtom = Atom.make<PreferenceStorage>(sessionOnlyStorage).pipe(
-  Atom.keepAlive,
-  Atom.withLabel('road-design:preference-storage'),
-)
+export const preferenceStorageAtom = capabilityAtom('road-design:preference-storage', sessionOnlyStorage)
 
 /** The storage keys, unchanged from the stores they replace. */
 export const ROAD_COLOURING_KEY = 'pgmaps-road-colouring'
