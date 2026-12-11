@@ -7,8 +7,21 @@ import { scoreRegionRowsWithBcEnviroScreen } from '../lib/bcEnviroScreenScoring'
 import { computePopulationWeightedEquitySummary, type PopulationWeightedEquitySummary } from '../lib/populationSummary'
 import { getActivePresetKey, scoreDataSourcesEqual, scoreWeightsEqual } from '../lib/presets'
 import { getScoreDrivers } from '../lib/scoreDrivers'
-import { clampScore, scoreRegionRows, type MetricValueListMap, type RegionMetricRow } from '../lib/scoring'
-import { buildScoreBandSummary, rankStability, summarizeScores } from '../lib/scoreSummaries'
+import {
+  clampScore,
+  rankRegionScores,
+  scoreRegionRows,
+  type MetricValueListMap,
+  type RegionMetricRow,
+} from '../lib/scoring'
+import { buildScoreBandSummary, summarizeScores } from '../lib/scoreSummaries'
+import {
+  perturbedTrialWeights,
+  scenarioComparisonOf,
+  stressTestRegions,
+  type RankRegions,
+  type TrialRegion,
+} from '../lib/scoreTrials'
 import { computeMedian } from '../lib/spatial'
 import {
   METRIC_CATEGORY_LABELS,
@@ -33,13 +46,11 @@ const RANK_CONFIDENCE_BY_STABILITY: Record<RobustnessResult['stability'], Scored
   sensitive: 'Sensitive result',
 }
 
-interface RegionStressTest {
-  entry: ScoredBoundaryRegion
-  medianRank: number
-  rankInterval: [number, number]
-  scoreInterval: [number, number]
-  stability: RobustnessResult['stability']
-}
+/** The recipe every index is compared with in the equity audit and the scenario comparison. */
+const REFERENCE_PRESET = SCORE_PRESETS.find((preset) => preset.key === 'balancedCoverage') || SCORE_PRESETS[0]
+
+/** Methods `scoreRegionRows` scores, which `rankRegionScores` can rank without building whole regions. */
+const RANKABLE_AGGREGATIONS = new Set(['additive', 'geometric', 'accessThreshold', 'cumulativeBurden'])
 
 export interface ScoreBuilderResultsOptions {
   control: ScoreBuilderControlState
@@ -172,6 +183,36 @@ export function useScoreBuilderResults({
 
   const unfilteredScoredRegions = useMemo<ScoredBoundaryRegion[]>(() => scoreRows(weights), [scoreRows, weights])
 
+  // The stress tests and scenario trials read only each pass's order and scores, and run dozens of
+  // passes for every weight change: `rankRegionScores` gives the same order and scores without
+  // building whole regions or normalizing again. Other methods take the full pass.
+  const rankRows = useCallback<RankRegions>(
+    (weightMap, settings = methodSettings) =>
+      RANKABLE_AGGREGATIONS.has(settings.aggregation)
+        ? rankRegionScores({
+            rows: regionMetricRows,
+            weights: weightMap,
+            settings,
+            metricRanges,
+            metricValueLists,
+            metrics: activeMetricDefinitions,
+          })
+        : scoreRows(weightMap, settings),
+    [activeMetricDefinitions, methodSettings, metricRanges, metricValueLists, regionMetricRows, scoreRows],
+  )
+
+  // The reference recipe's scoring does not depend on the weights being edited.
+  const referenceRegionScores = useMemo<ScoredBoundaryRegion[]>(
+    () => (REFERENCE_PRESET ? scoreRows(REFERENCE_PRESET.weights) : []),
+    [scoreRows],
+  )
+
+  // One set of perturbation trials for both the stress tests and the scenario comparison.
+  const perturbationTrials = useMemo<TrialRegion[][]>(() => {
+    if (!methodSettings.sensitivity || !unfilteredScoredRegions.length) return []
+    return perturbedTrialWeights(weights, activeMetricDefinitions).map((trialWeights) => rankRows(trialWeights))
+  }, [activeMetricDefinitions, methodSettings.sensitivity, rankRows, unfilteredScoredRegions.length, weights])
+
   const filterThresholds = useMemo(() => {
     const crimeValues = unfilteredScoredRegions
       .map((entry) => entry.metrics.crimePerCapita)
@@ -210,11 +251,8 @@ export function useScoreBuilderResults({
       rank: index + 1,
       rankInterval: [index + 1, index + 1] as [number, number],
     }))
-    const referencePreset = SCORE_PRESETS.find((preset) => preset.key === 'balancedCoverage') || SCORE_PRESETS[0]
     const referenceById = new Map(
-      referencePreset
-        ? scoreRows(referencePreset.weights).map((entry, index) => [entry.region.id, { ...entry, rank: index + 1 }])
-        : [],
+      referenceRegionScores.map((entry, index) => [entry.region.id, { ...entry, rank: index + 1 }]),
     )
     return ranked.map((row) => {
       const reference = referenceById.get(row.region.id)
@@ -248,62 +286,22 @@ export function useScoreBuilderResults({
         },
       }
     })
-  }, [filterThresholds, scoreFilters, scoreRows, unfilteredScoredRegions])
+  }, [filterThresholds, referenceRegionScores, scoreFilters, unfilteredScoredRegions])
 
   // Every ranked region is stress-tested, so the rank and score intervals in the panels
   // and exports are measured, not placeholders. The Robustness tab lists the top of them.
-  const stressTests = useMemo<RegionStressTest[]>(() => {
-    if (!methodSettings.sensitivity || !rankedRegions.length) return []
-    const eligibleIds = new Set(rankedRegions.map((entry) => entry.region.id))
-    const rankSamples = new Map<string, number[]>()
-    const scoreSamples = new Map<string, number[]>()
-    rankedRegions.forEach((entry) => {
-      rankSamples.set(entry.region.id, [entry.rank])
-      scoreSamples.set(entry.region.id, [entry.score])
-    })
-
-    const sampleRows = (rows: ScoredBoundaryRegion[]) => {
-      rows
-        .filter((entry) => eligibleIds.has(entry.region.id))
-        .forEach((entry, index) => {
-          rankSamples.get(entry.region.id)?.push(index + 1)
-          scoreSamples.get(entry.region.id)?.push(entry.score)
-        })
-    }
-
-    for (let trial = 0; trial < 24; trial += 1) {
-      const perturbedWeights = { ...weights }
-      activeMetricDefinitions.forEach((metric, index) => {
-        const weight = weights[metric.key]
-        if (weight === 0) return
-        const wave = Math.sin((trial + 1) * (index + 3) * 1.618)
-        perturbedWeights[metric.key] = Math.round(weight * (1 + wave * 0.15))
-      })
-      sampleRows(scoreRows(perturbedWeights))
-    }
-
-    activeMetricDefinitions
-      .filter((metric) => weights[metric.key] !== 0)
-      .forEach((metric) => {
-        sampleRows(scoreRows({ ...weights, [metric.key]: 0 }))
-      })
-    ;(['minMax', 'winsorizedMinMax', 'percentile', 'zScore'] as const).forEach((normalization) => {
-      if (normalization === methodSettings.normalization) return
-      sampleRows(scoreRows(weights, { ...methodSettings, normalization }))
-    })
-
-    return rankedRegions.map((entry) => {
-      const ranks = [...(rankSamples.get(entry.region.id) || [entry.rank])].sort((a, b) => a - b)
-      const scores = [...(scoreSamples.get(entry.region.id) || [entry.score])].sort((a, b) => a - b)
-      return {
-        entry,
-        medianRank: computeMedian(ranks),
-        rankInterval: [ranks[0], ranks[ranks.length - 1]],
-        scoreInterval: [scores[0], scores[scores.length - 1]],
-        stability: rankStability(ranks[ranks.length - 1] - ranks[0], rankedRegions.length),
-      }
-    })
-  }, [activeMetricDefinitions, methodSettings, rankedRegions, scoreRows, weights])
+  const stressTests = useMemo(
+    () =>
+      stressTestRegions({
+        rankedRegions,
+        trials: perturbationTrials,
+        weights,
+        settings: methodSettings,
+        metrics: activeMetricDefinitions,
+        rank: rankRows,
+      }),
+    [activeMetricDefinitions, methodSettings, perturbationTrials, rankRows, rankedRegions, weights],
+  )
 
   const scoredRegions = useMemo<ScoredBoundaryRegion[]>(() => {
     if (!stressTests.length) return rankedRegions.map((entry) => ({ ...entry, rankConfidence: 'Not tested' as const }))
@@ -448,96 +446,20 @@ export function useScoreBuilderResults({
   }, [activeMetricDefinitions, scoredRegions, selectedRegion, weights])
 
   const scenarioComparison = useMemo<ScenarioComparison | null>(() => {
-    const referencePreset = SCORE_PRESETS.find((preset) => preset.key === 'balancedCoverage') || SCORE_PRESETS[0]
-    if (!referencePreset || !unfilteredScoredRegions.length) return null
-    const referenceRegionScores = scoreRows(referencePreset.weights)
-    const eligibleIds = new Set(scoredRegions.map((entry) => entry.region.id))
-    const referenceEligible = referenceRegionScores
-      .filter((entry) => eligibleIds.has(entry.region.id))
-      .map((entry, index) => ({ ...entry, rank: index + 1 }))
-    const referenceSpread = summarizeScores(referenceEligible)
-    const referenceById = new Map(referenceEligible.map((entry) => [entry.region.id, entry]))
-    const changedMost = scoredRegions
-      .map((entry) => ({
-        regionId: entry.region.id,
-        regionName: entry.region.name,
-        delta: entry.score - (referenceById.get(entry.region.id)?.score ?? entry.score),
-      }))
-      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-      .slice(0, 5)
-    const referenceTopIds = new Set(
-      referenceEligible
-        .slice(0, Math.max(1, Math.ceil(referenceEligible.length * 0.15)))
-        .map((entry) => entry.region.id),
-    )
-    const alwaysHighPriority = scoredRegions
-      .filter(
-        (entry) =>
-          entry.rank <= Math.max(1, Math.ceil(scoredRegions.length * 0.15)) && referenceTopIds.has(entry.region.id),
-      )
-      .slice(0, 5)
-      .map((entry) => ({ regionId: entry.region.id, regionName: entry.region.name }))
-    const currentTopId = scoredRegions[0]?.region.id || null
-    const trials = methodSettings.sensitivity && currentTopId ? 24 : 0
-    let stableTopCount = 0
-    let averageRankShift = 0
-    const trialRankShiftById = new Map<string, number>()
-
-    if (trials > 0) {
-      const baseRankById = new Map(scoredRegions.map((entry) => [entry.region.id, entry.rank]))
-      for (let trial = 0; trial < trials; trial += 1) {
-        const perturbedWeights = { ...weights }
-        activeMetricDefinitions.forEach((metric, index) => {
-          const weight = weights[metric.key]
-          if (weight === 0) return
-          const wave = Math.sin((trial + 1) * (index + 3) * 1.618)
-          perturbedWeights[metric.key] = Math.round(weight * (1 + wave * 0.15))
-        })
-        const trialRows = scoreRows(perturbedWeights).filter((entry) => eligibleIds.has(entry.region.id))
-        if ((trialRows[0]?.region.id || null) === currentTopId) stableTopCount += 1
-        const rankShift =
-          trialRows.reduce((sum, entry, index) => {
-            const baseRank = baseRankById.get(entry.region.id)
-            if (!baseRank) return sum
-            const shift = Math.abs(baseRank - (index + 1))
-            trialRankShiftById.set(entry.region.id, (trialRankShiftById.get(entry.region.id) || 0) + shift)
-            return sum + shift
-          }, 0) / Math.max(1, trialRows.length)
-        averageRankShift += rankShift
-      }
-      averageRankShift /= trials
-    }
-    const sensitiveRegions = Array.from(trialRankShiftById.entries())
-      .map(([regionId, rankShift]) => ({
-        regionId,
-        regionName: scoredRegions.find((entry) => entry.region.id === regionId)?.region.name || regionId,
-        rankShift: trials > 0 ? rankShift / trials : 0,
-      }))
-      .sort((a, b) => b.rankShift - a.rankShift)
-      .slice(0, 5)
-
-    return {
-      label: referencePreset.label,
-      currentTopName: scoredRegions[0]?.region.name || null,
-      currentTopScore: scoredRegions[0]?.score || 0,
-      referenceTopName: referenceEligible[0]?.region.name || null,
-      referenceTopScore: referenceEligible[0]?.score || 0,
-      averageDelta: scoreSpread.average - referenceSpread.average,
-      topChanged: (scoredRegions[0]?.region.id || null) !== (referenceEligible[0]?.region.id || null),
-      stableTopShare: trials > 0 ? stableTopCount / trials : 1,
-      averageRankShift,
-      changedMost,
-      alwaysHighPriority,
-      sensitiveRegions,
-    }
+    if (!REFERENCE_PRESET || !unfilteredScoredRegions.length) return null
+    return scenarioComparisonOf({
+      label: REFERENCE_PRESET.label,
+      referenceRegionScores,
+      scoredRegions,
+      trials: perturbationTrials,
+      sensitivity: methodSettings.sensitivity,
+    })
   }, [
     methodSettings.sensitivity,
-    activeMetricDefinitions,
-    scoreRows,
-    scoreSpread.average,
+    perturbationTrials,
+    referenceRegionScores,
     scoredRegions,
     unfilteredScoredRegions.length,
-    weights,
   ])
 
   const densitySummary = useMemo(() => {
