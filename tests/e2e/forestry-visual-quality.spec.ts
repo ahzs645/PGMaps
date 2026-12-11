@@ -931,6 +931,10 @@ test.describe('forestry visual quality', () => {
     const panelBox = (await viewOptions.getByRole('tabpanel').boundingBox())!
     await whereToLook.click()
     await expect(page.getByRole('listbox').last()).toBeVisible()
+    // Radix's list takes outside presses only from a listener it adds in a timer after it opens, and the browser runs
+    // input ahead of timers: on a busy page an immediate press landed before it and was never seen. One timer's turn,
+    // queued after Radix's, lets it listen.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
     // A press on the panel's own padding, by its place: with the list open the page's body takes no pointer events
     // (Radix's modal select), so a locator click would wait for an element that cannot be hit.
     await page.mouse.click(panelBox.x + 4, panelBox.y + 4)
@@ -959,9 +963,14 @@ test.describe('forestry visual quality', () => {
 
     // The layer reports what it drew, so a shader, buffer or atlas failure shows
     // up here as a count of zero or an error rather than a silently empty view.
-    await expect(page.getByText(/^[\d,]+ stems · /)).toBeVisible({ timeout: 90_000 })
-    const stems = Number((await page.getByText(/^[\d,]+ stems · /).innerText()).match(/^[\d,]+/)![0].replace(/,/g, ''))
-    expect(stems).toBeGreaterThan(1000)
+    // The count follows the stand as its patches arrive, core first (ab0fe6af): its first figure can be one patch.
+    const stemLine = page.getByText(/^[\d,]+ stems · /)
+    await expect(stemLine).toBeVisible({ timeout: 90_000 })
+    await expect
+      .poll(async () => Number((await stemLine.innerText()).match(/^[\d,]+/)![0].replace(/,/g, '')), {
+        timeout: 60_000,
+      })
+      .toBeGreaterThan(1000)
     await expect.poll(async () => (await readMapState(page))?.treeCount, { timeout: 60000 }).toBeGreaterThan(1000)
     await expect.poll(async () => (await readMapState(page))?.nearTreeCount, { timeout: 60000 }).toBeGreaterThan(50)
     expect((await readMapState(page))?.forestError).toBeNull()
