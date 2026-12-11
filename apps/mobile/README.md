@@ -153,6 +153,42 @@ Phone-side rules that are not copies but stand in for what the pack does not car
   names `namedCheck` and `readObservations` read. Pinned by reading the export back through
   `parseKml`, `readSpatialFile` and `readObservations`.
 
+### The cable-layout module (trial, no screen)
+
+`modules/cable-layout` is a local Expo module (autolinked from `./modules`) that runs the road
+designer's cable-layout crate (`crates/cable-layout`) natively, so the shared
+`src/pages/dev-forestry-roads/cableLayout/cableLayout.ts` runs unchanged on the phone. Field review
+is still the app's only job: nothing on screen uses it. A development build logs one line at start,
+`Cable layout self-check: pass` or `FAIL` with the first byte that differs.
+
+- **Native side.** `ios/CableLayoutModule.swift` (Expo Modules API) and, for Android,
+  `android/.../CableLayoutModule.kt` over a JNI file (`src/main/cpp/cable_layout_jni.c`, built by
+  `CMakeLists.txt`), both over the crate's C header (`ios/cable_layout.h`, a copy the tests keep
+  equal to `crates/cable-layout/include/cable_layout.h`). `call(op, bytes)` is an async function:
+  one buffer of little-endian doubles in, one out (`cl_native_call`), run off the JavaScript thread.
+  `begin`, `step`, `finish`, `analyze`, `cover` and `result` are the browser worker's stepped
+  interface, synchronous.
+- **TypeScript side.** `src/shared/cableLayout.ts` re-exports the designer's codec and
+  `CableLayoutEngine`. `src/cableLayout/nativeEngine.ts` gives the engine the instance it expects of
+  the WebAssembly (`nativeInstance`: its `memory` is a JavaScript buffer holding the input sent, then
+  the result brought back) and offers `searchLayout`, `analyzeLayout` and `coverLines` over `call`.
+  `src/cableLayout/selfCheck.ts` is the on-device check: one final analysis under the catenary
+  model, compared byte for byte, through both routes, with the WebAssembly's reply
+  (`selfCheckReply.generated.ts`, held to the committed `.wasm` by `test/cableLayoutNative.test.ts`,
+  which prints the new text when it differs).
+- **The libraries are built, never committed.** Run `npm run native:cable` at the repository root
+  (Rust through rustup; the pinned 1.98.0 toolchain installs its targets) before `expo run:ios`,
+  `prebuild` with pods, or an EAS build: it writes `ios/CableLayoutNative.xcframework` on macOS and,
+  with `ANDROID_NDK_HOME` set, `android/libs/<abi>/libcable_layout.a`, both git-ignored. Without
+  them the pod install and the Android CMake step stop with that command. EAS images have no Rust:
+  until a build hook installs it, an EAS build of this app needs the module left out (add
+  `"expo": { "autolinking": { "exclude": ["pgmaps-cable-layout"] } }` to `package.json`), and the
+  JavaScript then reports the module missing.
+- **Same bytes as the browser.** `npm run native:cable-parity` at the root holds the host build to
+  the WebAssembly bit for bit (`docs/forestry-road-design/cable-supports.md`, **The build**). The
+  phone libraries are the same source built for another target; only a device run of the self-check
+  shows they answer the same there.
+
 ### The exported KML
 
 One point placemark per observation: `id` is the phone's observation id (the designer's `kmlId`);
@@ -260,6 +296,9 @@ To check on a real phone, and again in a simulator where it applies:
       the online basemap missing.
 - [ ] Add a small raster and a small Protomaps vector `.pmtiles`; both draw offline.
 - [ ] Rotate, background and return during recording; the record sheet keeps its text.
+- [ ] Cable layout (development build, after `npm run native:cable`): Metro's log shows
+      `Cable layout self-check: pass` on an iPhone, the iOS simulator, an arm64 Android phone and
+      the x86_64 emulator.
 
 ## Before a store release
 

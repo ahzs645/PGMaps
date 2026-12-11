@@ -14,11 +14,12 @@
  *
  * Outputs:
  *   crates/cable-layout/target/<triple>/release/libcable_layout.a          every target
- *   apps/mobile/modules/cable-layout/ios/CableLayoutNative.xcframework     iOS
+ *   apps/mobile/modules/cable-layout/ios/CableLayoutNative.xcframework     iOS (the library only: the
+ *     pod compiles its own copy of the C header, `ios/cable_layout.h`, which a test keeps equal)
  *   apps/mobile/modules/cable-layout/android/libs/<abi>/libcable_layout.a   Android
  */
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { homedir, platform } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
@@ -30,8 +31,8 @@ const target = join(crate, 'target')
 const moduleDir = join(root, 'apps', 'mobile', 'modules', 'cable-layout')
 const TOOLCHAIN = '1.98.0'
 
-/** iOS: the lowest version Expo SDK 58's own pods support (React Native 0.88). */
-const IOS_DEPLOYMENT_TARGET = '15.1'
+/** iOS: the lowest version Expo SDK 58's own pods support (`s.platforms` in their podspecs). */
+const IOS_DEPLOYMENT_TARGET = '16.4'
 const IOS = ['aarch64-apple-ios', 'aarch64-apple-ios-sim']
 /** Android: 64-bit phones and the x86_64 emulator, at Expo SDK 58's minSdkVersion. */
 const ANDROID_API = 24
@@ -93,30 +94,17 @@ function buildStatic(triple, env = {}) {
   return lib
 }
 
-/** The headers an XCFramework carries: the C header and a module map, so Swift can `import`. */
-function headersDir() {
-  const dir = join(target, 'native-headers')
-  rmSync(dir, { recursive: true, force: true })
-  mkdirSync(dir, { recursive: true })
-  copyFileSync(join(crate, 'include', 'cable_layout.h'), join(dir, 'cable_layout.h'))
-  writeFileSync(join(dir, 'module.modulemap'), 'module CableLayoutNative {\n  header "cable_layout.h"\n  export *\n}\n')
-  return dir
-}
-
 if (wantHost) buildStatic(hostTriple())
 
 if (wantIos) {
   if (platform() !== 'darwin') throw new Error('iOS libraries are built on macOS (xcodebuild).')
   const env = { IPHONEOS_DEPLOYMENT_TARGET: IOS_DEPLOYMENT_TARGET }
   const libs = IOS.map((t) => buildStatic(t, env))
-  const headers = headersDir()
   const out = join(moduleDir, 'ios', 'CableLayoutNative.xcframework')
   rmSync(out, { recursive: true, force: true })
-  execFileSync(
-    'xcodebuild',
-    ['-create-xcframework', ...libs.flatMap((lib) => ['-library', lib, '-headers', headers]), '-output', out],
-    { stdio: 'inherit' },
-  )
+  execFileSync('xcodebuild', ['-create-xcframework', ...libs.flatMap((lib) => ['-library', lib]), '-output', out], {
+    stdio: 'inherit',
+  })
   process.stdout.write(`Wrote ${out}.\n`)
 }
 
@@ -138,6 +126,5 @@ if (wantAndroid) {
     mkdirSync(dir, { recursive: true })
     copyFileSync(lib, join(dir, 'libcable_layout.a'))
   }
-  cpSync(join(crate, 'include', 'cable_layout.h'), join(moduleDir, 'android', 'libs', 'include', 'cable_layout.h'))
   process.stdout.write(`Wrote ${join(moduleDir, 'android', 'libs')}.\n`)
 }

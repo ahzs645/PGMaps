@@ -1,0 +1,31 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'pgmaps'
+version = '0.1.0'
+
+// The crate's static libraries come from `npm run native:cable` at the repository's root (with
+// ANDROID_NDK_HOME set) into libs/<abi>/ (git-ignored); CMakeLists.txt links them into one shared
+// library with the JNI glue (src/main/cpp/cable_layout_jni.c).
+android {
+  namespace "expo.modules.pgmapscablelayout"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+    ndk {
+      abiFilters "arm64-v8a", "x86_64"
+    }
+    externalNativeBuild {
+      cmake {
+        arguments "-DANDROID_STL=none"
+      }
+    }
+  }
+  externalNativeBuild {
+    cmake {
+      path "CMakeLists.txt"
+    }
+  }
+}
