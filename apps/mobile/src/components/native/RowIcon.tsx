@@ -21,4 +21,6 @@ export const ROW_ICONS = {
   place: { ios: 'mappin.and.ellipse', android: 'pin_drop' },
   online: { ios: 'globe', android: 'public' },
   offline: { ios: 'internaldrive', android: 'sd_card' },
+  update: { ios: 'arrow.down.circle', android: 'system_update' },
+  restart: { ios: 'arrow.clockwise', android: 'restart_alt' },
 } satisfies Record<string, SymbolViewProps['name']>

@@ -40,7 +40,9 @@ each observation in PGMaps.
 - No editing of a saved observation. Delete it and record it again (an edited observation would be
   new to the designer anyway, because its content changed).
 - No traverse or survey field book, no culvert or ground-horizon entries.
-- No accounts, no sync, no analytics. The only network use is the online basemap's tiles.
+- No accounts, no sync, no analytics. The only network use is the online basemap's tiles and, once
+  the owner turns updates on, one request for an update each time the app opens
+  ([Updates](#updates): exactly what it sends). Updates are off until then.
 
 ## How it is built
 
@@ -54,11 +56,13 @@ reaches into `../../src` directly.
 
 ```
 apps/mobile/
-  app.config.ts         variants, identifiers, permission texts, config plugins
+  app.config.ts         variants, identifiers, permission texts, config plugins, updates
   eas.json              development, development-simulator, preview, production
+  fingerprint.config.js what the native fingerprint (an update's runtime version) hashes
   metro.config.js       watches ../../src and resolves `@/…` there
   index.ts              registerRootComponent
   scripts/typecheck.mjs type-checks the app (see "Type checking")
+  scripts/fingerprint.mjs  prints, records and checks the native fingerprints (see "Updates")
   src/
     shared/roadDesigner.ts   the only import from the web app's source
     pack/readPack.ts         a field pack from its KML (pure)
@@ -71,6 +75,7 @@ apps/mobile/
     storage/useAppStore.ts   load once, save after every edit
     basemap/                 online style, PMTiles header and local style
     location/useLocation.ts  foreground position with accuracy (expo-location)
+    updates/                 updates' config, the About section and a check (pure) and expo-updates
     components/              the map, its chrome and the three sheets (see "The native look")
     components/native/       what differs by platform: X.tsx is iOS, X.android.tsx Android
     App.tsx
@@ -83,7 +88,8 @@ Versions: Expo SDK 58 (`expo` 58.1.2, React Native 0.88.2, React 19.3.0), the cu
 there is no switch for it. The map is `@maplibre/maplibre-react-native` 11.5.2 (MapLibre Native iOS
 6.31.0, Android 13.6.1), which needs a development build, not Expo Go. Expo's own modules do the
 rest: `expo-location`, `expo-document-picker`, `expo-file-system`, `expo-sharing`,
-`expo-image-picker`, `expo-crypto` (observation ids) and `expo-dev-client`; the look is
+`expo-image-picker`, `expo-crypto` (observation ids), `expo-dev-client`, and `expo-updates` with
+`expo-constants` for over-the-air updates and the version the About section shows; the look is
 `@expo/ui`, `expo-glass-effect`, `expo-symbols` and `expo-haptics` (below). Storage is
 `expo-file-system`: one JSON document written to a new file and moved over the old, and the photos
 and basemaps as files beside it. `jszip` and `yalps` are dependencies only because the shared
@@ -267,6 +273,110 @@ header, and list it with its bounds and date. A pack could name its area's archi
 downloads both together before leaving a connection. Only hosts whose terms allow keeping tiles
 qualify; Esri World Imagery does not (`docs/agent-rules/app-shell-and-offline.md`, Offline and caching).
 
+## Updates
+
+A fix to the app's JavaScript, or to the road designer's modules it bundles from `../../src`, can
+reach crews without a new build: `expo-updates` (58.0.23) downloads it from EAS Update and the
+phone runs it from then on. **Updates are off until the owner creates the EAS project** (below):
+until then every build runs only the code it was built with and asks no update server anything,
+exactly as before.
+
+### What an update can change
+
+- **Yes:** anything Metro bundles. The screens and modules in `src/`, the shared `../../src` modules
+  (`fieldReview.ts`, the KML reader and what they import), and images and fonts the JavaScript
+  loads.
+- **No:** anything native, which needs a new build. A new or upgraded package with native code (an
+  Expo module, MapLibre), a config plugin or its options, a permission text, the identifiers, the
+  icon, the Expo SDK, React Native, or linking the cable-layout module. `modules/` and
+  `crates/cable-layout` once linked.
+
+An update is offered only to a build whose **native fingerprint** matches. `app.config.ts` sets
+`runtimeVersion: { policy: 'fingerprint' }`: at build time `expo-updates` hashes the native inputs
+with `@expo/fingerprint` and writes the hash into the build as its runtime version, and `eas update`
+hashes them again and publishes the update under that hash. A phone asks only for updates of its
+own runtime version, so an update can never load JavaScript into a build whose native side it was
+not made for. `fingerprint.config.js` says what is hashed: the resolved app config (including the
+variant's name, identifiers and channel, so each variant has its own runtime version), the
+autolinked native packages and their config plugins, and the files the config names (the icon,
+`src/updates/updatesConfig.ts`). It skips the `package.json` scripts and `.gitignore`, which build
+nothing, and the generated `ios/` and `android/` folders. It never hashes JavaScript.
+
+Measured on 11 December 2026 (production, `npm run native:fingerprint`): iOS `9fe4f7cd…`, Android
+`01ffdec3…`. A comment added to `src/components/PacksSheet.tsx` and an export added to
+`src/shared/roadDesigner.ts` left both unchanged; the fingerprint's sources name no file outside
+`apps/mobile` (`../../src` is not among them, so no edit there can move it). Changing the location
+permission text moved them to `41f81615…`/`96c85365…`, and taking `pgmaps-cable-layout` off
+`expo.autolinking.exclude` to `0ad538c5…`/`9e733980…`. All three edits were undone.
+
+### How the app takes one
+
+- `checkAutomatically: 'ON_LOAD'` with `fallbackToCacheTimeout: 0`: the app **starts at once** from
+  the code it holds, with or without a connection, and asks for an update in the background. A
+  downloaded update runs the next time the app is started from cold.
+- **The app never restarts by itself.** Packs and basemaps → **About** shows the version, the
+  variant, the code running (as built, or the update's id and date) and the channel. **Check for an
+  update** asks and downloads; once one is downloaded, **Restart into the update** writes every
+  edit and restarts. A crew member mid-observation is never interrupted.
+- If an update fails to start, `expo-updates` goes back to the code the build holds, and About says
+  so.
+- A development build runs what its development server sends and takes no updates; About says so.
+- Each variant asks its own channel (`expo-channel-name` in the build, set by `app.config.ts` from
+  `APP_VARIANT` and matching `eas.json`'s `channel`): a preview build never sees a production
+  update, nor the reverse.
+- The rules are `src/updates/updatesConfig.ts` (the config) and `src/updates/appUpdates.ts` (the
+  check, and what About shows), pure and tested in `test/updates.test.ts`;
+  `src/updates/useAppUpdates.ts` binds them to `expo-updates`.
+
+### What is sent, and when
+
+With updates on, at each start and at each **Check for an update**, the phone sends one HTTPS
+request to `u.expo.dev` (Expo's EAS Update service) for the project. It carries the platform, the
+runtime version (the fingerprint), the channel, the ids of the update running and of the one the
+build holds, a random id `expo-updates` makes once per installation (`EAS-Client-ID`, which Expo
+uses to spread a gradual rollout), and, after an update failed to start, its error message (at most
+1,024 characters). The server sees the phone's IP address like any request. Nothing the crew
+records goes in it: no position, pack, observation, photo or name. If an update is offered, its
+files are downloaded from the same service. With updates off nothing is sent.
+
+### Turning updates on (the owner, once)
+
+1. `cd apps/mobile && npx eas-cli login`, then `npx eas-cli init`. It creates the EAS project and
+   prints its id. `app.config.ts` is a dynamic config, so `eas init` cannot write the id itself:
+   paste it into `EAS_PROJECT_ID` in `app.config.ts` and commit it (a project id is not a secret).
+   `PGMAPS_FIELD_EAS_PROJECT_ID` overrides it for one shell. The config then sets `updates.url` to
+   `https://u.expo.dev/<id>`, `updates.enabled` to true and `extra.eas.projectId`.
+2. Make new builds (`npm run eas:preview`, a production build). Builds made before step 1 have
+   updates off for good; adding the id also moves the fingerprint.
+3. When a build goes to crews, record its fingerprint with
+   `npm run native:fingerprint -- --record preview` (or `production`) and commit
+   `fingerprints.json`.
+4. Publish the first update: `npm run update:preview -- --message "…"` (it runs
+   `APP_VARIANT=preview eas update --channel preview`; `update:production` likewise).
+
+### Publishing, and checking first
+
+```sh
+cd apps/mobile
+npm test && npm run typecheck
+npm run native:fingerprint -- --check     # 0: every recorded build takes it; 1: lists what moved
+npm run update:preview -- --message "Fix the station readout"
+```
+
+`--check` recomputes each recorded build's fingerprint and names the sources that changed. If one
+moved, an update published now carries a runtime version no phone in the field has, so none of them
+would see it: make a new build instead. `npx eas-cli fingerprint:compare` makes the same comparison
+against the builds EAS made, with an account. Publish under the variant's `APP_VARIANT` (the
+`update:*` scripts set it): the variant is part of the fingerprint, so an update published for the
+wrong one reaches no build. There is no automatic workflow for this; the repository's rule is that
+only `checks.yml` and `deploy.yml` run on their own.
+
+Rolling back: republish the update before the bad one to the channel (`eas update:republish`), or
+send the channel back to the code its builds hold (`eas update:roll-back-to-embedded`); phones take
+either at the next start or check, like any update. `eas update:rollback` asks which. These
+commands are eas-cli's and were not run here (no account): check `npx eas-cli update --help` for
+the version in use.
+
 ## Run it
 
 Use Node 22 or newer and npm. Install the app on its own; it is not a root workspace:
@@ -283,6 +393,7 @@ npm run typecheck            # node scripts/typecheck.mjs
 npm test                     # vitest run (Node)
 npx expo export --platform ios --platform android --output-dir /tmp/pgmaps-field-export
 npx expo-doctor
+npm run native:fingerprint   # the native fingerprint per variant and platform (see "Updates")
 ```
 
 `expo export` writes Hermes bytecode bundles; add `--source-maps` to see which `src/` modules went
@@ -311,7 +422,7 @@ iOS build also needs a simulator runtime (`xcodebuild -downloadPlatform iOS`, ab
 ```sh
 cd apps/mobile
 npx eas-cli login
-npx eas-cli init                 # links an EAS project; commit the projectId it writes only once the owner chooses the account
+npx eas-cli init                 # links an EAS project; its id goes in app.config.ts ("Updates")
 npm run eas:dev:simulator        # iOS simulator build
 npm run eas:dev                  # development builds for devices (internal distribution)
 npm run eas:preview              # standalone internal build (Android APK)
@@ -344,6 +455,10 @@ To check on a real phone, and again in a simulator where it applies:
       the online basemap missing.
 - [ ] Add a small raster and a small Protomaps vector `.pmtiles`; both draw offline.
 - [ ] Rotate, background and return during recording; the record sheet keeps its text.
+- [ ] Updates (a preview or production build made after the EAS project exists): it opens at once
+      in airplane mode; About shows the version, variant and channel; an update published to its
+      channel downloads, **Restart into the update** runs it with everything recorded kept, and
+      the next cold start runs it too; an update for another variant never shows.
 - [ ] Cable layout (development build, after `npm run native:cable` and with `pgmaps-cable-layout`
       taken off `expo.autolinking.exclude`): Metro's log shows
       `Cable layout self-check: pass` on an iPhone, the iOS simulator, an arm64 Android phone and
@@ -408,6 +523,12 @@ full height, the check picker, a typed note staying above the keyboard, a locked
 drag, **Close** asking, a library photo in the form, **Save**, **Place**, the list, **Share KML**,
 and all of it again in dark appearance.
 
+A fourth run the same day, after `expo-updates` was added (updates off, no EAS project): the
+development build linked it (its `Expo.plist` reads `EXUpdatesEnabled` false, `CheckOnLaunch`
+`NEVER`), started with the earlier pack and observations, and the packs sheet's **About** read
+"Version 0.1.0 · development build" and "From the development server". No build with updates on
+has run; that needs the EAS project.
+
 To repeat it without a person at the simulator: boot one (`xcrun simctl boot <udid>`), install
 `ios/build/Build/Products/Debug-iphonesimulator/PGMapsFieldDev.app` (`xcrun simctl install`), start
 `npm start`, and open the build on it with
@@ -428,7 +549,11 @@ which finds the map's buttons by `record-here`, `place-on-map` and `list`, a she
 - Android declares `READ_EXTERNAL_STORAGE`/`WRITE_EXTERNAL_STORAGE` through the pickers; check they
   are needed on the Android versions supported.
 - Write the privacy statements: location, camera and photos are used on the phone only and leave it
-  only in a file the crew chooses to share.
+  only in a file the crew chooses to share. With updates on, say that the app asks Expo's update
+  service for a new version when it opens, with the data listed under
+  [What is sent, and when](#what-is-sent-and-when), and declare it in the App Store privacy details
+  and Google Play's data safety form (an install id and diagnostics after a failed update).
+- Record each build's fingerprint when it goes to crews (`npm run native:fingerprint -- --record`).
 
 ## Next version
 

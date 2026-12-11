@@ -34,6 +34,7 @@ import {
 } from './storage/expoStorage'
 import { withObservation, withoutObservation, withoutPack, withPack } from './storage/state'
 import { useAppStore } from './storage/useAppStore'
+import { useAppUpdates } from './updates/useAppUpdates'
 
 export default function App() {
   useCableLayoutSelfCheck()
@@ -62,7 +63,8 @@ function useCableLayoutSelfCheck() {
 }
 
 function FieldReview() {
-  const { state, packs, update, notice, setNotice } = useAppStore()
+  const { state, packs, update, notice, setNotice, flush } = useAppStore()
+  const updates = useAppUpdates(flush)
   const location = useLocation()
   const map = useRef<FieldMapHandle>(null)
   const [placing, setPlacing] = useState(false)
@@ -299,6 +301,9 @@ function FieldReview() {
         unreadable={packs.unreadable}
         state={state}
         busy={busy}
+        about={updates.about}
+        onCheckForUpdate={updates.check}
+        onRestartIntoUpdate={updates.restart}
         onOpenPack={openPack}
         onChoosePack={(issueId) => {
           tryEdit((s) => ({ ...s, activeIssueId: issueId }))

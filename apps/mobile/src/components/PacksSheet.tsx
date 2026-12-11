@@ -2,6 +2,7 @@ import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { ONLINE_STYLE_CREDIT, pmtilesNote } from '../basemap/styles'
 import type { FieldPack } from '../pack/readPack'
 import type { AppState } from '../storage/state'
+import type { AboutView } from '../updates/appUpdates'
 import { haptic } from './haptics'
 import { DangerButton } from './native/DangerButton'
 import { ROW_ICONS, RowIcon } from './native/RowIcon'
@@ -14,6 +15,9 @@ interface Props {
   unreadable: readonly string[]
   state: AppState
   busy: boolean
+  about: AboutView
+  onCheckForUpdate(): void
+  onRestartIntoUpdate(): void
   onOpenPack(): void
   onChoosePack(issueId: string): void
   onRemovePack(issueId: string): void
@@ -146,6 +150,39 @@ export function PacksSheet(props: Props) {
             ))}
         </FieldGroup.Section>
       ) : null}
+
+      <FieldGroup.Section title="About">
+        {props.about.rows.map((row) => (
+          <ListItem key={row.title} supportingText={<Supporting>{row.detail}</Supporting>}>
+            {row.title}
+          </ListItem>
+        ))}
+        {props.about.action ? (
+          <ListItem
+            testID={props.about.action.kind === 'restart' ? 'restart-into-update' : 'check-for-update'}
+            onPress={
+              props.about.action.disabled
+                ? undefined
+                : props.about.action.kind === 'restart'
+                  ? () => {
+                      haptic.press()
+                      props.onRestartIntoUpdate()
+                    }
+                  : () => {
+                      haptic.select()
+                      props.onCheckForUpdate()
+                    }
+            }
+            leading={<RowIcon name={props.about.action.kind === 'restart' ? ROW_ICONS.restart : ROW_ICONS.update} />}
+            supportingText={props.about.action.detail ? <Supporting>{props.about.action.detail}</Supporting> : undefined}
+          >
+            {props.about.action.label}
+          </ListItem>
+        ) : null}
+        <FieldGroup.SectionFooter>
+          <Text>{props.about.footer}</Text>
+        </FieldGroup.SectionFooter>
+      </FieldGroup.Section>
     </Sheet>
   )
 }

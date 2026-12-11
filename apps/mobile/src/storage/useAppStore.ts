@@ -35,5 +35,8 @@ export function useAppStore() {
 
   const packs = useMemo(() => (state ? readPacks(state) : { packs: [], unreadable: [] }), [state])
 
-  return { state, packs, update, notice, setNotice }
+  /** Resolves once every edit made so far is written (before a restart into an update). */
+  const flush = useCallback(() => writes.current, [])
+
+  return { state, packs, update, notice, setNotice, flush }
 }

@@ -1,4 +1,5 @@
-import type { ExpoConfig } from 'expo/config'
+import type { ConfigContext, ExpoConfig } from 'expo/config'
+import { easProjectId, updatesSettings } from './src/updates/updatesConfig.ts'
 
 /**
  * One app, three variants that install side by side (as T3 Code's mobile app does): a development
@@ -7,6 +8,13 @@ import type { ExpoConfig } from 'expo/config'
  * `com.pgmaps.desktop`).
  */
 type AppVariant = 'development' | 'preview' | 'production'
+
+/**
+ * The EAS project that serves this app's over-the-air updates (README, "Updates"). Empty until the
+ * owner runs `eas init`: then paste the id it prints here (or set `PGMAPS_FIELD_EAS_PROJECT_ID`).
+ * With none, updates are off and the app asks no update server anything.
+ */
+const EAS_PROJECT_ID = ''
 
 function appVariant(value: string | undefined): AppVariant {
   if (value === undefined || value === '') return 'production'
@@ -20,7 +28,8 @@ const VARIANTS = {
   production: { name: 'PGMaps Field', id: 'com.pgmaps.mobile', scheme: 'pgmaps-field' },
 } as const
 
-const variant = VARIANTS[appVariant(process.env.APP_VARIANT)]
+const variantName = appVariant(process.env.APP_VARIANT)
+const variant = VARIANTS[variantName]
 
 // Shown by the system when the app first asks. Each says what the access is for and that nothing
 // leaves the phone until the crew shares an export.
@@ -31,59 +40,70 @@ const CAMERA =
 const PHOTOS =
   'PGMaps Field lets you attach a photo from your library to a field observation. Only the photo you choose is copied, and it stays on this phone unless you share an export.'
 
-const config: ExpoConfig = {
-  name: variant.name,
-  slug: 'pgmaps-field',
-  version: '0.1.0',
-  scheme: variant.scheme,
-  orientation: 'default',
-  // The chrome and the sheets follow the phone's light or dark appearance (`src/components/theme.ts`).
-  userInterfaceStyle: 'automatic',
-  // PGMaps' own mark (`public/favicon.svg`), full-bleed: iOS and Android cut their own corners.
-  icon: './assets/icon.png',
-  ios: {
-    bundleIdentifier: variant.id,
-    supportsTablet: true,
-    infoPlist: {
-      NSLocationWhenInUseUsageDescription: LOCATION,
-      NSCameraUsageDescription: CAMERA,
-      NSPhotoLibraryUsageDescription: PHOTOS,
-      ITSAppUsesNonExemptEncryption: false,
-    },
-  },
-  android: {
-    package: variant.id,
-    // The same mark inside the adaptive icon's safe zone, on its own blue.
-    adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#0ea5e9' },
-    permissions: ['android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION'],
-    // The image picker would otherwise ask for the microphone; the app records no video or sound.
-    blockedPermissions: ['android.permission.RECORD_AUDIO'],
-  },
-  plugins: [
-    // Expo applies the dev launcher's plugin whenever expo-dev-client is installed, so every variant's
-    // Info.plist carries its local-network string (README, "Before a store release").
-    // `toolsButton: false`: the dev menu's floating gear sat on the pack bar and on a sheet's Save.
-    // The menu still opens with a shake (in a simulator, Device → Shake).
-    ['expo-dev-client', { toolsButton: false, skipOnboarding: true }],
-    '@maplibre/maplibre-react-native',
-    [
-      'expo-location',
-      {
-        locationWhenInUsePermission: LOCATION,
-        // Foreground only: no "Always" location, no motion activity, no request to raise accuracy later.
-        locationAlwaysAndWhenInUsePermission: false,
-        locationAlwaysPermission: false,
-        motionUsagePermission: false,
-        locationFullAccuracyPermission: false,
-        isAndroidMotionActivityEnabled: false,
-        isIosBackgroundLocationEnabled: false,
-        isAndroidBackgroundLocationEnabled: false,
-        isAndroidForegroundServiceEnabled: false,
+export default function config({ config: given }: ConfigContext): ExpoConfig {
+  const projectId = easProjectId(
+    process.env.PGMAPS_FIELD_EAS_PROJECT_ID,
+    (given.extra?.eas as { projectId?: string } | undefined)?.projectId,
+    EAS_PROJECT_ID,
+  )
+  const { updates, eas } = updatesSettings(projectId, variantName)
+  return {
+    name: variant.name,
+    slug: 'pgmaps-field',
+    version: '0.1.0',
+    scheme: variant.scheme,
+    orientation: 'default',
+    // The chrome and the sheets follow the phone's light or dark appearance (`src/components/theme.ts`).
+    userInterfaceStyle: 'automatic',
+    // An update reaches only a build whose native side hashes the same (`@expo/fingerprint`, with
+    // `fingerprint.config.js`): app config, native packages and their config plugins, never the
+    // JavaScript, so a fix to the screens or to the shared `../../src` modules keeps it.
+    runtimeVersion: { policy: 'fingerprint' },
+    updates,
+    // PGMaps' own mark (`public/favicon.svg`), full-bleed: iOS and Android cut their own corners.
+    icon: './assets/icon.png',
+    ios: {
+      bundleIdentifier: variant.id,
+      supportsTablet: true,
+      infoPlist: {
+        NSLocationWhenInUseUsageDescription: LOCATION,
+        NSCameraUsageDescription: CAMERA,
+        NSPhotoLibraryUsageDescription: PHOTOS,
+        ITSAppUsesNonExemptEncryption: false,
       },
+    },
+    android: {
+      package: variant.id,
+      // The same mark inside the adaptive icon's safe zone, on its own blue.
+      adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#0ea5e9' },
+      permissions: ['android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION'],
+      // The image picker would otherwise ask for the microphone; the app records no video or sound.
+      blockedPermissions: ['android.permission.RECORD_AUDIO'],
+    },
+    plugins: [
+      // Expo applies the dev launcher's plugin whenever expo-dev-client is installed, so every variant's
+      // Info.plist carries its local-network string (README, "Before a store release").
+      // `toolsButton: false`: the dev menu's floating gear sat on the pack bar and on a sheet's Save.
+      // The menu still opens with a shake (in a simulator, Device → Shake).
+      ['expo-dev-client', { toolsButton: false, skipOnboarding: true }],
+      '@maplibre/maplibre-react-native',
+      [
+        'expo-location',
+        {
+          locationWhenInUsePermission: LOCATION,
+          // Foreground only: no "Always" location, no motion activity, no request to raise accuracy later.
+          locationAlwaysAndWhenInUsePermission: false,
+          locationAlwaysPermission: false,
+          motionUsagePermission: false,
+          locationFullAccuracyPermission: false,
+          isAndroidMotionActivityEnabled: false,
+          isIosBackgroundLocationEnabled: false,
+          isAndroidBackgroundLocationEnabled: false,
+          isAndroidForegroundServiceEnabled: false,
+        },
+      ],
+      ['expo-image-picker', { cameraPermission: CAMERA, photosPermission: PHOTOS, microphonePermission: false }],
     ],
-    ['expo-image-picker', { cameraPermission: CAMERA, photosPermission: PHOTOS, microphonePermission: false }],
-  ],
-  extra: { appVariant: appVariant(process.env.APP_VARIANT) },
+    extra: { appVariant: variantName, ...(eas ? { eas } : {}) },
+  }
 }
-
-export default config
