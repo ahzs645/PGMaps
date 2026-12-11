@@ -9,6 +9,7 @@ import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
 import * as Stream from 'effect/Stream'
 import { isoNow } from '@/lib/state/clock'
+import { toolRuntime } from '@/lib/state/runtime'
 import { noWorker, workerConnection, type WorkerConnection, type WorkerStarter } from '@/lib/state/worker'
 import { setCheck } from '../edits'
 import type { OldForestDrawing } from '../oldForest/drawing'
@@ -97,22 +98,26 @@ function calculation(
  * starts it; the record goes into the plan when it comes back, even if the panel has been left. Kept
  * alive so the panel finds it running when it comes back.
  */
-export const oldForestCalculationAtom = Atom.fn((ask: { plan: Plan; key: string }, get) =>
-  calculation(
-    get,
-    (ranOn) => ({ kind: 'calculate', plan: askedPlan(ask.plan), key: ask.key, ranOn }),
-    (reply) => (reply.record ? (p) => setCheck(p, 'oldForest', reply.record!) : null),
-  ),
-).pipe(Atom.keepAlive, Atom.withLabel('block-planning:old-forest-calculation'))
+export const oldForestCalculationAtom = toolRuntime
+  .fn((ask: { plan: Plan; key: string }, get) =>
+    calculation(
+      get,
+      (ranOn) => ({ kind: 'calculate', plan: askedPlan(ask.plan), key: ask.key, ranOn }),
+      (reply) => (reply.record ? (p) => setCheck(p, 'oldForest', reply.record!) : null),
+    ),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('block-planning:old-forest-calculation'))
 
 /** The Mackenzie order's old and old interior forest (`MackenzieOldForestSection`), on the same worker. */
-export const mackenzieCalculationAtom = Atom.fn((ask: { plan: Plan; key: string }, get) =>
-  calculation(
-    get,
-    (ranOn) => ({ kind: 'mackenzie', plan: askedPlan(ask.plan), key: ask.key, ranOn }),
-    (reply) => (reply.mackenzie ? (p) => setCheck(p, 'mackenzieOldForest', reply.mackenzie!) : null),
-  ),
-).pipe(Atom.keepAlive, Atom.withLabel('block-planning:mackenzie-calculation'))
+export const mackenzieCalculationAtom = toolRuntime
+  .fn((ask: { plan: Plan; key: string }, get) =>
+    calculation(
+      get,
+      (ranOn) => ({ kind: 'mackenzie', plan: askedPlan(ask.plan), key: ask.key, ranOn }),
+      (reply) => (reply.mackenzie ? (p) => setCheck(p, 'mackenzieOldForest', reply.mackenzie!) : null),
+    ),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('block-planning:mackenzie-calculation'))
 
 /** The last drawing the map showed, kept up while the next schedule or year is drawn. */
 export const oldForestDrawingAtom = Atom.make<OldForestDrawing | null>(null).pipe(
@@ -137,43 +142,45 @@ export const drawWanted = (key: string, schedule: string, year: number) => `${ke
  * waiting as superseded. The plan is read as it stands when the draw starts, not followed.
  */
 export const oldForestDrawAtom = Atom.family((wanted: string) =>
-  Atom.make((get): Stream.Stream<OldForestDrawState> => {
-    const [key, schedule, yearText] = wanted.split('|')
-    const year = Number(yearText)
-    const plan = get.once(planAtom)
-    const replies = Stream.fromEffect(isoNow).pipe(
-      Stream.flatMap((now) =>
-        get(oldForestConnectionAtom).ask({
-          kind: 'draw',
-          plan: askedPlan(plan),
-          key,
-          ranOn: now.slice(0, 10),
+  toolRuntime
+    .atom((get): Stream.Stream<OldForestDrawState> => {
+      const [key, schedule, yearText] = wanted.split('|')
+      const year = Number(yearText)
+      const plan = get.once(planAtom)
+      const replies = Stream.fromEffect(isoNow).pipe(
+        Stream.flatMap((now) =>
+          get(oldForestConnectionAtom).ask({
+            kind: 'draw',
+            plan: askedPlan(plan),
+            key,
+            ranOn: now.slice(0, 10),
+            schedule,
+            year,
+          }),
+        ),
+        Stream.mapEffect((reply): Effect.Effect<OldForestDrawState> => {
+          if (reply.progress) return Effect.succeed({ status: 'drawing', schedule, year, progress: reply.progress })
+          const drawing = reply.drawing
+          if (!drawing) return Effect.succeed({ status: 'drawn' })
+          return Effect.sync(() => {
+            get.set(oldForestDrawingAtom, drawing)
+            return { status: 'drawn' }
+          })
+        }),
+        Stream.catchTags({
+          WorkerStopped: () => Stream.succeed<OldForestDrawState>({ status: 'stopped' }),
+          WorkerFailure: (failure) => Stream.succeed<OldForestDrawState>({ status: 'failed', error: failure.message }),
+        }),
+      )
+      return Stream.concat(
+        Stream.succeed<OldForestDrawState>({
+          status: 'drawing',
           schedule,
           year,
+          progress: `Drawing old forest for ${year}…`,
         }),
-      ),
-      Stream.mapEffect((reply): Effect.Effect<OldForestDrawState> => {
-        if (reply.progress) return Effect.succeed({ status: 'drawing', schedule, year, progress: reply.progress })
-        const drawing = reply.drawing
-        if (!drawing) return Effect.succeed({ status: 'drawn' })
-        return Effect.sync(() => {
-          get.set(oldForestDrawingAtom, drawing)
-          return { status: 'drawn' }
-        })
-      }),
-      Stream.catchTags({
-        WorkerStopped: () => Stream.succeed<OldForestDrawState>({ status: 'stopped' }),
-        WorkerFailure: (failure) => Stream.succeed<OldForestDrawState>({ status: 'failed', error: failure.message }),
-      }),
-    )
-    return Stream.concat(
-      Stream.succeed<OldForestDrawState>({
-        status: 'drawing',
-        schedule,
-        year,
-        progress: `Drawing old forest for ${year}…`,
-      }),
-      replies,
-    )
-  }).pipe(Atom.withLabel(`block-planning:old-forest-draw:${wanted}`)),
+        replies,
+      )
+    })
+    .pipe(Atom.withLabel(`block-planning:old-forest-draw:${wanted}`)),
 )
