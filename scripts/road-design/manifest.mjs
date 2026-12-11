@@ -138,7 +138,7 @@ export const DEV_PACKAGES = [
 ]
 
 /** The agent rule sections that hold for the tool on its own (by `##` heading, in `AGENTS.md` or `docs/agent-rules/`). */
-export const AGENT_SECTIONS = ['Forestry road design', 'MapLibre 6', 'Shared UI']
+export const AGENT_SECTIONS = ['Forestry road design', 'MapLibre 6', 'Shared UI', 'Licences and private data']
 
 /**
  * Cloudflare deployment of an export (Workers static assets, `wrangler.jsonc`). The compatibility date

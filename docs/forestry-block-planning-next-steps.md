@@ -141,7 +141,7 @@ Sized in [Prepared tables for the block planner](research/block-planning-prepare
 - old forest possible for units past 30,000 stands (A13 and the large E and D units), alone or pooled under D.2 (A3 printed "combined with A13");
 - a sub-unit's baseline read take 1–2 s instead of 20–66 s.
 
-Build them in `vendor/bcdatamapper` under AGENTS.md's **Updating submodule data**, publish through `pages/site.json` and `src/config/data-hosts.json`, and read them through `withBase`. Keep the live reads as the fallback and say which one a figure came from.
+Build them in `vendor/bcdatamapper` under `docs/agent-rules/data.md`'s **Updating submodule data**, publish through `pages/site.json` and `src/config/data-hosts.json`, and read them through `withBase`. Keep the live reads as the fallback and say which one a figure came from.
 
 ### The Board check on the other ten sub-units
 
@@ -184,4 +184,4 @@ Done on 30 November 2026: the whole 2018 and 2019 releases were read and run (th
 
 ### Offline old-forest reads
 
-Old-forest reads are kept only for the session. Their result travels with the plan, but a reviewer offline cannot change a setting and recalculate. Keeping a unit's reads would need a `download` entry in `STORE_CATALOGUE` and **Offline and storage**'s rules (AGENTS.md, **Offline and caching**). Decide this once the prepared tables exist, since they may make it unnecessary.
+Old-forest reads are kept only for the session. Their result travels with the plan, but a reviewer offline cannot change a setting and recalculate. Keeping a unit's reads would need a `download` entry in `STORE_CATALOGUE` and **Offline and storage**'s rules (`docs/agent-rules/app-shell-and-offline.md`, **Offline and caching**). Decide this once the prepared tables exist, since they may make it unnecessary.

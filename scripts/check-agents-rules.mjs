@@ -102,7 +102,7 @@ if (base) {
       continue
     }
     if (places.length > 1) continue // reported above
-    const start = rule.line.slice(0, 48)
+    const start = rule.line.slice(0, 24)
     const near = [...where.keys()].find((line) => !oldLines.has(line) && line.startsWith(start))
     faults.push(
       near

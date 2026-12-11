@@ -1,5 +1,7 @@
 # PGMaps Agent Instructions
 
+PGMaps is a browser GIS application (React 19, Vite, MapLibre 6) with many tools, each with rules learned the hard way. This file holds what every session needs whatever the task: the rules below, and a router to the rules for each area. Before changing code, find your task or your files in **Read first** and read every rules file its row names, in full. The rules there are as binding as the rules here; most record a fault that fails silently, a decision the owner made, or a licence.
+
 ## CI workflows
 
 - Only `checks.yml` (typecheck, lint, format, unit tests) and `deploy.yml` (Pages build; deploys on `main`) run automatically.
@@ -16,3 +18,48 @@
 - Import MapLibre as a namespace (`import * as maplibregl from 'maplibre-gl'`); v6 has no default export, and a test mock must export names, not `default`.
 - `vite.config.ts` aliases the bare `maplibre-gl` to `src/lib/maplibre-gl-entry.ts`, which sets the worker URL before any map exists. MapLibre 6 locates its worker at run time in a way Vite cannot see; without the alias no map loads a tile. Keep the alias exact (`/^maplibre-gl$/`) so `maplibre-gl/dist/...` still reaches the package.
 - deck.gl overlays attach only through the toolkit's `useDeckOverlay` (`@/components/ui/map-deck`), which calls `exposeMapTransform` first. MapLibre 6 moved `map.transform` onto the map's camera, and `@deck.gl/mapbox` 9.3 reads `map.transform.height` on every frame of an interleaved overlay: without the getter each frame threw and no deck.gl layer drew on any map (CCISS, the portal vectors, the AQ and walkability overlays), with only a console error to show for it. Never create a `MapboxOverlay` in a page; check a deck.gl page after any MapLibre or deck.gl upgrade.
+
+## Licences and private data
+
+- Reference projects reviewed on 10 November 2026 (`docs/forestry-road-design/field-review-and-reference-repos-2026-11-10.md`) are mostly GPL; PGMaps is MIT. Never copy, translate line by line or ship a WASM build of GPL, LGPL or unlicensed code; re-implement from the published method and cite it. `docs/forestry-road-design/reference-repo-licensing-and-conversion.md` holds the per-project routes and the open decision on shipping GPL code; change it before changing this rule. Only LANDIS-II Forest Roads (Apache-2.0) is adapted, in `skidSpurs.ts`, with `NOTICE-LANDIS.md`. Do not commit a licensee's plan blocks or roads, their map sheets, or ALSroads' sample data; env-gated tests read them from a local path.
+- Work brought in from the GPL reference projects follows `docs/forestry-road-design/reference-repo-licensing-and-conversion.md` (route A until the owner decides): stage-1 reviewers read the code and write functional specs; implementers work from those specs and published papers and never open the projects. Each such module carries a provenance header saying so. Do not reproduce the defects the specs list unless a test-only parity mode asks for them.
+
+## Traps anywhere
+
+- Resolve every data URL with `withBase` (`src/lib/dataUrl.ts`), directly or through `fetchJson`/`fetchBytes`. A bare `'/data/...'` handed to MapLibre, deck.gl, a worker or a link, or a URL built from `import.meta.env.BASE_URL`, always loads from this site and breaks once its folder moves.
+- Never import a large data file as a JSON module (`vri.generated.json`, fixtures of more than a few kilobytes): read it with `readFileSync` in tests and fetch it by `?url` in pages. A JSON module is typed literal by literal and bundled; the whole-repository `tsc -b` already peaks near 4.8 GB (`checks.yml` gives it 8 GB).
+
+## Read first
+
+Find the row for your task or the files you are changing and read its rules files before you start. A task that crosses areas reads every row it touches. When a row names a skill, read it too.
+
+| You are changing … | Read first | What it covers |
+| --- | --- | --- |
+| Any user interface: components, sidebars, dialogs, dropdowns, tables, legends, colours, scrollbars, popovers, a map's essentials and Layers list; `src/components/`; the toolkit (`packages/geo-toolkit`); the Food map (`src/maps/foodmap`, `vendor/spinnerwheel`); `vendor/document-kit`; a component test | [shared-ui.md](docs/agent-rules/shared-ui.md) | The shared building blocks and design tokens, the toolkit and submodule workflow, React 19 tests, and traps any page can hit: delayed `setSearchParams` writes, `inertProps`, tooltip markup, dismissing floating layers |
+| Anything a map loads because of the view or a changing choice (tiles, rasters, imagery, a hand-off); the layer gallery (`src/lib/layerGallery`, `src/components/layer-gallery`) | [map-layers.md](docs/agent-rules/map-layers.md), skill `.agents/skills/pgmaps-map-layer-loading/SKILL.md` | Loading without blanks, the measuring script, the gallery's sources and identify rules |
+| Data under `public/data`, `vendor/bcdatamapper`, `vendor/canadadatamapper`, `vendor/pgmaps-story-prague`; `src/config/data-hosts.json`; a scraper or a submodule's data | [data.md](docs/agent-rules/data.md) | Scraper-owned data, which host serves each folder, and the order for updating submodule data |
+| The phone app (`apps/mobile`) | [mobile-app.md](docs/agent-rules/mobile-app.md) | PGMaps Field's install, its shared modules and round-trip test |
+| A page's tab icon (`src/config/page-icons.json`); the service worker (`public/sw.js`); offline tools; any Cache Storage cache or IndexedDB database (`src/lib/offline`, `src/lib/storage`) | [app-shell-and-offline.md](docs/agent-rules/app-shell-and-offline.md) | Page icons, cache families and rules, offline tools, the store catalogue and **Offline and storage** |
+| LiDAR: `/dev/lidar` (`src/pages/dev-lidar`), `src/lib/lidar`, `vendor/pgmaps-lidar-data`, LAS/LAZ reading, LiDAR snapshots | [lidar.md](docs/agent-rules/lidar.md), and [forestry-tools.md](docs/agent-rules/forestry-tools.md) for the LiDAR maps | Tile hosting, chunked LAZ reads, canopy from tiles, snapshot regeneration; the LiDAR maps' basemap, layers and terrain |
+| Map stories, explorers and project packages (`src/maps/project-story`, `src/maps/project-explorer`, `public/data/projects`); the illustrated map (`src/lib/illustratedMap`, `src/pages/dev-illustrated-map`) | [map-stories-and-projects.md](docs/agent-rules/map-stories-and-projects.md), skill `.agents/skills/pgmaps-project-builder/SKILL.md` | Story and explorer contracts, package audits, hatching and map themes |
+| Any `/dev/forestry` tool or forestry map (`src/pages/dev-forestry*`, `src/lib/forestry`) | [forestry-tools.md](docs/agent-rules/forestry-tools.md), with the tool's own row | What every forestry tool shares, and the LiDAR maps |
+| Visual quality (`/dev/forestry/visual-quality`, `src/pages/dev-forestry/`) | [forestry-visual-quality.md](docs/agent-rules/forestry-visual-quality.md); own photos also [photo-matching.md](docs/agent-rules/photo-matching.md) | The road view, trees, the run and its figures, the VIA steps, Save & export, reports, external renderers |
+| The legal review anywhere (`src/lib/legal`, `src/components/legal`, `src/pages/legal-review`) or the rule library (`packages/legal-rules`) | [legal-review.md](docs/agent-rules/legal-review.md) and [forestry-block-planning.md](docs/agent-rules/forestry-block-planning.md) (release windows, the law behind a finding, thresholds, solver checks) | The shared review, scenarios, reading aids; how releases, quotes and the coverage book are made |
+| Block planning (`/dev/forestry/block-planning`, `src/pages/block-planning`) | [forestry-block-planning.md](docs/agent-rules/forestry-block-planning.md), [legal-review.md](docs/agent-rules/legal-review.md) | Plans, the patch run, old forest, grazing, ground instruments, crossings, records to get |
+| The road designer (`/dev/forestry/road-design`, `src/pages/dev-forestry-roads`, `src/pages/help`, `standalone/forestry-road-design`, `crates/cable-layout`), company map PDFs (`src/lib/geoPdf`), style exchange (`src/lib/styleExchange`), Sentinel-2 (`src/lib/sentinel2`), raster sources (`src/lib/rasterSources`), canopy (`src/lib/forestry/canopy`) | [forestry-road-design.md](docs/agent-rules/forestry-road-design.md) | The designer's boundary and interfaces, every engine, import, export and RoadEng rule |
+| Printed block sheets and map symbols (`src/lib/mapSheet`, `src/lib/forestry/blockSheet`) | [block-map-sheets.md](docs/agent-rules/block-map-sheets.md) | `buildSheet`, symbols and icons, formats and series |
+| GeoTIFFs written or read (`src/lib/geotiff`) | [raster-file-formats.md](docs/agent-rules/raster-file-formats.md) | Formats, decoders, LERC and ZSTD |
+| AVAST volume (`src/pages/dev-avast`) or timber volume (`src/pages/dev-forestry-volume`, `src/lib/forestry/timberVolume`, `src/components/forestry-volume`) | [forestry-volume.md](docs/agent-rules/forestry-volume.md) | Volume arithmetic, the workbook layout, estimates and the taper port |
+| State or asynchronous code in a tool (a `state/` folder, `src/lib/state`) | [state-atoms.md](docs/agent-rules/state-atoms.md) | Effect atoms, the shared runtime, the clock and services |
+| Labs (`/labs`, `src/maps/scorebuilder`) | [labs.md](docs/agent-rules/labs.md) | Lab boundaries, scoring speed, CIMD, spatial autocorrelation |
+| The outdoors planner (`/dev/outdoors`, `src/maps/outdoors`) or imagery by date (`src/lib/imageryFeeds`) | [outdoors-planner.md](docs/agent-rules/outdoors-planner.md) | Its layers and the shared imagery timeline |
+| Lining a photo up with the terrain; own photos; HEIC (`scripts/forestry/photo-matching`, `src/lib/heic`, `crates/heic-decode`) | [photo-matching.md](docs/agent-rules/photo-matching.md), skill `.agents/skills/pgmaps-photo-matching/SKILL.md` | The own-photo window and queue, skylines, matchers, HEIC decoding |
+
+Rules on what never enters the repository also sit in their areas: a real VIA case (forestry-visual-quality.md, reference measurements), where a photo was taken (photo-matching.md), a licensee's map sheets and block or road names (block-map-sheets.md, forestry-road-design.md), and generated data under `public/data` (data.md).
+
+## Adding or changing a rule
+
+- A rule that holds for one area goes in that area's rules file under `docs/agent-rules/`, in the section it belongs to; a rule for the phone app goes in `docs/agent-rules/mobile-app.md`. Only a rule every session needs, whatever the task, goes in this file: a repository-wide check (a lint rule, a check script, CI) under **CI workflows** or **Core type check**, a licence or private-data rule under **Licences and private data**, a trap any page can hit under **Traps anywhere**.
+- A new area gets a rules file of its own and a row in **Read first**. `node scripts/check-agents-rules.mjs` fails when a rules file is not named in the table, when the table names a path that does not exist, or when a rule line appears twice.
+- A rule the machine can hold (a name never imported, a pattern never written, a file kept in step) is better as a lint rule or a test than as prose: write the check, and keep the prose to the reason.
+- Move a rule between files word for word; never merge or reword one in passing.

@@ -45,7 +45,7 @@ These remain on purpose:
 
 - `dev-forestry/treeLayer.ts` is a MapLibre custom layer that needs the renderer's own
   matrix; `ForestOverlay.tsx` mounts it. See the Forestry visual quality notes in
-  `AGENTS.md`.
+  `docs/agent-rules/forestry-visual-quality.md`.
 - `dev-forestry-roads/PlanView.tsx` builds its alignment, terrain, context, reference and
   selection layers as one ordered group with shared visibility rules. Moving them needs
   its own pass against the road e2e suite. A layer that has to sit at a fixed place under

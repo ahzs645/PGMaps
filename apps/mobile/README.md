@@ -227,7 +227,7 @@ hosts already use (never the Pages site, which is near its limit: `docs/data-hos
 the app download it with `File.downloadFileAsync` into its basemap folder, check its size and
 header, and list it with its bounds and date. A pack could name its area's archive so the crew
 downloads both together before leaving a connection. Only hosts whose terms allow keeping tiles
-qualify; Esri World Imagery does not (`AGENTS.md`, Offline and caching).
+qualify; Esri World Imagery does not (`docs/agent-rules/app-shell-and-offline.md`, Offline and caching).
 
 ## Run it
 

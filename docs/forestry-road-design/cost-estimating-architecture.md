@@ -77,7 +77,7 @@ pinned by a unit test that runs in Node.
 ## The rules that hold it together
 
 Each rule here exists because the structure breaks without it. They are repeated
-in `AGENTS.md`; change them there and in the contract together.
+in `docs/agent-rules/forestry-road-design.md`; change them there and in the contract together.
 
 - **A place orders, never adjusts.** Nearness sorts and labels records. It is
   not a weight, a regional multiplier or a filter that hides anything. A

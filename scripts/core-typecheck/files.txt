@@ -2,7 +2,7 @@
 #
 # One path or glob per line, relative to the repository root; `#` starts a comment. A glob takes the
 # folder's `.ts` files, tests left out. Every file a listed file imports is checked too, so list the
-# entry points: the files AGENTS.md says to keep free of DOM access. A path that names no file fails
+# entry points: the files the agent rules (AGENTS.md, docs/agent-rules/) keep free of DOM access. A path that names no file fails
 # the check, so a moved file is noticed here.
 #
 # To add a file: add its path, run `npm run typecheck:core`, and fix what it reports. A file that

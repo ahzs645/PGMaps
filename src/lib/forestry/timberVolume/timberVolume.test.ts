@@ -11,7 +11,7 @@ import { biomassToVolumeScale, rasterEstimate } from './rasterArea'
 import { estimateCoverage, estimateDensity, type VolumeEstimate } from './types'
 import { clipVriToArea, readVriForArea, vriEstimate } from './vriArea'
 
-/** Read, not imported: a JSON module of this size costs `tsc -b` its memory (AGENTS.md, Timber volume). */
+/** Read, not imported: a JSON module of this size costs `tsc -b` its memory (AGENTS.md, Traps anywhere). */
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as T
 const saved = readJson<{
   bounds: [number, number, number, number]
