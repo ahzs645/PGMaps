@@ -667,9 +667,11 @@ test.describe('forestry visual quality', () => {
     await stubVegetation(page)
     await openPage(page)
 
-    // Nothing to download before there is a run to write up.
+    // Before a run the worksheet is not refused: it is one of RUNS_ON_EXPORT, which runs the assessment itself on
+    // Preview or Download (69f729cb). Its contents say the run is still missing.
     const dialog = await openVisualsExport(page, 'Worksheet')
-    await expect(dialog.getByRole('button', { name: 'Download Worksheet', exact: true })).toBeDisabled()
+    await expect(dialog.getByRole('region', { name: 'Run', exact: true })).toContainText('Not run')
+    await expect(dialog.getByRole('button', { name: 'Download Worksheet', exact: true })).toBeEnabled()
     await closeVisualsExport(page)
 
     // Well above the default 1.6 m, and inside the field's own 100 m ceiling.
@@ -692,7 +694,10 @@ test.describe('forestry visual quality', () => {
     // Bound to the run: the active landform, the stated assumptions, and a
     // station row from the flat stub terrain at the corridor's first vertex.
     expect(text).toContain('Active landform: Tabor Mountain landform.')
-    expect(text).toContain('Green denominator: confirmed-landform. Existing disturbance: scenario-only.')
+    // The reviewer's assumption is kept apart from the source's status and named as theirs (7ac615c0).
+    expect(text).toContain(
+      'Green denominator: confirmed-landform. Existing disturbance: Reviewer assumption: the included features are all the existing disturbance (not confirmed by a complete inventory read: DataBC openings, not looked up).',
+    )
     expect(text).toContain('Numerical form fields: available as modelled scenario estimates.')
     expect(text).toMatch(
       /\| 1 \| -122\.700000 \| 53\.915000 \| 800\.0 \| \d+\.\d\d \| \d+\.\d\d \| \d+\.\d\d \| \d+\.\d\d \| \S+ \|/,
