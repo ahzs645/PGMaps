@@ -618,7 +618,12 @@ test('toggling a chart’s readouts never paints the plot at the old height', as
       painted.push([Math.floor(viewport.getBoundingClientRect().height), svg.getBoundingClientRect().height]),
     ).observe(viewport)
   })
-  const views = ['both', 'chart', 'both', 'chart']
+  // Until someone picks, a short chart starts folded and a tall one with its readouts (`Charts.tsx`), so
+  // the toggles alternate from whichever the panel opened with.
+  const start = await slot.getAttribute('data-chart-view')
+  expect(['both', 'chart']).toContain(start)
+  const other = start === 'both' ? 'chart' : 'both'
+  const views = [other, start, other, start]
   for (const [toggles, view] of views.entries()) {
     await details.click()
     await expect(slot).toHaveAttribute('data-chart-view', view)
@@ -631,7 +636,7 @@ test('toggling a chart’s readouts never paints the plot at the old height', as
   expect(painted.length).toBeGreaterThanOrEqual(5)
   for (const [viewport, drawn] of painted) expect(drawn).toBe(viewport)
   // Open readouts sit below the plot, not over it.
-  await details.click()
+  if ((await slot.getAttribute('data-chart-view')) !== 'both') await details.click()
   await expect(slot).toHaveAttribute('data-chart-view', 'both')
   await expect
     .poll(() =>
