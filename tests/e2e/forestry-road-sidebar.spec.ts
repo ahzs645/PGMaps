@@ -76,18 +76,25 @@ async function openProject(page: Page) {
 /**
  * Opens every visible collapsed section. `all()` hands back `nth(i)` locators over a live match, and
  * an opened section leaves the match, so one pass skipped every other section; it repeats instead
- * until nothing visible is left collapsed.
+ * until nothing visible is left collapsed. Each toggle it opens is marked, so only a section that
+ * closes again after being opened fails: Review's legal review alone has dozens of sections.
  */
 async function expandSections(sidebar: Locator) {
   const closed = [
     sidebar.locator('details:not([open]) > summary'),
     sidebar.locator('button[aria-controls][aria-expanded="false"]:not([aria-haspopup]):not([role="combobox"])'),
   ]
-  for (let pass = 0; pass < 50; pass++) {
+  for (let pass = 0; pass < 500; pass++) {
     let opened = false
     for (const locator of closed) {
       for (const toggle of await locator.all()) {
         if (!(await toggle.isVisible())) continue
+        const again = await toggle.evaluate((element) => {
+          const seen = element.hasAttribute('data-e2e-opened')
+          element.setAttribute('data-e2e-opened', '')
+          return seen ? (element.textContent ?? '').slice(0, 80) : null
+        })
+        if (again !== null) throw Error(`Section "${again}" collapsed again after being expanded.`)
         await toggle.click()
         opened = true
         break
@@ -96,7 +103,7 @@ async function expandSections(sidebar: Locator) {
     }
     if (!opened) return
   }
-  throw Error('Sections kept collapsing while being expanded.')
+  throw Error('More than 500 sections to expand.')
 }
 
 async function expectContained(sidebar: Locator, label: string) {
