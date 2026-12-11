@@ -28,6 +28,18 @@ The plugin's default UI is disabled. `src/updates/useAppUpdate.ts` listens for `
 
 The version endpoint is always network-only in `public/sw.js`. The plugin also adds a timestamp to its request. Both protections are intentional: a cached version response would make the update detector ineffective.
 
+## A tab open across a deploy
+
+Each deploy replaces the hashed files under `/assets/`. A tab opened before it still names the old ones, and its next lazy `import()` (a page, a dialog, a library) asks for a file that is gone: GitHub Pages answers with its 404 page, and the browser keeps that failed import for the life of the document, so trying again in the same page cannot work.
+
+`installChunkReload` (`src/lib/offline/chunkReloadBrowser.ts`, called from `main.tsx`) catches Vite's `vite:preloadError`, and `ErrorBoundary` catches the same failure when React meets it. Both ask one decision a document (`decideChunkFailure`, `src/lib/offline/chunkReload.ts`, DOM-free), which reloads the page once, never more:
+
+- It stores the time of the reload in session storage (`pgmaps.chunk-reload-at`). A second failure within a minute (`CHUNK_RELOAD_WINDOW_MS`) does not reload: the page says it could not load its files, with a **Reload page** button. A marker from the future counts as recent.
+- Where session storage cannot be written, nothing could stop a loop, so it does not reload either; it says what happened and offers the button.
+- With no network it never reloads. It asks the site for the version file, which the service worker answers from the network only; when that fetch throws (or the browser reports itself offline), the page is running from what the worker holds, and a reload would bring back only the stored page. It says the part is not stored offline and to reconnect. A tool kept offline (**Offline tools**) holds every file of its group, so it does not meet this.
+
+The error it is told apart by is a failed dynamic import in each browser's words, or Vite's "Unable to preload CSS"; any other error keeps the old screen and its **Try again**. The reload is `location.reload()`, so a page's own `beforeunload` handler still runs. No shared signal says a tool holds unsaved work: the tools that keep work write it to IndexedDB a moment after it changes (**Work kept in this browser**; the block planner after 400 ms), so a reload loses at most that moment, and only the georeferencer registers `beforeunload`, to keep its draft.
+
 ## Service-worker update lifecycle
 
 Production registers the base-relative `sw.js` with `updateViaCache: 'none'` and immediately calls `registration.update()`. If the worker source changed, `skipWaiting()` and `clients.claim()` activate it without waiting for every old PGMaps tab to close. Base-relative registration and precache URLs keep this working for both the custom-domain root deployment and a Vite subpath deployment.

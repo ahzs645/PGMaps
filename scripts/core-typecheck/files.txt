@@ -577,6 +577,7 @@ src/lib/geo/shapeSignature.ts
 src/lib/histogram.ts
 src/lib/illustratedMap/regionSheet.ts
 src/lib/mapReliefPlace.ts
+src/lib/offline/chunkReload.ts
 src/lib/offline/precacheManifest.ts
 src/lib/overlayScrollbars/geometry.ts
 src/lib/storage/siteStorage.ts
