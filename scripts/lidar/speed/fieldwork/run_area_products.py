@@ -208,6 +208,12 @@ class Run:
         for p in sorted(shp.parent.glob(shp.stem + ".*")):
             colab("upload", "-s", vm, str(p), f"{ROOT}/shared/{p.name}", timeout=600)
 
+    def refresh(self, vm: str):
+        """A VM set up by an earlier launch takes the job's current code (the engine is not rebuilt)."""
+        for p in (HERE / "area_products_job.py", HERE / "area_rs_job.py", HERE.parent.parent / "area-run" / "mosaic.py"):
+            sub = "area-run" if p.name == "mosaic.py" else "fieldwork"
+            colab("upload", "-s", vm, str(p), f"{ROOT}/pipe/{sub}/{p.name}", check=False, timeout=300)
+
     def remote_shp(self) -> str:
         return f"{ROOT}/shared/{self.a.shp.name}"
 
@@ -471,6 +477,10 @@ def main():
     ap.add_argument("--keep", action="store_true", help="leave the VMs running at the end")
     a = ap.parse_args()
     run = Run(a)
+    alive = run.alive()
+    for vm, v in run.s["vms"].items():
+        if v["status"] in ("mounting", "ready") and vm in alive:
+            run.refresh(vm)
     run.say("areas", [x["value"] for x in run.s["areas"]], "to", a.drive, "on", a.vms, "VMs,", a.format)
     while not run.done():
         run.step()

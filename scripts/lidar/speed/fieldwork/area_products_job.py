@@ -569,7 +569,10 @@ def derived(out: Path, poly, fmt: str = DEFAULT_FORMAT) -> dict:
         ob.WriteArray(np.round(v, 1), 0, y)
     o = ob = None
     ds = b = None
-    cog = [o for o in mz.COG if not o.startswith("COMPRESS=")]  # the measured surface takes --format
+    cog = []  # mz.COG less its compression: the measured surface takes --format
+    for i, o in enumerate(mz.COG):
+        if not o.startswith("COMPRESS=") and not (o == "-co" and mz.COG[i + 1].startswith("COMPRESS=")):
+            cog.append(o)
     stored = [x for o in format_options(fmt) for x in ("-co", o)]
     subprocess.run(["gdal_translate", "-q", str(rounded), str(out / "slope_pct.tif"), *cog, *stored, "-co", "RESAMPLING=AVERAGE"], check=True)
     mz.classify(rounded, out / "slope_class.tif", mz.SLOPE_BREAKS, mz.SLOPE_COLOURS, mz.SLOPE_LABELS)
