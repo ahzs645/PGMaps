@@ -1408,7 +1408,7 @@ test.describe('forestry visual quality', () => {
   })
 
   test('loads existing forest automatically and recovers a missing planting source', async ({ page }) => {
-    test.setTimeout(180_000)
+    test.setTimeout(480_000)
     await stubBasemap(page)
     await stubTerrain(page)
     await stubVegetation(page)
@@ -1466,9 +1466,18 @@ test.describe('forestry visual quality', () => {
       }),
     ).toBeVisible({ timeout: 60000 })
     await expect(controls.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 60000 })
-    expect(requests.filter((url) => url.includes('/20/'))).toHaveLength(2)
-    expect(requests.filter((url) => url.includes('/4/'))).toHaveLength(1)
-    expect(requests.filter((url) => url.includes('/27/'))).toHaveLength(1)
+    // Each source is read by fixed grid cells round the road (69f729cb, FOREST_HISTORY_CELL_DEGREES): every cell once,
+    // and the failed planting source once more on Retry, never the sources that answered.
+    const cellsRead = (layer: number) =>
+      requests
+        .filter((url) => url.includes(`/MapServer/${layer}/query`))
+        .map((url) => new URL(url).searchParams.get('geometry'))
+        .sort()
+    const cells = cellsRead(4)
+    expect(cells.length).toBeGreaterThan(0)
+    expect(new Set(cells).size).toBe(cells.length)
+    expect(cellsRead(27)).toEqual(cells)
+    expect(cellsRead(20)).toEqual(cells.flatMap((cell) => [cell, cell]))
     await forest.getByLabel('Project older heights to visual year', { exact: true }).uncheck()
     await expect(
       forest.getByText('1 recorded heights · 0 projected heights · 1 planting estimates · 1 harvest-age estimates', {
@@ -1484,7 +1493,11 @@ test.describe('forestry visual quality', () => {
       forest.getByText(`planting estimate · ${expectedHeight} m · 2021 · planting-3`, { exact: true }),
     ).toBeVisible()
     await showRoadOptions(controls)
-    await expect(controls.getByRole('button', { name: 'Save viewpoint', exact: true })).toBeEnabled({ timeout: 60000 })
+    // A new growth rate changes every stem's height, so the whole stand grows again, and a save waits for it
+    // (`saveBlocker`): about 200 s on software WebGL under load, measured, so 60 s was too tight.
+    await expect(controls.getByRole('button', { name: 'Save viewpoint', exact: true })).toBeEnabled({
+      timeout: 300_000,
+    })
     await controls.getByRole('button', { name: 'Save viewpoint', exact: true }).click()
     const download = await downloadVisualsExport(page, 'Saved views')
     await closeVisualsExport(page)
