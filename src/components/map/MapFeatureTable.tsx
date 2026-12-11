@@ -1073,6 +1073,7 @@ function TableGrid<TRow>({
                     <ColumnResizeHandle
                       label={labels.resizeColumn(column.header)}
                       width={columnWidths[column.id]}
+                      last={columnIndex === columns.length - 1}
                       onWidthChange={(width) => onColumnWidthChange(column.id, width)}
                     />
                   </div>
@@ -1258,11 +1259,14 @@ function ColumnHeaderControls<TRow>({
 function ColumnResizeHandle({
   label,
   width,
+  last,
   onWidthChange,
 }: {
   label: string
   /** The width a person set, or undefined while the column is flexible. */
   width: number | undefined
+  /** The last column's grip sits inside its cell: straddling the edge, it widened the table and the pane scrolled. */
+  last: boolean
   onWidthChange: (width: number | null) => void
 }) {
   const [dragging, setDragging] = useState(false)
@@ -1279,9 +1283,10 @@ function ColumnResizeHandle({
       tabIndex={0}
       title={label}
       className={cn(
-        'absolute inset-y-0 -right-1 z-[3] w-2 cursor-col-resize touch-none select-none outline-none',
+        'absolute inset-y-0 z-[3] w-2 cursor-col-resize touch-none select-none outline-none',
         'after:absolute after:inset-y-1.5 after:left-1/2 after:w-px after:-translate-x-1/2 after:bg-transparent after:transition-colors',
         'group-hover/headrow:after:bg-border hover:after:w-0.5 hover:after:bg-primary/60 focus-visible:after:w-0.5 focus-visible:after:bg-primary',
+        last ? 'right-0' : '-right-1',
         dragging && 'after:w-0.5 after:bg-primary',
       )}
       onClick={(event) => event.stopPropagation()}
