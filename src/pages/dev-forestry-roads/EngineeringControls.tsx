@@ -1494,11 +1494,12 @@ export function EngineeringControls({
                 data-testid="road-culvert-editor"
                 aria-label={`Selected culvert: ${c.name}`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-2xs font-medium text-muted-foreground">
+                {/* In a narrow pane the button goes under the heading rather than wrapping inside its fixed height. */}
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <p className="min-w-0 text-2xs font-medium text-muted-foreground">
                     Selected culvert · {formatRoadStation(c.chainage, alignment.stationing ?? null)}
                   </p>
-                  <Button size="2xs" variant="ghost" onClick={() => selectCulvert(c.id)}>
+                  <Button size="2xs" variant="ghost" className="shrink-0" onClick={() => selectCulvert(c.id)}>
                     <Crosshair className="size-3.5" aria-hidden />
                     Show in views
                   </Button>
