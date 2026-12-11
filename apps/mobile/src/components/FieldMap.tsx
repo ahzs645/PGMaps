@@ -1,7 +1,9 @@
 import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from '@maplibre/maplibre-react-native'
 import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react'
 import { StyleSheet } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
+import { ONLINE_LABEL_FONT } from '../basemap/styles'
 import { accuracyRing, type Fix } from '../location/useLocation'
 import { observationFeatures, packFeatures } from '../pack/mapFeatures'
 import type { PhoneObservation } from '../observations/model'
@@ -27,12 +29,30 @@ interface Props {
 
 const BC: [number, number, number, number] = [-139, 48.2, -114, 60]
 
+/**
+ * What the screen's own chrome covers past the safe area, in points, with a margin: the pack bar at
+ * the top, and the position line and two rows of buttons at the bottom (`App.tsx`). A fit padded by
+ * less puts the ends of the road under them: on an iPhone 17 a 400 m road fitted with 80 and 160
+ * had its first and last 30 m behind the bar and the buttons.
+ */
+const CHROME_TOP = 110
+const CHROME_BOTTOM = 160
+
 export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(props, ref) {
   const camera = useRef<CameraRef>(null)
-  useImperativeHandle(ref, () => ({
-    fit: (bounds) => camera.current?.fitBounds(bounds, { padding: { top: 80, right: 40, bottom: 160, left: 40 }, duration: 600 }),
-    centre: (lon, lat) => camera.current?.flyTo({ center: [lon, lat], zoom: 16, duration: 600 }),
-  }))
+  const insets = useSafeAreaInsets()
+  const padding = useMemo(
+    () => ({ top: insets.top + CHROME_TOP, right: 40, bottom: insets.bottom + CHROME_BOTTOM, left: 40 }),
+    [insets.top, insets.bottom],
+  )
+  useImperativeHandle(
+    ref,
+    () => ({
+      fit: (bounds) => camera.current?.fitBounds(bounds, { padding, duration: 600 }),
+      centre: (lon, lat) => camera.current?.flyTo({ center: [lon, lat], zoom: 16, duration: 600 }),
+    }),
+    [padding],
+  )
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
   const observed = useMemo(() => observationFeatures(props.observations), [props.observations])
   const position = useMemo<GeoJSON.FeatureCollection>(() => {
@@ -75,7 +95,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         props.onPress([lngLat[0], lngLat[1]])
       }}
     >
-      <Camera ref={camera} initialViewState={{ bounds: props.initialBounds ?? BC, padding: { top: 80, right: 40, bottom: 160, left: 40 } }} />
+      <Camera ref={camera} initialViewState={{ bounds: props.initialBounds ?? BC, padding }} />
 
       <GeoJSONSource id="issued-lines" data={pack.lines}>
         <Layer
@@ -110,7 +130,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
             type="symbol"
             id="tick-label"
             minzoom={13}
-            layout={{ 'text-field': ['get', 'label'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top' }}
+            layout={{ 'text-field': ['get', 'label'], 'text-font': ONLINE_LABEL_FONT, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top' }}
             paint={{ 'text-color': '#222222', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
           />
         ) : null}
@@ -126,7 +146,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           <Layer
             type="symbol"
             id="check-label"
-            layout={{ 'text-field': ['get', 'label'], 'text-size': 13, 'text-offset': [0, -1.4], 'text-anchor': 'bottom' }}
+            layout={{ 'text-field': ['get', 'label'], 'text-font': ONLINE_LABEL_FONT, 'text-size': 13, 'text-offset': [0, -1.4], 'text-anchor': 'bottom' }}
             paint={{ 'text-color': '#111111', 'text-halo-color': '#ffffff', 'text-halo-width': 2 }}
           />
         ) : null}

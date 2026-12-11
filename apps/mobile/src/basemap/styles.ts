@@ -17,6 +17,13 @@ import type { PmtilesTileType } from './pmtilesHeader'
 
 export const ONLINE_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 export const ONLINE_STYLE_CREDIT = 'OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors'
+/**
+ * The font the app's own labels (station ticks, checks) are set in on the online map. A symbol layer
+ * that names none asks the style's glyph server for MapLibre's default stack (Open Sans, Arial
+ * Unicode MS), which OpenFreeMap does not hold: the request answers 404 and no label draws. Liberty's
+ * own layers use Noto Sans.
+ */
+export const ONLINE_LABEL_FONT = ['Noto Sans Regular']
 
 const BACKGROUND = '#ece8df'
 

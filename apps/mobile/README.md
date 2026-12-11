@@ -264,6 +264,10 @@ npm run android    # APP_VARIANT=development expo run:android
 npm start          # serve the JavaScript to an installed development build
 ```
 
+CocoaPods needs a UTF-8 locale: without one `pod install` stops with "Unicode Normalization not
+appropriate for ASCII-8BIT". Set `LANG=en_US.UTF-8` in the shell that runs `npm run ios`. The first
+iOS build also needs a simulator runtime (`xcodebuild -downloadPlatform iOS`, about 8 GB).
+
 ### Through EAS
 
 ```sh
@@ -306,6 +310,49 @@ To check on a real phone, and again in a simulator where it applies:
       taken off `expo.autolinking.exclude`): Metro's log shows
       `Cable layout self-check: pass` on an iPhone, the iOS simulator, an arm64 Android phone and
       the x86_64 emulator.
+
+### Simulator run, 11 December 2026
+
+The first native build, on an iPhone 17 simulator (iOS 27.2, Xcode 27.2), with a pack written by the
+designer's own `fieldPackKml`. It is not a phone: every box above stays open until a real one is
+tried.
+
+Held:
+
+- The online basemap, the issued line, ticks, check points, the rock range and their labels.
+- The location prompt's own text, the position and its accuracy.
+- A `.kml` pack opened from Files (On My iPhone).
+- **Record here** (position and ±5 m kept, "about 200 m along, on the line") and **Place on map**
+  ("about 302 m along, 11 m right", answering a crossing check).
+- **Share KML** opens the share sheet. The exported file, read by the designer's `parseKml` and
+  `readObservations`, gave both observations their place, time, check and station; reading it again
+  added nothing.
+- Force-quit and reopen: the pack, both observations and the framed road were there.
+
+Found and fixed in that run:
+
+- No label drew: the app's symbol layers named no font, so MapLibre asked OpenFreeMap for its
+  default stack and got a 404 (`ONLINE_LABEL_FONT`, `src/basemap/styles.ts`).
+- **Fit road** put the road's ends behind the pack bar and the buttons (`CHROME_TOP`,
+  `CHROME_BOTTOM`, `FieldMap.tsx`: the fit is padded by the safe area and what the bars cover).
+- The keyboard covered the note field and **Save observation** (`Sheet`, `src/components/ui.tsx`:
+  the sheet's foot is padded by the keyboard's own height and the field scrolled into view;
+  `KeyboardAvoidingView` came up about 60 points short inside a page sheet).
+
+Not tried: Android, a `.kmz` pack, opening a pack twice, denying location, the camera and the photo
+library, the KMZ export, a PMTiles basemap, airplane mode, rotation, and the cable module. In a
+development build the dev client's gear button sits over the right end of the pack bar and a
+sheet's **Close**; a preview or release build has no gear.
+
+To repeat it without a person at the simulator: boot one (`xcrun simctl boot <udid>`), install
+`ios/build/Build/Products/Debug-iphonesimulator/PGMapsFieldDev.app` (`xcrun simctl install`), start
+`npm start`, and open the build on it with
+`xcrun simctl openurl <udid> "pgmaps-field-dev://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"`
+(iOS asks **Open** first). `xcrun simctl location <udid> set <lat>,<lon>` gives it a position, a
+file copied into the simulator's `File Provider Storage` folder shows under On My iPhone, and
+`xcrun simctl io <udid> screenshot` takes a picture. Taps and typing need a driver such as Maestro,
+which finds the buttons by their labels and by `record-here`, `open-pack`, `save-observation` and
+`share-kml`. The pack bar is one button whose label is its two lines together.
 
 ## Before a store release
 
