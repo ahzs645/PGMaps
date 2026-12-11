@@ -9,6 +9,7 @@
  */
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
+import { toolRuntime } from '@/lib/state/runtime'
 import type { WorkerHandle, WorkerStarter } from '@/lib/state/worker'
 import { formatFor, type RasterFormatId } from '@/lib/geotiff/tiffFormats'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
@@ -254,12 +255,16 @@ export interface TileChmRunAsk {
   formatId: RasterFormatId
 }
 
-/** The run itself: `stopped` is true once the run is interrupted, and nothing is written after. */
+/**
+ * The run itself: `stopped` is true once the run is interrupted, and nothing is written after. `now`
+ * is the registry's clock (ms), which stamps each tile's record.
+ */
 async function runTiles(
   { folder, tiles: list, states, matchEdges, formatId }: TileChmRunAsk,
   workers: ChmWorker[],
   signal: AbortSignal,
   setState: (name: string, state: TileState) => void,
+  now: () => number,
 ) {
   const live = { ...states }
   const stopped = () => aborted(signal)
@@ -362,7 +367,7 @@ async function runTiles(
             maxHeightM: reply.summary.maxHeightM,
             format: formatId,
             seconds: (performance.now() - t0) / 1000,
-            made: new Date().toISOString(),
+            made: new Date(now()).toISOString(),
           }
           await folder.write(names.tif, reply.tif)
           const picture = pictureOf(reply.preview, record)
@@ -388,23 +393,35 @@ async function runTiles(
  * stopped (`Atom.Reset`) or the page goes. Its failure is the run's error; each tile's own failure
  * is in its state.
  */
-export const tileChmRunAtom = Atom.fn((ask: TileChmRunAsk, get) =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      const { start } = get(tileChmWorkerAtom)
-      return Array.from({ length: Math.max(1, Math.min(MAX_WORKERS, ask.workerCount)) }, () => new ChmWorker(start()))
-    }),
-    (workers) =>
-      Effect.tryPromise({
-        try: (signal) =>
-          runTiles(ask, workers, signal, (name, state) =>
-            get.registry.update(tileChmStatesAtom, (s) => ({ ...s, [name]: state })),
-          ),
-        catch: (e) => message(e),
-      }),
-    (workers) => Effect.sync(() => workers.forEach((w) => w.stop())),
-  ),
-).pipe(Atom.withLabel('lidar:tile-chm-run'))
+// Through the tool's runtime, so a record's `made` is the registry's clock (a test's fixed instant).
+export const tileChmRunAtom = toolRuntime
+  .fn((ask: TileChmRunAsk, get) =>
+    Effect.clockWith((clock) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          const { start } = get(tileChmWorkerAtom)
+          return Array.from(
+            { length: Math.max(1, Math.min(MAX_WORKERS, ask.workerCount)) },
+            () => new ChmWorker(start()),
+          )
+        }),
+        (workers) =>
+          Effect.tryPromise({
+            try: (signal) =>
+              runTiles(
+                ask,
+                workers,
+                signal,
+                (name, state) => get.registry.update(tileChmStatesAtom, (s) => ({ ...s, [name]: state })),
+                () => clock.currentTimeMillisUnsafe(),
+              ),
+            catch: (e) => message(e),
+          }),
+        (workers) => Effect.sync(() => workers.forEach((w) => w.stop())),
+      ),
+    ),
+  )
+  .pipe(Atom.withLabel('lidar:tile-chm-run'))
 
 /** What the page shows once a run is stopped: no tile still working. */
 export const settleStopped = (states: Record<string, TileState>) =>
