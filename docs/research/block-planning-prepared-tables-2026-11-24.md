@@ -56,7 +56,7 @@ These stay off Pages:
 
 - A bcdatamapper scraper under `datascrapers/bc/<name>/output`, following the WARS pattern: a manifest plus deterministic `*.gz` snapshots.
 - Published through `pages/site.json`, and listed under the bcdatamapper host in `src/config/data-hosts.json`.
-- Read with `withBase` and `fetchJson` (AGENTS.md, **Data hosts**).
+- Read with `withBase` and `fetchJson` (AGENTS.md, **Traps anywhere**).
 - Every manifest carries its read date, because the planner prints it.
 
 **Refresh.**

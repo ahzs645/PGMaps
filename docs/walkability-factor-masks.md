@@ -33,7 +33,7 @@ npm run data:sync-from-bcdatamapper
 npm run walkability:build-factor-masks
 ```
 
-The script reads the synced files in `public/data`, writes both copies and takes about 25 s. Then commit the bcdatamapper copy there, push it, and move the submodule pointer in PGMaps (AGENTS.md, **Updating submodule data**).
+The script reads the synced files in `public/data`, writes both copies and takes about 25 s. Then commit the bcdatamapper copy there, push it, and move the submodule pointer in PGMaps (`docs/agent-rules/data.md`, **Updating submodule data**).
 
 `src/maps/pgdata/walkabilityFactorMasks.test.mjs` fails, naming the change, when:
 

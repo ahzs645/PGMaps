@@ -124,7 +124,7 @@ The snapshot holds:
   a `package-lock.json` that is PGMaps' lockfile pruned by npm to those packages (`--no-lock` skips
   it), so the repository installs the versions PGMaps tested;
 - generated `tsconfig.json`, `tsconfig.node.json`, `vitest.config.ts`, `.gitignore`, `README.md`,
-  an `AGENTS.md` carrying this repository's road design, MapLibre 6 and shared UI instructions, and
+  an `AGENTS.md` carrying this repository's road design, MapLibre 6, shared UI and licence instructions, and
   `.github/workflows/build.yml`;
 - `EXPORTED-FROM.json`: the PGMaps commit, the submodule pins and every file the export wrote.
 

@@ -340,12 +340,25 @@ jobs:
 `,
 )
 
-const agents = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8')
-const sections = agents
-  .split(/^(?=## )/m)
-  .filter((part) => AGENT_SECTIONS.some((heading) => part.startsWith(`## ${heading}\n`)))
+// The sections are in the root AGENTS.md or in the area rules files it routes to (docs/agent-rules/).
+const agentFiles = [
+  'AGENTS.md',
+  ...fs
+    .readdirSync(path.join(root, 'docs/agent-rules'))
+    .filter((name) => name.endsWith('.md'))
+    .sort()
+    .map((name) => `docs/agent-rules/${name}`),
+]
+const agentSections = agentFiles.flatMap((file) =>
+  fs.readFileSync(path.join(root, file), 'utf8').split(/^(?=## )/m),
+)
+const sections = AGENT_SECTIONS.map((heading) =>
+  agentSections.find((part) => part.startsWith(`## ${heading}\n`)),
+).filter(Boolean).map((part) => `${part.replace(/\n+$/, '')}\n\n`)
 if (sections.length !== AGENT_SECTIONS.length)
-  fail(`AGENTS.md is missing one of the sections the export carries: ${AGENT_SECTIONS.join(', ')}.`)
+  fail(
+    `AGENTS.md and docs/agent-rules/ are missing one of the sections the export carries: ${AGENT_SECTIONS.join(', ')}.`,
+  )
 generated.set(
   'AGENTS.md',
   `# Forestry road designer: agent instructions

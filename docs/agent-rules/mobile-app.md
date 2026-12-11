@@ -1,0 +1,7 @@
+# Agent rules: Mobile app
+
+> Rules for agents working on the phone app in `apps/mobile` (PGMaps Field), moved word for word from the root `AGENTS.md` on 11 December 2026. The root `AGENTS.md` holds here too.
+
+## Mobile app
+
+- `apps/mobile` (PGMaps Field, Expo) is the road designer's field review on a phone; `apps/mobile/README.md` is its contract. It is installed on its own (`npm --prefix apps/mobile install`), never a root workspace, and imports the designer's DOM-free modules from `src/` through Metro (`apps/mobile/src/shared/roadDesigner.ts`) rather than copying them. Its round-trip test holds the app's export to `fieldReview.ts`'s own import: a change to how the designer writes a pack or reads observations runs `npm --prefix apps/mobile test` too.
