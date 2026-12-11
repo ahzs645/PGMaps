@@ -5,6 +5,19 @@ mod common;
 use cable_layout::native::{call, OP_ANALYZE, OP_COVER, OP_SEARCH};
 use cable_layout::native::{cl_native_call, cl_native_free};
 use cable_layout::{cl_begin, cl_cover, cl_finish, cl_result_len, cl_result_ptr, cl_step};
+use std::sync::{Mutex, MutexGuard};
+
+/// The stepped interface holds one job and one result buffer for the whole process, as it does in
+/// the browser, and `cl_result_ptr` hands out that buffer's address. The test harness runs this
+/// file's tests on threads of one process, so a test that drives the stepped interface holds this
+/// for as long as it reads the buffer. Without it, `cl_cover` in one test freed the buffer another
+/// was copying, and the run ended in SIGSEGV on some runs and passed on others.
+static STEPPED: Mutex<()> = Mutex::new(());
+
+fn stepped() -> MutexGuard<'static, ()> {
+    // A test that failed while holding it must not fail the other for that alone.
+    STEPPED.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn stepped_result() -> Vec<f64> {
     // SAFETY: the crate's own result buffer, read before the next call replaces it.
@@ -21,6 +34,7 @@ fn search_input() -> Vec<f64> {
 
 #[test]
 fn one_call_equals_the_stepped_search() {
+    let _stepped = stepped();
     let input = search_input();
     assert!(cl_begin(input.as_ptr(), input.len()) > 0.0);
     while cl_step(97) < 1.0 {}
@@ -35,6 +49,7 @@ fn one_call_equals_the_stepped_search() {
 
 #[test]
 fn refused_input_and_unknown_ops() {
+    let _stepped = stepped();
     assert_eq!(call(OP_SEARCH, &[1.0]).unwrap(), vec![2.0, 1.0, 1.0]);
     assert_eq!(call(OP_ANALYZE, &[]).unwrap(), vec![2.0, 1.0, 1.0]);
     let n = cl_cover(std::ptr::null(), 0);
