@@ -135,25 +135,26 @@ function zScoreOf(value: number, values: readonly number[], mean: number, stdDev
   return Math.max(0, Math.min(1, 0.5 + (value - mean) / stdDev / 6))
 }
 
-type ExpensiveNormalization = 'percentile' | 'zScore'
+type NormalizationMethod = ScoreMethodSettings['normalization']
 type NormalizedRows = Map<RegionMetricRow, ScoreMetricValueMap>
 
 /** One table per value-list set and method: a metric's rank does not change between scoring passes. */
-const normalizedRowCache = new WeakMap<MetricValueListMap, Map<ExpensiveNormalization, NormalizedRows>>()
+const normalizedRowCache = new WeakMap<MetricValueListMap, Map<NormalizationMethod, NormalizedRows>>()
 
 /**
- * Every metric of every row, already normalized by a method that needs the whole value
- * list. The scoring passes behind one view (the index, its stress tests, the scenario
- * comparison) then cost regions × metrics each rather than regions² × metrics.
+ * Every metric of every row, already normalized. The scoring passes behind one view (the
+ * index, its stress tests, the scenario comparison) then cost regions × metrics each rather
+ * than regions² × metrics for the methods that need the whole value list, and nothing at all
+ * is normalized again when only a weight changes.
  */
 function normalizedRows(
   rows: RegionMetricRow[],
   metricKeys: ScoreMetricKey[],
   metricValueLists: MetricValueListMap,
   metricRanges: ScoreMetricRangeMap,
-  method: ExpensiveNormalization,
+  method: NormalizationMethod,
 ): NormalizedRows {
-  const byMethod = normalizedRowCache.get(metricValueLists) ?? new Map<ExpensiveNormalization, NormalizedRows>()
+  const byMethod = normalizedRowCache.get(metricValueLists) ?? new Map<NormalizationMethod, NormalizedRows>()
   normalizedRowCache.set(metricValueLists, byMethod)
   const cached = byMethod.get(method)
   if (cached && rows.every((row) => cached.has(row))) return cached
@@ -172,9 +173,9 @@ function normalizedRows(
     for (const key of metricKeys) {
       const { values, mean, stdDev } = statistics.get(key)!
       normalized[key] =
-        method === 'percentile'
-          ? normalizeWithMethod(row.metrics[key], values, metricRanges[key], method)
-          : zScoreOf(row.metrics[key], values, mean, stdDev)
+        method === 'zScore'
+          ? zScoreOf(row.metrics[key], values, mean, stdDev)
+          : normalizeWithMethod(row.metrics[key], values, metricRanges[key], method)
     }
     table.set(row, normalized)
   }
@@ -184,41 +185,49 @@ function normalizedRows(
 
 const UNIT_RANGE = { min: 0, max: 1 }
 
-export function scoreRegionRows({
-  rows,
-  weights,
-  settings,
-  metricRanges,
-  metricValueLists,
-  paletteProfile,
-  metrics = DEFAULT_METRICS,
-}: {
+interface ScoringInput {
   rows: RegionMetricRow[]
   weights: ScoreMetricWeightMap
   settings: ScoreMethodSettings
   metricRanges: ScoreMetricRangeMap
   metricValueLists: MetricValueListMap
-  paletteProfile: ScorePaletteProfile
   metrics?: ScoreMetricDefinition[]
-}): ScoredBoundaryRegion[] {
+}
+
+/**
+ * The toolkit's index calculation over `scoredKeys`. With `prepareAll` every method reads the
+ * normalized table, so a pass costs regions × scored metrics; without it only the methods that
+ * need the whole value list do (the toolkit's own percentile is regions² per metric). Handing
+ * the toolkit finished 0-1 values under min-max over the unit range leaves them unchanged:
+ * `(v - 0) / (1 - 0)` is `v`, so either way gives the same normalized values to the digit.
+ */
+function indexCalculations(
+  { rows, weights, settings, metricRanges, metricValueLists, metrics = DEFAULT_METRICS }: ScoringInput,
+  { prepareAll, activeOnly }: { prepareAll: boolean; activeOnly: boolean },
+) {
   const metricKeys = metrics.map((metric) => metric.key)
   const { normalization } = settings
-  // Handing the toolkit finished 0-1 values under min-max leaves them unchanged, so the
-  // slow methods run once here instead of once per region in every scoring pass.
   const prepared =
-    normalization === 'percentile' || normalization === 'zScore'
+    prepareAll || normalization === 'percentile' || normalization === 'zScore'
       ? normalizedRows(rows, metricKeys, metricValueLists, metricRanges, normalization)
       : null
-  const calculations = calculateIndexRows({
+  // A metric with no weight adds a contribution of +0 and takes no part in the product, the
+  // coverage share or (but under access threshold, which may read every access metric) the
+  // aggregate, so leaving it out changes no score.
+  const scoredKeys =
+    activeOnly && settings.aggregation !== 'accessThreshold'
+      ? metricKeys.filter((key) => (weights[key] ?? 0) !== 0)
+      : metricKeys
+  return calculateIndexRows({
     rows,
     weights,
-    metricKeys,
+    metricKeys: scoredKeys,
     getValues: (row) => prepared?.get(row) ?? row.metrics,
     normalization: prepared ? 'minMax' : normalization,
     missingData: settings.missingData,
     aggregation: settings.aggregation === 'geometric' ? 'geometric' : 'additive',
     metricRanges: prepared
-      ? (Object.fromEntries(metricKeys.map((key) => [key, UNIT_RANGE])) as ScoreMetricRangeMap)
+      ? (Object.fromEntries(scoredKeys.map((key) => [key, UNIT_RANGE])) as ScoreMetricRangeMap)
       : metricRanges,
     metricValueLists,
     hasCoverage: (row, key) => metricHasCoverage(key, row.counts),
@@ -232,6 +241,42 @@ export function scoreRegionRows({
           }
         : undefined,
   })
+}
+
+/** Index order: score, then overall density, then name. */
+function compareRanked(
+  a: { score: number; metrics: ScoreMetricValueMap; region: ScoreBuilderRegion },
+  b: { score: number; metrics: ScoreMetricValueMap; region: ScoreBuilderRegion },
+): number {
+  if (b.score !== a.score) return b.score - a.score
+  if (b.metrics.overallDensity !== a.metrics.overallDensity) return b.metrics.overallDensity - a.metrics.overallDensity
+  return a.region.name.localeCompare(b.region.name)
+}
+
+/** A region's place in one scoring pass: what the stress tests and scenario trials read. */
+export interface RankedRegionScore {
+  region: ScoreBuilderRegion
+  metrics: ScoreMetricValueMap
+  score: number
+}
+
+/**
+ * The regions of `scoreRegionRows` in the same order with the same scores, and nothing else:
+ * no normalized values, contributions, colours or coverage. The stress tests and scenario trials
+ * read only the order and the score, and run dozens of passes for each weight change.
+ */
+export function rankRegionScores(input: ScoringInput): RankedRegionScore[] {
+  return indexCalculations(input, { prepareAll: true, activeOnly: true })
+    .map(({ row, score }) => ({ region: row.region, metrics: row.metrics, score }))
+    .sort(compareRanked)
+}
+
+export function scoreRegionRows({
+  paletteProfile,
+  ...input
+}: ScoringInput & { paletteProfile: ScorePaletteProfile }): ScoredBoundaryRegion[] {
+  const { settings } = input
+  const calculations = indexCalculations(input, { prepareAll: false, activeOnly: false })
   const ranked = calculations.map(
     ({
       row,
@@ -271,12 +316,7 @@ export function scoreRegionRows({
     },
   )
 
-  ranked.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score
-    if (b.metrics.overallDensity !== a.metrics.overallDensity)
-      return b.metrics.overallDensity - a.metrics.overallDensity
-    return a.region.name.localeCompare(b.region.name)
-  })
+  ranked.sort(compareRanked)
 
   return ranked.map((row, index) => ({ ...row, rank: index + 1, rankInterval: [index + 1, index + 1] }))
 }
