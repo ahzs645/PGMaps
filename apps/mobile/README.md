@@ -155,11 +155,18 @@ Phone-side rules that are not copies but stand in for what the pack does not car
 
 ### The cable-layout module (trial, no screen)
 
-`modules/cable-layout` is a local Expo module (autolinked from `./modules`) that runs the road
-designer's cable-layout crate (`crates/cable-layout`) natively, so the shared
+`modules/cable-layout` is a local Expo module that runs the road designer's cable-layout crate
+(`crates/cable-layout`) natively, so the shared
 `src/pages/dev-forestry-roads/cableLayout/cableLayout.ts` runs unchanged on the phone. Field review
-is still the app's only job: nothing on screen uses it. A development build logs one line at start,
-`Cable layout self-check: pass` or `FAIL` with the first byte that differs.
+is still the app's only job: nothing on screen uses it.
+
+**It is left out of the build by default.** `package.json` lists it under
+`expo.autolinking.exclude`, so the app builds anywhere, EAS included, with no Rust toolchain, and
+the JavaScript finds no module (`cableLayoutNative` is `null`) and runs no check. To try the module,
+build its libraries (below), remove `pgmaps-cable-layout` from that list and make a development
+build: it logs one line at start, `Cable layout self-check: pass` or `FAIL` with the first byte that
+differs. Do not commit the list without it until an EAS build hook installs Rust and runs
+`npm run native:cable`.
 
 - **Native side.** `ios/CableLayoutModule.swift` (Expo Modules API) and, for Android,
   `android/.../CableLayoutModule.kt` over a JNI file (`src/main/cpp/cable_layout_jni.c`, built by
@@ -176,14 +183,13 @@ is still the app's only job: nothing on screen uses it. A development build logs
   model, compared byte for byte, through both routes, with the WebAssembly's reply
   (`selfCheckReply.generated.ts`, held to the committed `.wasm` by `test/cableLayoutNative.test.ts`,
   which prints the new text when it differs).
-- **The libraries are built, never committed.** Run `npm run native:cable` at the repository root
-  (Rust through rustup; the pinned 1.98.0 toolchain installs its targets) before `expo run:ios`,
-  `prebuild` with pods, or an EAS build: it writes `ios/CableLayoutNative.xcframework` on macOS and,
-  with `ANDROID_NDK_HOME` set, `android/libs/<abi>/libcable_layout.a`, both git-ignored. Without
-  them the pod install and the Android CMake step stop with that command. EAS images have no Rust:
-  until a build hook installs it, an EAS build of this app needs the module left out (add
-  `"expo": { "autolinking": { "exclude": ["pgmaps-cable-layout"] } }` to `package.json`), and the
-  JavaScript then reports the module missing.
+- **The libraries are built, never committed.** With the module in the build, run
+  `npm run native:cable` at the repository root (Rust through rustup; the pinned 1.98.0 toolchain
+  installs its targets) before `expo run:ios` or `prebuild` with pods: it writes
+  `ios/CableLayoutNative.xcframework` on macOS and, with `ANDROID_NDK_HOME` set,
+  `android/libs/<abi>/libcable_layout.a`, both git-ignored. Without them the pod install and the
+  Android CMake step stop with that command. EAS images have no Rust, which is why the module is
+  excluded by default.
 - **Same bytes as the browser.** `npm run native:cable-parity` at the root holds the host build to
   the WebAssembly bit for bit (`docs/forestry-road-design/cable-supports.md`, **The build**). The
   phone libraries are the same source built for another target; only a device run of the self-check
@@ -296,7 +302,8 @@ To check on a real phone, and again in a simulator where it applies:
       the online basemap missing.
 - [ ] Add a small raster and a small Protomaps vector `.pmtiles`; both draw offline.
 - [ ] Rotate, background and return during recording; the record sheet keeps its text.
-- [ ] Cable layout (development build, after `npm run native:cable`): Metro's log shows
+- [ ] Cable layout (development build, after `npm run native:cable` and with `pgmaps-cable-layout`
+      taken off `expo.autolinking.exclude`): Metro's log shows
       `Cable layout self-check: pass` on an iPhone, the iOS simulator, an arm64 Android phone and
       the x86_64 emulator.
 

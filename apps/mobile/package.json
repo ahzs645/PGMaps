@@ -5,6 +5,13 @@
   "description": "PGMaps Field: the road designer's field review on iOS and Android (Expo, experimental).",
   "license": "MIT",
   "main": "index.ts",
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "pgmaps-cable-layout"
+      ]
+    }
+  },
   "scripts": {
     "start": "APP_VARIANT=development expo start --dev-client",
     "ios": "APP_VARIANT=development expo run:ios",
