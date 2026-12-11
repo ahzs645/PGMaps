@@ -153,9 +153,11 @@ async function roadState(page: Page) {
           | Map
           | undefined
         if (typeof map?.getTerrain !== 'function') continue
+        // Existing roads draw on the history layers with the road-plan symbols and on the sheet's
+        // existing-road layers with the block-sheet symbols, the plan's default since bb8710be.
         const layers = map
           .getStyle()
-          .layers.filter((layer) => layer.id.startsWith('road-history-'))
+          .layers.filter((layer) => /^road-(history-|sheet-existingRoad-)/.test(layer.id))
           .map((l) => l.id)
         const hit = map
           .queryRenderedFeatures({ layers })
