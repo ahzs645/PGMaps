@@ -1,6 +1,6 @@
 import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from '@maplibre/maplibre-react-native'
 import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react'
-import { StyleSheet } from 'react-native'
+import { StyleSheet, useColorScheme } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { ONLINE_LABEL_FONT } from '../basemap/styles'
@@ -30,19 +30,24 @@ interface Props {
 const BC: [number, number, number, number] = [-139, 48.2, -114, 60]
 
 /**
- * What the screen's own chrome covers past the safe area, in points, with a margin: the pack bar at
- * the top, and the position line and two rows of buttons at the bottom (`App.tsx`). A fit padded by
- * less puts the ends of the road under them: on an iPhone 17 a 400 m road fitted with 80 and 160
- * had its first and last 30 m behind the bar and the buttons.
+ * What the screen's own chrome covers past the safe area, in points, with a margin (`App.tsx`,
+ * `MapChrome.tsx`): the pack bar at the top with room for a label above the road's end; the
+ * position line and the row of actions at the foot; the round camera buttons down the right edge.
+ * A fit padded by less puts the ends of the road under them: on an iPhone 17 a 400 m road fitted
+ * with 80 and 160 had its first and last 30 m behind the bar and the buttons.
  */
-const CHROME_TOP = 110
-const CHROME_BOTTOM = 160
+const CHROME_TOP = 100
+const CHROME_BOTTOM = 124
+const CHROME_RIGHT = 72
 
 export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(props, ref) {
   const camera = useRef<CameraRef>(null)
   const insets = useSafeAreaInsets()
+  // The app's own labels are set light on the dark basemap and dark on the light one.
+  const dark = useColorScheme() === 'dark' && props.labels
+  const labelPaint = { 'text-color': dark ? '#f2f2f7' : '#1c1c1e', 'text-halo-color': dark ? '#000000' : '#ffffff' }
   const padding = useMemo(
-    () => ({ top: insets.top + CHROME_TOP, right: 40, bottom: insets.bottom + CHROME_BOTTOM, left: 40 }),
+    () => ({ top: insets.top + CHROME_TOP, right: CHROME_RIGHT, bottom: insets.bottom + CHROME_BOTTOM, left: 40 }),
     [insets.top, insets.bottom],
   )
   useImperativeHandle(
@@ -87,6 +92,11 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       style={StyleSheet.absoluteFill}
       mapStyle={props.mapStyle as string}
       attribution
+      // The map's own ornaments stand clear of the chrome: the scale bar and compass under the pack
+      // bar, the attribution button above the position line.
+      attributionPosition={{ bottom: insets.bottom + 108, left: 14 }}
+      scaleBarPosition={{ top: insets.top + 72, left: 16 }}
+      compassPosition={{ top: insets.top + 72, right: 16 }}
       logo={false}
       compass
       scaleBar
@@ -131,7 +141,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
             id="tick-label"
             minzoom={13}
             layout={{ 'text-field': ['get', 'label'], 'text-font': ONLINE_LABEL_FONT, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top' }}
-            paint={{ 'text-color': '#222222', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
+            paint={{ ...labelPaint, 'text-halo-width': 1.5 }}
           />
         ) : null}
       </GeoJSONSource>
@@ -147,7 +157,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
             type="symbol"
             id="check-label"
             layout={{ 'text-field': ['get', 'label'], 'text-font': ONLINE_LABEL_FONT, 'text-size': 13, 'text-offset': [0, -1.4], 'text-anchor': 'bottom' }}
-            paint={{ 'text-color': '#111111', 'text-halo-color': '#ffffff', 'text-halo-width': 2 }}
+            paint={{ ...labelPaint, 'text-halo-width': 2 }}
           />
         ) : null}
       </GeoJSONSource>

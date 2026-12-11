@@ -37,7 +37,10 @@ const config: ExpoConfig = {
   version: '0.1.0',
   scheme: variant.scheme,
   orientation: 'default',
+  // The chrome and the sheets follow the phone's light or dark appearance (`src/components/theme.ts`).
   userInterfaceStyle: 'automatic',
+  // PGMaps' own mark (`public/favicon.svg`), full-bleed: iOS and Android cut their own corners.
+  icon: './assets/icon.png',
   ios: {
     bundleIdentifier: variant.id,
     supportsTablet: true,
@@ -50,6 +53,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: variant.id,
+    // The same mark inside the adaptive icon's safe zone, on its own blue.
+    adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#0ea5e9' },
     permissions: ['android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION'],
     // The image picker would otherwise ask for the microphone; the app records no video or sound.
     blockedPermissions: ['android.permission.RECORD_AUDIO'],
@@ -57,7 +62,9 @@ const config: ExpoConfig = {
   plugins: [
     // Expo applies the dev launcher's plugin whenever expo-dev-client is installed, so every variant's
     // Info.plist carries its local-network string (README, "Before a store release").
-    'expo-dev-client',
+    // `toolsButton: false`: the dev menu's floating gear sat on the pack bar and on a sheet's Save.
+    // The menu still opens with a shake (in a simulator, Device → Shake).
+    ['expo-dev-client', { toolsButton: false, skipOnboarding: true }],
     '@maplibre/maplibre-react-native',
     [
       'expo-location',

@@ -16,6 +16,9 @@
 import type { PmtilesTileType } from './pmtilesHeader'
 
 export const ONLINE_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+/** OpenFreeMap's dark style, for a phone in dark appearance. Same data, glyphs and credit. */
+export const ONLINE_DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
+export const onlineStyleUrl = (dark: boolean) => (dark ? ONLINE_DARK_STYLE_URL : ONLINE_STYLE_URL)
 export const ONLINE_STYLE_CREDIT = 'OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors'
 /**
  * The font the app's own labels (station ticks, checks) are set in on the online map. A symbol layer

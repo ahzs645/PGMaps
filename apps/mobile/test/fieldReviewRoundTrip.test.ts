@@ -252,6 +252,21 @@ describe('the phone’s kept data', () => {
     expect(() => withoutPack(state, issue.id)).toThrow(/1 observation was recorded/)
   })
 
+  it('selects the pack opened last when the selected pack is removed', () => {
+    const [a, b, c] = [designerIssue('FR-01', 'a'), designerIssue('FR-02', 'b'), designerIssue('FR-03', 'c')]
+    let state = withPack(EMPTY_STATE, 'a.kml', fieldPackKml(a), at(0)).state
+    state = withPack(state, 'b.kml', fieldPackKml(b), at(2)).state
+    state = withPack(state, 'c.kml', fieldPackKml(c), at(1)).state
+    expect(state.activeIssueId).toBe(c.id)
+    // Removing a pack that is not selected leaves the selection alone.
+    expect(withoutPack(state, a.id).activeIssueId).toBe(c.id)
+    const afterC = withoutPack(state, c.id)
+    expect(afterC.activeIssueId).toBe(b.id)
+    const afterB = withoutPack(afterC, b.id)
+    expect(afterB.activeIssueId).toBe(a.id)
+    expect(withoutPack(afterB, a.id).activeIssueId).toBeNull()
+  })
+
   it('refuses saved data it cannot read whole', () => {
     const bad = { ...EMPTY_STATE, observations: [{ id: 'x', coordinate: [999, 0] }] }
     expect(() => parseAppState(JSON.stringify(bad))).toThrow(/observation/)

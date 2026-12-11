@@ -71,8 +71,10 @@ apps/mobile/
     storage/useAppStore.ts   load once, save after every edit
     basemap/                 online style, PMTiles header and local style
     location/useLocation.ts  foreground position with accuracy (expo-location)
-    components/              map, record sheet, lists
+    components/              the map, its chrome and the three sheets (see "The native look")
+    components/native/       what differs by platform: X.tsx is iOS, X.android.tsx Android
     App.tsx
+  assets/                    the app icon and Android's adaptive icon
   test/                      Vitest, in Node
 ```
 
@@ -81,10 +83,46 @@ Versions: Expo SDK 58 (`expo` 58.1.2, React Native 0.88.2, React 19.3.0), the cu
 there is no switch for it. The map is `@maplibre/maplibre-react-native` 11.5.2 (MapLibre Native iOS
 6.31.0, Android 13.6.1), which needs a development build, not Expo Go. Expo's own modules do the
 rest: `expo-location`, `expo-document-picker`, `expo-file-system`, `expo-sharing`,
-`expo-image-picker`, `expo-crypto` (observation ids) and `expo-dev-client`. Storage is
+`expo-image-picker`, `expo-crypto` (observation ids) and `expo-dev-client`; the look is
+`@expo/ui`, `expo-glass-effect`, `expo-symbols` and `expo-haptics` (below). Storage is
 `expo-file-system`: one JSON document written to a new file and moved over the old, and the photos
 and basemaps as files beside it. `jszip` and `yalps` are dependencies only because the shared
 modules import them (below).
+
+### The native look
+
+The app draws no control of its own. Each platform's toolkit draws them, so an iPhone gets an iOS
+app and an Android phone a Material one from one set of screens.
+
+- **Sheets and forms** are `@expo/ui` (stable since SDK 56): its shared layer (`FieldGroup.Section`,
+  `ListItem`, `Picker`, `TextInput`, `Text`) is SwiftUI on iOS and Jetpack Compose on Android. The
+  three sheets (`PacksSheet`, `ObservationsSheet`, `RecordSheet`) are written once with it.
+- **What differs by platform** lives in `src/components/native/`, one component a file, as T3
+  Code's phone app lays its own out: `X.tsx` is the iOS one, `X.android.tsx` the Android one, and
+  `X.types.ts` the props both take. Metro picks the file; a screen imports `./native/X`.
+  - `Sheet`: on iOS a SwiftUI sheet holding a navigation stack, so the title, the close button and
+    the confirming action are the system's bar and the content a `Form`; it rests at half height
+    with the map live behind it and pulls up, and `locked` holds it against a drag down. On Android
+    a Material 3 modal bottom sheet with a title row.
+  - `DangerButton`: the destructive button role on iOS, a text button on Android.
+  - `RowIcon` and `Supporting` are the same on both (an `expo-symbols` icon, a quieter second line).
+- **Over the map** (`MapChrome.tsx`) the pack bar, the position line and the buttons are `Glass`:
+  Liquid Glass (`expo-glass-effect`) on iOS 26 and later, a plain surface in the theme's colour on
+  earlier iOS and on Android. Icons are `expo-symbols`, each named twice (`{ ios, android }`): SF
+  Symbols and Material Symbols.
+- **Colours** (`theme.ts`) follow the phone's light or dark appearance: the system's semantic
+  colours on iOS, a Material 3 scheme on the app's blue on Android. The online basemap changes with
+  it (OpenFreeMap's `dark`), and the app's own map labels with the basemap.
+- **Haptics** (`haptics.ts`) mark a press on a map control, a choice, a save, a removal and a
+  refusal; a phone without them answers nothing.
+- **Never write `Platform.OS` in a screen.** A difference between the platforms is a component in
+  `native/` with its two files, or a value in `theme.ts`.
+
+Android is written but has never been built or run: the Android bundle exports
+(`expo export --platform android` takes `Sheet.android.tsx` and Compose's `ModalBottomSheet`), and
+no more than that is known. Expect the Material sheet's title row and the list rows to need a pass
+on a real device, and `expo-symbols`' Material Symbols to need checking for each name in
+`MapChrome.tsx` and `RowIcon.tsx`.
 
 ### Shared code
 
@@ -329,20 +367,46 @@ Held:
   added nothing.
 - Force-quit and reopen: the pack, both observations and the framed road were there.
 
-Found and fixed in that run:
+A second pass the same day went through the rest:
+
+- A `.kmz` pack opens; opening the same pack again replaces it and says so.
+- **Choose photo** attaches a library photo; the list shows it. **Share KMZ** wrote the document and
+  the photo, and the designer's `readSpatialFile` and `readObservations` read all three observations
+  across two packs (the photo reported as not kept), then nothing on a second read.
+- **Take photo** shows the app's own camera prompt and no microphone prompt. The simulator's camera
+  has no feed, so no picture was taken.
+- **Show on map**, **Delete** (it asks first, and the photo's file goes with it) and removing a pack
+  with nothing recorded under it.
+- A raster and a vector `.pmtiles` both draw, with no labels over them as stated; the choice
+  survives a force-quit; **Online map** comes back; an archive not in use can be removed.
+- Location refused: the screen says so, **Record here** is off and **Place on map** still records.
+- Rotating both ways and leaving the app and coming back keep the record sheet's text.
+
+Found and fixed in those runs:
 
 - No label drew: the app's symbol layers named no font, so MapLibre asked OpenFreeMap for its
   default stack and got a 404 (`ONLINE_LABEL_FONT`, `src/basemap/styles.ts`).
 - **Fit road** put the road's ends behind the pack bar and the buttons (`CHROME_TOP`,
   `CHROME_BOTTOM`, `FieldMap.tsx`: the fit is padded by the safe area and what the bars cover).
-- The keyboard covered the note field and **Save observation** (`Sheet`, `src/components/ui.tsx`:
-  the sheet's foot is padded by the keyboard's own height and the field scrolled into view;
-  `KeyboardAvoidingView` came up about 60 points short inside a page sheet).
+- The keyboard covered the note field and **Save observation**. The sheet is now the platform's
+  own (`native/Sheet`), which moves its form clear of the keyboard itself.
+- **Choose photo** asked for the whole photo library, and a refusal then blocked choosing at all.
+  The system's picker needs no access; only the camera is asked for (`RecordSheet.tsx`).
+- A drag down on the record sheet, or **Close**, threw a typed note away with nothing asked. A
+  sheet holding a note or a photo is now `locked` against the drag, and **Close** asks first.
+- Removing the selected pack left none selected, so the bar read "No field pack open" over a pack
+  that was. The pack opened last among those left is selected (`withoutPack`).
 
-Not tried: Android, a `.kmz` pack, opening a pack twice, denying location, the camera and the photo
-library, the KMZ export, a PMTiles basemap, airplane mode, rotation, and the cable module. In a
-development build the dev client's gear button sits over the right end of the pack bar and a
-sheet's **Close**; a preview or release build has no gear.
+Not tried: Android, a picture from a real camera, sharing on to Files, Mail or AirDrop, airplane
+mode, and the cable module. In landscape with the keyboard up a phone leaves the note field about
+one line. The dev client's floating gear sat over the pack bar and a sheet's **Save**, so the
+development build turns it off (`toolsButton: false`, `app.config.ts`); shake the phone for the
+developer menu (in a simulator, Device → Shake).
+
+A third pass the same day was on the native look: the glass chrome, the three sheets at half and
+full height, the check picker, a typed note staying above the keyboard, a locked sheet refusing a
+drag, **Close** asking, a library photo in the form, **Save**, **Place**, the list, **Share KML**,
+and all of it again in dark appearance.
 
 To repeat it without a person at the simulator: boot one (`xcrun simctl boot <udid>`), install
 `ios/build/Build/Products/Debug-iphonesimulator/PGMapsFieldDev.app` (`xcrun simctl install`), start
@@ -351,8 +415,9 @@ To repeat it without a person at the simulator: boot one (`xcrun simctl boot <ud
 (iOS asks **Open** first). `xcrun simctl location <udid> set <lat>,<lon>` gives it a position, a
 file copied into the simulator's `File Provider Storage` folder shows under On My iPhone, and
 `xcrun simctl io <udid> screenshot` takes a picture. Taps and typing need a driver such as Maestro,
-which finds the buttons by their labels and by `record-here`, `open-pack`, `save-observation` and
-`share-kml`. The pack bar is one button whose label is its two lines together.
+which finds the map's buttons by `record-here`, `place-on-map` and `list`, a sheet's rows by
+`open-pack`, `share-kml` and `share-kmz`, and the system's own buttons by their names (**Close**,
+**Save**). The pack bar is one button whose label is its two lines together.
 
 ## Before a store release
 

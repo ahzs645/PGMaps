@@ -1,0 +1,35 @@
+import { BottomSheet, Button, Column, FieldGroup, Row, Spacer, Text } from '@expo/ui'
+import type { SheetProps } from './Sheet.types'
+
+export type { SheetProps } from './Sheet.types'
+
+/**
+ * Android: a Material 3 modal bottom sheet (`@expo/ui`'s shared layer over Jetpack Compose) with a
+ * title row holding the confirming action and Close, over a grouped list. Compose resizes the sheet
+ * for the keyboard. A drag down or a press outside calls `onClose` like the Close button: Compose's
+ * sheet has no hold against it, so a screen with unsaved entries asks in `onClose`.
+ */
+export function Sheet(props: SheetProps) {
+  return (
+    <BottomSheet
+      isPresented={props.visible}
+      onDismiss={props.onClose}
+      snapPoints={props.full ? ['full'] : ['half', 'full']}
+      contentPadding={0}
+    >
+      <Column>
+        <Row style={{ paddingLeft: 24, paddingRight: 12, paddingBottom: 8 }}>
+          <Text textStyle={{ fontSize: 22, fontWeight: '500' }} numberOfLines={1}>
+            {props.title}
+          </Text>
+          <Spacer />
+          <Button variant="text" label="Close" onPress={props.onClose} />
+          {props.action ? (
+            <Button variant="filled" label={props.action.label} onPress={props.action.onPress} disabled={props.action.disabled} />
+          ) : null}
+        </Row>
+        <FieldGroup>{props.children}</FieldGroup>
+      </Column>
+    </BottomSheet>
+  )
+}

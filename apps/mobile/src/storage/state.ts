@@ -146,7 +146,11 @@ export function withPack(state: AppState, fileName: string, kml: string, now: Da
   return { state: { ...state, packs, activeIssueId: pack.issue.id }, pack, replaced: at >= 0 }
 }
 
-/** The state without a pack. Refused while observations were recorded under it: they would lose their issue. */
+/**
+ * The state without a pack. Refused while observations were recorded under it: they would lose their
+ * issue. When the pack removed was the selected one, the pack opened last among those left is
+ * selected: with none selected the screen read "No field pack open" over a pack that was.
+ */
 export function withoutPack(state: AppState, issueId: string): AppState {
   const count = state.observations.filter((o) => o.issueId === issueId).length
   if (count) throw Error(`${count} observation${count === 1 ? ' was' : 's were'} recorded under this pack. Export and delete them first.`)
@@ -157,7 +161,17 @@ export function withoutPack(state: AppState, issueId: string): AppState {
       return true
     }
   })
-  return { ...state, packs, activeIssueId: state.activeIssueId === issueId ? null : state.activeIssueId }
+  if (state.activeIssueId !== issueId) return { ...state, packs }
+  let next: { id: string; openedAt: string } | null = null
+  for (const p of packs) {
+    try {
+      const id = readFieldPack(p.kml).issue.id
+      if (!next || p.openedAt > next.openedAt) next = { id, openedAt: p.openedAt }
+    } catch {
+      // a pack that no longer reads cannot be the selected one
+    }
+  }
+  return { ...state, packs, activeIssueId: next?.id ?? null }
 }
 
 export function withObservation(state: AppState, o: PhoneObservation): AppState {

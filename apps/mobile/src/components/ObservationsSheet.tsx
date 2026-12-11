@@ -1,8 +1,12 @@
-import { Alert, Image, Text, View } from 'react-native'
+import { FieldGroup, ListItem, Text } from '@expo/ui'
+import { Alert, Image } from 'react-native'
 import { observationName } from '../observations/exportKml'
 import { previewObservation, type PhoneObservation } from '../observations/model'
 import type { FieldIssue } from '../shared/roadDesigner'
-import { Button, Sheet, styles } from './ui'
+import { DangerButton } from './native/DangerButton'
+import { ROW_ICONS, RowIcon } from './native/RowIcon'
+import { Sheet } from './native/Sheet'
+import { Supporting } from './native/Supporting'
 
 interface Props {
   visible: boolean
@@ -17,68 +21,69 @@ interface Props {
   onClose(): void
 }
 
+/** What has been recorded, newest first, and the two ways to share it. Pressing a row shows it on the map. */
 export function ObservationsSheet(props: Props) {
   const withPhotos = props.observations.filter((o) => o.photo).length
+  const none = props.observations.length === 0
   return (
-    <Sheet
-      visible={props.visible}
-      title={`Observations (${props.observations.length})`}
-      onClose={props.onClose}
-      footer={
-        <>
-          <Button
-            kind="primary"
-            label="Share KML"
-            disabled={!props.observations.length || props.busy}
-            onPress={() => props.onShare('kml')}
-            testID="share-kml"
-          />
-          {withPhotos ? (
-            <Button
-              label={`Share KMZ with ${withPhotos} photo${withPhotos === 1 ? '' : 's'}`}
-              disabled={props.busy}
-              onPress={() => props.onShare('kmz')}
-            />
-          ) : null}
-          <Text style={styles.muted}>
-            {props.lastExport
-              ? `Last shared ${new Date(props.lastExport.at).toLocaleString()}: ${props.lastExport.count} in ${props.lastExport.file}. `
-              : ''}
-            Sharing again is safe: the road designer adds nothing it already holds.
+    <Sheet visible={props.visible} title={`Observations (${props.observations.length})`} onClose={props.onClose}>
+      <FieldGroup.Section title="Share">
+        <ListItem
+          testID="share-kml"
+          onPress={none || props.busy ? undefined : () => props.onShare('kml')}
+          leading={<RowIcon name={ROW_ICONS.share} tone={none ? 'muted' : 'tint'} />}
+          supportingText={none ? <Supporting>Nothing recorded yet. Use Record here or Place.</Supporting> : undefined}
+        >
+          Share KML
+        </ListItem>
+        {withPhotos ? (
+          <ListItem
+            testID="share-kmz"
+            onPress={props.busy ? undefined : () => props.onShare('kmz')}
+            leading={<RowIcon name={ROW_ICONS.share} />}
+          >
+            {`Share KMZ with ${withPhotos} photo${withPhotos === 1 ? '' : 's'}`}
+          </ListItem>
+        ) : null}
+        <FieldGroup.SectionFooter>
+          <Text>
+            {`${
+              props.lastExport
+                ? `Last shared ${new Date(props.lastExport.at).toLocaleString()}: ${props.lastExport.count} in ${props.lastExport.file}. `
+                : ''
+            }Sharing again is safe: the road designer adds nothing it already holds.`}
           </Text>
-        </>
-      }
-    >
-      {props.observations.length ? null : (
-        <Text style={styles.muted}>Nothing recorded yet. Use Record here or Place on map.</Text>
-      )}
+        </FieldGroup.SectionFooter>
+      </FieldGroup.Section>
+
       {[...props.observations].reverse().map((o) => {
         const preview = previewObservation(props.issues, o)
+        const how = `${preview.joins ? `Answers ${preview.joins.label}` : 'A note (answers no check)'} · ${
+          o.source === 'gps' ? `GPS${o.accuracyM !== undefined ? ` ±${Math.round(o.accuracyM)} m` : ''}` : 'placed on map'
+        }`
         return (
-          <View key={o.id} style={styles.card}>
-            <Text style={styles.body}>{observationName(o, preview.issue)}</Text>
-            <Text style={styles.muted}>
-              {preview.joins ? `Answers ${preview.joins.label}` : 'A note (answers no check)'} ·{' '}
-              {o.source === 'gps' ? `GPS${o.accuracyM !== undefined ? ` ±${Math.round(o.accuracyM)} m` : ''}` : 'placed on map'}
-            </Text>
-            {o.note ? <Text style={styles.body}>{o.note}</Text> : null}
-            {o.photo ? (
-              <Image source={{ uri: props.photoUri(o.photo) }} style={{ width: 96, height: 72, borderRadius: 4 }} />
-            ) : null}
-            <View style={styles.row}>
-              <Button label="Show on map" onPress={() => props.onShow(o)} />
-              <Button
-                label="Delete"
-                kind="danger"
-                onPress={() =>
-                  Alert.alert('Delete this observation?', 'It is removed from this phone. A copy already shared is not affected.', [
-                    { text: 'Keep', style: 'cancel' },
-                    { text: 'Delete', style: 'destructive', onPress: () => props.onDelete(o.id) },
-                  ])
-                }
-              />
-            </View>
-          </View>
+          <FieldGroup.Section key={o.id}>
+            <ListItem
+              onPress={() => props.onShow(o)}
+              supportingText={<Supporting>{o.note ? `${how}\n${o.note}` : how}</Supporting>}
+              trailing={
+                o.photo ? (
+                  <Image source={{ uri: props.photoUri(o.photo) }} style={{ width: 64, height: 48, borderRadius: 6 }} />
+                ) : undefined
+              }
+            >
+              {observationName(o, preview.issue)}
+            </ListItem>
+            <DangerButton
+              label="Delete"
+              onPress={() =>
+                Alert.alert('Delete this observation?', 'It is removed from this phone. A copy already shared is not affected.', [
+                  { text: 'Keep', style: 'cancel' },
+                  { text: 'Delete', style: 'destructive', onPress: () => props.onDelete(o.id) },
+                ])
+              }
+            />
+          </FieldGroup.Section>
         )
       })}
     </Sheet>

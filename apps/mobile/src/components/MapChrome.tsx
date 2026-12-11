@@ -1,0 +1,181 @@
+/**
+ * What floats over the map: the pack bar, a notice, the position line and the actions.
+ *
+ * Each piece is a `Glass` surface (Liquid Glass on iOS 26 and later, a Material surface on Android)
+ * with the platform's own symbols (`expo-symbols`: SF Symbols on iOS, Material Symbols on Android).
+ * The primary action carries the app's tint; the two camera controls are round buttons at the
+ * right edge, where a thumb reaches them, as the platforms' own map apps place theirs.
+ */
+import { SymbolView, type SymbolViewProps } from 'expo-symbols'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Glass } from './Glass'
+import { haptic } from './haptics'
+import { useTheme } from './theme'
+
+type SymbolName = SymbolViewProps['name']
+
+const SYMBOLS = {
+  pack: { ios: 'map', android: 'map' },
+  more: { ios: 'chevron.down', android: 'expand_more' },
+  record: { ios: 'plus', android: 'add' },
+  place: { ios: 'mappin.and.ellipse', android: 'pin_drop' },
+  cancel: { ios: 'xmark', android: 'close' },
+  list: { ios: 'list.bullet', android: 'format_list_bulleted' },
+  centre: { ios: 'location.fill', android: 'my_location' },
+  fit: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'route' },
+} satisfies Record<string, SymbolName>
+
+function Symbol(props: { name: SymbolName; size?: number; color: SymbolViewProps['tintColor'] }) {
+  return <SymbolView name={props.name} size={props.size ?? 20} tintColor={props.color} weight="medium" />
+}
+
+/** The bar at the top: the selected pack, and the way to packs and basemaps. */
+export function PackBar(props: { title: string; subtitle: string; onPress(): void }) {
+  const theme = useTheme()
+  return (
+    <Pressable onPress={props.onPress} accessibilityRole="button" accessibilityLabel={`${props.title}. ${props.subtitle}`}>
+      <Glass style={styles.bar} interactive>
+        <Symbol name={SYMBOLS.pack} size={22} color={theme.tint} />
+        <View style={styles.barText}>
+          <Text style={[styles.barTitle, { color: theme.label }]} numberOfLines={1}>
+            {props.title}
+          </Text>
+          <Text style={[styles.barSub, { color: theme.secondaryLabel }]} numberOfLines={1}>
+            {props.subtitle}
+          </Text>
+        </View>
+        <Symbol name={SYMBOLS.more} size={16} color={theme.secondaryLabel} />
+      </Glass>
+    </Pressable>
+  )
+}
+
+/** A line the crew must read: what just happened, or what to do next. A press dismisses it. */
+export function Notice(props: { text: string; onDismiss?: () => void }) {
+  const theme = useTheme()
+  const body = (
+    <View style={[styles.notice, { backgroundColor: theme.notice }]}>
+      <Text style={[styles.noticeText, { color: theme.onNotice }]}>{props.text}</Text>
+      {props.onDismiss ? <Symbol name={SYMBOLS.cancel} size={14} color={theme.onNotice} /> : null}
+    </View>
+  )
+  if (!props.onDismiss) return body
+  return (
+    <Pressable onPress={props.onDismiss} accessibilityRole="alert" accessibilityHint="Dismisses this notice">
+      {body}
+    </Pressable>
+  )
+}
+
+/** The phone's position, or why there is none. */
+export function PositionLine(props: { text: string }) {
+  const theme = useTheme()
+  return (
+    <Glass style={styles.position}>
+      <Text style={[styles.positionText, { color: theme.label }]} numberOfLines={2}>
+        {props.text}
+      </Text>
+    </Glass>
+  )
+}
+
+/** A round camera control at the map's right edge. */
+export function RoundButton(props: { symbol: keyof typeof SYMBOLS; label: string; onPress(): void }) {
+  const theme = useTheme()
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.press()
+        props.onPress()
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={props.label}
+      hitSlop={6}
+    >
+      <Glass style={styles.round} interactive>
+        <Symbol name={SYMBOLS[props.symbol]} color={theme.label} />
+      </Glass>
+    </Pressable>
+  )
+}
+
+/** A labelled action at the foot of the map. `primary` carries the app's tint. */
+export function ActionButton(props: {
+  symbol: keyof typeof SYMBOLS
+  label: string
+  onPress(): void
+  primary?: boolean
+  disabled?: boolean
+  /** A count shown after the label, as the list's. */
+  count?: number
+  testID?: string
+}) {
+  const theme = useTheme()
+  const colour = props.primary ? theme.onTint : theme.label
+  return (
+    <Pressable
+      testID={props.testID}
+      disabled={props.disabled}
+      onPress={() => {
+        haptic.press()
+        props.onPress()
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={props.count === undefined ? props.label : `${props.label} (${props.count})`}
+      accessibilityState={{ disabled: !!props.disabled }}
+      style={[props.primary && styles.grow, props.disabled && styles.disabled]}
+    >
+      <Glass style={styles.action} interactive={!props.disabled} tint={props.primary ? theme.tint : undefined}>
+        <Symbol name={SYMBOLS[props.symbol]} size={18} color={colour} />
+        <Text style={[styles.actionText, { color: colour }]} numberOfLines={1}>
+          {props.label}
+        </Text>
+        {props.count === undefined ? null : (
+          <Text style={[styles.count, { color: theme.secondaryLabel }]} numberOfLines={1}>
+            {props.count}
+          </Text>
+        )}
+      </Glass>
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 28,
+  },
+  barText: { flex: 1 },
+  barTitle: { fontSize: 16, fontWeight: '600' },
+  barSub: { fontSize: 13, marginTop: 1 },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 18,
+  },
+  noticeText: { flex: 1, fontSize: 15, lineHeight: 20 },
+  position: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, maxWidth: '100%' },
+  positionText: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 50,
+    paddingHorizontal: 16,
+    borderRadius: 25,
+  },
+  actionText: { fontSize: 16, fontWeight: '600' },
+  count: { fontSize: 15, fontVariant: ['tabular-nums'] },
+  grow: { flex: 1 },
+  disabled: { opacity: 0.45 },
+})

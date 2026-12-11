@@ -3,17 +3,19 @@ import * as DocumentPicker from 'expo-document-picker'
 import * as Sharing from 'expo-sharing'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { cableLayoutNative } from '../modules/cable-layout'
-import { ONLINE_STYLE_URL, pmtilesStyle } from './basemap/styles'
+import { onlineStyleUrl, pmtilesStyle } from './basemap/styles'
 import { cableLayoutSelfCheck } from './cableLayout/selfCheck'
 import { FieldMap, type FieldMapHandle } from './components/FieldMap'
 import { ObservationsSheet } from './components/ObservationsSheet'
 import { PacksSheet } from './components/PacksSheet'
 import { RecordSheet, type RecordTarget } from './components/RecordSheet'
-import { Button, colours } from './components/ui'
+import { haptic } from './components/haptics'
+import { ActionButton, Notice, PackBar, PositionLine, RoundButton } from './components/MapChrome'
+import { useTheme } from './components/theme'
 import { useLocation } from './location/useLocation'
 import { exportFileName, observationsKml } from './observations/exportKml'
 import { observationsKmz } from './observations/kmz'
@@ -37,7 +39,7 @@ export default function App() {
   useCableLayoutSelfCheck()
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
       <FieldReview />
     </SafeAreaProvider>
   )
@@ -67,6 +69,8 @@ function FieldReview() {
   const [target, setTarget] = useState<RecordTarget | null>(null)
   const [sheet, setSheet] = useState<'packs' | 'observations' | null>(null)
   const [busy, setBusy] = useState(false)
+  const theme = useTheme()
+  const dark = useColorScheme() === 'dark'
 
   const issues = useMemo(() => packs.packs.map((p) => p.issue), [packs])
   const active = issues.find((i) => i.id === state?.activeIssueId) ?? null
@@ -81,14 +85,15 @@ function FieldReview() {
         // falls through to the online map, and the basemap row says the archive cannot be drawn
       }
     }
-    return { style: ONLINE_STYLE_URL, labels: true }
-  }, [state?.basemap, state?.basemaps])
+    return { style: onlineStyleUrl(dark), labels: true }
+  }, [state?.basemap, state?.basemaps, dark])
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true)
     try {
       await job()
     } catch (error) {
+      haptic.refused()
       setNotice((error as Error).message)
     } finally {
       setBusy(false)
@@ -112,6 +117,7 @@ function FieldReview() {
         return opened.result.state
       })
       const { pack, replaced } = opened.result!
+      haptic.done()
       setNotice(replaced ? `${pack.issue.label} was already open; it now reads from ${asset.name}.` : `Opened ${pack.issue.label}.`)
       setSheet(null)
       const bounds = issueBounds(pack.issue)
@@ -162,6 +168,7 @@ function FieldReview() {
     try {
       update(edit)
     } catch (error) {
+      haptic.refused()
       setNotice((error as Error).message)
     }
   }
@@ -175,7 +182,7 @@ function FieldReview() {
   if (!state)
     return (
       <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-        {notice ? <Text style={{ padding: 24 }}>{notice}</Text> : <ActivityIndicator />}
+        {notice ? <Text style={{ padding: 24, color: theme.label }}>{notice}</Text> : <ActivityIndicator />}
       </View>
     )
 
@@ -195,38 +202,45 @@ function FieldReview() {
         onPress={onMapPress}
       />
       <SafeAreaView edges={['top']} style={ui.top} pointerEvents="box-none">
-        <Pressable style={ui.packBar} onPress={() => setSheet('packs')} accessibilityRole="button">
-          <Text style={ui.packTitle} numberOfLines={1}>
-            {active ? `${active.label} · ${active.roadName || 'Unnamed road'}` : 'No field pack open'}
-          </Text>
-          <Text style={ui.packSub} numberOfLines={1}>
-            {active
+        <PackBar
+          title={active ? `${active.label} · ${active.roadName || 'Unnamed road'}` : 'No field pack open'}
+          subtitle={
+            active
               ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
-              : 'Tap to open the KML from the road designer'}
-          </Text>
-        </Pressable>
-        {notice ? (
-          <Pressable style={ui.notice} onPress={() => setNotice(null)} accessibilityRole="alert">
-            <Text style={ui.noticeText}>{notice}</Text>
-            <Text style={ui.noticeDismiss}>Tap to dismiss</Text>
-          </Pressable>
-        ) : null}
-        {placing ? (
-          <View style={ui.notice}>
-            <Text style={ui.noticeText}>Tap the map where the observation is.</Text>
-          </View>
-        ) : null}
+              : 'Tap to open the KML from the road designer'
+          }
+          onPress={() => setSheet('packs')}
+        />
+        {notice ? <Notice text={notice} onDismiss={() => setNotice(null)} /> : null}
+        {placing ? <Notice text="Tap the map where the observation is." /> : null}
       </SafeAreaView>
 
-      <SafeAreaView edges={['bottom']} style={ui.bottom} pointerEvents="box-none">
-        <Text style={ui.fix}>
-          {fix
-            ? `You: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}`
-            : location.message ?? (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…')}
-        </Text>
+      {/* A sheet covers the foot of the map; its glass would show the actions through it. */}
+      <SafeAreaView edges={['bottom']} style={[ui.bottom, (sheet || target) && ui.hidden]} pointerEvents={sheet || target ? 'none' : 'box-none'}>
+        <View style={ui.cameraButtons} pointerEvents="box-none">
+          {active ? (
+            <RoundButton
+              symbol="fit"
+              label="Fit road"
+              onPress={() => {
+                const b = issueBounds(active)
+                if (b) map.current?.fit(b)
+              }}
+            />
+          ) : null}
+          {fix ? <RoundButton symbol="centre" label="Centre on me" onPress={() => map.current?.centre(fix.lon, fix.lat)} /> : null}
+        </View>
+        <PositionLine
+          text={
+            fix
+              ? `You: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}`
+              : location.message ?? (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…')
+          }
+        />
         <View style={ui.actions}>
-          <Button
-            kind="primary"
+          <ActionButton
+            primary
+            symbol="record"
             label="Record here"
             disabled={!fix}
             onPress={() =>
@@ -234,12 +248,13 @@ function FieldReview() {
             }
             testID="record-here"
           />
-          <Button label={placing ? 'Cancel placing' : 'Place on map'} onPress={() => setPlacing((p) => !p)} />
-          <Button label={`List (${state.observations.length})`} onPress={() => setSheet('observations')} />
-        </View>
-        <View style={ui.actions}>
-          {fix ? <Button label="Centre on me" onPress={() => map.current?.centre(fix.lon, fix.lat)} /> : null}
-          {active ? <Button label="Fit road" onPress={() => { const b = issueBounds(active); if (b) map.current?.fit(b) }} /> : null}
+          <ActionButton
+            symbol={placing ? 'cancel' : 'place'}
+            label={placing ? 'Cancel' : 'Place'}
+            onPress={() => setPlacing((p) => !p)}
+            testID="place-on-map"
+          />
+          <ActionButton symbol="list" label="List" count={state.observations.length} onPress={() => setSheet('observations')} testID="list" />
         </View>
       </SafeAreaView>
 
@@ -254,6 +269,7 @@ function FieldReview() {
         onCancel={() => setTarget(null)}
         onSave={(o) => {
           tryEdit((s) => withObservation(s, o))
+          haptic.done()
           setTarget(null)
         }}
       />
@@ -268,6 +284,7 @@ function FieldReview() {
         onDelete={(id) => {
           const photo = state.observations.find((o) => o.id === id)?.photo
           tryEdit((s) => withoutObservation(s, id))
+          haptic.warn()
           if (photo) deletePhoto(photo)
         }}
         onShow={(o) => {
@@ -304,7 +321,7 @@ function FieldReview() {
       />
       {busy ? (
         <View style={ui.busy} pointerEvents="none">
-          <ActivityIndicator color={colours.ink} />
+          <ActivityIndicator color={theme.tint} />
         </View>
       ) : null}
     </View>
@@ -312,31 +329,11 @@ function FieldReview() {
 }
 
 const ui = StyleSheet.create({
-  top: { position: 'absolute', top: 0, left: 0, right: 0, padding: 12, gap: 8 },
-  packBar: {
-    backgroundColor: 'rgba(255,255,255,0.96)',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: colours.line,
-  },
-  packTitle: { fontSize: 16, fontWeight: '700', color: colours.ink },
-  packSub: { fontSize: 13, color: colours.muted, marginTop: 2 },
-  notice: { backgroundColor: colours.ink, borderRadius: 10, padding: 12 },
-  noticeText: { color: '#ffffff', fontSize: 15, lineHeight: 20 },
-  noticeDismiss: { color: '#c9ccd2', fontSize: 12, marginTop: 4 },
-  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 12, gap: 8 },
-  fix: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.94)',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    fontSize: 13,
-    color: colours.ink,
-    overflow: 'hidden',
-  },
-  actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12, paddingTop: 4, gap: 8 },
+  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 12, paddingBottom: 8, gap: 8 },
+  // The camera controls stand at the right edge, above the actions.
+  cameraButtons: { alignSelf: 'flex-end', gap: 10, marginBottom: 4 },
+  actions: { flexDirection: 'row', gap: 8 },
+  hidden: { opacity: 0 },
   busy: { position: 'absolute', top: '50%', alignSelf: 'center' },
 })
