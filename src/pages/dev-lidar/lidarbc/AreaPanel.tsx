@@ -292,17 +292,17 @@ export function CoverageStep({
             ? 'Reading LidarBC’s index…'
             : undefined
       }
-      reference={
-        <InfoTip label="What these shares mean">
+      contentClassName="px-4 pb-4"
+    >
+      <p className="mb-3 text-xs text-muted-foreground">
+        <InfoTip label="What these shares mean" showLabel>
           &ldquo;Listed&rdquo; is the share of the blocks inside a tile the index lists. &ldquo;Can hold data&rdquo;
           keeps only the part under the same survey&rsquo;s point-cloud tiles. That overlap estimates an upper bound,
           not how much usable elevation the file actually has. In the 2019 floodplain example 093I003, only about 0.07%
           of the mapped sheet and 0.18% of the whole GeoTIFF had elevations. A survey with no point clouds in the index
           cannot be checked; its rasters count as listed.
         </InfoTip>
-      }
-      contentClassName="px-4 pb-4"
-    >
+      </p>
       <ListState loading={state.loading} loadingLabel="Reading LidarBC’s index…" error={state.error || null}>
         {coverage && (
           <div className="space-y-3">
@@ -489,17 +489,17 @@ export function DownloadStep({
           ? `${label}: ${plural(files.length, 'file')}${files.length ? ` · ${sizeText(size.bytes, size.unmeasured)}` : ''}`
           : 'After the check'
       }
-      reference={
-        <InfoTip label="How the options are made">
+      defaultOpen
+      contentClassName="px-4 pb-4"
+    >
+      <p className="mb-3 text-xs text-muted-foreground">
+        <InfoTip label="How the options are made" showLabel>
           Each option is one survey&rsquo;s files on one grid. The recommended one takes the newest survey first and,
           within it, the finest grid (a 6.5 MB 1:2,500 DEM tile before a 600 MB 1:20,000 sheet over the same ground),
           and adds an older file only for ground the newer ones leave. Files likely empty under your blocks are left out
           and counted. Sizes are the product&rsquo;s median: the index lists none.
         </InfoTip>
-      }
-      defaultOpen
-      contentClassName="px-4 pb-4"
-    >
+      </p>
       {!ready ? (
         <p className="text-xs text-muted-foreground">Add a block to see the ways to get its data.</p>
       ) : (
@@ -632,8 +632,11 @@ export function MeasureStep({
       title="Check the downloaded files"
       status={!ready ? 'todo' : result ? 'done' : 'current'}
       summary={result ? `${coverageLabel}: ${percent(result.elevationShare)}` : 'Check coverage within the blocks'}
-      reference={
-        <InfoTip label="How files are measured">
+      defaultOpen={false}
+      contentClassName="px-4 pb-4"
+    >
+      <p className="mb-3 text-xs text-muted-foreground">
+        <InfoTip label="How files are measured" showLabel>
           LidarBC&rsquo;s files cannot be read by this page from the province (its store sends no CORS headers), so pick
           the GeoTIFFs or point clouds you downloaded. For GeoTIFFs, each file is read in place, only the rows the
           blocks cross: a 600 MB sheet costs a few megabytes. The blocks are sampled on a grid at most 1 m apart, up to
@@ -641,10 +644,7 @@ export function MeasureStep({
           it, for a large area). For LAS and LAZ, the check estimates coverage using sampled return locations, not
           ground classification. Nothing is uploaded.
         </InfoTip>
-      }
-      defaultOpen={false}
-      contentClassName="px-4 pb-4"
-    >
+      </p>
       {!ready ? (
         <p className="text-xs text-muted-foreground">Add a block first.</p>
       ) : (
