@@ -1,4 +1,4 @@
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { LineBandChart, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { bins, table } from '../forest-patches/project'

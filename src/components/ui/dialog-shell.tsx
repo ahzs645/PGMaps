@@ -1,4 +1,4 @@
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import {
   DialogShell as ToolkitDialogShell,
   PanelDialog as ToolkitPanelDialog,

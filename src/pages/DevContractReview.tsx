@@ -1,7 +1,7 @@
 import { ContractReview, type ContractSelectRenderer } from '@ahzs645/legalkit/contract-react'
 import '@ahzs645/legalkit/contract.css'
 import { FileText } from 'lucide-react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
 import { FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { StyledSelect } from '@/components/ui/styled-select'

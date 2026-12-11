@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { FullscreenPanel as ToolkitFullscreenPanel } from '@pgmaps/geo-toolkit/ui/fullscreen-panel'
 export * from '@pgmaps/geo-toolkit/ui/fullscreen-panel'
 

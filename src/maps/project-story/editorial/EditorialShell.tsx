@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode, type ComponentProps } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { WorkspaceProvider, useWorkspace } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { ProjectBackButton } from '@/components/projects/ProjectBackButton'
 import { StoryChapterNavigation } from './components/StoryChapterNavigation'

@@ -7,7 +7,7 @@ import DevTransit from '../DevTransit'
 import type { HeatGridSpec, TransitData, TravelResult } from './types'
 
 vi.mock('@/lib/fetchJson', () => ({ fetchJson: vi.fn() }))
-vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
+vi.mock('@/lib/theme/ThemeProvider', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 vi.mock('@/components/layout/MapSectionLayout', () => ({
   MAP_SIDEBAR_CLASS: '',
   MapSectionLayout: ({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) => (

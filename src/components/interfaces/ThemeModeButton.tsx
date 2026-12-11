@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun } from 'lucide-react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import type { ActionMenuItem } from '@/components/ui/action-menu'
 import { cn } from '@/lib/utils'
 

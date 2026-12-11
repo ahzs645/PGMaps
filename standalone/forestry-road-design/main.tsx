@@ -1,6 +1,6 @@
 import React, { lazy, Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
-import { ThemeProvider } from 'next-themes'
+import { ThemeProvider } from '@/lib/theme/ThemeProvider'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { NotificationProvider } from '@/components/ui/notification'
@@ -29,7 +29,7 @@ const loading = (
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="forestry-road-design-theme">
+    <ThemeProvider storageKey="forestry-road-design-theme">
       <BrowserRouter basename={basename} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <NotificationProvider>
           <main id="main-content" tabIndex={-1} className="h-full overflow-auto focus:outline-none">

@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { ThemeProvider } from 'next-themes'
+import { ThemeProvider } from '@/lib/theme/ThemeProvider'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import '@pgmaps/geo-toolkit/styles.css'
@@ -48,7 +48,7 @@ if (import.meta.hot) import.meta.hot.dispose(removeOverlayScrollbars)
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider>
       <BrowserRouter
         future={{
           v7_startTransition: true,

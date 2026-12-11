@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore, useCallback } from 'react'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { MapMarker, MarkerContent, MarkerPopup, MarkerTooltip, useMap } from '@/components/ui/map'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
 import { MapHeatmapLayer, MapPieClusterLayer } from '@/components/ui/map-layers'

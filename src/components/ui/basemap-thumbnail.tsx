@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 
 import { PG_CENTER } from '@/components/ui/map-styles'
 import { basemapThumbnailUrl, THUMBNAIL_ZOOM } from '@/lib/geo/basemapThumbnail'

@@ -1,7 +1,7 @@
 import { useWorkspace, WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
-// Application adapter keeps the existing next-themes behavior.
+// Application adapter: the map follows the app's colour scheme (`@/lib/theme/ThemeProvider`).
 import { forwardRef } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { usePaneResizing } from './pane-resize'
 import { MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
 import { Map as ToolkitMap, type MapProps as ToolkitMapProps, type MapRef } from '@pgmaps/geo-toolkit/map/map'
