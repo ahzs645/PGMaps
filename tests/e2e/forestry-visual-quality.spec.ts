@@ -764,12 +764,12 @@ test.describe('forestry visual quality', () => {
     await openPage(page)
     // The inventory section folds; its rows show a boundary and only the shown one offers "Use candidate".
     const suggestions = page.locator('section:has(> div > [data-forestry-disclosure="inventory-landforms"])')
-    await showStep(page, 'identify')
-    await expect(suggestions.getByText('VLI 1668 · intersects road')).toBeVisible()
-    await choose(suggestions.getByLabel('Landform search area'), 'block')
+    // With a block in the scene the search starts near it (529c170e): the landform assessed is the one it sits on.
     await showStep(page, 'identify')
     await expect(suggestions.getByText('VLI 1668 · contains search point')).toBeVisible()
     await choose(suggestions.getByLabel('Landform search area'), 'road')
+    await showStep(page, 'identify')
+    await expect(suggestions.getByText('VLI 1668 · intersects road')).toBeVisible()
     await suggestions.getByRole('button', { name: 'Show boundary' }).first().click()
     await expect(page.getByLabel('Active assessment landform')).toHaveText('Tabor Mountain landform')
     const pending = page.waitForEvent('download')
@@ -780,7 +780,9 @@ test.describe('forestry visual quality', () => {
     expect(contents.features[0].geometry.coordinates[0][0]).toEqual([-122.6, 53.86])
     await suggestions.getByRole('button', { name: 'Use candidate' }).first().click()
     await expect(page.getByLabel('Active assessment landform')).toHaveText('VLI 1668 · R (established)')
-    await suggestions.getByRole('button', { name: 'Use candidate' }).first().click()
+    // Once adopted and assessed against, the unit offers no second adoption (529c170e).
+    await expect(suggestions.getByText('Adopted: the landform assessed against.')).toBeVisible()
+    await expect(suggestions.getByRole('button', { name: 'Use candidate' })).toHaveCount(0)
     await showStep(page, 'design')
     expect(
       (await optionLabels(page.getByLabel('Active assessment landform'))).filter((label) =>
