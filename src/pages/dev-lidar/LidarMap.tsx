@@ -33,7 +33,14 @@ import {
 } from '@/components/ui/map-satellite-imagery'
 import { MAX_DEM_ZOOM, TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
 import { applyBasemapLabels, IMAGERY_ANCHOR, installLidarAnchors, RELIEF_ANCHOR, type Basemap } from './basemaps'
-import { useLidarBasemap, useLidarFrame, useLidarTerrain3d, useLidarTerrain3dOn } from './lidarFrame'
+import {
+  useLidarBasemap,
+  useLidarFrame,
+  useLidarLastShownBasemap,
+  useLidarLayersPaneOpen,
+  useLidarTerrain3d,
+  useLidarTerrain3dOn,
+} from './lidarFrame'
 
 const MAX_PITCH = 75
 
@@ -119,8 +126,8 @@ const NO_GALLERY: GalleryLayersEntry['state']['entries'] = []
 export const lidarDrawsGalleryLayer = (layer: GalleryLayer) => layer.access.kind !== 'categorical-blocks'
 
 /**
- * The workspace's gallery layers on this map. `LidarLayersControl` draws them on the map it sits on; a map without the
- * control (a side-by-side panel) renders this to draw them too. *What's here?* is off on these maps, so picks go nowhere.
+ * The workspace's gallery layers on this map. `LidarLayersPane` draws them on the map it sits on; a map without the
+ * pane (a side-by-side panel) renders this to draw them too. *What's here?* is off on these maps, so picks go nowhere.
  */
 export function LidarGalleryLayers() {
   const frame = useLidarFrame()
@@ -137,25 +144,41 @@ export function LidarGalleryLayers() {
 const ignorePick = () => undefined
 
 /**
- * The LiDAR maps' Layers: a button in the map's control stack that opens the shared Layers pane (`MapLayersPane`,
- * docs/shared-ui.md, **Layers lists**) beside the map, fed from the workspace's choices so every tool's map follows
- * them: the basemap (Map, Satellite, or hidden to a plain background), the map's own `overlays`, the gallery's
- * reference layers (drawn here too, `GalleryMapLayers`) and 3D terrain, which *Hide all* leaves alone.
- * Outside the workspace it shows nothing.
+ * The LiDAR maps' Layers button, in the map's control stack: opens and closes the workspace's Layers pane
+ * (`LidarLayersPane`, a child of the same map). The two are apart because the map unmounts its controls while a new
+ * style loads, and hiding or changing the basemap, or the theme, loads one: a pane inside the controls closed, and
+ * then blinked out and took the focus with it. Outside the workspace it shows nothing.
  */
-export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapLayersOverlay> }) {
+export function LidarLayersControl() {
+  const frame = useLidarFrame()
+  const [open, setOpen] = useLidarLayersPaneOpen()
+  if (!frame) return null
+  return (
+    <MapControlButton label="Layers" pressed={open} testId="lidar-map-layers-button" onClick={() => setOpen(!open)}>
+      <Layers className="size-4" aria-hidden="true" />
+    </MapControlButton>
+  )
+}
+
+/**
+ * The LiDAR maps' Layers pane: the shared `MapLayersPane` (docs/shared-ui.md, **Layers lists**) beside the map, open
+ * while the workspace's `layersPaneOpenAtom` says, fed from the workspace's choices so every tool's map follows them:
+ * the basemap (Map, Satellite, or hidden to a plain background), the map's own `overlays`, the gallery's reference
+ * layers (drawn here too, `GalleryMapLayers`) and 3D terrain, which *Hide all* leaves alone. A child of the map, never
+ * of its controls (`LidarLayersControl`). Outside the workspace it shows nothing.
+ */
+export function LidarLayersPane({ overlays }: { overlays?: ReadonlyArray<MapLayersOverlay> }) {
   const frame = useLidarFrame()
   const [shownBasemap, setBasemap] = useLidarBasemap()
   const [terrain3d, setTerrain3d] = useLidarTerrain3d()
   const { map } = useMap()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useLidarLayersPaneOpen()
   const [galleryOpen, setGalleryOpen] = useState(false)
   const identify = useGalleryIdentify(frame?.gallery.entries ?? NO_GALLERY)
   // The basemap hidden is *None*; showing it again goes back to the one last shown.
-  const [lastShown, setLastShown] = useState<ImageryBasemap>('map')
+  const lastShown = useLidarLastShownBasemap()
   // A pick in *Change* shows the basemap it picks, which the row asks for right after the pick.
   const picked = useRef<ImageryBasemap | null>(null)
-  if (frame && shownBasemap !== 'none' && shownBasemap !== lastShown) setLastShown(shownBasemap)
   if (!frame) return null
   const basemap: BasemapChoice = {
     value: shownBasemap === 'none' ? lastShown : shownBasemap,
@@ -201,14 +224,6 @@ export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapL
   return (
     <>
       <LidarGalleryLayers />
-      <MapControlButton
-        label="Layers"
-        pressed={open}
-        testId="lidar-map-layers-button"
-        onClick={() => setOpen((current) => !current)}
-      >
-        <Layers className="size-4" aria-hidden="true" />
-      </MapControlButton>
       {open && (
         <MapLayersPane
           onClose={() => setOpen(false)}
@@ -382,7 +397,7 @@ export function LidarMap({
       showLoadingOverlay={false}
       controls={
         <MapControls position="top-right" showZoom showCompass draggableCompass showFullscreen>
-          <LidarLayersControl overlays={overlays} />
+          <LidarLayersControl />
           {saveImage && <SaveMapImage overlays={imageOverlays} />}
         </MapControls>
       }
@@ -405,6 +420,7 @@ export function LidarMap({
       {/* Under the relief and the LiDAR layers: the anchor is put back on every style load. */}
       <SatelliteImagery visible={basemap === 'satellite'} beforeId={IMAGERY_ANCHOR} />
       <LidarTerrain />
+      <LidarLayersPane overlays={overlays} />
       {children}
     </ToolkitMap>
   )

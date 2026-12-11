@@ -21,7 +21,7 @@ import { LIDAR_BC_SAMPLE_LAZ } from '@/lib/lidar/bcLidarIndex'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { cellValue, styleLegend } from '@/lib/rasterSources/style'
 import { crsProjection, windowCellOf, type RasterWindow } from '@/lib/rasterSources/window'
-import { LidarGalleryLayers, LidarLayersControl, LidarTerrain } from '../LidarMap'
+import { LidarGalleryLayers, LidarLayersControl, LidarLayersPane, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { useLidarBasemap } from '../lidarFrame'
 import type { AnalysisSummary } from '../types'
@@ -195,7 +195,7 @@ function Panel({
           >
             <SatelliteImagery visible={basemap === 'satellite'} />
             <LidarTerrain />
-            {!first && <LidarGalleryLayers />}
+            {first ? <LidarLayersPane /> : <LidarGalleryLayers />}
             {children}
             {/* Not under the pointer itself: a marker there takes the pointer from the map. */}
             {hover && hover.from !== title && (

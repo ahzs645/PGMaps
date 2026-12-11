@@ -2,7 +2,7 @@ import { useAtom, useAtomValue } from '@effect/atom-react'
 import { createContext, useContext } from 'react'
 import type { LayerGalleryState } from '@/components/layer-gallery/useLayerGallery'
 import type { Basemap } from './basemaps'
-import { basemapAtom, terrain3dAtom, type LidarBasemap } from './state/frame'
+import { basemapAtom, lastShownBasemapAtom, layersPaneOpenAtom, terrain3dAtom, type LidarBasemap } from './state/frame'
 import type { LidarToolId } from './workspaceTools'
 
 /**
@@ -37,3 +37,9 @@ export const useLidarTerrain3d = (): readonly [boolean, (on: boolean) => void] =
 
 /** The workspace's 3D terrain choice, for a map that only follows it. */
 export const useLidarTerrain3dOn = () => useAtomValue(terrain3dAtom)
+
+/** The basemap last shown, for showing the basemap again after *None*. */
+export const useLidarLastShownBasemap = () => useAtomValue(lastShownBasemapAtom)
+
+/** Whether the workspace's Layers pane is open, and its setter. */
+export const useLidarLayersPaneOpen = (): readonly [boolean, (open: boolean) => void] => useAtom(layersPaneOpenAtom)

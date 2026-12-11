@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { testRegistry } from '@/lib/state/testing'
-import { basemapAtom, terrain3dAtom } from './frame'
+import { basemapAtom, lastShownBasemapAtom, layersPaneOpenAtom, terrain3dAtom } from './frame'
 
 describe('the LiDAR frame atoms', () => {
   it('start where a missing frame left the maps: the map basemap, terrain off', () => {
@@ -19,5 +19,24 @@ describe('the LiDAR frame atoms', () => {
     expect(workspace.get(basemapAtom)).toBe('satellite')
     expect(workspace.get(terrain3dAtom)).toBe(true)
     expect(other.get(basemapAtom)).toBe('map')
+  })
+
+  it('remember the basemap last shown, for showing it again after None', () => {
+    const registry = testRegistry()
+    expect(registry.get(lastShownBasemapAtom)).toBe('map')
+    registry.set(basemapAtom, 'none')
+    expect(registry.get(lastShownBasemapAtom)).toBe('map')
+    registry.set(basemapAtom, 'satellite')
+    expect(registry.get(lastShownBasemapAtom)).toBe('satellite')
+    registry.set(basemapAtom, 'none')
+    expect(registry.get(lastShownBasemapAtom)).toBe('satellite')
+  })
+
+  it('keep the Layers pane open while the control that opened it is mounted again', () => {
+    const registry = testRegistry()
+    expect(registry.get(layersPaneOpenAtom)).toBe(false)
+    registry.set(layersPaneOpenAtom, true)
+    registry.set(basemapAtom, 'none')
+    expect(registry.get(layersPaneOpenAtom)).toBe(true)
   })
 })
