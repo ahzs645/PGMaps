@@ -2,6 +2,7 @@ import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
 import prettier from 'eslint-config-prettier'
+import { pgmapsConfigs } from './scripts/eslint-plugin-pgmaps/config.mjs'
 
 function designTokenSelectors() {
   const checks = [
@@ -77,6 +78,9 @@ export default tseslint.config(
     ignores: ['**/*.test.tsx'],
     rules: { 'no-restricted-syntax': ['error', ...designTokenSelectors()] },
   },
+  // AGENTS.md's mechanical rules (scripts/eslint-plugin-pgmaps). Files breaking one today are
+  // excused in its allowlist.json, which only shrinks (npm run lint:allowlist).
+  ...pgmapsConfigs(),
   {
     plugins: { 'react-hooks': reactHooks },
     rules: {

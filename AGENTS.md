@@ -420,6 +420,7 @@ Do not generalize this policy to app-owned files explicitly preserved by `script
 
 ## Shared UI
 
+- Many of this file's "never X, use Y" rules are lint rules (`scripts/eslint-plugin-pgmaps/`, `npm run lint`): each message names the replacement and its document. Files breaking one today are listed in its `allowlist.json`, which only shrinks (`npm run lint:allowlist`); never add new code to it.
 - `docs/shared-ui.md` lists the shared sidebar, list, dialog, legend and formatting building blocks. Use them before hand-rolling markup; when a page needs something they cannot express, add an opt-in prop to the shared piece instead of copying it.
 - Design tokens (corner radius, status colours, type sizes, control heights) follow `docs/shared-ui.md`, **Design tokens**: names in the toolkit's `tailwind-theme.mjs`, values only in `src/index.css`, whose rules also target `.geo-toolkit` so they reach inside workspaces. Never write a pixel radius, a `dark:` partner for a status colour, or an `h-*` override on a `Button`; the forestry tools' lint rule rejects the class forms.
 - A map's Layers list is the shared tree (`src/components/map-layers/`: `MapLayersPane`, `LayerTree.tsx`'s `LayerBranch`, `LayerSwitchGroup`, `BaseMapGroup`, `LayersHideAllButton`; the gallery's `GalleryLayerGroup`; `docs/shared-ui.md`, **Layers lists**). The road designer's Layers and the visual quality plan's both build from it: never a page's own tree, row or _Hide all_, and a layer read from the network is `alone` (hidden by _Hide all_, shown only by its own eye).

@@ -146,6 +146,7 @@
     "walkability:build-grid-heatmap": "npm --prefix vendor/bcdatamapper run walkability:build-grid-heatmap --",
     "walkability:build-factor-masks": "node scripts/build-walkability-factor-masks.mjs",
     "lint": "eslint src/ packages/geo-toolkit/src",
+    "lint:allowlist": "node scripts/eslint-plugin-pgmaps/check-allowlist.mjs",
     "typecheck:core": "node scripts/core-typecheck/check.mjs",
     "check:changed": "node scripts/check-changed.mjs",
     "wasm:cable": "node scripts/build-cable-wasm.mjs",

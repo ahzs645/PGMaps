@@ -1,0 +1,36 @@
+{
+  "about": [
+    "Files excused today from PGMaps' own lint rules (scripts/eslint-plugin-pgmaps/index.mjs), by rule.",
+    "Each rule's message says what to use instead and which document explains why.",
+    "This list only shrinks: npm run lint:allowlist (and its unit test) fails on a listed file that no",
+    "longer breaks its rule, and npm run lint fails on a break in a file not listed. Fix a file, then",
+    "remove its line. Never add a file here for new code; a permanent exception (the shared piece that",
+    "owns the pattern) is a rule's `ignores` in SCOPES, with the reason beside it."
+  ],
+  "excused": {
+    "geotiff-through-shared-modules": ["src/components/raster-data/saveRasterForGis.ts", "src/lib/geotiffBlob.ts"],
+    "no-base-url-data": [
+      "src/pages/DevFlatten.tsx",
+      "src/pages/DevForestryCastor.tsx",
+      "src/pages/DevLidar.tsx",
+      "src/pages/dev-flatten/cities.ts",
+      "src/pages/dev-forestry-roads/terrain.test.ts",
+      "src/pages/dev-forestry-roads/terrain.ts"
+    ],
+    "no-forestry-map-layers": [
+      "src/pages/dev-forestry-roads/PlanNotes.tsx",
+      "src/pages/dev-forestry-roads/PlanTools.tsx",
+      "src/pages/dev-forestry-roads/RegionalContourLayer.tsx"
+    ],
+    "no-native-scrollbar-styles": [
+      "src/components/layout/Navbar.tsx",
+      "src/components/layout/SectionTabsBar.tsx",
+      "src/maps/scorebuilder/components/RecipesDialog.tsx"
+    ],
+    "no-native-select": [
+      "src/maps/bcassessment/bylaws/ParcelComparisonPanel.tsx",
+      "src/maps/bcassessment/bylaws/ZoningHistoryPanel.tsx"
+    ],
+    "no-plain-add-image": ["src/maps/aqmap/components/AqMapLayers.tsx"]
+  }
+}
