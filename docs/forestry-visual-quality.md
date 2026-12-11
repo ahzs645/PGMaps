@@ -4238,10 +4238,13 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   WebGPU. SmartImposter's atlases use BC3 and BC5 texture compression. Worldgen
   can use WebGL2.
 - **SmartImposter.** Build with the toolchain in `vendor/smartimposter-webgpu/toolchain.json`
-  and Rust's `wasm32-unknown-unknown` target. By default the integration uses PGMaps' 16 generated species and form drawings, with close meshes, 144
+  and Rust's `wasm32-unknown-unknown` target. The integration uses PGMaps' generated trees and ground plants, with close meshes, 144
   baked views per drawing for the depth impostors, far crowns and traced shadows.
   Live resolution and frame limit are in **Trees**. The preview uses the scene's
-  terrain, harvest phase, water and crown closure. At water boundaries, DEM posts
+  terrain, harvest phase, water and crown closure. In **Trees → Look**, **VIA convention** gives the canopy an olive
+  tone and mirrors the visible shore on still water. **Photo match** cools the canopy and uses the wind selected in
+  **Water**. Switching back to VIA keeps the wind setting for the next photo preview. Reflections use only the
+  current picture and its depth. Off-screen slopes cannot appear in them. At water boundaries, DEM posts
   more than 0.5 m above the water surface stay dry. Where the same surface
   extends at least 64 m in all four grid directions, the renderer allows up to
   4 m of disagreement with the DEM to keep lake interiors continuous. The standalone preview opens
