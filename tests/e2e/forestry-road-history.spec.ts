@@ -1,4 +1,4 @@
-import { openWorkbench, startOnStandardPlanSymbols } from './road-workbench'
+import { isPlanReliefTile, openWorkbench, startOnStandardPlanSymbols } from './road-workbench'
 import { expect, test, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { choose } from './styled-select'
@@ -29,6 +29,7 @@ async function prepare(page: Page, baseURL: string) {
         },
       })
     if (url.hostname === 'road-history-test.invalid') return route.fulfill({ body: Buffer.alloc(0) })
+    if (isPlanReliefTile(url)) return route.abort()
     if (['http:', 'https:'].includes(url.protocol) && url.origin !== origin) {
       publicDataRequests.push(url.toString())
       return route.abort()
