@@ -24,16 +24,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
+  # The checks run side by side: types, lint, and the unit suite in three shards, five runners in all;
+  # `checks` below stands for them. Each runner
+  # repeats the setup (checkout with submodules, npm ci, ci:prepare): about 2 to 3 minutes on
+  # 11 December 2026 (checkout 48-55 s, npm ci 24-68 s, ci:prepare 25-35 s). In one job the run took
+  # 14-20 minutes: type checks 2-2.7 min, lint and format 3.6-4.9 min, the unit suite 6.6-9.4 min.
+  # Three unit shards bring each to about 2-3 minutes of tests, so no job is far longer than lint's.
+  types:
     if: github.event_name != 'schedule' && !inputs.parcel_audit_only
     runs-on: ubuntu-24.04
-    # The job took 20 min 9 s on 11 December 2026 with every step passing (unit tests 9 min 36 s for
-    # 1,454 files), so 20 cancelled it as the tests finished.
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
-      # Five unit tests read synced scraper files (acknowledgement, indigenous, native-land and
-      # boundaries under public/data), so the scraper data is copied first. It takes seconds. The
-      # UI search files (`data:build-ui`) feed no test, so the checks skip them.
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -54,13 +55,75 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
       # The road designer imports no other page, so it can build and be exported on its own.
       - run: npm run road-design:check-boundary
-      - run: npm run lint -- --max-warnings=0
-      - run: npm run format:check
-      - run: npx vitest run
       - name: Desktop asset protocol unit tests (no Electron install)
         run: node --test apps/desktop/test/protocol.test.cjs
       - name: External worker bundle staging tests (no Rust or GPU)
         run: node --test scripts/build-engines.test.mjs
+
+  lint:
+    if: github.event_name != 'schedule' && !inputs.parcel_audit_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run ci:prepare
+      - run: npm run lint -- --max-warnings=0
+      - run: npm run format:check
+
+  unit:
+    if: github.event_name != 'schedule' && !inputs.parcel_audit_only
+    name: unit (${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      # Every shard reports, so one failure does not hide another's.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      # Five unit tests read synced scraper files (acknowledgement, indigenous, native-land and
+      # boundaries under public/data), so the scraper data is copied first. It takes seconds. The
+      # UI search files (`data:build-ui`) feed no test, so the checks skip them.
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run ci:prepare
+      - run: node scripts/sync-bcdatamapper-data.mjs
+      # Vitest splits the test files into three by its own order; a file runs whole in one shard.
+      - run: npx vitest run --shard=${{ matrix.shard }}/3
+
+  # The one result that stands for the checks, under the job name the single job had, so a required
+  # check named `checks` keeps working. It runs whether the others passed or failed (not when the run
+  # was cancelled for a newer one) and fails unless each passed.
+  checks:
+    if: ${{ !cancelled() && github.event_name != 'schedule' && !inputs.parcel_audit_only }}
+    needs: [types, lint, unit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "types, lint, unit: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo "A check did not pass ($result)." >&2
+              exit 1
+            fi
+          done
 
   # The wasm only changes with these files, so cable-wasm runs when one of them does (or by hand).
   # A job skipped by `if:` reports Skipped, which counts as passing, so this stays safe if cable-wasm
