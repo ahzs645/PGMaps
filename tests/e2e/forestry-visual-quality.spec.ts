@@ -667,9 +667,11 @@ test.describe('forestry visual quality', () => {
     await stubVegetation(page)
     await openPage(page)
 
-    // Nothing to download before there is a run to write up.
+    // Before a run the worksheet is not refused: it is one of RUNS_ON_EXPORT, which runs the assessment itself on
+    // Preview or Download (69f729cb). Its contents say the run is still missing.
     const dialog = await openVisualsExport(page, 'Worksheet')
-    await expect(dialog.getByRole('button', { name: 'Download Worksheet', exact: true })).toBeDisabled()
+    await expect(dialog.getByRole('region', { name: 'Run', exact: true })).toContainText('Not run')
+    await expect(dialog.getByRole('button', { name: 'Download Worksheet', exact: true })).toBeEnabled()
     await closeVisualsExport(page)
 
     // Well above the default 1.6 m, and inside the field's own 100 m ceiling.
@@ -692,7 +694,10 @@ test.describe('forestry visual quality', () => {
     // Bound to the run: the active landform, the stated assumptions, and a
     // station row from the flat stub terrain at the corridor's first vertex.
     expect(text).toContain('Active landform: Tabor Mountain landform.')
-    expect(text).toContain('Green denominator: confirmed-landform. Existing disturbance: scenario-only.')
+    // The reviewer's assumption is kept apart from the source's status and named as theirs (7ac615c0).
+    expect(text).toContain(
+      'Green denominator: confirmed-landform. Existing disturbance: Reviewer assumption: the included features are all the existing disturbance (not confirmed by a complete inventory read: DataBC openings, not looked up).',
+    )
     expect(text).toContain('Numerical form fields: available as modelled scenario estimates.')
     expect(text).toMatch(
       /\| 1 \| -122\.700000 \| 53\.915000 \| 800\.0 \| \d+\.\d\d \| \d+\.\d\d \| \d+\.\d\d \| \d+\.\d\d \| \S+ \|/,
@@ -759,12 +764,12 @@ test.describe('forestry visual quality', () => {
     await openPage(page)
     // The inventory section folds; its rows show a boundary and only the shown one offers "Use candidate".
     const suggestions = page.locator('section:has(> div > [data-forestry-disclosure="inventory-landforms"])')
-    await showStep(page, 'identify')
-    await expect(suggestions.getByText('VLI 1668 · intersects road')).toBeVisible()
-    await choose(suggestions.getByLabel('Landform search area'), 'block')
+    // With a block in the scene the search starts near it (529c170e): the landform assessed is the one it sits on.
     await showStep(page, 'identify')
     await expect(suggestions.getByText('VLI 1668 · contains search point')).toBeVisible()
     await choose(suggestions.getByLabel('Landform search area'), 'road')
+    await showStep(page, 'identify')
+    await expect(suggestions.getByText('VLI 1668 · intersects road')).toBeVisible()
     await suggestions.getByRole('button', { name: 'Show boundary' }).first().click()
     await expect(page.getByLabel('Active assessment landform')).toHaveText('Tabor Mountain landform')
     const pending = page.waitForEvent('download')
@@ -775,7 +780,9 @@ test.describe('forestry visual quality', () => {
     expect(contents.features[0].geometry.coordinates[0][0]).toEqual([-122.6, 53.86])
     await suggestions.getByRole('button', { name: 'Use candidate' }).first().click()
     await expect(page.getByLabel('Active assessment landform')).toHaveText('VLI 1668 · R (established)')
-    await suggestions.getByRole('button', { name: 'Use candidate' }).first().click()
+    // Once adopted and assessed against, the unit offers no second adoption (529c170e).
+    await expect(suggestions.getByText('Adopted: the landform assessed against.')).toBeVisible()
+    await expect(suggestions.getByRole('button', { name: 'Use candidate' })).toHaveCount(0)
     await showStep(page, 'design')
     expect(
       (await optionLabels(page.getByLabel('Active assessment landform'))).filter((label) =>
@@ -924,6 +931,10 @@ test.describe('forestry visual quality', () => {
     const panelBox = (await viewOptions.getByRole('tabpanel').boundingBox())!
     await whereToLook.click()
     await expect(page.getByRole('listbox').last()).toBeVisible()
+    // Radix's list takes outside presses only from a listener it adds in a timer after it opens, and the browser runs
+    // input ahead of timers: on a busy page an immediate press landed before it and was never seen. One timer's turn,
+    // queued after Radix's, lets it listen.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
     // A press on the panel's own padding, by its place: with the list open the page's body takes no pointer events
     // (Radix's modal select), so a locator click would wait for an element that cannot be hit.
     await page.mouse.click(panelBox.x + 4, panelBox.y + 4)
@@ -952,9 +963,14 @@ test.describe('forestry visual quality', () => {
 
     // The layer reports what it drew, so a shader, buffer or atlas failure shows
     // up here as a count of zero or an error rather than a silently empty view.
-    await expect(page.getByText(/^[\d,]+ stems · /)).toBeVisible({ timeout: 90_000 })
-    const stems = Number((await page.getByText(/^[\d,]+ stems · /).innerText()).match(/^[\d,]+/)![0].replace(/,/g, ''))
-    expect(stems).toBeGreaterThan(1000)
+    // The count follows the stand as its patches arrive, core first (ab0fe6af): its first figure can be one patch.
+    const stemLine = page.getByText(/^[\d,]+ stems · /)
+    await expect(stemLine).toBeVisible({ timeout: 90_000 })
+    await expect
+      .poll(async () => Number((await stemLine.innerText()).match(/^[\d,]+/)![0].replace(/,/g, '')), {
+        timeout: 60_000,
+      })
+      .toBeGreaterThan(1000)
     await expect.poll(async () => (await readMapState(page))?.treeCount, { timeout: 60000 }).toBeGreaterThan(1000)
     await expect.poll(async () => (await readMapState(page))?.nearTreeCount, { timeout: 60000 }).toBeGreaterThan(50)
     expect((await readMapState(page))?.forestError).toBeNull()
@@ -1066,7 +1082,8 @@ test.describe('forestry visual quality', () => {
 
   test('previews and saves a comparison without opening the assessment steps', async ({ page }) => {
     // A saved view's capture runs about 35 s on software WebGL (SwiftShader) before the road view sleeps again.
-    test.setTimeout(360_000)
+    // Under load it can take the capture's whole 240 s budget.
+    test.setTimeout(720_000)
     await stubBasemap(page)
     await stubTerrain(page)
     await stubVegetation(page)
@@ -1086,7 +1103,10 @@ test.describe('forestry visual quality', () => {
     await controls.getByRole('button', { name: 'Back 10 m', exact: true }).click()
     await expect(controls.getByLabel('Route position')).toHaveValue(String(previousPosition))
     await page.getByRole('button', { name: 'View opening', exact: true }).click()
-    await expect(controls.getByRole('button', { name: 'Save viewpoint', exact: true })).toBeEnabled({ timeout: 60000 })
+    // A save waits for the whole stand (`saveBlocker`); on software WebGL under load it took past 60 s.
+    await expect(controls.getByRole('button', { name: 'Save viewpoint', exact: true })).toBeEnabled({
+      timeout: 180_000,
+    })
     await page.getByTestId('visuals-road-view').locator('canvas.maplibregl-canvas').press('ArrowRight')
     await controls.getByRole('button', { name: 'Save viewpoint', exact: true }).click()
     // A saved view is named by its planning-note caption, "View from <road> going <direction>".
@@ -1101,6 +1121,13 @@ test.describe('forestry visual quality', () => {
       await row.getByRole('button', { name: 'Reopen saved', exact: true }).click()
     }
     await expect(page.locator('li[data-view-of-interest]')).toHaveCount(1)
+    // The save ends with its analysis sheet's framed capture, which stands the eye camera on the landform's frames and
+    // puts it back after (`captureFramed`). The row reads screenshot-only as soon as the screenshot is in, while that
+    // capture still holds the camera, so wait for the save's own last word before reading or moving the camera.
+    await expect(
+      controls.getByText(/Saved View from .+(analysis sheet is ready|analysis sheet could not be drawn)/),
+      // The capture's own budget, both tries, is FRAMED_CAPTURE_DEADLINE_MS (240 s).
+    ).toBeVisible({ timeout: 250_000 })
     await expect(page.locator('li[data-view-of-interest] [data-capture-state]')).toHaveAttribute(
       'data-capture-state',
       /captured|no-figure|screenshot-only/,
@@ -1392,7 +1419,7 @@ test.describe('forestry visual quality', () => {
   })
 
   test('loads existing forest automatically and recovers a missing planting source', async ({ page }) => {
-    test.setTimeout(180_000)
+    test.setTimeout(480_000)
     await stubBasemap(page)
     await stubTerrain(page)
     await stubVegetation(page)
@@ -1450,9 +1477,18 @@ test.describe('forestry visual quality', () => {
       }),
     ).toBeVisible({ timeout: 60000 })
     await expect(controls.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 60000 })
-    expect(requests.filter((url) => url.includes('/20/'))).toHaveLength(2)
-    expect(requests.filter((url) => url.includes('/4/'))).toHaveLength(1)
-    expect(requests.filter((url) => url.includes('/27/'))).toHaveLength(1)
+    // Each source is read by fixed grid cells round the road (69f729cb, FOREST_HISTORY_CELL_DEGREES): every cell once,
+    // and the failed planting source once more on Retry, never the sources that answered.
+    const cellsRead = (layer: number) =>
+      requests
+        .filter((url) => url.includes(`/MapServer/${layer}/query`))
+        .map((url) => new URL(url).searchParams.get('geometry'))
+        .sort()
+    const cells = cellsRead(4)
+    expect(cells.length).toBeGreaterThan(0)
+    expect(new Set(cells).size).toBe(cells.length)
+    expect(cellsRead(27)).toEqual(cells)
+    expect(cellsRead(20)).toEqual(cells.flatMap((cell) => [cell, cell]))
     await forest.getByLabel('Project older heights to visual year', { exact: true }).uncheck()
     await expect(
       forest.getByText('1 recorded heights · 0 projected heights · 1 planting estimates · 1 harvest-age estimates', {
@@ -1468,7 +1504,11 @@ test.describe('forestry visual quality', () => {
       forest.getByText(`planting estimate · ${expectedHeight} m · 2021 · planting-3`, { exact: true }),
     ).toBeVisible()
     await showRoadOptions(controls)
-    await expect(controls.getByRole('button', { name: 'Save viewpoint', exact: true })).toBeEnabled({ timeout: 60000 })
+    // A new growth rate changes every stem's height, so the whole stand grows again, and a save waits for it
+    // (`saveBlocker`): about 200 s on software WebGL under load, measured, so 60 s was too tight.
+    await expect(controls.getByRole('button', { name: 'Save viewpoint', exact: true })).toBeEnabled({
+      timeout: 300_000,
+    })
     await controls.getByRole('button', { name: 'Save viewpoint', exact: true }).click()
     const download = await downloadVisualsExport(page, 'Saved views')
     await closeVisualsExport(page)
