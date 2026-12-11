@@ -43,6 +43,25 @@ export function roadTreeArea(route: ReadonlyArray<readonly number[]>, fallback: 
   return { origin: coversRoute ? origin : fallback, radius, spacing: Math.max(15, Math.ceil(radius / 320)) }
 }
 
+/**
+ * Keep distant ridges already in the road mosaic. The worker sizes its land-cover mask to the widest
+ * grid, so sending a largely empty 8 km grid would cost near-shore detail for no gain. Probe in
+ * 1 km steps, outside in. Partial mosaics keep nulls in the actual scene grid.
+ */
+export function smartImposterHorizon(origin: Point, innerMeters: number, ground: ElevationSource) {
+  const scale = metersPerDegree(origin.lat)
+  for (let radius = 8000; radius > innerMeters; radius -= 1000) {
+    for (const x of [-1, 0, 1]) {
+      for (const y of [-1, 0, 1]) {
+        if (!x && !y) continue
+        const z = ground.elevationAt(origin.lng + (x * radius) / scale.lng, origin.lat + (y * radius) / scale.lat)
+        if (Number.isFinite(z)) return { farTerrainRadiusMeters: radius, farTerrainSpacingMeters: 64 }
+      }
+    }
+  }
+  return {}
+}
+
 export function treeTileCandidates(
   eye: readonly [number, number, number],
   bearing: number,

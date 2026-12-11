@@ -4240,6 +4240,10 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
 - **SmartImposter.** Build with the toolchain in `vendor/smartimposter-webgpu/toolchain.json`
   and Rust's `wasm32-unknown-unknown` target. The integration uses PGMaps' generated trees and ground plants, with close meshes, 144
   baked views per drawing for the depth impostors, far crowns and traced shadows.
+  The preview keeps ridges up to 8 km away where the road view has already loaded their elevations.
+  Its extra 64 m grid can change the spacing of distant crowns and the ground-cover mask. Small
+  understory groups follow the route or viewing station. Rain darkens bare terrain. Neither
+  the added vegetation nor this wider view feeds the sightline calculation or report.
   Live resolution and frame limit are in **Trees**. The preview uses the scene's
   terrain, harvest phase, water and crown closure. In **Trees → Look**, **VIA convention** gives the canopy an olive
   tone and mirrors the visible shore on still water. **Photo match** cools the canopy and uses the wind selected in

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { buildScenePackage } from './scenePackage'
-import { createLiveTreeTiles, roadTreeArea, treeTileCandidates, TREE_TILE_METERS } from './liveTreeTiles'
+import {
+  createLiveTreeTiles,
+  roadTreeArea,
+  smartImposterHorizon,
+  treeTileCandidates,
+  TREE_TILE_METERS,
+} from './liveTreeTiles'
 
 describe('live road tree tiles', () => {
   it('keeps the ground frame independent of where the drive opens on a buffered route', () => {
@@ -12,6 +18,22 @@ describe('live road tree tiles', () => {
     const b = roadTreeArea(route, { lng: -122, lat: 54.02 })
     expect(a).toEqual(b)
     expect(a.radius).toBeGreaterThan(6000)
+  })
+
+  it('keeps loaded ridges beyond the live stand and avoids empty or redundant terrain', () => {
+    const origin = { lng: -122, lat: 54 }
+    const ground = { elevationAt: () => 900 }
+    expect(smartImposterHorizon(origin, 3000, ground)).toEqual({
+      farTerrainRadiusMeters: 8000,
+      farTerrainSpacingMeters: 64,
+    })
+    expect(smartImposterHorizon(origin, 8500, ground)).toEqual({})
+    expect(smartImposterHorizon(origin, 3000, { elevationAt: () => NaN })).toEqual({})
+    const partial = {
+      elevationAt: (lng: number, lat: number) =>
+        lng === origin.lng && lat > origin.lat && lat < origin.lat + 0.05 ? 0 : NaN,
+    }
+    expect(smartImposterHorizon(origin, 3000, partial).farTerrainRadiusMeters).toBe(5000)
   })
 
   it('prefers the visible slope and defers work behind a ridge without excluding the trees', () => {

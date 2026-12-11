@@ -66,6 +66,9 @@ const secondVariantModels: SmartImposterModel[] = SECOND_VARIANT_SPECIES.map((id
 )
 const landscapeModels: SmartImposterModel[] = buildBcLandscapeModels().map((model) => loadOverride(model.id) ?? model)
 
-const models: SmartImposterModel[] = [...treeModels, ...secondVariantModels, ...landscapeModels]
+// Append new silhouettes so existing scene ids, including the two grass patches, stay put.
+const thirdVariantSpecies: readonly TreeDrawingId[] = ['pine', 'spruce', 'douglasFir']
+const thirdVariantModels = thirdVariantSpecies.map((id) => buildTreeDrawingModel(id, 2, `${id}_v2`))
+const models: SmartImposterModel[] = [...treeModels, ...secondVariantModels, ...landscapeModels, ...thirdVariantModels]
 const { width, height, data } = buildSpraySheet()
 process.stdout.write(JSON.stringify({ models, spray: { width, height, data: Array.from(data) } }))
