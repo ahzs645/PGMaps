@@ -21,7 +21,7 @@ import { downloadText } from '@/lib/download'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { SelectField } from '@/components/ui/form-field'
 import { TableFrame } from '@/components/ui/table-frame'
-import adminAreas from '../../../packages/legal-rules/catalogue/admin-areas.json'
+import adminAreas from '../../../packages/legal-rules/catalogue/admin-areas.json' with { type: 'json' }
 import topicsFile from '../../../packages/legal-rules/catalogue/topics.json'
 import { ProvisionText } from '@/components/legal/ProvisionPreview'
 import { isOrder, shortName, sourceCounts, useCoverage, type CoverageData, type SourceCounts } from './coverageData'

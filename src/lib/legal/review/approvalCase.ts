@@ -1,4 +1,4 @@
-import areas from '../../../../packages/legal-rules/catalogue/admin-areas.json'
+import areas from '../../../../packages/legal-rules/catalogue/admin-areas.json' with { type: 'json' }
 import type { Claim } from '../../../../packages/legal-rules/src/contract'
 
 export const PROPONENTS = {
