@@ -1,0 +1,25 @@
+# Agent rules: App shell and offline
+
+> Rules for agents working on page icons, the service worker, offline tools and browser storage, moved word for word from the root `AGENTS.md` on 11 December 2026. The root `AGENTS.md` holds here too.
+
+## Page icons
+
+- A page's browser-tab icon is a row in `src/config/page-icons.json` (`docs/page-icons.md`), read by the shell's `usePageIcon` and by `scripts/write-spa-fallback.mjs` for each route's entry page. Never set a favicon from a page.
+
+## Offline and caching
+
+- `docs/app-updates-and-caching.md` is the contract for `public/sw.js`: the cache rules, the offline tools, the kept tile hosts and their limits. Change its limits tables in the same commit as the constant.
+- The service worker deletes only its own cache families (`pgmaps-shell-`, `pgmaps-data-`, `pgmaps-tiles-`, `pgmaps-offline-state-`). Never go back to deleting by the bare `pgmaps-` prefix, and never name another module's cache inside one of those families: the terrain tiles (`pgmaps-terrarium-png-v1`) and the photo depth models (`pgmaps-photo-depth-v1`) were discarded on every `sw.js` change.
+- External renderers under `/engines/` are network first: an engine build keeps its file names, and stale-while-revalidate ran the previous engine once after every build, out of step with the page.
+- Everything under `/assets/` is cache-first by folder, never by a list of extensions. Matching `.js` and `.css` alone left out MapLibre's worker (`.mjs`), so every map stayed on "Loading map data" offline with nothing reported.
+- Look a stored file up with `ANY_VARIANT` (`ignoreVary`). A `crossorigin` script sends `Origin` to its own site, and a server answering `Vary: Origin` (Vite's preview) then hides every stored file from it; the unit tests cannot see this, only `tests/e2e/offline-tools.spec.ts` can.
+- A tool works offline through a group in `offlinePrecache` (`vite.config.ts`) and one `useOfflineTool` call in its page (`src/lib/offline/offlineTools.ts`). The file lists are generated from the bundle (`scripts/offline-precache-plugin.ts`, `src/lib/offline/precacheManifest.ts`); never write a built file's name by hand, and keep `precacheManifest.ts` free of DOM, network and bundler types.
+- The build fails when the shell passes `SHELL_BUDGET`. Fix the import that moved a library into the shell (load it with `import()`); raise the budget only on purpose.
+- Add a host to `TILE_HOSTS` only when its terms allow keeping tiles. Esri World Imagery reports `exportTilesAllowed: false` and stays out. Keep only a readable `200`; never an opaque or partial response.
+- Visual quality's inventory, vegetation and viewpoint reads are live, and by default nothing is kept: offline, the page opens and a run needs a connection. _Keep inventory copies_ (`src/lib/offline/inventoryCopies.ts`, rule in `keptReads.ts`, DOM-free; off by default, switched in **Offline and storage**) is the one exception: each read is kept with its date and answers only the same request when DataBC cannot be reached. Never keep a copy while it is off (turning it off deletes them all), never answer a 4xx or a cancelled read from a copy, never stamp a copy with the time it was used (`readAtOf`, `copyReadAt`), and never use one silently (`InventoryCopyNotice`). Copies stay in this browser: never in a scene, a project file or an export.
+- A tool that keeps a person's work in this browser calls `keepStoragePersistent()` (`src/lib/offline/persistentStorage.ts`) from its write path. Firefox asks the person, so never call it on page load.
+- `tests/e2e/offline-tools.spec.ts` needs the built site and runs only by hand (`offline-tools.yml`, `workflow_dispatch`).
+- Every Cache Storage cache and IndexedDB database the app opens has an entry in `STORE_CATALOGUE` (`src/lib/storage/siteStorage.ts`), with a role: `download` (fetched or derived, clearable) or `work` (a person's own). `siteStorage.test.ts` scans the source and fails on a store that is not listed. A `download` entry inside a database that also holds work names its object stores; `clearEntry` refuses a `work` entry and a whole database, and that must stay true. Keep `siteStorage.ts` free of DOM and network access.
+- **Offline and storage** (`StorageDialog`, `src/components/ui/storage-dialog.tsx`) is the one panel for what is kept: never add a second clear-cache control to a page, and never offer to delete work from it. Work is removed in the tool that made it. It is imported statically by the navbar on purpose: a lazy chunk of the shell is not in the offline shell list, so the panel would not open offline.
+- Measuring never opens a database that is not listed by `indexedDB.databases()`: opening one creates it. Never write `total += await …` across parallel lanes; the cache sizes lost updates that way.
+- Under storage pressure the service worker gives up only tiles and data files (`relieveStorage`). Never let it trim the shell, another module's cache or anything in IndexedDB, and never let a failed cache write fail the request it was copying (`putResponse` swallows it).

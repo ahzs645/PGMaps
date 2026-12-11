@@ -137,7 +137,7 @@ export const DEV_PACKAGES = [
   'vitest',
 ]
 
-/** The `AGENTS.md` sections that hold for the tool on its own (by `##` heading). */
+/** The agent rule sections that hold for the tool on its own (by `##` heading, in `AGENTS.md` or `docs/agent-rules/`). */
 export const AGENT_SECTIONS = ['Forestry road design', 'MapLibre 6', 'Shared UI']
 
 /**
