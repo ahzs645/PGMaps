@@ -11,7 +11,9 @@ import type { WorkerStarter } from '@/lib/state/worker'
 import { createSampleScene, loadStoredScene, loadStoredSceneRevision, storeScene, type ForestryScene } from '../scene'
 import { untouchedNewSite } from '../siteTransition'
 import { loadCurrentScene, saveCurrentScene } from '../toolsStorage'
+import { parseRenderHistory } from '../renderEstimate'
 import { analysisWorkerAtom } from './analysis'
+import { renderHistoryStoreAtom, type RenderHistoryStore } from './renders'
 import { sceneStoreAtom, sceneValueAtom, type SceneStore } from './scene'
 
 /** The scene kept in this browser: localStorage, and the tools database's `current` row (its own opener). */
@@ -39,11 +41,31 @@ const analysisWorker: WorkerStarter = {
   },
 }
 
+/** This browser's timed background renders (`renderEstimate.ts`), under the key they have always had. */
+const RENDER_HISTORY_KEY = 'pgmaps.forestryVisuals.renderHistory'
+const browserRenderHistory: RenderHistoryStore = {
+  load: () => {
+    try {
+      return parseRenderHistory(JSON.parse(window.localStorage.getItem(RENDER_HISTORY_KEY) ?? '[]'))
+    } catch {
+      return []
+    }
+  },
+  save: (history) => {
+    try {
+      window.localStorage.setItem(RENDER_HISTORY_KEY, JSON.stringify(history))
+    } catch {
+      // Storage may be blocked: the estimates then stay on the library priors.
+    }
+  },
+}
+
 /** The page's starting values: read once, when the page mounts. */
 export function visualQualityStart(): ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]> {
   return [
     [sceneStoreAtom, browserSceneStore],
     [sceneValueAtom, loadInitialScene()],
     [analysisWorkerAtom, analysisWorker],
+    [renderHistoryStoreAtom, browserRenderHistory],
   ]
 }

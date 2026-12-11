@@ -7,6 +7,7 @@
  * browser's history, and forgets the engine page once the queue is empty, which frees its GPU memory.
  */
 
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2, X } from 'lucide-react'
 
@@ -32,15 +33,11 @@ import {
 import {
   estimateRender,
   formatRemaining,
-  parseRenderHistory,
   queueRemainingMs,
   recordRender,
   remainingMs,
   type RenderEngineId,
-  type RenderEstimate,
-  type RenderHistory,
   type RenderPhase,
-  type RenderWork,
 } from './renderEstimate'
 import type { ScenePackage } from './scenePackage'
 import {
@@ -52,45 +49,24 @@ import {
 } from './scenePosting'
 import { sceneForEngine } from './sceneComponents'
 import { captureForEngine } from './engineRequests'
+import { ACCEPTS_RENDER_OPTIONS, DEFAULT_ENGINE_RENDER_OPTIONS, type EngineRenderOptions } from './engineRenderOptions'
 import {
-  ACCEPTS_RENDER_OPTIONS,
-  DEFAULT_ENGINE_RENDER_OPTIONS,
-  parseEngineRenderOptions,
-  type EngineRenderOptions,
-} from './engineRenderOptions'
+  patchedJob,
+  queueEngine,
+  queuedJobs,
+  renderHistoryAtom,
+  renderJobsAtom,
+  unfinished,
+  withoutWaiting,
+  type RenderJob,
+  type RenderJobState,
+} from './state/renders'
 
-export type RenderJob = {
-  /** Unique per view, engine and scene: a finished render is kept under it. */
-  key: string
-  viewId: string
-  viewName: string
-  engine: RenderEngineId
-  /**
-   * `before`: the view drawn again in its framing with the proposal's blocks not harvested, a VIA report's before
-   * picture by the same engine as its after (the scene package and stand are built before harvest; the engines draw
-   * what the package holds). Absent: the view's figure, in the harvest phase it was saved in.
-   */
-  phase?: 'before'
-  work: RenderWork
-  /** Frozen when enqueued; changing live quality does not alter a queued final image. */
-  renderOptions?: EngineRenderOptions
-}
-
-export type RenderJobState = {
-  job: RenderJob
-  status: 'waiting' | 'running' | 'done' | 'error'
-  phase: RenderPhase | null
-  estimate: RenderEstimate
-  startedAt: number | null
-  phaseAt: number | null
-  steps: { done: number; total: number; firstAt: number } | null
-  error: string | null
-}
+export type { RenderJob, RenderJobState }
 
 /** What a job does with the engine: the host times the phases from the engine's own messages. */
 export type RenderRunner = (job: RenderJob, engine: EngineCaptureHandle) => Promise<void>
 
-const HISTORY_KEY = 'pgmaps.forestryVisuals.renderHistory'
 /** An engine page that has not said hello by now is not running. */
 /**
  * Development only: every queue event (asked, started, scene and request sent, drawn, put back, failed) with its
@@ -152,21 +128,6 @@ const RESET_RETRIES = 2
  * the page was reloaded; the runner now starts the engine again and puts the job back, at most `RESET_RETRIES` times.
  */
 export class EngineSilentError extends Error {}
-
-function loadHistory(): RenderHistory {
-  try {
-    return parseRenderHistory(JSON.parse(window.localStorage.getItem(HISTORY_KEY) ?? '[]'))
-  } catch {
-    return []
-  }
-}
-function saveHistory(history: RenderHistory) {
-  try {
-    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history))
-  } catch {
-    // Storage may be blocked: the estimates then stay on the library priors.
-  }
-}
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve = () => {}
@@ -391,16 +352,18 @@ export function useBackgroundRenders(input: {
   renderOptions?: Record<RenderEngineId, EngineRenderOptions>
   run: RenderRunner
 }) {
-  const [jobs, setJobs] = useState<RenderJobState[]>([])
-  const [history, setHistory] = useState<RenderHistory>(loadHistory)
+  // The queue and this browser's timed renders are the page's atoms (`state/renders.ts`); the runner, the engine's
+  // bridge and the tray are here.
+  const jobs = useAtomValue(renderJobsAtom)
+  const setJobs = useAtomSet(renderJobsAtom)
+  const history = useAtomValue(renderHistoryAtom)
+  const setHistory = useAtomSet(renderHistoryAtom)
   const [, setTick] = useState(0)
-  const running = jobs.find((entry) => entry.status === 'running') ?? null
-  const next = jobs.find((entry) => entry.status === 'waiting') ?? null
+  const { running, next, engine: queued } = queueEngine(jobs)
   // The engine page lives while its jobs do: the running one's, else the next one's. After the last job it stays for
   // `ENGINE_IDLE_MS` while the tray is still shown, so a second export a moment later finds it running, its
   // pipelines compiled and its tree models grown (a cold page cost 1.5 s on a quiet machine and 10-15 s on a busy one).
   const [lingering, setLingering] = useState<RenderEngineId | null>(null)
-  const queued = running?.job.engine ?? next?.job.engine ?? null
   useEffect(() => {
     if (queued) {
       setLingering(queued)
@@ -433,8 +396,10 @@ export function useBackgroundRenders(input: {
     historyRef.current = history
   }, [history])
 
-  const update = (key: string, patch: Partial<RenderJobState>) =>
-    setJobs((current) => current.map((entry) => (entry.job.key === key ? { ...entry, ...patch } : entry)))
+  const update = useCallback(
+    (key: string, patch: Partial<RenderJobState>) => setJobs((current) => patchedJob(current, key, patch)),
+    [setJobs],
+  )
 
   // One job at a time, in order.
   const busy = useRef(false)
@@ -538,7 +503,6 @@ export function useBackgroundRenders(input: {
           },
         }
         const nextHistory = recordRender(historyRef.current, timing)
-        saveHistory(nextHistory)
         setHistory(nextHistory)
         renderLog('done', { key: job.key, ms: timing.ms })
         update(job.key, { status: 'done', phase: null })
@@ -562,7 +526,7 @@ export function useBackgroundRenders(input: {
         if (restartPending.current) applyRestart()
       }
     })()
-  }, [running, next, url, helloRef, handleRef, applyRestart])
+  }, [running, next, url, helloRef, handleRef, applyRestart, update, setHistory])
 
   // A queue with nothing left to run lets the engine page go (and with it the GPU memory it holds).
   useEffect(() => {
@@ -576,38 +540,18 @@ export function useBackgroundRenders(input: {
     return () => window.clearInterval(timer)
   }, [running])
 
-  const enqueue = useCallback((add: RenderJob[]) => {
-    setJobs((current) => {
-      const keys = new Set(current.filter((entry) => entry.status !== 'error').map((entry) => entry.job.key))
-      const fresh = add.filter((job) => !keys.has(job.key))
-      if (fresh.length) renderLog('asked', { keys: fresh.map((job) => job.key) })
-      return [
-        // A failed job asked again is tried again.
-        ...current.filter((entry) => !(entry.status === 'error' && fresh.some((job) => job.key === entry.job.key))),
-        ...fresh.map(
-          (job): RenderJobState => ({
-            job: {
-              ...job,
-              ...(job.renderOptions ? { renderOptions: parseEngineRenderOptions(job.renderOptions) } : {}),
-            },
-            status: 'waiting',
-            phase: null,
-            estimate: estimateRender(job.engine, job.work, historyRef.current, false),
-            startedAt: null,
-            phaseAt: null,
-            steps: null,
-            error: null,
-          }),
-        ),
-      ]
-    })
-  }, [])
-  /** Drops the waiting jobs; the running one finishes (an engine cannot be stopped mid-frame). */
-  const cancel = useCallback(() => setJobs((current) => current.filter((entry) => entry.status !== 'waiting')), [])
-  const clearFinished = useCallback(
-    () => setJobs((current) => current.filter((entry) => entry.status === 'waiting' || entry.status === 'running')),
-    [],
+  const enqueue = useCallback(
+    (add: RenderJob[]) =>
+      setJobs((current) => {
+        const queued = queuedJobs(current, add, historyRef.current)
+        if (queued.added.length) renderLog('asked', { keys: queued.added })
+        return queued.jobs
+      }),
+    [setJobs],
   )
+  /** Drops the waiting jobs; the running one finishes (an engine cannot be stopped mid-frame). */
+  const cancel = useCallback(() => setJobs(withoutWaiting), [setJobs])
+  const clearFinished = useCallback(() => setJobs(unfinished), [setJobs])
 
   const now = Date.now()
   const runningLeft =

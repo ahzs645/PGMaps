@@ -57,6 +57,39 @@ describe('the analysis run on its one worker', () => {
     expect(forward()).toMatchObject({ status: 'ready', result })
   })
 
+  it('reads running in the same tick as a run started over an earlier answer, a failure or a cancelled run', async () => {
+    registry.set(analysisRunAtom, forwardInput)
+    await tick()
+    workers.made[0].answer({ type: 'result', requestId: sent(0)[0].requestId, result })
+    await tick()
+    expect(forward().status).toBe('ready')
+    // Over an answer: the page's road view waits on this (‘pendingPreview’), and an old `ready` would open it on the old run.
+    registry.set(analysisRunAtom, forwardInput)
+    expect(forward()).toMatchObject({ status: 'running', result: null })
+    await tick()
+    const second = sent(0)[1].requestId
+    workers.made[0].answer({ type: 'error', requestId: second, message: 'no terrain' })
+    await tick()
+    expect(forward()).toMatchObject({ status: 'error', error: 'no terrain' })
+    // Over a failure.
+    registry.set(analysisRunAtom, forwardInput)
+    expect(forward()).toMatchObject({ status: 'running', error: null })
+    // Over a cancelled run, and the reverse run the same way.
+    registry.set(analysisRunAtom, Atom.Reset)
+    expect(forward().status).toBe('idle')
+    registry.set(analysisRunAtom, forwardInput)
+    expect(forward().status).toBe('running')
+    registry.set(reverseRunAtom, reverseInput)
+    expect(reverse().status).toBe('running')
+    await tick()
+    const reverseId = sent(workers.made.length - 1).at(-1)!.requestId
+    workers.made.at(-1)!.answer({ type: 'reverse-result', requestId: reverseId, result: {} })
+    await tick()
+    expect(reverse().status).toBe('ready')
+    registry.set(reverseRunAtom, reverseInput)
+    expect(reverse()).toMatchObject({ status: 'running', result: null })
+  })
+
   it('settles a forward run that a reverse run replaced, stopping its worker', async () => {
     registry.set(analysisRunAtom, forwardInput)
     await tick()

@@ -56,7 +56,7 @@ function openPage(store: SceneStore, initial: ForestryScene) {
       [sceneValueAtom, initial],
     ],
   })
-  const unmount = [registry.mount(sceneLoadAtom), registry.subscribe(sceneSaveAtom, () => {}, { immediate: true })]
+  const unmount = [registry.mount(sceneLoadAtom), registry.mount(sceneSaveAtom)]
   return {
     registry,
     close: () => {
@@ -82,7 +82,7 @@ describe('the scene kept across a reload', () => {
     expect(page.registry.get(sceneAtom).viewpoint.name).toBe('first')
     // An edit: localStorage has it at once, IndexedDB's put is still queued when the page reloads.
     page.registry.set(sceneAtom, named('edited'))
-    page.registry.get(sceneSaveAtom)
+    expect(stores.local?.scene.viewpoint.name).toBe('edited')
     await tick()
     expect(stores.pending.length).toBeGreaterThan(0)
     page.close()
@@ -124,6 +124,28 @@ describe('the scene kept across a reload', () => {
     page.registry.set(sceneAtom, named('edited'))
     await tick()
     expect(page.registry.get(sceneAtom).viewpoint.name).toBe('edited')
+  })
+
+  it('writes only while the page mounts the save, never because something reads the scene', async () => {
+    const { stores, store } = fakeStores({})
+    const registry = testRegistry({
+      initialValues: [
+        [sceneStoreAtom, store],
+        [sceneValueAtom, named('first')],
+        [sceneReadyAtom, true],
+      ],
+    })
+    close = () => registry.dispose()
+    registry.set(sceneAtom, named('edited'))
+    expect(registry.get(sceneAtom).viewpoint.name).toBe('edited')
+    await tick()
+    expect(stores.local).toBeNull()
+    const unmount = registry.mount(sceneSaveAtom)
+    expect(stores.local?.scene.viewpoint.name).toBe('edited')
+    unmount()
+    registry.set(sceneAtom, named('after'))
+    await tick()
+    expect(stores.local?.scene.viewpoint.name).toBe('edited')
   })
 
   it('writes nothing before the IndexedDB copy is read, and reports a store that fails', async () => {
