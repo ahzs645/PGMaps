@@ -38,7 +38,7 @@ pub fn norm(a: f64, b: f64) -> f64 {
 #[inline(always)]
 fn asinh(x: f64) -> f64 {
     let a = x.abs();
-    let r = (a + a * a / (1.0 + (1.0 + a * a).sqrt())).ln_1p();
+    let r = (a + a * a / (1.0 + (1.0 + a * a).sqrt())).log1p();
     if x < 0.0 {
         -r
     } else {
@@ -114,7 +114,7 @@ pub fn closure_and_length(c: &RopeCase, s: RopeState, u: f64) -> (Closure, f64, 
 
 /// A parabolic starting estimate: sag from the spare length, H from the sag.
 fn seed(c: &RopeCase) -> RopeState {
-    let chord = c.b.hypot(c.h);
+    let chord = c.b.norm2(c.h);
     let spare = (c.l0 * (1.0 + 1e-4) - chord).max(chord * 1e-5);
     let sag = ((3.0 * c.b * spare) / 8.0).sqrt().max(c.b * 1e-3);
     let weight = c.w * c.l0;
@@ -173,7 +173,7 @@ pub fn solve(c: &RopeCase, guess: Option<RopeState>) -> Option<RopeState> {
     if !(c.b > 0.0) || !(c.l0 > 0.0) {
         return None;
     }
-    let scale = c.b.hypot(c.h).max(1.0);
+    let scale = c.b.norm2(c.h).max(1.0);
     if let Some(g) = guess {
         if let Some(s) = attempt(c, g, scale) {
             return Some(s);
@@ -239,7 +239,7 @@ pub fn empty_for_lower_tension(b: f64, h: f64, w: f64, ea: f64, target: f64) -> 
     if !(b > 0.0) || !(target > 0.0) {
         return None;
     }
-    let chord = b.hypot(h);
+    let chord = b.norm2(h);
     let near_is_lower = h >= 0.0;
     // Parabolic start: horizontal force from the target at mid-height, sag from that.
     let h0 = (target * b / chord).max(1e-6);
@@ -350,3 +350,6 @@ mod tests {
         assert!((d.far_tension - d.near_tension - 0.03 * 90.0 / (1.0 + 81.0 / 30_000.0)).abs() < 2e-3);
     }
 }
+
+// Last, so no line above moves: the WebAssembly embeds panic locations (`math.rs`).
+use crate::math::PortableMath;

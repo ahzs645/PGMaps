@@ -8,5 +8,5 @@
     },
     "types": ["geojson", "vite/client"]
   },
-  "include": ["index.ts", "src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "app.config.ts", "vitest.config.mts"]
+  "include": ["index.ts", "modules/**/*.ts", "src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "app.config.ts", "vitest.config.mts"]
 }

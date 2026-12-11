@@ -2,11 +2,13 @@ import { randomUUID } from 'expo-crypto'
 import * as DocumentPicker from 'expo-document-picker'
 import * as Sharing from 'expo-sharing'
 import { StatusBar } from 'expo-status-bar'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
+import { cableLayoutNative } from '../modules/cable-layout'
 import { ONLINE_STYLE_URL, pmtilesStyle } from './basemap/styles'
+import { cableLayoutSelfCheck } from './cableLayout/selfCheck'
 import { FieldMap, type FieldMapHandle } from './components/FieldMap'
 import { ObservationsSheet } from './components/ObservationsSheet'
 import { PacksSheet } from './components/PacksSheet'
@@ -32,12 +34,27 @@ import { withObservation, withoutObservation, withoutPack, withPack } from './st
 import { useAppStore } from './storage/useAppStore'
 
 export default function App() {
+  useCableLayoutSelfCheck()
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <FieldReview />
     </SafeAreaProvider>
   )
+}
+
+/**
+ * In a development build, checks the native cable-layout module against the WebAssembly's reply
+ * (`cableLayout/selfCheck.ts`) once and logs pass or fail. Field review is the app's job: there is
+ * no cable screen, and a release build runs nothing.
+ */
+function useCableLayoutSelfCheck() {
+  useEffect(() => {
+    if (!__DEV__) return
+    void cableLayoutSelfCheck(cableLayoutNative).then((r) =>
+      console.log(r.pass ? 'Cable layout self-check: pass' : `Cable layout self-check: FAIL. ${r.failures.join(' ')}`),
+    )
+  }, [])
 }
 
 function FieldReview() {

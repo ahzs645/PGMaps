@@ -148,6 +148,8 @@
     "lint": "eslint src/ packages/geo-toolkit/src",
     "typecheck:core": "node scripts/core-typecheck/check.mjs",
     "wasm:cable": "node scripts/build-cable-wasm.mjs",
+    "native:cable": "node scripts/build-cable-native.mjs",
+    "native:cable-parity": "tsx scripts/cable-native/parity.ts",
     "wasm:heic": "node scripts/build-heic-wasm.mjs",
     "road-design:check-boundary": "node --test scripts/road-design/graph.test.mjs && node scripts/road-design/check-boundary.mjs",
     "road-design:dev": "vite --config vite.road-design.config.ts",

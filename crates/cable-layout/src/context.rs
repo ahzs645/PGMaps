@@ -193,11 +193,11 @@ impl<'a> Ctx<'a> {
         let mut total = 0.0;
         if self.p.start_kind == StartKind::Support {
             let s = self.line_start(self.p.anchor_ref_height);
-            total += (s.station - self.start_anchor.station).hypot(s.top() - self.start_anchor.ground);
+            total += (s.station - self.start_anchor.station).norm2(s.top() - self.start_anchor.ground);
         }
         if self.p.end_kind == EndKind::Support {
             let e = self.line_end(self.p.anchor_ref_height);
-            total += (self.end_anchor.station - e.station).hypot(self.end_anchor.ground - e.top());
+            total += (self.end_anchor.station - e.station).norm2(self.end_anchor.ground - e.top());
         }
         total
     }
@@ -369,3 +369,6 @@ impl<'a> Ctx<'a> {
 pub fn parity_clears(clear: f64, need: f64) -> bool {
     (clear * 10.0).floor() >= (need * 10.0).round()
 }
+
+// Last, so no line above moves: the WebAssembly embeds panic locations (`math.rs`).
+use crate::math::PortableMath;
