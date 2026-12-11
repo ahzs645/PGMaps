@@ -50,6 +50,9 @@ import { cn } from '@/lib/utils'
 const ProjectMapExplorer = lazy(() =>
   import('@/maps/project-explorer/ProjectMapExplorer').then((m) => ({ default: m.ProjectMapExplorer })),
 )
+const ProjectAreaExplorer = lazy(() =>
+  import('@/maps/project-areas/ProjectAreaExplorer').then((m) => ({ default: m.ProjectAreaExplorer })),
+)
 const EditorialStory = lazy(() => import('@/maps/project-story/editorial/EditorialStory'))
 const ProjectStoryMap = lazy(() =>
   import('@/maps/project-story/ProjectStoryMap').then((m) => ({ default: m.ProjectStoryMap })),
@@ -930,6 +933,14 @@ function ConfiguredProjectWorkspace({ project, onBack }: { project: ProjectPacka
         ) : (
           <ProjectStoryMap project={project} config={workspace} onBack={onBack} />
         )}
+      </div>
+    )
+  }
+
+  if (workspace.type === 'area-explorer') {
+    return (
+      <div className="h-[100dvh] bg-background md:h-[calc(100vh-3.5rem)]">
+        <ProjectAreaExplorer project={project} config={workspace} onBack={onBack} />
       </div>
     )
   }

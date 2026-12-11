@@ -1,4 +1,5 @@
 import { CAMERA_PARAM } from './mapCamera'
+import { COVERAGE_LINK_PARAMS } from '@/lib/lidar/coverageLink'
 import { ANALYSIS_MODES, type AnalysisMode } from './analysisWorkflows'
 
 export const LIDAR_BASE = '/dev/lidar/'
@@ -164,5 +165,11 @@ export function resolveLidarRoute(pathname: string, search: string) {
   const camera = params.get(CAMERA_PARAM)
   if (camera)
     canonical = `${canonical}${canonical.includes('?') ? '&' : '?'}${CAMERA_PARAM}=${encodeURIComponent(camera)}`
+  // A link into the coverage tool with an area chosen (`coverageLink.ts`) keeps its area.
+  if (tool?.id === 'coverage')
+    for (const name of COVERAGE_LINK_PARAMS) {
+      const value = params.get(name)
+      if (value) canonical = `${canonical}${canonical.includes('?') ? '&' : '?'}${name}=${encodeURIComponent(value)}`
+    }
   return { tool, mode, panel, valid, canonical }
 }

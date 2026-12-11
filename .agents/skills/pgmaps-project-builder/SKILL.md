@@ -1,6 +1,6 @@
 ---
 name: pgmaps-project-builder
-description: Design, build, extend, or audit PGMaps project packages and their reusable renderers. Use for files in public/data/projects, story-map-v1 or map-explorer-v1 workspaces, Index Lab project presets, and changes to project feature blocks or renderer contracts.
+description: Design, build, extend, or audit PGMaps project packages and their reusable renderers. Use for files in public/data/projects, story-map-v1, map-explorer-v1 or area-explorer-v1 workspaces, Index Lab project presets, and changes to project feature blocks or renderer contracts.
 ---
 
 # PGMaps Project Builder
@@ -16,6 +16,9 @@ data contract and interaction cannot be expressed by an existing one.
 - For `workspace.type: "map-explorer"`, read
   [references/map-explorer.md](references/map-explorer.md), then read only the
   feature reference files for the blocks being used or changed.
+- For `workspace.type: "area-explorer"`, read
+  [references/area-explorer.md](references/area-explorer.md) and
+  `docs/project-area-explorer.md`.
 - For `workspace.type: "story-map"`, read
   [references/map-story.md](references/map-story.md) and the repository's full
   `docs/project-map-stories.md` contract before changing the renderer.

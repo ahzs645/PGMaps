@@ -6,12 +6,14 @@ export function storySourceKey(layer: ProjectStoryLayerDef): string {
 }
 
 export async function loadStorySource(
-  layer: ProjectStoryLayerDef,
+  layer: Pick<ProjectStoryLayerDef, 'data' | 'attributes'>,
   signal: AbortSignal,
+  /** Reads the polygons in place of one `fetchJson` of `layer.data` (an area level read in parts). */
+  readBoundaries?: (signal: AbortSignal) => Promise<GeoJSON.FeatureCollection>,
 ): Promise<GeoJSON.FeatureCollection> {
   const join = layer.attributes
   const [boundaries, attributes] = await Promise.all([
-    fetchJson<GeoJSON.FeatureCollection>(layer.data, signal),
+    readBoundaries ? readBoundaries(signal) : fetchJson<GeoJSON.FeatureCollection>(layer.data, signal),
     join ? fetchJson<Record<string, unknown>>(join.data, signal) : undefined,
   ])
   if (boundaries.type !== 'FeatureCollection' || !Array.isArray(boundaries.features)) {
@@ -49,7 +51,12 @@ export class StorySourceStore {
   >()
   private snapshot = new Map<string, StorySourceState>()
   private listeners = new Set<() => void>()
-  constructor(private load = loadStorySource) {}
+  constructor(
+    private load: (
+      layer: ProjectStoryLayerDef,
+      signal: AbortSignal,
+    ) => Promise<GeoJSON.FeatureCollection> = loadStorySource,
+  ) {}
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
     return () => {

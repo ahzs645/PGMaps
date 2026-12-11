@@ -561,6 +561,12 @@ src/lib/lidar/largeLazDecode.ts
 src/lib/lidar/lazChunkTable.ts
 src/lib/lidar/tileChm.ts
 src/lib/lidar/tileChmFolder.ts
+src/lib/lidar/coverageLink.ts
+
+# Area explorer projects (`docs/project-area-explorer.md`).
+src/lib/projectAreaExplorer.ts
+src/maps/project-areas/areaModel.ts
+src/maps/project-areas/focusShapes.ts
 src/lib/rasterSources/*.ts
 src/lib/sentinel2/limits.ts
 src/lib/sentinel2/stac.ts
@@ -666,3 +672,4 @@ src/pages/dev-forestry-roads/state/canopy.ts
 src/pages/dev-forestry-roads/state/workspace.ts
 
 src/pages/dev-forestry/state/renders.ts
+src/lib/arcgisQueryParts.ts

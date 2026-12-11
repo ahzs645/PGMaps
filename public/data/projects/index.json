@@ -3,7 +3,7 @@
   "projects": [
     {
       "file": "where-is-north-bc.json",
-      "revision": "69b7642072d3",
+      "revision": "bf386ac1a3ba",
       "catalog": {
         "slug": "where-is-north-bc",
         "title": "Where Does Northern B.C. Begin?",
@@ -5488,7 +5488,7 @@
     },
     {
       "file": "fine-particulate-matter-bc.json",
-      "revision": "010277e1c7d2",
+      "revision": "ea6f6ef1b9c1",
       "catalog": {
         "slug": "fine-particulate-matter-bc",
         "title": "Status of Fine Particulate Matter in B.C.",
@@ -5833,7 +5833,7 @@
     },
     {
       "file": "bc-population-distribution.json",
-      "revision": "a8c6c1de121a",
+      "revision": "f78bc5009ccf",
       "catalog": {
         "slug": "bc-population-distribution",
         "title": "B.C. Population Size & Distribution",
@@ -5898,7 +5898,7 @@
     },
     {
       "file": "grizzly-bear-conservation-bc.json",
-      "revision": "545d94aeac15",
+      "revision": "e22c4b1f1598",
       "catalog": {
         "slug": "grizzly-bear-conservation-bc",
         "title": "Grizzly Bear Conservation Ranking in B.C.",
@@ -5967,7 +5967,7 @@
     },
     {
       "file": "invasive-species-bc.json",
-      "revision": "be06ba9918b9",
+      "revision": "5e7bd1912883",
       "catalog": {
         "slug": "invasive-species-bc",
         "title": "Status of Invasive Species in B.C.",
@@ -6036,7 +6036,7 @@
     },
     {
       "file": "municipal-solid-waste-bc.json",
-      "revision": "2f7cad2a1f76",
+      "revision": "bc4ab6f944b1",
       "catalog": {
         "slug": "municipal-solid-waste-bc",
         "title": "Municipal Solid Waste Disposal in B.C.",
@@ -6101,7 +6101,7 @@
     },
     {
       "file": "canada-administrative-divisions.json",
-      "revision": "7e9455006883",
+      "revision": "8cc1d320be9a",
       "catalog": {
         "slug": "canada-administrative-divisions",
         "title": "How Canada Divides Itself",
@@ -8929,7 +8929,7 @@
     },
     {
       "file": "bec-protected-areas.json",
-      "revision": "e456f673eed0",
+      "revision": "e526ed079702",
       "catalog": {
         "slug": "bec-protected-areas",
         "title": "Ecosystems in B.C.’s Protected Areas",
@@ -9642,6 +9642,68 @@
         ],
         "layerCount": 1,
         "sceneCount": 1
+      }
+    },
+    {
+      "file": "bcts-operating-areas-lidar.json",
+      "revision": "997a8df11021",
+      "catalog": {
+        "slug": "bcts-operating-areas-lidar",
+        "title": "LiDAR Coverage of BCTS Operating Areas",
+        "kind": "research-pack",
+        "theme": "cyan",
+        "owner": "PGMaps analysis · BC Timber Sales and LidarBC data",
+        "updated": "December 2026",
+        "region": "British Columbia",
+        "status": "Measured 11 December 2026",
+        "summary": "Every BC Timber Sales operating area and business area with the share under a published LidarBC point cloud, the years it was flown and where the gaps are: search, filter, open the table, export it, and open an area's flights to download.",
+        "sourceNote": "PGMaps measured the 700 BCTS operating areas against LidarBC's tile index on 11 December 2026, in BC Albers. A share is the part of an area inside listed point-cloud tile footprints: a listed tile can hold only a sliver of points, so each share is the most that can hold data. Business area figures are the sums for the operating areas inside each business area, not for the whole business area. The operating areas are licensed Access Only, so this project stores only the measured figures and draws the areas live from the Province's map service, which was checked to hold the same 700 areas, names and areas as DataBC's WFS. The business area boundaries are drawn live too (Open Government Licence).",
+        "details": [
+          "Click an area, or a row in the list or table, to focus it: its card lists the figures and every survey flown over it, and the map draws LidarBC's tiles over the area by year, with ground no tile covers in red.",
+          "Each survey's Download files link opens PGMaps' LiDAR coverage page with that area and survey chosen, where the LAZ files are listed to download.",
+          "Bare-earth DEMs add nothing to these figures: a DEM holds elevations only under its own survey's point clouds, the rule PGMaps' LiDAR coverage page uses.",
+          "The areas are drawn simplified to about 100 m for the map; every figure was measured on the full-detail polygons."
+        ],
+        "links": [
+          {
+            "label": "LiDAR coverage for an area (PGMaps)",
+            "href": "/dev/lidar/coverage/"
+          },
+          {
+            "label": "Select and download LiDAR data",
+            "href": "https://lidar.gov.bc.ca/pages/download-discovery"
+          },
+          {
+            "label": "BCTS operating areas catalogue record",
+            "href": "https://catalogue.data.gov.bc.ca/dataset/5bcd6d3d-4dae-4c82-a7e8-a9a50dc5c674"
+          },
+          {
+            "label": "Measured figures (JSON)",
+            "href": "/data/bc/lidar/bcts_operating_area_lidar.json"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Operating areas",
+            "value": "700"
+          },
+          {
+            "label": "Under a point cloud",
+            "value": "53.3%"
+          },
+          {
+            "label": "Years flown",
+            "value": "2015–2025"
+          }
+        ],
+        "files": [
+          {
+            "label": "bcts_operating_area_lidar.json",
+            "detail": "Measured figures for the 700 operating areas and 12 business areas; no geometry."
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 0
       }
     }
   ]

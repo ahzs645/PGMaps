@@ -119,6 +119,7 @@ const pathMappings = [
     'datascrapers/bc/environmental-reporting/output/aquatic_invasive_species_by_edu.geojson',
     'boundaries/BCEcology/ecological_drainage_units_aquatic_invasive_species.geojson',
   ],
+  ['datascrapers/bc/lidar/output/bcts_operating_area_lidar.json', 'bc/lidar/bcts_operating_area_lidar.json'],
   ['datascrapers/bc/snow-survey/output', 'snow-survey'],
   ['datascrapers/bc/assessment/output', 'bc-assessment'],
   ['datascrapers/bc/outdoors/output', 'bc/outdoors'],

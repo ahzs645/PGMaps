@@ -7,6 +7,7 @@ import {
   parseProjectJson,
   type ProjectRepository,
 } from '@pgmaps/geo-toolkit/projects'
+import { normalizeAreaExplorerWorkspace, type ProjectAreaExplorerWorkspaceDef } from './projectAreaExplorer'
 import type {
   ProjectSceneHighlightDef,
   ProjectStoryCategoryDef,
@@ -209,7 +210,10 @@ export interface ProjectMapExplorerWorkspaceDef {
   features: ProjectExplorerFeatureDef[]
 }
 
-export type ProjectWorkspaceDef = ProjectMapExplorerWorkspaceDef | ProjectStoryWorkspaceDef
+export type ProjectWorkspaceDef =
+  | ProjectMapExplorerWorkspaceDef
+  | ProjectStoryWorkspaceDef
+  | ProjectAreaExplorerWorkspaceDef
 
 export interface ProjectPackage {
   version: 1
@@ -790,6 +794,7 @@ function normalizeWorkspace(value: unknown): ProjectWorkspaceDef | undefined {
   const candidate = value as Record<string, unknown>
   const storyWorkspace = normalizeStoryWorkspace(candidate)
   if (storyWorkspace) return storyWorkspace
+  if (candidate.type === 'area-explorer') return normalizeAreaExplorerWorkspace(candidate)
   if (candidate.type !== 'map-explorer' || candidate.schema !== 'map-explorer-v1') return undefined
 
   const data = normalizeExplorerData(candidate.data)

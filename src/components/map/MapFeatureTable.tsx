@@ -28,7 +28,7 @@ import { SearchInput } from '@/components/ui/map-panels'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { downloadText } from '@/lib/download'
+import { downloadBlob, downloadText } from '@/lib/download'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { MOTION_DURATION, MOTION_EASING, useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
@@ -44,6 +44,8 @@ import {
   sortTableRows,
   tableCsvFileName,
   tableCsvText,
+  tableXlsxBytes,
+  tableXlsxFileName,
   tableGridLayout,
   type ColumnWidths,
   type MapFeatureTableColumn,
@@ -83,6 +85,8 @@ export interface MapFeatureTableLabels {
   searchPlaceholder: string
   options: string
   downloadCsv: (count: string) => string
+  /** The Excel download's item; a page whose own words leave it out offers CSV only. */
+  downloadXlsx?: (count: string) => string
   columns: string
   sortAscending: string
   sortDescending: string
@@ -113,6 +117,7 @@ export const DEFAULT_TABLE_LABELS: MapFeatureTableLabels = {
   searchPlaceholder: 'Type to search…',
   options: 'Table options',
   downloadCsv: (count) => `Download CSV (${count} ${count === '1' ? 'row' : 'rows'})`,
+  downloadXlsx: (count) => `Download Excel (${count} ${count === '1' ? 'row' : 'rows'})`,
   columns: 'Columns',
   sortAscending: 'Sort ascending',
   sortDescending: 'Sort descending',
@@ -340,6 +345,17 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
     downloadText(tableCsvText(sortedRows, shownColumns), fileName, 'text/csv')
   }, [activeLayer?.label, exportFileName, shownColumns, sortedRows, title])
 
+  /** The same rows and columns as the CSV, as a workbook; exceljs loads only on this click. */
+  const exportXlsx = useCallback(async () => {
+    const label = exportFileName ?? activeLayer?.label ?? title
+    const { default: ExcelJS } = await import('exceljs')
+    const bytes = await tableXlsxBytes(sortedRows, shownColumns, activeLayer?.label ?? title, ExcelJS)
+    downloadBlob(
+      new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      tableXlsxFileName(label),
+    )
+  }, [activeLayer?.label, exportFileName, shownColumns, sortedRows, title])
+
   /**
    * `paneActions` puts expand/close on the toolbar row itself (Felt keeps the whole
    * table chrome on one line). Mobile passes none, since the sheet card supplies its
@@ -357,6 +373,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
       labels={labels}
       onToggleColumn={toggleColumn}
       onExportCsv={exportCsv}
+      onExportXlsx={exportXlsx}
       layers={layers}
       activeLayer={activeLayer}
       selectedLayer={selectedLayer}
@@ -629,6 +646,7 @@ function TableBody<TRow, TLayerId extends string>({
   labels,
   onToggleColumn,
   onExportCsv,
+  onExportXlsx,
   layers,
   activeLayer,
   selectedLayer,
@@ -664,6 +682,7 @@ function TableBody<TRow, TLayerId extends string>({
   labels: MapFeatureTableLabels
   onToggleColumn: (columnId: string) => void
   onExportCsv: () => void
+  onExportXlsx: () => Promise<void>
   layers: Array<MapFeatureTableLayer<TLayerId>>
   activeLayer: MapFeatureTableLayer<TLayerId> | undefined
   selectedLayer: TLayerId
@@ -790,6 +809,14 @@ function TableBody<TRow, TLayerId extends string>({
                   disabled: rows.length === 0,
                   onSelect: onExportCsv,
                 },
+                exportable &&
+                  labels.downloadXlsx && {
+                    id: 'export-xlsx',
+                    label: labels.downloadXlsx(rows.length.toLocaleString(labels.locale ?? DEFAULT_LOCALE)),
+                    icon: <Download className="size-4" />,
+                    disabled: rows.length === 0,
+                    onSelect: () => void onExportXlsx(),
+                  },
                 exportable && columnPicker && { type: 'separator', id: 'columns-separator' },
                 columnPicker && { type: 'label', id: 'columns-label', label: labels.columns },
                 ...(columnPicker

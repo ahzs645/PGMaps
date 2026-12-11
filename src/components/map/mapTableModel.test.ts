@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs'
 import { describe, expect, it } from 'vitest'
 import { dateColumn, numberColumn, textColumn } from './tableColumns'
 import {
@@ -10,6 +11,8 @@ import {
   tableColumnStats,
   tableCsvFileName,
   tableCsvText,
+  tableXlsxBytes,
+  tableXlsxFileName,
   nextSortDirection,
   tableGridLayout,
   type MapFeatureTableColumn,
@@ -141,5 +144,38 @@ describe('column helpers', () => {
     const column = numberColumn<Row>('area', 'Area', () => Number.NaN)
     expect(column.getValue(rows[0])).toBe('')
     expect(column.getSortValue?.(rows[0])).toBeNull()
+  })
+})
+
+describe('Excel', () => {
+  it('writes the columns as shown, numbers as numbers, with the header frozen', async () => {
+    const withUnit = { ...area, exportHeader: 'Area (ha)' }
+    const bytes = await tableXlsxBytes(
+      [
+        { name: '=Formula', area: 2118.1 },
+        { name: 'Empty', area: null },
+      ],
+      [name, withUnit],
+      'Areas: all/some',
+      ExcelJS,
+    )
+    const book = new ExcelJS.Workbook()
+    await book.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
+    const sheet = book.worksheets[0]
+    expect(sheet.name).toBe('Areas  all some')
+    expect(sheet.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 })
+    expect(sheet.getRow(1).values).toEqual([undefined, 'Name', 'Area (ha)'])
+    expect(sheet.getCell('A2').value).toBe('=Formula')
+    expect(sheet.getCell('B2').value).toBe(2118.1)
+    expect(sheet.getCell('B3').value).toBe(null)
+  })
+
+  it('names the CSV header by exportHeader too', () => {
+    const csv = tableCsvText([{ name: 'A', area: 1 }], [{ ...area, exportHeader: 'Area (ha)' }])
+    expect(csv.replace('\ufeff', '')).toBe('"Area (ha)"\r\n"1"')
+  })
+
+  it('names the workbook after the layer', () => {
+    expect(tableXlsxFileName('Snow removal routes')).toBe('snow-removal-routes.xlsx')
   })
 })

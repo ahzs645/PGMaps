@@ -1,0 +1,516 @@
+{
+  "version": 1,
+  "slug": "bcts-operating-areas-lidar",
+  "title": "LiDAR Coverage of BCTS Operating Areas",
+  "kind": "research-pack",
+  "theme": "cyan",
+  "owner": "PGMaps analysis · BC Timber Sales and LidarBC data",
+  "updated": "December 2026",
+  "region": "British Columbia",
+  "status": "Measured 11 December 2026",
+  "summary": "Every BC Timber Sales operating area and business area with the share under a published LidarBC point cloud, the years it was flown and where the gaps are: search, filter, open the table, export it, and open an area's flights to download.",
+  "sourceNote": "PGMaps measured the 700 BCTS operating areas against LidarBC's tile index on 11 December 2026, in BC Albers. A share is the part of an area inside listed point-cloud tile footprints: a listed tile can hold only a sliver of points, so each share is the most that can hold data. Business area figures are the sums for the operating areas inside each business area, not for the whole business area. The operating areas are licensed Access Only, so this project stores only the measured figures and draws the areas live from the Province's map service, which was checked to hold the same 700 areas, names and areas as DataBC's WFS. The business area boundaries are drawn live too (Open Government Licence).",
+  "details": [
+    "Click an area, or a row in the list or table, to focus it: its card lists the figures and every survey flown over it, and the map draws LidarBC's tiles over the area by year, with ground no tile covers in red.",
+    "Each survey's Download files link opens PGMaps' LiDAR coverage page with that area and survey chosen, where the LAZ files are listed to download.",
+    "Bare-earth DEMs add nothing to these figures: a DEM holds elevations only under its own survey's point clouds, the rule PGMaps' LiDAR coverage page uses.",
+    "The areas are drawn simplified to about 100 m for the map; every figure was measured on the full-detail polygons."
+  ],
+  "links": [
+    {
+      "label": "LiDAR coverage for an area (PGMaps)",
+      "href": "/dev/lidar/coverage/"
+    },
+    {
+      "label": "Select and download LiDAR data",
+      "href": "https://lidar.gov.bc.ca/pages/download-discovery"
+    },
+    {
+      "label": "BCTS operating areas catalogue record",
+      "href": "https://catalogue.data.gov.bc.ca/dataset/5bcd6d3d-4dae-4c82-a7e8-a9a50dc5c674"
+    },
+    {
+      "label": "Measured figures (JSON)",
+      "href": "/data/bc/lidar/bcts_operating_area_lidar.json"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Operating areas",
+      "value": "700"
+    },
+    {
+      "label": "Under a point cloud",
+      "value": "53.3%"
+    },
+    {
+      "label": "Years flown",
+      "value": "2015–2025"
+    }
+  ],
+  "legend": [
+    {
+      "label": "No point cloud",
+      "color": "#e2e8f0"
+    },
+    {
+      "label": "Under 25%",
+      "color": "#c7e9f1"
+    },
+    {
+      "label": "25–50%",
+      "color": "#7fcdde"
+    },
+    {
+      "label": "50–75%",
+      "color": "#36a9c4"
+    },
+    {
+      "label": "75–95%",
+      "color": "#0e7490"
+    },
+    {
+      "label": "95% or more",
+      "color": "#164e63"
+    }
+  ],
+  "files": [
+    {
+      "label": "bcts_operating_area_lidar.json",
+      "detail": "Measured figures for the 700 operating areas and 12 business areas; no geometry."
+    }
+  ],
+  "scenes": [],
+  "layers": [
+    {
+      "id": "operating-areas",
+      "label": "BCTS operating areas",
+      "type": "boundary",
+      "checked": true
+    },
+    {
+      "id": "business-areas",
+      "label": "BCTS business areas",
+      "type": "boundary",
+      "checked": false
+    }
+  ],
+  "workspace": {
+    "type": "area-explorer",
+    "schema": "area-explorer-v1",
+    "map": {
+      "center": [-124.6, 53.9],
+      "zoom": 4.4,
+      "minZoom": 3,
+      "maxZoom": 15
+    },
+    "labels": {
+      "loading": "Loading BCTS operating areas…",
+      "unavailable": "The operating areas could not be read"
+    },
+    "levels": [
+      {
+        "id": "operating-areas",
+        "label": "Operating areas",
+        "singular": "operating area",
+        "plural": "operating areas",
+        "data": "https://maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_forest_tenure/MapServer/24/query?where=1%3D1&outFields=BCTS_OA_SYSID&outSR=4326&maxAllowableOffset=0.001&geometryPrecision=4&f=geojson",
+        "parts": 6,
+        "attributes": {
+          "data": "/data/bc/lidar/bcts_operating_area_lidar.json",
+          "boundaryProperty": "BCTS_OA_SYSID",
+          "attributeProperty": "oa_id"
+        },
+        "idProperty": "BCTS_OA_SYSID",
+        "nameProperty": "name",
+        "colourBy": [
+          {
+            "id": "coverage",
+            "label": "Share under a point cloud",
+            "property": "coverage_band",
+            "classes": [
+              {
+                "value": "None",
+                "label": "No point cloud",
+                "color": "#e2e8f0"
+              },
+              {
+                "value": "Under 25%",
+                "label": "Under 25%",
+                "color": "#c7e9f1"
+              },
+              {
+                "value": "25–50%",
+                "label": "25–50%",
+                "color": "#7fcdde"
+              },
+              {
+                "value": "50–75%",
+                "label": "50–75%",
+                "color": "#36a9c4"
+              },
+              {
+                "value": "75–95%",
+                "label": "75–95%",
+                "color": "#0e7490"
+              },
+              {
+                "value": "95% or more",
+                "label": "95% or more",
+                "color": "#164e63"
+              }
+            ]
+          },
+          {
+            "id": "newest",
+            "label": "Newest flight over most of the area",
+            "property": "newest_era",
+            "classes": [
+              {
+                "value": "No point cloud",
+                "label": "No point cloud",
+                "color": "#e2e8f0"
+              },
+              {
+                "value": "2015–2018",
+                "label": "2015–2018",
+                "color": "#fde68a"
+              },
+              {
+                "value": "2019–2022",
+                "label": "2019–2022",
+                "color": "#f59e0b"
+              },
+              {
+                "value": "2023",
+                "label": "2023",
+                "color": "#10b981"
+              },
+              {
+                "value": "2024",
+                "label": "2024",
+                "color": "#0ea5e9"
+              },
+              {
+                "value": "2025",
+                "label": "2025",
+                "color": "#4338ca"
+              }
+            ]
+          }
+        ],
+        "fields": [
+          {
+            "property": "business_area",
+            "label": "Business area",
+            "format": "text"
+          },
+          {
+            "property": "field_team",
+            "label": "Field team",
+            "format": "text"
+          },
+          {
+            "property": "area_ha",
+            "label": "Area",
+            "format": "hectares"
+          },
+          {
+            "property": "pointcloud_pct",
+            "label": "Under a point cloud",
+            "format": "percent"
+          },
+          {
+            "property": "pointcloud_ha",
+            "label": "Hectares under a point cloud",
+            "format": "hectares"
+          },
+          {
+            "property": "years",
+            "label": "Years flown",
+            "format": "years"
+          },
+          {
+            "property": "newest_year",
+            "label": "Newest flight",
+            "format": "year"
+          },
+          {
+            "property": "main_newest_year",
+            "label": "Newest flight over most of it",
+            "format": "year"
+          },
+          {
+            "property": "flown_twice_pct",
+            "label": "Flown in two or more years",
+            "format": "percent"
+          },
+          {
+            "property": "dem_pct",
+            "label": "Under a bare-earth DEM",
+            "format": "percent"
+          },
+          {
+            "property": "oa_id",
+            "label": "Operating area id",
+            "format": "text",
+            "card": false
+          }
+        ],
+        "summary": [
+          {
+            "metric": "count",
+            "label": "Areas"
+          },
+          {
+            "metric": "sum",
+            "label": "Hectares",
+            "property": "area_ha",
+            "format": "hectares"
+          },
+          {
+            "metric": "ratio",
+            "label": "Under a point cloud",
+            "numerator": "pointcloud_ha",
+            "denominator": "area_ha"
+          }
+        ],
+        "search": {
+          "placeholder": "Search areas, field teams, years, projects…",
+          "properties": ["business_area", "field_team", "years", "surveys"]
+        },
+        "filters": [
+          {
+            "property": "business_area",
+            "label": "Business area",
+            "allLabel": "All business areas"
+          },
+          {
+            "property": "field_team",
+            "label": "Field team",
+            "allLabel": "All field teams"
+          }
+        ],
+        "sort": {
+          "property": "pointcloud_pct",
+          "direction": "desc"
+        },
+        "lists": [
+          {
+            "property": "surveys",
+            "label": "Flights over it",
+            "text": "{year} · {project} · {tiles} tiles",
+            "href": "/dev/lidar/coverage/?area=https%3A%2F%2Fmaps.gov.bc.ca%2Farcgis%2Frest%2Fservices%2Fwhse%2Fbcgw_pub_whse_forest_tenure%2FMapServer%2F24%2Fquery%3Fwhere%3DBCTS_OA_SYSID%253D{oa_id}%26outFields%3DBCTS_OA_SYSID%2COPERATING_AREA_NAME%26outSR%3D4326%26geometryPrecision%3D6%26f%3Dgeojson&name={name}&survey={year}%7C{project}",
+            "hrefLabel": "Download files"
+          }
+        ],
+        "links": [
+          {
+            "label": "Open in LiDAR coverage",
+            "href": "/dev/lidar/coverage/?area=https%3A%2F%2Fmaps.gov.bc.ca%2Farcgis%2Frest%2Fservices%2Fwhse%2Fbcgw_pub_whse_forest_tenure%2FMapServer%2F24%2Fquery%3Fwhere%3DBCTS_OA_SYSID%253D{oa_id}%26outFields%3DBCTS_OA_SYSID%2COPERATING_AREA_NAME%26outSR%3D4326%26geometryPrecision%3D6%26f%3Dgeojson&name={name}"
+          }
+        ],
+        "focus": {
+          "type": "lidarbc-tiles",
+          "product": "pointcloud",
+          "gapLabel": "No point-cloud tile listed",
+          "outline": "https://maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_forest_tenure/MapServer/24/query?where=BCTS_OA_SYSID%3D{oa_id}&outFields=BCTS_OA_SYSID&outSR=4326&geometryPrecision=6&f=geojson"
+        },
+        "note": "Figures for the areas the search and filters leave."
+      },
+      {
+        "id": "business-areas",
+        "label": "Business areas",
+        "singular": "business area",
+        "plural": "business areas",
+        "data": "https://maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_admin_boundaries/MapServer/15/query?where=1%3D1&outFields=BUSINESS_AREA_DIVISION_CODE&outSR=4326&maxAllowableOffset=0.002&geometryPrecision=4&f=geojson",
+        "parts": 6,
+        "attributes": {
+          "data": "/data/bc/lidar/bcts_operating_area_lidar.json",
+          "boundaryProperty": "BUSINESS_AREA_DIVISION_CODE",
+          "attributeProperty": "code",
+          "recordsProperty": "business_areas"
+        },
+        "idProperty": "BUSINESS_AREA_DIVISION_CODE",
+        "nameProperty": "name",
+        "colourBy": [
+          {
+            "id": "coverage",
+            "label": "Share under a point cloud",
+            "property": "coverage_band",
+            "classes": [
+              {
+                "value": "None",
+                "label": "No point cloud",
+                "color": "#e2e8f0"
+              },
+              {
+                "value": "Under 25%",
+                "label": "Under 25%",
+                "color": "#c7e9f1"
+              },
+              {
+                "value": "25–50%",
+                "label": "25–50%",
+                "color": "#7fcdde"
+              },
+              {
+                "value": "50–75%",
+                "label": "50–75%",
+                "color": "#36a9c4"
+              },
+              {
+                "value": "75–95%",
+                "label": "75–95%",
+                "color": "#0e7490"
+              },
+              {
+                "value": "95% or more",
+                "label": "95% or more",
+                "color": "#164e63"
+              }
+            ]
+          },
+          {
+            "id": "newest",
+            "label": "Newest flight over most of the area",
+            "property": "newest_era",
+            "classes": [
+              {
+                "value": "No point cloud",
+                "label": "No point cloud",
+                "color": "#e2e8f0"
+              },
+              {
+                "value": "2015–2018",
+                "label": "2015–2018",
+                "color": "#fde68a"
+              },
+              {
+                "value": "2019–2022",
+                "label": "2019–2022",
+                "color": "#f59e0b"
+              },
+              {
+                "value": "2023",
+                "label": "2023",
+                "color": "#10b981"
+              },
+              {
+                "value": "2024",
+                "label": "2024",
+                "color": "#0ea5e9"
+              },
+              {
+                "value": "2025",
+                "label": "2025",
+                "color": "#4338ca"
+              }
+            ]
+          }
+        ],
+        "fields": [
+          {
+            "property": "operating_areas",
+            "label": "Operating areas",
+            "format": "number"
+          },
+          {
+            "property": "area_ha",
+            "label": "Operating area hectares",
+            "format": "hectares"
+          },
+          {
+            "property": "pointcloud_pct",
+            "label": "Under a point cloud",
+            "format": "percent"
+          },
+          {
+            "property": "pointcloud_ha",
+            "label": "Hectares under a point cloud",
+            "format": "hectares"
+          },
+          {
+            "property": "areas_at_least_95_pct",
+            "label": "Areas at least 95% covered",
+            "format": "number"
+          },
+          {
+            "property": "areas_without_pointcloud",
+            "label": "Areas with none",
+            "format": "number"
+          },
+          {
+            "property": "years",
+            "label": "Years flown",
+            "format": "years"
+          },
+          {
+            "property": "main_newest_year",
+            "label": "Newest flight over most of it",
+            "format": "year"
+          },
+          {
+            "property": "flown_twice_pct",
+            "label": "Flown in two or more years",
+            "format": "percent"
+          },
+          {
+            "property": "boundary_ha",
+            "label": "Whole business area",
+            "format": "hectares",
+            "card": false
+          },
+          {
+            "property": "code",
+            "label": "Code",
+            "format": "text",
+            "card": false
+          }
+        ],
+        "summary": [
+          {
+            "metric": "count",
+            "label": "Areas"
+          },
+          {
+            "metric": "sum",
+            "label": "Hectares",
+            "property": "area_ha",
+            "format": "hectares"
+          },
+          {
+            "metric": "ratio",
+            "label": "Under a point cloud",
+            "numerator": "pointcloud_ha",
+            "denominator": "area_ha"
+          }
+        ],
+        "search": {
+          "placeholder": "Search business areas…",
+          "properties": ["code"]
+        },
+        "filters": [],
+        "sort": {
+          "property": "pointcloud_pct",
+          "direction": "desc"
+        },
+        "lists": [
+          {
+            "property": "surveys",
+            "label": "Flights over its operating areas",
+            "text": "{year} · {project} · {tiles} tiles"
+          }
+        ],
+        "links": [],
+        "drill": {
+          "level": "operating-areas",
+          "property": "business_area_code",
+          "value": "code",
+          "label": "Show its {count} operating areas"
+        },
+        "note": "Figures for the operating areas inside each business area, not the whole business area."
+      }
+    ]
+  }
+}

@@ -19,6 +19,11 @@ export interface MapFeatureTableColumn<TRow> {
   getSortValue?: (row: TRow) => number | string | null
   /** Value written to a CSV download. Defaults to the search value, so return the raw number here. */
   getExportValue?: (row: TRow) => unknown
+  /**
+   * The column's name in a CSV or workbook, where it differs from `header`: a cell that reads "9,897 ha"
+   * on screen is 9897 in a file, so the file's header names the unit ("Area (ha)").
+   */
+  exportHeader?: string
   /** Starts hidden; people can turn it on from the table's options menu. */
   defaultHidden?: boolean
   /** Formats this column's min, max and other numeric statistics. */
@@ -133,12 +138,56 @@ export function tableGridLayout<TRow>(
 export function tableCsvText<TRow>(rows: readonly TRow[], columns: ReadonlyArray<MapFeatureTableColumn<TRow>>): string {
   return toCsv(
     columns.map((column) => ({
-      header: column.header,
+      header: column.exportHeader ?? column.header,
       value: (row: TRow) => (column.getExportValue ? column.getExportValue(row) : columnText(column, row)),
     })),
     rows,
     { bom: true },
   )
+}
+
+/** exceljs, passed in so the table loads it only when a person asks for a workbook. */
+export type TableExcelModule = Pick<typeof import('exceljs'), 'Workbook'>
+
+/** Excel's limit on a sheet name's length, and the characters it refuses in one. */
+const SHEET_NAME_MAX = 31
+const SHEET_NAME_REFUSED = /[\\/?*[\]:]/g
+
+/**
+ * The rows as shown, as an Excel workbook of one sheet: the same columns and order as the CSV, with
+ * numbers kept as numbers (each column's sort value) so a sum or a chart works in Excel, and the
+ * header row frozen.
+ */
+export async function tableXlsxBytes<TRow>(
+  rows: readonly TRow[],
+  columns: ReadonlyArray<MapFeatureTableColumn<TRow>>,
+  sheetName: string,
+  excel: TableExcelModule,
+): Promise<Uint8Array> {
+  const workbook = new excel.Workbook()
+  const name = sheetName.replace(SHEET_NAME_REFUSED, ' ').trim().slice(0, SHEET_NAME_MAX) || 'Table'
+  const sheet = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] })
+  sheet.columns = columns.map((column) => ({
+    header: column.exportHeader ?? column.header,
+    key: column.id,
+    width: Math.min(60, Math.max(10, Math.round((column.width ?? DEFAULT_COLUMN_WIDTH) / 7))),
+  }))
+  sheet.getRow(1).font = { bold: true }
+  for (const row of rows) {
+    sheet.addRow(
+      columns.map((column) => {
+        if (column.type === 'numeric') {
+          const value = column.getSortValue?.(row)
+          if (typeof value === 'number' && Number.isFinite(value)) return value
+        }
+        const value = column.getExportValue ? column.getExportValue(row) : columnText(column, row)
+        // An empty cell stays empty, so Excel's counts and averages leave it out.
+        if (value == null || value === '') return null
+        return typeof value === 'number' || typeof value === 'string' ? value : String(value)
+      }),
+    )
+  }
+  return new Uint8Array(await workbook.xlsx.writeBuffer())
 }
 
 /** "Civic facilities" → "civic-facilities.csv". */
@@ -148,6 +197,11 @@ export function tableCsvFileName(label: string): string {
     .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
   return `${slug || 'table'}.csv`
+}
+
+/** "Civic facilities" → "civic-facilities.xlsx". */
+export function tableXlsxFileName(label: string): string {
+  return tableCsvFileName(label).replace(/\.csv$/, '.xlsx')
 }
 
 /** Column statistics read through the column's own values, so any table can show them. */

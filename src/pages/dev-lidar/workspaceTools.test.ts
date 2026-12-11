@@ -46,4 +46,16 @@ describe('focused LiDAR routes', () => {
     expect(resolveLidarRoute('/dev/lidar/trees/anything/', '').valid).toBe(false)
     expect(resolveLidarRoute('/dev/lidar/', '').tool).toBeUndefined()
   })
+  it('keeps a coverage link’s area, name and survey, and only on the coverage tool', () => {
+    const search = '?area=%2Fdata%2Fa.geojson&name=Lois&survey=2020%7CBCTS%20TPG-TKA&junk=1'
+    const route = resolveLidarRoute('/dev/lidar/coverage/', search)
+    const params = new URL(route.canonical, 'https://example.test').searchParams
+    expect(params.get('area')).toBe('/data/a.geojson')
+    expect(params.get('name')).toBe('Lois')
+    expect(params.get('survey')).toBe('2020|BCTS TPG-TKA')
+    expect(params.has('junk')).toBe(false)
+    const parsed = new URL(route.canonical, 'https://example.test')
+    expect(resolveLidarRoute(parsed.pathname, parsed.search).canonical).toBe(route.canonical)
+    expect(resolveLidarRoute('/dev/lidar/trees/', search).canonical).not.toContain('area=')
+  })
 })

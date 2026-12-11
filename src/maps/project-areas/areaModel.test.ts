@@ -1,0 +1,170 @@
+import type { FeatureCollection } from 'geojson'
+import { describe, expect, it } from 'vitest'
+
+import type { AreaExplorerLevelDef } from '@/lib/projectAreaExplorer'
+
+import {
+  AREA_ID,
+  areaRows,
+  classCounts,
+  displayCollection,
+  fillTemplate,
+  filterAreaRows,
+  formatValue,
+  OTHER_CLASS,
+  sortAreaRows,
+  summaryFigure,
+} from './areaModel'
+
+const colour = {
+  id: 'band',
+  label: 'Coverage',
+  property: 'band',
+  classes: [
+    { value: 'None', label: 'None', color: '#eeeeee' },
+    { value: 'All', label: 'All', color: '#111111' },
+  ],
+  otherColor: '#999999',
+}
+
+const level: AreaExplorerLevelDef = {
+  id: 'areas',
+  label: 'Areas',
+  singular: 'area',
+  plural: 'areas',
+  data: '/data/areas.geojson',
+  idProperty: 'id',
+  nameProperty: 'name',
+  colourBy: [colour],
+  fields: [],
+  summary: [],
+  search: { placeholder: '', properties: ['team', 'surveys'] },
+  filters: [],
+  sort: { property: 'pct', direction: 'desc' },
+  lists: [],
+  links: [],
+}
+
+const box = (x: number) => ({
+  type: 'Polygon' as const,
+  coordinates: [
+    [
+      [x, 50],
+      [x + 1, 50],
+      [x + 1, 51],
+      [x, 51],
+      [x, 50],
+    ],
+  ],
+})
+
+const collection: FeatureCollection = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      geometry: box(0),
+      properties: {
+        id: 1,
+        name: 'Peace - Liard',
+        team: 'Fort St. John',
+        band: 'All',
+        pct: 100,
+        area_ha: 300,
+        pc_ha: 300,
+        surveys: [{ year: 2024, project: 'LidarBC Program' }],
+      },
+    },
+    {
+      type: 'Feature',
+      geometry: box(2),
+      properties: { id: 2, name: 'Eaglet', team: 'Prince George', band: 'None', pct: 0, area_ha: 100, pc_ha: 0 },
+    },
+    {
+      type: 'Feature',
+      geometry: box(4),
+      properties: { id: 3, name: 'Odd', team: 'Prince George', band: 'Strange', pct: null, area_ha: 100, pc_ha: 0 },
+    },
+    // A repeated id keeps the first.
+    { type: 'Feature', geometry: box(6), properties: { id: 1, name: 'Again' } },
+    // No geometry, no row.
+    { type: 'Feature', geometry: null as never, properties: { id: 4, name: 'Empty' } },
+  ],
+}
+
+const rows = areaRows(collection, level)
+const none = { query: '', filters: {}, hidden: new Set<string>(), colour }
+
+describe('area explorer rows', () => {
+  it('keeps one row per id with a polygon, ids as strings', () => {
+    expect(rows.map((r) => [r.id, r.name])).toEqual([
+      ['1', 'Peace - Liard'],
+      ['2', 'Eaglet'],
+      ['3', 'Odd'],
+    ])
+    expect(rows[0].bounds).toEqual([0, 50, 1, 51])
+    expect(rows[0].centre).toEqual([0.5, 50.5])
+  })
+
+  it('searches folded words across the name and searched fields, flights included', () => {
+    const names = (query: string) => filterAreaRows(rows, level, { ...none, query }).map((r) => r.name)
+    expect(names('peace liard')).toEqual(['Peace - Liard'])
+    expect(names('prince george')).toEqual(['Eaglet', 'Odd'])
+    expect(names('2024 lidarbc')).toEqual(['Peace - Liard'])
+    expect(names('nowhere')).toEqual([])
+  })
+
+  it('filters, hides classes (and the rest) and drills', () => {
+    const shown = (state: Partial<typeof none> & { drill?: { property: string; value: string } }) =>
+      filterAreaRows(rows, level, { ...none, ...state }).map((r) => r.id)
+    expect(shown({ filters: { team: 'Prince George' } })).toEqual(['2', '3'])
+    expect(shown({ filters: { team: null } })).toEqual(['1', '2', '3'])
+    expect(shown({ hidden: new Set(['None']) })).toEqual(['1', '3'])
+    expect(shown({ hidden: new Set([OTHER_CLASS]) })).toEqual(['1', '2'])
+    expect(shown({ drill: { property: 'team', value: 'Fort St. John' } })).toEqual(['1'])
+  })
+
+  it('counts classes and the rest', () => {
+    expect([...classCounts(rows, colour)]).toEqual([
+      ['All', 1],
+      ['None', 1],
+      [OTHER_CLASS, 1],
+    ])
+  })
+
+  it('sorts by the field, missing values last', () => {
+    expect(sortAreaRows(rows, { property: 'pct', direction: 'desc' }).map((r) => r.id)).toEqual(['1', '2', '3'])
+    expect(sortAreaRows(rows, { property: 'pct', direction: 'asc' }).map((r) => r.id)).toEqual(['2', '1', '3'])
+  })
+
+  it('sums and takes a ratio of sums over the rows shown', () => {
+    expect(summaryFigure(rows, { metric: 'count', label: '' })).toBe('3')
+    expect(summaryFigure(rows, { metric: 'sum', label: '', property: 'area_ha', format: 'hectares' })).toBe('500 ha')
+    expect(summaryFigure(rows, { metric: 'ratio', label: '', numerator: 'pc_ha', denominator: 'area_ha' })).toBe(
+      '60.0%',
+    )
+    expect(summaryFigure([], { metric: 'ratio', label: '', numerator: 'pc_ha', denominator: 'area_ha' })).toBe('–')
+  })
+
+  it('formats values as the card and table print them', () => {
+    expect(formatValue(45.234, 'percent')).toBe('45.2%')
+    expect(formatValue(16812.4, 'hectares')).toBe('16,812 ha')
+    expect(formatValue([2019, 2020], 'years')).toBe('2019, 2020')
+    expect(formatValue(null, 'percent')).toBe('')
+  })
+
+  it('fills a template from the first scope holding each key, encoded in a link', () => {
+    const flight = { year: 2020, project: 'BCTS TPG-TKA' }
+    const row = { oa_id: 76, name: 'Lois & Co' }
+    expect(fillTemplate('?id={oa_id}&name={name}&survey={year}%7C{project}', [flight, row], { encode: true })).toBe(
+      '?id=76&name=Lois%20%26%20Co&survey=2020%7CBCTS%20TPG-TKA',
+    )
+    expect(fillTemplate('{year} · {missing}', [flight], { encode: false })).toBe('2020 · ')
+  })
+
+  it('draws a copy keyed by a string id with the colouring fields only', () => {
+    const drawn = displayCollection(collection, level)
+    expect(drawn.features).toHaveLength(3)
+    expect(drawn.features[0].properties).toEqual({ [AREA_ID]: '1', band: 'All' })
+  })
+})

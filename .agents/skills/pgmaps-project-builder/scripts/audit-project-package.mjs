@@ -276,8 +276,10 @@ if (project.workspace?.type === 'map-explorer') {
           validateTemplate(feature.modalDescription, `${scope}.modalDescription`)
           break
         case 'aggregate-boundary':
-          for (const key of ['title', 'data', 'idProperty', 'featureId', 'description']) requireString(feature, key, scope)
-          if (!(typeof feature.data === 'string' && feature.data.startsWith('/data/')) && !isHttpsUrl(feature.data)) errors.push(`${scope}.data must be a /data/ path or HTTPS URL`)
+          for (const key of ['title', 'data', 'idProperty', 'featureId', 'description'])
+            requireString(feature, key, scope)
+          if (!(typeof feature.data === 'string' && feature.data.startsWith('/data/')) && !isHttpsUrl(feature.data))
+            errors.push(`${scope}.data must be a /data/ path or HTTPS URL`)
           break
         case 'search': {
           requireString(feature, 'placeholder', scope)
@@ -327,10 +329,19 @@ if (project.workspace?.type === 'map-explorer') {
         if (document.schema === 'pgmaps-editorial-v1') {
           errors.push(...validateEditorialDocument(graph))
           const checkFiles = (value) => {
-            if(Array.isArray(value)) { value.forEach(checkFiles); return }
-            if(!value || typeof value !== 'object') return
-            for(const [key,child] of Object.entries(value)) {
-              if(['src','poster','video','data'].includes(key) && typeof child === 'string' && child.startsWith('/data/') && !existsSync(resolve(repoRoot,'public','.'+child))) errors.push(`Native story file missing: ${child}`)
+            if (Array.isArray(value)) {
+              value.forEach(checkFiles)
+              return
+            }
+            if (!value || typeof value !== 'object') return
+            for (const [key, child] of Object.entries(value)) {
+              if (
+                ['src', 'poster', 'video', 'data'].includes(key) &&
+                typeof child === 'string' &&
+                child.startsWith('/data/') &&
+                !existsSync(resolve(repoRoot, 'public', '.' + child))
+              )
+                errors.push(`Native story file missing: ${child}`)
               checkFiles(child)
             }
           }
@@ -721,6 +732,98 @@ if (project.workspace?.type === 'map-explorer') {
       }
     })
   }
+} else if (project.workspace?.type === 'area-explorer') {
+  mode = project.workspace.schema ?? 'area-explorer (missing schema)'
+  const workspace = project.workspace
+  if (workspace.schema !== 'area-explorer-v1') errors.push('workspace.schema must be area-explorer-v1')
+  const map = workspace.map
+  const center = map?.center
+  if (
+    !Array.isArray(center) ||
+    center.length !== 2 ||
+    !center.every((coordinate) => typeof coordinate === 'number' && Number.isFinite(coordinate))
+  )
+    errors.push('workspace.map.center must be a valid [longitude, latitude] pair')
+  requireFiniteNumber(map, 'zoom', 'workspace.map')
+  // A path on this site, or HTTPS; a template's {keys} are filled with a placeholder first.
+  const isAreaUrl = (value) =>
+    typeof value === 'string' &&
+    ((value.startsWith('/') && !value.startsWith('//')) || isHttpsUrl(value.replace(/\{[^{}]+\}/g, '0')))
+  const checkDataPath = (value, scope) => {
+    if (!isAreaUrl(value)) {
+      errors.push(`${scope} must be a site path or an HTTPS URL`)
+      return
+    }
+    if (value.startsWith('/data/') && !existsSync(resolve(repoRoot, 'public', value.slice(1).split('?')[0])))
+      warnings.push(`${scope} ${value} is not in public/data (run the data sync if a scraper writes it)`)
+  }
+  const levels = Array.isArray(workspace.levels) ? workspace.levels : []
+  if (levels.length === 0) errors.push('workspace.levels must contain at least one level')
+  const levelIds = new Set()
+  levels.forEach((level, index) => {
+    const scope = `workspace.levels[${index}]`
+    for (const key of ['id', 'label', 'idProperty', 'nameProperty']) requireString(level, key, scope)
+    if (levelIds.has(level?.id)) errors.push(`${scope}.id ${level.id} is used twice`)
+    levelIds.add(level?.id)
+    checkDataPath(level?.data, `${scope}.data`)
+    if (level?.attributes !== undefined) {
+      checkDataPath(level.attributes.data, `${scope}.attributes.data`)
+      requireString(level.attributes, 'boundaryProperty', `${scope}.attributes`)
+      requireString(level.attributes, 'attributeProperty', `${scope}.attributes`)
+    }
+    if (!Array.isArray(level?.colourBy) || level.colourBy.length === 0)
+      errors.push(`${scope}.colourBy must contain at least one colouring`)
+    else
+      level.colourBy.forEach((colour, colourIndex) => {
+        const colourScope = `${scope}.colourBy[${colourIndex}]`
+        for (const key of ['id', 'label', 'property']) requireString(colour, key, colourScope)
+        if (!Array.isArray(colour?.classes) || colour.classes.length === 0)
+          errors.push(`${colourScope}.classes must not be empty`)
+        else
+          for (const item of colour.classes)
+            if (typeof item?.value !== 'string' || !/^#[0-9a-f]{6}$/i.test(item?.color ?? ''))
+              errors.push(
+                `${colourScope} class ${JSON.stringify(item?.value)} needs a string value and a #rrggbb colour`,
+              )
+      })
+    if (!Array.isArray(level?.fields) || level.fields.length === 0)
+      errors.push(`${scope}.fields must contain at least one field`)
+    else
+      for (const field of level.fields) {
+        requireString(field, 'property', `${scope}.fields`)
+        requireString(field, 'label', `${scope}.fields`)
+        if (
+          field?.format !== undefined &&
+          !['text', 'number', 'percent', 'hectares', 'year', 'years'].includes(field.format)
+        )
+          errors.push(`${scope}.fields ${field.property} has an unsupported format ${field.format}`)
+      }
+    if (
+      level?.parts !== undefined &&
+      !(
+        Number.isInteger(level.parts) &&
+        level.parts >= 2 &&
+        level.parts <= 12 &&
+        /^https:\/\/[^?]+\/(MapServer|FeatureServer)\/\d+\/query(\?|$)/.test(String(level.data))
+      )
+    )
+      errors.push(`${scope}.parts must be 2–12 and its data an HTTPS ArcGIS /query URL`)
+    for (const link of level?.links ?? [])
+      if (!isAreaUrl(link?.href))
+        errors.push(`${scope}.links ${JSON.stringify(link?.label)} must be a site path or HTTPS`)
+    for (const list of level?.lists ?? [])
+      if (list?.href !== undefined && !isAreaUrl(list.href))
+        errors.push(`${scope}.lists ${JSON.stringify(list?.label)} href must be a site path or HTTPS`)
+    if (level?.focus !== undefined) {
+      if (level.focus.type !== 'lidarbc-tiles') errors.push(`${scope}.focus.type must be lidarbc-tiles`)
+      if (level.focus.outline !== undefined && !isAreaUrl(level.focus.outline))
+        errors.push(`${scope}.focus.outline must be a site path or HTTPS`)
+    }
+  })
+  levels.forEach((level, index) => {
+    if (level?.drill !== undefined && !levelIds.has(level.drill.level))
+      errors.push(`workspace.levels[${index}].drill.level references unknown level ${String(level.drill.level)}`)
+  })
 } else if (project.kind === 'index-preset') {
   mode = 'index-preset'
   if (!project.lab || typeof project.lab !== 'object') errors.push('index-preset packages require a lab recipe')

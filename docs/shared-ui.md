@@ -724,6 +724,11 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   each kind of value its width, sort, CSV value and statistics. A CSV holds the raw
   number; `format` only changes the display. For inferred GeoJSON schemas use
   `attributeTableColumns`, which starts source ids (OBJECTID, GlobalID) hidden.
+- **Downloads:** the table's menu offers CSV and, where the labels name it
+  (`downloadXlsx`), an Excel workbook (`tableXlsxBytes`, exceljs loaded only on the click):
+  the same columns as the CSV, numbers kept as numbers, empty values as empty cells, the header
+  frozen. A column whose cells carry a unit on screen ("9,897 ha") names it for the files with
+  `exportHeader` ("Area (ha)").
 - **Button:** `MapSectionLayout table={…}` puts it in the map's top-left corner. If
   the page already has a map toolbar there, pass `inlineButton: true` and render
   `table.button` in that toolbar, with `buttonClassName` to match the toolbar's control

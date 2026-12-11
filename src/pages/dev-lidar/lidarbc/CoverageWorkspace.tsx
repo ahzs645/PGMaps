@@ -26,7 +26,9 @@ import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { fetchJson } from '@/lib/fetchJson'
 import { readGeoFiles } from '@/lib/geoFileImport'
+import { readCoverageLink } from '@/lib/lidar/coverageLink'
 import { sketchPolygon } from '@/lib/geo/mapSketch'
 import { AREA_MAX_PARTS as MAX_BLOCKS, type AreaShape, type TileOutline } from '@/lib/lidar/lidarBcArea'
 import { downloadOptions, type DataKind } from '@/lib/lidar/lidarBcDownloadPlan'
@@ -312,6 +314,50 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
     setBlocks((list) => list.filter((b) => b.id !== id))
     setLimitNote('')
   }
+  /**
+   * A link with an area (`coverageLink.ts`) opens with that area as a block, and with a survey, that
+   * survey's point-cloud files chosen once the area is measured. Read once, when the page opens.
+   */
+  const [link] = useState(() => readCoverageLink(window.location.search))
+  const linkSurvey = useRef(link.survey)
+  const linkRead = useRef(false)
+  useEffect(() => {
+    if (linkRead.current) return
+    linkRead.current = true
+    if (link.error) setImportError(link.error)
+    if (!link.area) return
+    if (link.survey) setKind('pointcloud')
+    const abort = new AbortController()
+    setImporting(true)
+    fetchJson<FeatureCollection>(link.area, abort.signal)
+      .then((collection) => {
+        const choices = areaChoices(collection)
+        addBlocks(
+          choices.map((choice, i) => ({
+            id: crypto.randomUUID(),
+            name: link.name ? (choices.length > 1 ? `${link.name} ${i + 1}` : link.name) : choice.label,
+            source: 'Link',
+            shape: choice.shape,
+          })),
+        )
+      })
+      .catch((error: unknown) => {
+        if (abort.signal.aborted) return
+        setImportError(`The linked area could not be read: ${error instanceof Error ? error.message : 'no answer.'}`)
+      })
+      .finally(() => setImporting(false))
+    // Read once; `addBlocks` only adds to the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    const survey = linkSurvey.current
+    const measured = areaState.coverage
+    if (!survey || !measured || kind !== 'pointcloud') return
+    linkSurvey.current = null
+    const id = `pointcloud|${survey}`
+    if (options.some((o) => o.id === id)) setChosenState({ coverage: measured, kind, ids: [id] })
+    else setImportNote(`The linked survey (${survey.replace('|', ', ')}) lists no point-cloud tiles under this area.`)
+  }, [areaState.coverage, kind, options])
   const togglePick = (item: PickedTile) => {
     const had = pickedIds.has(item.id)
     setPicked(had ? picked.filter((p) => p.id !== item.id) : [...picked, item])
