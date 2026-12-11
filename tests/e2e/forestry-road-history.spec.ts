@@ -297,10 +297,12 @@ for (const phone of [false, true]) {
       await page.getByRole('button', { name: 'Collapse legend', exact: true }).click()
       await openHistoryTable(page)
       await expect(pane.getByRole('table')).toHaveAttribute('aria-rowcount', '3')
-      await pane.getByRole('heading', { name: 'Existing road history', exact: true }).click()
-      await expect(page.getByRole('listbox', { name: 'Table layer', exact: true }).getByRole('option')).toHaveCount(1)
+      // With harvest hidden the table has one layer left, so its heading is no longer a layer picker (a48eedd5).
+      const heading = pane.getByRole('heading', { name: 'Existing road history', exact: true })
+      await expect(heading).toBeVisible()
+      await expect(heading).not.toHaveAttribute('aria-haspopup', 'listbox')
+      await expect(page.getByRole('listbox', { name: 'Table layer', exact: true })).toHaveCount(0)
       await expect(page.getByRole('option', { name: 'Cutblocks and harvest history', exact: true })).toHaveCount(0)
-      await page.keyboard.press('Escape')
       await closeTable(page, phone)
       await setHarvestVisibility(page, true)
       await expect
