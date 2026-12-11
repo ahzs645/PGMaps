@@ -6916,13 +6916,14 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
   )
   // The ribbon's message area, in the tab row on every tab: the warnings the header line carries, and
   // the notice or save line wherever the File tab's project field is not in view. One line, clipped,
-  // so the row keeps its fixed height (`ribbon-geometry.spec.ts`).
+  // so the row keeps its fixed height, and one width whatever it holds: it sits right of Find tools,
+  // so a width that followed its text moved Find tools on every tab but File (`ribbon-geometry.spec.ts`).
   const ribbonGroup = toolbar?.groups.find((group) => group.label === groupName) ?? toolbar?.groups[0]
   const projectFieldShown =
     !minimized && !!ribbonGroup?.sections?.some((section) => section.items.includes('projectInfo'))
   const ribbonStatus = (
     <div
-      className="road-ribbon-status hidden min-w-0 max-w-[26rem] shrink items-center gap-1 overflow-hidden lg:flex"
+      className="road-ribbon-status hidden w-[clamp(8rem,15vw,26rem)] min-w-0 shrink-0 items-center gap-1 overflow-hidden lg:flex"
       data-testid="road-ribbon-status"
     >
       {headerFlags}

@@ -32,3 +32,15 @@ export async function startOnStandardPlanSymbols(page: Page) {
     }
   })
 }
+
+/**
+ * The plan's regional relief: the Terrarium tiles its contours and shading are traced from, and NRCan's
+ * 1 m hillshade. Since 9ad296dc the plan draws both over the whole map whatever project is open, so a suite
+ * that counts the public data a feature reads aborts these as display tiles rather than counting them.
+ */
+export function isPlanReliefTile(url: URL) {
+  return (
+    (url.hostname === 's3.amazonaws.com' && url.pathname.startsWith('/elevation-tiles-prod/terrarium/')) ||
+    (url.hostname === 'datacube.services.geo.ca' && url.pathname.includes('/elevation-hrdem-mosaic'))
+  )
+}

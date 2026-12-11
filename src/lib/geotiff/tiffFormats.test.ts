@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import measurements from './formatMeasurements.json'
+import measurements from './formatMeasurements.json' with { type: 'json' }
 import {
   RASTER_FORMATS,
   RASTER_KINDS,

@@ -7,6 +7,7 @@ import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import type { drainageComparisonsExport } from '../../src/pages/dev-forestry-roads/drainageSensitivity'
 import { openDrainageInputs } from './road-drainage-inputs'
 import { choose } from './styled-select'
+import { openRoadProjectFile } from './road-files'
 
 test.setTimeout(180_000)
 async function prepare(page: Page, url = '/dev/forestry/road-design?example=training') {
@@ -20,10 +21,7 @@ async function prepare(page: Page, url = '/dev/forestry/road-design?example=trai
   return errors
 }
 async function importProject(page: Page, bytes: Buffer) {
-  await page.getByRole('button', { name: 'Open', exact: true }).click()
-  await page
-    .getByTestId('road-file-input')
-    .setInputFiles({ name: 'policy-comparison.road.json', mimeType: 'application/json', buffer: bytes })
+  await openRoadProjectFile(page, { name: 'policy-comparison.road.json', mimeType: 'application/json', buffer: bytes })
   await expect(page.getByTestId('workspace-toast-loading')).toHaveCount(0, { timeout: 60_000 })
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
   await expect(page.getByTestId('workspace-toast-error')).toHaveCount(0)

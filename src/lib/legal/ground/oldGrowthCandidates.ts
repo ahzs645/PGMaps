@@ -13,7 +13,7 @@
  * DOM- and network-free.
  */
 import order from '../../../../packages/legal-rules/rules/bc/provincial/non-spatial-old-growth-order.json'
-import adminAreas from '../../../../packages/legal-rules/catalogue/admin-areas.json'
+import adminAreas from '../../../../packages/legal-rules/catalogue/admin-areas.json' with { type: 'json' }
 import { SLIVER_HA, type GroundContextRead, type GroundFeature, type GroundRead } from './groundRecord'
 
 export const OLD_GROWTH = 'bc.omineca.old-growth'

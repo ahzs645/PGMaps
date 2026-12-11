@@ -5,6 +5,7 @@ import { parseProject } from '../../src/pages/dev-forestry-roads/project'
 import { createDemoProject, demoTerrain, DEMO_ORIGIN } from '../../src/pages/dev-forestry-roads/terrain'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { dialogsClosed } from './road-dialogs'
+import { openRoadProjectFile, replaceSavedProjectWhenAsked } from './road-files'
 import { openRoadPanel } from './road-sidebar'
 import { choose, optionLabels } from './styled-select'
 
@@ -99,15 +100,15 @@ async function save(page: Page): Promise<RoadProject> {
 }
 
 async function open(page: Page, project: RoadProject, name: string) {
-  await page.getByRole('button', { name: 'Open', exact: true }).tap()
-  await page.getByTestId('road-file-input').setInputFiles({
-    name,
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(project)),
-  })
+  await openRoadProjectFile(
+    page,
+    { name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) },
+    { tap: true },
+  )
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+  // A reopened file says it replaced the saved project ("Opened <file> in place of the saved …").
   await expect(page.getByTestId('road-workspace-header').getByRole('status', { includeHidden: true })).toContainText(
-    `Opened ${name}.`,
+    `Opened ${name}`,
   )
 }
 
@@ -120,6 +121,8 @@ test('touch joint refinement adopts a cheaper editable road, retains the origina
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
+  // The test reopens the project it saved, which asks whether to replace the one this browser holds.
+  await replaceSavedProjectWhenAsked(page)
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   await open(page, fixture(), 'phone-joint.road.json')
   const before = await save(page)

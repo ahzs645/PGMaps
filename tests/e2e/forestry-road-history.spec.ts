@@ -1,8 +1,9 @@
-import { openWorkbench, startOnStandardPlanSymbols } from './road-workbench'
+import { isPlanReliefTile, openWorkbench, startOnStandardPlanSymbols } from './road-workbench'
 import { expect, test, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { choose } from './styled-select'
 import { openRoadPanel } from './road-sidebar'
+import { openProjectLibrary, openRoadProjectFile, replaceSavedProjectWhenAsked } from './road-files'
 
 test.use({ serviceWorkers: 'block', actionTimeout: 20_000 })
 test.setTimeout(180_000)
@@ -28,6 +29,7 @@ async function prepare(page: Page, baseURL: string) {
         },
       })
     if (url.hostname === 'road-history-test.invalid') return route.fulfill({ body: Buffer.alloc(0) })
+    if (isPlanReliefTile(url)) return route.abort()
     if (['http:', 'https:'].includes(url.protocol) && url.origin !== origin) {
       publicDataRequests.push(url.toString())
       return route.abort()
@@ -37,8 +39,10 @@ async function prepare(page: Page, baseURL: string) {
   // The legend checks below read the standard road-plan symbol names.
   await startOnStandardPlanSymbols(page)
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
+  // The test reopens the project it saved, which asks whether to replace the one this browser holds.
+  await replaceSavedProjectWhenAsked(page)
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
-  await page.getByRole('button', { name: 'Projects', exact: true }).click()
+  await openProjectLibrary(page)
   await page.getByRole('button', { name: /Browse \d+ example scenarios/ }).click()
   await page.getByRole('button', { name: `Load ${SCENARIO}`, exact: true }).click()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
@@ -294,10 +298,12 @@ for (const phone of [false, true]) {
       await page.getByRole('button', { name: 'Collapse legend', exact: true }).click()
       await openHistoryTable(page)
       await expect(pane.getByRole('table')).toHaveAttribute('aria-rowcount', '3')
-      await pane.getByRole('heading', { name: 'Existing road history', exact: true }).click()
-      await expect(page.getByRole('listbox', { name: 'Table layer', exact: true }).getByRole('option')).toHaveCount(1)
+      // With harvest hidden the table has one layer left, so its heading is no longer a layer picker (a48eedd5).
+      const heading = pane.getByRole('heading', { name: 'Existing road history', exact: true })
+      await expect(heading).toBeVisible()
+      await expect(heading).not.toHaveAttribute('aria-haspopup', 'listbox')
+      await expect(page.getByRole('listbox', { name: 'Table layer', exact: true })).toHaveCount(0)
       await expect(page.getByRole('option', { name: 'Cutblocks and harvest history', exact: true })).toHaveCount(0)
-      await page.keyboard.press('Escape')
       await closeTable(page, phone)
       await setHarvestVisibility(page, true)
       await expect
@@ -352,11 +358,7 @@ for (const phone of [false, true]) {
       await referenceYear.press('Tab')
       await expect(evidence).toContainText('4–5 calendar years since reported harvest (2021–2022)')
       await showMap(page, phone)
-      const pending = page.waitForEvent('filechooser')
-      await page.getByRole('button', { name: 'Open', exact: true }).click()
-      await (
-        await pending
-      ).setFiles({
+      await openRoadProjectFile(page, {
         name: 'harvest-history.road.json',
         mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(saved)),

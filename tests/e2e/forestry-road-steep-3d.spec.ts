@@ -7,6 +7,7 @@ import type { LocalRaster } from '../../src/pages/dev-forestry/types'
 import { openRoadPanel } from './road-sidebar'
 import { choose } from './styled-select'
 import { forceCanvasTerrainPreview } from './road-terrain-renderer'
+import { openRoadProjectFile } from './road-files'
 
 test.use({ serviceWorkers: 'block', actionTimeout: 15_000 })
 test.setTimeout(120_000)
@@ -63,16 +64,19 @@ async function prepare(page: Page) {
   )
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
-  await page.getByRole('button', { name: 'Open', exact: true }).click()
-  await page.getByTestId('road-file-input').setInputFiles({
+  await openRoadProjectFile(page, {
     name: 'steep.road.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(steepProject())),
   })
-  await expect(page.getByRole('button', { name: 'Projects', exact: true })).toHaveAttribute(
-    'title',
-    'Projects · Steep high-fill 3D regression',
-  )
+  // A phone's one-line header has no Projects button to carry the name; it says what it opened instead.
+  const projects = page.getByRole('button', { name: 'Projects', exact: true })
+  if (await projects.isVisible())
+    await expect(projects).toHaveAttribute('title', 'Projects · Steep high-fill 3D regression')
+  else
+    await expect(page.getByTestId('road-workspace-header').getByRole('status', { includeHidden: true })).toContainText(
+      'Opened steep.road.json',
+    )
   await page.getByRole('spinbutton', { name: 'Selected station metres', exact: true }).fill('390')
   await page.getByRole('spinbutton', { name: 'Selected station metres', exact: true }).press('Tab')
   const tabs = page.getByRole('tablist', { name: 'Visible road pane', exact: true })

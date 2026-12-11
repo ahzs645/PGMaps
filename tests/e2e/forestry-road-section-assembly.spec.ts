@@ -2,6 +2,7 @@ import { openWorkbench } from './road-workbench'
 import { expect, test, type Page } from '@playwright/test'
 import { openRoadPanel } from './road-sidebar'
 import { choose, optionLabels } from './styled-select'
+import { openRoadProjectFile } from './road-files'
 
 for (const device of [
   { name: 'desktop', width: 1512, height: 982, touch: false },
@@ -100,9 +101,7 @@ for (const device of [
         .getByRole('dialog', { name: 'Save & export', exact: true })
         .getByRole('button', { name: 'Close', exact: true })
         .click()
-      const chooser = page.waitForEvent('filechooser')
-      await page.getByRole('button', { name: 'Open', exact: true }).click()
-      await (await chooser).setFiles({ name: 'assembly.road.json', mimeType: 'application/json', buffer: bytes })
+      await openRoadProjectFile(page, { name: 'assembly.road.json', mimeType: 'application/json', buffer: bytes })
       await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
       await showControls(page)
       await workflow.getByRole('tab', { name: 'Section', exact: true }).click()

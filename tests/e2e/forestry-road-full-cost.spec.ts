@@ -2,6 +2,7 @@ import { openWorkbench } from './road-workbench'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { openRoadPanel } from './road-sidebar'
+import { replaceSavedProjectWhenAsked } from './road-files'
 import { choose } from './styled-select'
 
 test.use({ serviceWorkers: 'block', actionTimeout: 20_000, viewport: { width: 1512, height: 982 } })
@@ -19,6 +20,8 @@ async function loadScenario(page: Page) {
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
+  // The test reopens a project it saved, which asks whether to replace the one this browser holds.
+  await replaceSavedProjectWhenAsked(page)
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   await page.getByRole('button', { name: 'Projects', exact: true }).click()
   await page.getByRole('button', { name: /Browse \d+ example scenarios/ }).click()
