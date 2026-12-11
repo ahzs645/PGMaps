@@ -27,7 +27,9 @@ jobs:
   checks:
     if: github.event_name != 'schedule' && !inputs.parcel_audit_only
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The job took 20 min 9 s on 11 December 2026 with every step passing (unit tests 9 min 36 s for
+    # 1,454 files), so 20 cancelled it as the tests finished.
+    timeout-minutes: 30
     steps:
       # Five unit tests read synced scraper files (acknowledgement, indigenous, native-land and
       # boundaries under public/data), so the scraper data is copied first. It takes seconds. The
