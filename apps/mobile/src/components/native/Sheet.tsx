@@ -8,11 +8,14 @@ import {
   presentationDetents,
   presentationDragIndicator,
   scrollDismissesKeyboard,
+  searchable,
+  listSectionSpacing,
   tint,
 } from '@expo/ui/swift-ui/modifiers'
 import { useTheme } from '../theme'
 import type { SheetProps } from './Sheet.types'
 
+export { useNativeState as useSheetSearch } from '@expo/ui/swift-ui'
 export type { SheetProps } from './Sheet.types'
 
 /**
@@ -48,6 +51,16 @@ export function Sheet(props: SheetProps) {
                   navigationTitle(props.title),
                   navigationBarTitleDisplayMode('inline'),
                   scrollDismissesKeyboard('interactively'),
+                  listSectionSpacing(10),
+                  ...(props.search
+                    ? [
+                        searchable(props.search.value, {
+                          placement: 'navigationBarDrawer',
+                          prompt: props.search.prompt,
+                          onChange: props.search.onChange,
+                        }),
+                      ]
+                    : []),
                 ]}
               >
                 {props.children}
@@ -59,11 +72,7 @@ export function Sheet(props: SheetProps) {
                 </ToolbarItem>
                 {props.action ? (
                   <ToolbarItem placement="confirmationAction">
-                    <Button
-                      label={props.action.label}
-                      onPress={props.action.onPress}
-                      modifiers={[disabled(!!props.action.disabled)]}
-                    />
+                    <Button label={props.action.label} onPress={props.action.onPress} modifiers={[disabled(!!props.action.disabled)]} />
                   </ToolbarItem>
                 ) : null}
               </Toolbar.Content>

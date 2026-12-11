@@ -49,9 +49,9 @@ export function ObservationsSheet(props: Props) {
           <Text>
             {`${
               props.lastExport
-                ? `Last shared ${new Date(props.lastExport.at).toLocaleString()}: ${props.lastExport.count} in ${props.lastExport.file}. `
+                ? `Last export prepared ${new Date(props.lastExport.at).toLocaleString()}: ${props.lastExport.count} in ${props.lastExport.file}. `
                 : ''
-            }Sharing again is safe: the road designer adds nothing it already holds.`}
+            }The share sheet cannot confirm delivery. The road designer skips duplicates.`}
           </Text>
         </FieldGroup.SectionFooter>
       </FieldGroup.Section>
@@ -67,9 +67,7 @@ export function ObservationsSheet(props: Props) {
               onPress={() => props.onShow(o)}
               supportingText={<Supporting>{o.note ? `${how}\n${o.note}` : how}</Supporting>}
               trailing={
-                o.photo ? (
-                  <Image source={{ uri: props.photoUri(o.photo) }} style={{ width: 64, height: 48, borderRadius: 6 }} />
-                ) : undefined
+                o.photo ? <Image source={{ uri: props.photoUri(o.photo) }} style={{ width: 64, height: 48, borderRadius: 6 }} /> : undefined
               }
             >
               {observationName(o, preview.issue)}

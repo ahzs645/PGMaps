@@ -9,7 +9,7 @@
  *   that assumes the Protomaps basemap layer names (`earth`, `water`, `landuse`, `roads`,
  *   `boundaries`); an archive built with other layer names draws only the background, and the
  *   basemap picker says so. PMTiles sources are not part of MapLibre's offline packs, so the archive
- *   is the app's file: added from the phone's files today, downloaded by area later (README).
+ *   is the app's file: imported here or downloaded with its own OpenMapTiles style in offline/.
  *
  * Pure: no DOM, React Native or network access.
  */

@@ -100,6 +100,11 @@ culvert inputs there.
   work use, so pilot with a crew that already has it. Test structured fields with a schema exported
   from Avenza itself; its exported placemarks carry them as `ExtendedData`, which the reader now
   keeps.
+- PGMaps Field (`apps/mobile`, experimental) is PGMaps' own phone app for this loop: it opens the
+  pack's KML or KMZ, records an observation at the phone's position or a tapped place with a note,
+  a photo and the check it answers, and shares a KML or KMZ that **Import observations** reads. Its
+  test holds its export to this importer. It has run on an iOS simulator only
+  (`apps/mobile/README.md`).
 - QGIS/QField can open the KML and the PDF too. QFieldSync's offline packaging is a later option;
   the issue and its checks do not depend on the app.
 

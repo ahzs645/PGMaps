@@ -1,0 +1,497 @@
+import { mapColours, defaultChoice, type ColourChoice, type MapColours } from '@/lib/mapApps/colours'
+import { matches, type MapFilter } from '@/lib/mapApps/insights'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Alert, Linking } from 'react-native'
+import { mapApp, type MapAppId } from '@/lib/mapApps/catalogue'
+import { readPhoneLink, webPath, type Destination, type MapCamera } from '@/lib/mapApps/links'
+import { cameraFor, featuresFor, filteredPlaces, type Place, type SavedPlace } from '@/lib/mapApps/places'
+import { haptic } from '../components/haptics'
+import type { FieldMapHandle } from '../components/FieldMap'
+import type { Tab } from '../components/native/MapNavigation.types'
+import type { AppState } from '../storage/state'
+import { readDataset, type Dataset } from './datasets'
+import { useDownloads } from '../offline/useDownloads'
+import { selectTool, type ToolSnapshot } from '../offline/toolSnapshots'
+import { readArea } from '../offline/files'
+import { MIN_ZOOM, selectArea, type Area, type Selection } from '../offline/area'
+import { toolsByMode, type MapTool } from '../tools/registry'
+import { site } from './source'
+
+const city: MapCamera = { lng: -122.75, lat: 53.914, z: 11 }
+const empty: Place[] = []
+type Panel = 'maps' | 'saved' | 'results' | 'detail' | 'download' | 'downloads' | 'legend' | 'tool' | null
+type Options = {
+  map: RefObject<FieldMapHandle | null>
+  state: AppState | null
+  update: (edit: (s: AppState) => AppState) => Promise<void>
+  position?: { lng: number; lat: number }
+  fieldBusy: boolean
+  onField: () => void
+}
+type Loaded = { colours?: MapColours; area?: string; id: MapAppId; data: Dataset }
+
+/** The basemap and camera belong to the shell. A mode contributes just its records and controls. */
+export function useMapWorkspace({ map, state, update, fieldBusy, onField, position }: Options) {
+  const downloads = useDownloads(state, update)
+  const { offline } = downloads
+  const [online, setActive] = useState<MapAppId>('explorer')
+  const active = offline?.mode ?? online
+  const [selection, setSelection] = useState<Selection>()
+  const [field, setField] = useState<boolean>()
+  const inField = field ?? (!offline && !!(state?.packs.length || state?.observations.length))
+  const [panel, setPanel] = useState<Panel>(null)
+  const [query, setQuery] = useState('')
+  const [hidden, setHidden] = useState<string[]>([])
+  const [choice, setChoice] = useState(0)
+  const [mapChoice, setMapChoice] = useState<ColourChoice>()
+  const [selected, setSelected] = useState<Place>()
+  const [bookmark, setBookmark] = useState<SavedPlace>()
+  const [selectionId, bumpSelection] = useState(0)
+  const [ordering, setOrdering] = useState<'original' | 'gps' | 'center'>('original')
+  const [highlight, setHighlight] = useState<Place>()
+  const [tool, setTool] = useState<MapTool>()
+  const [toolCenter, setToolCenter] = useState(city)
+  const [filter, setFilter] = useState<MapFilter>()
+  function apply(next?: MapFilter, list = false) {
+    setMapChoice(undefined)
+    setFilter(next)
+    setHighlight(undefined)
+    setSelected(undefined)
+    setPanel(list ? 'results' : null)
+  }
+  function openTool(next: MapTool, place?: Place) {
+    setSelected(place)
+    setTool(next)
+    setToolCenter(ordering === 'gps' && position ? { ...camera.current, ...position } : camera.current)
+    setPanel('tool')
+  }
+  const [last, setLoaded] = useState<Loaded>()
+  // Hold the exact last filtered layer while a different online mode loads.
+  const [held, setHeld] = useState<Loaded>()
+  const loaded = last?.area !== offline?.id ? undefined : !offline && last?.id !== active ? held : last
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [incoming, setIncoming] = useState<Destination>()
+  const [jump, setJump] = useState<MapCamera>()
+  const camera = useRef<MapCamera>(city)
+  const exploreCamera = useRef<MapCamera>(city)
+  const [outside, setOutside] = useState(false)
+  function onCamera(view: MapCamera) {
+    camera.current = view
+    const box = offline?.bounds
+    setOutside(
+      !!box &&
+        (view.lng < box[0] ||
+          view.lng > box[2] ||
+          view.lat < box[1] ||
+          view.lat > box[3] ||
+          (!!offline?.tiles && view.z < MIN_ZOOM)),
+    )
+  }
+  function recenter() {
+    if (offline) map.current?.move(offline.camera)
+  }
+  useEffect(() => {
+    setOutside(false)
+  }, [offline?.id])
+  useEffect(() => {
+    if (panel !== 'download') setSelection(undefined)
+    if (panel !== 'tool') setTool(undefined)
+  }, [panel])
+  const ready = !!state
+  const app = mapApp(active)
+
+  useEffect(() => {
+    if (!ready || inField) return
+    const c = new AbortController()
+    setPending(true)
+    setError('')
+    void (offline ? readArea(offline) : readDataset(active, c.signal))
+      .then((data) => {
+        if (!c.signal.aborted) {
+          setLoaded({ id: active, data, area: offline?.id })
+          setHeld(undefined)
+        }
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) setError(e instanceof Error ? e.message : 'Map could not be read.')
+      })
+      .finally(() => {
+        if (!c.signal.aborted) setPending(false)
+      })
+    return () => c.abort()
+  }, [ready, inField, active, attempt, offline])
+
+  useEffect(() => {
+    let disposed = false
+    function receive(url: string) {
+      const d = readPhoneLink(url)
+      if (!disposed && d) setIncoming(d)
+    }
+    const subscription = Linking.addEventListener('url', (event) => receive(event.url))
+    void Linking.getInitialURL()
+      .then((url) => {
+        if (url) receive(url)
+      })
+      .catch(() => {})
+    return () => {
+      disposed = true
+      subscription.remove()
+    }
+  }, [])
+
+  function resetFilters() {
+    setOrdering('original')
+    setQuery('')
+    setHighlight(undefined)
+    setChoice(0)
+    setMapChoice(undefined)
+    setFilter(undefined)
+    setHidden([])
+    setSelected(undefined)
+  }
+  async function returnOnline() {
+    if (!inField) return open(active)
+    try {
+      await update((s) => ({ ...s, activeArea: undefined }))
+      resetFilters()
+      setPanel(null)
+    } catch (e) {
+      Alert.alert('Could not switch maps', String(e))
+    }
+  }
+  async function useArea(area: Area, asField = false) {
+    try {
+      await update((s) => ({ ...s, activeArea: area.id }))
+      resetFilters()
+      setActive(area.mode)
+      setField(asField)
+      setPanel(area.records && !asField ? 'results' : null)
+      setJump(area.camera)
+      exploreCamera.current = area.camera
+    } catch (e) {
+      Alert.alert('Could not open download', String(e))
+    }
+  }
+  async function prepare(snapshot?: ToolSnapshot) {
+    try {
+      if (!map.current) return
+      const reason = inField
+        ? 'Field packs and notes are already kept on this phone.'
+        : pending || error || !current
+          ? 'Wait for the data to load to include records.'
+          : undefined
+      const note = [data?.choices?.[choice], data?.note].filter(Boolean).join(' · ')
+      const view = await map.current.view()
+      setSelection(
+        snapshot
+          ? selectTool(view, active, snapshot)
+          : selectArea(view, inField ? 'explorer' : active, results, note, reason),
+      )
+      setPanel('download')
+    } catch (e) {
+      Alert.alert('Cannot select area', (e as Error).message)
+    }
+  }
+  async function open(id: MapAppId, view?: MapCamera, item?: SavedPlace) {
+    if (offline) {
+      try {
+        await update((s) => ({ ...s, activeArea: undefined }))
+      } catch (e) {
+        Alert.alert('Could not switch maps', String(e))
+        return
+      }
+    }
+    setBookmark(item)
+    if (item) resetFilters()
+    if (inField || view) setJump(view ?? exploreCamera.current)
+    setField(false)
+    if (active !== id || offline) {
+      if (current && !offline) setHeld({ id: active, colours, data: { places: results } })
+      setActive(id)
+      setError('')
+      setPending(true)
+      resetFilters()
+    }
+    setSelected(undefined)
+    setPanel(id === 'projects' ? 'results' : null)
+  }
+
+  useEffect(() => {
+    if (!ready || !incoming || fieldBusy || downloads.progress) return
+    open(incoming.id, incoming.camera)
+    setIncoming(undefined)
+    // Only consume a request once, after a pending field edit has closed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, incoming, fieldBusy, downloads.progress])
+
+  useEffect(() => {
+    if (!jump || !ready) return
+    camera.current = jump
+    // Let native sheet insets settle first. Changing the inset cancels a camera move on iOS.
+    const frame = requestAnimationFrame(() => {
+      map.current?.move(jump)
+      setJump(undefined)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [jump, ready, map])
+
+  function navigate(tab: Tab) {
+    if (tab === 'maps' || tab === 'saved') return setPanel(tab)
+    setPanel(null)
+    if (tab === 'field') {
+      if (!inField) {
+        exploreCamera.current = camera.current
+        setField(true)
+        onField()
+      }
+    } else if (inField) {
+      setField(false)
+      setJump(exploreCamera.current)
+    }
+  }
+  const tab: Tab = panel === 'maps' || panel === 'saved' ? panel : inField ? 'field' : 'explore'
+  const current = loaded?.id === active
+  const data = useMemo(
+    () => (current && choice && loaded.data.select ? loaded.data.select(choice) : loaded?.data),
+    [current, loaded, choice],
+  )
+  const places = data?.places ?? empty
+  useEffect(() => {
+    if (!bookmark || !current || pending) return
+    setBookmark(undefined)
+    if (active !== bookmark.mode || offline || inField || error) return
+    if (bookmark.project && active === 'projects') {
+      const project = places.find((p) => p.project === bookmark.project)
+      const guide = project && toolsByMode.projects?.find((t) => t.accepts?.(project))
+      if (project && guide) {
+        setSelected(project)
+        setTool(guide)
+        setPanel('tool')
+      } else if (!project) Alert.alert('Project unavailable', 'This project is no longer listed in the catalogue.')
+      return
+    }
+    if (panel) return
+    const place = places.find((p) => {
+      if (!p.geometry || p.title.slice(0, 300) !== bookmark.title) return false
+      const c = cameraFor(p.geometry)
+      return c && c.lat === bookmark.camera.lat && c.lng === bookmark.camera.lng && c.z === bookmark.camera.z
+    })
+    if (place) {
+      setHighlight(place)
+      setSelected(place)
+      setPanel('detail')
+    }
+  }, [bookmark, current, pending, active, places, offline, inField, error, panel])
+  const layers = useMemo(() => [...new Set(places.map((p) => p.layer))], [places])
+  const available = useMemo(
+    () => (current ? filteredPlaces(places, query, hidden) : places),
+    [places, query, hidden, current],
+  )
+  const results = useMemo(
+    () => (current && filter ? available.filter((p) => matches(p, filter)) : available),
+    [current, filter, available],
+  )
+  const colourChoice = useMemo(
+    () => (current ? (mapChoice ?? defaultChoice(active, places)) : undefined),
+    [current, mapChoice, active, places],
+  )
+  const baseColours = useMemo(
+    () => (current && results.some((p) => p.geometry) ? mapColours(active, results) : loaded?.colours),
+    [current, active, results, loaded],
+  )
+  const colours = useMemo(
+    () => (colourChoice && baseColours ? mapColours(active, results, colourChoice, places) : baseColours),
+    [active, results, colourChoice, baseColours, places],
+  )
+  const features = useMemo(() => {
+    const all = featuresFor(results, baseColours?.keys)
+    const points: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+    const shapes: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+    for (const f of all.features) (f.geometry.type === 'Point' ? points : shapes).features.push(f)
+    return { points, shapes }
+  }, [results, baseColours])
+  function expandCluster(lng: number, lat: number) {
+    setJump({ lng, lat, z: Math.min(18, camera.current.z + 2) })
+  }
+  const previous = !current && loaded ? mapApp(loaded.id).title : undefined
+  const count = results.length.toLocaleString()
+  const status = error
+    ? 'Tap to retry'
+    : pending
+      ? 'Loading…'
+      : offline
+        ? 'Offline · ' +
+          (offline.records ? count + (results.length === 1 ? ' record' : ' records') : 'Basemap only') +
+          ' · ' +
+          new Date(offline.savedAt).toLocaleDateString()
+        : active === 'parcelmap'
+          ? 'Tap a parcel for details'
+          : count +
+            (active === 'projects'
+              ? results.length === 1
+                ? ' project'
+                : ' projects'
+              : results.length === 1
+                ? ' result'
+                : ' results') +
+            ' · Search and filter'
+  function inspect(place: Place) {
+    if (!current || inField) return
+    const view = place.geometry && cameraFor(place.geometry)
+    if (view) {
+      if (colourChoice?.kind === 'trail') setMapChoice(undefined)
+      setHighlight(place)
+      bumpSelection((n) => n + 1)
+      setJump({ ...view, z: place.geometry?.type === 'Point' ? Math.max(15, camera.current.z) : view.z })
+      haptic.select()
+    }
+    setSelected(place)
+    setPanel('detail')
+  }
+  function locate(place: Place) {
+    const view = place.geometry && cameraFor(place.geometry)
+    if (view) {
+      if (!results.includes(place)) resetFilters()
+      if (colourChoice?.kind === 'trail') setMapChoice(undefined)
+      setHighlight(place)
+      bumpSelection((n) => n + 1)
+      haptic.select()
+      setJump(view)
+    }
+    setPanel(null)
+  }
+  function target(place?: Place): SavedPlace {
+    const view = place?.geometry && cameraFor(place.geometry)
+    return {
+      mode: active,
+      title: (place?.title || app.title).slice(0, 300),
+      camera: view || camera.current,
+      ...(place?.project ? { project: place.project } : {}),
+    }
+  }
+  function href(place?: Place) {
+    const p = target(place)
+    return site + (p.project ? '/projects/' + p.project : webPath({ id: p.mode, camera: p.camera }))
+  }
+  const saved = state?.saved ?? []
+  const same = (a: SavedPlace, b: SavedPlace) =>
+    a.mode === b.mode &&
+    a.title === b.title &&
+    a.project === b.project &&
+    a.camera.lat === b.camera.lat &&
+    a.camera.lng === b.camera.lng &&
+    a.camera.z === b.camera.z
+  function isSaved(place: Place) {
+    const item = target(place)
+    return saved.some((p) => same(item, p))
+  }
+  function save(place?: Place) {
+    const item = target(place)
+    void update((s) => ({ ...s, saved: [item, ...(s.saved ?? []).filter((p) => !same(item, p))] }))
+      .then(() => setPanel('saved'))
+      .catch((e) => Alert.alert('Could not save', String(e)))
+  }
+  function remove(item: SavedPlace) {
+    void update((s) => ({ ...s, saved: (s.saved ?? []).filter((p) => !same(p, item)) })).catch((e) =>
+      Alert.alert('Could not remove', String(e)),
+    )
+  }
+  function visit(item: SavedPlace) {
+    void open(item.mode, item.camera, item)
+  }
+  return {
+    previewSheet: panel === 'legend' || panel === 'detail' || (panel === 'tool' && !!tool?.preview),
+    app,
+    tools: current && (!offline || offline.records > 0) && !pending && !error ? toolsByMode[active] : undefined,
+    openTool,
+    tool,
+    ordering,
+    setOrdering,
+    resultCenter: () => camera.current,
+    selectionId,
+    highlight:
+      colourChoice?.kind === 'trail'
+        ? ({
+            title: colourChoice.name,
+            detail: [Math.round(colourChoice.meters) + ' m along trail', colourChoice.elevation + ' m elevation'],
+            layer: 'Elevation',
+            geometry: { type: 'Point', coordinates: [colourChoice.lng, colourChoice.lat] },
+          } satisfies Place)
+        : current && highlight && (results.includes(highlight) || active === 'parcelmap')
+          ? highlight
+          : undefined,
+    filter,
+    setFilter,
+    individualPoints: colourChoice?.kind === 'air' || colourChoice?.kind === 'food' || colourChoice?.kind === 'crime',
+    paint: colourChoice && colours ? colours.paint : (['get', 'color'] as ['get', 'color']),
+    colours: current ? colours : undefined,
+    colourChoice,
+    canReset: !!mapChoice,
+    setMapChoice,
+    toolInputs: {
+      colourChoice,
+      setMapChoice,
+      places,
+      available,
+      selected,
+      filter,
+      apply,
+      isSaved,
+      href,
+      preview: setJump,
+      results,
+      center: toolCenter,
+      position,
+      keep: prepare,
+      hasBasemap: !offline || !!offline.tiles,
+      downloaded: offline?.savedAt,
+      save,
+      locate,
+      inspect,
+    },
+    offline,
+    downloads,
+    selection,
+    prepare: () => prepare(),
+    useArea,
+    inField,
+    tab,
+    navigate,
+    open,
+    panel,
+    setPanel,
+    selected,
+    inspect,
+    locate,
+    hidden,
+    setHidden,
+    query,
+    setQuery,
+    choice,
+    setChoice,
+    choices: current ? loaded.data.choices : undefined,
+    note: current ? data?.note : undefined,
+    status,
+    previous,
+    error,
+    pending,
+    expandCluster,
+    features,
+    results: current ? results : empty,
+    layers: current ? layers : [],
+    shown: offline ? undefined : loaded?.id,
+    save,
+    saved,
+    remove,
+    visit,
+    href,
+    onCamera,
+    outside: !!offline && outside,
+    recenter,
+    returnOnline,
+    retry: () => setAttempt((n) => n + 1),
+  }
+}
+export type Workspace = ReturnType<typeof useMapWorkspace>

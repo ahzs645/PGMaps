@@ -7,6 +7,10 @@
  *
  * Pure: no DOM, React Native or network access.
  */
+import { MAP_APPS } from '@/lib/mapApps/catalogue'
+import { validArea, type Area } from '../offline/area'
+import { validCamera } from '@/lib/mapApps/links'
+import type { SavedPlace } from '@/lib/mapApps/places'
 import { readFieldPack, type FieldPack } from '../pack/readPack'
 import { FIELD_REVIEW_LIMITS } from '../shared/roadDesigner'
 import type { PhoneObservation } from '../observations/model'
@@ -30,6 +34,9 @@ export interface AppState {
   /** Local PMTiles archives the crew added, by file name in the basemap folder. */
   basemaps: { file: string; tileType: string; addedAt: string }[]
   basemap: BasemapChoice
+  saved?: SavedPlace[]
+  areas?: Area[]
+  activeArea?: string
   lastExport?: { at: string; count: number; file: string }
 }
 
@@ -76,8 +83,7 @@ function checkObservation(o: PhoneObservation): boolean {
 /** The kept document, checked. Throws on anything it cannot read whole; the caller keeps the file aside. */
 export function parseAppState(text: string): AppState {
   const raw = JSON.parse(text) as AppState
-  if (!raw || typeof raw !== 'object' || raw.version !== STATE_VERSION)
-    throw Error(`Saved data is not version ${STATE_VERSION}.`)
+  if (!raw || typeof raw !== 'object' || raw.version !== STATE_VERSION) throw Error(`Saved data is not version ${STATE_VERSION}.`)
   if (!Array.isArray(raw.packs) || !Array.isArray(raw.observations) || !Array.isArray(raw.basemaps))
     throw Error('Saved data is missing its packs, observations or basemaps.')
   for (const p of raw.packs)
@@ -95,13 +101,29 @@ export function parseAppState(text: string): AppState {
     raw.basemap?.kind === 'pmtiles' && raw.basemaps.some((b) => b.file === (raw.basemap as { file: string }).file)
       ? raw.basemap
       : { kind: 'online' }
+  const areas = Array.isArray(raw.areas) ? raw.areas.filter(validArea) : []
   return {
     version: STATE_VERSION,
+    ...(areas.length ? { areas } : {}),
+    ...(areas.some((a) => a.id === raw.activeArea) ? { activeArea: raw.activeArea } : {}),
     packs: raw.packs,
     activeIssueId: typeof raw.activeIssueId === 'string' ? raw.activeIssueId : null,
     observations: raw.observations,
     basemaps: raw.basemaps,
     basemap,
+    ...(Array.isArray(raw.saved)
+      ? {
+          saved: raw.saved.filter(
+            (p) =>
+              p &&
+              MAP_APPS.some((a) => a.id === p.mode) &&
+              isText(p.title, 300) &&
+              p.camera &&
+              validCamera(p.camera) &&
+              (p.project === undefined || (typeof p.project === 'string' && /^[a-z0-9_-]+$/i.test(p.project))),
+          ),
+        }
+      : {}),
     ...(raw.lastExport ? { lastExport: raw.lastExport } : {}),
   }
 }
@@ -127,7 +149,12 @@ export function readPacks(state: AppState): { packs: FieldPack[]; unreadable: st
 /* ------------------------------------------------------------------ edits */
 
 /** The state with a pack added, or replaced when the same issue was opened before. */
-export function withPack(state: AppState, fileName: string, kml: string, now: Date): { state: AppState; pack: FieldPack; replaced: boolean } {
+export function withPack(
+  state: AppState,
+  fileName: string,
+  kml: string,
+  now: Date,
+): { state: AppState; pack: FieldPack; replaced: boolean } {
   const pack = readFieldPack(kml)
   const held = readPacks(state).packs
   const at = held.findIndex((p) => p.issue.id === pack.issue.id)

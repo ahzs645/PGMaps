@@ -1,4 +1,6 @@
 import { useState, useMemo, useCallback } from 'react'
+import { sampleWheel } from '@/lib/mapApps/wheel'
+import { countViolationsInPeriod } from '../roulette'
 import { haversineKm } from '@/lib/geo'
 import { getHazardRating } from '../hazard'
 import {
@@ -10,77 +12,10 @@ import {
 } from '../dining'
 import type { Restaurant, HazardRating, SourceLocation, SpinnerMode, RouletteRestaurant } from '../types'
 
-// Parse date string like "18-Mar-2024" or "March 18, 2024"
-function parseInspectionDate(dateStr: string | undefined): Date | null {
-  if (!dateStr) return null
-
-  // Try "DD-MMM-YYYY" format
-  const shortMatch = dateStr.match(/(\d{1,2})-(\w{3})-(\d{4})/)
-  if (shortMatch) {
-    const months: Record<string, number> = {
-      Jan: 0,
-      Feb: 1,
-      Mar: 2,
-      Apr: 3,
-      May: 4,
-      Jun: 5,
-      Jul: 6,
-      Aug: 7,
-      Sep: 8,
-      Oct: 9,
-      Nov: 10,
-      Dec: 11,
-    }
-    return new Date(parseInt(shortMatch[3]), months[shortMatch[2]], parseInt(shortMatch[1]))
-  }
-
-  // Try "Month DD, YYYY" format
-  const longMatch = dateStr.match(/(\w+)\s+(\d{1,2}),\s+(\d{4})/)
-  if (longMatch) {
-    return new Date(dateStr)
-  }
-
-  return null
-}
-
 // Calculate distance in km between source and restaurant
 function calculateDistance(source: SourceLocation, restaurant: Restaurant): number | null {
   if (!source || !restaurant.latitude || !restaurant.longitude) return null
   return haversineKm(source.lat, source.lng, restaurant.latitude, restaurant.longitude)
-}
-
-// Count violations within a time period
-function countViolationsInPeriod(restaurant: Restaurant, months: number): number {
-  if (months === 0) {
-    return (restaurant.inspections || []).reduce((sum, insp) => {
-      return sum + (insp.violations?.length || 0)
-    }, 0)
-  }
-
-  const cutoffDate = new Date()
-  cutoffDate.setMonth(cutoffDate.getMonth() - months)
-
-  const inspections = restaurant.inspections || []
-  let total = 0
-
-  inspections.forEach((insp) => {
-    const date = parseInspectionDate(insp.date || insp.inspection_date)
-    if (date && date >= cutoffDate) {
-      total += insp.violations?.length || 0
-    }
-  })
-
-  return total
-}
-
-// Shuffle array helper
-function shuffleArray<T>(array: T[]): T[] {
-  const shuffled = [...array]
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
-  }
-  return shuffled
 }
 
 export function useRouletteState(allRestaurants: Restaurant[]) {
@@ -213,9 +148,7 @@ export function useRouletteState(allRestaurants: Restaurant[]) {
       return
     }
 
-    const shuffled = shuffleArray(eligible)
-    const count = wheelSize === 0 ? eligible.length : Math.min(wheelSize, eligible.length)
-    setWheelRestaurants(shuffled.slice(0, count))
+    setWheelRestaurants(sampleWheel(eligible, wheelSize))
   }, [eligibleRestaurants, wheelSize])
 
   const spin = useCallback(() => {

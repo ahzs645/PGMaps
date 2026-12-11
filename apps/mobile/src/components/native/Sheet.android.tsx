@@ -1,6 +1,7 @@
-import { BottomSheet, Button, Column, FieldGroup, Row, Spacer, Text } from '@expo/ui'
+import { BottomSheet, Button, Column, FieldGroup, Row, Spacer, Text, TextInput } from '@expo/ui'
 import type { SheetProps } from './Sheet.types'
 
+export { useNativeState as useSheetSearch } from '@expo/ui/jetpack-compose'
 export type { SheetProps } from './Sheet.types'
 
 /**
@@ -28,7 +29,20 @@ export function Sheet(props: SheetProps) {
             <Button variant="filled" label={props.action.label} onPress={props.action.onPress} disabled={props.action.disabled} />
           ) : null}
         </Row>
-        <FieldGroup>{props.children}</FieldGroup>
+        <FieldGroup>
+          {props.search ? (
+            <FieldGroup.Section>
+              <TextInput
+                value={props.search.value}
+                onChangeText={props.search.onChange}
+                placeholder={props.search.prompt}
+                accessibilityLabel={props.search.prompt}
+                autoCorrect={false}
+              />
+            </FieldGroup.Section>
+          ) : null}
+          {props.children}
+        </FieldGroup>
       </Column>
     </BottomSheet>
   )

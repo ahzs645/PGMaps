@@ -34,9 +34,11 @@ const OTHER_SPOT_NAMES: ReadonlySet<string> = new Set([
   'The Underground Show Lounge and Bar',
 ])
 
-export function diningCategory(
-  restaurant: Pick<Restaurant, 'name' | 'establishment_type' | 'facility_type'>,
-): RouletteCategory | null {
+export function diningCategory(restaurant: {
+  name: string
+  establishment_type?: string
+  facility_type?: string
+}): RouletteCategory | null {
   if (OTHER_SPOT_NAMES.has(restaurant.name)) return OTHER_SPOTS
   const category = restaurant.establishment_type || restaurant.facility_type
   return DINING_CATEGORIES.find((candidate) => candidate === category) ?? null

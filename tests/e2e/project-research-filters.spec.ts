@@ -100,7 +100,13 @@ for (const width of [1440, 390]) {
     const location = sidebar.getByRole('button', { name: /^Prince George/ })
     expect(await category.evaluate((node) => getComputedStyle(node).fontSize)).toBe('12px')
     expect(await location.evaluate((node) => getComputedStyle(node).fontSize)).toBe('12px')
-    expect(await sidebar.evaluate((node) => getComputedStyle(node).scrollbarGutter)).toBe('stable')
+    // The shared overlay scrollbar leaves the full column available at either width.
+    expect(
+      await sidebar.evaluate((node) => ({
+        native: getComputedStyle(node).scrollbarWidth,
+        reserved: node.getBoundingClientRect().width - node.clientWidth,
+      })),
+    ).toEqual({ native: 'none', reserved: 0 })
 
     const overlay = page.getByRole('button', { name: /Show Nechako River boundary/ })
     const regionalSection = sidebar

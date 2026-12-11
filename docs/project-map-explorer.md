@@ -92,7 +92,7 @@ remove that capability.
   locations. Text supports a `{count}` placeholder.
 - `search`: searches any configured combination of title, author, and tags.
 - `ranked-list`: ranked mapped locations with a configurable page size (`limit`).
-  Page controls expose all matching locations without mounting an unbounded list. Click filters records to that location and focuses the camera; clicking again clears it. Right-click or the visible exclude control removes any record tagged to that location (including multi-location records); restore reverses it. Facet counts respect search, categories, and decade while remaining available to switch or restore location filters. Location filters also apply to timeline buckets and aggregate counts. Sidebar scrollbars reserve a stable gutter.
+  Page controls expose all matching locations without mounting an unbounded list. Click filters records to that location and focuses the camera. Clicking again clears it. Right-click or the visible exclude control removes any record tagged to that location (including multi-location records). Restore reverses it. Facet counts respect search, categories, and decade while remaining available to switch or restore location filters. Location filters also apply to timeline buckets and aggregate counts. The shared overlay scrollbar keeps the full sidebar width available.
 - `map-legend`: shared map legend using the configured categories; collapsed by
   default on phones. Map controls use the shared shell's mobile offsets.
 - `location-popup`: mapped-location detail with a configurable category limit.

@@ -673,3 +673,10 @@ src/pages/dev-forestry-roads/state/workspace.ts
 
 src/pages/dev-forestry/state/renders.ts
 src/lib/arcgisQueryParts.ts
+
+# Public map catalogue and native/web handoffs
+src/lib/mapApps/*.ts
+src/lib/resolveDataPath.ts
+src/maps/parks/parkData.ts
+src/maps/scorebuilder/lib/transitStops.ts
+src/maps/foodmap/roulette.ts

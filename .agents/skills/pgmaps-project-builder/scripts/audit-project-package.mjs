@@ -16,6 +16,24 @@ if (!packagePath) {
 }
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+// Resolve the hosted story against the same vendor mappings used by the local data sync.
+// The Prague files are deliberately absent from public/data in an ordinary checkout.
+function storyFile(url) {
+  const path = url.slice('/data/'.length)
+  if (path.startsWith('story-documents/prague/') && !path.split('/').includes('..')) {
+    const root = resolve(repoRoot, 'vendor/pgmaps-story-prague')
+    const config = resolve(root, 'pages/site.json')
+    if (existsSync(config)) {
+      for (const [source, target] of JSON.parse(readFileSync(config, 'utf8')).mappings) {
+        if (path === target || path.startsWith(target + '/')) {
+          return resolve(root, source, path.slice(target.length + 1))
+        }
+      }
+    }
+  }
+  return resolve(repoRoot, 'public', '.' + url)
+}
+
 const absolutePackagePath = resolve(process.cwd(), packagePath)
 const errors = []
 const warnings = []
@@ -323,7 +341,7 @@ if (project.workspace?.type === 'map-explorer') {
     if (typeof document?.data !== 'string' || !(document.data.startsWith('/data/') || isHttpsUrl(document.data)))
       errors.push('workspace.document.data must be a /data/ path or HTTPS URL')
     else if (document.data.startsWith('/data/')) {
-      const documentPath = resolve(repoRoot, 'public', '.' + document.data)
+      const documentPath = storyFile(document.data)
       try {
         const graph = JSON.parse(readFileSync(documentPath, 'utf8'))
         if (document.schema === 'pgmaps-editorial-v1') {
@@ -339,7 +357,7 @@ if (project.workspace?.type === 'map-explorer') {
                 ['src', 'poster', 'video', 'data'].includes(key) &&
                 typeof child === 'string' &&
                 child.startsWith('/data/') &&
-                !existsSync(resolve(repoRoot, 'public', '.' + child))
+                !existsSync(storyFile(child))
               )
                 errors.push(`Native story file missing: ${child}`)
               checkFiles(child)
@@ -382,7 +400,7 @@ if (project.workspace?.type === 'map-explorer') {
           }
           for (const resource of Object.values(graph.resources ?? {})) {
             const url = resource.data?.url
-            if (url?.startsWith('/data/') && !existsSync(resolve(repoRoot, 'public', '.' + url)))
+            if (url?.startsWith('/data/') && !existsSync(storyFile(url)))
               errors.push(`Editorial media missing: ${url}`)
           }
         }

@@ -1,3 +1,4 @@
+import type { useNativeState } from '@expo/ui/swift-ui'
 import type { ReactNode } from 'react'
 
 /**
@@ -22,4 +23,6 @@ export interface SheetProps {
   locked?: boolean
   /** Always full height, for a form with a keyboard; otherwise it rests at half and pulls up. */
   full?: boolean
+  /** Search lives in the navigation area on iOS and above the results on Android. */
+  search?: { value: ReturnType<typeof useNativeState<string>>; prompt: string; onChange(text: string): void }
 }

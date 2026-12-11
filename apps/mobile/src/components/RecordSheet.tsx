@@ -34,7 +34,7 @@ interface Props {
   photoUri(name: string): string
   /** Deletes a photo the sheet kept and will not save. */
   discardPhoto(name: string): void
-  onSave(observation: PhoneObservation): void
+  onSave(observation: PhoneObservation): Promise<void>
   onCancel(): void
 }
 
@@ -43,6 +43,7 @@ const NO_CHECK = ''
 
 /** Records one observation: its place, which check it answers, a note and optionally a photo. */
 export function RecordSheet(props: Props) {
+  const [saving, setSaving] = useState(false)
   const [id, setId] = useState(props.newId)
   const [checkId, setCheckId] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -73,11 +74,7 @@ export function RecordSheet(props: Props) {
   const draft = useMemo(() => {
     if (!props.target) return null
     try {
-      return makeObservation(
-        { issueId: issue?.id ?? null, checkId, note, ...props.target, ...(photo ? { photo } : {}) },
-        id,
-        new Date(),
-      )
+      return makeObservation({ issueId: issue?.id ?? null, checkId, note, ...props.target, ...(photo ? { photo } : {}) }, id, new Date())
     } catch {
       return null
     }
@@ -117,8 +114,9 @@ export function RecordSheet(props: Props) {
       full
       // With a note or a photo entered, a drag down does not close the sheet, and Close asks first:
       // a brushed sheet once threw a typed note away with nothing asked.
-      locked={dirty}
+      locked={dirty || saving}
       onClose={() => {
+        if (saving) return
         if (!dirty) return discard()
         Alert.alert('Discard this observation?', 'The note and photo entered here have not been saved.', [
           { text: 'Keep editing', style: 'cancel' },
@@ -127,14 +125,17 @@ export function RecordSheet(props: Props) {
       }}
       action={{
         label: 'Save',
-        disabled: !draft,
-        onPress: () => {
-          if (!draft) return
+        disabled: !draft || saving,
+        onPress: async () => {
+          if (!draft || saving) return
+          setSaving(true)
           try {
             // Stamped when saved, not when the sheet opened.
-            props.onSave(makeObservation({ ...draft }, id, new Date()))
+            await props.onSave(makeObservation({ ...draft }, id, new Date()))
           } catch (e) {
             setError((e as Error).message)
+          } finally {
+            setSaving(false)
           }
         },
       }}

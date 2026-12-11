@@ -1,6 +1,11 @@
-import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from '@maplibre/maplibre-react-native'
+import type { View } from '../offline/area'
+import type { MapCamera } from '@/lib/mapApps/links'
+import { SelectionOverlay, useReduceMotion } from '../maps/SelectionOverlay'
+import { MapLayers } from '../maps/MapLayers'
+import type { Workspace } from '../maps/useMapWorkspace'
+import { Camera, GeoJSONSource, Layer, Map, type MapRef, type CameraRef } from '@maplibre/maplibre-react-native'
 import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react'
-import { StyleSheet, useColorScheme } from 'react-native'
+import { StyleSheet, useColorScheme,useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { ONLINE_LABEL_FONT } from '../basemap/styles'
@@ -10,11 +15,14 @@ import type { PhoneObservation } from '../observations/model'
 import type { FieldIssue } from '../shared/roadDesigner'
 
 export interface FieldMapHandle {
+  view(): Promise<View>
+  move(view: MapCamera): void
   fit(bounds: [number, number, number, number]): void
   centre(lon: number, lat: number): void
 }
 
 interface Props {
+  workspace: Workspace
   mapStyle: string | object
   /** Symbol (text) layers only where the style names glyphs; a local archive's style has none. */
   labels: boolean
@@ -37,12 +45,17 @@ const BC: [number, number, number, number] = [-139, 48.2, -114, 60]
  * with 80 and 160 had its first and last 30 m behind the bar and the buttons.
  */
 const CHROME_TOP = 100
-const CHROME_BOTTOM = 124
+const CHROME_BOTTOM = 200
 const CHROME_RIGHT = 72
 
 export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(props, ref) {
+  const reduced = useReduceMotion()
   const camera = useRef<CameraRef>(null)
+  const native = useRef<MapRef>(null)
   const insets = useSafeAreaInsets()
+  const {height}=useWindowDimensions()
+  // Keep the camera target above the half-height chart and below the key.
+  const sheetInset=props.workspace.previewSheet?Math.round(height*0.34):0
   // The app's own labels are set light on the dark basemap and dark on the light one.
   const dark = useColorScheme() === 'dark' && props.labels
   const labelPaint = { 'text-color': dark ? '#f2f2f7' : '#1c1c1e', 'text-halo-color': dark ? '#000000' : '#ffffff' }
@@ -53,10 +66,19 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   useImperativeHandle(
     ref,
     () => ({
+      async view() {
+        if (!native.current) throw Error('Wait for the map to open.')
+        const { center, zoom, bounds } = await native.current.getViewState()
+        return { camera: { lng: center[0], lat: center[1], z: zoom }, bounds }
+      },
+      move: ({ lng, lat, z }) => {
+        if (reduced) camera.current?.jumpTo({ center: [lng, lat], zoom: z })
+        else camera.current?.flyTo({ center: [lng, lat], zoom: z, duration: 460 })
+      },
       fit: (bounds) => camera.current?.fitBounds(bounds, { padding, duration: 600 }),
       centre: (lon, lat) => camera.current?.flyTo({ center: [lon, lat], zoom: 16, duration: 600 }),
     }),
-    [padding],
+    [padding, reduced],
   )
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
   const observed = useMemo(() => observationFeatures(props.observations), [props.observations])
@@ -89,23 +111,39 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
 
   return (
     <Map
+      ref={native}
       style={StyleSheet.absoluteFill}
       mapStyle={props.mapStyle as string}
+      contentInset={{ bottom: sheetInset }}
       attribution
       // The map's own ornaments stand clear of the chrome: the scale bar and compass under the pack
       // bar, the attribution button above the position line.
-      attributionPosition={{ bottom: insets.bottom + 108, left: 14 }}
-      scaleBarPosition={{ top: insets.top + 72, left: 16 }}
+      attributionPosition={{ bottom: insets.bottom + (props.workspace.inField ? 154 : 76), left: 14 }}
+      scaleBarPosition={{ top: insets.top + (!props.workspace.inField && props.workspace.colours ? 162 : 72), left: 16 }}
       compassPosition={{ top: insets.top + 72, right: 16 }}
       logo={false}
       compass
       scaleBar
+      onRegionDidChange={({ nativeEvent: v }) => {
+        props.workspace.onCamera({ lng: v.center[0], lat: v.center[1], z: v.zoom })
+      }}
       onPress={(event) => {
         const { lngLat } = event.nativeEvent
         props.onPress([lngLat[0], lngLat[1]])
       }}
     >
-      <Camera ref={camera} initialViewState={{ bounds: props.initialBounds ?? BC, padding }} />
+      <Camera
+        ref={camera}
+        initialViewState={
+          props.workspace.offline
+            ? { center: [props.workspace.offline.camera.lng, props.workspace.offline.camera.lat], zoom: props.workspace.offline.camera.z }
+            : props.workspace.inField
+              ? { bounds: props.initialBounds ?? BC, padding }
+              : { center: [-122.75, 53.914], zoom: 11 }
+        }
+      />
+      <MapLayers workspace={props.workspace} labels={props.labels} />
+      <SelectionOverlay w={props.workspace} reduced={reduced} />
 
       <GeoJSONSource id="issued-lines" data={pack.lines}>
         <Layer
@@ -140,7 +178,13 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
             type="symbol"
             id="tick-label"
             minzoom={13}
-            layout={{ 'text-field': ['get', 'label'], 'text-font': ONLINE_LABEL_FONT, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top' }}
+            layout={{
+              'text-field': ['get', 'label'],
+              'text-font': ONLINE_LABEL_FONT,
+              'text-size': 11,
+              'text-offset': [0, 1.1],
+              'text-anchor': 'top',
+            }}
             paint={{ ...labelPaint, 'text-halo-width': 1.5 }}
           />
         ) : null}
@@ -156,7 +200,13 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           <Layer
             type="symbol"
             id="check-label"
-            layout={{ 'text-field': ['get', 'label'], 'text-font': ONLINE_LABEL_FONT, 'text-size': 13, 'text-offset': [0, -1.4], 'text-anchor': 'bottom' }}
+            layout={{
+              'text-field': ['get', 'label'],
+              'text-font': ONLINE_LABEL_FONT,
+              'text-size': 13,
+              'text-offset': [0, -1.4],
+              'text-anchor': 'bottom',
+            }}
             paint={{ ...labelPaint, 'text-halo-width': 2 }}
           />
         ) : null}

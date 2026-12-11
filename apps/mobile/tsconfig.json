@@ -2,9 +2,12 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    "allowJs": false,
     "allowImportingTsExtensions": true,
     "paths": {
-      "@/*": ["../../src/*"]
+      "@/*": ["../../src/*"],
+      "@pgmaps/geo-toolkit/terrain/terrain": ["../../packages/geo-toolkit/src/terrain/terrain.ts"],
+      "@pgmaps/geo-toolkit/calculations/geo": ["../../packages/geo-toolkit/src/calculations/geo.ts"]
     },
     "types": ["geojson", "vite/client"]
   },

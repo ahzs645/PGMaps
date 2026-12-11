@@ -1,3 +1,4 @@
+import { mapApp } from '@/lib/mapApps/catalogue'
 import { Link } from 'react-router-dom'
 import {
   UtensilsCrossed,
@@ -82,7 +83,7 @@ const mapProjects: MapCardProps[] = [
     description:
       'Explore restaurant health inspection results across Prince George. View ratings, violations, and inspection history.',
     icon: UtensilsCrossed,
-    href: '/foodmap',
+    href: mapApp('food').path,
     color: 'bg-orange-500',
     status: 'available',
   },
@@ -91,7 +92,7 @@ const mapProjects: MapCardProps[] = [
     description:
       'Monitor real-time air quality data from stations throughout the city. Track AQI, PM2.5, and other pollutants.',
     icon: Wind,
-    href: '/airquality',
+    href: mapApp('air').path,
     color: 'bg-sky-500',
     status: 'available',
   },
@@ -99,7 +100,7 @@ const mapProjects: MapCardProps[] = [
     title: 'Parks & Trails',
     description: 'Explore Prince George parks, trails, recreation amenities, and nearby outdoor spaces.',
     icon: Trees,
-    href: '/pgdata?tab=parks',
+    href: mapApp('parks').path,
     color: 'bg-emerald-600',
     status: 'available',
   },
@@ -108,7 +109,7 @@ const mapProjects: MapCardProps[] = [
     description:
       'Explore dissemination-area census patterns in Prince George with a choropleth map and sortable neighborhood metrics.',
     icon: BarChart3,
-    href: '/misc?tab=census',
+    href: mapApp('census').path,
     color: 'bg-amber-600',
     status: 'available',
   },
@@ -151,7 +152,7 @@ const mapProjects: MapCardProps[] = [
     description:
       'Browse all point, line, and polygon datasets together. Filter by geometry type, toggle sources, and rank features by relevance.',
     icon: Layers,
-    href: '/explorer',
+    href: mapApp('explorer').path,
     color: 'bg-indigo-500',
     status: 'available',
   },

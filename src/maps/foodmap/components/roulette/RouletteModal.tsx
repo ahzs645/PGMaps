@@ -6,6 +6,7 @@ import { SelectAllActions } from '@/components/ui/text-button'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { ROULETTE_CATEGORIES } from '../../dining'
 import { RouletteFilters } from './RouletteFilters'
+import { wheelSizes as wheelSizeOptions } from '@/lib/mapApps/wheel'
 import { RouletteWheel } from './RouletteWheel'
 import { RouletteResult } from './RouletteResult'
 import { useRouletteState } from '../../hooks/useRouletteState'
@@ -17,8 +18,6 @@ interface RouletteModalProps {
   onClose: () => void
   onSelectOnMap: (restaurant: RestaurantWithStats) => void
 }
-
-const wheelSizeOptions = [4, 6, 8, 10, 65, 0]
 
 export function RouletteModal({ restaurants, onClose, onSelectOnMap }: RouletteModalProps) {
   const [filtersOpen, setFiltersOpen] = useState(false)

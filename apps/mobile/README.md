@@ -1,18 +1,36 @@
 # PGMaps Field (experimental)
 
-An iOS and Android app, Expo and React Native in TypeScript, for one job: the road designer's
-**field review** on a phone. The designer issues a road to a crew from
+PGMaps Field is the Expo and React Native client for PGMaps. **Explore** shows the current map,
+**Maps** switches among the 27 public destinations, **Saved** holds favourites and downloaded
+areas, and **Field** opens the road designer's field review. The designer issues a road to a crew from
 `/dev/forestry/road-design` (Review → Field review → **Issue field pack**); the crew opens that
 pack on the phone, records what they find against its checks, and shares the observations back
 as KML, which the designer's **Import observations** reads. The loop and its rules are in
 [`docs/forestry-road-design/field-review.md`](../../docs/forestry-road-design/field-review.md).
 
-**This app has not run on a device or a simulator.** It type-checks, its tests pass in Node, Metro
-bundles it to Hermes bytecode for both platforms, and `expo-doctor` passes. Everything that needs
-the native app (the map drawing, GPS, the camera, the file picker, the share sheet, keeping data
-across a restart, airplane mode) is listed under [First device run](#first-device-run).
+**It has run on an iOS simulator, and nowhere else.** On 11 December 2026 it was built for an
+iPhone 17 simulator and the whole loop was worked through there, in light and dark appearance
+([Simulator run](#simulator-run-11-december-2026): what held, what was fixed, what was not tried).
+It has not run on a real phone, and it has never been built for Android: the Android side is written
+and its bundle exports, no more. What only a device can show (a real camera, real GPS, sharing on to
+another app, airplane mode) is listed under [First device run](#first-device-run).
 
 ## What this version does
+
+Choose **Maps** to search by topic, then tap the title over the map to search records and filter
+layers. Tap a cluster to zoom in or a record to inspect its details. Save a favourite, share a web
+link or [download the current area](#basemaps-and-offline-areas). A favourite remembers a location
+and mode. On reopening, an exact name and location match brings up that record. Otherwise the
+map returns to the saved view. A download stores a dated copy on this device.
+
+For mapped records, choose **Near me** to rank the filtered list by the last foreground position,
+or **Nearest to map centre** to explore another location. With no position the list uses the map
+centre and explains why. **Update my position** refreshes the ranking without moving rows as you
+walk. Distances are approximate straight lines to the closest mapped point or edge. A point inside
+an area counts as zero. **Original order** restores the source order. Selecting a record moves the
+camera and highlights its geometry. Reduce Motion keeps the highlight and skips the animation.
+
+The **Field** tab keeps the original review workflow.
 
 1. Opens an issued field pack (the `.kml` the designer writes, or a `.kmz` holding it) from the
    phone's files. Several packs can be open; one is selected for new observations. Opening the same
@@ -20,7 +38,7 @@ across a restart, airplane mode) is listed under [First device run](#first-devic
 2. Shows the issued road, its station ticks and its checks (points, and ranges along the road) on
    a map over a basemap, with the phone's position and its reported accuracy as a circle.
 3. Records an observation at the phone's position (**Record here**, with the fix's accuracy) or at a
-   place tapped on the map (**Place on map**): a note, optionally a photo (camera or library), and
+   place tapped on the map (**Place**): a note, optionally a photo (camera or library), and
    optionally the check it answers, chosen from the pack's checks. Before saving it shows, with the
    designer's own rules, which check the designer will join it to and where it falls along the issued
    road.
@@ -34,23 +52,30 @@ each observation in PGMaps.
 
 ## What it does not do yet
 
-- No offline basemap downloads. The default basemap is online. A PMTiles archive already on the
-  phone can be added as a basemap that works offline (see [Basemaps](#basemaps-and-offline-areas)).
+- The native maps show selected layers and fields. Projects has a chapter reader and basemap
+  previews. The full story with editorial layouts and custom layers opens on the web.
+  Labs use published community measures with preset comparisons. Crime shows up to 2,000 recent
+  reports and CANUE shows monthly PM2.5 and ozone for 2023 in Prince George dissemination areas.
+  Use **Full map on the web** for advanced tools, complete histories and analysis settings.
 - No lines or areas: the designer's import reads points only, so the app records points only.
 - No editing of a saved observation. Delete it and record it again (an edited observation would be
   new to the designer anyway, because its content changed).
 - No traverse or survey field book, no culvert or ground-horizon entries.
-- No accounts, no sync, no analytics. The only network use is the online basemap's tiles and, once
-  the owner turns updates on, one request for an update each time the app opens
-  ([Updates](#updates): exactly what it sends). Updates are off until then.
+- No accounts, sync or analytics. Online maps fetch their data from PGMaps and upstream providers.
+  Tile requests reveal the area viewed or downloaded. Shared web links can include the map centre
+  and zoom. Notes and photos stay local until you share an export. [Updates](#updates) are opt-in.
 
 ## How it is built
 
-T3 Code (`pingdotgg/t3code`, MIT) was read for structure only; no code was copied. What was taken:
-an `apps/mobile` app beside the web and desktop apps; `app.config.ts` with an `APP_VARIANT` of
+T3 Code (`pingdotgg/t3code`, MIT) was read for how it is arranged; no code was copied. What was
+taken: an `apps/mobile` app beside the web and desktop apps; `app.config.ts` with an `APP_VARIANT` of
 development, preview or production that installs side by side under separate identifiers and
-schemes; `eas.json` profiles of the same names plus a simulator development build; and a Metro
-config that adds the shared source folder to `watchFolders` and resolves it. T3 Code's app is part of
+schemes; `eas.json` profiles of the same names plus a simulator development build; a Metro
+config that adds the shared source folder to `watchFolders` and resolves it; one file a platform
+for what differs between iOS and Android ([The native look](#the-native-look)); a runtime version
+tied to the native fingerprint for over-the-air updates ([Updates](#updates)); and a module's
+WebAssembly translated to C so a build needs no second toolchain
+([The cable-layout module](#the-cable-layout-module-trial-no-screen)). T3 Code's app is part of
 a pnpm workspace with shared packages; this one is installed on its own, like `apps/desktop`, and
 reaches into `../../src` directly.
 
@@ -66,7 +91,11 @@ apps/mobile/
   scripts/generate-cable-wasm2c.mjs  the cable module's C from cable_layout.wasm (wasm2c)
   modules/cable-layout/    the cable-layout engine as a native module (no screen yet)
   src/
-    shared/roadDesigner.ts   the only import from the web app's source
+    shared/roadDesigner.ts   imports the web designer's review and interchange rules
+    maps/                    native workspace, map readers, layers and search panels
+    offline/                 viewport selection, file transfers, PMTiles writer and offline style
+    tools/                   map tool registry, native panels, comparison controls and readers
+    widgets/                 shared series chart and locally bundled Food spinner canvas
     pack/readPack.ts         a field pack from its KML (pure)
     pack/mapFeatures.ts      GeoJSON for the map (pure)
     observations/model.ts    an observation, and its preview with the designer's rules (pure)
@@ -104,7 +133,7 @@ app and an Android phone a Material one from one set of screens.
 
 - **Sheets and forms** are `@expo/ui` (stable since SDK 56): its shared layer (`FieldGroup.Section`,
   `ListItem`, `Picker`, `TextInput`, `Text`) is SwiftUI on iOS and Jetpack Compose on Android. The
-  three sheets (`PacksSheet`, `ObservationsSheet`, `RecordSheet`) are written once with it.
+  map panels and Field sheets are written once with it.
 - **What differs by platform** lives in `src/components/native/`, one component a file, as T3
   Code's phone app lays its own out: `X.tsx` is the iOS one, `X.android.tsx` the Android one, and
   `X.types.ts` the props both take. Metro picks the file; a screen imports `./native/X`.
@@ -112,6 +141,8 @@ app and an Android phone a Material one from one set of screens.
     the confirming action are the system's bar and the content a `Form`; it rests at half height
     with the map live behind it and pulls up, and `locked` holds it against a drag down. On Android
     a Material 3 modal bottom sheet with a title row.
+  - `MapNavigation` uses a SwiftUI tab bar or a Compose navigation bar. Map search uses
+    the iOS navigation bar's search drawer or an Android text field beneath the title.
   - `DangerButton`: the destructive button role on iOS, a text button on Android.
   - `RowIcon` and `Supporting` are the same on both (an `expo-symbols` icon, a quieter second line).
 - **Over the map** (`MapChrome.tsx`) the pack bar, the position line and the buttons are `Glass`:
@@ -134,6 +165,16 @@ on a real device, and `expo-symbols`' Material Symbols to need checking for each
 
 ### Shared code
 
+`../../src/lib/mapApps` defines the catalogue, links, camera validation and place geometry.
+The mobile web menu links to the production scheme, for example
+`pgmaps-field://map/food?lng=-122.75&lat=53.914&z=14`. Substitute `pgmaps-field-dev` or
+`pgmaps-field-preview` for the corresponding builds. The link carries the mode and, where the
+web page supports camera parameters, the view. Local files and filters stay on the device.
+`EXPO_PUBLIC_PGMAPS_SITE` can point the phone at a different site. The clients share data host
+resolution and the restaurant, park and transit readers. To check live readers separately, run
+`PGMAPS_LIVE_MAPS=1 npm --prefix apps/mobile test -- liveMaps` from the repository root.
+ParcelMap uses a native PMTiles source and needs a visual check.
+
 The app imports the road designer's own modules from `../../src` instead of copying them
 (`src/shared/roadDesigner.ts`):
 
@@ -145,10 +186,9 @@ The app imports the road designer's own modules from `../../src` instead of copy
 
 Metro watches `../../src`, resolves `@/…` there, and resolves any package a shared module imports
 from this app's `node_modules`, so the bundle never depends on the repository root being
-installed. `tsconfig.json` and `vitest.config.mts` map `@/*` the same way. The exported bundle
-holds 49 web-app modules: `fieldReview.ts` and the road engine it imports, `surveyInterchange.ts`
-with `scaleFactor.ts`, `stationEquations.ts` and `src/lib/geo/projectedCrs.ts`, and
-`emptyFields.ts`, `documentTitle.ts`, `jsonGuards.ts` and `src/branding/profile.ts`.
+installed. `tsconfig.json` and `vitest.config.mts` map `@/*` the same way. Metro also watches the
+spinner source and the toolkit calculations. It resolves the pure geographic distance and terrain
+math modules directly. The app uses the same TypeScript source as the web build.
 
 What could not be used, and why. This list is for the next round of work on shared packages:
 
@@ -268,6 +308,86 @@ the crew's. Altitude is not written (the designer's reader discards it).
 A free note can still join a check if its text names one (the designer's rule reads the note last);
 the record sheet says so before saving.
 
+## Map tools
+
+Tap the map title to see a mode's tools. Open a record to start a compatible tool with that
+selection. The search within a tool can find a second record outside the current results, within
+the same dataset or download. Moving to a hidden record clears the filters blocking it.
+
+Tap the colour key under the map title for ranges, units, dates and counts across the filtered
+results. Numbered circles group nearby points. A grey **No reading** stays distinct from zero.
+Tap **Chart** from a compatible legend, then tap a bar or drag the native slider. The map and
+legend follow the selection even after you close the sheet. Use **Reset map colours** in the
+legend to return to the default. The map shows individual points while a point chart is active.
+
+| Map | Tool and coverage |
+| --- | --- |
+| Food Safety | **Inspections** compares counts and recorded violations. Tap an inspection to read individual findings. Saved restaurants appear first in the picker. |
+| CANUE | **Monthly air quality** compares available 2023 monthly PM2.5, 8-hour ozone and mean ozone across two census areas. Month scale uses the city's distribution for the selected month. For a fixed set of breaks across dates choose **Compare months on one scale**. The ranges describe the data and have no health interpretation. Basemap downloads only. |
+| Parks & Trails | **Park guide** shows the mapped segment length, surface, nearby mapped amenities and a link to directions. The destination is a mapped point, which may differ from an entrance. A user-requested elevation chart samples up to 40 points on the line from at most 10 [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) at zoom 13, fetched sequentially. |
+| Transit | **Departures** reads the [BC Transit Prince George feed](https://bct.tmix.se/Tmix.Cap.TdExport.WebApi/gtfs/?operatorIds=22) when opened. Today and tomorrow use Pacific service dates, including exceptions and trips past midnight. Times are scheduled. Choose a departure for the route, or save a stop to see it first in the picker. |
+| EV Chargers | **Charger filters** combines connector and charging level at station level. Port availability is unknown. |
+| Air Quality | **Station history** compares hourly PM2.5 for 24 hours or daily means over 7 or 30 days. Charts use the latest available archive timestamps in UTC, from the B.C. hourly station files or AQmap. The map inventory is a separate dated snapshot. Blank readings stay blank. |
+| Crime | **Report trends** counts the loaded reports in the selected category and inclusive date range. The source is limited to the most recent 2,000 reports. |
+| Census | **Compare areas** shows 2021 age group totals and compares population, household and dwelling counts. Suppressed counts stay missing. |
+| Drought | **Basin history** aligns the reporting year by report start date. Missing levels and non-reporting codes appear as gaps. |
+| Projects | Filter by type, then open a **Project guide** for a map story, research pack, climate map or Index Lab preset. Choose a chapter or step through them in order. Projects without chapters show their published summary. Use the web link for custom layers, linked documents and interactive tools. |
+
+### Save a tool for offline use
+
+Open the tool online and use its **Save … offline** action once its data loads. Review the name and
+contents, then choose **Download**. Data alone is the default. An optional basemap covers only the
+current view, even when the tool includes records outside that view. Open the download from
+**Saved → Downloads → Open offline**, then tap the tool or the saved project. The app reuses the saved data without querying its
+online source. Older area downloads may lack these extras.
+
+| Tool | Data kept |
+| --- | --- |
+| Station history | Up to 30 UTC calendar days of hourly PM2.5 readings per selected station, including a comparison station when selected. Map colours at a chart date cover only those stations. |
+| Park guide | The selected trail, its sampled elevation profile and up to 15 nearby amenities. Open the profile before saving. Directions use the phone's Maps app. |
+| Departures | The full Pacific service day shown, with the loaded stops and routes. Route shapes are available in Transit. Explorer supplies stops only. The saved board always displays its original date. |
+| Report trends | The chosen category, period and chart totals. Individual incident records, locations and file numbers stay online. |
+| Project guide | One project's overview or chapters, callouts and camera locations. To see streets at a chapter location, include a basemap covering that area. Custom layers and linked documents require the web. |
+
+### Adding another tool
+
+Add a panel in `src/tools` and register it in `toolsByMode` in `registry.ts`. The registry
+controls the results entry, optional map shortcut, record-level `accepts` predicate and whether
+the panel allows a map preview. Use `places` for comparison choices, `available` for the search
+and layer selection before tool filters, and `results` for the actual map rows. The host owns
+selection, navigation, favourites and filters. Keep optional data in `Place.facts` so offline
+snapshots can retain it without parsing display labels. Put portable calculations under
+`src/lib/mapApps` at the repository root. Use `controls.tsx` for pickers and cancellable reads,
+and `widgets/SeriesChart.tsx` for two series on one scale with a native timeline slider.
+Pass the selected measure or date through `colourChoice` and `setMapChoice`. The shared
+`src/lib/mapApps/colours.ts` classifies the filtered rows for both legend counts and native
+paint expressions. Keep the GeoJSON stable while moving a chart cursor. For on-demand snapshots
+add a typed variant to `offline/toolSnapshots.ts` and disable online reads when `downloaded` is set.
+On-demand tool reads stop after 15 seconds or when their selection goes away.
+
+### Food spinner
+
+Tap the fork and knife on **Food Safety**, or open the results sheet on **Food Safety** or
+**Explorer** and choose **Food spinner**. The wheel samples eight eligible places by default
+to keep labels legible. Change the size, shuffle, pick categories or narrow the choices by
+distance, inspection history and hazard rating. The distance origin is fixed when you open the
+tool. The pool follows search and visible layers. An offline area uses its downloaded records.
+Tap the winning place for inspection details, save it or choose **Show on map** to highlight
+the correct branch. Reduce Motion uses a direct draw.
+
+`tools/registry.ts` registers a panel for one or more modes with optional map shortcuts.
+Each panel gets the visible results, camera, optional position, snapshot date and native actions.
+Screens use the shared native sheet. Add a browser-based component only for the part that needs
+the DOM. The [Expo DOM component](https://docs.expo.dev/guides/dom-components/) runs in
+WKWebView on iOS and Android WebView on Android. The standalone export embeds the HTML, JS and
+CSS in `www.bundle`. Development builds still fetch their JS and DOM bundle from Metro.
+
+`widgets/WheelDOM.tsx` renders the pinned spinner canvas source. Its input is a list of display
+labels and opaque IDs plus the spin state. The host validates the winner and handles navigation
+and haptics. The module bridge stays off. No remote page, coordinates, photos or inspection
+history are passed into the widget. The browser and phone share the dining rules, sampling,
+inspection counts and branch disambiguation. The web wheel keeps its existing sounds.
+
 ## Basemaps and offline areas
 
 - **Online** (default): OpenFreeMap's Liberty style, OpenStreetMap data, no key or account. Tiles
@@ -280,15 +400,40 @@ the record sheet says so before saving.
   background. A local style has no glyphs, so tick and check labels are not drawn over it. This is
   written and unit-tested to the style it hands MapLibre; it has not drawn on a device.
 
-The design for downloading areas (not built): MapLibre Native's offline packs do not include
-PMTiles sources, so downloading is the app's job. The plan is to extract an area with
-`pmtiles extract` (bounding box and maximum zoom round the issued road plus a margin) on a host
-that allows keeping tiles, publish the extract beside the pack or on the object store the app's data
-hosts already use (never the Pages site, which is near its limit: `docs/data-hosts.md`), and have
-the app download it with `File.downloadFileAsync` into its basemap folder, check its size and
-header, and list it with its bounds and date. A pack could name its area's archive so the crew
-downloads both together before leaving a connection. Only hosts whose terms allow keeping tiles
-qualify; Esri World Imagery does not (`docs/agent-rules/app-shell-and-offline.md`, Offline and caching).
+### Download current area
+
+Pan and zoom, then choose **Saved → Download current area**. Choose a name, data, a basemap or
+both, and either Overview (zooms 6–12) or Streets (6–14). The preview shows the tile and record
+counts. Tap **Download**, then select the entry under **Saved → Downloads → Open offline**.
+An open area is restored on launch. Switch to Field to use its basemap under the road and notes.
+Return to the online map from Saved, or open a different map. Removing an area leaves field packs,
+photos, observations and favourites alone.
+
+**Downloads** shows storage used by saved areas and tool snapshots, available device space, and
+data and basemap sizes per entry. Sort by size or save date. **Review age** flags expired Pacific
+service days, station readings at least 24 hours old and other copies saved at least 30 days ago.
+Report periods and basin dates are shown separately where available. The app does not check the
+server for changes. Use **View online map** and save a new copy to update a download.
+
+- Data snapshots keep the current search, layer and measure results whose geometry bounds overlap
+  the screen, including complete shapes. Data alone draws over a plain background. A snapshot can
+  be older than its download date. Read the dates on individual records.
+- The 16 area snapshot modes are Explorer, Food Safety, Parks & Trails, Transit, EV Chargers, Air Quality,
+  Heat & Shade, Flood, Drought, Census, ICBC, Monitoring, Walkability and the three Labs. The other
+  modes offer a basemap through this area menu. Separate tool downloads above also support Crime
+  totals and Projects chapters. Field packs and observations are already on the phone.
+- Each user-started download has a 512-tile and 40 MB limit. The app requests at most two tiles
+  at once with its own User-Agent, within [OpenFreeMap's limits](https://openfreemap.org/tos/).
+  The downloader reads a single version of OpenFreeMap's vector tiles, saves five ranges of
+  Noto Sans Regular for local labels and uses the app's light or dark style. Other scripts can
+  lack glyphs. No satellite imagery is downloaded.
+- `offline/transfer.ts` streams pairs of tiles in Hilbert order into a
+  [PMTiles v3 archive](https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md).
+  Files live under `Documents/map-areas/<uuid>`. The index in the field document is updated after
+  the files are complete. Closing the download cancels it. Partial folders are cleared after an
+  interrupted launch. A new attempt starts over.
+- [QField's area workflow](https://docs.qfield.org/get-started/tutorials/get-started-qfs/) and
+  [CoMapeo's offline resources](https://github.com/digidem/comapeo-map-server) informed the design.
 
 ## Updates
 
@@ -403,6 +548,7 @@ the version in use.
 Use Node 22 or newer and npm. Install the app on its own; it is not a root workspace:
 
 ```sh
+git submodule update --init packages/geo-toolkit vendor/spinnerwheel
 npm --prefix apps/mobile install
 ```
 
@@ -450,9 +596,9 @@ npm run eas:preview              # standalone internal build (Android APK)
 ```
 
 EAS uploads the repository from its root, because the app reads `../../src`. Add a `.easignore` at
-the repository root before the first build so `public/data`, `vendor/`, `examples/` and other large
-folders are not uploaded (it was not added here, to keep this change inside `apps/mobile`). Builds
-do not need the submodules. No keys or tokens are committed; EAS credentials stay in the owner's
+the repository root before the first build so `public/data`, `examples/` and unrelated vendor
+folders are excluded. Keep the checked-out sources in `packages/geo-toolkit/src/calculations`
+and `vendor/spinnerwheel/packages/spinner-wheel/src` available to Metro. No keys or tokens are committed; EAS credentials stay in the owner's
 account.
 
 ## First device run
@@ -465,7 +611,7 @@ To check on a real phone, and again in a simulator where it applies:
       denying location still lets you place observations on the map.
 - [ ] Open a pack from Files (iOS) and from Downloads/Drive (Android), as `.kml` and `.kmz`; open it
       twice and see it replaced, not doubled.
-- [ ] Record here: the fix and accuracy are kept; Place on map: the tapped place is kept.
+- [ ] Record here: the fix and accuracy are kept; Place: the tapped place is kept.
 - [ ] Take a photo and choose one from the library; the camera and photo prompts show the app's
       text; no microphone prompt.
 - [ ] Share KML and KMZ through the share sheet to Files, Mail and AirDrop/Quick Share; import both
@@ -474,6 +620,10 @@ To check on a real phone, and again in a simulator where it applies:
 - [ ] Force-quit and reopen: packs, observations, photos and the basemap choice are all there.
 - [ ] Airplane mode: open a pack, record with GPS, attach a photo, share to Files; the app works with
       the online basemap missing.
+- [ ] Download a street map and records. In airplane mode restart, search, tap a pin, open Field,
+      record a point and return to the area. Check the labels, then remove the download.
+- [ ] Spin with a downloaded Food Safety area in airplane mode. Verify the winner, its highlighted
+      pin, the no-animation draw with Reduce Motion and the empty state after filtering.
 - [ ] Add a small raster and a small Protomaps vector `.pmtiles`; both draw offline.
 - [ ] Rotate, background and return during recording; the record sheet keeps its text.
 - [ ] Updates (a preview or production build made after the EAS project exists): it opens at once
@@ -485,6 +635,13 @@ To check on a real phone, and again in a simulator where it applies:
       11 December 2026); an EAS build links the module with no setup.
 
 ### Simulator run, 11 December 2026
+
+A separate iPhone 17e simulator check covered switching modes, ParcelMap drawing, saving a
+favourite, downloading an area with 92 records and 13 street tiles, reopening it after restart,
+switching to a data-only area and deleting it. Another area contained 2,097 Explorer records
+and 152 tiles. A simulated disk error kept the Field note editable and retrying saved one
+observation. The spinner completed with both online and downloaded records. These tests used
+a development build with Metro available.
 
 The first native build, on an iPhone 17 simulator (iOS 27.2, Xcode 27.2), with a pack written by the
 designer's own `fieldPackKml`. It is not a phone: every box above stays open until a real one is
@@ -569,8 +726,8 @@ which finds the map's buttons by `record-here`, `place-on-map` and `list`, a she
   if it is still there.
 - Android declares `READ_EXTERNAL_STORAGE`/`WRITE_EXTERNAL_STORAGE` through the pickers; check they
   are needed on the Android versions supported.
-- Write the privacy statements: location, camera and photos are used on the phone only and leave it
-  only in a file the crew chooses to share. With updates on, say that the app asks Expo's update
+- Document location, camera and photo use, the geographic extent visible to online tile providers,
+  camera coordinates in shared links and user-initiated exports. With updates on, say that the app asks Expo's update
   service for a new version when it opens, with the data listed under
   [What is sent, and when](#what-is-sent-and-when), and declare it in the App Store privacy details
   and Google Play's data safety form (an install id and diagnostics after a failed update).
@@ -582,7 +739,13 @@ which finds the map's buttons by `record-here`, `place-on-map` and `list`, a she
 
 ## Next version
 
-- Download offline basemap areas, as designed above, and name a pack's area archive in the pack.
+- A first Android build and run (it needs the Android SDK and an emulator or a phone), and a pass
+  over the Material sheet's title row, the list rows and each Material Symbol name.
+- A first run on a real iPhone, through [First device run](#first-device-run).
+- The app's tests, its type check and `npm run native:cable-c:check` in the Checks workflow: no
+  workflow runs anything in `apps/mobile` today, so a crate change that leaves the generated C
+  behind the `.wasm` is caught only by hand.
+- Let an issued pack name a matching offline area and support resuming interrupted transfers.
 - Split the field-review rules out of `fieldReview.ts` and the shared types out of `types.ts` (items 1
   and 2 above), then drop `yalps` from this app.
 - Edit a saved observation, with the designer told it replaces the earlier one (today it would be a

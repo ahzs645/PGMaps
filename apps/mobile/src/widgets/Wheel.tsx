@@ -1,0 +1,83 @@
+import { FieldGroup, ListItem, RNHostView, Text } from '@expo/ui'
+import { useEffect, useState } from 'react'
+import { AccessibilityInfo, useWindowDimensions, View } from 'react-native'
+import type { WheelChoice } from '@/lib/mapApps/wheel'
+import { haptic } from '../components/haptics'
+import WheelDOM from './WheelDOM'
+
+type Props = {
+  title: string
+  again: boolean
+  entries: WheelChoice[]
+  spinning: boolean
+  onStart(): void
+  onFinish(id: string): void
+  onReset(): void
+}
+
+/** The host owns the choice list and winner. Its canvas only sees display labels and opaque ids. */
+export function Wheel({ title, again, entries, spinning, onStart, onFinish, onReset }: Props) {
+  const [ready, setReady] = useState(false)
+  const [reduce, setReduce] = useState<boolean>()
+  const [failed, setFailed] = useState(false)
+  const size = Math.min(310, Math.max(170, useWindowDimensions().width - 90))
+  useEffect(() => {
+    let live = true
+    void AccessibilityInfo.isReduceMotionEnabled().then((v) => {
+      if (live) setReduce(v)
+    })
+    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce)
+    return () => {
+      live = false
+      listener.remove()
+    }
+  }, [])
+  useEffect(() => {
+    if ((ready && !spinning) || reduce || entries.length < 2 || failed) return
+    const timer = setTimeout(
+      () => {
+        setFailed(true)
+        onReset()
+      },
+      spinning ? 10500 : 9000,
+    )
+    return () => clearTimeout(timer)
+  }, [ready, spinning, onReset, reduce, entries.length, failed])
+  const animated = entries.length > 1 && !failed && reduce === false
+  function start() {
+    if (!entries.length || spinning) return
+    haptic.press()
+    if (animated && ready) onStart()
+    else onFinish(entries[Math.floor(Math.random() * entries.length)].id)
+  }
+  return (
+    <FieldGroup.Section title={title}>
+      {animated ? (
+        <RNHostView matchContents={{ vertical: true }}>
+          <View style={{ height: size, alignItems: 'center' }}>
+            <WheelDOM
+              dom={{ style: { width: size, height: size }, scrollEnabled: false, unstable_useExpoModulesBridge: false }}
+              choices={JSON.stringify(entries)}
+              spinning={spinning}
+              onReady={async () => setReady(true)}
+              onStart={async () => start()}
+              onFinish={async (id) => onFinish(id)}
+            />
+          </View>
+        </RNHostView>
+      ) : null}
+      <ListItem testID="spin-wheel" onPress={spinning ? undefined : start}>
+        {spinning
+          ? 'Spinning…'
+          : animated && ready
+            ? again
+              ? 'Spin again'
+              : 'Spin the wheel'
+            : entries.length === 1
+              ? 'Choose this place'
+              : 'Pick without animation'}
+      </ListItem>
+      {failed ? <Text>The animation is unavailable. You can still draw a name.</Text> : null}
+    </FieldGroup.Section>
+  )
+}

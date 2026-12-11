@@ -32,7 +32,8 @@ export function PacksSheet(props: Props) {
   const { state } = props
   const counts = new Map<string, number>()
   for (const o of state.observations) if (o.issueId) counts.set(o.issueId, (counts.get(o.issueId) ?? 0) + 1)
-  const online = state.basemap.kind === 'online'
+  const area = state.areas?.find((a) => a.id === state.activeArea)
+  const online = !area && state.basemap.kind === 'online'
   return (
     <Sheet visible={props.visible} title="Packs and basemaps" onClose={props.onClose}>
       <FieldGroup.Section title="Field packs">
@@ -59,11 +60,7 @@ export function PacksSheet(props: Props) {
             </ListItem>
           )
         })}
-        <ListItem
-          testID="open-pack"
-          onPress={props.busy ? undefined : props.onOpenPack}
-          leading={<RowIcon name={ROW_ICONS.open} />}
-        >
+        <ListItem testID="open-pack" onPress={props.busy ? undefined : props.onOpenPack} leading={<RowIcon name={ROW_ICONS.open} />}>
           Open field pack…
         </ListItem>
         <FieldGroup.SectionFooter>
@@ -101,6 +98,15 @@ export function PacksSheet(props: Props) {
       }
 
       <FieldGroup.Section title="Basemap">
+        {area ? (
+          <ListItem
+            leading={<RowIcon name={ROW_ICONS.offline} />}
+            trailing={<RowIcon name={ROW_ICONS.selected} />}
+            supportingText={<Supporting>{area.tiles ? 'Offline · ' + ONLINE_STYLE_CREDIT : 'Data only · no basemap'}</Supporting>}
+          >
+            {area.name}
+          </ListItem>
+        ) : null}
         <ListItem
           onPress={() => {
             haptic.select()
@@ -113,7 +119,7 @@ export function PacksSheet(props: Props) {
           Online map
         </ListItem>
         {state.basemaps.map((b) => {
-          const on = state.basemap.kind === 'pmtiles' && state.basemap.file === b.file
+          const on = !area && state.basemap.kind === 'pmtiles' && state.basemap.file === b.file
           return (
             <ListItem
               key={b.file}

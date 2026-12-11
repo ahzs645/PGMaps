@@ -1,7 +1,7 @@
 import dataHostsConfig from '@/config/data-hosts.json'
-import { parseDataHosts, remoteDataUrl, type DataHost } from './dataHosts'
+import { parseDataHosts, type DataHost } from './dataHosts'
 
-const ABSOLUTE = /^[a-z][a-z0-9+.-]*:|^\/\//i
+import { resolveDataPath } from './resolveDataPath'
 
 /**
  * The hosts serving data folders other than this site, from
@@ -32,10 +32,7 @@ export const DATA_HOSTS: readonly DataHost[] =
  * paths are returned untouched.
  */
 export function withBase(path: string, hosts: readonly DataHost[] = DATA_HOSTS): string {
-  if (!path.startsWith('/') || ABSOLUTE.test(path)) return path
-  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
-  const rootPath = base && path.startsWith(`${base}/`) ? path.slice(base.length) : path
-  return remoteDataUrl(rootPath, hosts) ?? `${base}${rootPath}`
+  return resolveDataPath(path, import.meta.env.BASE_URL, hosts)
 }
 
 /**

@@ -3,9 +3,13 @@ import { useHorizontalWheel } from '@/components/ui/horizontal-scroll'
 import { useScrollEdges } from '@/hooks/useScrollEdges'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useMatch } from 'react-router-dom'
+import { appAtPath, mapApp } from '@/lib/mapApps/catalogue'
+import { phoneLink, readCamera } from '@/lib/mapApps/links'
 import { projectCatalogDestination } from '@/lib/projectCollections'
 import {
   Activity,
+  Compass,
+  Smartphone,
   Map,
   FlaskConical,
   Wind,
@@ -34,26 +38,27 @@ import { StorageDialog } from '@/components/ui/storage-dialog'
 
 const navLinks = [
   { path: '/', label: 'Home', icon: Map },
-  { path: '/foodmap', label: 'Food Safety', icon: UtensilsCrossed },
-  { path: '/airquality', label: 'Air Quality', icon: Wind },
-  { path: '/pgdata?tab=parks', label: 'Parks & Trails', icon: Trees },
-  { path: '/projects', label: 'Projects', icon: FolderKanban },
-  { path: '/monitoring', label: 'Monitoring', icon: Activity },
+  { path: mapApp('explorer').path, label: mapApp('explorer').title, icon: Compass },
+  { path: mapApp('food').path, label: 'Food Safety', icon: UtensilsCrossed },
+  { path: mapApp('air').path, label: 'Air Quality', icon: Wind },
+  { path: mapApp('parks').path, label: 'Parks & Trails', icon: Trees },
+  { path: mapApp('projects').path, label: 'Projects', icon: FolderKanban },
+  { path: mapApp('monitoring').path, label: 'Monitoring', icon: Activity },
   { path: '/labs', label: 'Labs', icon: FlaskConical },
-  { path: '/bc-assessment', label: 'Assessment', icon: Building2 },
+  { path: mapApp('assessment').path, label: 'Assessment', icon: Building2 },
   { path: '/pgdata', label: 'PG Data', icon: ShieldAlert },
   { path: '/misc', label: 'MISC', icon: Database },
 ]
 
 // Derived from each section's canonical tab list so the mobile submenu never drifts from the desktop tabs.
 const miscTabLinks = MISC_TABS.map(({ id, label, icon }) => ({
-  path: id === 'canue' ? '/misc' : `/misc?tab=${id}`,
+  path: mapApp(id).path,
   label,
   icon,
 }))
 
 const pgDataTabLinks = PG_DATA_TABS.map(({ id, label, icon }) => ({
-  path: id === 'crime' ? '/pgdata' : `/pgdata?tab=${id}`,
+  path: mapApp(id).path,
   label,
   icon,
 }))
@@ -95,6 +100,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
 
 export function Navbar() {
   const location = useLocation()
+  const currentMap = appAtPath(location.pathname, location.search)
   const isHomePage = location.pathname === '/'
   const isRoadDesignPage = ['/dev/forestry/road-design', '/dev/forestry/roads'].includes(location.pathname)
   const { resolvedTheme, setTheme } = useTheme()
@@ -304,6 +310,15 @@ export function Navbar() {
                       {label}
                     </Link>
                   ),
+                )}
+                {currentMap && (
+                  <a
+                    href={phoneLink({ id: currentMap.id, camera: readCamera(location.search) })}
+                    onClick={closeMobileMenu}
+                    className="flex items-center gap-3 rounded-md px-4 py-3 text-sm font-medium hover:bg-accent"
+                  >
+                    <Smartphone className="h-5 w-5" /> Open in PGMaps Field
+                  </a>
                 )}
                 <button
                   type="button"

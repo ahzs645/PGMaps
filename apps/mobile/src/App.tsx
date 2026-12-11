@@ -33,6 +33,11 @@ import {
   writeExport,
 } from './storage/expoStorage'
 import { withObservation, withoutObservation, withoutPack, withPack } from './storage/state'
+import { MapNavigation } from './components/native/MapNavigation'
+import { useMapWorkspace } from './maps/useMapWorkspace'
+import { areaStyle } from './offline/files'
+import {MapKey} from './maps/Legend'
+import { MapPanels } from './maps/MapPanels'
 import { useAppStore } from './storage/useAppStore'
 import { useAppUpdates } from './updates/useAppUpdates'
 
@@ -41,7 +46,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="auto" />
-      <FieldReview />
+      <MapWorkspace />
     </SafeAreaProvider>
   )
 }
@@ -61,7 +66,7 @@ function useCableLayoutSelfCheck() {
   }, [])
 }
 
-function FieldReview() {
+function MapWorkspace() {
   const { state, packs, update, notice, setNotice, flush } = useAppStore()
   const updates = useAppUpdates(flush)
   const location = useLocation()
@@ -76,7 +81,22 @@ function FieldReview() {
   const issues = useMemo(() => packs.packs.map((p) => p.issue), [packs])
   const active = issues.find((i) => i.id === state?.activeIssueId) ?? null
 
+  const workspace = useMapWorkspace({
+    map,
+    state,
+    update,
+    position: location.fix ? { lat: location.fix.lat, lng: location.fix.lon } : undefined,
+    fieldBusy: !!(target || sheet || busy || placing),
+    onField: () => {
+      const b = issueBounds(active)
+      if (b) map.current?.fit(b)
+    },
+  })
+  const { inField } = workspace
+  const controlsHidden = !!(sheet || target || workspace.panel)
+
   const mapStyle = useMemo(() => {
+    if (workspace.offline) return { style: areaStyle(workspace.offline, dark), labels: !!workspace.offline.tiles }
     if (state?.basemap.kind === 'pmtiles') {
       const chosen = state.basemap
       const entry = state.basemaps.find((b) => b.file === chosen.file)
@@ -87,7 +107,7 @@ function FieldReview() {
       }
     }
     return { style: onlineStyleUrl(dark), labels: true }
-  }, [state?.basemap, state?.basemaps, dark])
+  }, [state?.basemap, state?.basemaps, workspace.offline, dark])
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true)
@@ -113,7 +133,7 @@ function FieldReview() {
       const read = await readPicked(asset.uri)
       const kml = read.text ?? (await kmzDocument(read.bytes!))
       const opened: { result?: ReturnType<typeof withPack> } = {}
-      update((s) => {
+      await update((s) => {
         opened.result = withPack(s, asset.name, kml, new Date())
         return opened.result.state
       })
@@ -130,8 +150,9 @@ function FieldReview() {
       const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false })
       if (picked.canceled || !picked.assets[0]) return
       const { file, header } = await addBasemap(picked.assets[0].uri, picked.assets[0].name)
-      update((s) => ({
+      await update((s) => ({
         ...s,
+        activeArea: undefined,
         basemaps: [...s.basemaps.filter((b) => b.file !== file), { file, tileType: header.tileType, addedAt: new Date().toISOString() }],
         basemap: { kind: 'pmtiles', file, tileType: header.tileType },
       }))
@@ -162,12 +183,13 @@ function FieldReview() {
         UTI: kind === 'kmz' ? 'com.google.earth.kmz' : 'com.google.earth.kml',
         dialogTitle: 'Share field observations',
       })
-      update((s) => ({ ...s, lastExport: { at: now.toISOString(), count: s.observations.length, file } }))
+      await update((s) => ({ ...s, lastExport: { at: now.toISOString(), count: s.observations.length, file } }))
     })
 
-  const tryEdit = (edit: Parameters<typeof update>[0]) => {
+  const tryEdit = async (edit: Parameters<typeof update>[0], done?: () => void) => {
     try {
-      update(edit)
+      await update(edit)
+      done?.()
     } catch (error) {
       haptic.refused()
       setNotice((error as Error).message)
@@ -192,34 +214,63 @@ function FieldReview() {
     <View style={{ flex: 1 }}>
       <FieldMap
         ref={map}
+        workspace={workspace}
         mapStyle={mapStyle.style}
         labels={mapStyle.labels}
-        issues={issues}
+        issues={inField ? issues : []}
         activeIssueId={state.activeIssueId}
-        observations={state.observations}
+        observations={inField ? state.observations : []}
         fix={fix}
         pending={target?.coordinate ?? null}
         initialBounds={issueBounds(active)}
         onPress={onMapPress}
       />
       <SafeAreaView edges={['top']} style={ui.top} pointerEvents="box-none">
-        <PackBar
-          title={active ? `${active.label} · ${active.roadName || 'Unnamed road'}` : 'No field pack open'}
-          subtitle={
-            active
-              ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
-              : 'Tap to open the KML from the road designer'
-          }
-          onPress={() => setSheet('packs')}
-        />
+        {inField ? (
+          <PackBar
+            title={active ? `${active.label} · ${active.roadName || 'Unnamed road'}` : 'No field pack open'}
+            subtitle={
+              workspace.offline
+                ? 'Offline · ' + workspace.offline.name
+                : active
+                  ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
+                  : 'Tap to open the KML from the road designer'
+            }
+            onPress={() => setSheet('packs')}
+          />
+        ) : (
+          <PackBar
+            title={workspace.offline?.name ?? workspace.app.title}
+            subtitle={workspace.status}
+            onPress={() => workspace.setPanel('results')}
+          />
+        )}
+        <MapKey w={workspace} />
+        {workspace.outside ? <Notice text="Outside the downloaded area. Tap the viewfinder to return." /> : null}
+        {!inField && workspace.previous ? (
+          <Notice text={'Still showing ' + workspace.previous + '. ' + (workspace.error || 'Loading ' + workspace.app.title + '…')} />
+        ) : null}
+        {!inField && workspace.error && !workspace.previous ? <Notice text={workspace.error} /> : null}
         {notice ? <Notice text={notice} onDismiss={() => setNotice(null)} /> : null}
         {placing ? <Notice text="Tap the map where the observation is." /> : null}
       </SafeAreaView>
 
       {/* A sheet covers the foot of the map; its glass would show the actions through it. */}
-      <SafeAreaView edges={['bottom']} style={[ui.bottom, (sheet || target) && ui.hidden]} pointerEvents={sheet || target ? 'none' : 'box-none'}>
+      <SafeAreaView
+        edges={placing ? ['bottom'] : []}
+        style={[ui.bottom, controlsHidden && ui.hidden]}
+        pointerEvents={controlsHidden ? 'none' : 'box-none'}
+      >
         <View style={ui.cameraButtons} pointerEvents="box-none">
-          {active ? (
+          {!inField
+            ? workspace.tools?.map((tool) =>
+                tool.shortcut ? (
+                  <RoundButton key={tool.id} symbol={tool.shortcut} label={tool.title} onPress={() => workspace.openTool(tool)} />
+                ) : null,
+              )
+            : null}
+          {workspace.offline ? <RoundButton symbol="area" label="Return to downloaded area" onPress={workspace.recenter} /> : null}
+          {inField && active ? (
             <RoundButton
               symbol="fit"
               label="Fit road"
@@ -231,34 +282,47 @@ function FieldReview() {
           ) : null}
           {fix ? <RoundButton symbol="centre" label="Centre on me" onPress={() => map.current?.centre(fix.lon, fix.lat)} /> : null}
         </View>
-        <PositionLine
-          text={
-            fix
-              ? `You: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}`
-              : location.message ?? (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…')
-          }
-        />
-        <View style={ui.actions}>
-          <ActionButton
-            primary
-            symbol="record"
-            label="Record here"
-            disabled={!fix}
-            onPress={() =>
-              fix && setTarget({ coordinate: [fix.lon, fix.lat], source: 'gps', ...(fix.accuracyM ? { accuracyM: fix.accuracyM } : {}) })
-            }
-            testID="record-here"
-          />
-          <ActionButton
-            symbol={placing ? 'cancel' : 'place'}
-            label={placing ? 'Cancel' : 'Place'}
-            onPress={() => setPlacing((p) => !p)}
-            testID="place-on-map"
-          />
-          <ActionButton symbol="list" label="List" count={state.observations.length} onPress={() => setSheet('observations')} testID="list" />
-        </View>
+        {inField ? (
+          <>
+            <PositionLine
+              text={
+                fix
+                  ? `You: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}`
+                  : (location.message ?? (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…'))
+              }
+            />
+            <View style={ui.actions}>
+              <ActionButton
+                primary
+                symbol="record"
+                label="Record here"
+                disabled={!fix}
+                onPress={() =>
+                  fix &&
+                  setTarget({ coordinate: [fix.lon, fix.lat], source: 'gps', ...(fix.accuracyM ? { accuracyM: fix.accuracyM } : {}) })
+                }
+                testID="record-here"
+              />
+              <ActionButton
+                symbol={placing ? 'cancel' : 'place'}
+                label={placing ? 'Cancel' : 'Place'}
+                onPress={() => setPlacing((p) => !p)}
+                testID="place-on-map"
+              />
+              <ActionButton
+                symbol="list"
+                label="List"
+                count={state.observations.length}
+                onPress={() => setSheet('observations')}
+                testID="list"
+              />
+            </View>
+          </>
+        ) : null}
+        {!placing ? <MapNavigation selected={workspace.tab} onSelect={workspace.navigate} /> : null}
       </SafeAreaView>
 
+      <MapPanels workspace={workspace} />
       <RecordSheet
         target={target}
         issues={issues}
@@ -268,8 +332,8 @@ function FieldReview() {
         photoUri={photoUri}
         discardPhoto={deletePhoto}
         onCancel={() => setTarget(null)}
-        onSave={(o) => {
-          tryEdit((s) => withObservation(s, o))
+        onSave={async (o) => {
+          await update((s) => withObservation(s, o))
           haptic.done()
           setTarget(null)
         }}
@@ -284,9 +348,13 @@ function FieldReview() {
         onShare={share}
         onDelete={(id) => {
           const photo = state.observations.find((o) => o.id === id)?.photo
-          tryEdit((s) => withoutObservation(s, id))
-          haptic.warn()
-          if (photo) deletePhoto(photo)
+          void tryEdit(
+            (s) => withoutObservation(s, id),
+            () => {
+              haptic.warn()
+              if (photo) deletePhoto(photo)
+            },
+          )
         }}
         onShow={(o) => {
           setSheet(null)
@@ -314,12 +382,18 @@ function FieldReview() {
         onChooseBasemap={(file) =>
           tryEdit((s) => {
             const entry = file ? s.basemaps.find((b) => b.file === file) : undefined
-            return { ...s, basemap: entry ? { kind: 'pmtiles', file: entry.file, tileType: entry.tileType } : { kind: 'online' } }
+            return {
+              ...s,
+              activeArea: undefined,
+              basemap: entry ? { kind: 'pmtiles', file: entry.file, tileType: entry.tileType } : { kind: 'online' },
+            }
           })
         }
         onRemoveBasemap={(file) => {
-          tryEdit((s) => ({ ...s, basemaps: s.basemaps.filter((b) => b.file !== file) }))
-          deleteBasemap(file)
+          void tryEdit(
+            (s) => ({ ...s, basemaps: s.basemaps.filter((b) => b.file !== file) }),
+            () => deleteBasemap(file),
+          )
         }}
         onClose={() => setSheet(null)}
       />
@@ -334,7 +408,7 @@ function FieldReview() {
 
 const ui = StyleSheet.create({
   top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12, paddingTop: 4, gap: 8 },
-  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 12, paddingBottom: 8, gap: 8 },
+  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 12, gap: 8 },
   // The camera controls stand at the right edge, above the actions.
   cameraButtons: { alignSelf: 'flex-end', gap: 10, marginBottom: 4 },
   actions: { flexDirection: 'row', gap: 8 },

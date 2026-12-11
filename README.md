@@ -10,6 +10,16 @@ and host-platform packaging. See [desktop setup and testing](apps/desktop/README
 and the [SmartImposter integration plan](docs/desktop-smartimposter.md).
 The web deployment is unchanged.
 
+## Phone application (experimental)
+
+`apps/mobile` is PGMaps Field, an Expo app for iOS and Android that does one job: the road
+designer's field review on a phone. A crew opens the pack the designer issues, records
+observations against its checks with the phone's position, a note and a photo, and shares them
+back as KML or KMZ for the designer to import. It bundles the designer's own modules from `src/`
+rather than copying them. It has run on an iOS simulator only: not yet on a real phone, and
+Android has not been built. See [its README](apps/mobile/README.md) for what it does, how to run
+it and what is unverified. The web deployment is unchanged.
+
 ## Agent-native maps with WebMCP
 
 The project catalog and its interactive workspaces expose page-scoped
@@ -116,12 +126,16 @@ rebuilding, coverage checks and the configuration refactor needed for other citi
 
 `checks.yml` (typecheck, lint, formatting and unit tests) and `deploy.yml` (the
 Pages build on pull requests; build and deploy on `main`) run automatically.
+The checks run as parallel jobs (types, lint, and the unit suite in three parts)
+under one `checks` result. Before pushing, `npm run check:changed` runs the lint,
+format and tests a change touches; the whole type check and suite stay CI's job.
 Feature suites with browser or R reference runs — forest drought, forestry roads,
 roads vs native R, forestry Castor, MMGIS, Nechako and viewshed — run only when
 started by hand: Actions → the workflow → Run workflow, choosing the branch (or
 `gh workflow run <file>.yml --ref <branch>`). Run the suite for the area a change
 touches before merging it. [AGENTS.md](AGENTS.md) records the same policy for
-coding agents.
+coding agents; it is a short set of rules for every task and a table that sends
+each area's work to its rules file under [`docs/agent-rules/`](docs/agent-rules/).
 
 ## Terrain viewshed
 

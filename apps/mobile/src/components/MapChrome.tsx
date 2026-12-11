@@ -21,6 +21,8 @@ const SYMBOLS = {
   place: { ios: 'mappin.and.ellipse', android: 'pin_drop' },
   cancel: { ios: 'xmark', android: 'close' },
   list: { ios: 'list.bullet', android: 'format_list_bulleted' },
+  dining: { ios: 'fork.knife', android: 'restaurant' },
+  area: { ios: 'viewfinder', android: 'center_focus_strong' },
   centre: { ios: 'location.fill', android: 'my_location' },
   fit: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'route' },
 } satisfies Record<string, SymbolName>

@@ -9646,7 +9646,7 @@
     },
     {
       "file": "bcts-operating-areas-lidar.json",
-      "revision": "997a8df11021",
+      "revision": "33bdd17b6c57",
       "catalog": {
         "slug": "bcts-operating-areas-lidar",
         "title": "LiDAR Coverage of BCTS Operating Areas",
