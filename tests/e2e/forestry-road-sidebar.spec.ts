@@ -1,4 +1,5 @@
 import { openWorkbench } from './road-workbench'
+import { openRoadProjectFile } from './road-files'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { createDemoProject } from '../../src/pages/dev-forestry-roads/terrain'
 import { createEngineeringDesign } from '../../src/pages/dev-forestry-roads/engineeringTypes'
@@ -62,8 +63,7 @@ async function openProject(page: Page) {
   )
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
-  await page.getByRole('button', { name: 'Open', exact: true }).click()
-  await page.getByTestId('road-file-input').setInputFiles({
+  await openRoadProjectFile(page, {
     name: 'long-names.road.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(longNameProject())),

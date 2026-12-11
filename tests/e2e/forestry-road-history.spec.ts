@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { choose } from './styled-select'
 import { openRoadPanel } from './road-sidebar'
+import { openProjectLibrary, openRoadProjectFile } from './road-files'
 
 test.use({ serviceWorkers: 'block', actionTimeout: 20_000 })
 test.setTimeout(180_000)
@@ -38,7 +39,7 @@ async function prepare(page: Page, baseURL: string) {
   await startOnStandardPlanSymbols(page)
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
-  await page.getByRole('button', { name: 'Projects', exact: true }).click()
+  await openProjectLibrary(page)
   await page.getByRole('button', { name: /Browse \d+ example scenarios/ }).click()
   await page.getByRole('button', { name: `Load ${SCENARIO}`, exact: true }).click()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
@@ -352,11 +353,7 @@ for (const phone of [false, true]) {
       await referenceYear.press('Tab')
       await expect(evidence).toContainText('4–5 calendar years since reported harvest (2021–2022)')
       await showMap(page, phone)
-      const pending = page.waitForEvent('filechooser')
-      await page.getByRole('button', { name: 'Open', exact: true }).click()
-      await (
-        await pending
-      ).setFiles({
+      await openRoadProjectFile(page, {
         name: 'harvest-history.road.json',
         mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(saved)),

@@ -5,6 +5,7 @@ import { parseProject } from '../../src/pages/dev-forestry-roads/project'
 import { createDemoProject, demoTerrain, DEMO_ORIGIN } from '../../src/pages/dev-forestry-roads/terrain'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { dialogsClosed } from './road-dialogs'
+import { openRoadProjectFile } from './road-files'
 import { openRoadPanel } from './road-sidebar'
 import { choose, optionLabels } from './styled-select'
 
@@ -99,12 +100,11 @@ async function save(page: Page): Promise<RoadProject> {
 }
 
 async function open(page: Page, project: RoadProject, name: string) {
-  await page.getByRole('button', { name: 'Open', exact: true }).tap()
-  await page.getByTestId('road-file-input').setInputFiles({
-    name,
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(project)),
-  })
+  await openRoadProjectFile(
+    page,
+    { name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) },
+    { tap: true },
+  )
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
   await expect(page.getByTestId('road-workspace-header').getByRole('status', { includeHidden: true })).toContainText(
     `Opened ${name}.`,
