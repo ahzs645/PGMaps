@@ -53,3 +53,29 @@ fn refused_input_and_unknown_ops() {
         cl_native_free(p, len);
     }
 }
+
+/// The crate computes with `math.rs`'s functions, never the `f64` methods that differ by platform.
+#[test]
+fn no_direct_platform_math() {
+    let platform = platform_methods();
+    for entry in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.file_name().unwrap() == "math.rs" {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        for m in &platform {
+            assert!(!text.contains(m), "{} calls {m}; use crate::math::PortableMath", path.display());
+        }
+    }
+}
+
+fn platform_methods() -> Vec<String> {
+    [
+        "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
+        "sin_cos", "exp", "exp2", "exp_m1", "ln", "log", "log2", "log10", "ln_1p", "powf", "cbrt", "hypot",
+    ]
+    .iter()
+    .map(|m| format!(".{m}("))
+    .collect()
+}

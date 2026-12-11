@@ -192,7 +192,7 @@ pub struct CatenarySpan {
 pub fn load_fractions(n: usize) -> Vec<f64> {
     let n = n.max(2) & !1;
     let mut out: Vec<f64> =
-        (0..=n).map(|i| (1.0 - (core::f64::consts::PI * i as f64 / n as f64).cos()) / 2.0).collect();
+        (0..=n).map(|i| (1.0 - (core::f64::consts::PI * i as f64 / n as f64).cosine()) / 2.0).collect();
     out[n / 2] = 0.5;
     out[0] = 0.0;
     out[n] = 1.0;
@@ -541,3 +541,6 @@ mod tests {
         assert!(b.points[10].t_near < a.points[10].t_near - 5.0);
     }
 }
+
+// Last, so no line above moves: the WebAssembly embeds panic locations (`math.rs`).
+use crate::math::PortableMath;

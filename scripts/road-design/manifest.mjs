@@ -65,6 +65,9 @@ export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit', 'vendor/le
 export const EXTRAS = [
   'crates/cable-layout/',
   'scripts/build-cable-wasm.mjs',
+  // The crate's native build and its parity check with the WebAssembly (`cable-supports.md`).
+  'scripts/build-cable-native.mjs',
+  'scripts/cable-native/',
   'scripts/ensure-legalkit.mjs',
   'scripts/ensure-tourkit.mjs',
   'scripts/postcss/',
@@ -105,6 +108,8 @@ export const PACKAGE_SCRIPTS = [
   'toolkit:build',
   'legalkit:build',
   'wasm:cable',
+  'native:cable',
+  'native:cable-parity',
   'cost-evidence:build',
   'cost-evidence:check',
   'cable-equipment:build',

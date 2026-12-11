@@ -12,6 +12,12 @@ path = "src/lib.rs"
 
 [dependencies]
 
+# Native builds take their transcendental functions from the libm source Rust's own WebAssembly
+# standard library compiles (`libm/PROVENANCE.md`), so they answer bit for bit as the browser does.
+# The WebAssembly build keeps calling std and never compiles it (`src/math.rs`).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+libm = { path = "libm", default-features = false, features = ["arch"] }
+
 [profile.release]
 opt-level = 3
 lto = true

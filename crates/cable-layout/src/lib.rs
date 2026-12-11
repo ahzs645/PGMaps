@@ -25,6 +25,7 @@ pub mod catenary;
 pub mod codec;
 pub mod context;
 pub mod coverage;
+pub mod math;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native;
 pub mod params;
