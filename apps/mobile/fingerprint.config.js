@@ -7,8 +7,6 @@
 // autolinked native packages and their config plugins, and the app's assets the config names. It
 // never hashes JavaScript: neither `src/` here nor the road designer's modules Metro bundles from
 // `../../src`, so a fix to either reaches builds already in the field.
-const fs = require('node:fs')
-const path = require('node:path')
 const { SourceSkips } = require('expo/fingerprint')
 
 // The `balanced` preset Expo uses by default, plus two sources that are not native:
@@ -26,26 +24,11 @@ const sourceSkips =
   SourceSkips.PackageJsonScriptsAll |
   SourceSkips.GitIgnore
 
-// The cable-layout module (README, "The cable-layout module") is left out of autolinking by default,
-// so the fingerprint does not see it. Once it is linked, its folder is hashed as a local module; its
-// native libraries are built from `crates/cable-layout`, outside this app, so the crate's source is
-// added too, and the libraries built from it (git-ignored, different on every machine) are not.
-const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'))
-const cableLinked = !(packageJson.expo?.autolinking?.exclude ?? []).includes('pgmaps-cable-layout')
-
+// The cable-layout module (README, "The cable-layout module") is a local module, so its folder is
+// hashed, the generated C included: a new `cable_layout.wasm` reaches the phone only through new C
+// (`npm run native:cable-c`), which moves the fingerprint. Android's build output is not hashed.
 /** @type {import('expo/fingerprint').Config} */
 module.exports = {
   sourceSkips,
-  ignorePaths: [
-    'modules/cable-layout/ios/CableLayoutNative.xcframework/**/*',
-    'modules/cable-layout/android/libs/**/*',
-    'modules/cable-layout/android/build/**/*',
-    'modules/cable-layout/android/.cxx/**/*',
-  ],
-  extraSources: cableLinked
-    ? [
-        { type: 'dir', filePath: '../../crates/cable-layout/src', reasons: ['cableLayoutCrate'] },
-        { type: 'file', filePath: '../../crates/cable-layout/Cargo.toml', reasons: ['cableLayoutCrate'] },
-      ]
-    : [],
+  ignorePaths: ['modules/cable-layout/android/build/**/*', 'modules/cable-layout/android/.cxx/**/*'],
 }

@@ -4,9 +4,11 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 /**
- * The cable-layout crate over its C interface. `call` is an async function, run off the JavaScript
- * thread, and touches no shared state (`cl_native_call`); the stepped functions are the browser
- * worker's interface, synchronous, for `CableLayoutEngine` (`src/cableLayout/native.ts`).
+ * The cable-layout engine over its C interface (`native/pgmaps_cable_layout.h`: the browser's
+ * `cable_layout.wasm`, translated to C by wasm2c). `call` is an async function, run off the
+ * JavaScript thread on an instance of its own (`pcl_call`); the stepped functions are the browser
+ * worker's interface, synchronous, on one shared instance, for `CableLayoutEngine`
+ * (`src/cableLayout/nativeEngine.ts`). A trap in the WebAssembly is thrown, never a crash.
  */
 class CableLayoutModule : Module() {
   override fun definition() = ModuleDefinition {

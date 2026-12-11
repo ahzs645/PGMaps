@@ -1,9 +1,10 @@
 // The phone's route to the cable-layout crate (`src/cableLayout/nativeEngine.ts`), checked in Node
 // over the browser's own `cable_layout.wasm`: a stand-in for the native module answers through the
-// WebAssembly's stepped exports, exactly as the native library answers through the same C
-// interface (`npm run native:cable-parity` holds the two bit for bit). These tests hold the
+// WebAssembly's stepped exports, exactly as the native module answers through the same exports of
+// the wasm2c translation of that .wasm (`modules/cable-layout/native`). These tests hold the
 // TypeScript between them: the shared `CableLayoutEngine` over `nativeInstance` must give the bytes
 // the WebAssembly's own engine gives, and the self-check's stored reply must be the WebAssembly's.
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { CableLayoutNative } from '../modules/cable-layout/src/types'
@@ -221,10 +222,14 @@ describe('the self-check', () => {
   })
 })
 
-describe('the module’s C header', () => {
-  it('is the crate’s', () => {
-    const copy = readFileSync(new URL('../modules/cable-layout/ios/cable_layout.h', import.meta.url), 'utf8')
-    const crate = readFileSync(new URL('../../../crates/cable-layout/include/cable_layout.h', import.meta.url), 'utf8')
-    expect(copy).toBe(crate)
+describe('the module’s generated C', () => {
+  // `node scripts/generate-cable-wasm2c.mjs --check` regenerates it with wasm2c and compares every
+  // byte; this holds the banner to the committed .wasm where wabt is not installed (CI).
+  it('was generated from the committed cable_layout.wasm', () => {
+    const sha256 = createHash('sha256').update(wasmBytes).digest('hex')
+    for (const file of ['cable_layout_wasm.c', 'cable_layout_wasm.h']) {
+      const text = readFileSync(new URL(`../modules/cable-layout/native/generated/${file}`, import.meta.url), 'utf8')
+      expect(text.slice(0, 400)).toContain(`(sha256 ${sha256})`)
+    }
   })
 })

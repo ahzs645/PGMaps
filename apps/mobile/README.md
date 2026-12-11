@@ -63,6 +63,8 @@ apps/mobile/
   index.ts              registerRootComponent
   scripts/typecheck.mjs type-checks the app (see "Type checking")
   scripts/fingerprint.mjs  prints, records and checks the native fingerprints (see "Updates")
+  scripts/generate-cable-wasm2c.mjs  the cable module's C from cable_layout.wasm (wasm2c)
+  modules/cable-layout/    the cable-layout engine as a native module (no screen yet)
   src/
     shared/roadDesigner.ts   the only import from the web app's source
     pack/readPack.ts         a field pack from its KML (pure)
@@ -199,26 +201,43 @@ Phone-side rules that are not copies but stand in for what the pack does not car
 
 ### The cable-layout module (trial, no screen)
 
-`modules/cable-layout` is a local Expo module that runs the road designer's cable-layout crate
-(`crates/cable-layout`) natively, so the shared
-`src/pages/dev-forestry-roads/cableLayout/cableLayout.ts` runs unchanged on the phone. Field review
-is still the app's only job: nothing on screen uses it.
+`modules/cable-layout` is a local Expo module that runs the road designer's cable-layout engine on
+the phone, so the shared `src/pages/dev-forestry-roads/cableLayout/cableLayout.ts` runs unchanged
+there. Field review is still the app's only job: nothing on screen uses it.
 
-**It is left out of the build by default.** `package.json` lists it under
-`expo.autolinking.exclude`, so the app builds anywhere, EAS included, with no Rust toolchain, and
-the JavaScript finds no module (`cableLayoutNative` is `null`) and runs no check. To try the module,
-build its libraries (below), remove `pgmaps-cable-layout` from that list and make a development
-build: it logs one line at start, `Cable layout self-check: pass` or `FAIL` with the first byte that
-differs. Do not commit the list without it until an EAS build hook installs Rust and runs
-`npm run native:cable`.
+**It is the browser's own `cable_layout.wasm`, translated to C.** Hermes has no WebAssembly, so
+wabt's `wasm2c` turns the committed `.wasm` into C (`native/generated/cable_layout_wasm.c`) and
+Xcode and the Android NDK compile it with the module, as T3 Code's phone app does for its
+highlighter. There is no Rust and no prebuilt library in the build, so the module is linked in every
+build, EAS included, and its answers are the WebAssembly's by construction. In a development build
+it logs one line at start, `Cable layout self-check: pass` or `FAIL` with the first byte that
+differs.
 
-- **Native side.** `ios/CableLayoutModule.swift` (Expo Modules API) and, for Android,
-  `android/.../CableLayoutModule.kt` over a JNI file (`src/main/cpp/cable_layout_jni.c`, built by
-  `CMakeLists.txt`), both over the crate's C header (`ios/cable_layout.h`, a copy the tests keep
-  equal to `crates/cable-layout/include/cable_layout.h`). `call(op, bytes)` is an async function:
-  one buffer of little-endian doubles in, one out (`cl_native_call`), run off the JavaScript thread.
-  `begin`, `step`, `finish`, `analyze`, `cover` and `result` are the browser worker's stepped
-  interface, synchronous.
+- **The generated C is committed** (3.0 MB, `native/generated/`), with wasm2c's runtime
+  (`native/wasm2c/`, Apache-2.0, `native/NOTICE-WASM2C.md`), so a build needs only a C compiler.
+  `npm run native:cable-c` writes both from the committed `.wasm` with wabt 1.0.42 (`brew install
+  wabt`; `WASM2C` names another binary of that release); `npm run native:cable-c:check` fails when
+  they differ from what the `.wasm` generates. Run it after every change to `cable_layout.wasm` and
+  commit the result in the same commit. Without wabt, `test/cableLayoutNative.test.ts` still fails
+  when the generated files' banner names another `.wasm` than the committed one (its SHA-256).
+- **Native side.** `native/pgmaps_cable_layout.c` calls the generated exports exactly as
+  `cableLayout.ts` calls the WebAssembly's: `cl_alloc` in the instance's linear memory, copy the
+  input in, call, `cl_free`, copy the result out at `cl_result_ptr`. `call(op, bytes)` makes an
+  instance for the one job and frees it (about 1.1 MB, well under a millisecond), so calls run off
+  the JavaScript thread on a concurrent queue with nothing shared; `begin`, `step`, `finish`,
+  `analyze`, `cover` and `result` are the browser worker's stepped interface, synchronous, on one
+  shared instance behind a lock, as the worker holds one. `format()` is the first value of the
+  WebAssembly's reply to an empty input (the codec's version). A trap (out-of-bounds, a Rust panic,
+  running out of memory) longjmps back to the call, frees that instance and is thrown to
+  JavaScript as an error naming the trap; it never ends the app. The runtime is built with explicit
+  bounds checks and no signal handlers or guard pages (`WASM_RT_USE_MMAP=0`,
+  `WASM_RT_MEMCHECK_BOUNDS_CHECK=1`, `WASM_RT_SKIP_SIGNAL_RECOVERY=1`; the C refuses to compile
+  without them), at `-O2` in Debug too (`-O0` ran a search about 20 times slower) and with
+  `-ffp-contract=off`, so no multiply and add is fused into one rounding the WebAssembly does not
+  make. iOS: `PGMapsCableLayout.podspec` at the module's root (`podspecPath` in
+  `expo-module.config.json`) over `ios/CableLayoutModule.swift`. Android: `android/CMakeLists.txt`
+  over `src/main/cpp/cable_layout_jni.c` and `CableLayoutModule.kt`, laid out as T3 Code's;
+  **never built** (no Android SDK or NDK where it was written).
 - **TypeScript side.** `src/shared/cableLayout.ts` re-exports the designer's codec and
   `CableLayoutEngine`. `src/cableLayout/nativeEngine.ts` gives the engine the instance it expects of
   the WebAssembly (`nativeInstance`: its `memory` is a JavaScript buffer holding the input sent, then
@@ -227,17 +246,15 @@ differs. Do not commit the list without it until an EAS build hook installs Rust
   model, compared byte for byte, through both routes, with the WebAssembly's reply
   (`selfCheckReply.generated.ts`, held to the committed `.wasm` by `test/cableLayoutNative.test.ts`,
   which prints the new text when it differs).
-- **The libraries are built, never committed.** With the module in the build, run
-  `npm run native:cable` at the repository root (Rust through rustup; the pinned 1.98.0 toolchain
-  installs its targets) before `expo run:ios` or `prebuild` with pods: it writes
-  `ios/CableLayoutNative.xcframework` on macOS and, with `ANDROID_NDK_HOME` set,
-  `android/libs/<abi>/libcable_layout.a`, both git-ignored. Without them the pod install and the
-  Android CMake step stop with that command. EAS images have no Rust, which is why the module is
-  excluded by default.
-- **Same bytes as the browser.** `npm run native:cable-parity` at the root holds the host build to
-  the WebAssembly bit for bit (`docs/forestry-road-design/cable-supports.md`, **The build**). The
-  phone libraries are the same source built for another target; only a device run of the self-check
-  shows they answer the same there.
+- **Measured** (11 December 2026, iPhone 17 simulator, Debug build, a shared and loaded Mac, so
+  upper bounds): a support search over a 400 m profile with a ridge (237,517 doubles back) took
+  1.20 s through `call` and 1.20 s stepped, against 1.20 s for the same request in Node's
+  WebAssembly on the same Mac; a final analysis 0.2 ms; a coverage batch of three 360 m lines
+  25 ms (Node 25 ms). Every reply matched Node's byte for byte. On the Mac itself the C answered
+  all six test requests byte for byte, six threads ran 120 concurrent calls with identical replies,
+  and an oversized input trapped and was reported with the shared instance working after it.
+  Size: the committed `native/` folder is 3.1 MB (the generated C 3.0 MB); the compiled engine is
+  about 0.47 MB of arm64 code, and the Debug simulator app grew from 140.7 MB to 142.1 MB.
 
 ### The exported KML
 
@@ -288,8 +305,9 @@ exactly as before.
   loads.
 - **No:** anything native, which needs a new build. A new or upgraded package with native code (an
   Expo module, MapLibre), a config plugin or its options, a permission text, the identifiers, the
-  icon, the Expo SDK, React Native, or linking the cable-layout module. `modules/` and
-  `crates/cable-layout` once linked.
+  icon, the Expo SDK, React Native, or the cable-layout module's native code: `modules/`, including
+  the C generated from `cable_layout.wasm`, so a change to the `.wasm` reaches phones only in a new
+  build.
 
 An update is offered only to a build whose **native fingerprint** matches. `app.config.ts` sets
 `runtimeVersion: { policy: 'fingerprint' }`: at build time `expo-updates` hashes the native inputs
@@ -307,7 +325,10 @@ Measured on 11 December 2026 (production, `npm run native:fingerprint`): iOS `9f
 `src/shared/roadDesigner.ts` left both unchanged; the fingerprint's sources name no file outside
 `apps/mobile` (`../../src` is not among them, so no edit there can move it). Changing the location
 permission text moved them to `41f81615…`/`96c85365…`, and taking `pgmaps-cable-layout` off
-`expo.autolinking.exclude` to `0ad538c5…`/`9e733980…`. All three edits were undone.
+`expo.autolinking.exclude` to `0ad538c5…`/`9e733980…`. All three edits were undone. The module is
+now linked by default (its C is generated from the `.wasm`, not built from the crate), which moved
+production iOS to `b3ca0d2b…`; one comment appended to the generated C moved it again
+(`4aa5ab1d…`), so the C is hashed.
 
 ### How the app takes one
 
@@ -459,10 +480,9 @@ To check on a real phone, and again in a simulator where it applies:
       in airplane mode; About shows the version, variant and channel; an update published to its
       channel downloads, **Restart into the update** runs it with everything recorded kept, and
       the next cold start runs it too; an update for another variant never shows.
-- [ ] Cable layout (development build, after `npm run native:cable` and with `pgmaps-cable-layout`
-      taken off `expo.autolinking.exclude`): Metro's log shows
-      `Cable layout self-check: pass` on an iPhone, the iOS simulator, an arm64 Android phone and
-      the x86_64 emulator.
+- [ ] Cable layout (any development build): Metro's log shows `Cable layout self-check: pass` on
+      an iPhone, an arm64 Android phone and the x86_64 emulator (the iOS simulator passed on
+      11 December 2026); an EAS build links the module with no setup.
 
 ### Simulator run, 11 December 2026
 
@@ -512,8 +532,9 @@ Found and fixed in those runs:
 - Removing the selected pack left none selected, so the bar read "No field pack open" over a pack
   that was. The pack opened last among those left is selected (`withoutPack`).
 
-Not tried: Android, a picture from a real camera, sharing on to Files, Mail or AirDrop, airplane
-mode, and the cable module. In landscape with the keyboard up a phone leaves the note field about
+Not tried: Android, a picture from a real camera, sharing on to Files, Mail or AirDrop, and airplane
+mode. The cable module was tried later the same day, once it became C generated from the `.wasm`
+(see [the module](#the-cable-layout-module-trial-no-screen)): `Cable layout self-check: pass`. In landscape with the keyboard up a phone leaves the note field about
 one line. The dev client's floating gear sat over the pack bar and a sheet's **Save**, so the
 development build turns it off (`toolsButton: false`, `app.config.ts`); shake the phone for the
 developer menu (in a simulator, Device → Shake).
@@ -554,6 +575,10 @@ which finds the map's buttons by `record-here`, `place-on-map` and `list`, a she
   [What is sent, and when](#what-is-sent-and-when), and declare it in the App Store privacy details
   and Google Play's data safety form (an install id and diagnostics after a failed update).
 - Record each build's fingerprint when it goes to crews (`npm run native:fingerprint -- --record`).
+- The cable-layout module is linked into every build, release included, though no screen uses it
+  (about 0.5 MB of arm64 code; the self-check runs only in development). Build Android once and see
+  the self-check pass there before a release carries it, or exclude it (`expo.autolinking.exclude`
+  in `package.json`) until a screen needs it.
 
 ## Next version
 

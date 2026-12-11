@@ -324,7 +324,14 @@ line in 0.5 s, about 40 spans each.
   the committed bytes differ, uploading the rebuilt file as `cable-layout-wasm-rebuilt` to commit.
 - The page loads the file with `new URL(..., import.meta.url)` inside `cableLayout.worker.ts`, only
   when **Find supports** or **Check saved layout** is pressed; Vitest reads it from disk.
-- **Native builds** (the phone app, `apps/mobile/modules/cable-layout`). Off `wasm32` the crate also
+- **The phone app** (`apps/mobile/modules/cable-layout`) does not build the crate: it runs this
+  `.wasm` translated to C by wabt's `wasm2c` (`apps/mobile/scripts/generate-cable-wasm2c.mjs`,
+  committed under `native/generated`), which Xcode and the Android NDK compile, so its answers are
+  the WebAssembly's by construction and a build needs no Rust (`apps/mobile/README.md`, **The
+  cable-layout module**). After rebuilding the `.wasm`, run `npm --prefix apps/mobile run
+  native:cable-c` and commit its output with it; `native:cable-c:check` and the app's unit test
+  fail until then.
+- **Native builds** (no longer used by the phone app). Off `wasm32` the crate also
   has a one-call C interface, `cl_native_call(op, input, len, &out_len)` and `cl_native_free`
   (`src/native.rs`, declared with the stepped interface in `include/cable_layout.h`): no state, any
   thread. `npm run native:cable` builds static libraries with the same toolchain, profile and path

@@ -1,6 +1,10 @@
 package expo.modules.pgmapscablelayout
 
-/** The JNI glue (src/main/cpp/cable_layout_jni.c) over the cable-layout crate's C interface. */
+/**
+ * The JNI glue (src/main/cpp/cable_layout_jni.c) over the cable-layout engine's C interface
+ * (native/pgmaps_cable_layout.h, the wasm2c translation of cable_layout.wasm). Each function throws
+ * on a failure, a trap in the WebAssembly included.
+ */
 internal object CableLayoutNative {
   init {
     System.loadLibrary("pgmaps_cable_layout")

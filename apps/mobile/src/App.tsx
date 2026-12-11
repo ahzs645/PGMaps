@@ -48,10 +48,9 @@ export default function App() {
 
 /**
  * In a development build that holds the native cable-layout module, checks it against the
- * WebAssembly's reply (`cableLayout/selfCheck.ts`) once and logs pass or fail. The module is left
- * out of the build by default (`expo.autolinking.exclude` in `package.json`), and a build without
- * it logs nothing. Field review is the app's job: there is no cable screen, and a release build
- * runs nothing.
+ * WebAssembly's reply (`cableLayout/selfCheck.ts`) once and logs pass or fail. A build without the
+ * module (one that excludes it from autolinking) logs nothing. Field review is the app's job: there
+ * is no cable screen, and a release build runs nothing.
  */
 function useCableLayoutSelfCheck() {
   useEffect(() => {
