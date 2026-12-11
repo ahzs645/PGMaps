@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { Button } from '@/components/ui/button'
 import { FullscreenPanel } from '@/components/ui/fullscreen-panel'
 import { PanelCorner } from '@/components/ui/panel-corner'

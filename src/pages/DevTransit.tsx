@@ -1,7 +1,7 @@
 import { useClipboardText } from '@/hooks/useClipboardText'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { Bus, Clock3, Footprints, MapPin, RotateCcw, Share2 } from 'lucide-react'
 import { Map, MapControls, MapMarker, MapScaleBar, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'

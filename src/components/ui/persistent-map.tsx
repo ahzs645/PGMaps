@@ -1,6 +1,6 @@
 import { useWorkspace, WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 // Geographic and theme defaults are application configuration.
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import {
   PersistentMapProvider as ToolkitPersistentMapProvider,
   SharedMap as ToolkitSharedMap,

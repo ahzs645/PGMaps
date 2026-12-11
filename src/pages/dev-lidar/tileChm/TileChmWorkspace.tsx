@@ -20,7 +20,7 @@ import { CHM_MAX_HEIGHT_M, CHM_NEIGHBOUR_BUFFER_M } from '@/lib/lidar/tileChm'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { styleLegend } from '@/lib/rasterSources/style'
 import type { Basemap } from '../basemaps'
-import { LidarLayersControl, LidarTerrain } from '../LidarMap'
+import { LidarLayersControl, LidarLayersPane, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { LIDAR_BASE } from '../workspaceTools'
 import { canWriteFolders, memoryFolder, pickWritableFolder } from './chmFolderAccess'
@@ -392,6 +392,7 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
         >
           <SatelliteImagery visible={basemap === 'satellite'} />
           <LidarTerrain />
+          <LidarLayersPane />
           <FitTo bounds={bounds} />
           {run.tiles.map((t) => {
             const state = run.states[t.name]

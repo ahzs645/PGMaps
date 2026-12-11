@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'

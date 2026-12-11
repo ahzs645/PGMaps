@@ -1,4 +1,4 @@
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import type { ComponentProps } from 'react'
 import { RecordDialog as ToolkitRecordDialog } from '@pgmaps/geo-toolkit/ui/record-dialog'
 export * from '@pgmaps/geo-toolkit/ui/record-dialog'

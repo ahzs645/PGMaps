@@ -7,7 +7,7 @@ import { ColorVisionSelect } from '@/components/ui/color-vision-preview'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Slider } from '@/components/ui/slider'
 import { StyledSelect } from '@/components/ui/styled-select'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import {
   defaultInterfaceTheme,
   defaultInterfaceThemePresetName,

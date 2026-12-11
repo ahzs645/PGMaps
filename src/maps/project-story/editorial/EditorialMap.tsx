@@ -1,6 +1,6 @@
 import type * as MapLibreGL from 'maplibre-gl'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { Map as NativeMap } from '@/components/ui/map'
 import { MapSwipe } from '@/components/ui/map-swipe'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'

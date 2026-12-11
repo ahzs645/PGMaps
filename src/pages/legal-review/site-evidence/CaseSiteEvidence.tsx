@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { encodeSiteEvidence, type GisSiteEvidence } from '@ahzs645/legalkit/site-evidence'
 import { CitationSourceLink } from '@ahzs645/legalkit/citation-react'
 import '@ahzs645/legalkit/site-evidence.css'

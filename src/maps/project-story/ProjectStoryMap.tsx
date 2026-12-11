@@ -1,4 +1,4 @@
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { useSceneStoryController } from '@pgmaps/geo-toolkit/stories/useSceneStoryController'
 import { ArrowDown, BookOpen, ChevronLeft, ChevronRight, Hand, Layers, RotateCcw } from 'lucide-react'
