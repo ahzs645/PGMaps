@@ -3,6 +3,9 @@ import type { MapCamera } from '@/lib/mapApps/links'
 import { useSheetLibrary } from './field/useSheetLibrary'
 import { SurveyTools, useSurvey, surveyHint } from './field/SurveyTools'
 import { noteBounds } from '@/lib/fieldNotes/notebook'
+import { OfflineProject } from './field/OfflineProject'
+import { projectMapStyle } from './field/projectMapFiles'
+import { newAssets } from '@/lib/fieldNotes/project'
 import { TeamFiles } from './field/TeamFiles'
 import { shareNotes, openNotes, shareGpx } from './field/exchange'
 import type { PhoneObservation } from './observations/model'
@@ -89,6 +92,8 @@ function MapWorkspace() {
   const map = useRef<FieldMapHandle>(null)
   const [placing, setPlacing] = useState(false)
   const [target, setTarget] = useState<RecordTarget | null>(null)
+  const [photoPoint, markPhotoPoint] = useState<Coordinate | null>(null)
+  const [project, setProject] = useState(newAssets)
   const [sheet, setSheet] = useState<'packs' | 'observations' | 'measure' | null>(null)
   const [busy, setBusy] = useState(false)
   const theme = useTheme()
@@ -111,7 +116,15 @@ function MapWorkspace() {
     },
   })
   const { inField } = workspace
+  const projectMap = inField ? project.maps?.[project.activeMap ?? -1] : undefined
+  const mapCentre = workspace.resultCenter()
+  function locateGround([lng, lat]: Coordinate) {
+    markPhotoPoint([lng, lat])
+    map.current?.centre(lng, lat)
+    setNotice('Ring marks the estimated ground point. Tap the map to clear it.')
+  }
   function showShared(camera: MapCamera) {
+    markPhotoPoint(null)
     setSheet(null)
     workspace.openShared(camera)
   }
@@ -131,6 +144,7 @@ function MapWorkspace() {
   const controlsHidden = !!(sheet || target || workspace.panel)
 
   const mapStyle = useMemo(() => {
+    if (projectMap) return projectMapStyle(projectMap, dark)
     if (workspace.offline) return { style: areaStyle(workspace.offline, dark), labels: !!workspace.offline.tiles }
     if (inField && library.style) return { style: library.style, labels: false }
     if (state?.basemap.kind === 'pmtiles') {
@@ -143,7 +157,7 @@ function MapWorkspace() {
       }
     }
     return { style: onlineStyleUrl(dark), labels: true }
-  }, [state?.basemap, state?.basemaps, workspace.offline, dark, inField, library.style])
+  }, [projectMap, state?.basemap, state?.basemaps, workspace.offline, dark, inField, library.style])
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true)
@@ -248,6 +262,10 @@ function MapWorkspace() {
   }
 
   const onMapPress = (coordinate: Coordinate) => {
+    if (photoPoint) {
+      markPhotoPoint(null)
+      setNotice(null)
+    }
     if (draft) return tools.add([coordinate[0], coordinate[1]])
     if (!placing) return
     setPlacing(false)
@@ -296,7 +314,7 @@ function MapWorkspace() {
         surveys={
           inField ? (draft ? state.surveys?.filter((s) => surveyId(s) !== surveyId(draft)) : state.surveys) : undefined
         }
-        pending={target?.survey ? null : (target?.coordinate ?? null)}
+        pending={target?.survey ? null : (target?.coordinate ?? (inField && !draft && !placing ? photoPoint : null))}
         onNote={
           inField && !draft && !placing && !target && !sheet
             ? (id) => {
@@ -313,28 +331,34 @@ function MapWorkspace() {
         {inField ? (
           <PackBar
             title={
-              active
-                ? `${active.label} · ${active.roadName || 'Unnamed road'}`
-                : pdf
-                  ? pdf.name
-                  : 'Field maps and packs'
+              projectMap
+                ? projectMap.name
+                : active
+                  ? `${active.label} · ${active.roadName || 'Unnamed road'}`
+                  : pdf
+                    ? pdf.name
+                    : 'Field maps and packs'
             }
             subtitle={
-              workspace.offline
-                ? 'Offline · ' + workspace.offline.name
-                : pdf
-                  ? (fix && !onSheet(pdf, [fix.lon, fix.lat]) ? 'GPS outside sheet' : 'Offline PDF') +
-                    ' · ' +
-                    (active ? pdf.name + ' · ' : '') +
-                    'Page ' +
-                    pdf.page +
-                    ' · Tap for maps'
-                  : active
-                    ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
-                    : 'Open a PDF map, field pack or offline basemap'
+              projectMap
+                ? 'Project · ' +
+                  (projectMap.kind === 'streets' ? 'Offline streets' : 'PDF page ' + projectMap.registration.page) +
+                  ' · Tap for maps'
+                : workspace.offline
+                  ? 'Offline · ' + workspace.offline.name
+                  : pdf
+                    ? (fix && !onSheet(pdf, [fix.lon, fix.lat]) ? 'GPS outside sheet' : 'Offline PDF') +
+                      ' · ' +
+                      (active ? pdf.name + ' · ' : '') +
+                      'Page ' +
+                      pdf.page +
+                      ' · Tap for maps'
+                    : active
+                      ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
+                      : 'Open a PDF map, field pack or offline basemap'
             }
             onPress={() => {
-              if (!draft) setSheet('packs')
+              if (!draft) setSheet(projectMap ? 'observations' : 'packs')
             }}
           />
         ) : (
@@ -383,7 +407,7 @@ function MapWorkspace() {
           {inField && !placing && !draft ? (
             <RoundButton symbol="measure" label="Measurements" onPress={() => setSheet('measure')} />
           ) : null}
-          {inField && pdf ? (
+          {inField && !projectMap && pdf ? (
             <RoundButton symbol="area" label="Fit PDF map" onPress={() => map.current?.fit(boundsOf(pdf.corners))} />
           ) : null}
           {inField && active ? (
@@ -500,6 +524,10 @@ function MapWorkspace() {
         fit={(bounds) => map.current?.fit(bounds)}
       />
       <RecordSheet
+        fix={fix}
+        scene={project.scene}
+        centre={mapCentre ? [mapCentre.lng, mapCentre.lat] : undefined}
+        onLocate={locateGround}
         polygons={(state.surveys ?? []).filter((s) => s.kind === 'polygon').map((s) => s.points)}
         forms={state.forms ?? []}
         target={target}
@@ -531,6 +559,20 @@ function MapWorkspace() {
         library={
           <>
             <FieldLibrary forms={state.forms ?? []} update={update} show={showShared} />
+            <OfflineProject
+              state={state}
+              assets={project}
+              set={setProject}
+              camera={workspace.resultCenter}
+              show={showShared}
+              onLocate={(p) => {
+                setSheet(null)
+                locateGround(p)
+              }}
+              update={update}
+              busy={busy}
+              run={exchange}
+            />
             <TeamFiles state={state} update={update} busy={busy} run={exchange} />
           </>
         }

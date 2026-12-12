@@ -73,6 +73,18 @@ it('keeps all photos by local file reference, including form revisions and ink, 
     title: 'Site',
     fields: [{ id: 'pass', label: 'Pass', type: 'yesno' as const, required: true }],
   }
+  const alignment = {
+    grid: 'deadbeef',
+    radial: 0.04,
+    eye: [2, 3, 100] as [number, number, number],
+    pitch: -12,
+    bearing: 205,
+    roll: -3,
+    fov: 45,
+    opacity: 20,
+    openings: true,
+    field: false,
+  }
   const submission = { form, answers: { pass: false } }
   const [point] = [...entries(local).values()].map((v) => v.note)
   const notes = readNotes(
@@ -80,8 +92,16 @@ it('keeps all photos by local file reference, including form revisions and ink, 
       {
         ...point,
         image,
+        alignment,
+        capture: { point: [-1, 2], fov: 35 },
         morePhotos: [
-          { image, caption: 'West', ink: [{ kind: 'pin', text: 'Bank', points: [[0.1, 0.5]], color: '#123456' }] },
+          {
+            image,
+            alignment: { ...alignment, roll: 12 },
+            capture: { heading: 210 },
+            caption: 'West',
+            ink: [{ kind: 'pin', text: 'Bank', points: [[0.1, 0.5]], color: '#123456' }],
+          },
         ],
         submission,
       },
@@ -100,9 +120,17 @@ it('keeps all photos by local file reference, including form revisions and ink, 
   const saved = parseAppState(text)
   expect(saved.forms).toEqual([form])
   expect(entries(saved).get('spot')).toMatchObject({
-    note: { submission },
+    note: { submission, alignment, capture: { point: [-1, 2], fov: 35 } },
     photo: 'a.jpg',
-    morePhotos: [{ photo: 'b.jpg', caption: 'West', ink: [{ kind: 'pin', text: 'Bank' }] }],
+    morePhotos: [
+      {
+        photo: 'b.jpg',
+        capture: { heading: 210 },
+        alignment: { ...alignment, roll: 12 },
+        caption: 'West',
+        ink: [{ kind: 'pin', text: 'Bank' }],
+      },
+    ],
   })
   expect(() => parseAppState(text.replace('b.jpg', '../outside.jpg'))).toThrow()
   expect(() => applyNotes(local, notes, new Map([['spot', 'a.jpg']]))).toThrow(/photo/)

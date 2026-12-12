@@ -9,6 +9,7 @@ import {
 } from '@/lib/fieldNotes/photoSheet'
 import { canFill, styleFor, stylePhoto, type PhotoTarget } from '@/lib/fieldNotes/photoStyles'
 import { palette, photoTools, maxStrokes, type Tool } from '@/lib/fieldNotes/markup'
+import { InkControls, useInkEdit } from './InkEdit'
 import { PhotoInkOverlay } from './PhotoMarkup'
 import { paintPhotoLayers, paintSelection, exportPhoto, type PhotoOutput, type PhotoSave } from './photoRendering'
 
@@ -125,6 +126,7 @@ export function PhotoLayerView({
   const selectedLayer = layers[layer]
   const style = selectedLayer ? styleFor(sheet, edits, target) : null
   const drawing = panel === 'Markup'
+  const edit = useInkEdit(edits.ink, (ink) => update({ ...edits, ink }))
   function update(next: PhotoEdits) {
     if (next.styles.length > maxPhotoStyles) {
       notify('Style limit reached. Reset a style to edit another feature.')
@@ -231,6 +233,7 @@ export function PhotoLayerView({
             key={drawing ? tool : 'view'}
             ratio={width / h}
             ink={edits.ink}
+            edit={drawing && tool === 'Edit' ? edit : undefined}
             tool={tool}
             color={inkColor}
             text={text}
@@ -241,7 +244,9 @@ export function PhotoLayerView({
       <div style={{ ...row, justifyContent: 'space-between', minHeight: 44, fontSize: 13 }}>
         <span role="status" style={{ flex: 1 }}>
           {drawing ? (
-            edits.ink.length >= maxStrokes ? (
+            tool === 'Edit' ? (
+              'Select a mark to change it.'
+            ) : edits.ink.length >= maxStrokes ? (
               'Markup limit reached'
             ) : tool === 'Text' ? (
               'Type a label, then tap to place it.'
@@ -464,14 +469,16 @@ export function PhotoLayerView({
                 ))}
               </Select>
             </div>
-            <button
-              disabled={!edits.ink.length}
-              type="button"
-              style={button()}
-              onClick={() => update({ ...edits, ink: edits.ink.slice(0, -1) })}
-            >
-              Undo
-            </button>
+            {tool !== 'Edit' && (
+              <button
+                disabled={!edits.ink.length}
+                type="button"
+                style={button()}
+                onClick={() => update({ ...edits, ink: edits.ink.slice(0, -1) })}
+              >
+                Undo
+              </button>
+            )}
           </div>
           {tool === 'Text' && (
             <input
@@ -483,7 +490,11 @@ export function PhotoLayerView({
               style={{ ...button(), cursor: 'text', fontSize: 16, width: '100%', boxSizing: 'border-box' }}
             />
           )}
-          <Colours Colour={Colour} color={inkColor} change={setInkColor} />
+          {tool === 'Edit' ? (
+            <InkControls edit={edit} />
+          ) : (
+            <Colours Colour={Colour} color={inkColor} change={setInkColor} />
+          )}
         </div>
       )}
       {panel === 'Export' && (

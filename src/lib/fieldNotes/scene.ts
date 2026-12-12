@@ -1,5 +1,5 @@
 /** A bounded reader for just the inner terrain and camera of a Visual Quality scene.
- * No external assets, automatic camera match or visibility conclusions. */
+ * This reader loads no external assets and makes no visibility conclusions. */
 import type { LngLat } from '@/lib/geo/mapSketch'
 import { readPhotoSheet, type PhotoSheet } from './photoSheet'
 export type Rings = LngLat[][]

@@ -1,5 +1,6 @@
 /** Offline exchange. Only explicit, portable properties cross the file boundary.
  * Coordinates are WGS84. Ink is relative to the oriented photo, never the screen. */
+import { validCapture, type Capture, validAlignment, type Alignment } from './alignment'
 import { validColor, validInk, maxPhotos, type Ink, type Attachment } from './markup'
 import { formError, type Submission } from './forms'
 import { geometryError } from './geometry'
@@ -21,6 +22,8 @@ export type Details<K extends 'photo' | 'image' = 'photo'> = {
   title?: string
   category?: Category
   caption?: string
+  capture?: Capture
+  alignment?: Alignment
   ink?: Ink
   morePhotos?: Attachment<K>[]
   color?: string
@@ -83,6 +86,8 @@ export function validDetails(d: Details | Details<'image'>, photo: boolean, port
     (d.arrow === undefined || typeof d.arrow === 'boolean') &&
     !formError(d.submission) &&
     (d.caption === undefined || (photo && short(d.caption, 1000))) &&
+    (d.capture === undefined || (photo && validCapture(d.capture))) &&
+    (d.alignment === undefined || (photo && validAlignment(d.alignment))) &&
     (d.ink === undefined || (photo && validInk(d.ink))) &&
     (d.morePhotos === undefined ||
       (photo &&
@@ -91,8 +96,17 @@ export function validDetails(d: Details | Details<'image'>, photo: boolean, port
         d.morePhotos.every(
           (a) =>
             a &&
-            Object.keys(a).every((k) => k === 'caption' || k === 'ink' || k === (portable ? 'image' : 'photo')) &&
+            Object.keys(a).every(
+              (k) =>
+                k === 'capture' ||
+                k === 'alignment' ||
+                k === 'caption' ||
+                k === 'ink' ||
+                k === (portable ? 'image' : 'photo'),
+            ) &&
             (a.caption === undefined || short(a.caption, 1000)) &&
+            (a.capture === undefined || validCapture(a.capture)) &&
+            (a.alignment === undefined || validAlignment(a.alignment)) &&
             (a.ink === undefined || validInk(a.ink)) &&
             (portable
               ? 'image' in a && typeof a.image === 'string'
@@ -169,6 +183,8 @@ function fields(n: FieldNote) {
     source,
     accuracyM,
     caption,
+    capture,
+    alignment,
     ink,
     image,
     morePhotos,
@@ -187,6 +203,8 @@ function fields(n: FieldNote) {
     source,
     accuracyM,
     caption,
+    capture,
+    alignment,
     ink,
     image,
     morePhotos,
@@ -217,6 +235,8 @@ export function serializeNotes(notes: FieldNote[]) {
   // Refuse to let a v1 editor silently drop new metadata on a return trip.
   const extended = notes.some(
     (n) =>
+      n.capture ||
+      n.alignment ||
       n.submission ||
       n.morePhotos?.length ||
       n.fixes ||

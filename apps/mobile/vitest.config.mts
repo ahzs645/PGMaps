@@ -20,6 +20,9 @@ export default defineConfig({
       '@pgmaps/geo-toolkit/terrain/terrain': fileURLToPath(
         new URL('../../packages/geo-toolkit/src/terrain/terrain.ts', import.meta.url),
       ),
+      '@pgmaps/geo-toolkit/terrain': fileURLToPath(
+        new URL('../../packages/geo-toolkit/src/terrain/terrain.ts', import.meta.url),
+      ),
       '@pgmaps/geo-toolkit/calculations/geo': fileURLToPath(
         new URL('../../packages/geo-toolkit/src/calculations/geo.ts', import.meta.url),
       ),

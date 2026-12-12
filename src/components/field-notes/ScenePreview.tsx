@@ -13,6 +13,11 @@ import { savePhotoView } from './savePhotoView'
 import { PhotoLayerView, type PhotoFields } from './PhotoLayerView'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { ColorField } from '@pgmaps/geo-toolkit/ui/color-field'
+import type { Alignment } from '@/lib/fieldNotes/alignment'
+import type { Scene } from '@/lib/fieldNotes/scene'
+import type { PhotoSheet, PhotoEdits } from '@/lib/fieldNotes/photoSheet'
+import type { LngLat } from '@/lib/geo/mapSketch'
+import type { Match } from './matchTypes'
 import { SceneView } from './SceneView'
 const photoFields: PhotoFields = {
   Select: StyledSelect,
@@ -41,16 +46,41 @@ const readSceneAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('field:scene'))
-export function ScenePreview({ polygons, image }: { polygons: Rings; image?: string }) {
+export function ScenePreview({
+  polygons,
+  match,
+  capture,
+  centre,
+  image,
+  saved,
+  onSave,
+  resource,
+  onLocate,
+  onEdit,
+  title,
+}: {
+  polygons: Rings
+  capture?: import('@/lib/fieldNotes/alignment').Capture
+  centre?: LngLat
+  match?: Match
+  image?: string
+  saved?: Alignment
+  onSave?: (a: Alignment) => void
+  resource?: Scene | PhotoSheet
+  onLocate?: (p: LngLat) => void
+  onEdit?: (v: PhotoEdits) => void
+  title?: string
+}) {
   const [revision, refresh] = useState(0)
   const [open, toggle] = useState(false)
   const [read, load] = useOwnedRun(readSceneAtom)
-  const scene = settledSuccess(read)
+  const manual = settledSuccess(read)
+  const scene = manual ?? resource
   const error = failureText(read, 'Could not open the scene.')
   return (
     <>
       <Button size="sm" variant="outline" onClick={() => toggle(true)}>
-        {image ? 'Align 3D outlines' : '3D terrain & photo layers'}
+        {title ?? (image ? 'Align 3D outlines' : '3D terrain & photo layers')}
       </Button>
       {open && (
         <DialogShell
@@ -62,16 +92,18 @@ export function ScenePreview({ polygons, image }: { polygons: Rings; image?: str
           }}
         >
           <div className="space-y-3 text-sm">
-            <FileButton
-              label="Open 3D scene or photo layers"
-              accept=".json"
-              onFiles={(f) => {
-                refresh((r) => r + 1)
-                load(f[0])
-              }}
-            >
-              Open scene or photo layers
-            </FileButton>
+            {!title && (
+              <FileButton
+                label="Open 3D scene or photo layers"
+                accept=".json"
+                onFiles={(f) => {
+                  refresh((r) => r + 1)
+                  load(f[0])
+                }}
+              >
+                Open scene or photo layers
+              </FileButton>
+            )}
             {error && (
               <p role="alert" className="text-danger">
                 {error}
@@ -79,10 +111,18 @@ export function ScenePreview({ polygons, image }: { polygons: Rings; image?: str
             )}
             {scene && 'format' in scene ? (
               <>
-                <PhotoLayerView fields={photoFields} save={savePhotoView} key={revision} sheet={scene} />
+                <PhotoLayerView
+                  onEdit={manual ? undefined : onEdit}
+                  fields={photoFields}
+                  save={savePhotoView}
+                  key={revision}
+                  sheet={scene}
+                />
                 <p className="text-xs text-muted-foreground">
-                  Use Export to keep changes before closing or switching files. Fills follow estimated visible ground.
-                  Tree cover can obscure features.
+                  {onEdit && !manual
+                    ? 'Save the project to keep changes.'
+                    : 'Use Export to keep changes before closing or switching files.'}{' '}
+                  Fills follow estimated visible ground. Tree cover can obscure features.
                 </p>
               </>
             ) : (
@@ -94,6 +134,20 @@ export function ScenePreview({ polygons, image }: { polygons: Rings; image?: str
                 </p>
                 <SceneView
                   key={scene ? revision : 'sample'}
+                  match={match}
+                  capture={capture}
+                  centre={centre}
+                  saved={saved}
+                  onSave={onSave}
+                  onLocate={
+                    scene && onLocate
+                      ? (p) => {
+                          onLocate(p)
+                          toggle(false)
+                          load(Atom.Reset)
+                        }
+                      : undefined
+                  }
                   scene={scene ?? sample}
                   polygons={scene ? polygons : []}
                   image={scene ? image : undefined}
@@ -103,8 +157,8 @@ export function ScenePreview({ polygons, image }: { polygons: Rings; image?: str
                   {image
                     ? 'Use a scene captured from the same viewpoint as this photo. Adjust the camera and fade the terrain to check the alignment. '
                     : ''}
-                  Approximate inner terrain only. Trees, lens distortion and gaps can affect visibility. Preview only,
-                  no changes saved.
+                  Check viewpoint and vertical field of view before matching. Trees, lens distortion and gaps can affect
+                  alignment.
                 </p>
               </>
             )}

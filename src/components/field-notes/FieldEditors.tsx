@@ -1,3 +1,4 @@
+import { InkControls, useInkEdit } from './InkEdit'
 import { ScenePreview } from './ScenePreview'
 import type { Rings } from '@/lib/fieldNotes/scene'
 import { useState } from 'react'
@@ -21,9 +22,17 @@ export const field = 'w-full rounded-md border border-input bg-background px-3 p
 export function PhotoEditor({
   photo,
   polygons = [],
+  scene,
+  match,
+  centre,
+  onLocate,
   update,
   remove,
 }: {
+  centre?: import('@/lib/geo/mapSketch').LngLat
+  match?: import('./matchTypes').Match
+  scene?: import('@/lib/fieldNotes/scene').Scene
+  onLocate?: (p: import('@/lib/geo/mapSketch').LngLat) => void
   polygons?: Rings
   photo: Attachment<'image'>
   update: (next: Attachment<'image'>) => void
@@ -33,6 +42,7 @@ export function PhotoEditor({
   const [text, write] = useState('')
   const [color, paint] = useState(palette[0].value)
   const ink = photo.ink ?? []
+  const edit = useInkEdit(ink, (next) => update({ ...photo, ink: next }))
   return (
     <div className="space-y-2 rounded-lg border p-2">
       <div className="grid grid-cols-2 gap-2">
@@ -42,7 +52,9 @@ export function PhotoEditor({
           options={photoTools.map((v) => ({ value: v, label: v }))}
           onValueChange={(v) => pick(v as Tool)}
         />
-        <AppSelect triggerAriaLabel="Ink colour" value={color} options={palette} onValueChange={paint} />
+        {tool !== 'Edit' && (
+          <AppSelect triggerAriaLabel="Ink colour" value={color} options={palette} onValueChange={paint} />
+        )}
       </div>
       {tool === 'Text' && (
         <input
@@ -55,6 +67,7 @@ export function PhotoEditor({
         />
       )}
       <PhotoMarkup
+        edit={tool === 'Edit' ? edit : undefined}
         tool={tool}
         color={color}
         text={text}
@@ -63,15 +76,18 @@ export function PhotoEditor({
         height={208}
         onStroke={(m) => update({ ...photo, ink: [...ink, m] })}
       />
+      {tool === 'Edit' && <InkControls edit={edit} />}
       <div className="flex justify-between gap-2">
-        <Button
-          variant="outline"
-          size="xs"
-          disabled={!ink.length}
-          onClick={() => update({ ...photo, ink: ink.slice(0, -1) })}
-        >
-          Undo stroke
-        </Button>
+        {tool !== 'Edit' && (
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={!ink.length}
+            onClick={() => update({ ...photo, ink: ink.slice(0, -1) })}
+          >
+            Undo stroke
+          </Button>
+        )}
         <ConfirmRemoveButton label="Remove photo" question="Remove the photo, caption and drawing?" onConfirm={remove}>
           Remove photo
         </ConfirmRemoveButton>
@@ -84,7 +100,18 @@ export function PhotoEditor({
         value={photo.caption ?? ''}
         onChange={(e) => update({ ...photo, caption: e.target.value })}
       />
-      <ScenePreview polygons={polygons} image={photo.image} />
+      <ScenePreview
+        polygons={polygons}
+        image={photo.image}
+        resource={scene}
+        match={match}
+        centre={centre}
+        onLocate={onLocate}
+        saved={photo.alignment}
+        capture={photo.capture}
+        onSave={(alignment) => update({ ...photo, alignment })}
+      />
+      {photo.alignment && <span className="text-xs">Alignment · {photo.alignment.bearing.toFixed(1)}°</span>}
       {ink.length === maxStrokes && <p>Undo a stroke to draw again.</p>}
     </div>
   )

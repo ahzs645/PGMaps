@@ -13,6 +13,16 @@ function folder(id: string) {
   return new Directory(root(), id)
 }
 const archive = (dir: Directory) => new File(dir, 'map.pmtiles')
+export async function streetFiles(area: Area, ranges: string[]) {
+  const dir = folder(area.id)
+  const file = archive(dir)
+  if (!area.tiles || !file.exists || file.size > 40000000)
+    throw Error('Saved street map unavailable. Download the area again.')
+  return {
+    tiles: await file.bytes(),
+    fonts: await Promise.all(ranges.map((range) => new File(dir, range + '.pbf').bytes())),
+  }
+}
 export function availableSpace() {
   try {
     return Paths.availableDiskSpace

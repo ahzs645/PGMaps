@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useAtomValue, useAtomSet } from '@effect/atom-react'
+import { visibleAreaAtom } from '../state/projectBasemap'
 import { PhotoMarkup } from '@/components/field-notes/PhotoMarkup'
 import { MapSketchDraft } from '@/components/ui/map-sketch'
 import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
@@ -9,14 +10,17 @@ import { sketchPolygon, type LngLat } from '@/lib/geo/mapSketch'
 import { validLocation, maxPoints, previewLimit } from '@/lib/fieldNotes/notebook'
 import { snapVertex } from '@/lib/fieldNotes/geometry'
 import { arrowHead } from '@/lib/fieldNotes/markup'
-import { cameraAtom, jumpAtom, draftAtom, frameAtom, notebookAtom } from '../state/fieldNotes'
+import { photoPointAtom, cameraAtom, jumpAtom, draftAtom, frameAtom, notebookAtom } from '../state/fieldNotes'
 
 export function FieldNotesLayer() {
+  const pick = useAtomValue(photoPointAtom),
+    clearPick = useAtomSet(photoPointAtom)
   const notes = useAtomValue(notebookAtom)
   const draft = useAtomValue(draftAtom)
   const setDraft = useAtomSet(draftAtom)
   const frame = useAtomValue(frameAtom)
   const { map, isLoaded } = useMap()
+  const visible = useAtomSet(visibleAreaAtom)
   const setCamera = useAtomSet(cameraAtom)
   const jump = useAtomValue(jumpAtom),
     setJump = useAtomSet(jumpAtom)
@@ -25,6 +29,8 @@ export function FieldNotesLayer() {
     function remember() {
       if (map) {
         const { lng, lat } = map.getCenter()
+        const b = map.getBounds()
+        visible([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])
         setCamera({ lng, lat, z: map.getZoom() })
       }
     }
@@ -33,7 +39,7 @@ export function FieldNotesLayer() {
     return () => {
       map.off('moveend', remember)
     }
-  }, [map, isLoaded, setCamera])
+  }, [map, isLoaded, setCamera, visible])
   useEffect(() => {
     if (!map || !isLoaded || !jump) return
     map.jumpTo({ center: [jump.lng, jump.lat], zoom: jump.z })
@@ -134,6 +140,22 @@ export function FieldNotesLayer() {
         strokeWidth={2.5}
         pickPriority={3}
       />
+      {pick && !drawing && (
+        <MapMarker longitude={pick[0]} latitude={pick[1]} anchor="center">
+          <MarkerContent>
+            <button
+              className="size-5 cursor-pointer rounded-full border-2 border-white bg-rose-600 shadow-md ring-1 ring-black/40"
+              type="button"
+              title="Estimated photo location · Dismiss"
+              aria-label="Dismiss photo location"
+              onClick={(e) => {
+                e.stopPropagation()
+                clearPick(null)
+              }}
+            />
+          </MarkerContent>
+        </MapMarker>
+      )}
       {!draft &&
         notes
           .filter((n) => n.image)

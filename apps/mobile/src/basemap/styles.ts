@@ -19,14 +19,7 @@ export const ONLINE_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 /** OpenFreeMap's dark style, for a phone in dark appearance. Same data, glyphs and credit. */
 export const ONLINE_DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
 export const onlineStyleUrl = (dark: boolean) => (dark ? ONLINE_DARK_STYLE_URL : ONLINE_STYLE_URL)
-export const ONLINE_STYLE_CREDIT = 'OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors'
-/**
- * The font the app's own labels (station ticks, checks) are set in on the online map. A symbol layer
- * that names none asks the style's glyph server for MapLibre's default stack (Open Sans, Arial
- * Unicode MS), which OpenFreeMap does not hold: the request answers 404 and no label draws. Liberty's
- * own layers use Noto Sans.
- */
-export const ONLINE_LABEL_FONT = ['Noto Sans Regular']
+export { ONLINE_LABEL_FONT, ONLINE_STYLE_CREDIT } from '@/lib/fieldNotes/streetStyle'
 
 const BACKGROUND = '#ece8df'
 

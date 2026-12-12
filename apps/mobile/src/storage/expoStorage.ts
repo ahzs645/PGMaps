@@ -12,7 +12,7 @@
  */
 import { toByteArray } from 'base64-js'
 import { imageBody, maxImage, photoData, imageHint } from '@/lib/fieldNotes/notebook'
-import { Directory, File, Paths } from 'expo-file-system'
+import { Directory, File, Paths, FileMode } from 'expo-file-system'
 import { PMTILES_HEADER_BYTES, readPmtilesHeader, type PmtilesHeader } from '../basemap/pmtilesHeader'
 import { EMPTY_STATE, parseAppState, serializeAppState, type AppState } from './state'
 
@@ -116,8 +116,21 @@ export function deleteBasemap(file: string) {
 }
 
 /** Writes an export into the cache folder for the share sheet; returns its URI. */
-export async function writeExport(name: string, content: string | Uint8Array): Promise<string> {
+export async function writeExport(name: string, content: string | Uint8Array | Uint8Array[]): Promise<string> {
   const file = new File(Paths.cache, safeName(name))
-  await file.write(content)
+  if (Array.isArray(content)) {
+    file.create()
+    try {
+      const handle = file.open(FileMode.WriteOnly)
+      try {
+        for (const part of content) await handle.writeBytes(part)
+      } finally {
+        handle.close()
+      }
+    } catch (error) {
+      if (file.exists) file.delete()
+      throw error
+    }
+  } else await file.write(content)
   return file.uri
 }

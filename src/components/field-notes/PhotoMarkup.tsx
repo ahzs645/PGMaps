@@ -1,7 +1,19 @@
 import { useId, useRef, useState, type PointerEvent } from 'react'
-import { maxSamples, maxStrokes, type Ink, asMark, mark, validInk, palette, type Tool } from '@/lib/fieldNotes/markup'
+import type { InkEdit } from './InkEdit'
+import {
+  transformMark,
+  maxSamples,
+  maxStrokes,
+  type Ink,
+  asMark,
+  mark,
+  validInk,
+  palette,
+  type Tool,
+} from '@/lib/fieldNotes/markup'
 import type { LngLat } from '@/lib/geo/mapSketch'
 type Props = {
+  edit?: InkEdit
   tool?: Tool
   color?: string
   text?: string
@@ -37,10 +49,13 @@ export function PhotoInkOverlay({
   ratio,
   ink,
   onStroke,
+  edit,
   tool = 'Pen',
   color = palette[0].value,
   text = '',
 }: Omit<Props, 'image' | 'height'> & { ratio: number }) {
+  const [moving, move] = useState<{ index: number; dx: number; dy: number }>()
+  const drag = useRef<{ id: number; index: number; start: LngLat } | null>(null)
   const prefix = useId().replace(/[^a-zA-Z0-9]/g, '')
   const active = useRef<{ id: number; line: LngLat[] } | null>(null)
   const [draft, setDraft] = useState<LngLat[]>([])
@@ -51,6 +66,8 @@ export function PhotoInkOverlay({
   }
   function cancel() {
     active.current = null
+    drag.current = null
+    move(undefined)
     setDraft([])
   }
   return (
@@ -70,6 +87,17 @@ export function PhotoInkOverlay({
         userSelect: 'none',
       }}
       onPointerDown={(e) => {
+        if (edit) {
+          if (drag.current || e.button !== 0) return
+          const target = (e.target as Element).closest('[data-mark]')
+          if (!target) return
+          const index = Number(target.getAttribute('data-mark'))
+          e.preventDefault()
+          e.currentTarget.setPointerCapture(e.pointerId)
+          edit.select(index)
+          drag.current = { id: e.pointerId, index, start: sample(e) }
+          return
+        }
         if (
           !onStroke ||
           (tool === 'Text' && !text.trim()) ||
@@ -85,6 +113,12 @@ export function PhotoInkOverlay({
         setDraft(line)
       }}
       onPointerMove={(e) => {
+        const d = drag.current
+        if (d && d.id === e.pointerId) {
+          const [x, y] = sample(e)
+          move({ index: d.index, dx: x - d.start[0], dy: y - d.start[1] })
+          return
+        }
         const a = active.current
         if (a?.id !== e.pointerId || a.line.length >= maxSamples) return
         a.line =
@@ -96,6 +130,15 @@ export function PhotoInkOverlay({
         setDraft(a.line)
       }}
       onPointerUp={(e) => {
+        const d = drag.current
+        if (d && d.id === e.pointerId && edit) {
+          const [x, y] = sample(e),
+            dx = x - d.start[0],
+            dy = y - d.start[1]
+          if (ink[d.index] && Math.hypot(dx, dy) > 0.001) edit.apply(transformMark(asMark(ink[d.index]), dx, dy))
+          cancel()
+          return
+        }
         const a = active.current
         if (a?.id !== e.pointerId) return
         const stroke = mark(tool, color, text, a.line)
@@ -106,21 +149,29 @@ export function PhotoInkOverlay({
       onPointerCancel={cancel}
     >
       {(draft.length ? [...ink, mark(tool, color, text, draft)] : ink).map((line, i) => {
-        const m = asMark(line)
+        const m = moving?.index === i ? transformMark(asMark(line), moving.dx, moving.dy) : asMark(line)
+        const selected = edit?.index === i
         const id = 'head' + prefix + i
         const points = (m.points.length === 1 ? [m.points[0], m.points[0]] : m.points).map((p) => p.join(',')).join(' ')
         const Shape = m.kind === 'area' ? 'polygon' : 'polyline'
         return (
-          <g key={i} fill="none" strokeLinejoin="round" strokeLinecap="round">
+          <g
+            key={i}
+            data-mark={i}
+            style={{ cursor: edit ? 'move' : undefined }}
+            fill="none"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          >
             {m.kind === 'pin' ? (
               <text
                 transform={`translate(${m.points[0].join(' ')}) scale(${1 / ratio} 1)`}
                 fontFamily="Arial, sans-serif"
-                fontSize={Math.min(0.06, ratio * 0.065)}
+                fontSize={Math.min(0.06, ratio * 0.065) * (m.size ?? 1)}
                 fontWeight="bold"
                 fill={m.color}
-                stroke="white"
-                strokeWidth={Math.min(0.009, ratio * 0.01)}
+                stroke={selected ? '#2dd4bf' : 'white'}
+                strokeWidth={Math.min(0.009, ratio * 0.01) * (m.size ?? 1)}
                 paintOrder="stroke"
               >
                 {m.text}
@@ -147,7 +198,15 @@ export function PhotoInkOverlay({
                     </marker>
                   </defs>
                 )}
-                <Shape points={points} stroke="white" strokeWidth={5} vectorEffect="non-scaling-stroke" />
+                {edit && (
+                  <Shape points={points} stroke="transparent" strokeWidth={19} vectorEffect="non-scaling-stroke" />
+                )}
+                <Shape
+                  points={points}
+                  stroke={selected ? '#2dd4bf' : 'white'}
+                  strokeWidth={selected ? 8 : 5}
+                  vectorEffect="non-scaling-stroke"
+                />
                 <Shape
                   points={points}
                   markerEnd={m.arrow ? 'url(#' + id + ')' : undefined}

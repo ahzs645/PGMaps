@@ -19,6 +19,8 @@ export function entries(state: AppState) {
         category,
         title,
         caption,
+        capture: o.capture,
+        alignment: o.alignment,
         ink,
         source,
         submission,
@@ -42,6 +44,8 @@ export function entries(state: AppState) {
         category,
         title,
         caption,
+        capture: s.capture,
+        alignment: s.alignment,
         ink,
         submission,
         color,
@@ -69,10 +73,10 @@ export function applyNotes(state: AppState, incoming: FieldNote[], photos: Map<s
     const { id, category, title, caption, ink, note, points, at, kind } = n
     const photo = photos.get(id)
     if (n.image && !photo) throw Error('A photo could not be stored.')
-    const morePhotos = n.morePhotos?.map(({ caption, ink }, i) => {
+    const morePhotos = n.morePhotos?.map(({ caption, ink, capture, alignment }, i) => {
       const extra = photos.get(id + ':' + i)
       if (!extra) throw Error('A photo could not be stored.')
-      return { photo: extra, caption, ink }
+      return { photo: extra, caption, ink, capture, alignment }
     })
     const details = {
       id,
@@ -82,6 +86,8 @@ export function applyNotes(state: AppState, incoming: FieldNote[], photos: Map<s
       ink,
       note,
       photo,
+      capture: n.capture,
+      alignment: n.alignment,
       morePhotos,
       submission: n.submission,
       color: n.color,

@@ -11,9 +11,21 @@ import PhotoDOM from './PhotoDOM'
 export const PhotoEditor = memo(function PhotoEditor({
   name,
   polygons,
+  scene,
+  capture,
+  centre,
+  onLocate,
+  alignment,
+  setAlignment,
   ink,
   setInk,
 }: {
+  capture?: import('@/lib/fieldNotes/alignment').Capture
+  centre?: import('@/lib/geo/mapSketch').LngLat
+  onLocate?: (p: import('@/lib/geo/mapSketch').LngLat) => void
+  scene?: import('@/lib/fieldNotes/scene').Scene
+  alignment?: import('@/lib/fieldNotes/alignment').Alignment
+  setAlignment: (v: import('@/lib/fieldNotes/alignment').Alignment) => void
   polygons: import('@/lib/fieldNotes/scene').Rings
   name: string
   ink: Ink
@@ -25,6 +37,7 @@ export const PhotoEditor = memo(function PhotoEditor({
   const width = Math.min(430, useWindowDimensions().width - 90)
   const [ratio, setRatio] = useState(1)
   const height = Math.max(114, Math.min(Math.round(width / ratio), 310))
+  const editorHeight = height + (tool === 'Edit' ? 205 : 0)
   const [image, setImage] = useState<string>()
   const [error, setError] = useState('')
   useEffect(() => {
@@ -55,16 +68,21 @@ export const PhotoEditor = memo(function PhotoEditor({
         options={photoTools.map((t) => ({ value: t, label: t }))}
         change={(v) => pick(v as Tool)}
       />
-      <Choice label="Ink colour" value={color} options={palette} change={paint} />
+      {tool !== 'Edit' ? <Choice label="Ink colour" value={color} options={palette} change={paint} /> : null}
       {tool === 'Text' ? <Input label="Type, then tap the photo" max={100} initial={text} change={write} /> : null}
       <RNHostView matchContents={{ vertical: true }}>
-        <View style={{ height, alignItems: 'center' }}>
+        <View style={{ height: editorHeight, alignItems: 'center' }}>
           {image ? (
             <PhotoDOM
               tool={tool}
               color={color}
               text={text}
-              dom={{ style: { width, height }, scrollEnabled: false, unstable_useExpoModulesBridge: false }}
+              onEdit={async (next) => setInk(next)}
+              dom={{
+                style: { width, height: editorHeight },
+                scrollEnabled: false,
+                unstable_useExpoModulesBridge: false,
+              }}
               image={image}
               height={height}
               ink={ink}
@@ -81,8 +99,25 @@ export const PhotoEditor = memo(function PhotoEditor({
             ? 'Markup full. Undo a stroke to draw again.'
             : 'Draw on the photo to mark it up.')}
       </Text>
-      {image ? <ScenePreview image={image} ratio={ratio} polygons={polygons} /> : null}
-      {ink.length ? <ListItem onPress={() => setInk((lines) => lines.slice(0, -1))}>Undo stroke</ListItem> : null}
+      {alignment ? (
+        <Text>{'Photo alignment · ' + alignment.bearing.toFixed(1) + '° · Save the note to keep changes.'}</Text>
+      ) : null}
+      {image ? (
+        <ScenePreview
+          resource={scene}
+          capture={capture}
+          centre={centre}
+          onLocate={onLocate}
+          saved={alignment}
+          onSave={setAlignment}
+          image={image}
+          ratio={ratio}
+          polygons={polygons}
+        />
+      ) : null}
+      {ink.length && tool !== 'Edit' ? (
+        <ListItem onPress={() => setInk((lines) => lines.slice(0, -1))}>Undo stroke</ListItem>
+      ) : null}
     </>
   )
 })

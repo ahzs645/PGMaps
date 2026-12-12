@@ -14,6 +14,7 @@ type Read = {
   form?: boolean
   fieldOnly?: boolean
   binary?: (data: ArrayBuffer) => Promise<import('./notebook').FieldNote[]>
+  capture?: (data: ArrayBuffer) => Promise<import('./alignment').Capture | undefined>
   decode: (data: ArrayBuffer) => string
 }
 export const readFieldFileAtom = toolRuntime
@@ -28,7 +29,7 @@ export const readFieldFileAtom = toolRuntime
           ask.form
             ? { form: readForm(ask.decode(data)) }
             : ask.photo
-              ? { image: photoData(ask.decode(data)) }
+              ? { image: photoData(ask.decode(data)), capture: await ask.capture?.(data) }
               : {
                   notes: ask.fieldOnly
                     ? readNotes(ask.decode(data))

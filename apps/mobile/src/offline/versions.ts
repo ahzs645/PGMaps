@@ -27,9 +27,4 @@ export function validVersions(rows: Version[]) {
     )
   )
 }
-export const planet = 'https://tiles.openfreemap.org/planet'
-export function basemapVersion(url: unknown) {
-  return typeof url === 'string'
-    ? /^https:\/\/tiles\.openfreemap\.org\/planet\/([a-z0-9_-]+)\/\{z\}\/\{x\}\/\{y\}\.pbf$/i.exec(url)?.[1]
-    : undefined
-}
+export { planet, basemapVersion } from '@/lib/fieldNotes/streetTiles'

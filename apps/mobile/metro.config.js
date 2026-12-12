@@ -75,7 +75,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === '@pgmaps/geo-toolkit/calculations/geo')
     return resolve(context, path.join(calculations, 'geo.ts'), platform)
   if (moduleName.startsWith('@/')) return resolve(context, path.join(sharedSrc, moduleName.slice(2)), platform)
-  if (moduleName === '@pgmaps/geo-toolkit/terrain/terrain')
+  if (moduleName === '@pgmaps/geo-toolkit/terrain/terrain' || moduleName === '@pgmaps/geo-toolkit/terrain')
     return resolve(context, path.join(terrain, 'terrain.ts'), platform)
   const fromShared = [sharedSrc, wheel, storyMath].some((root) => context.originModulePath.startsWith(root + path.sep))
   if (fromShared && !moduleName.startsWith('.') && !path.isAbsolute(moduleName))

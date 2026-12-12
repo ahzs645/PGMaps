@@ -4,6 +4,9 @@ import { Fields, Choice, Input } from '../field/Fields'
 import { PhotoEditor } from '../widgets/PhotoEditor'
 import { photoData } from '@/lib/fieldNotes/notebook'
 import { description, surveyId, type Survey } from '../field/survey'
+import { withCameraFix } from '@/lib/fieldNotes/alignment'
+import type { Fix } from '../location/useLocation'
+import { captureFrom } from '@/components/field-notes/cameraCapture'
 import { storeImage } from '../storage/expoStorage'
 import { gridLabel } from '../field/coordinates'
 import { categories, type Category } from '../observations/model'
@@ -36,6 +39,10 @@ export interface RecordTarget {
 }
 
 interface Props {
+  fix?: Fix | null
+  centre?: import('@/lib/geo/mapSketch').LngLat
+  onLocate?: (p: import('@/lib/geo/mapSketch').LngLat) => void
+  scene?: import('@/lib/fieldNotes/scene').Scene
   polygons: import('@/lib/fieldNotes/scene').Rings
   forms: FieldForm[]
   target: RecordTarget | null
@@ -133,7 +140,7 @@ export function RecordSheet(props: Props) {
       const options: ImagePicker.ImagePickerOptions = {
         mediaTypes: ['images'],
         quality: 0.8,
-        exif: false,
+        exif: true,
         base64: true,
       }
       const result = fromCamera
@@ -142,8 +149,10 @@ export function RecordSheet(props: Props) {
       if (result.canceled || !result.assets[0]) return
       const data = result.assets[0].base64
       if (!data) throw Error('The photo could not be read.')
+      const metadata = captureFrom(result.assets[0].exif, result.assets[0])
+      const capture = fromCamera ? withCameraFix(metadata, props.fix, Date.now()) : metadata
       const name = await storeImage(photoData(data), props.newId())
-      setPictures([...pictures, { photo: name }])
+      setPictures([...pictures, { photo: name, capture }])
       show(pictures.length)
     } catch (e) {
       setError(`The photo could not be attached: ${(e as Error).message}`)
@@ -163,7 +172,11 @@ export function RecordSheet(props: Props) {
     checkId !== (original?.checkId ?? null) ||
     pictures.length !== originals.length ||
     pictures.some(
-      (p, i) => p.photo !== originals[i]?.photo || p.caption !== originals[i]?.caption || p.ink !== originals[i]?.ink,
+      (p, i) =>
+        p.photo !== originals[i]?.photo ||
+        p.caption !== originals[i]?.caption ||
+        p.ink !== originals[i]?.ink ||
+        p.alignment !== originals[i]?.alignment,
     )
   const discardIfNew = (name: string) => {
     if (!originals.some((p) => p.photo === name)) props.discardPhoto(name)
@@ -367,8 +380,16 @@ export function RecordSheet(props: Props) {
             />
             <PhotoEditor
               key={selected.photo}
+              scene={props.scene}
+              centre={props.centre}
+              onLocate={props.onLocate}
               polygons={props.polygons}
               name={selected.photo}
+              alignment={selected.alignment}
+              capture={selected.capture}
+              setAlignment={(alignment) =>
+                setPictures((list) => list.map((p) => (p.photo === selected.photo ? { ...p, alignment } : p)))
+              }
               ink={selected.ink ?? []}
               setInk={(update) =>
                 setPictures((list) =>
@@ -399,6 +420,9 @@ export function RecordSheet(props: Props) {
             <ListItem onPress={saving ? undefined : () => attach(false)} leading={<RowIcon name={ROW_ICONS.photos} />}>
               Choose photo
             </ListItem>
+            <Text>
+              New camera photos can include a recent GPS fix. Project files and Field GeoJSON include photo locations.
+            </Text>
           </>
         )}
       </FieldGroup.Section>

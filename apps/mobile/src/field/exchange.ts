@@ -10,11 +10,11 @@ import { deletePhoto, loadImage, storeImage, writeExport } from '../storage/expo
 import type { AppState } from '../storage/state'
 import { applyNotes, entries } from './notes'
 
-export async function collectNotes(state: AppState, only?: string) {
+export async function collectNotes(state: AppState, only?: string, include?: (id: string) => boolean) {
   const notes: FieldNote[] = []
   let size = 0
   for (const [id, { note, photo, morePhotos }] of entries(state)) {
-    if (only !== undefined && only !== id) continue
+    if ((only !== undefined && only !== id) || (include && !include(id))) continue
     if (photo) {
       note.image = await loadImage(photo)
       size += note.image.length
@@ -24,7 +24,13 @@ export async function collectNotes(state: AppState, only?: string) {
       const image = await loadImage(p.photo)
       size += image.length
       if (size > maxFile) throw Error(largeFile)
-      ;(note.morePhotos ??= []).push({ image, caption: p.caption, ink: p.ink })
+      ;(note.morePhotos ??= []).push({
+        image,
+        caption: p.caption,
+        ink: p.ink,
+        capture: p.capture,
+        alignment: p.alignment,
+      })
     }
     notes.push(note)
   }
@@ -74,6 +80,7 @@ export async function installNotes(
   notes: FieldNote[],
   state: AppState,
   update: (edit: (s: AppState) => AppState) => Promise<void>,
+  additional?: (s: AppState) => AppState,
 ) {
   const previous = entries(state)
   const matches = notes.filter((n) => previous.has(n.id))
@@ -111,7 +118,8 @@ export async function installNotes(
     await update((s) => {
       if (s.observations !== state.observations || s.surveys !== state.surveys)
         throw Error('Field notes changed. Please reopen the file.')
-      return applyNotes(s, notes, photos)
+      const updated = applyNotes(s, notes, photos)
+      return additional ? additional(updated) : updated
     })
   } catch (e) {
     for (const name of photos.values()) deletePhoto(name)

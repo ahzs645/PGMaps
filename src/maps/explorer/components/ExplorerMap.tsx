@@ -1,4 +1,5 @@
 import type { StyleSpecification } from 'maplibre-gl'
+import { useProjectStyles } from './projectMapStyles'
 import { FieldNotesLayer } from './FieldNotesLayer'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
@@ -52,6 +53,7 @@ export function ExplorerMap({
   loading = false,
   table,
 }: ExplorerMapProps) {
+  const projectStyles = useProjectStyles(field)
   const mapRef = useRef<MapRef>(null)
   const [noBasemap, setNoBasemap] = useState(false)
   const [drawMode, setDrawMode] = useState(false)
@@ -176,6 +178,7 @@ export function ExplorerMap({
     <div className="h-full w-full relative">
       <PgMap
         ref={mapRef}
+        styles={projectStyles}
         fallbackStyles={offlineStyles}
         onStyleFallback={() => setNoBasemap(true)}
         center={PG_CENTER}
@@ -246,7 +249,7 @@ export function ExplorerMap({
         )}
       </PgMap>
 
-      {field && noBasemap && (
+      {field && !projectStyles && noBasemap && (
         <div
           role="status"
           className="pointer-events-none absolute left-4 top-4 max-w-xs rounded-md bg-background px-3 py-2 text-sm text-foreground shadow"

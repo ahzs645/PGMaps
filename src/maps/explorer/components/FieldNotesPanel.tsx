@@ -5,6 +5,9 @@ import { ArrowLeft, Camera, Download, FolderOpen, MapPin, NotebookPen, Pentagon,
 import { PhotoEditor, AnswerForm, field } from '@/components/field-notes/FieldEditors'
 import { TeamFiles } from '@/components/field-notes/TeamFiles'
 import { ScenePreview } from '@/components/field-notes/ScenePreview'
+import { webMatch } from '@/components/field-notes/webMatch'
+import { OfflineProject } from './OfflineProject'
+import { cameraAtom, photoPointAtom, projectAtom, jumpAtom } from '../state/fieldNotes'
 import { FieldSharing } from './FieldSharing'
 import { palette, album, photos, maxPhotos } from '@/lib/fieldNotes/markup'
 import { formError } from '@/lib/fieldNotes/forms'
@@ -64,6 +67,10 @@ function describe(n: FieldNote) {
 }
 
 export function FieldNotesPanel({ back }: { back: () => void }) {
+  const centre = useAtomValue(cameraAtom)
+  const markPhotoPoint = useAtomSet(photoPointAtom)
+  const project = useAtomValue(projectAtom)
+  const jump = useAtomSet(jumpAtom)
   const forms = useAtomValue(formsAtom)
   const notes = useAtomValue(notebookAtom)
   const setNotes = useAtomSet(notebookAtom)
@@ -108,6 +115,7 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
           ? async (data) => (await import('@/components/field-notes/openPackage')).openPackage(data, forms)
           : undefined,
       photo,
+      capture: photo ? async (data) => (await import('./readCapture')).readCapture(data) : undefined,
       newId: () => crypto.randomUUID(),
       at: new Date().toISOString(),
       decode: photo ? encodePhoto : (data) => new TextDecoder('utf-8', { fatal: true }).decode(data),
@@ -119,7 +127,12 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
     if (result.image) {
       const image = result.image
       setDraft((d) =>
-        d ? { ...d, item: { ...d.item, ...album('image', [...photos('image', d.item), { image }]) } } : null,
+        d
+          ? {
+              ...d,
+              item: { ...d.item, ...album('image', [...photos('image', d.item), { image, capture: result.capture }]) },
+            }
+          : null,
       )
     } else if (result.notes) {
       const incoming = result.notes
@@ -362,11 +375,18 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
             <AnswerForm forms={forms} s={item.submission} change={(submission) => patch({ submission })} />
             {pictures.map((p, i) => (
               <PhotoEditor
+                match={webMatch}
+                centre={centre ? [centre.lng, centre.lat] : undefined}
                 key={String(i) + p.image.slice(-32)}
                 polygons={mergeNotes(notes, [item])
                   .filter((n) => n.kind === 'polygon')
                   .map((n) => n.points)}
                 photo={p}
+                scene={project.scene}
+                onLocate={([lng, lat]) => {
+                  markPhotoPoint([lng, lat])
+                  jump({ lng, lat, z: 16 })
+                }}
                 update={(next) =>
                   patch(
                     album(
@@ -475,6 +495,7 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
               </div>
             )}
           </SidebarSection>
+          <OfflineProject />
           <FieldSharing />
           <TeamFiles
             notes={notes}
@@ -484,7 +505,14 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
             }}
           />
           <SidebarSection title="Visual Quality">
-            <ScenePreview polygons={notes.filter((n) => n.kind === 'polygon').map((n) => n.points)} />
+            <ScenePreview
+              resource={project.scene}
+              onLocate={([lng, lat]) => {
+                markPhotoPoint([lng, lat])
+                jump({ lng, lat, z: 16 })
+              }}
+              polygons={notes.filter((n) => n.kind === 'polygon').map((n) => n.points)}
+            />
           </SidebarSection>
           <SidebarSection title="Add to map">
             <div className="flex flex-wrap gap-2">
