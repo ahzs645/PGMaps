@@ -10,7 +10,14 @@ import { explorer, food, parks, transit } from './local'
 import { communityData, census, drought } from './regions'
 import { reader, type Reader } from './source'
 
-export type Dataset = { places: Place[]; note?: string; choices?: string[]; select?: (i: number) => Dataset }
+import type { Version } from '../offline/versions'
+export type Dataset = {
+  versions?: Version[]
+  places: Place[]
+  note?: string
+  choices?: string[]
+  select?: (i: number) => Dataset
+}
 type Read = (r: Reader) => Promise<Dataset>
 type Props = Record<string, unknown>
 
@@ -304,6 +311,8 @@ const sources: Record<MapAppId, Read> = {
     note: 'Zoom in and tap a screened parcel for its PID and region. Research candidates only. Verify access separately.',
   }),
 }
-export function readDataset(id: MapAppId, signal: AbortSignal) {
-  return sources[id](reader(signal))
+export async function readDataset(id: MapAppId, signal: AbortSignal): Promise<Dataset> {
+  const versions: Version[] = []
+  const data = await sources[id](reader(signal, versions))
+  return versions.length ? { ...data, versions } : data
 }

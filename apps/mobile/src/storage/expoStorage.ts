@@ -10,6 +10,8 @@
  * last good copy. A state file that cannot be read whole is kept aside under a dated name and never
  * overwritten; the app starts empty and says so.
  */
+import { toByteArray } from 'base64-js'
+import { imageBody, maxImage, photoData, imageHint } from '@/lib/fieldNotes/notebook'
 import { Directory, File, Paths } from 'expo-file-system'
 import { PMTILES_HEADER_BYTES, readPmtilesHeader, type PmtilesHeader } from '../basemap/pmtilesHeader'
 import { EMPTY_STATE, parseAppState, serializeAppState, type AppState } from './state'
@@ -48,15 +50,27 @@ export async function saveState(state: AppState): Promise<void> {
   await next.move(new File(dir, 'state.json'), { overwrite: true })
 }
 
-/** Copies a photo the picker or camera made into the app's own folder; returns its file name. */
-export async function keepPhoto(uri: string, id: string): Promise<string> {
-  const source = new File(uri)
-  const extension = /\.(jpe?g|png|heic|webp)$/i.exec(source.name)?.[1]?.toLowerCase() ?? 'jpg'
-  const name = safeName(`${id}.${extension}`)
-  await source.copy(new File(ensure(photosDir()), name), { overwrite: true })
+export async function loadImage(name: string) {
+  const file = new File(photosDir(), name)
+  if (!file.exists) throw Error('A saved photo is missing. Remove it or choose a replacement.')
+  if (file.size > maxImage) throw Error(imageHint)
+  return photoData(await file.base64())
+}
+export async function storeImage(image: string, id: string) {
+  const bytes = toByteArray(imageBody(image))
+  const name =
+    safeName(id) +
+    '.' +
+    (image.startsWith('data:image/png') ? 'png' : image.startsWith('data:image/webp') ? 'webp' : 'jpg')
+  const file = new File(ensure(photosDir()), name)
+  try {
+    await file.write(bytes)
+  } catch (e) {
+    if (file.exists) file.delete()
+    throw e
+  }
   return name
 }
-
 export function photoUri(name: string): string {
   return new File(photosDir(), name).uri
 }

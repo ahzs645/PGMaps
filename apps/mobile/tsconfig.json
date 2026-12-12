@@ -5,11 +5,25 @@
     "allowJs": false,
     "allowImportingTsExtensions": true,
     "paths": {
+      "@pgmaps/geo-toolkit/index-lab/scoring": ["../../packages/geo-toolkit/src/index-lab/scoring.ts"],
+      "@pgmaps/geo-toolkit/format": ["../../packages/geo-toolkit/src/format/index.ts"],
+      "@pgmaps/geo-toolkit/stories/model/types": ["../../packages/geo-toolkit/src/stories/model/types.ts"],
+      "@pgmaps/geo-toolkit/stories/storyScene": ["../../packages/geo-toolkit/src/stories/storyScene.ts"],
+      "@pgmaps/geo-toolkit/projects/storyTypes": ["../../packages/geo-toolkit/src/projects/storyTypes.ts"],
       "@/*": ["../../src/*"],
       "@pgmaps/geo-toolkit/terrain/terrain": ["../../packages/geo-toolkit/src/terrain/terrain.ts"],
       "@pgmaps/geo-toolkit/calculations/geo": ["../../packages/geo-toolkit/src/calculations/geo.ts"]
     },
     "types": ["geojson", "vite/client"]
   },
-  "include": ["index.ts", "modules/**/*.ts", "src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "app.config.ts", "vitest.config.mts"]
+  "include": [
+    "../../src/maps/project-story/adapters/nativeClimate.d.ts",
+    "index.ts",
+    "modules/**/*.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "test/**/*.ts",
+    "app.config.ts",
+    "vitest.config.mts"
+  ]
 }

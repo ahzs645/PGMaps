@@ -9,10 +9,10 @@ import {
   parseTransitStops,
 } from '@/maps/scorebuilder/lib/transitStops'
 import { point, type Place } from '@/lib/mapApps/places'
-import { withBase, type Reader } from './source'
+import { type Reader } from './source'
 
-export async function food({ signal }: Reader): Promise<Place[]> {
-  const rows = await loadRestaurants((path, init) => fetch(withBase(path), init), RESTAURANT_SOURCE_PATHS, signal)
+export async function food({ signal, raw }: Reader): Promise<Place[]> {
+  const rows = await loadRestaurants(raw, RESTAURANT_SOURCE_PATHS, signal)
   return rows.flatMap((r) => {
     const geometry = point(r.longitude, r.latitude)
     if (!geometry) return []

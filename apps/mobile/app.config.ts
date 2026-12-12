@@ -91,15 +91,15 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
         'expo-location',
         {
           locationWhenInUsePermission: LOCATION,
-          // Foreground only: no "Always" location, no motion activity, no request to raise accuracy later.
-          locationAlwaysAndWhenInUsePermission: false,
+          locationAlwaysAndWhenInUsePermission:
+            'A background track you start records your route while the screen is locked. Return to Measurements to stop. Tracks stay on this device until you share them.',
           locationAlwaysPermission: false,
           motionUsagePermission: false,
           locationFullAccuracyPermission: false,
           isAndroidMotionActivityEnabled: false,
-          isIosBackgroundLocationEnabled: false,
-          isAndroidBackgroundLocationEnabled: false,
-          isAndroidForegroundServiceEnabled: false,
+          isIosBackgroundLocationEnabled: true,
+          isAndroidBackgroundLocationEnabled: true,
+          isAndroidForegroundServiceEnabled: true,
         },
       ],
       ['expo-image-picker', { cameraPermission: CAMERA, photosPermission: PHOTOS, microphonePermission: false }],

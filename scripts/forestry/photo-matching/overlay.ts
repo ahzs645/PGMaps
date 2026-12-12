@@ -1,7 +1,7 @@
 /**
  * Stage 6: proposed changes drawn into the photo. Takes map GeoJSON (polygons are treated as blocks, lines as roads
  * of `roadWidthM`, default 12 m) and draws each with the case's camera:
- *   overlay-outline.jpg   — outline solid where the camera sees its ground and dotted where terrain hides it, with the
+ *   overlay-outline.jpg   — visible outline fading with camera distance, with the
  *                           seen ground filled;
  *   overlay-after.jpg     — an illustration of the change: seen ground inside a block or road toned to cleared ground,
  *                           keeping the photo's own light and shade;
@@ -127,7 +127,7 @@ actx.putImageData(pixels, 0, 0)
 octx.font = '15px sans-serif'
 const solve = c.results?.solve as { groups?: Array<{ name: string; heldOut: number; mPerPx: number }> } | undefined
 const accuracy = solve?.groups?.length ? `held-out ${solve.groups.map((g) => `${g.name} ${fmt(g.heldOut * g.mPerPx, 0)} m`).join(', ')}` : 'no controls measured: skyline and GPS only'
-const caption = [`camera: ${rec.source}; ${accuracy}`, 'solid: in sight of the camera; dotted: hidden by terrain. Trees in front are not modelled.']
+const caption = [`camera: ${rec.source}; ${accuracy}`, 'Visible lines fade with distance. Terrain hides lines behind it. Trees in front are not modelled.']
 caption.forEach((t, i) => {
   octx.fillStyle = 'rgba(0,0,0,0.6)'
   octx.fillRect(0, frame.height - 44 + i * 22, frame.width, 22)

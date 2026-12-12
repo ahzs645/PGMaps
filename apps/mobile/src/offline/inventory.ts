@@ -67,10 +67,20 @@ export function freshness(a: Area, now: Date) {
   return { label: saved, review: days >= 30 || days < 0, source }
 }
 
-export type InventoryOrder = 'new' | 'size' | 'old' | 'review'
-export function inventory(areas: Area[], now: Date, order: InventoryOrder) {
+export type InventoryOrder = 'new' | 'size' | 'old' | 'review' | 'updates'
+export function inventory(
+  areas: Area[],
+  now: Date,
+  order: InventoryOrder,
+  checks?: ReadonlyMap<string, { changed: boolean }>,
+) {
   const all = areas.map((area) => ({ area, ...freshness(area, now) }))
-  const rows = order === 'review' ? all.filter((row) => row.review) : all.slice()
+  const rows =
+    order === 'updates'
+      ? all.filter((row) => checks?.get(row.area.id)?.changed)
+      : order === 'review'
+        ? all.filter((row) => row.review)
+        : all.slice()
   rows.sort(({ area: a }, { area: b }) =>
     order === 'size' ? b.bytes - a.bytes : (order === 'new' ? -1 : 1) * (Date.parse(a.savedAt) - Date.parse(b.savedAt)),
   )

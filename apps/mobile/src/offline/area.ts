@@ -1,3 +1,4 @@
+import { validVersions, type Version } from './versions'
 import { validDataDate, type DataDate } from './inventory'
 import { MAP_APPS, type MapAppId } from '@/lib/mapApps/catalogue'
 import { validCamera, type MapCamera } from '@/lib/mapApps/links'
@@ -15,12 +16,21 @@ export type Area = View & {
   mode: MapAppId
   savedAt: string
   dataDate?: DataDate
+  versions?: Version[]
+  basemapVersion?: string
   note?: string
   records: number
   tiles: number
   bytes: number
 }
-export type Selection = View & { toolName?: string; mode: MapAppId; places: Place[]; note?: string; reason?: string }
+export type Selection = View & {
+  versions?: Version[]
+  toolName?: string
+  mode: MapAppId
+  places: Place[]
+  note?: string
+  reason?: string
+}
 export type Tile = { z: number; x: number; y: number; id: number }
 export const validId = (id: string) => typeof id === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
 
@@ -53,6 +63,9 @@ export function validArea(a: Area) {
     a.tiles <= MAX_TILES &&
     a.bytes <= MAX_BYTES &&
     (a.tiles > 0 || a.records > 0) &&
+    (a.versions === undefined || validVersions(a.versions)) &&
+    (a.basemapVersion === undefined ||
+      (typeof a.basemapVersion === 'string' && /^[a-z0-9_-]{1,100}$/i.test(a.basemapVersion))) &&
     (a.dataDate === undefined || validDataDate(a.dataDate)) &&
     (a.note === undefined || typeof a.note === 'string')
   )

@@ -447,6 +447,7 @@ export function NotesToolbar({
   visible,
   onVisible,
   count,
+  exchange,
   onClose,
   disabled,
 }: {
@@ -459,6 +460,7 @@ export function NotesToolbar({
   visible: boolean
   onVisible: (visible: boolean) => void
   count: number
+  exchange?: React.ReactNode
   onClose: () => void
   disabled?: boolean
 }) {
@@ -504,6 +506,7 @@ export function NotesToolbar({
       >
         {visible ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
       </Button>
+      {exchange}
       <Button size="icon-xs" variant="ghost" aria-label="Close notes bar" onClick={onClose}>
         <X className="size-3.5" />
       </Button>

@@ -18,15 +18,18 @@ import {
 } from '../shared/roadDesigner'
 import { observationTexts } from './exportKml'
 
+import type { Details, Category } from '@/lib/fieldNotes/notebook'
+export { categories, type Category } from '@/lib/fieldNotes/notebook'
 export type PositionSource = 'gps' | 'map'
 
-export interface PhoneObservation {
+export interface PhoneObservation extends Details {
   /** Made on the phone once; written as the placemark id and `obs_id`, never changed. */
   id: string
   /** The pack's issue id it was recorded under, or null when no pack was open. */
   issueId: string | null
   /** The check it answers, chosen by the crew; null for a free note. */
   checkId: string | null
+  category?: Category
   note: string
   /** Longitude, latitude (WGS84). */
   coordinate: Coordinate
@@ -45,6 +48,7 @@ export const NOTE_MAX_CHARS = FIELD_REVIEW_LIMITS.text
 export interface ObservationDraft {
   issueId: string | null
   checkId: string | null
+  category?: Category
   note: string
   coordinate: Coordinate
   source: PositionSource
@@ -62,6 +66,7 @@ export function makeObservation(draft: ObservationDraft, id: string, now: Date):
     id,
     issueId: draft.issueId,
     checkId: draft.issueId ? draft.checkId : null,
+    ...(draft.category ? { category: draft.category } : {}),
     note: draft.note.trim().slice(0, NOTE_MAX_CHARS),
     coordinate: [round7(draft.coordinate[0]), round7(draft.coordinate[1])],
     source: draft.source,
@@ -97,7 +102,8 @@ export function previewObservation(issues: readonly FieldIssue[], o: PhoneObserv
 export function describeStation(issue: FieldIssue, c: StationCandidate): string {
   const before = [...issue.ticks].reverse().find((t) => t.chainage <= c.chainage)
   const after = issue.ticks.find((t) => t.chainage > c.chainage)
-  const side = Math.abs(c.offset) < 1 ? 'on the line' : `${Math.round(Math.abs(c.offset))} m ${c.offset < 0 ? 'left' : 'right'}`
+  const side =
+    Math.abs(c.offset) < 1 ? 'on the line' : `${Math.round(Math.abs(c.offset))} m ${c.offset < 0 ? 'left' : 'right'}`
   const where = before && after ? `between ${before.label} and ${after.label}` : before ? `past ${before.label}` : ''
   return `about ${Math.round(c.chainage)} m along ${issue.label}${where ? ` (${where})` : ''}, ${side}`
 }

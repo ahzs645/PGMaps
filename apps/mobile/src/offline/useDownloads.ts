@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert } from 'react-native'
 import type { AppState } from '../storage/state'
 import { cleanStaging, removeFiles, writeArea } from './files'
+import type { Check } from './checkUpdates'
 import type { Area } from './area'
 import type { Download, Progress } from './transfer'
 
 const emptyAreas: Area[] = []
 export function useDownloads(state: AppState | null, update: (edit: (s: AppState) => AppState) => Promise<void>) {
+  const [checks] = useState(() => new Map<string, Check>())
   const areas = state?.areas ?? emptyAreas
   const offline = areas.find((a) => a.id === state?.activeArea)
   const [progress, setProgress] = useState<Progress>()
@@ -55,5 +57,5 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
       Alert.alert('Could not remove download', String(e))
     }
   }
-  return { areas, offline, start, progress, cancel: () => job.current?.abort(), remove }
+  return { areas, checks, offline, start, progress, cancel: () => job.current?.abort(), remove }
 }

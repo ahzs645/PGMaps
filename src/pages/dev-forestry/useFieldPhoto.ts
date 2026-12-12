@@ -1969,6 +1969,7 @@ export function useFieldPhoto({
     id: string,
     angles: { bearing: number; pitch: number; roll: number; hfov?: number },
     signal: AbortSignal,
+    refresh = false,
   ) => {
     const photo = photoById(id)
     if (!photo || !positioned(photo)) return
@@ -1983,6 +1984,8 @@ export function useFieldPhoto({
         signal,
       )
       const bounds = photoSeenBounds(buffer)
+      // A completed check can include individual service errors. “Read again” must reach those sources.
+      if (bounds && refresh) caches.features.delete(featuresKey(bounds))
       const reads = bounds
         ? await caches.features.getOrCreate(
             featuresKey(bounds),
@@ -3952,6 +3955,7 @@ export function useFieldPhoto({
         own.id,
         { bearing: own.pose.bearing, pitch: own.pose.pitch, roll: own.pose.roll },
         new AbortController().signal,
+        true,
       )
     } catch {
       /* Kept on the photo as failed. */

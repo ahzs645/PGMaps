@@ -1,0 +1,127 @@
+import {
+  GeoJSONSource,
+  VectorSource,
+  RasterSource,
+  Layer,
+  type FillLayerSpecification,
+  type CircleLayerSpecification,
+  type LineLayerSpecification,
+  type FilterSpecification,
+} from '@maplibre/maplibre-react-native'
+import { Alert } from 'react-native'
+import { memo } from 'react'
+import { featureDetails, type Frame, type PaintedLayer } from './sources'
+
+// Use the shared MapLibre expressions directly. Native sources clone their immediate children to bind the source ID.
+function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
+  const { source, style } = entry
+  const { layer: l } = style
+  function select(feature?: GeoJSON.Feature) {
+    if (!feature?.properties) return
+    const { title, detail } = featureDetails(entry, feature.properties)
+    Alert.alert(title, detail)
+  }
+  const props = { 'source-layer': l.sourceLayer, filter: style.filter as FilterSpecification | undefined }
+  const geometry = l.geometry
+  const children =
+    geometry === 'point'
+      ? [
+          <Layer
+            key="point"
+            id={id + '-points'}
+            type="circle"
+            {...props}
+            paint={
+              {
+                'circle-radius': l.circleRadius ?? 5,
+                'circle-color': style.fillColor,
+                'circle-opacity': style.fillOpacity,
+                'circle-stroke-color': style.lineColor,
+                'circle-stroke-width': style.lineWidth,
+              } as CircleLayerSpecification['paint']
+            }
+          />,
+        ]
+      : [
+          geometry !== 'line' ? (
+            <Layer
+              key="area"
+              id={id + '-areas'}
+              type="fill"
+              {...props}
+              paint={
+                { 'fill-color': style.fillColor, 'fill-opacity': style.fillOpacity } as FillLayerSpecification['paint']
+              }
+            />
+          ) : null,
+          style.lineOpacity > 0 ? (
+            <Layer
+              key="line"
+              id={id + '-lines'}
+              type="line"
+              {...props}
+              paint={
+                {
+                  'line-color': style.lineColor,
+                  'line-opacity': style.lineFeatureOpacity ?? style.lineOpacity,
+                  'line-width': style.lineWidth,
+                } as LineLayerSpecification['paint']
+              }
+            />
+          ) : null,
+        ]
+  if (entry.raster) {
+    const { opacity, ...tiles } = entry.raster
+    return (
+      <RasterSource id={id} {...tiles}>
+        <Layer id={id + '-imagery'} type="raster" paint={{ 'raster-opacity': opacity }} />
+      </RasterSource>
+    )
+  }
+  if (source)
+    return (
+      <GeoJSONSource id={id} data={source} onPress={(e) => select(e.nativeEvent.features[0])}>
+        {children}
+      </GeoJSONSource>
+    )
+  return (
+    <VectorSource id={id} url={'pmtiles://' + l.data} onPress={(e) => select(e.nativeEvent.features[0])}>
+      {children}
+    </VectorSource>
+  )
+}
+export const ProjectLayers = memo(function ProjectLayers({ frame }: { frame: Frame }) {
+  return (
+    <>
+      {frame.layers.map((entry, i) => {
+        const id =
+          'story-' +
+          i +
+          (entry.raster ? '-imagery-' : entry.source ? '' : '-vector-') +
+          (entry.source ? '' : entry.style.layer.id)
+        return <FeatureLayer key={id} id={id} entry={entry} />
+      })}
+      {frame.pins.features.length ? (
+        <GeoJSONSource
+          id="chapter-places"
+          data={frame.pins}
+          onPress={(e) => {
+            const p = e.nativeEvent.features[0]?.properties
+            if (p) Alert.alert(String(p.label), String(p.note ?? ''))
+          }}
+        >
+          <Layer
+            id="chapter-place-dots"
+            type="circle"
+            paint={{
+              'circle-color': ['get', 'color'],
+              'circle-radius': 7,
+              'circle-stroke-color': 'white',
+              'circle-stroke-width': 2,
+            }}
+          />
+        </GeoJSONSource>
+      ) : null}
+    </>
+  )
+})

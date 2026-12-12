@@ -1,6 +1,7 @@
 import { gunzipSync, strFromU8, strToU8 } from 'fflate'
 import { ONLINE_LABEL_FONT, ONLINE_STYLE_CREDIT } from '../basemap/styles'
 import { archivePrefix, PREFIX, type Entry } from './archive'
+import { basemapVersion, planet } from './versions'
 import { MAX_BYTES, planTiles, type Detail, type Selection } from './area'
 
 export type Progress = { done: number; total: number; bytes: number }
@@ -61,15 +62,12 @@ export async function transfer(
     await out.write('records.json', raw)
   }
   report()
+  let version: string | undefined
   if (zoom) {
-    const info = JSON.parse(strFromU8(await read(host + '/planet')))
+    const info = JSON.parse(strFromU8(await read(planet)))
     const template = info?.tiles?.[0]
-    if (
-      typeof template !== 'string' ||
-      !/^https:\/\/tiles\.openfreemap\.org\/planet\/[a-z0-9_-]+\/\{z\}\/\{x\}\/\{y\}\.pbf$/i.test(template) ||
-      !Array.isArray(info.vector_layers) ||
-      !(info.maxzoom >= zoom)
-    )
+    version = basemapVersion(template)
+    if (!version || !Array.isArray(info.vector_layers) || !(info.maxzoom >= zoom))
       throw Error('The basemap source has changed. Try again later.')
     const metadata = strToU8(JSON.stringify({ vector_layers: info.vector_layers, attribution: ONLINE_STYLE_CREDIT }))
     add(PREFIX + metadata.length)
@@ -86,7 +84,9 @@ export async function transfer(
     for (let i = 0; i < count; i += 2) {
       const pair = tiles.slice(i, i + 2)
       const bodies = await Promise.all(
-        pair.map(({ z, x, y }) => read(template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)))),
+        pair.map(({ z, x, y }) =>
+          read(template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))),
+        ),
       )
       for (const [j, body] of bodies.entries()) {
         add(body.length)
@@ -101,5 +101,5 @@ export async function transfer(
     await out.finish(archivePrefix(entries, bounds, zoom, metadata.length))
   }
   check()
-  return { bytes, tiles: count, records: includeData ? places.length : 0 }
+  return { bytes, basemapVersion: version, tiles: count, records: includeData ? places.length : 0 }
 }

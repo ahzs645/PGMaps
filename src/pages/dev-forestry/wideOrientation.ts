@@ -104,6 +104,12 @@ export const MAX_LENS_STEPS = 7
 const wrap = (degrees: number) => ((degrees % 360) + 360) % 360
 const headingGap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180)
 
+/** Missing terrain (NaN) pays the same full degree as a ray well away from the horizon. */
+function columnLoss(difference: number): number {
+  const cost = difference < 0 ? -3 * difference : difference
+  return cost < 1 ? cost : 1
+}
+
 function withRunnerUp(best: WideSearchResult, runnerUp: SkylineCandidate | null): WideSearchResult {
   const ambiguous = !!runnerUp && runnerUp.meanLoss - best.meanLoss < AMBIGUOUS_LOSS_GAP
   return { ...best, runnerUp, ambiguous, trustworthy: best.fit.trustworthy && !ambiguous }
@@ -216,9 +222,15 @@ function searchAtLens(input: WideSearchInput): WideSearchResult | null {
       elevation[i] = Math.atan2(up, Math.hypot(east, north)) / RAD
     }
   }
-  const columnLoss = (i: number, slot: number) => {
-    const d = elevation[i] - horizon[slot % SLOTS]
-    return Number.isNaN(d) ? 1 : Math.min(1, d < 0 ? -3 * d : d)
+  // Wrap once per ray. A coarse sweep shifts by at most one turn, even when it crosses north.
+  const repeated = new Float64Array(2 * SLOTS)
+  repeated.set(horizon)
+  repeated.set(horizon, SLOTS)
+  let lowest = Infinity
+  let highest = -Infinity
+  for (const angle of horizon) {
+    if (angle < lowest) lowest = angle
+    if (angle > highest) highest = angle
   }
   const regularSteps = (range: Range, step: number) =>
     Array.from({ length: Math.ceil((range[1] - range[0]) / step) + 1 }, (_, i) =>
@@ -230,12 +242,32 @@ function searchAtLens(input: WideSearchInput): WideSearchResult | null {
     for (const pitch of pitches) {
       if (cancelled?.()) return null
       rays(pitch, roll)
-      for (let i = 0; i < n; i++) slots[i] = Math.round((headings[0].bearing + offset[i]) / HORIZON_STEP) + SLOTS
-      headings.forEach((heading, h) => {
-        let loss = 0
-        for (let i = 0; i < n && loss < heading.meanLoss; i++) loss += columnLoss(i, slots[i] + h * HEADING_SLOTS)
-        if (loss < heading.meanLoss) Object.assign(heading, { pitch, roll, meanLoss: loss })
-      })
+      // A ray far enough above the highest ridge or below the lowest costs 1 at every heading.
+      // Their count bounds the loss from below. Only skip a leading run when adding the actual
+      // losses so floating-point addition and tie breaking stay in the original column order.
+      let unavoidable = 0
+      let first = 0
+      for (let i = 0; i < n; i++) {
+        slots[i] = (Math.round((headings[0].bearing + offset[i]) / HORIZON_STEP) + SLOTS) % SLOTS
+        if (elevation[i] - highest >= 1 || -3 * (elevation[i] - lowest) >= 1) {
+          unavoidable++
+          if (i === first) first++
+        }
+      }
+      for (let h = 0; h < headings.length; h++) {
+        const heading = headings[h]
+        if (unavoidable >= heading.meanLoss) continue
+        const shift = h * HEADING_SLOTS
+        let loss = first
+        for (let i = first; i < n && loss < heading.meanLoss; i++) {
+          loss += columnLoss(elevation[i] - repeated[slots[i] + shift])
+        }
+        if (loss < heading.meanLoss) {
+          heading.pitch = pitch
+          heading.roll = roll
+          heading.meanLoss = loss
+        }
+      }
     }
     onProgress?.((r + 1) / rolls.length)
   }
@@ -257,7 +289,10 @@ function searchAtLens(input: WideSearchInput): WideSearchResult | null {
         rays(pitch, roll)
         for (const bearing of bearings) {
           let loss = 0
-          for (let i = 0; i < n; i++) loss += columnLoss(i, Math.round((bearing + offset[i]) / HORIZON_STEP) + SLOTS)
+          for (let i = 0; i < n; i++) {
+            const slot = Math.round((bearing + offset[i]) / HORIZON_STEP) + SLOTS
+            loss += columnLoss(elevation[i] - horizon[slot % SLOTS])
+          }
           const meanLoss = loss / n
           if (meanLoss < best.meanLoss) best = { bearing: wrap(bearing), pitch, roll, meanLoss }
         }

@@ -50,6 +50,6 @@ export async function projects(r: Reader): Promise<Dataset> {
   }
   return {
     places,
-    note: 'Open a project to read its guide or save a copy. Interactive layers and editing open on the web.',
+    note: 'Open a project to explore its map and guide. Save the guide to read offline.',
   }
 }

@@ -18,7 +18,13 @@ import { textOps, labelOps, type FigureLabel } from '@/lib/mapSheet/callouts'
 import type { DrawOp, Point } from '@/lib/mapSheet/drawOps'
 import { pointSymbolOps, type LineSymbol, type SheetSymbol } from '@/lib/mapSheet/symbols'
 
-import type { PhotoFeature, PhotoFeaturePaths, BearingTick, DistanceContour } from './photoOverlay'
+import {
+  visiblePhotoLines,
+  type PhotoFeature,
+  type PhotoFeaturePaths,
+  type BearingTick,
+  type DistanceContour,
+} from './photoOverlay'
 import { PHOTO_FEATURE_SOURCES, type Box, type PhotoFeatureReads } from './photoFeatures'
 import {
   PHOTO_SYMBOL_REFERENCE_WIDTH_POINTS,
@@ -29,11 +35,33 @@ import {
   type PhotoLayerId,
 } from './photoLayers'
 import { preparePickLayer, type PhotoPickLayer } from './photoPick'
+import { closestOnPhotoSegment } from '@/lib/fieldNotes/photoSheet'
 import type { ForestryScene } from './scene'
 import type { PolygonGeometry } from './visibility'
 
 /** A feature as drawn, with the properties its layer chooses a symbol by. */
 export type DrawnFeature = { paths: PhotoFeaturePaths; properties?: Record<string, unknown> }
+
+/** A tap next to a visible line can identify it without changing the ground reading under the tap. */
+export function photoLineAt(drawn: readonly DrawnFeature[], x: number, y: number, radius: number) {
+  let best = radius * radius
+  let found: PhotoFeaturePaths | null = null
+  for (const { paths } of drawn) {
+    if (!isPhotoLayerId(paths.layer)) continue
+    const layer = photoLayer(paths.layer)
+    if (!layer.pickable || layer.candidate || layer.geometry !== 'line') continue
+    for (const part of paths.visibleParts) {
+      for (let i = 1; i < part.length; i++) {
+        const { distance2 } = closestOnPhotoSegment(x, y, part[i - 1], part[i])
+        if (distance2 <= best) {
+          best = distance2
+          found = paths
+        }
+      }
+    }
+  }
+  return found
+}
 
 export type PhotoDrawInput = {
   photoWidth: number
@@ -159,9 +187,17 @@ const simplifyParts = (parts: Point[][], tolerance: number) =>
     })
 
 /** Every stroke of a symbol along parts, dotted when hidden. */
-function strokeOps(parts: Point[][], symbol: Parameters<typeof photoStrokes>[0], k: number, hidden: boolean) {
+function strokeOps(
+  parts: Point[][],
+  symbol: Parameters<typeof photoStrokes>[0],
+  k: number,
+  hidden: boolean,
+  opacity = 1,
+) {
   if (!parts.length) return []
-  return photoStrokes(symbol, k, hidden).map((stroke): DrawOp => ({ op: 'path', parts, closed: false, stroke }))
+  return photoStrokes(symbol, k, hidden, opacity).map(
+    (stroke): DrawOp => ({ op: 'path', parts, closed: false, stroke }),
+  )
 }
 
 /** Layers whose features are named on the photo, and whether as the leading label. */
@@ -254,8 +290,10 @@ export function photoDrawOps(input: PhotoDrawInput): PhotoDraw {
     // A layer that is neither built in nor added with a symbol has nothing to be drawn with.
     if (!added && !isPhotoLayerId(layer)) continue
     const symbol = added ?? photoLayerSymbol(layer as PhotoLayerId, properties ?? {}, input.styleId)
-    group(`${layer}|hidden`, strokeOps(fit(paths.hiddenParts), symbol, k, true))
-    group(`${layer}|seen`, strokeOps(fit(paths.visibleParts), symbol, k, false))
+    if (on.hiddenLines) group(`${layer}|hidden`, strokeOps(fit(paths.hiddenParts), symbol, k, true))
+    for (const { points, opacity } of visiblePhotoLines(paths)) {
+      group(`${layer}|seen`, strokeOps(fit([points]), symbol, k, false, opacity))
+    }
     if (symbol.kind === 'point')
       for (const marker of paths.markers)
         if (marker.visible) markers.push(...pointSymbolOps(symbol, marker.x * s, marker.y * s, k))

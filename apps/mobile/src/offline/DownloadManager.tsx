@@ -1,4 +1,6 @@
 import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
+import { Progress } from '../components/native/Progress'
+import { checkSummary } from './progress'
 import { Alert } from 'react-native'
 import { useEffect, useMemo, useState } from 'react'
 import type { Place } from '@/lib/mapApps/places'
@@ -9,6 +11,7 @@ import type { Workspace } from '../maps/useMapWorkspace'
 import { sizeLabel, type Area } from './area'
 import { DownloadAction } from './DownloadPanels'
 import { availableSpace, downloadFiles, readArea } from './files'
+import { useUpdateChecks } from './useUpdateChecks'
 import { dataDate, inventory, type DataDate, type InventoryOrder } from './inventory'
 
 export function DownloadsLink({ w }: { w: Workspace }) {
@@ -49,6 +52,8 @@ function contents(a: Area) {
 }
 export function DownloadManager({ w }: { w: Workspace }) {
   const { areas, remove, offline } = w.downloads
+  const { checks, running, refresh, batch } = useUpdateChecks(areas, !!offline, w.downloads.checks)
+  const updated = areas.filter((a) => checks.get(a.id)?.changed).length
   const [order, sort] = useState<InventoryOrder>('new')
   const [opened, expand] = useState<string>()
   const [now, tick] = useState(() => new Date())
@@ -85,8 +90,9 @@ export function DownloadManager({ w }: { w: Workspace }) {
         areas.map((a) => (legacyDates[a.id] ? { ...a, dataDate: legacyDates[a.id] } : a)),
         now,
         order,
+        checks,
       ),
-    [areas, now, order, legacyDates],
+    [areas, now, order, legacyDates, checks],
   )
   const free = useMemo(() => availableSpace(), [areas, now])
   const item = rows.find(({ area }) => area.id === opened)
@@ -121,6 +127,7 @@ export function DownloadManager({ w }: { w: Workspace }) {
   }
   if (item) {
     const a = item.area
+    const checked = checks.get(a.id)
     return (
       <>
         <FieldGroup.Section>
@@ -163,6 +170,20 @@ export function DownloadManager({ w }: { w: Workspace }) {
           </ListItem>
         </FieldGroup.Section>
         <FieldGroup.Section title="Data freshness">
+          {batch && !offline ? (
+            <>
+              <Text>{'Checking for updates · ' + batch.done + ' of ' + batch.total}</Text>
+              <Progress value={batch.done / batch.total} />
+            </>
+          ) : checked ? (
+            <>
+              <Text textStyle={{ fontWeight: '600' }}>{checked.label}</Text>
+              <Text>{checked.detail}</Text>
+              <Text>{'Checked ' + new Date(checked.at).toLocaleString()}</Text>
+            </>
+          ) : (
+            <Text>{running ? 'Checking versions…' : 'No version check yet.'}</Text>
+          )}
           <Text textStyle={{ fontWeight: '600' }}>{item.label}</Text>
           {project?.facts?.guide?.updated ? <Text>{'Project edition · ' + project.facts.guide.updated}</Text> : null}
           {item.source ? <Text>{item.source}</Text> : null}
@@ -200,6 +221,33 @@ export function DownloadManager({ w }: { w: Workspace }) {
         >
           {sizeLabel(bytes) + ' used'}
         </ListItem>
+        {areas.length ? (
+          offline ? (
+            <Text>Version checks pause while using an offline map.</Text>
+          ) : batch ? (
+            <>
+              <ListItem
+                testID="checking-updates"
+                leading={<RowIcon name={ROW_ICONS.update} />}
+                supportingText={<Supporting>{batch.done + ' of ' + batch.total + ' checked'}</Supporting>}
+              >
+                Checking for updates…
+              </ListItem>
+              <Progress value={batch.done / batch.total} />
+            </>
+          ) : (
+            <ListItem
+              testID="refresh-check"
+              leading={<RowIcon name={ROW_ICONS.update} />}
+              supportingText={
+                checks.size ? <Supporting>{checkSummary(areas.map((a) => checks.get(a.id)))}</Supporting> : undefined
+              }
+              onPress={refresh}
+            >
+              Check for updates
+            </ListItem>
+          )
+        ) : null}
         <DownloadAction w={w} />
       </FieldGroup.Section>
       {areas.length ? (
@@ -215,9 +263,12 @@ export function DownloadManager({ w }: { w: Workspace }) {
             <Picker.Item value="new" label="Newest first" />
             <Picker.Item value="old" label="Oldest first" />
             <Picker.Item value="size" label="Largest first" />
+            <Picker.Item value="updates" label={'Updates available (' + updated + ')'} />
             <Picker.Item value="review" label={'Review age (' + review + ')'} />
           </Picker>
-          {!rows.length ? <Text>No downloads need review.</Text> : null}
+          {!rows.length ? (
+            <Text>{order === 'updates' ? 'No updates detected.' : 'No downloads need review.'}</Text>
+          ) : null}
           {rows.map(({ area: a, label, review: check }, i) => (
             <ListItem
               key={a.id}
@@ -225,7 +276,11 @@ export function DownloadManager({ w }: { w: Workspace }) {
               leading={<RowIcon name={check ? ROW_ICONS.restart : a.tiles ? ROW_ICONS.place : ROW_ICONS.open} />}
               trailing={offline?.id === a.id ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
               supportingText={
-                <Supporting>{sizeLabel(a.bytes) + ' · ' + label + (check ? ' · Review' : '')}</Supporting>
+                <Supporting>
+                  {sizeLabel(a.bytes) +
+                    ' · ' +
+                    (checks.get(a.id)?.changed ? 'Update available' : label + (check ? ' · Review' : ''))}
+                </Supporting>
               }
               onPress={() => expand(a.id)}
             >

@@ -1,3 +1,4 @@
+import { SheetLibrary, type LibraryControls } from '../field/SheetLibrary'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { ONLINE_STYLE_CREDIT, pmtilesNote } from '../basemap/styles'
 import type { FieldPack } from '../pack/readPack'
@@ -10,6 +11,7 @@ import { Sheet } from './native/Sheet'
 import { Supporting } from './native/Supporting'
 
 interface Props {
+  library: LibraryControls
   visible: boolean
   packs: readonly FieldPack[]
   unreadable: readonly string[]
@@ -36,6 +38,7 @@ export function PacksSheet(props: Props) {
   const online = !area && state.basemap.kind === 'online'
   return (
     <Sheet visible={props.visible} title="Packs and basemaps" onClose={props.onClose}>
+      <SheetLibrary controls={props.library} sheets={state.sheets ?? []} busy={props.busy} />
       <FieldGroup.Section title="Field packs">
         {props.packs.map((p) => {
           const active = p.issue.id === state.activeIssueId
@@ -60,7 +63,11 @@ export function PacksSheet(props: Props) {
             </ListItem>
           )
         })}
-        <ListItem testID="open-pack" onPress={props.busy ? undefined : props.onOpenPack} leading={<RowIcon name={ROW_ICONS.open} />}>
+        <ListItem
+          testID="open-pack"
+          onPress={props.busy ? undefined : props.onOpenPack}
+          leading={<RowIcon name={ROW_ICONS.open} />}
+        >
           Open field pack…
         </ListItem>
         <FieldGroup.SectionFooter>
@@ -102,7 +109,9 @@ export function PacksSheet(props: Props) {
           <ListItem
             leading={<RowIcon name={ROW_ICONS.offline} />}
             trailing={<RowIcon name={ROW_ICONS.selected} />}
-            supportingText={<Supporting>{area.tiles ? 'Offline · ' + ONLINE_STYLE_CREDIT : 'Data only · no basemap'}</Supporting>}
+            supportingText={
+              <Supporting>{area.tiles ? 'Offline · ' + ONLINE_STYLE_CREDIT : 'Data only · no basemap'}</Supporting>
+            }
           >
             {area.name}
           </ListItem>
@@ -180,7 +189,9 @@ export function PacksSheet(props: Props) {
                     }
             }
             leading={<RowIcon name={props.about.action.kind === 'restart' ? ROW_ICONS.restart : ROW_ICONS.update} />}
-            supportingText={props.about.action.detail ? <Supporting>{props.about.action.detail}</Supporting> : undefined}
+            supportingText={
+              props.about.action.detail ? <Supporting>{props.about.action.detail}</Supporting> : undefined
+            }
           >
             {props.about.action.label}
           </ListItem>

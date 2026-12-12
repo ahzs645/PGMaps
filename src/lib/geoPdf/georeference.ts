@@ -191,6 +191,11 @@ export async function readMapFrames(source: Uint8Array) {
   return {
     creator: pdf.getCreator() ?? '',
     frames,
+    // Page renderers draw the visible crop, while a viewport uses PDF page coordinates.
+    pageLayout(page: number) {
+      const p = pdf.getPage(page - 1)
+      return { media: p.getMediaBox(), crop: p.getCropBox(), rotation: p.getRotation().angle }
+    },
     notices,
     lossyImages,
     maskedImages,

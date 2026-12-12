@@ -37,6 +37,7 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { MapIconButton } from '@/components/ui/map-icon-button'
 import { PlanLegend } from './PlanLegend'
 import { RoadMapTools } from './RoadMapTools'
+import { PlanFields } from '@/components/field-notes/PlanFields'
 import { NOTE_LAYER_IDS, NotesLayer, NotesToolbar, type NoteTool } from './PlanNotes'
 import {
   REFERENCE_FILL_OPACITY,
@@ -4469,6 +4470,7 @@ export function PlanView(input: PlanProps) {
               visible={notesVisible}
               onVisible={setNotesVisible}
               count={notes.length}
+              exchange={!plane && props.onNotesChange && <PlanFields notes={notes} commit={props.onNotesChange} />}
               disabled={!props.onNotesChange}
               onClose={() => setNotesOpen(false)}
             />

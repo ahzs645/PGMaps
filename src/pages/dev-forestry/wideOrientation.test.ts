@@ -67,6 +67,23 @@ describe('camera search over every heading', () => {
     ).toBeGreaterThanOrEqual(15)
   }, 60_000)
 
+  it('keeps the full loss for leading clipped rays and gaps when the sweep crosses north', () => {
+    const truth = camera(40, -2, 0)
+    const skyline = skylineOf(truth, 100)
+    const input = {
+      pose: camera(300, 0, 0),
+      skyline,
+      profile: profile.filter((p) => p.azimuth < 47 || p.azimuth > 49),
+      pitchRange: [-3, -1],
+      rollRange: [0, 0],
+    } as const
+    const clean = searchOrientation(input)!
+    const spoiled = searchOrientation({ ...input, skyline: [{ x: 1, y: 1 }, { x: 2, y: 750 }, ...skyline] })!
+    expect(spoiled.bearing).toBe(clean.bearing)
+    expect(spoiled.pitch).toBe(clean.pitch)
+    expect(spoiled.meanLoss * spoiled.columns).toBeCloseTo(clean.meanLoss * clean.columns + 2, 9)
+    expect(spoiled.runnerUp?.bearing).toBe(clean.runnerUp?.bearing)
+  })
   it('reports progress, stops when cancelled and refuses a photo with almost no skyline', () => {
     const steps: number[] = []
     const skyline = skylineOf(camera(40, 0, 0))

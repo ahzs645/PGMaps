@@ -677,6 +677,8 @@ src/lib/arcgisQueryParts.ts
 
 # Public map catalogue and native/web handoffs
 src/lib/mapApps/*.ts
+src/lib/fieldNotes/*.ts
+src/maps/explorer/state/fieldNotes.ts
 src/lib/resolveDataPath.ts
 src/maps/parks/parkData.ts
 src/maps/scorebuilder/lib/transitStops.ts

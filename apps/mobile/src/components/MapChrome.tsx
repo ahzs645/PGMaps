@@ -6,6 +6,8 @@
  * The primary action carries the app's tint; the two camera controls are round buttons at the
  * right edge, where a thumb reaches them, as the platforms' own map apps place theirs.
  */
+import { usePreview } from '../dev/usePreview'
+import { ActivityIndicator } from 'react-native'
 import { SymbolView, type SymbolViewProps } from 'expo-symbols'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Glass } from './Glass'
@@ -15,6 +17,9 @@ import { useTheme } from './theme'
 type SymbolName = SymbolViewProps['name']
 
 const SYMBOLS = {
+  measure: { ios: 'ruler', android: 'straighten' },
+  undo: { ios: 'arrow.uturn.backward', android: 'undo' },
+  save: { ios: 'checkmark', android: 'check' },
   pack: { ios: 'map', android: 'map' },
   more: { ios: 'chevron.down', android: 'expand_more' },
   record: { ios: 'plus', android: 'add' },
@@ -33,17 +38,26 @@ function Symbol(props: { name: SymbolName; size?: number; color: SymbolViewProps
 
 /** The bar at the top: the selected pack, and the way to packs and basemaps. */
 export function PackBar(props: { title: string; subtitle: string; onPress(): void }) {
+  const preview = usePreview()
   const theme = useTheme()
   return (
-    <Pressable onPress={props.onPress} accessibilityRole="button" accessibilityLabel={`${props.title}. ${props.subtitle}`}>
+    <Pressable
+      onPress={props.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${props.title}. ${props.subtitle}`}
+    >
       <Glass style={styles.bar} interactive>
-        <Symbol name={SYMBOLS.pack} size={22} color={theme.tint} />
+        {preview ? (
+          <ActivityIndicator color={theme.tint} />
+        ) : (
+          <Symbol name={SYMBOLS.pack} size={22} color={theme.tint} />
+        )}
         <View style={styles.barText}>
           <Text style={[styles.barTitle, { color: theme.label }]} numberOfLines={1}>
             {props.title}
           </Text>
           <Text style={[styles.barSub, { color: theme.secondaryLabel }]} numberOfLines={1}>
-            {props.subtitle}
+            {preview ? 'Updating preview…' : props.subtitle}
           </Text>
         </View>
         <Symbol name={SYMBOLS.more} size={16} color={theme.secondaryLabel} />

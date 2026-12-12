@@ -1,9 +1,19 @@
+import { FieldLibrary, shareMap, useIncomingFieldLink } from './field/FieldLibrary'
+import type { MapCamera } from '@/lib/mapApps/links'
+import { useSheetLibrary } from './field/useSheetLibrary'
+import { SurveyTools, useSurvey, surveyHint } from './field/SurveyTools'
+import { noteBounds } from '@/lib/fieldNotes/notebook'
+import { TeamFiles } from './field/TeamFiles'
+import { shareNotes, openNotes, shareGpx } from './field/exchange'
+import type { PhoneObservation } from './observations/model'
+import { validSurvey, surveyId, type Survey } from './field/survey'
+import { boundsOf, onSheet } from './field/sheets'
 import { randomUUID } from 'expo-crypto'
 import * as DocumentPicker from 'expo-document-picker'
 import * as Sharing from 'expo-sharing'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react-native'
+import { Alert, ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { cableLayoutNative } from '../modules/cable-layout'
@@ -16,6 +26,7 @@ import { RecordSheet, type RecordTarget } from './components/RecordSheet'
 import { haptic } from './components/haptics'
 import { ActionButton, Notice, PackBar, PositionLine, RoundButton } from './components/MapChrome'
 import { useTheme } from './components/theme'
+import { useTracking } from './location/Tracking'
 import { useLocation } from './location/useLocation'
 import { exportFileName, observationsKml } from './observations/exportKml'
 import { observationsKmz } from './observations/kmz'
@@ -26,7 +37,6 @@ import {
   basemapUri,
   deleteBasemap,
   deletePhoto,
-  keepPhoto,
   photoBytes,
   photoUri,
   readPicked,
@@ -36,7 +46,7 @@ import { withObservation, withoutObservation, withoutPack, withPack } from './st
 import { MapNavigation } from './components/native/MapNavigation'
 import { useMapWorkspace } from './maps/useMapWorkspace'
 import { areaStyle } from './offline/files'
-import {MapKey} from './maps/Legend'
+import { MapKey } from './maps/Legend'
 import { MapPanels } from './maps/MapPanels'
 import { useAppStore } from './storage/useAppStore'
 import { useAppUpdates } from './updates/useAppUpdates'
@@ -69,11 +79,17 @@ function useCableLayoutSelfCheck() {
 function MapWorkspace() {
   const { state, packs, update, notice, setNotice, flush } = useAppStore()
   const updates = useAppUpdates(flush)
-  const location = useLocation()
+  const phone = useLocation()
+  const tracking = useTracking(update)
+  const location = tracking.endpoint
+    ? { status: tracking.fix ? 'watching' : 'unavailable', message: tracking.status, fix: tracking.fix }
+    : phone
+  const tools = useSurvey(location.fix, state, update)
+  const { draft } = tools
   const map = useRef<FieldMapHandle>(null)
   const [placing, setPlacing] = useState(false)
   const [target, setTarget] = useState<RecordTarget | null>(null)
-  const [sheet, setSheet] = useState<'packs' | 'observations' | null>(null)
+  const [sheet, setSheet] = useState<'packs' | 'observations' | 'measure' | null>(null)
   const [busy, setBusy] = useState(false)
   const theme = useTheme()
   const dark = useColorScheme() === 'dark'
@@ -81,22 +97,42 @@ function MapWorkspace() {
   const issues = useMemo(() => packs.packs.map((p) => p.issue), [packs])
   const active = issues.find((i) => i.id === state?.activeIssueId) ?? null
 
+  const library = useSheetLibrary(state, update, map, () => setSheet(null))
+  const pdf = library.active
   const workspace = useMapWorkspace({
     map,
     state,
     update,
     position: location.fix ? { lat: location.fix.lat, lng: location.fix.lon } : undefined,
-    fieldBusy: !!(target || sheet || busy || placing),
+    fieldBusy: !!(target || sheet || busy || library.importing || placing || draft),
     onField: () => {
-      const b = issueBounds(active)
+      const b = pdf ? boundsOf(pdf.corners) : issueBounds(active)
       if (b) map.current?.fit(b)
     },
   })
   const { inField } = workspace
+  function showShared(camera: MapCamera) {
+    setSheet(null)
+    workspace.openShared(camera)
+  }
+  useIncomingFieldLink(
+    !!state &&
+      !sheet &&
+      !busy &&
+      !target &&
+      !draft &&
+      !placing &&
+      !workspace.panel &&
+      !library.importing &&
+      !workspace.downloads.progress,
+    update,
+    showShared,
+  )
   const controlsHidden = !!(sheet || target || workspace.panel)
 
   const mapStyle = useMemo(() => {
     if (workspace.offline) return { style: areaStyle(workspace.offline, dark), labels: !!workspace.offline.tiles }
+    if (inField && library.style) return { style: library.style, labels: false }
     if (state?.basemap.kind === 'pmtiles') {
       const chosen = state.basemap
       const entry = state.basemaps.find((b) => b.file === chosen.file)
@@ -107,7 +143,7 @@ function MapWorkspace() {
       }
     }
     return { style: onlineStyleUrl(dark), labels: true }
-  }, [state?.basemap, state?.basemaps, workspace.offline, dark])
+  }, [state?.basemap, state?.basemaps, workspace.offline, dark, inField, library.style])
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true)
@@ -124,7 +160,13 @@ function MapWorkspace() {
   const openPack = () =>
     run(async () => {
       const picked = await DocumentPicker.getDocumentAsync({
-        type: ['application/vnd.google-earth.kml+xml', 'application/vnd.google-earth.kmz', 'application/xml', 'text/xml', '*/*'],
+        type: [
+          'application/vnd.google-earth.kml+xml',
+          'application/vnd.google-earth.kmz',
+          'application/xml',
+          'text/xml',
+          '*/*',
+        ],
         copyToCacheDirectory: true,
         multiple: false,
       })
@@ -139,7 +181,11 @@ function MapWorkspace() {
       })
       const { pack, replaced } = opened.result!
       haptic.done()
-      setNotice(replaced ? `${pack.issue.label} was already open; it now reads from ${asset.name}.` : `Opened ${pack.issue.label}.`)
+      setNotice(
+        replaced
+          ? `${pack.issue.label} was already open; it now reads from ${asset.name}.`
+          : `Opened ${pack.issue.label}.`,
+      )
       setSheet(null)
       const bounds = issueBounds(pack.issue)
       if (bounds) setTimeout(() => map.current?.fit(bounds), 300)
@@ -153,7 +199,10 @@ function MapWorkspace() {
       await update((s) => ({
         ...s,
         activeArea: undefined,
-        basemaps: [...s.basemaps.filter((b) => b.file !== file), { file, tileType: header.tileType, addedAt: new Date().toISOString() }],
+        basemaps: [
+          ...s.basemaps.filter((b) => b.file !== file),
+          { file, tileType: header.tileType, addedAt: new Date().toISOString() },
+        ],
         basemap: { kind: 'pmtiles', file, tileType: header.tileType },
       }))
       map.current?.fit(header.bounds)
@@ -169,7 +218,9 @@ function MapWorkspace() {
       let file: string
       if (kind === 'kmz') {
         const photos = await Promise.all(
-          state.observations.filter((o) => o.photo).map(async (o) => ({ name: o.photo!, bytes: await photoBytes(o.photo!) })),
+          state.observations
+            .filter((o) => o.photo)
+            .map(async (o) => ({ name: o.photo!, bytes: await photoBytes(o.photo!) })),
         )
         file = `${base}.kmz`
         uri = await writeExport(file, await observationsKmz(kml, photos))
@@ -197,6 +248,7 @@ function MapWorkspace() {
   }
 
   const onMapPress = (coordinate: Coordinate) => {
+    if (draft) return tools.add([coordinate[0], coordinate[1]])
     if (!placing) return
     setPlacing(false)
     setTarget({ coordinate, source: 'map' })
@@ -209,6 +261,24 @@ function MapWorkspace() {
       </View>
     )
 
+  function editItem(item: PhoneObservation | Survey) {
+    setSheet(null)
+    setTarget(
+      'kind' in item
+        ? { survey: item, coordinate: item.points[0], source: 'map' }
+        : { observation: item, coordinate: item.coordinate, source: item.source, accuracyM: item.accuracyM },
+    )
+  }
+  const exchange = async (job: () => Promise<void>) => {
+    setBusy(true)
+    try {
+      await job()
+    } catch (e) {
+      Alert.alert('Field notes', (e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
   const fix = location.fix
   return (
     <View style={{ flex: 1 }}>
@@ -221,22 +291,51 @@ function MapWorkspace() {
         activeIssueId={state.activeIssueId}
         observations={inField ? state.observations : []}
         fix={fix}
-        pending={target?.coordinate ?? null}
-        initialBounds={issueBounds(active)}
+        draft={inField ? draft : undefined}
+        activeVertex={tools.vertex}
+        surveys={
+          inField ? (draft ? state.surveys?.filter((s) => surveyId(s) !== surveyId(draft)) : state.surveys) : undefined
+        }
+        pending={target?.survey ? null : (target?.coordinate ?? null)}
+        onNote={
+          inField && !draft && !placing && !target && !sheet
+            ? (id) => {
+                const item =
+                  state.observations.find((o) => o.id === id) ?? state.surveys?.find((s) => surveyId(s) === id)
+                if (item) editItem(item)
+              }
+            : undefined
+        }
+        initialBounds={pdf ? boundsOf(pdf.corners) : issueBounds(active)}
         onPress={onMapPress}
       />
       <SafeAreaView edges={['top']} style={ui.top} pointerEvents="box-none">
         {inField ? (
           <PackBar
-            title={active ? `${active.label} · ${active.roadName || 'Unnamed road'}` : 'No field pack open'}
+            title={
+              active
+                ? `${active.label} · ${active.roadName || 'Unnamed road'}`
+                : pdf
+                  ? pdf.name
+                  : 'Field maps and packs'
+            }
             subtitle={
               workspace.offline
                 ? 'Offline · ' + workspace.offline.name
-                : active
-                  ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
-                  : 'Tap to open the KML from the road designer'
+                : pdf
+                  ? (fix && !onSheet(pdf, [fix.lon, fix.lat]) ? 'GPS outside sheet' : 'Offline PDF') +
+                    ' · ' +
+                    (active ? pdf.name + ' · ' : '') +
+                    'Page ' +
+                    pdf.page +
+                    ' · Tap for maps'
+                  : active
+                    ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
+                    : 'Open a PDF map, field pack or offline basemap'
             }
-            onPress={() => setSheet('packs')}
+            onPress={() => {
+              if (!draft) setSheet('packs')
+            }}
           />
         ) : (
           <PackBar
@@ -248,7 +347,11 @@ function MapWorkspace() {
         <MapKey w={workspace} />
         {workspace.outside ? <Notice text="Outside the downloaded area. Tap the viewfinder to return." /> : null}
         {!inField && workspace.previous ? (
-          <Notice text={'Still showing ' + workspace.previous + '. ' + (workspace.error || 'Loading ' + workspace.app.title + '…')} />
+          <Notice
+            text={
+              'Still showing ' + workspace.previous + '. ' + (workspace.error || 'Loading ' + workspace.app.title + '…')
+            }
+          />
         ) : null}
         {!inField && workspace.error && !workspace.previous ? <Notice text={workspace.error} /> : null}
         {notice ? <Notice text={notice} onDismiss={() => setNotice(null)} /> : null}
@@ -257,7 +360,7 @@ function MapWorkspace() {
 
       {/* A sheet covers the foot of the map; its glass would show the actions through it. */}
       <SafeAreaView
-        edges={placing ? ['bottom'] : []}
+        edges={placing || draft ? ['bottom'] : []}
         style={[ui.bottom, controlsHidden && ui.hidden]}
         pointerEvents={controlsHidden ? 'none' : 'box-none'}
       >
@@ -265,11 +368,24 @@ function MapWorkspace() {
           {!inField
             ? workspace.tools?.map((tool) =>
                 tool.shortcut ? (
-                  <RoundButton key={tool.id} symbol={tool.shortcut} label={tool.title} onPress={() => workspace.openTool(tool)} />
+                  <RoundButton
+                    key={tool.id}
+                    symbol={tool.shortcut}
+                    label={tool.title}
+                    onPress={() => workspace.openTool(tool)}
+                  />
                 ) : null,
               )
             : null}
-          {workspace.offline ? <RoundButton symbol="area" label="Return to downloaded area" onPress={workspace.recenter} /> : null}
+          {workspace.offline ? (
+            <RoundButton symbol="area" label="Return to downloaded area" onPress={workspace.recenter} />
+          ) : null}
+          {inField && !placing && !draft ? (
+            <RoundButton symbol="measure" label="Measurements" onPress={() => setSheet('measure')} />
+          ) : null}
+          {inField && pdf ? (
+            <RoundButton symbol="area" label="Fit PDF map" onPress={() => map.current?.fit(boundsOf(pdf.corners))} />
+          ) : null}
           {inField && active ? (
             <RoundButton
               symbol="fit"
@@ -280,15 +396,62 @@ function MapWorkspace() {
               }}
             />
           ) : null}
-          {fix ? <RoundButton symbol="centre" label="Centre on me" onPress={() => map.current?.centre(fix.lon, fix.lat)} /> : null}
+          {fix ? (
+            <RoundButton symbol="centre" label="Centre on me" onPress={() => map.current?.centre(fix.lon, fix.lat)} />
+          ) : null}
         </View>
-        {inField ? (
+        {inField && draft ? (
           <>
             <PositionLine
               text={
-                fix
-                  ? `You: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}`
-                  : (location.message ?? (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…'))
+                tools.vertex !== undefined
+                  ? 'Tap to move vertex ' + (tools.vertex + 1) + ' of ' + draft.points.length
+                  : (tools.error ?? surveyHint(draft, tools.recording))
+              }
+            />
+            <View style={ui.actions}>
+              <ActionButton
+                symbol="save"
+                primary
+                label="Next"
+                testID="save-survey"
+                disabled={!validSurvey(draft) || !!tools.error}
+                onPress={() => {
+                  tools.pause()
+                  editItem(draft)
+                }}
+              />
+              {draft.kind !== 'track' ? (
+                <>
+                  <ActionButton
+                    symbol="place"
+                    label={tools.vertex !== undefined ? 'Cycle' : 'Edit'}
+                    disabled={!draft.points.length}
+                    onPress={tools.next}
+                  />
+                  <ActionButton
+                    symbol="undo"
+                    label={tools.vertex === undefined ? 'Undo' : 'Remove'}
+                    disabled={!draft.points.length}
+                    onPress={tools.vertex === undefined ? tools.undo : tools.removeVertex}
+                  />
+                </>
+              ) : null}
+              <ActionButton symbol="cancel" label="Cancel" onPress={tools.cancel} />
+            </View>
+          </>
+        ) : inField ? (
+          <>
+            <PositionLine
+              text={
+                tracking.session
+                  ? (tracking.session.stopped
+                      ? 'Review stopped track'
+                      : 'Recording GPS · ' + tracking.session.count + ' fixes') + ' · Measurements'
+                  : fix
+                    ? `${tracking.endpoint ? 'GNSS' : 'You'}: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}`
+                    : (location.message ??
+                      (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…'))
               }
             />
             <View style={ui.actions}>
@@ -299,7 +462,11 @@ function MapWorkspace() {
                 disabled={!fix}
                 onPress={() =>
                   fix &&
-                  setTarget({ coordinate: [fix.lon, fix.lat], source: 'gps', ...(fix.accuracyM ? { accuracyM: fix.accuracyM } : {}) })
+                  setTarget({
+                    coordinate: [fix.lon, fix.lat],
+                    source: 'gps',
+                    ...(fix.accuracyM ? { accuracyM: fix.accuracyM } : {}),
+                  })
                 }
                 testID="record-here"
               />
@@ -311,48 +478,112 @@ function MapWorkspace() {
               />
               <ActionButton
                 symbol="list"
-                label="List"
-                count={state.observations.length}
+                label="Notes"
+                count={state.observations.length + (state.surveys?.length ?? 0)}
                 onPress={() => setSheet('observations')}
                 testID="list"
               />
             </View>
           </>
         ) : null}
-        {!placing ? <MapNavigation selected={workspace.tab} onSelect={workspace.navigate} /> : null}
+        {!placing && !draft ? <MapNavigation selected={workspace.tab} onSelect={workspace.navigate} /> : null}
       </SafeAreaView>
 
       <MapPanels workspace={workspace} />
+      <SurveyTools
+        tools={tools}
+        tracking={tracking}
+        visible={sheet === 'measure'}
+        close={() => setSheet(null)}
+        items={state.surveys ?? []}
+        canTrack={location.status === 'watching'}
+        fit={(bounds) => map.current?.fit(bounds)}
+      />
       <RecordSheet
+        polygons={(state.surveys ?? []).filter((s) => s.kind === 'polygon').map((s) => s.points)}
+        forms={state.forms ?? []}
         target={target}
         issues={issues}
         activeIssueId={state.activeIssueId}
         newId={randomUUID}
-        keepPhoto={keepPhoto}
-        photoUri={photoUri}
+        onSaveShape={async (shape) => {
+          await update((s) => ({
+            ...s,
+            surveys: [shape, ...(s.surveys ?? []).filter((i) => surveyId(i) !== surveyId(shape))],
+          }))
+          tools.finish()
+          haptic.done()
+          setTarget(null)
+        }}
         discardPhoto={deletePhoto}
         onCancel={() => setTarget(null)}
         onSave={async (o) => {
-          await update((s) => withObservation(s, o))
+          await update((s) =>
+            target?.observation
+              ? { ...s, observations: s.observations.map((v) => (v.id === o.id ? o : v)) }
+              : withObservation(s, o),
+          )
           haptic.done()
           setTarget(null)
         }}
       />
       <ObservationsSheet
+        library={
+          <>
+            <FieldLibrary forms={state.forms ?? []} update={update} show={showShared} />
+            <TeamFiles state={state} update={update} busy={busy} run={exchange} />
+          </>
+        }
+        onGpx={() => void exchange(() => shareGpx(state))}
+        onLink={(id) => shareMap(state, workspace.resultCenter(), id)}
         visible={sheet === 'observations'}
         observations={state.observations}
         issues={issues}
         lastExport={state.lastExport}
         busy={busy}
         photoUri={photoUri}
+        surveys={state.surveys ?? []}
+        onEdit={editItem}
+        onGeometry={(s) => {
+          setSheet(null)
+          map.current?.fit(boundsOf(s.points))
+          tools.edit(s)
+        }}
+        onShowShape={(s) => {
+          setSheet(null)
+          map.current?.fit(boundsOf(s.points))
+        }}
+        onRemoveShape={tools.remove}
+        onOpen={() =>
+          void exchange(async () => {
+            const notes = await openNotes(state, update)
+            if (!notes) return
+            setSheet(null)
+            const bounds = noteBounds(notes)
+            if (bounds[0] === bounds[2] && bounds[1] === bounds[3]) map.current?.centre(bounds[0], bounds[1])
+            else map.current?.fit(bounds)
+            setNotice(`Opened ${notes.length} field ${notes.length === 1 ? 'note' : 'notes'}. Tap Notes to see all.`)
+          })
+        }
+        onExport={(id) =>
+          Alert.alert(
+            id ? 'Share this item?' : 'Share all field notes?',
+            'The editable GeoJSON includes exact locations and original photos, which may include metadata. Drawings do not hide the original.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Share', onPress: () => void exchange(() => shareNotes(state, id)) },
+            ],
+          )
+        }
         onShare={share}
         onDelete={(id) => {
-          const photo = state.observations.find((o) => o.id === id)?.photo
+          const item = state.observations.find((o) => o.id === id)
           void tryEdit(
             (s) => withoutObservation(s, id),
             () => {
               haptic.warn()
-              if (photo) deletePhoto(photo)
+              if (item?.photo) deletePhoto(item.photo)
+              for (const p of item?.morePhotos ?? []) deletePhoto(p.photo)
             },
           )
         }}
@@ -363,11 +594,12 @@ function MapWorkspace() {
         onClose={() => setSheet(null)}
       />
       <PacksSheet
+        library={library}
         visible={sheet === 'packs'}
         packs={packs.packs}
         unreadable={packs.unreadable}
         state={state}
-        busy={busy}
+        busy={busy || library.importing}
         about={updates.about}
         onCheckForUpdate={updates.check}
         onRestartIntoUpdate={updates.restart}

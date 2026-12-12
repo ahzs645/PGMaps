@@ -8,6 +8,7 @@ export type StoryChapter = {
   title: string
   label: string
   text: string
+  paragraphs?: string[]
   focus?: string
   callout: string
   camera?: MapCamera
@@ -31,7 +32,15 @@ export type ToolData = {
   stop?: string
   route?: string
   story?: string
-  guide?: { file: string; kind: string; revision?: string; updated?: string; source: string; metrics: string[] }
+  guide?: {
+    file: string
+    kind: string
+    revision?: string
+    updated?: string
+    weights?: { label: string; value: number }[]
+    source: string
+    metrics: string[]
+  }
   charger?: { connectors: string[]; fast: number | null; level2: number | null }
   day?: string
   census?: Reading[]

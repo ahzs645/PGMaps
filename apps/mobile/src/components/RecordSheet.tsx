@@ -1,7 +1,16 @@
+import { album, photos, maxPhotos, palette, type Attachment } from '@/lib/fieldNotes/markup'
+import { formError, type Submission, type FieldForm } from '@/lib/fieldNotes/forms'
+import { Fields, Choice, Input } from '../field/Fields'
+import { PhotoEditor } from '../widgets/PhotoEditor'
+import { photoData } from '@/lib/fieldNotes/notebook'
+import { description, surveyId, type Survey } from '../field/survey'
+import { storeImage } from '../storage/expoStorage'
+import { gridLabel } from '../field/coordinates'
+import { categories, type Category } from '../observations/model'
 import * as ImagePicker from 'expo-image-picker'
-import { FieldGroup, ListItem, Picker, RNHostView, Text, TextInput, useNativeState } from '@expo/ui'
+import { FieldGroup, ListItem, Picker, Text, TextInput, useNativeState } from '@expo/ui'
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Image } from 'react-native'
+import { Alert } from 'react-native'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import {
   describeStation,
@@ -19,19 +28,21 @@ import { Sheet } from './native/Sheet'
 import { Supporting } from './native/Supporting'
 
 export interface RecordTarget {
+  observation?: PhoneObservation
+  survey?: Survey
   coordinate: Coordinate
   source: PositionSource
   accuracyM?: number
 }
 
 interface Props {
+  polygons: import('@/lib/fieldNotes/scene').Rings
+  forms: FieldForm[]
   target: RecordTarget | null
   issues: readonly FieldIssue[]
   activeIssueId: string | null
   newId(): string
-  /** Copies a picked or taken photo into the app's folder, returning its file name. */
-  keepPhoto(uri: string, id: string): Promise<string>
-  photoUri(name: string): string
+  onSaveShape(shape: Survey): Promise<void>
   /** Deletes a photo the sheet kept and will not save. */
   discardPhoto(name: string): void
   onSave(observation: PhoneObservation): Promise<void>
@@ -43,29 +54,53 @@ const NO_CHECK = ''
 
 /** Records one observation: its place, which check it answers, a note and optionally a photo. */
 export function RecordSheet(props: Props) {
+  const original = props.target?.observation
+  const shape = props.target?.survey
+  const initial = original ?? shape
+  const [title, setTitle] = useState('')
+  const titleField = useNativeState('')
+  const [pictures, setPictures] = useState<Attachment<'photo'>[]>([])
+  const [index, show] = useState(0)
+  const [submission, respond] = useState<Submission>()
+  const [color, paint] = useState<string>()
+  const [arrow, point] = useState<boolean>()
+  const originals = photos('photo', initial ?? {})
+  const selected = pictures[index]
+  const photo = pictures[0]?.photo
   const [saving, setSaving] = useState(false)
   const [id, setId] = useState(props.newId)
   const [checkId, setCheckId] = useState<string | null>(null)
+  const [category, setCategory] = useState<Category>()
   const [note, setNote] = useState('')
   // The platform's text field keeps its own text; this is the handle that clears it for a new
   // observation. `note` follows it through `onChangeText`.
   const noteField = useNativeState('')
-  const [photo, setPhoto] = useState<string | undefined>()
+
   // A refusal (camera off, a photo that could not be kept) is said in the system's own alert.
   const setError = (message: string | null) => {
     if (!message) return
     haptic.refused()
     Alert.alert('Not done', message)
   }
-  const issue = props.issues.find((i) => i.id === props.activeIssueId) ?? null
+  const issueId = shape ? null : original ? original.issueId : props.activeIssueId
+  const issue = props.issues.find((i) => i.id === issueId) ?? null
 
   useEffect(() => {
-    if (props.target) {
-      setId(props.newId())
-      setCheckId(null)
-      setNote('')
-      noteField.set('')
-      setPhoto(undefined)
+    if (!props.target) {
+      setPictures([])
+    } else {
+      setId(shape ? surveyId(shape) : (original?.id ?? props.newId()))
+      setCheckId(original?.checkId ?? null)
+      setCategory(initial?.category)
+      setNote(initial?.note ?? '')
+      noteField.set(initial?.note ?? '')
+      setPictures(photos('photo', initial ?? {}))
+      show(0)
+      respond(initial?.submission)
+      paint(initial?.color)
+      point(shape?.arrow)
+      setTitle(initial?.title ?? '')
+      titleField.set(initial?.title ?? '')
     }
     // A new target is a new observation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,15 +109,19 @@ export function RecordSheet(props: Props) {
   const draft = useMemo(() => {
     if (!props.target) return null
     try {
-      return makeObservation({ issueId: issue?.id ?? null, checkId, note, ...props.target, ...(photo ? { photo } : {}) }, id, new Date())
+      return makeObservation(
+        { issueId, checkId, category, note, ...props.target, ...(photo ? { photo } : {}) },
+        id,
+        new Date(),
+      )
     } catch {
       return null
     }
-  }, [props.target, issue, checkId, note, photo, id])
+  }, [props.target, issueId, checkId, category, note, photo, id])
   const preview = draft ? previewObservation(props.issues, draft) : null
 
   async function attach(fromCamera: boolean) {
-    setError(null)
+    setSaving(true)
     try {
       // Only the camera is asked for. The system's photo picker hands over the one photo chosen and
       // needs no access to the library: asking first showed "access your photo library?" and, once
@@ -91,47 +130,99 @@ export function RecordSheet(props: Props) {
         setError('Camera access is off for PGMaps Field.')
         return
       }
-      const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8, exif: false }
-      const result = fromCamera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options)
+      const options: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ['images'],
+        quality: 0.8,
+        exif: false,
+        base64: true,
+      }
+      const result = fromCamera
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options)
       if (result.canceled || !result.assets[0]) return
-      setPhoto(await props.keepPhoto(result.assets[0].uri, id))
+      const data = result.assets[0].base64
+      if (!data) throw Error('The photo could not be read.')
+      const name = await storeImage(photoData(data), props.newId())
+      setPictures([...pictures, { photo: name }])
+      show(pictures.length)
     } catch (e) {
       setError(`The photo could not be attached: ${(e as Error).message}`)
+    } finally {
+      setSaving(false)
     }
   }
 
   const target = props.target
-  const dirty = !!note.trim() || !!photo
+  const dirty =
+    category !== initial?.category ||
+    note !== (initial?.note ?? '') ||
+    title !== (initial?.title ?? '') ||
+    color !== initial?.color ||
+    arrow !== shape?.arrow ||
+    submission !== initial?.submission ||
+    checkId !== (original?.checkId ?? null) ||
+    pictures.length !== originals.length ||
+    pictures.some(
+      (p, i) => p.photo !== originals[i]?.photo || p.caption !== originals[i]?.caption || p.ink !== originals[i]?.ink,
+    )
+  const discardIfNew = (name: string) => {
+    if (!originals.some((p) => p.photo === name)) props.discardPhoto(name)
+  }
   const discard = () => {
-    if (photo) props.discardPhoto(photo)
+    pictures.forEach((p) => discardIfNew(p.photo))
     props.onCancel()
   }
   const chosen = issue && checkId ? issue.checks.find((c) => c.id === checkId) : undefined
   return (
     <Sheet
       visible={!!target}
-      title={issue ? `Observation on ${issue.label}` : 'Observation'}
+      title={
+        shape
+          ? { line: 'Line', polygon: 'Polygon', track: 'GPS track' }[shape.kind]
+          : original
+            ? 'Edit point'
+            : issue
+              ? `Observation on ${issue.label}`
+              : 'New point'
+      }
       full
       // With a note or a photo entered, a drag down does not close the sheet, and Close asks first:
       // a brushed sheet once threw a typed note away with nothing asked.
       locked={dirty || saving}
       onClose={() => {
-        if (saving) return
+        if (saving || !target) return
         if (!dirty) return discard()
-        Alert.alert('Discard this observation?', 'The note and photo entered here have not been saved.', [
+        Alert.alert('Discard changes?', 'The note and photo entered here have not been saved.', [
           { text: 'Keep editing', style: 'cancel' },
           { text: 'Discard', style: 'destructive', onPress: discard },
         ])
       }}
       action={{
         label: 'Save',
-        disabled: !draft || saving,
+        disabled: !draft || saving || !!formError(submission),
         onPress: async () => {
-          if (!draft || saving) return
+          if (!draft || saving || formError(submission)) return
           setSaving(true)
           try {
-            // Stamped when saved, not when the sheet opened.
-            await props.onSave(makeObservation({ ...draft }, id, new Date()))
+            const details = {
+              title: title.trim() || undefined,
+              note: note.trim(),
+              category,
+              ...album('photo', pictures),
+              color,
+              arrow,
+              submission,
+            }
+            if (shape) await props.onSaveShape({ ...shape, ...details, id })
+            else
+              await props.onSave({
+                ...makeObservation(draft, id, new Date()),
+                ...details,
+                ...(original
+                  ? { coordinate: original.coordinate, recordedAt: original.recordedAt, accuracyM: original.accuracyM }
+                  : {}),
+              })
+            for (const p of originals) if (!pictures.some((v) => v.photo === p.photo)) props.discardPhoto(p.photo)
           } catch (e) {
             setError((e as Error).message)
           } finally {
@@ -140,7 +231,17 @@ export function RecordSheet(props: Props) {
         },
       }}
     >
-      {target ? (
+      <FieldGroup.Section title={shape ? description(shape) : 'Title'}>
+        <TextInput
+          testID="field-title"
+          accessibilityLabel="Title"
+          placeholder="Give this place a name"
+          maxLength={120}
+          value={titleField}
+          onChangeText={setTitle}
+        />
+      </FieldGroup.Section>
+      {target && !shape ? (
         <FieldGroup.Section title="Place">
           <ListItem
             leading={<RowIcon name={ROW_ICONS.place} tone="muted" />}
@@ -154,6 +255,7 @@ export function RecordSheet(props: Props) {
           >
             {`${target.coordinate[1].toFixed(6)}, ${target.coordinate[0].toFixed(6)}`}
           </ListItem>
+          {gridLabel(target.coordinate) ? <Text>{gridLabel(target.coordinate)}</Text> : null}
           {issue ? (
             <FieldGroup.SectionFooter>
               <Text>
@@ -196,12 +298,20 @@ export function RecordSheet(props: Props) {
             </Text>
           </FieldGroup.SectionFooter>
         </FieldGroup.Section>
-      ) : (
-        <FieldGroup.Section>
-          <Text>No pack is open: this observation will carry no issue or check.</Text>
-        </FieldGroup.Section>
-      )}
+      ) : null}
 
+      <FieldGroup.Section title="Category">
+        <Picker
+          accessibilityLabel="Category"
+          selectedValue={category ?? ''}
+          onValueChange={(c) => setCategory(categories.find((v) => v === c))}
+        >
+          <Picker.Item value="" label="Uncategorized" />
+          {categories.map((c) => (
+            <Picker.Item key={c} value={c} label={c} />
+          ))}
+        </Picker>
+      </FieldGroup.Section>
       <FieldGroup.Section title="Note">
         <TextInput
           testID="note"
@@ -210,31 +320,83 @@ export function RecordSheet(props: Props) {
           value={noteField}
           maxLength={NOTE_MAX_CHARS}
           onChangeText={setNote}
-          placeholder="What you found: width, depth, flow, substrate, rock, drainage…"
+          placeholder="What did you observe?"
           accessibilityLabel="Note"
         />
       </FieldGroup.Section>
 
-      <FieldGroup.Section title="Photo">
-        {photo ? (
+      <FieldGroup.Section title="Map style">
+        <Choice
+          label="Map colour"
+          value={color ?? ''}
+          change={(v) => paint(v || undefined)}
+          options={[{ value: '', label: 'Default colour' }, ...palette]}
+        />
+        {shape?.kind === 'line' ? (
+          <Choice
+            label="Line style"
+            value={arrow ? 'arrow' : 'line'}
+            change={(v) => point(v === 'arrow' || undefined)}
+            options={[
+              { value: 'line', label: 'Line' },
+              { value: 'arrow', label: 'Arrow' },
+            ]}
+          />
+        ) : null}
+      </FieldGroup.Section>
+      {target ? <Fields key={id} forms={props.forms} s={submission} change={respond} /> : null}
+      <FieldGroup.Section title={pictures.length ? 'Photos · ' + pictures.length + ' of ' + maxPhotos : 'Photo'}>
+        {selected && target ? (
           <>
-            <RNHostView matchContents>
-              <Image source={{ uri: props.photoUri(photo) }} style={{ width: 280, height: 210, borderRadius: 8 }} resizeMode="cover" />
-            </RNHostView>
+            {pictures.length > 1 ? (
+              <Choice
+                label="Edit photo"
+                value={String(index)}
+                change={(v) => show(Number(v))}
+                options={pictures.map((p, i) => ({ label: 'Photo ' + (i + 1), value: String(i) }))}
+              />
+            ) : null}
+            <Input
+              key={'caption-' + selected.photo}
+              label="Photo caption"
+              id="photo-caption"
+              initial={selected.caption ?? ''}
+              change={(caption) =>
+                setPictures((list) => list.map((p) => (p.photo === selected.photo ? { ...p, caption } : p)))
+              }
+            />
+            <PhotoEditor
+              key={selected.photo}
+              polygons={props.polygons}
+              name={selected.photo}
+              ink={selected.ink ?? []}
+              setInk={(update) =>
+                setPictures((list) =>
+                  list.map((p) =>
+                    p.photo === selected.photo
+                      ? { ...p, ink: typeof update === 'function' ? update(p.ink ?? []) : update }
+                      : p,
+                  ),
+                )
+              }
+            />
             <DangerButton
               label="Remove photo"
               onPress={() => {
-                props.discardPhoto(photo)
-                setPhoto(undefined)
+                if (saving) return
+                discardIfNew(selected.photo)
+                setPictures(pictures.filter((p) => p !== selected))
+                show(Math.max(0, index - 1))
               }}
             />
           </>
-        ) : (
+        ) : null}
+        {pictures.length < maxPhotos && (
           <>
-            <ListItem onPress={() => attach(true)} leading={<RowIcon name={ROW_ICONS.camera} />}>
+            <ListItem onPress={saving ? undefined : () => attach(true)} leading={<RowIcon name={ROW_ICONS.camera} />}>
               Take photo
             </ListItem>
-            <ListItem onPress={() => attach(false)} leading={<RowIcon name={ROW_ICONS.photos} />}>
+            <ListItem onPress={saving ? undefined : () => attach(false)} leading={<RowIcon name={ROW_ICONS.photos} />}>
               Choose photo
             </ListItem>
           </>

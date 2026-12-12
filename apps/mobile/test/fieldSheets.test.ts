@@ -1,0 +1,87 @@
+import { PDFDocument, degrees } from 'pdf-lib'
+import { it, expect } from 'vitest'
+import { addMapViewports, WEB_MERCATOR_WKT, type MapViewport } from '@/lib/geoPdf/writeViewport'
+import { checkSize, inspectSheets, boundsOf, onSheet, validSheet } from '../src/field/sheets'
+import { gridLabel } from '../src/field/coordinates'
+import { sheetStyle } from '../src/field/sheetStyle'
+import { parseAppState, EMPTY_STATE } from '../src/storage/state'
+import { makeObservation } from '../src/observations/model'
+import { observationsKml } from '../src/observations/exportKml'
+
+const viewport: MapViewport = {
+  bbox: [40, 100, 360, 500],
+  page: 0,
+  corners: [
+    [-122.76, 53.921],
+    [-122.74, 53.921],
+    [-122.74, 53.907],
+    [-122.76, 53.907],
+  ],
+  wkt: WEB_MERCATOR_WKT,
+}
+async function document(pages = 1, rotate = 0) {
+  const pdf = await PDFDocument.create()
+  for (let i = 0; i < pages; i++) pdf.addPage([400, 600]).setRotation(degrees(rotate))
+  return pdf.save()
+}
+it('reads the web writer’s sheet series, keeps the registered area and restores a local map by id', async () => {
+  const result = await inspectSheets(await addMapViewports(await document(2), [viewport, { ...viewport, page: 1 }]))
+  expect(result.pages.map((p) => p.registration.page)).toEqual([1, 2])
+  const p = result.pages[0]
+  expect(p.box).toEqual([0.1, 1 / 6, 0.8, 2 / 3])
+  expect(p.height * p.width).toBeLessThanOrEqual(9000000)
+  const sheet = {
+    ...p.registration,
+    id: '4715609e-a086-4986-a238-82c5b87019d1',
+    name: 'Synthetic grid',
+    addedAt: '2026-01-01',
+    bytes: 256,
+  }
+  expect(validSheet(sheet)).toBe(true)
+  expect(validSheet({ ...sheet, id: '../../bad' })).toBe(false)
+  expect(boundsOf(sheet.corners)[0]).toBeCloseTo(-122.76, 5)
+  expect(onSheet(sheet, [-122.75, 53.914])).toBe(true)
+  expect(onSheet(sheet, [-122.8, 53.914])).toBe(false)
+  const basemap = { kind: 'pdf', id: sheet.id }
+  const restore = (sheets: unknown[]) => parseAppState(JSON.stringify({ ...EMPTY_STATE, basemap, sheets }))
+  expect(restore([sheet]).basemap).toEqual(basemap)
+  expect(restore([]).basemap).toEqual({ kind: 'online' })
+  expect(JSON.stringify(sheetStyle('file:///test.jpg', sheet.corners))).not.toContain('http')
+})
+it('refuses unsupported layouts, unregistered and oversized files', async () => {
+  expect(() => checkSize(32000001)).toThrow(/32 MB/)
+  await expect(inspectSheets(await document())).rejects.toThrow()
+  await expect(inspectSheets(await document(9))).rejects.toThrow(/8/)
+  await expect(inspectSheets(await addMapViewports(await document(1, 90), [viewport]))).rejects.toThrow(/rotated/)
+  await expect(
+    inspectSheets(await addMapViewports(await document(), [{ ...viewport, bbox: [10, 10, 600, 500] }])),
+  ).rejects.toThrow(/cuts off/)
+  await expect(
+    inspectSheets(
+      await addMapViewports(await document(), [
+        {
+          ...viewport,
+          corners: [
+            [-122.76, 53.921],
+            [-121, 53.9],
+            [-122.74, 53.907],
+            [-122.76, 53.907],
+          ],
+        },
+      ]),
+    ),
+  ).rejects.toThrow()
+})
+it('records a structured category without changing notes or check IDs and shows WGS84 UTM', () => {
+  expect(gridLabel([-123, 0])).toContain('10N · 500000 E · 0 N')
+  expect(gridLabel([3, -1])).toContain('31S')
+  expect(gridLabel([0, 86])).toBeUndefined()
+  const o = makeObservation(
+    { issueId: null, checkId: null, coordinate: [-123, 0], source: 'map', category: 'Crossing', note: 'Test' },
+    'grid',
+    new Date(),
+  )
+  const observations = parseAppState(JSON.stringify({ ...EMPTY_STATE, observations: [o] })).observations
+  expect(observations[0]).toEqual(o)
+  expect(observationsKml({ observations, issues: [], exportedAt: o.recordedAt })).toContain('Crossing')
+})

@@ -1,3 +1,5 @@
+import type { Frame } from '../projects/sources'
+import type { View } from '../offline/area'
 import type { ToolSnapshot } from '../offline/toolSnapshots'
 import type { ColourChoice } from '@/lib/mapApps/colours'
 import type { ComponentType } from 'react'
@@ -24,6 +26,10 @@ export type ToolProps = {
   filter?: MapFilter
   apply(filter?: MapFilter, list?: boolean): void
   isSaved(place: Place): boolean
+  models?: Record<string, import('../projects/model').Edits>
+  saveModel(slug: string, edits?: import('../projects/model').Edits): Promise<void>
+  showProject(frame?: Frame): void
+  currentView(): Promise<View> | undefined
   preview(camera: MapCamera): void
   href(place: Place): string
   center: MapCamera

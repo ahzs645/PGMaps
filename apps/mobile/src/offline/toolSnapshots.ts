@@ -1,3 +1,4 @@
+import { validMap, type StoredMap } from '../projects/archive'
 import type { MapAppId } from '@/lib/mapApps/catalogue'
 import type { ReportTrend, StoryChapter } from '@/lib/mapApps/insights'
 import type { Place } from '@/lib/mapApps/places'
@@ -10,7 +11,13 @@ export type ToolSnapshot =
   | { kind: 'air'; stations: { place: Place; hours: Hours }[] }
   | { kind: 'parks'; trail: Place; profile: number[]; amenities: Place[] }
   | { kind: 'crime'; trend: ReportTrend }
-  | { kind: 'projects'; story: Place; chapters: StoryChapter[] }
+  | {
+      kind: 'projects'
+      map?: StoredMap
+      story: Place
+      chapters: StoryChapter[]
+      weights?: { label: string; value: number }[]
+    }
 
 // Store at most 30 UTC calendar days per station. Retain gaps and measured zeroes as-is.
 export function recentHours(data: Hours) {
@@ -91,21 +98,37 @@ export function selectTool(view: View, mode: MapAppId, snapshot: ToolSnapshot): 
       )
     }
     case 'projects': {
-      const { story, chapters } = snapshot
+      const { story, chapters, map } = snapshot
+      if (map && (!validMap(map) || map.chapter >= chapters.length)) throw Error('Load a complete map first.')
       if (!story.project || !(story.facts?.guide || story.facts?.story) || !chapters.length)
         throw Error('Choose a published project.')
       return selection(
-        (story.facts.story ? 'Story · ' : 'Project · ') + story.title,
+        (map ? 'Map · ' : story.facts.story ? 'Story · ' : 'Project · ') + story.title,
         chapters.length +
           (chapters.length === 1 ? ' chapter.' : ' chapters.') +
-          ' Web layers and linked resources require a connection.',
+          (map
+            ? ' Includes ' +
+              map.title +
+              ' · ' +
+              map.frame.layers.length +
+              (map.frame.layers.length === 1 ? ' layer.' : ' layers.') +
+              ' Layer dates are not checked. Linked media and streaming archives stay online.'
+            : ' Interactive layers and linked resources require a connection.'),
         [
           {
             title: story.title,
             layer: story.layer,
             detail: story.detail,
             project: story.project,
-            facts: { story: story.facts.story, guide: story.facts.guide, chapters },
+            ...(map ? { savedMap: map } : {}),
+            facts: {
+              story: story.facts.story,
+              guide:
+                story.facts.guide && snapshot.weights?.length
+                  ? { ...story.facts.guide, weights: snapshot.weights }
+                  : story.facts.guide,
+              chapters,
+            },
           },
         ],
       )

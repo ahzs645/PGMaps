@@ -2,7 +2,7 @@
 
 PGMaps Field is the Expo and React Native client for PGMaps. **Explore** shows the current map,
 **Maps** switches among the 27 public destinations, **Saved** holds favourites and downloaded
-areas, and **Field** opens the road designer's field review. The designer issues a road to a crew from
+areas, and **Field** opens field notes, measurements, offline sheets and road reviews. The designer issues a road to a crew from
 `/dev/forestry/road-design` (Review → Field review → **Issue field pack**); the crew opens that
 pack on the phone, records what they find against its checks, and shares the observations back
 as KML, which the designer's **Import observations** reads. The loop and its rules are in
@@ -11,9 +11,10 @@ as KML, which the designer's **Import observations** reads. The loop and its rul
 **It has run on an iOS simulator, and nowhere else.** On 11 December 2026 it was built for an
 iPhone 17 simulator and the whole loop was worked through there, in light and dark appearance
 ([Simulator run](#simulator-run-11-december-2026): what held, what was fixed, what was not tried).
-It has not run on a real phone, and it has never been built for Android: the Android side is written
-and its bundle exports, no more. What only a device can show (a real camera, real GPS, sharing on to
-another app, airplane mode) is listed under [First device run](#first-device-run).
+The Android JavaScript bundle and Expo prebuild succeeded. Gradle stopped at the missing
+Android NDK (preferred version 28.2.13676358). There is no verified Android binary yet.
+Physical camera, GPS, sharing and airplane mode checks for both platforms are listed under
+[First device run](#first-device-run).
 
 ## What this version does
 
@@ -50,20 +51,44 @@ The **Field** tab keeps the original review workflow.
 It never edits a pack, and nothing it records changes the design: the designer accepts or rejects
 each observation in PGMaps.
 
+## Field notes on the phone and desktop
+
+1. In **Field**, choose **Record here** for GPS or **Place** to tap a point. The ruler offers **Draw a line**, **Draw a polygon** and **Record a GPS track**. Use **Next** to name the shape and add a note. Every item can carry up to four photos. Give each its own caption and choose pen, line, area, arrow or text markup. Use **Undo stroke** to correct a mark. Choose a map colour and optionally give a line an arrowhead. Tap **Save** to keep it on the device.
+2. Tap the feature or its photo to edit it. The map shows up to 12 photo thumbnails at points or first vertices. **Notes** lists all items, including ones with overlapping thumbnails. Tap the main row to locate an item, or use **Edit note and photo**.
+3. Choose **Share this item** or **Share all field notes** and save or send the GeoJSON. On desktop go to **Explorer → Field notes → Open**. The file includes locations, the underlying photos and any embedded metadata. Pen marks are editable and cannot redact an image. Share only with intended recipients.
+4. In Explorer choose a feature to edit it, or draw a new one. **Save note** updates the current workspace. **Download** or **Save as** writes the file. Save a copy before leaving Explorer. On the phone use **Field → Notes → Open field notes** to bring that file back. Review the count before replacing matching items. Items absent from a file stay on the device. There is no automatic sync, deletion propagation or version history.
+
+The exchange is a WGS84 GeoJSON FeatureCollection marked `pgmaps-field-notes/v2` when new metadata is present. Both clients continue to read and write v1 for simpler records. Keep the original for editing since other GIS writers can discard IDs, embedded images or normalized pen strokes. A file holds up to 2,000 items and 32 MiB, with up to 5,000 vertices per shape and 6 MiB per JPEG, PNG or WebP. Large collections can share individual items. Basemaps and issued packs stay separate. The road designer's KML and KMZ exchange remains available for points. Sending changed content to that importer can create a new observation.
+
+**Field → Notes → Forms and links** creates, versions, loads and saves blank templates. Choose a form on the record sheet. Required answers and ranges are checked before Save. The office equivalent is **Explorer → Field notes → Manage forms**. Share templates via JSON or a link. Map links use **Share map view**, **Share item link** or **Share map with all notes**. A link carries a copy including the chosen item's exact locations and text. The full GeoJSON is needed for photos, form answers and track samples. This is separate from the existing map and camera deep link. See [formats and sharing](../../docs/field-workflows.md).
+
+For manual lines and polygons, enable snapping from the ruler and use **Edit** to select a vertex. Cycle to a different vertex, tap the map to move it, or choose **Remove**. In Notes, choose **Edit vertices** to reopen a saved drawing. Recorded tracks keep their original geometry. Both clients import GPX tracks, routes and waypoints and export GPX waypoints and tracks. Use **Open field notes** to import editable WGS84 GeoPackage copies. Export a new GeoPackage on the web. Under **Team revisions**, merge a file manually or keep copies of matching IDs and save a new snapshot. Each snapshot includes all notes, photos and exact locations.
+
+## Taking a field map offline
+
+1. In **Field**, open the top map bar and choose **Import georeferenced PDF**. Select the original file in Files. PGMaps reads its embedded coordinates, shows the registered map frame, and keeps a local image for each supported page. Select a page in the same list to return to it. Removing a sheet keeps the original document, observations and measurements.
+2. Check alignment against a known landmark before using the map. The registration estimate covers the fitted coordinates and a sample of the display grid. GPS uncertainty and errors in the original map are separate. Use the fit button if your position falls outside the sheet.
+3. Choose **Record here** or **Place** with or without a pack. Check the WGS84 position and UTM zone, pick an optional category and attach a note or photograph. KML and KMZ carry the category as a separate field. The road designer still matches checks using its existing identifiers and text.
+4. Use the ruler to draw a line or polygon, or record a foreground track. Only fixes up to 15 seconds old, within 25 m reported accuracy and at least 5 m from the previous accepted point count. For screen lock, choose **Start background track** separately and allow background location. Stop and save or discard from Measurements. Use an up-to-date native build with Expo TaskManager, SQLite and the location configuration. External GPSD WebSocket bridges work in the foreground only. Saved measurements are independent of the issue and export together as WGS84 GeoJSON. Measure simple, non-crossing shapes. Areas and lengths are approximate.
+
+The importer accepts up to 32 MB and eight pages. It uses the web reader for projected ISO GEO viewports, checks the page crop and orientation, and samples a 7 by 7 grid against both MapLibre triangle splits. A fit residual over 3 m or sampled display deviation over 3 m is rejected. Core Graphics on iOS and PdfRenderer on Android produce a cropped JPEG up to 4,096 pixels per side and nine megapixels. A new native build is necessary. Ordinary scans, rotated or clipped frames, legacy TerraGo metadata, manual calibration and high-resolution tiled PDF rendering remain outside this importer.
+
+See the [field workflow comparison](../../docs/field-workflows.md) for follow-up priorities and field checks.
+
 ## What it does not do yet
 
-- The native maps show selected layers and fields. Projects has a chapter reader and basemap
-  previews. The full story with editorial layouts and custom layers opens on the web.
+- The native maps show selected layers and fields. Project chapters can drive the map, with
+  the full editorial layout and the scoring workspace available on the web.
   Labs use published community measures with preset comparisons. Crime shows up to 2,000 recent
   reports and CANUE shows monthly PM2.5 and ozone for 2023 in Prince George dissemination areas.
   Use **Full map on the web** for advanced tools, complete histories and analysis settings.
-- No lines or areas: the designer's import reads points only, so the app records points only.
-- No editing of a saved observation. Delete it and record it again (an edited observation would be
-  new to the designer anyway, because its content changed).
+- Road Design imports point checks from KML or KMZ. Use **Map notes → Field forms** to exchange geographic annotations, photos and answers in Field GeoJSON.
+- Visual Quality scene and photo previews show the inner terrain and polygon outlines. Automatic alignment, detailed forests and impact assessment remain web workflows.
+- No automatic team updates or live editing. Direct external GNSS hardware pairing and physical background track testing remain open.
 - No traverse or survey field book, no culvert or ground-horizon entries.
-- No accounts, sync or analytics. Online maps fetch their data from PGMaps and upstream providers.
+- No accounts, cloud sync or analytics. Online maps fetch their data from PGMaps and upstream providers.
   Tile requests reveal the area viewed or downloaded. Shared web links can include the map centre
-  and zoom. Notes and photos stay local until you share an export. [Updates](#updates) are opt-in.
+  and zoom. Field links can include shared notes. Photos stay local until you export a file. [Updates](#updates) are opt-in.
 
 ## How it is built
 
@@ -134,6 +159,7 @@ app and an Android phone a Material one from one set of screens.
 - **Sheets and forms** are `@expo/ui` (stable since SDK 56): its shared layer (`FieldGroup.Section`,
   `ListItem`, `Picker`, `TextInput`, `Text`) is SwiftUI on iOS and Jetpack Compose on Android. The
   map panels and Field sheets are written once with it.
+- **Progress** uses SwiftUI and Compose indicators. Download progress is based on finished tiles. Source checks count completed downloads and report unavailable versions separately. The blue development banner came from React Native Fast Refresh. A development-only Metro adapter now delays short refreshes by 220 ms and shows longer ones in the current sheet header or map bar. Startup and error notices retain their original handling. Recheck the loading-view entry points on React Native upgrades.
 - **What differs by platform** lives in `src/components/native/`, one component a file, as T3
   Code's phone app lays its own out: `X.tsx` is the iOS one, `X.android.tsx` the Android one, and
   `X.types.ts` the props both take. Metro picks the file; a screen imports `./native/X`.
@@ -331,7 +357,27 @@ legend to return to the default. The map shows individual points while a point c
 | Crime | **Report trends** counts the loaded reports in the selected category and inclusive date range. The source is limited to the most recent 2,000 reports. |
 | Census | **Compare areas** shows 2021 age group totals and compares population, household and dwelling counts. Suppressed counts stay missing. |
 | Drought | **Basin history** aligns the reporting year by report start date. Missing levels and non-reporting codes appear as gaps. |
-| Projects | Filter by type, then open a **Project guide** for a map story, research pack, climate map or Index Lab preset. Choose a chapter or step through them in order. Projects without chapters show their published summary. Use the web link for custom layers, linked documents and interactive tools. |
+| Projects | Open a **Project guide** and choose a chapter. The map follows that chapter. Tap a feature for details, toggle a layer or use **Map view** to switch between comparison sides, tour stops or source measures. |
+
+### Project maps
+
+The online reader uses the phone's MapLibre map. Chapter choices, highlights and legends use
+the same story definitions as the web. The reader also supports research locations, EcoLens
+pins, BCTS area coverage, the Climate and Health surfaces and the published B.C. climate
+grids. A pending or failed data request leaves the previous view identified in the guide.
+Fine snow grids need zoom 7 or closer. Pan to the area of interest and choose **Load cells
+in this view**. The reader limits a grid to 45,000 cells and retains up to 24 MiB of decoded
+block data for the open project.
+
+Index Lab opens supported presets with scores, a legend and the highest-ranked areas. Select a bar to move to the area, or tap a polygon for score, rank and coverage. **Edit model** changes the active factors' weights and normalization. A local model can be saved per project, discarded or reset. Special formulas keep their original rules until you choose a weighted sum. Use the web for custom inputs, changing the study area, formula-specific controls, sensitivity analysis and exports.
+
+Scoring runs on the phone with the web engine and a dated snapshot of public regional aggregates. The input generator runs the web preview's dataset hooks, stores compressed columns, and captures reference results for the parity test. To refresh all inputs, run `INDEX_CACHE="$(mktemp -d)" node apps/mobile/scripts/index-inputs.mjs` at the repository root with Playwright Chromium installed. Set `CHROME_PATH` to use another local Chromium executable. Use a new scratch directory for each fresh capture. Run `npm --prefix apps/mobile test -- test/projectScores.test.ts` and inspect the changes before publishing a new bundle. A changed recipe falls back to source measures until matching inputs are available.
+
+Published editorial guides include map steps, comparisons, tour stops and on-demand media. Prague uses the shared ArcGIS web-map adapter for raster services and bounded polygon queries, with a closer initial view for dense building comparisons. Pan and use **Load ArcGIS features in this view** to change the query area. The map and controls are native. The radial hierarchy, category dots, video and images use a local Expo DOM component. The full story layout, specialist explorer tools and unsupported services remain available on the web.
+
+Run `PGMAPS_LIVE_MAPS=1 npm --prefix apps/mobile test` for the published guide and example
+map checks. For a larger network run use `PGMAPS_LIVE_PROJECT_SOURCES=1 npm --prefix apps/mobile test`.
+It reads distinct sources, probes vector archives with a byte range and samples each climate product.
 
 ### Save a tool for offline use
 
@@ -347,7 +393,8 @@ online source. Older area downloads may lack these extras.
 | Park guide | The selected trail, its sampled elevation profile and up to 15 nearby amenities. Open the profile before saving. Directions use the phone's Maps app. |
 | Departures | The full Pacific service day shown, with the loaded stops and routes. Route shapes are available in Transit. Explorer supplies stops only. The saved board always displays its original date. |
 | Report trends | The chosen category, period and chart totals. Individual incident records, locations and file numbers stay online. |
-| Project guide | One project's overview or chapters, callouts and camera locations. To see streets at a chapter location, include a basemap covering that area. Custom layers and linked documents require the web. |
+| Project guide | One project's chapters, callouts, camera locations and available preset weights. |
+| Project map and guide | **Save this map and guide offline** adds the current chapter's loaded features, pins, legends and displayed scores to the guide. Reopen it to inspect features and toggle saved layers. Street tiles are optional and cover the chosen viewport. Other chapter maps, streaming tiles, remote media, new queries and model editing require the online project. A version check on the guide does not establish layer freshness. |
 
 ### Adding another tool
 
@@ -382,6 +429,12 @@ the DOM. The [Expo DOM component](https://docs.expo.dev/guides/dom-components/) 
 WKWebView on iOS and Android WebView on Android. The standalone export embeds the HTML, JS and
 CSS in `www.bundle`. Development builds still fetch their JS and DOM bundle from Metro.
 
+The shared `widgets/EmbeddedWebView.tsx` adapter waits for the first web view message before
+sending commands. Expo supplies initial props at creation and replays them when the DOM is
+ready. This avoids sending the first prop update to a native form row before it has a view
+tag. After Expo upgrades, try both quick chapter changes in the editorial example and a spin
+through **Show on map**.
+
 `widgets/WheelDOM.tsx` renders the pinned spinner canvas source. Its input is a list of display
 labels and opaque IDs plus the spin state. The host validates the winner and handles navigation
 and haptics. The module bridge stays off. No remote page, coordinates, photos or inspection
@@ -412,8 +465,19 @@ photos, observations and favourites alone.
 **Downloads** shows storage used by saved areas and tool snapshots, available device space, and
 data and basemap sizes per entry. Sort by size or save date. **Review age** flags expired Pacific
 service days, station readings at least 24 hours old and other copies saved at least 30 days ago.
-Report periods and basin dates are shown separately where available. The app does not check the
-server for changes. Use **View online map** and save a new copy to update a download.
+Report periods and basin dates are shown separately where available.
+
+Opening **Downloads** checks supported versions automatically while the app is active and
+using an online map. Results stay in memory for an hour. Choose **Check for updates** to
+check immediately or **Updates available** to list changed copies. Checks pause in the
+background and while viewing an offline map. The check compares catalogue revisions for
+guides, OpenFreeMap editions for newer basemaps and HTTP version headers for supported
+files. It sends requests for the catalogue, tile manifest or source headers, including a
+station identifier for a saved station archive. It sends no saved bounds or field records.
+An edition match covers only the sources listed in the check. A dated timetable can still expire
+and a guide's linked layers can change separately. When metadata is missing or a check fails,
+review the dates. Use **View online map** or **View online project** and save a new copy to
+refresh it. The check never replaces a download.
 
 - Data snapshots keep the current search, layer and measure results whose geometry bounds overlap
   the screen, including complete shapes. Data alone draws over a plain background. A snapshot can
@@ -548,7 +612,7 @@ the version in use.
 Use Node 22 or newer and npm. Install the app on its own; it is not a root workspace:
 
 ```sh
-git submodule update --init packages/geo-toolkit vendor/spinnerwheel
+git submodule update --init packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague
 npm --prefix apps/mobile install
 ```
 
@@ -625,6 +689,11 @@ To check on a real phone, and again in a simulator where it applies:
 - [ ] Spin with a downloaded Food Safety area in airplane mode. Verify the winner, its highlighted
       pin, the no-animation draw with Reduce Motion and the empty state after filtering.
 - [ ] Add a small raster and a small Protomaps vector `.pmtiles`; both draw offline.
+- [ ] On a physical phone, change chapters in Northern B.C., switch a Heat + Shade measure,
+      inspect a polygon and a climate cell, then pan and load fine snow cells at zoom 7 or closer.
+      Check memory use, touch accuracy and recovery after losing the network during a layer change.
+- [ ] Open Downloads online, check a guide and basemap edition, then open a saved copy in
+      airplane mode. Verify that checks pause and the guide and optional basemap still reopen.
 - [ ] Rotate, background and return during recording; the record sheet keeps its text.
 - [ ] Updates (a preview or production build made after the EAS project exists): it opens at once
       in airplane mode; About shows the version, variant and channel; an update published to its

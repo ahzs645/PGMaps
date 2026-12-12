@@ -1,0 +1,34 @@
+import type { Place } from '@/lib/mapApps/places'
+import type { Frame } from './sources'
+
+export type StoredMap = { chapter: number; title: string; frame: Frame; omitted: number }
+
+function collection(value?: GeoJSON.FeatureCollection) {
+  return value?.type === 'FeatureCollection' && Array.isArray(value.features)
+}
+// A map copy is self-contained. A missing source normally means a remote PMTiles
+// archive, so check again when restoring from disk before creating a native layer.
+export function validMap(map: StoredMap) {
+  return (
+    !!map &&
+    Number.isInteger(map.chapter) &&
+    map.chapter >= 0 &&
+    typeof map.title === 'string' &&
+    !!map.frame &&
+    collection(map.frame.pins) &&
+    Array.isArray(map.frame.layers) &&
+    map.frame.layers.every(
+      (l) => !l?.raster && l?.style?.layer && l.style.layer.format !== 'pmtiles' && collection(l.source),
+    ) &&
+    (map.frame.layers.length > 0 || map.frame.pins.features.length > 0)
+  )
+}
+export function archiveMap(chapter: number, title: string, frame: Frame): StoredMap | undefined {
+  const layers = frame.layers.filter((l) => !l.raster && !!l.source && l.style.layer.format !== 'pmtiles')
+  const map = { chapter, title, frame: { layers, pins: frame.pins }, omitted: frame.layers.length - layers.length }
+  if (validMap(map)) return map
+}
+export function storedMap(place?: Place) {
+  const map = (place as (Place & { savedMap?: StoredMap }) | undefined)?.savedMap
+  return map && validMap(map) && map.chapter < (place?.facts?.chapters?.length ?? 0) ? map : undefined
+}

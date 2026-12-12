@@ -1,5 +1,21 @@
-import { BottomSheet, Button, Form, Group, Host, NavigationStack, Toolbar, ToolbarItem } from '@expo/ui/swift-ui'
+import { usePreview } from '../../dev/usePreview'
 import {
+  VStack,
+  ProgressView,
+  Text,
+  HStack,
+  BottomSheet,
+  Button,
+  Form,
+  Group,
+  Host,
+  NavigationStack,
+  Toolbar,
+  ToolbarItem,
+} from '@expo/ui/swift-ui'
+import {
+  font,
+  controlSize,
   disabled,
   interactiveDismissDisabled,
   navigationBarTitleDisplayMode,
@@ -26,6 +42,7 @@ export type { SheetProps } from './Sheet.types'
  */
 export function Sheet(props: SheetProps) {
   const theme = useTheme()
+  const preview = usePreview()
   return (
     <Host style={{ position: 'absolute' }} pointerEvents="none">
       <BottomSheet
@@ -38,7 +55,9 @@ export function Sheet(props: SheetProps) {
           modifiers={[
             presentationDetents(props.full ? ['large'] : ['medium', 'large']),
             presentationDragIndicator('visible'),
-            presentationBackgroundInteraction(props.full ? 'automatic' : { type: 'enabledUpThrough', detent: 'medium' }),
+            presentationBackgroundInteraction(
+              props.full ? 'automatic' : { type: 'enabledUpThrough', detent: 'medium' },
+            ),
             interactiveDismissDisabled(!!props.locked),
             // Pickers, links and the confirming action take the app's accent, as its map controls do.
             tint(theme.tint),
@@ -66,13 +85,28 @@ export function Sheet(props: SheetProps) {
                 {props.children}
               </Form>
               <Toolbar.Content>
+                {preview ? (
+                  <ToolbarItem placement="principal">
+                    <VStack spacing={0}>
+                      <Text modifiers={[font({ weight: 'semibold', size: 16 })]}>{props.title}</Text>
+                      <HStack spacing={4}>
+                        <ProgressView modifiers={[controlSize('mini')]} />
+                        <Text modifiers={[font({ size: 11 })]}>Updating preview</Text>
+                      </HStack>
+                    </VStack>
+                  </ToolbarItem>
+                ) : null}
                 <ToolbarItem placement="cancellationAction">
                   {/* The system draws the close role as its own cross and names it for VoiceOver. */}
                   <Button role="close" onPress={props.onClose} />
                 </ToolbarItem>
                 {props.action ? (
                   <ToolbarItem placement="confirmationAction">
-                    <Button label={props.action.label} onPress={props.action.onPress} modifiers={[disabled(!!props.action.disabled)]} />
+                    <Button
+                      label={props.action.label}
+                      onPress={props.action.onPress}
+                      modifiers={[disabled(!!props.action.disabled)]}
+                    />
                   </ToolbarItem>
                 ) : null}
               </Toolbar.Content>

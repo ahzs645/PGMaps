@@ -7,13 +7,18 @@
  *
  * Pure: no DOM, React Native or network access.
  */
+import { addForm, type FieldForm } from '@/lib/fieldNotes/forms'
+import { validDetails } from '@/lib/fieldNotes/notebook'
+import { validSurvey, type Survey } from '../field/survey'
+import { validEdits, type Edits } from '../projects/model'
+import { validSheet, type FieldSheet } from '../field/sheets'
 import { MAP_APPS } from '@/lib/mapApps/catalogue'
 import { validArea, type Area } from '../offline/area'
 import { validCamera } from '@/lib/mapApps/links'
 import type { SavedPlace } from '@/lib/mapApps/places'
 import { readFieldPack, type FieldPack } from '../pack/readPack'
 import { FIELD_REVIEW_LIMITS } from '../shared/roadDesigner'
-import type { PhoneObservation } from '../observations/model'
+import { categories, type PhoneObservation } from '../observations/model'
 
 export const STATE_VERSION = 1
 
@@ -23,7 +28,10 @@ export interface StoredPack {
   openedAt: string
 }
 
-export type BasemapChoice = { kind: 'online' } | { kind: 'pmtiles'; file: string; tileType: string }
+export type BasemapChoice =
+  | { kind: 'pdf'; id: string }
+  | { kind: 'online' }
+  | { kind: 'pmtiles'; file: string; tileType: string }
 
 export interface AppState {
   version: typeof STATE_VERSION
@@ -34,6 +42,10 @@ export interface AppState {
   /** Local PMTiles archives the crew added, by file name in the basemap folder. */
   basemaps: { file: string; tileType: string; addedAt: string }[]
   basemap: BasemapChoice
+  surveys?: Survey[]
+  forms?: FieldForm[]
+  models?: Record<string, Edits>
+  sheets?: FieldSheet[]
   saved?: SavedPlace[]
   areas?: Area[]
   activeArea?: string
@@ -61,10 +73,12 @@ const FILE = /^[A-Za-z0-9._-]{1,120}$/
 function checkObservation(o: PhoneObservation): boolean {
   return (
     !!o &&
+    validDetails(o, !!o.photo) &&
     isText(o.id, 100) &&
     !!o.id &&
     (o.issueId === null || isText(o.issueId, 100)) &&
     (o.checkId === null || isText(o.checkId, 100)) &&
+    (o.category === undefined || categories.includes(o.category)) &&
     isText(o.note, FIELD_REVIEW_LIMITS.text) &&
     Array.isArray(o.coordinate) &&
     o.coordinate.length === 2 &&
@@ -83,7 +97,8 @@ function checkObservation(o: PhoneObservation): boolean {
 /** The kept document, checked. Throws on anything it cannot read whole; the caller keeps the file aside. */
 export function parseAppState(text: string): AppState {
   const raw = JSON.parse(text) as AppState
-  if (!raw || typeof raw !== 'object' || raw.version !== STATE_VERSION) throw Error(`Saved data is not version ${STATE_VERSION}.`)
+  if (!raw || typeof raw !== 'object' || raw.version !== STATE_VERSION)
+    throw Error(`Saved data is not version ${STATE_VERSION}.`)
   if (!Array.isArray(raw.packs) || !Array.isArray(raw.observations) || !Array.isArray(raw.basemaps))
     throw Error('Saved data is missing its packs, observations or basemaps.')
   for (const p of raw.packs)
@@ -97,10 +112,19 @@ export function parseAppState(text: string): AppState {
   for (const b of raw.basemaps)
     if (!b || !isText(b.file, 120) || !FILE.test(b.file) || !isText(b.tileType, 20))
       throw Error('Saved data holds a basemap it cannot read.')
+  const sheets = Array.isArray(raw.sheets) ? raw.sheets.filter(validSheet) : []
+  if (raw.surveys !== undefined && (!Array.isArray(raw.surveys) || !raw.surveys.every(validSurvey)))
+    throw Error('Invalid saved measurements.')
+  const models = Object.fromEntries(
+    Object.entries(raw.models ?? {}).filter(([key, e]) => /^[a-z0-9-]+$/.test(key) && validEdits(e)),
+  )
+  const selected = raw.basemap
   const basemap: BasemapChoice =
-    raw.basemap?.kind === 'pmtiles' && raw.basemaps.some((b) => b.file === (raw.basemap as { file: string }).file)
-      ? raw.basemap
-      : { kind: 'online' }
+    selected?.kind === 'pdf' && sheets.some((s) => s.id === selected.id)
+      ? selected
+      : raw.basemap?.kind === 'pmtiles' && raw.basemaps.some((b) => b.file === (raw.basemap as { file: string }).file)
+        ? raw.basemap
+        : { kind: 'online' }
   const areas = Array.isArray(raw.areas) ? raw.areas.filter(validArea) : []
   return {
     version: STATE_VERSION,
@@ -110,6 +134,10 @@ export function parseAppState(text: string): AppState {
     activeIssueId: typeof raw.activeIssueId === 'string' ? raw.activeIssueId : null,
     observations: raw.observations,
     basemaps: raw.basemaps,
+    ...(raw.forms?.length ? { forms: raw.forms.reduce(addForm, [] as FieldForm[]) } : {}),
+    ...(raw.surveys?.length ? { surveys: raw.surveys } : {}),
+    ...(Object.keys(models).length ? { models } : {}),
+    ...(sheets.length ? { sheets } : {}),
     basemap,
     ...(Array.isArray(raw.saved)
       ? {
@@ -159,7 +187,8 @@ export function withPack(
   const held = readPacks(state).packs
   const at = held.findIndex((p) => p.issue.id === pack.issue.id)
   const entry: StoredPack = { fileName: fileName.slice(0, 300), kml, openedAt: now.toISOString() }
-  if (at < 0 && state.packs.length >= MAX_PACKS) throw Error(`The app holds at most ${MAX_PACKS} packs; remove one first.`)
+  if (at < 0 && state.packs.length >= MAX_PACKS)
+    throw Error(`The app holds at most ${MAX_PACKS} packs; remove one first.`)
   const packs =
     at < 0
       ? [...state.packs, entry]
@@ -180,7 +209,10 @@ export function withPack(
  */
 export function withoutPack(state: AppState, issueId: string): AppState {
   const count = state.observations.filter((o) => o.issueId === issueId).length
-  if (count) throw Error(`${count} observation${count === 1 ? ' was' : 's were'} recorded under this pack. Export and delete them first.`)
+  if (count)
+    throw Error(
+      `${count} observation${count === 1 ? ' was' : 's were'} recorded under this pack. Export and delete them first.`,
+    )
   const packs = state.packs.filter((p) => {
     try {
       return readFieldPack(p.kml).issue.id !== issueId
@@ -203,7 +235,9 @@ export function withoutPack(state: AppState, issueId: string): AppState {
 
 export function withObservation(state: AppState, o: PhoneObservation): AppState {
   if (state.observations.length >= FIELD_REVIEW_LIMITS.observations)
-    throw Error(`A project keeps at most ${FIELD_REVIEW_LIMITS.observations} field observations; export and clear some first.`)
+    throw Error(
+      `A project keeps at most ${FIELD_REVIEW_LIMITS.observations} field observations; export and clear some first.`,
+    )
   if (state.observations.some((x) => x.id === o.id)) throw Error('This observation is already recorded.')
   return { ...state, observations: [...state.observations, o] }
 }

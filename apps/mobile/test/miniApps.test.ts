@@ -104,7 +104,7 @@ it('resolves Pacific service days and parses overnight trips, quoted labels, exc
 it('reads native navigation for every catalogued story without trusting arbitrary filenames', async () => {
   const load = async (path: string) =>
     JSON.parse(readFileSync(new URL('../../../public' + path, import.meta.url), 'utf8'))
-  const r = { json: load } as Reader
+  const r = { json: load, signal: new AbortController().signal } as Reader
   const index = await load('/data/projects/index.json')
   let count = 0
   for (const { catalog, file } of index.projects)

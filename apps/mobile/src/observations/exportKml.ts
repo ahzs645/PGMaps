@@ -35,6 +35,7 @@ export function observationAttributes(o: PhoneObservation, issue: FieldIssue | n
     out.check_id = check.id
   }
   const note = o.note.trim()
+  if (o.category) out.category = o.category
   if (note) out.note = note
   out.position = o.source === 'gps' ? 'GPS' : 'Placed on map'
   if (o.accuracyM !== undefined) out.accuracy_m = String(o.accuracyM)

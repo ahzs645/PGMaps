@@ -1,6 +1,6 @@
 /**
- * The phone's position while the app is open, with the accuracy the system reports. Only the
- * foreground: the app never asks for background location.
+ * The phone's position while the app is open, with the accuracy the system reports. Background tracking
+ * has its own opt-in permissions, task and journal.
  */
 import * as Location from 'expo-location'
 import { useEffect, useState } from 'react'
@@ -11,6 +11,7 @@ export interface Fix {
   /** Horizontal accuracy radius, metres (68% confidence on both platforms). */
   accuracyM: number | null
   at: number
+  altitudeM?: number
 }
 
 export type LocationStatus = 'asking' | 'denied' | 'watching' | 'unavailable'
@@ -39,6 +40,7 @@ export function useLocation(): { status: LocationStatus; fix: Fix | null; messag
               lon: p.coords.longitude,
               lat: p.coords.latitude,
               accuracyM: p.coords.accuracy ?? null,
+              altitudeM: p.coords.altitude ?? undefined,
               at: p.timestamp,
             }),
         )

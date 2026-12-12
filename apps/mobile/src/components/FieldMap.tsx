@@ -1,11 +1,14 @@
 import type { View } from '../offline/area'
 import type { MapCamera } from '@/lib/mapApps/links'
 import { SelectionOverlay, useReduceMotion } from '../maps/SelectionOverlay'
+import { previewLimit } from '@/lib/fieldNotes/notebook'
+import { photoUri } from '../storage/expoStorage'
+import { surveyId, surveyData, type Survey } from '../field/survey'
 import { MapLayers } from '../maps/MapLayers'
 import type { Workspace } from '../maps/useMapWorkspace'
-import { Camera, GeoJSONSource, Layer, Map, type MapRef, type CameraRef } from '@maplibre/maplibre-react-native'
+import { Camera, GeoJSONSource, Marker, Layer, Map, type MapRef, type CameraRef } from '@maplibre/maplibre-react-native'
 import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react'
-import { StyleSheet, useColorScheme,useWindowDimensions } from 'react-native'
+import { Image, StyleSheet, useColorScheme, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { ONLINE_LABEL_FONT } from '../basemap/styles'
@@ -30,9 +33,13 @@ interface Props {
   activeIssueId: string | null
   observations: readonly PhoneObservation[]
   fix: Fix | null
+  surveys?: Survey[]
+  draft?: Survey
+  activeVertex?: number
   pending: Coordinate | null
   initialBounds: [number, number, number, number] | null
   onPress(coordinate: Coordinate): void
+  onNote?(id: string): void
 }
 
 const BC: [number, number, number, number] = [-139, 48.2, -114, 60]
@@ -53,9 +60,9 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const camera = useRef<CameraRef>(null)
   const native = useRef<MapRef>(null)
   const insets = useSafeAreaInsets()
-  const {height}=useWindowDimensions()
+  const { height } = useWindowDimensions()
   // Keep the camera target above the half-height chart and below the key.
-  const sheetInset=props.workspace.previewSheet?Math.round(height*0.34):0
+  const sheetInset = props.workspace.previewSheet ? Math.round(height * 0.34) : 0
   // The app's own labels are set light on the dark basemap and dark on the light one.
   const dark = useColorScheme() === 'dark' && props.labels
   const labelPaint = { 'text-color': dark ? '#f2f2f7' : '#1c1c1e', 'text-halo-color': dark ? '#000000' : '#ffffff' }
@@ -80,7 +87,41 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
     }),
     [padding, reduced],
   )
+  const measurements = useMemo(
+    () => surveyData(props.surveys ?? [], props.draft, props.activeVertex),
+    [props.surveys, props.draft, props.activeVertex],
+  )
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
+  const previews = useMemo(() => {
+    const pins: {
+      id: string
+      name: string
+      shape?: boolean
+      position: [number, number]
+      label: string
+      date: string
+    }[] = []
+    for (const o of props.observations)
+      if (o.photo)
+        pins.push({
+          id: o.id,
+          name: o.photo,
+          position: [o.coordinate[0], o.coordinate[1]],
+          label: o.title || o.caption || 'Point',
+          date: o.recordedAt,
+        })
+    for (const s of props.surveys ?? [])
+      if (s.photo)
+        pins.push({
+          id: surveyId(s),
+          name: s.photo,
+          position: s.points[0],
+          shape: true,
+          label: s.title || s.caption || 'Measurement',
+          date: s.at,
+        })
+    return pins.sort((a, b) => b.date.localeCompare(a.date)).slice(0, previewLimit)
+  }, [props.observations, props.surveys])
   const observed = useMemo(() => observationFeatures(props.observations), [props.observations])
   const position = useMemo<GeoJSON.FeatureCollection>(() => {
     const fix = props.fix
@@ -104,7 +145,9 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const pending = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
-      features: props.pending ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: props.pending } }] : [],
+      features: props.pending
+        ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: props.pending } }]
+        : [],
     }),
     [props.pending],
   )
@@ -119,7 +162,10 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       // The map's own ornaments stand clear of the chrome: the scale bar and compass under the pack
       // bar, the attribution button above the position line.
       attributionPosition={{ bottom: insets.bottom + (props.workspace.inField ? 154 : 76), left: 14 }}
-      scaleBarPosition={{ top: insets.top + (!props.workspace.inField && props.workspace.colours ? 162 : 72), left: 16 }}
+      scaleBarPosition={{
+        top: insets.top + (!props.workspace.inField && props.workspace.colours ? 162 : 72),
+        left: 16,
+      }}
       compassPosition={{ top: insets.top + 72, right: 16 }}
       logo={false}
       compass
@@ -136,7 +182,10 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         ref={camera}
         initialViewState={
           props.workspace.offline
-            ? { center: [props.workspace.offline.camera.lng, props.workspace.offline.camera.lat], zoom: props.workspace.offline.camera.z }
+            ? {
+                center: [props.workspace.offline.camera.lng, props.workspace.offline.camera.lat],
+                zoom: props.workspace.offline.camera.z,
+              }
             : props.workspace.inField
               ? { bounds: props.initialBounds ?? BC, padding }
               : { center: [-122.75, 53.914], zoom: 11 }
@@ -145,6 +194,44 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       <MapLayers workspace={props.workspace} labels={props.labels} />
       <SelectionOverlay w={props.workspace} reduced={reduced} />
 
+      {measurements.features.length ? (
+        <GeoJSONSource
+          id="measurements"
+          data={measurements}
+          onPress={
+            props.onNote
+              ? (event) => {
+                  const id = event.nativeEvent.features[0]?.properties?.id
+                  if (typeof id === 'string') props.onNote?.(id)
+                }
+              : undefined
+          }
+        >
+          <Layer
+            type="fill"
+            id="survey-fill"
+            filter={['==', ['geometry-type'], 'Polygon']}
+            paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.22 }}
+          />
+          <Layer
+            type="line"
+            id="survey-edges"
+            filter={['!=', ['geometry-type'], 'Point']}
+            paint={{ 'line-color': ['case', ['get', 'draft'], '#b34703', ['get', 'color']], 'line-width': 3 }}
+          />
+          <Layer
+            type="circle"
+            id="survey-vertices"
+            filter={['==', ['geometry-type'], 'Point']}
+            paint={{
+              'circle-color': ['case', ['boolean', ['get', 'selectedVertex'], false], '#2563eb', '#b34703'],
+              'circle-radius': ['case', ['boolean', ['get', 'selectedVertex'], false], 10, 5],
+              'circle-stroke-width': 1.5,
+              'circle-stroke-color': '#ffffff',
+            }}
+          />
+        </GeoJSONSource>
+      ) : null}
       <GeoJSONSource id="issued-lines" data={pack.lines}>
         <Layer
           type="line"
@@ -164,14 +251,23 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       </GeoJSONSource>
 
       <GeoJSONSource id="check-ranges" data={pack.checkRanges}>
-        <Layer type="line" id="check-range" paint={{ 'line-color': ['get', 'colour'], 'line-width': 9, 'line-opacity': 0.55 }} />
+        <Layer
+          type="line"
+          id="check-range"
+          paint={{ 'line-color': ['get', 'colour'], 'line-width': 9, 'line-opacity': 0.55 }}
+        />
       </GeoJSONSource>
 
       <GeoJSONSource id="ticks" data={pack.ticks}>
         <Layer
           type="circle"
           id="tick"
-          paint={{ 'circle-radius': 3, 'circle-color': '#ffffff', 'circle-stroke-color': '#333333', 'circle-stroke-width': 1 }}
+          paint={{
+            'circle-radius': 3,
+            'circle-color': '#ffffff',
+            'circle-stroke-color': '#333333',
+            'circle-stroke-width': 1,
+          }}
         />
         {props.labels ? (
           <Layer
@@ -194,7 +290,12 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         <Layer
           type="circle"
           id="check"
-          paint={{ 'circle-radius': 8, 'circle-color': ['get', 'colour'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 }}
+          paint={{
+            'circle-radius': 8,
+            'circle-color': ['get', 'colour'],
+            'circle-stroke-color': '#ffffff',
+            'circle-stroke-width': 2,
+          }}
         />
         {props.labels ? (
           <Layer
@@ -212,24 +313,63 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         ) : null}
       </GeoJSONSource>
 
-      <GeoJSONSource id="observations" data={observed}>
+      <GeoJSONSource
+        id="observations"
+        data={observed}
+        onPress={
+          props.onNote
+            ? (event) => {
+                const id = event.nativeEvent.features[0]?.properties?.id
+                if (typeof id === 'string') props.onNote?.(id)
+              }
+            : undefined
+        }
+      >
         <Layer
           type="circle"
           id="observation"
           paint={{
-            'circle-radius': 6,
-            'circle-color': ['case', ['get', 'linked'], '#ff8c2f', '#ffd23f'],
+            'circle-radius': ['case', ['get', 'hasPhoto'], 9, 6],
+            'circle-color': [
+              'coalesce',
+              ['get', 'color'],
+              ['case', ['get', 'hasPhoto'], '#007c76', ['get', 'linked'], '#ff8c2f', '#ffd23f'],
+            ],
             'circle-stroke-color': '#1a1a1a',
             'circle-stroke-width': 1.5,
           }}
         />
       </GeoJSONSource>
 
+      {props.onNote
+        ? previews.map((pin) => (
+            <Marker
+              key={pin.id}
+              id={'photo-' + pin.id}
+              lngLat={pin.position}
+              anchor={pin.shape ? 'left' : 'bottom'}
+              offset={pin.shape ? [8, 0] : [0, -9]}
+              onPress={() => props.onNote?.(pin.id)}
+            >
+              <Image
+                accessibilityLabel={'Open photo for ' + pin.label}
+                source={{ uri: photoUri(pin.name) }}
+                style={{ width: 44, height: 44, borderRadius: 11, borderColor: '#ffffff', borderWidth: 2 }}
+                resizeMode="cover"
+              />
+            </Marker>
+          ))
+        : null}
       <GeoJSONSource id="pending" data={pending}>
         <Layer
           type="circle"
           id="pending"
-          paint={{ 'circle-radius': 10, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#111111', 'circle-stroke-width': 3 }}
+          paint={{
+            'circle-radius': 10,
+            'circle-color': 'rgba(0,0,0,0)',
+            'circle-stroke-color': '#111111',
+            'circle-stroke-width': 3,
+          }}
         />
       </GeoJSONSource>
 
@@ -244,7 +384,12 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           type="circle"
           id="position-dot"
           filter={['==', ['get', 'kind'], 'fix']}
-          paint={{ 'circle-radius': 7, 'circle-color': '#2a7de1', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 }}
+          paint={{
+            'circle-radius': 7,
+            'circle-color': '#2a7de1',
+            'circle-stroke-color': '#ffffff',
+            'circle-stroke-width': 2.5,
+          }}
         />
       </GeoJSONSource>
     </Map>

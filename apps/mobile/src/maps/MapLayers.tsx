@@ -1,5 +1,6 @@
 import { GeoJSONSource, Layer, VectorSource } from '@maplibre/maplibre-react-native'
 import { ONLINE_LABEL_FONT } from '../basemap/styles'
+import { ProjectLayers } from '../projects/ProjectLayers'
 import type { Workspace } from './useMapWorkspace'
 
 /** The geometry stays in a single native source throughout pan, zoom and filter edits. */
@@ -7,6 +8,7 @@ export function MapLayers({ workspace: w, labels }: { workspace: Workspace; labe
   const color = w.paint
   const clusters = labels && !w.individualPoints
   if (w.inField) return null
+  if (w.projectFrame) return <ProjectLayers frame={w.projectFrame} />
   if (w.shown === 'parcelmap')
     return (
       <VectorSource

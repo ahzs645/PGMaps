@@ -82,7 +82,10 @@ node --import tsx scripts/forestry/photo-matching/crop.ts case.json x y w h [--z
    - weak on its own: clearings are everywhere, so check every candidate with `check.ts`
    - the map classes only out to `CLASS_RADIUS` (6 km). Ground farther away matches any ground label, so leave distant hazy land unmarked or mark it `land`.
    - defaults are roll ±30° and pitch −60° to +10°, wider than `orient.ts`'s roll ±15°, because photos with little skyline are often steep and banked
-3. **`check.ts`** writes `check-model-*.jpg` (the model's view beside the photo) and `check-features-*.jpg` (mapped features drawn by the same camera, solid where in sight and dotted where terrain hides them). It also measures `controls.lines`. `--no-render` skips the model view, the slow half (about 20 s).
+3. **`check.ts`** writes `check-model-*.jpg` (the model's view beside the photo) and `check-features-*.jpg` (visible mapped lines fading with distance, with breaks where terrain hides them). It also measures `controls.lines`. `--no-render` skips the model view, the slow half (about 20 s).
+   - Add `--layers` to write `photo-layers-*.json`. Open it from Field notes under **3D terrain & photo layers** on the web or **Open 3D scene or photo layers** on the phone. The file includes a re-encoded working photo, visible strokes, feature IDs local to the file and visible polygon areas. It omits the original EXIF and map coordinates. Keep it private with the case. Regenerate it after moving the camera.
+   - Tap an outline for approximate camera range or tap inside a visible polygon. **Next feature** cycles through nearby objects. **Style** changes a feature or a whole layer. **Reset style** removes the selected override. A fill follows the first modelled terrain hit inside the polygon. Trees, terrain resolution and alignment errors can affect it. Old line-only files can be recoloured one run at a time. Regenerate them with `--layers` for linked features and automatic fills.
+   - **Markup** adds pen strokes, lines, arrows, text or hand-drawn areas in photo coordinates. **Export** saves the visible crop, the entire working photo or a transparent full-size overlay as PNG. Selection highlights are temporary. Save **Editable layers** to keep the photo, visibility, styles and markup together for reopening. Edits do not change the map data or the original image.
 4. **`solve.ts`** runs Levenberg–Marquardt over seven values: position, height, heading, pitch, roll and field of view.
    - Evidence: the skyline, the controls, and a weak GPS prior (σ 25 m across, 30 m up).
    - Each control group is left out in turn and measured, which is the accuracy to report.
@@ -95,7 +98,7 @@ node --import tsx scripts/forestry/photo-matching/crop.ts case.json x y w h [--z
    - It draws the outlines back into the photo, filled only where the camera sees their ground (`trace-photo.jpg`), and renders `views` (`trace-view-N.jpg`).
 
 6. **`overlay.ts`** draws proposals with the case's camera:
-   - `overlay-outline.jpg`: solid where the camera sees the ground, dotted where terrain hides it, with seen ground filled; the caption names the camera's source and held-out accuracy
+   - `overlay-outline.jpg` shows only the visible outline, fading with distance, with seen ground filled. The caption names the camera's source and held-out accuracy.
    - `overlay-after.jpg`: an illustration, with seen ground toned to cleared ground or gravel and the photo's shading kept
    - `overlay-compare.jpg`: the photo and the illustration side by side
 

@@ -1,3 +1,5 @@
+import { usePreview } from '../../dev/usePreview'
+import { Progress } from './Progress'
 import { BottomSheet, Button, Column, FieldGroup, Row, Spacer, Text, TextInput } from '@expo/ui'
 import type { SheetProps } from './Sheet.types'
 
@@ -11,6 +13,7 @@ export type { SheetProps } from './Sheet.types'
  * sheet has no hold against it, so a screen with unsaved entries asks in `onClose`.
  */
 export function Sheet(props: SheetProps) {
+  const preview = usePreview()
   return (
     <BottomSheet
       isPresented={props.visible}
@@ -26,9 +29,20 @@ export function Sheet(props: SheetProps) {
           <Spacer />
           <Button variant="text" label="Close" onPress={props.onClose} />
           {props.action ? (
-            <Button variant="filled" label={props.action.label} onPress={props.action.onPress} disabled={props.action.disabled} />
+            <Button
+              variant="filled"
+              label={props.action.label}
+              onPress={props.action.onPress}
+              disabled={props.action.disabled}
+            />
           ) : null}
         </Row>
+        {preview ? (
+          <Column>
+            <Text>Updating preview…</Text>
+            <Progress />
+          </Column>
+        ) : null}
         <FieldGroup>
           {props.search ? (
             <FieldGroup.Section>

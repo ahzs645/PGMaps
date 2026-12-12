@@ -33,7 +33,7 @@ import { photoNearDrive } from './mapillary'
 import { formatKm } from './measureFormat'
 import { OwnFieldPhoto, type OwnPhotoActions } from './OwnFieldPhoto'
 import { photoLayerSymbol, photoStrokes, photoSymbolScale, roleSymbol } from './photoLayers'
-import { pathData, photoOverlay } from './photoOverlay'
+import { pathData, photoOverlay, visiblePhotoLines } from './photoOverlay'
 import type { FieldPhotoState } from './useFieldPhoto'
 
 function Credit({ photo }: { photo: { creator: string | null; pageUrl: string } }) {
@@ -446,8 +446,8 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
           {match.nudge.bearing || match.nudge.pitch
             ? `Nudged ${match.nudge.bearing >= 0 ? '+' : ''}${match.nudge.bearing.toFixed(1)}° heading, ${match.nudge.pitch >= 0 ? '+' : ''}${match.nudge.pitch.toFixed(2)}° pitch. `
             : ''}
-          Dashed: terrain skyline{photo.skylineReady ? ' to 25 km' : ' (loading terrain…)'}. Outline: proposed block,
-          dotted where nearer ground hides it{photo.hitBuffer ? '' : ' (hidden parts not told apart yet)'}.
+          The dashed skyline shows terrain{photo.skylineReady ? ' to 25 km' : ' (loading…)'}.
+          {own ? ' Visible block outlines fade with distance.' : ' The outline shows the proposed block.'}
           {airborne
             ? ' The seen-ground dots are left out: they are the road station’s sight, not the aircraft’s.'
             : ' Dots: block ground this station sees.'}
@@ -487,8 +487,7 @@ function StrokedPath({ d, strokes }: { d: string; strokes: StrokeStyle[] }) {
 }
 
 /**
- * The proposed blocks' outlines in the proposed-block symbol, with their hidden parts dotted where the own photo's hit
- * buffer says nearer ground hides them; drawn whole, as the comparison always has, until it is ready.
+ * An own photo waits for its ground before showing the visible parts of proposed blocks.
  */
 function BlockOutlines({
   photo,
@@ -519,14 +518,14 @@ function BlockOutlines({
       .map((target) => ({ layer: 'proposedBlocks', id: target.id, geometry: target.geometry }))
     return photoOverlay(pose!, buffer!, features, { ground: ground! })
   }, [usable, pose, buffer, ground, blocks])
+  if (!runs && photo.own) return null
   if (!runs)
     return drawing.outlines.map((path, index) => <StrokedPath key={index} d={path} strokes={photoStrokes(symbol, k)} />)
-  return runs.flatMap((feature, index) => [
-    ...feature.hidden.map((d, j) => (
-      <StrokedPath key={`h${index}-${j}`} d={d} strokes={photoStrokes(symbol, k, true)} />
+  return runs.flatMap((feature, index) =>
+    visiblePhotoLines(feature).map(({ points, opacity }, j) => (
+      <StrokedPath key={`v${index}-${j}`} d={pathData(points)} strokes={photoStrokes(symbol, k, false, opacity)} />
     )),
-    ...feature.visible.map((d, j) => <StrokedPath key={`v${index}-${j}`} d={d} strokes={photoStrokes(symbol, k)} />),
-  ])
+  )
 }
 
 /**

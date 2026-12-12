@@ -1,4 +1,5 @@
 import { gunzipSync, strFromU8 } from 'fflate'
+import { publicPath, sourceVersion, type Version } from '../offline/versions'
 import config from '@/config/data-hosts.json'
 import { parseDataHosts } from '@/lib/dataHosts'
 import { resolveDataPath } from '@/lib/resolveDataPath'
@@ -11,9 +12,15 @@ export function withBase(path: string) {
   return resolveDataPath(path, site, hosts)
 }
 
-export function reader(signal: AbortSignal) {
-  const get = async (path: string) => {
+export function reader(signal: AbortSignal, versions?: Version[]) {
+  const raw = async (path: string) => {
     const response = await fetch(withBase(path), { signal })
+    if (response.ok && versions && publicPath(path) && versions.length < 32)
+      versions.push(sourceVersion(path, response.headers))
+    return response
+  }
+  const get = async (path: string) => {
+    const response = await raw(path)
     if (!response.ok) throw Error('Data request failed (' + response.status + ').')
     return response
   }
@@ -30,6 +37,6 @@ export function reader(signal: AbortSignal) {
     if (!Array.isArray(features)) throw Error('The map source did not return features.')
     return features.filter((f) => f.geometry && f.properties)
   }
-  return { get, json, geo, signal }
+  return { get, json, geo, signal, raw }
 }
 export type Reader = ReturnType<typeof reader>

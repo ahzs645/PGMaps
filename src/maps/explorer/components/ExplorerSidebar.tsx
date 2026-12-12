@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react'
-import { Download } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Download, NotebookPen } from 'lucide-react'
 import { AppSelect } from '@/components/ui/select'
 import {
   FilterChipGroup,
@@ -30,6 +31,7 @@ import type {
 import { ExplorerItemDetails, formatRelevance, formatRelevanceBreakdown } from './ExplorerItemDetails'
 
 interface ExplorerSidebarProps {
+  openField: () => void
   className?: string
   loading: boolean
   errors: string[]
@@ -58,6 +60,7 @@ interface ExplorerSidebarProps {
 }
 
 export function ExplorerSidebar({
+  openField,
   className,
   loading,
   errors,
@@ -119,6 +122,12 @@ export function ExplorerSidebar({
         </ToggleChip>
       }
     >
+      <div className="px-3 py-2">
+        <Button size="sm" variant="outline" className="w-full" onClick={openField}>
+          <NotebookPen />
+          Field notes
+        </Button>
+      </div>
       {/* Geometry filters */}
       <SidebarSection title="Geometry Types">
         <FilterChipGroup

@@ -1,3 +1,5 @@
+import { storedMap } from '../projects/archive'
+import type { Frame } from '../projects/sources'
 import { mapColours, defaultChoice, type ColourChoice, type MapColours } from '@/lib/mapApps/colours'
 import { matches, type MapFilter } from '@/lib/mapApps/insights'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
@@ -38,7 +40,9 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
   const active = offline?.mode ?? online
   const [selection, setSelection] = useState<Selection>()
   const [field, setField] = useState<boolean>()
-  const inField = field ?? (!offline && !!(state?.packs.length || state?.observations.length))
+  const inField =
+    field ?? (!offline && !!(state?.packs.length || state?.observations.length || state?.basemap.kind === 'pdf'))
+  const [projectFrame, showProject] = useState<Frame>()
   const [panel, setPanel] = useState<Panel>(null)
   const [query, setQuery] = useState('')
   const [hidden, setHidden] = useState<string[]>([])
@@ -184,11 +188,13 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
           : undefined
       const note = [data?.choices?.[choice], data?.note].filter(Boolean).join(' · ')
       const view = await map.current.view()
-      setSelection(
-        snapshot
-          ? selectTool(view, active, snapshot)
-          : selectArea(view, inField ? 'explorer' : active, results, note, reason),
-      )
+      const draft = snapshot
+        ? selectTool(view, active, snapshot)
+        : selectArea(view, inField ? 'explorer' : active, results, note, reason)
+      setSelection({
+        ...draft,
+        versions: snapshot?.kind === 'projects' || snapshot?.kind === 'air' ? undefined : loaded?.data.versions,
+      })
       setPanel('download')
     } catch (e) {
       Alert.alert('Cannot select area', (e as Error).message)
@@ -258,6 +264,10 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
     [current, loaded, choice],
   )
   const places = data?.places ?? empty
+  const offlineFrame = useMemo(
+    () => (offline && active === 'projects' ? storedMap(places[0])?.frame : undefined),
+    [places, active, offline],
+  )
   useEffect(() => {
     if (!bookmark || !current || pending) return
     setBookmark(undefined)
@@ -409,6 +419,10 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
     tool,
     ordering,
     setOrdering,
+    openShared: (view: MapCamera) => {
+      navigate('field')
+      setJump(view)
+    },
     resultCenter: () => camera.current,
     selectionId,
     highlight:
@@ -430,7 +444,18 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
     colourChoice,
     canReset: !!mapChoice,
     setMapChoice,
+    projectFrame: !inField && active === 'projects' ? (panel === 'tool' ? projectFrame : offlineFrame) : undefined,
     toolInputs: {
+      models: state?.models,
+      saveModel: (slug: string, edit?: import('../projects/model').Edits) =>
+        update((s) => {
+          const models = { ...s.models }
+          if (edit) models[slug] = edit
+          else delete models[slug]
+          return { ...s, models }
+        }),
+      showProject,
+      currentView: () => map.current?.view(),
       colourChoice,
       setMapChoice,
       places,

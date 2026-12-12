@@ -1,0 +1,244 @@
+import { readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+import { sceneChoices, sceneCamera, sceneLayers, sceneKey, scenePlaces } from '@/lib/mapApps/projectScene'
+import { linkedBook } from '../src/projects/documents'
+import { chapterViews, factorWeights, projectBook, type Package } from '../src/projects/book'
+import { SceneSources, featureDetails, sourceKey } from '../src/projects/sources'
+import { computeScores, scoreMap } from '../src/projects/model'
+import { reader } from '../src/maps/source'
+
+const dir = new URL('../../../public/data/projects/', import.meta.url)
+const entries: { file: string }[] = JSON.parse(readFileSync(new URL('index.json', dir), 'utf8')).projects
+const all: Package[] = entries.map((e) => JSON.parse(readFileSync(new URL(e.file, dir), 'utf8')))
+const find = (slug: string) => projectBook(all.find((p) => p.slug === slug)!)!
+it('resolves every project and chapter, including map actions, comparison sides, links and presets', () => {
+  let maps = 0,
+    weights = 0,
+    documents = 0,
+    views = 0
+  for (const p of all) {
+    const book = projectBook(p)
+    if (p.lab) {
+      expect(factorWeights(p.lab).length, p.slug).toBeGreaterThan(0)
+      weights++
+    }
+    expect(book, p.slug).toBeDefined()
+    if (!book) continue
+    if (!book.workspace.layers.length) {
+      expect(book.notice).toBeTruthy()
+      documents++
+      continue
+    }
+    maps++
+    for (const scene of book.scenes) {
+      for (const choice of book.views ?? sceneChoices(scene)) {
+        const visible = sceneLayers(book, scene, choice.ids)
+        expect(sceneCamera(book, scene, choice, 390, 365), p.slug).toBeDefined()
+        const legend = sceneKey(scene, visible)
+        for (const item of legend) expect(item.label, p.slug).toBeTruthy()
+        for (const item of scene.interaction?.items ?? [])
+          expect(
+            book.scenes.some((s) => s.label === item.sceneLabel),
+            p.slug,
+          ).toBe(true)
+        if (visible.length) views++
+      }
+    }
+  }
+  console.log('Published native views', { maps, weights, documents, views })
+  expect(maps + documents).toBe(entries.length)
+  expect(weights).toBeGreaterThan(0)
+})
+it('retains one source for the next highlight, uses real chapter pins, and releases inactive data', async () => {
+  const b = find('where-is-north-bc'),
+    cache = new SceneSources()
+  let loads = 0
+  const r = {
+    ...reader(new AbortController().signal),
+    json: async <T>() => {
+      loads++
+      return { type: 'FeatureCollection', features: [] } as T
+    },
+  }
+  const show = (i: number) => cache.load(r, sceneLayers(b, b.scenes[i], b.scenes[i].visibleLayerIds))
+  const [initial] = await show(0),
+    [next] = await show(1)
+  expect(loads).toBe(1)
+  expect(initial.source).toBe(next.source)
+  expect(next.style.fillOpacity).toContain('case')
+  expect(scenePlaces(b, b.scenes[0]).features.length).toBe(2)
+  await cache.load(r, [])
+  await show(0)
+  expect(loads).toBe(2)
+})
+it('rejects incomplete feature data, unrecognized sources and cancelled reads', async () => {
+  const b = find('where-is-north-bc'),
+    cache = new SceneSources(),
+    c = new AbortController()
+  const r = { ...reader(c.signal), json: async <T>() => ({ error: 'no data' }) as T }
+  const layers = sceneLayers(b, b.scenes[0], b.scenes[0].visibleLayerIds)
+  await expect(cache.load(r, layers)).rejects.toThrow(/features/)
+  await expect(cache.load(r, [{ ...layers[0], layer: { ...layers[0].layer, data: 'file:///no' } }])).rejects.toThrow(
+    /source/,
+  )
+  c.abort()
+  await expect(cache.load(r, layers)).rejects.toThrow(/Cancelled/)
+})
+it('opens the linked story documents and preserves the guide if a document cannot load', async () => {
+  const r = {
+    ...reader(new AbortController().signal),
+    json: async <T>(path: string) => {
+      const local =
+        path === '/data/story-documents/prague/story.json'
+          ? '../../../vendor/pgmaps-story-prague/story.json'
+          : '../../../public' + path
+      return JSON.parse(readFileSync(new URL(local, import.meta.url), 'utf8')) as T
+    },
+  }
+  for (const p of all.filter((p) => p.workspace?.type === 'story-map' && p.workspace.document)) {
+    const b = (await linkedBook(r, p, projectBook(p)))!
+    expect(b.options, p.slug).toBeDefined()
+    expect(b.media!.flat().length, p.slug).toBeGreaterThan(0)
+    if (p.slug === 'example-prague') {
+      expect(b.workspace.places).toHaveLength(15)
+      expect(b.workspace.layers.filter((l) => l.webMap)).toHaveLength(15)
+    } else expect(b.workspace.layers.length).toBeGreaterThan(0)
+    for (const [i, scene] of b.scenes.entries()) {
+      for (const choice of chapterViews(b, i)) {
+        const s = choice.scene ?? scene
+        expect(sceneCamera(b, s, choice, 390, 365)).toBeDefined()
+        expect(sceneLayers(b, s, choice.ids)).toHaveLength(choice.ids.length)
+      }
+    }
+    const fallback = await linkedBook(
+      {
+        ...r,
+        json: async () => {
+          throw Error('network')
+        },
+      },
+      p,
+      projectBook(p),
+    )
+    expect(fallback?.scenes).toEqual(b.scenes)
+    expect(fallback?.notice).toContain('retry')
+  }
+})
+it.skipIf(process.env.PGMAPS_LIVE_MAPS !== '1')(
+  'loads published boundaries, climate cells, joined areas and research locations through the native adapters',
+  async () => {
+    const failed: string[] = []
+    for (const [slug, n] of [
+      ['where-is-north-bc', 0],
+      ['nechako-watershed-research-portal', 0],
+      ['ecolens', 0],
+      ['echoscreen-climate-health', 1],
+      ['bc-climate-annual-precipitation', 0],
+      ['bcts-operating-areas-lidar', 0],
+      ['bc-big-tree-registry', 0],
+      ...new Map(
+        all.filter((p) => p.lab?.boundaryLevel).map((p) => [p.lab!.boundaryLevel, [p.slug, 0] as const] as const),
+      ).values(),
+      ['heat-shade-priority', 0],
+    ] as const) {
+      try {
+        const book = find(slug),
+          scene = book.scenes[n]
+        const visible = sceneLayers(book, scene, (book.views ?? sceneChoices(scene))[0].ids)
+        const cache = new SceneSources()
+        const layers = await cache.load(reader(AbortSignal.timeout(45000)), visible)
+        expect(layers.length).toBeGreaterThan(0)
+        if (book.model) {
+          const fc = scoreMap(computeScores(book.model), layers[0].source!, visible[0].layer.idProperty)
+          expect(Object.keys(fc.readings).length, slug).toBe(book.model.rows.length)
+        }
+        if (slug === 'heat-shade-priority') {
+          const id = book.views!.find((v) => v.label.includes('Composite'))!.ids
+          const measure = sceneLayers(book, scene, id)
+          const [joined] = await cache.load(reader(AbortSignal.timeout(45000)), measure)
+          expect(joined.source).toBe(layers[0].source)
+          expect(joined.source?.features.some((f) => typeof f.properties?.cimd_composite === 'number')).toBe(true)
+          expect(sceneKey(scene, measure)).toHaveLength(6)
+        }
+        for (const l of layers) {
+          const f = l.source?.features[0]
+          expect(f, l.style.label).toBeDefined()
+          expect(featureDetails(l, f!.properties!).title).toBeTruthy()
+          if (slug === 'bcts-operating-areas-lidar') expect(f!.properties?.name).toBeTruthy()
+          if (l.units) expect(Number.isFinite(f!.properties?.value)).toBe(true)
+        }
+        console.log(
+          slug,
+          layers.map((l) => l.source?.features.length),
+        )
+      } catch (e) {
+        failed.push(slug + ' ' + String(e))
+      }
+    }
+    expect(failed).toEqual([])
+  },
+  300000,
+)
+
+// Explicit opt-in for the larger live sweep. Never download a whole vector archive or the full fine snow grid.
+it.skipIf(process.env.PGMAPS_LIVE_PROJECT_SOURCES !== '1')(
+  'opens each distinct published project source and samples every climate product',
+  async () => {
+    const seen = new Set<string>(),
+      failed: string[] = []
+    const view = {
+      camera: { lng: -122.76, lat: 53.91, z: 8.4 },
+      bounds: [-123.31, 53.56, -122.21, 54.26] as [number, number, number, number],
+    }
+    for (const p of all) {
+      const book = (await linkedBook(reader(AbortSignal.timeout(20000)), p, projectBook(p)))!
+      if (p.workspace?.type === 'story-map' && p.workspace.document && !book.options) failed.push(p.slug + ' document')
+      for (const layer of book.workspace.layers) {
+        const key = sourceKey(layer) + '-' + (layer.climate?.product ?? '')
+        if (seen.has(key)) continue
+        seen.add(key)
+        try {
+          const r = reader(AbortSignal.timeout(45000))
+          if (layer.webMap) {
+            const scene = book.options!.flat().find((o) => o.scene.visibleLayerIds.includes(layer.id))!.scene
+            const [lng, lat] = scene.camera!.center
+            const result = await new SceneSources().load(r, sceneLayers(book, scene, [layer.id]), {
+              camera: { lng, lat, z: scene.camera!.zoom },
+              bounds: [lng - 0.006, lat - 0.004, lng + 0.006, lat + 0.004],
+            })
+            expect(result.length).toBeGreaterThan(0)
+            for (const item of result) {
+              if (item.raster) expect(item.raster.tiles[0]).toMatch(/^https:\/\/.+\/(?:tile\/|export)/)
+              else expect(item.source?.features.length, layer.id).toBeGreaterThan(0)
+            }
+            continue
+          }
+          const [painted] = await new SceneSources().load(r, sceneLayers(book, book.scenes[0], [layer.id]), view)
+          if (layer.format === 'pmtiles') {
+            const res = await fetch(layer.data, { headers: { Range: 'bytes=0-7' }, signal: r.signal })
+            if (res.status !== 206) {
+              await res.body?.cancel()
+              throw Error('Range read HTTP ' + res.status)
+            }
+            expect((await res.text()).slice(0, 7)).toEqual('PMTiles')
+          } else expect(painted.source?.features.length, layer.id).toBeGreaterThan(0)
+          if (layer.climate?.minZoom) {
+            expect(painted.source?.features.length).toBeLessThanOrEqual(45000)
+            for (const f of painted.source!.features) {
+              if (f.geometry.type !== 'Polygon') throw Error('Missing grid cell')
+              const [lo, , hi] = f.geometry.coordinates[0]
+              if (hi[0] < view.bounds[0] || hi[1] < view.bounds[1] || lo[0] > view.bounds[2] || lo[1] > view.bounds[3])
+                throw Error('Cell outside view')
+            }
+          }
+          console.log(p.slug, layer.id, painted.source?.features.length ?? 'archive')
+        } catch (e) {
+          failed.push(p.slug + ' ' + layer.id + ' ' + String(e))
+        }
+      }
+    }
+    console.log('Project source checks', seen.size)
+    expect(failed).toEqual([])
+  },
+  600000,
+)

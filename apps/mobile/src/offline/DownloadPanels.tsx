@@ -1,4 +1,7 @@
 import { FieldGroup, ListItem, Picker, Text, TextInput, useNativeState } from '@expo/ui'
+import { Progress } from '../components/native/Progress'
+import { storedMap } from '../projects/archive'
+import { downloadStatus } from './progress'
 import { useEffect, useState } from 'react'
 import { mapApp } from '@/lib/mapApps/catalogue'
 import { ONLINE_STYLE_CREDIT } from '../basemap/styles'
@@ -42,8 +45,16 @@ export function useDownloadForm(w: Workspace) {
     (w.inField ? 'Field' : mapApp(s.mode).title) + ' · ' + s.camera.lat.toFixed(3) + ', ' + s.camera.lng.toFixed(3)
   const count = kind === 'data' ? 0 : planTiles(s.bounds, zoom).count
   const records = kind === 'map' ? 0 : s.places.length
+  const project = s.mode === 'projects' ? storedMap(s.places[0]) : undefined
   const summary = [
-    records ? records.toLocaleString() + (records === 1 ? ' record' : ' records') : '',
+    project && records
+      ? (s.places[0].facts?.chapters?.length ?? 0) +
+        ' chapters · ' +
+        project.frame.layers.length +
+        (project.frame.layers.length === 1 ? ' layer' : ' layers')
+      : records
+        ? records.toLocaleString() + (records === 1 ? ' record' : ' records')
+        : '',
     count ? count.toLocaleString() + ' tiles' : '',
   ]
     .filter(Boolean)
@@ -59,16 +70,19 @@ export function useDownloadForm(w: Workspace) {
     )
       w.setPanel('downloads')
   }
-  if (progress)
+  const status = progress ? downloadStatus(progress) : undefined
+  if (status)
     return {
       action: undefined,
       content: (
-        <FieldGroup.Section title="Downloading">
-          <Text>
-            {progress.total
-              ? progress.done + ' of ' + progress.total + ' tiles · ' + sizeLabel(progress.bytes)
-              : 'Preparing files…'}
-          </Text>
+        <FieldGroup.Section title={status.title}>
+          <ListItem
+            leading={<RowIcon name={ROW_ICONS.offline} />}
+            supportingText={<Supporting>{status.detail}</Supporting>}
+          >
+            {label.trim() || title}
+          </ListItem>
+          <Progress value={status.fraction} />
           <ListItem onPress={cancel}>Cancel download</ListItem>
         </FieldGroup.Section>
       ),
@@ -105,17 +119,34 @@ export function useDownloadForm(w: Workspace) {
           ) : (
             <Text>Basemap only</Text>
           )}
-          {kind !== 'map' && s.note ? <Text>{s.note}</Text> : null}
+          {project ? (
+            <ListItem
+              leading={<RowIcon name={ROW_ICONS.place} />}
+              supportingText={
+                <Supporting>
+                  {kind === 'data'
+                    ? 'Interactive layers on a plain background'
+                    : 'Interactive layers with streets and labels'}
+                </Supporting>
+              }
+            >
+              {project.title}
+            </ListItem>
+          ) : kind !== 'map' && s.note ? (
+            <Text>{s.note}</Text>
+          ) : null}
           <FieldGroup.SectionFooter>
             <Text>
-              {s.toolName
-                ? 'Includes the selected tool data even outside this view. Snapshots do not update automatically.'
-                : s.reason ||
-                  (kind === 'data'
-                    ? 'Search and view matching records on a plain background.'
-                    : kind === 'map'
-                      ? 'Only the street map and its labels will be saved.'
-                      : 'Includes filtered records whose bounds overlap this area. Snapshots do not update automatically.')}
+              {project
+                ? 'Saved copies stay as downloaded. Media and streaming tiles need a connection.'
+                : s.toolName
+                  ? 'Includes the selected tool data even outside this view. Snapshots do not update automatically.'
+                  : s.reason ||
+                    (kind === 'data'
+                      ? 'Search and view matching records on a plain background.'
+                      : kind === 'map'
+                        ? 'Only the street map and its labels will be saved.'
+                        : 'Includes filtered records whose bounds overlap this area. Snapshots do not update automatically.')}
             </Text>
           </FieldGroup.SectionFooter>
         </FieldGroup.Section>

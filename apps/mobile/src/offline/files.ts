@@ -96,6 +96,7 @@ export async function writeArea(
       mode: selection.mode,
       camera: selection.camera,
       bounds: selection.bounds,
+      versions: request.includeData ? selection.versions : undefined,
       dataDate: request.includeData ? dataDate(selection.places) : undefined,
       note: request.includeData ? selection.note : undefined,
       savedAt: new Date().toISOString(),

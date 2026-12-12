@@ -42,8 +42,17 @@ export function packFeatures(issues: readonly FieldIssue[], activeIssueId: strin
         active,
       }
       const stretch = checkStretch(issue, check)
-      if (stretch) checkRanges.features.push({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates: stretch } })
-      checkPoints.features.push({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: check.coordinate } })
+      if (stretch)
+        checkRanges.features.push({
+          type: 'Feature',
+          properties,
+          geometry: { type: 'LineString', coordinates: stretch },
+        })
+      checkPoints.features.push({
+        type: 'Feature',
+        properties,
+        geometry: { type: 'Point', coordinates: check.coordinate },
+      })
     }
   }
   return { lines, ticks, checkPoints, checkRanges }
@@ -54,7 +63,7 @@ export function observationFeatures(observations: readonly PhoneObservation[]): 
     type: 'FeatureCollection',
     features: observations.map((o) => ({
       type: 'Feature',
-      properties: { id: o.id, linked: !!o.checkId },
+      properties: { id: o.id, color: o.color, hasPhoto: !!o.photo, linked: !!o.checkId },
       geometry: { type: 'Point', coordinates: o.coordinate },
     })),
   }

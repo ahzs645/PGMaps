@@ -1,30 +1,18 @@
+import type { StoryChapter } from '@/lib/mapApps/insights'
 import { validCamera } from '@/lib/mapApps/links'
 import type { Place } from '@/lib/mapApps/places'
 import { projectFile } from '../maps/projects'
 import type { Reader } from '../maps/source'
 
-// Read the published chapter text and camera only. The web renderer owns custom layers and documents.
-type Chapter = {
-  label: string
-  title: string
-  text: string
-  focus?: string
-  callout?: { label: string; value: string; detail?: string }
-  camera?: { center: number[]; zoom: number }
-}
-export async function chapters(r: Reader, p: Place) {
+import { linkedBook } from '../projects/documents'
+import { projectBook, factorWeights, type Package } from '../projects/book'
+
+export async function readProject(r: Reader, p: Place) {
   const guide = p.facts?.guide
   const file = guide?.file ?? p.facts?.story
   if (!file || !projectFile(file)) throw Error('Unknown story.')
   const path = '/data/projects/' + file + (guide?.revision ? '?v=' + guide.revision : '')
-  const data = await r.json<{
-    slug: string
-    kind: string
-    title: string
-    summary: string
-    scenes: Chapter[]
-    workspace?: { type: string }
-  }>(path)
+  const data = await r.json<Package>(path)
   if (
     !p.project ||
     data.slug !== p.project ||
@@ -33,6 +21,16 @@ export async function chapters(r: Reader, p: Place) {
     (p.facts?.story && data.workspace?.type !== 'story-map')
   )
     throw Error('The guide does not match this project. Open the project on the web.')
+  return {
+    book: await linkedBook(r, data, projectBook(data)),
+    scenes: guideChapters(data),
+    weights: factorWeights(data.lab),
+  }
+}
+export async function chapters(r: Reader, p: Place) {
+  return (await readProject(r, p)).scenes
+}
+function guideChapters(data: Package): StoryChapter[] {
   if (!data.scenes.length) {
     if (!data.summary || !data.title) throw Error('This project has no guide available.')
     return [
@@ -53,6 +51,7 @@ export async function chapters(r: Reader, p: Place) {
       title: s.title || s.label,
       label: s.label,
       text: s.text,
+      paragraphs: s.paragraphs,
       focus: s.focus,
       callout,
       camera: camera && validCamera(camera) ? camera : undefined,

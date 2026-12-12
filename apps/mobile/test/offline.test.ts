@@ -1,3 +1,5 @@
+import { archiveMap, storedMap, validMap } from '../src/projects/archive'
+import { sceneLayers, type LayerDefinition } from '@/lib/mapApps/projectScene'
 import { describe, it, expect } from 'vitest'
 import { strFromU8, strToU8, gzipSync } from 'fflate'
 import { point, type Place } from '@/lib/mapApps/places'
@@ -121,6 +123,47 @@ describe('offline tool data', () => {
     expect(selectArea(view, 'projects', [story]).places).toEqual([])
     expect(() => selectTool(view, 'canue', { kind: 'projects', story, chapters })).toThrow()
   })
+  it('keeps only loaded features, pin coordinates and legends and rejects incomplete or network-only maps', async () => {
+    const story = { ...pointInView, project: 'story', facts: { story: 'a.json' } }
+    const chapters = [{ title: 'A', label: 'One', text: 'First', callout: '', camera: view.camera }]
+    const layer: LayerDefinition = {
+      id: 'areas',
+      data: '/data/regions.json',
+      idProperty: 'id',
+      labelProperty: 'name',
+      fillColor: '#3399ff',
+      lineColor: '#ffffff',
+      lineWidth: 1,
+      lineOpacity: 1,
+      fillOpacity: 0.8,
+    }
+    const [style] = sceneLayers(
+      { layers: [{ id: 'areas', label: 'Areas' }], workspace: { layers: [layer] } },
+      { label: 'One', title: 'First', text: '', focus: '', visibleLayerIds: ['areas'] },
+      ['areas'],
+    )
+    const pins: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+    const source: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { name: 'Test' }, geometry: { type: 'Point', coordinates: [0, 0] } }],
+    }
+    const shown = { style, source, legend: [{ label: 'Areas', color: '#3399ff' }] }
+    const map = archiveMap(0, 'Chapter map', { layers: [shown, { style }], pins })!
+    expect(map.omitted).toBe(1)
+    const [record] = await roundTrip({ kind: 'projects', story, chapters, map })
+    expect(storedMap(record)?.frame.layers[0]).toEqual(shown)
+    expect(archiveMap(0, 'Tiles only', { layers: [{ style }], pins })).toBeUndefined()
+    expect(validMap({ ...map, frame: { layers: [{ style }], pins } })).toBe(false)
+    expect(
+      validMap({
+        ...map,
+        frame: { layers: [{ ...shown, raster: { tiles: ['https://invalid/'], opacity: 1 } }], pins },
+      }),
+    ).toBe(false)
+    expect(() =>
+      selectTool(view, 'projects', { kind: 'projects', story, chapters, map: { ...map, chapter: 2 } }),
+    ).toThrow()
+  })
   it('keeps a report trend without incident records or arbitrary extra fields', async () => {
     const trend = {
       category: '',
@@ -178,6 +221,7 @@ describe('offline map areas', () => {
     expect(chunks.slice(2)).toHaveLength(13)
     expect(chunks[2]).toEqual(new Uint8Array([26, 0]))
     expect(info).toEqual({
+      basemapVersion: '20261122_124456_pt',
       tiles: 13,
       records: 1,
       bytes: [...files.values(), ...chunks].reduce((n, b) => n + b.length, 0),
