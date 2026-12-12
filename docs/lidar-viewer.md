@@ -172,6 +172,10 @@ unbounded attempt.
 
 ## Running and validation
 
+For the standalone viewer, initialize the pinned toolkit and JSON URL submodules and run `npm ci --ignore-scripts` followed by `npm run ci:prepare` in a checkout with the build dependencies. The standalone entry uses the application's theme provider, toolkit stylesheet and MapLibre worker entry. Keep the exact `maplibre-gl` alias aligned with the root Vite configuration so the build emits the worker. Run `npm run lidar:preview:build` to create `dist-lidar-preview/`. The host must route tool URLs to its index and serve the analysis and point cloud under `/data/`. For a local copy of the published analysis, `npm run lidar:fetch-analysis` checks the deployment's checksums and replaces the local analysis directory.
+
+A standalone smoke test can use a plain background style and the checksum-verified analysis files. Open `/dev/lidar/inventory/` and inspect `faib-watershed:7-25:52`. A 2 m, 0° section at offset zero should export 605 rows plus the header. In `/dev/lidar/canopy/`, open **Map**, select **Canopy height · chm**, inspect a supported cell and enable **Treetops ≥4 m**. Check for a value in metres at 1 m resolution and successful requests for the MapLibre worker, canopy grid and treetop grid. The plain style avoids a dependency on third-party basemap availability during this check.
+
 Create a Python environment and install `scripts/lidar/requirements.txt`, then:
 
 ```sh

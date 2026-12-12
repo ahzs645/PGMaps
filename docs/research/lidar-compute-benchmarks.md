@@ -59,7 +59,7 @@ SegmentAnyTree used **25.2% less time** and ForAINet **20.9% less**. Each measur
 
 For each network the last measured CPU and GPU outputs agreed on every sampled point class, assignment mask and group partition. The adjusted Rand index on jointly assigned points was 1 for all five nonempty pairs. Both ForAINet runs assigned no crown-1 points. Keep that crop in visual review since SegmentAnyTree retained four groups there. The two methods can disagree even when their CPU and CUDA outputs agree. No field labels were available to establish accuracy.
 
-The [72-window follow-up](lidar-faib-regional.md) uses the same core on both devices. Full-sheet timing still requires successful cross-core stitching.
+The [72-window follow-up](lidar-faib-regional.md#what-was-timed) uses the same core on both devices. The later SegmentAnyTree run completed full-sheet inference and cross-core merging in 38,095.558 s on one T4. A full-sheet CPU comparison and a full ForAINet run remain open.
 
 ## Browser WebGPU
 
