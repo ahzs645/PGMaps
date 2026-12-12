@@ -554,12 +554,14 @@ src/lib/geotiff/*.ts
 src/lib/heic/heicDecode.ts
 src/lib/heic/heicFile.ts
 src/lib/imageryFeeds/*.ts
+src/lib/inLanes.ts
 src/lib/layerGallery/*.ts
 src/lib/lidar/chmGeoTiff.ts
 src/lib/lidar/cropRegion.ts
 src/lib/lidar/largeLaz.ts
 src/lib/lidar/largeLazDecode.ts
 src/lib/lidar/lazChunkTable.ts
+src/lib/lidar/lidarBcArea.ts
 src/lib/lidar/tileChm.ts
 src/lib/lidar/tileChmFolder.ts
 src/lib/lidar/coverageLink.ts

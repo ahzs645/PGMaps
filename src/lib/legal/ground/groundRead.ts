@@ -28,6 +28,7 @@ import {
   rowsAsOf,
   type LayerAsOfTally,
 } from '@/lib/legal/groundAsOf'
+import { inLanes } from '@/lib/inLanes'
 import { GROUND_CATALOGUE, type GroundCatalogue, type GroundLayer } from '@/lib/legal/groundInstruments'
 import {
   isLine,
@@ -284,30 +285,6 @@ export type GroundStage =
  * a browser's six connections to one host.
  */
 export const GROUND_READ_CONCURRENCY = 4
-
-/**
- * `run` over every item, at most `limit` at once, the results in the items' order. The first
- * rejection (a cancel: `run` keeps every other failure as a result) stops new items starting and is
- * thrown once the items started have settled.
- */
-export async function inLanes<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length)
-  let next = 0
-  const failures: unknown[] = []
-  const lane = async () => {
-    while (!failures.length && next < items.length) {
-      const i = next++
-      try {
-        out[i] = await run(items[i])
-      } catch (error) {
-        failures.push(error)
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, lane))
-  if (failures.length) throw failures[0]
-  return out
-}
 
 type LayerOutcome = { answer: LayerAnswer<Shape | Lines | Points>; note?: string } | { message: string }
 

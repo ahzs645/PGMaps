@@ -8,6 +8,7 @@
  *
  * No DOM and no network: `fetch` is passed in, so the tests run anywhere.
  */
+import { inLanes } from '../inLanes'
 import {
   LIDAR_BC_PRODUCTS,
   LIDAR_BC_SERVICE,
@@ -32,8 +33,19 @@ export type TileOutline = Feature<Polygon | MultiPolygon, LidarBcTile>
 export const AREA_PAGE = 2000
 /** The most tiles read for one product under one area; past it the list says it was cut. */
 export const AREA_MAX_TILES = 6000
-/** The most separate polygons an area may hold; each is one query per product. */
-export const AREA_MAX_PARTS = 25
+/**
+ * The most separate polygons an area may hold; each is one query per product. Read
+ * `AREA_PART_LANES` at a time, 50 parts take about as long as 13 did one after another.
+ */
+export const AREA_MAX_PARTS = 50
+/**
+ * A product's parts read at once. The six products are read side by side too, so up to 24 queries
+ * are in flight; the index answers over HTTP/2, one connection for all of them. One part at a time,
+ * 25 blocks took about 4 s on the coverage page, each round waiting on the slowest product (a trace
+ * of 11 December 2026); against the live index the same 25 took 4.6–4.9 s that way and 1.4–2.6 s
+ * four at a time.
+ */
+export const AREA_PART_LANES = 4
 
 /** The survey a tile belongs to: its acquisition year and project, as the index states them. */
 export const surveyKey = (tile: Pick<LidarBcTile, 'year' | 'oper_name'>) =>
@@ -144,7 +156,38 @@ export interface ProductTiles {
   truncated: boolean
 }
 
-/** Every tile of one product that touches any part of `shape`, each listed once. */
+interface PartPage {
+  tiles: TileOutline[]
+  more: boolean
+}
+
+/**
+ * One part's pages, read until the service holds no more or the part alone lists `AREA_MAX_TILES`:
+ * the whole area's list is cut no later than that, so no page past it is ever kept.
+ */
+async function readPartPages(
+  product: LidarBcProduct,
+  ring: readonly [number, number][],
+  fetcher: typeof fetch,
+  signal: AbortSignal | undefined,
+  where: string,
+): Promise<PartPage[]> {
+  const pages: PartPage[] = []
+  const ids = new Set<number>()
+  for (let offset = 0; ; offset += AREA_PAGE) {
+    const page = parseAreaTiles(await post(fetcher, areaTilesRequest(product, ring, offset, where), signal))
+    pages.push(page)
+    for (const tile of page.tiles) ids.add(Number(tile.properties.OBJECTID))
+    if (ids.size >= AREA_MAX_TILES || !page.more || !page.tiles.length) return pages
+  }
+}
+
+/**
+ * Every tile of one product that touches any part of `shape`, each listed once. Parts are read
+ * `AREA_PART_LANES` at a time, then joined in the parts' order, page by page, stopping at the page
+ * where the list reaches `AREA_MAX_TILES`: the same tiles, and the same cut, as reading the parts one
+ * after another.
+ */
 export async function readProductTiles(
   product: LidarBcProduct,
   shape: AreaShape,
@@ -154,21 +197,18 @@ export async function readProductTiles(
 ): Promise<ProductTiles> {
   const parts = areaParts(shape)
   if (parts.length > AREA_MAX_PARTS) throw Error(`Choose an area of at most ${AREA_MAX_PARTS} polygons.`)
+  const rings = parts.map(hullRing)
+  const read = await inLanes(rings, AREA_PART_LANES, (ring) => readPartPages(product, ring, fetcher, signal, where))
   const byId = new Map<number, TileOutline>()
   let truncated = false
-  for (const part of parts) {
-    const ring = hullRing(part)
-    for (let offset = 0; ; offset += AREA_PAGE) {
-      const page = parseAreaTiles(await post(fetcher, areaTilesRequest(product, ring, offset, where), signal))
+  joining: for (const pages of read)
+    for (const page of pages) {
       for (const tile of page.tiles) byId.set(Number(tile.properties.OBJECTID), tile)
       if (byId.size >= AREA_MAX_TILES) {
         truncated = page.more || byId.size > AREA_MAX_TILES
-        break
+        break joining
       }
-      if (!page.more || !page.tiles.length) break
     }
-    if (truncated) break
-  }
   const tiles = [...byId.values()].sort((a, b) => a.properties.OBJECTID - b.properties.OBJECTID)
   return { productId: product.id, tiles: tiles.slice(0, AREA_MAX_TILES), truncated }
 }
