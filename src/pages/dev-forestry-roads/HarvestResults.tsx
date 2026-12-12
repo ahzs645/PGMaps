@@ -1,5 +1,5 @@
 import { ToolDisclosure } from '@/components/ui/tool-section'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { downloadText } from '@/lib/download'
@@ -24,17 +24,20 @@ export function HarvestResults({
   project: RoadProject
   currency: string
 }) {
-  const money = (n: number | null) =>
-    n === null
-      ? 'Unpriced'
-      : n.toLocaleString('en-CA', {
-          maximumFractionDigits: 2,
-          style: 'currency',
-          currency,
-          currencyDisplay: 'narrowSymbol',
-        })
+  const prices = useMemo(
+    () =>
+      new Intl.NumberFormat('en-CA', {
+        style: 'currency',
+        currency,
+        currencyDisplay: 'narrowSymbol',
+        maximumFractionDigits: 2,
+      }),
+    [currency],
+  )
+  const money = (n: number | null) => (n === null ? 'Unpriced' : prices.format(n))
   const [notes, setNotes] = useState<Record<string, string>>({})
   const ranked = rankHarvest(review.options, notes)
+  const rank = new Map(ranked.map((o, i) => [o.id, i + 1]))
   const [winner] = ranked
   const bestReach = review.options
     .slice()
@@ -69,7 +72,8 @@ export function HarvestResults({
       </strong>
       {winner ? (
         <InlineAlert>
-          Lowest eligible planning cost · {winner.title} · {money(winner.costs.total)} with recorded assumptions.
+          Lowest eligible planning cost · Plan {review.options.indexOf(winner) + 1} · {money(winner.costs.total)}.{' '}
+          {ranked.length} of {review.options.length} eligible with recorded assumptions.
         </InlineAlert>
       ) : (
         <InlineAlert tone="warning">
@@ -79,51 +83,73 @@ export function HarvestResults({
         </InlineAlert>
       )}
       {bestReach && (
-        <Button size="xs" variant="outline" onClick={() => choose(bestReach.id)}>
-          Show most service · {bestReach.service.servedHa.toFixed(1)} ha
-        </Button>
+        <div className="flex flex-wrap gap-1">
+          {winner && (
+            <Button size="xs" variant="outline" onClick={() => choose(winner.id)}>
+              Show lowest cost
+            </Button>
+          )}
+          <Button size="xs" variant="outline" onClick={() => choose(bestReach.id)}>
+            Show most service ·{' '}
+            {project.harvestPlanning?.targetUnit === 'm3' && bestReach.service.servedM3 !== null
+              ? bestReach.service.servedM3.toFixed(0) + ' m³'
+              : bestReach.service.servedHa.toFixed(2) + ' ha'}
+          </Button>
+        </div>
       )}
       {selected && (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full whitespace-nowrap text-right text-2xs tabular-nums">
+            <table aria-label="Harvest alternatives" className="w-full text-right text-2xs tabular-nums">
               <thead>
                 <tr>
-                  {['Plan', 'Served ha', 'm³', 'New m', 'Clearing ha', 'Cost', 'Review'].map((h) => (
-                    <th className="px-1" key={h}>
-                      {h}
-                    </th>
-                  ))}
+                  <th scope="col" className="text-left">
+                    Plan
+                  </th>
+                  <th scope="col" className="px-1">
+                    Served
+                  </th>
+                  <th scope="col" className="px-1">
+                    Road / clearing
+                  </th>
+                  <th scope="col">Cost / review</th>
                 </tr>
               </thead>
               <tbody>
                 {review.options.map((o, i) => (
-                  <tr key={o.id} className={selected === o ? 'bg-muted' : ''}>
-                    <td>
+                  <tr key={o.id} className={selected === o ? 'border-t bg-muted' : 'border-t'}>
+                    <th scope="row" className="py-1 text-left">
                       <Button
                         size="xs"
-                        variant={selected === o ? 'default' : 'ghost'}
+                        className="h-auto whitespace-normal px-1 py-1 text-left"
+                        variant={selected === o ? 'default' : 'outline'}
                         aria-pressed={selected === o}
                         onClick={() => choose(o.id)}
                       >
-                        {i + 1} · {o.title}
+                        {i + 1} · {o.roads.length === 1 ? 'Branch' : o.title}
                       </Button>
+                    </th>
+                    <td className="whitespace-nowrap px-1 py-1">
+                      {o.service.servedHa.toFixed(2)} ha
+                      <div>{o.service.servedM3?.toFixed(0) ?? '?'} m³</div>
                     </td>
-                    <td>{o.service.servedHa.toFixed(1)}</td>
-                    <td>{o.service.servedM3?.toFixed(0) ?? '?'}</td>
-                    <td>{Math.round(o.roads.reduce((n, r) => n + (r.lengthM ?? 0), 0))}</td>
-                    <td>{o.clearing === null ? '?' : (o.clearing / 10000).toFixed(2)}</td>
-                    <td>{money(o.costs.total)}</td>
-                    <td>
-                      {o.failures.length
-                        ? o.failures.length + ' failed'
-                        : !o.service.met
-                          ? 'Target unmet'
-                          : ranked.includes(o)
-                            ? '#' + (ranked.indexOf(o) + 1)
-                            : o.costs.total === null
-                              ? 'Unpriced'
-                              : 'Site review'}
+                    <td className="whitespace-nowrap px-1 py-1">
+                      {Math.round(o.roads.reduce((n, r) => n + (r.lengthM ?? 0), 0))} m
+                      <div>{o.clearing === null ? '?' : (o.clearing / 10000).toFixed(2)} ha</div>
+                    </td>
+                    <td className="py-1">
+                      {money(o.costs.total)}
+                      <div className="font-semibold">
+                        {o.failures.length
+                          ? o.failures.length + ' failed'
+                          : !o.service.met
+                            ? 'Target unmet'
+                            : rank.has(o.id)
+                              ? 'Rank ' + rank.get(o.id)
+                              : o.costs.total === null
+                                ? 'Check rates'
+                                : o.unknowns.length + ' to review'}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -131,8 +157,9 @@ export function HarvestResults({
             </table>
           </div>
           <p className="font-semibold">
-            {selected.host} · {where(selected.junction)}
+            Plan {review.options.indexOf(selected) + 1} · {selected.host} · {where(selected.junction)}
           </p>
+          {selected.roads.length > 0 && <p>Route goal · {selected.roads[0].label}</p>}
           <p>
             {selected.exit.loaded && selected.exit.empty
               ? 'Connected · ' +
@@ -204,7 +231,7 @@ export function HarvestResults({
           )}
         </>
       )}
-      {selected && selected.roads.length > 0 && ranked.includes(selected) && (
+      {selected && selected.roads.length > 0 && rank.has(selected.id) && (
         <Button size="xs" variant="outline" onClick={() => onDraft(selected)}>
           Add selected plan as draft
         </Button>
