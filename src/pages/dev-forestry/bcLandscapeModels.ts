@@ -8,7 +8,7 @@
  */
 
 import { CONE_BASE_DIAMETER, mulberry32, type ForestMesh } from './forest'
-import { debrisMesh, snagMesh, stumpMesh } from './harvestedGround'
+import { debrisMesh, snagMesh } from './harvestedGround'
 import { drawingPalette } from './impostor'
 import { bakedTreeMesh } from './impostorBake'
 import { detailedTreeMesh } from './treeGeometry'
@@ -85,6 +85,7 @@ function addTube(
   sides: number,
   woody = 1,
   capTop = false,
+  capMaterial = woody,
 ) {
   const ax = to[0] - from[0]
   const ay = to[1] - from[1]
@@ -122,7 +123,7 @@ function addTube(
     b.indices.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1)
   }
   if (capTop && radiusB > 0) {
-    const mid = pushVertex(b, to, [wx, wy, wz], woody)
+    const mid = pushVertex(b, to, [wx, wy, wz], capMaterial)
     const ring: number[] = []
     for (let i = 0; i < sides; i += 1) {
       const angle = (i / sides) * Math.PI * 2
@@ -131,7 +132,9 @@ function addTube(
       const rx = c * ux + s * vx
       const ry = c * uy + s * vy
       const rz = c * uz + s * vz
-      ring.push(pushVertex(b, [to[0] + rx * radiusB, to[1] + ry * radiusB, to[2] + rz * radiusB], [wx, wy, wz], woody))
+      ring.push(
+        pushVertex(b, [to[0] + rx * radiusB, to[1] + ry * radiusB, to[2] + rz * radiusB], [wx, wy, wz], capMaterial),
+      )
     }
     for (let i = 0; i < sides; i += 1) b.indices.push(mid, ring[i], ring[(i + 1) % sides])
   }
@@ -292,17 +295,47 @@ function addCrossedSpray(
   }
 }
 
+/** Root flare, broken bark rim and a separate, lighter saw face. */
+function buildCutStump(): Builder {
+  const b = makeBuilder(false)
+  const sides = 18
+  const random = mulberry32(713)
+  const centre = pushVertex(b, [0, 0, 1], [0, 0, 1], 0.25)
+  for (let i = 0; i < sides; i++) {
+    const angle = (i * Math.PI * 2) / sides
+    const x = Math.cos(angle)
+    const y = Math.sin(angle)
+    const root = i % 3 === 0 ? 0.49 : 0.34 + random() * 0.06
+    const trunk = 0.285 + random() * 0.028
+    const bark = 0.84 + random() * 0.16
+    pushVertex(b, [x * root, y * root, 0], [x, y, 2 * (root - trunk)], bark)
+    pushVertex(b, [x * trunk * 1.05, y * trunk * 1.05, 0.43], [x, y, 0.1], bark)
+    pushVertex(b, [x * trunk, y * trunk, 1], [x, y, 0], bark)
+    pushVertex(b, [x * trunk, y * trunk, 1], [0, 0, 1], 0.96)
+    pushVertex(b, [x * trunk * 0.86, y * trunk * 0.86, 1], [0, 0, 1], 0.04)
+  }
+  for (let i = 0; i < sides; i++) {
+    const a = 1 + 5 * i
+    const next = 1 + 5 * ((i + 1) % sides)
+    for (const k of [0, 1, 3]) {
+      b.indices.push(a + k, next + k, a + k + 1, a + k + 1, next + k, next + k + 1)
+    }
+    b.indices.push(centre, a + 4, next + 4)
+  }
+  return b
+}
+
 /** Upright tapered limbed log (laid flat along any heading/slope via SISC v2 `tilted`). */
 function buildUprightLog(): Builder {
   const b = makeBuilder(false)
   addTube(b, [0, 0, 0], [0, 0, 0.55], 0.5, 0.44, 8, 1, false)
-  addTube(b, [0, 0, 0.55], [0, 0, 1], 0.44, 0.36, 8, 1, true)
+  addTube(b, [0, 0, 0.55], [0, 0, 1], 0.44, 0.36, 8, 1, true, 0.1)
   // Bottom cap
-  const mid = pushVertex(b, [0, 0, 0], [0, 0, -1], 1)
+  const mid = pushVertex(b, [0, 0, 0], [0, 0, -1], 0.18)
   const ring: number[] = []
   for (let i = 0; i < 8; i += 1) {
     const a = (i / 8) * Math.PI * 2
-    ring.push(pushVertex(b, [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0], [0, 0, -1], 1))
+    ring.push(pushVertex(b, [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0], [0, 0, -1], 0.08))
   }
   for (let i = 0; i < 8; i += 1) b.indices.push(mid, ring[(i + 1) % 8], ring[i])
   return b
@@ -524,7 +557,9 @@ function buildFern(kind: 'sword' | 'bracken', seed: number): Builder {
     const reach = (kind === 'sword' ? 0.44 : 0.48) * (0.78 + random() * 0.3)
     const peak = (kind === 'sword' ? 0.78 : 0.94) * (0.78 + random() * 0.28)
     const halfW = (kind === 'sword' ? 0.13 : 0.24) * (0.85 + random() * 0.3)
-    const segs = 3
+    const segs = 5
+    const twist = (random() - 0.5) * 0.74
+    const droop = random() * 0.22
     if (kind === 'bracken') {
       // Bare lower stipe rising to the angled umbrella frond
       addTube(b, [dx * 0.03, dy * 0.03, 0], [dx * 0.1, dy * 0.1, peak * 0.62], 0.012, 0.008, 4, 1)
@@ -532,27 +567,34 @@ function buildFern(kind: 'sword' | 'bracken', seed: number): Builder {
     const ringPoint = (t: number): [number, number, number] => {
       if (kind === 'sword') {
         const r = 0.04 + reach * t
-        const z = Math.sin(t * Math.PI * 0.78) * peak + (1 - t) * 0.06
+        const z = Math.sin(t * Math.PI * 0.78) * peak - droop * t * t + (1 - t) * 0.06
         return [dx * r, dy * r, Math.max(0.02, z)]
       }
       const r = 0.08 + reach * t
-      const z = peak * (0.6 + 0.4 * Math.sin(t * Math.PI * 0.65) - 0.22 * t * t)
+      const z = peak * (0.6 + 0.4 * Math.sin(t * Math.PI * 0.65) - (0.12 + droop) * t * t)
       return [dx * r, dy * r, Math.max(0.15, z)]
+    }
+    // Curve the frond and roll the edges about its midrib. Vary twist
+    // per frond, keeping adjoining sections on the same edge and UV.
+    const edge = (t: number, side: number): [number, number, number] => {
+      const [x, y, z] = ringPoint(t)
+      const width = halfW * (0.14 + 0.86 * Math.sin(Math.PI * t))
+      return [x + sx * side * width, y + sy * side * width, z + width * side * t * twist]
     }
     for (let s = 0; s < segs; s += 1) {
       const t0 = s / segs
       const t1 = (s + 1) / segs
       const p0 = ringPoint(t0)
       const p1 = ringPoint(t1)
-      const su0 = u0 + (u1 - u0) * t0
-      const su1 = u0 + (u1 - u0) * t1
-      const tilt = 0.04 * halfW
-      const c0: [number, number, number] = [p0[0] - sx * halfW, p0[1] - sy * halfW, p0[2] - tilt]
-      const c1: [number, number, number] = [p0[0] + sx * halfW, p0[1] + sy * halfW, p0[2] - tilt]
-      const c2: [number, number, number] = [p1[0] + sx * halfW, p1[1] + sy * halfW, p1[2] - tilt]
-      const c3: [number, number, number] = [p1[0] - sx * halfW, p1[1] - sy * halfW, p1[2] - tilt]
-      const nrm: [number, number, number] = [dx * 0.35, dy * 0.35, 0.94]
-      addSprayQuad(b, [c0, c1, c2, c3], [nrm, nrm, nrm, nrm], [su0, v0, su1, v1])
+      const rise = ((p0[2] - p1[2]) * segs) / reach
+      const roll = (twist * (t0 + t1)) / 2
+      const nrm: [number, number, number] = [dx * rise - sx * roll, dy * rise - sy * roll, 1]
+      addSprayQuad(
+        b,
+        [edge(t0, -1), edge(t0, 1), edge(t1, 1), edge(t1, -1)],
+        [nrm, nrm, nrm, nrm],
+        [u0 + (u1 - u0) * t0, v0, u0 + (u1 - u0) * t1, v1],
+      )
     }
   }
   return b
@@ -826,8 +868,8 @@ export function buildBcLandscapeModels(): SmartImposterModel[] {
       lodScale: 0.25,
       atlasResolution: 32,
       solid: true,
-      ...fromForestMesh(stumpMesh()),
-      palette: { foliage: rgb(138, 114, 88), bark: rgb(132, 108, 82) },
+      ...fromBuilder(buildCutStump()),
+      palette: { foliage: rgb(207, 164, 112), bark: rgb(87, 67, 52) },
     },
     {
       id: 'log',
@@ -839,7 +881,7 @@ export function buildBcLandscapeModels(): SmartImposterModel[] {
       atlasResolution: 32,
       solid: true,
       ...fromBuilder(buildUprightLog()),
-      palette: { foliage: rgb(124, 104, 84), bark: rgb(116, 96, 78) },
+      palette: { foliage: rgb(190, 147, 101), bark: rgb(101, 77, 57) },
     },
     {
       id: 'felled',

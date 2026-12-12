@@ -37,7 +37,7 @@ import {
   type AtlasImage,
   type ImpostorAtlas,
 } from './impostor'
-import { detailedTreeMesh } from './treeGeometry'
+import { detailedTreeMesh, type DetailedTreeOptions } from './treeGeometry'
 import { SPRAY_ALPHA_CUT, buildSpraySheet, sampleSpray } from './treeSprays'
 
 /** Views round each tree. Eight is 45° apart: a stem passed on a road goes through two or three. */
@@ -50,8 +50,8 @@ export const BAKED_CELL_HEIGHT = 192
 const BAKED_CLUMP_VARIANTS = 4
 
 /** The detailed mesh a drawing's variant is baked from and drawn as when the view stops. */
-export function bakedTreeMesh(drawing: TreeDrawingId, variant: number): ForestMesh {
-  return detailedTreeMesh(drawing, drawingSeedIndex(drawing) * BAKED_VARIANTS + variant + 1, 'cards')
+export function bakedTreeMesh(drawing: TreeDrawingId, variant: number, options?: DetailedTreeOptions): ForestMesh {
+  return detailedTreeMesh(drawing, drawingSeedIndex(drawing) * BAKED_VARIANTS + variant + 1, 'cards', options)
 }
 
 export type BakedView = {

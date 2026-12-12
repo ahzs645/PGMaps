@@ -4238,14 +4238,59 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   WebGPU. SmartImposter's atlases use BC3 and BC5 texture compression. Worldgen
   can use WebGL2.
 - **SmartImposter.** Build with the toolchain in `vendor/smartimposter-webgpu/toolchain.json`
-  and Rust's `wasm32-unknown-unknown` target. By default the integration uses PGMaps' 16 generated species and form drawings, with close meshes, 144
+  and Rust's `wasm32-unknown-unknown` target. The integration uses PGMaps' generated trees and ground plants, with close meshes, 144
   baked views per drawing for the depth impostors, far crowns and traced shadows.
+  Mature interior spruce and subalpine fir each use three generated silhouettes.
+  Their lower limbs bend and carry shorter sprays on one side of the crown.
+  The mesh and impostor use the same drawing. The crown width still comes from stand closure.
+  The preview keeps ridges up to 8 km away where the road view has already loaded their elevations.
+  Its extra 64 m grid can change the spacing of distant crowns and the ground-cover mask. Small
+  understory groups follow the route or viewing station. Rain darkens bare terrain. Neither
+  the added vegetation nor this wider view feeds the sightline calculation or report.
   Live resolution and frame limit are in **Trees**. The preview uses the scene's
-  terrain, harvest phase, water and crown closure. At water boundaries, DEM posts
+  terrain, harvest phase, water and crown closure. In **Trees → Look**, **VIA convention** gives the canopy an olive
+  tone and mirrors the visible shore on still water. **Photo match** cools the canopy and uses the wind selected in
+  **Water**. Switching back to VIA keeps the wind setting for the next photo preview. Reflections use only the
+  current picture and its depth. Off-screen slopes cannot appear in them. At water boundaries, DEM posts
   more than 0.5 m above the water surface stay dry. Where the same surface
   extends at least 64 m in all four grid directions, the renderer allows up to
   4 m of disagreement with the DEM to keep lake interiors continuous. The standalone preview opens
   exported 3D scene files and has a sample forest. [Standalone preview instructions](https://github.com/ahzs645/SmartImposter-WebGPU/blob/pgmaps-integration/README.md)
+- **SmartImposter motion and surface detail.** In automatic mode the moving preview halves
+  each dimension. During motion, small crowns switch to the distant pass at about
+  3.6 active pixels across instead of 2, with a staggered transition. The moving pass
+  also uses fewer depth refinements for small crowns. In the distant depth test, the
+  renderer saves potential winners in the spare space left by the smaller view. If the
+  space fills up, it repeats the original test for all distant crowns. Smaller texture
+  levels average reflected light by covered area. Under default lighting it
+  blends traced tree shadows into estimates from
+  the ground mask and baked crown visibility between 160 and 470 m. After 300 ms without
+  camera input it requests full resolution and traced shadows, then accumulates 16 samples.
+  Wait for the view to settle before comparing harvest phases. This changes only the preview.
+  Mature spruce, fir, pine and Douglas-fir use tapered lateral forks on the generated models.
+  Mapped cut surfaces show procedural duff, soil, low cover and short pieces of woody debris.
+  The material fades with the opening's age. Within 90 m of the initial viewing station or
+  drive route, clearcuts with zero retention and a known age of 0–6 years may also show
+  3D stumps and fallen wood. Exported debris takes precedence over generated piles.
+  A scene with treated stems uses those placements alone for additional wood.
+  Smaller plants cluster by regional species mix and closure. All this detail is
+  illustrative. It supplies no new field observations or analysis inputs.
+- **Optional grouping for one fixed photograph.** From the repository root, run
+  `node --import tsx scripts/forestry/cluster-photo-scene.ts scene.json inventory.json grouped.json`.
+  Supply a fixed scene with generated tree ids and stand fields. The second input is the
+  original parsed rank-1 VRI result with `stands`, `truncated: false` and `bounds` in
+  `[west, south, east, north]` order. Use the same inventory and extent that generated the scene.
+  The script creates a new file. It groups broadleaves and larch by exchanging whole simulated
+  tree descriptions within a stand, sampling band, form and expansion factor. Positions, ground
+  elevations and the stand’s mix of heights, species and crown widths stay fixed. The resulting
+  patches are a visual hypothesis. Individual tree positions are unknown. Keep the same exported
+  tree list for the whole view. Optionally append an upright local autumn photograph as the fourth
+  argument, using the photo-matching bench’s canvas dependency. Run it on the original export with
+  the same fitted camera, crop and aspect ratio. The projected upper crowns sample a 72-column
+  warmth grid. This can favour deciduous patches on sunlit soil or behind other trees. It makes the
+  result specific to that photograph and unsuitable for independent validation against it.
+  Regrouping individual tiles or separate harvest phases can move
+  trees between frames. This step has no effect on live views or the assessment.
 - **Licensed Megaplant sources.** `scripts/forestry/smartimposter-usd.py` converts a
   Y-up Quixel Megaplant USD export with its referenced foliage USD into a model for the
   existing baker. It requires `usd-core`, `numpy` and `fast-simplification`. For example,

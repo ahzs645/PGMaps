@@ -241,7 +241,7 @@ function importedStand(
 type StandPrescriptionState = { stand: Stand | null; result: PrescriptionResult | null; error: string | null }
 import { roadScar } from './dev-forestry/harvestedGround'
 import { buildScenePackage } from './dev-forestry/scenePackage'
-import { createLiveTreeTiles, roadTreeArea, TREE_TILE_METERS } from './dev-forestry/liveTreeTiles'
+import { createLiveTreeTiles, roadTreeArea, smartImposterHorizon, TREE_TILE_METERS } from './dev-forestry/liveTreeTiles'
 import { fetchSceneCover } from './dev-forestry/bcVegetationInventory'
 import type { SceneCoverSource } from './dev-forestry/sceneCover'
 import { buildFinalStand, finalStandBearings, finalStandRadius, moveStandOrigin } from './dev-forestry/finalStand'
@@ -6313,10 +6313,15 @@ function DevForestryVisuals({
   const roadEngineScene = (at: { lng: number; lat: number } | null, generation?: number) => {
     const pose = drivePoseRef.current
     const eye = at ?? pose ?? driveEye
-    if (generation === undefined || !eye) return currentScenePackage(at, { includeModels: false })
-    const area = roadTreeArea(scene.viewpoint.coordinates, eye)
+    const area = generation !== undefined && eye ? roadTreeArea(scene.viewpoint.coordinates, eye) : null
+    const horizon =
+      drive.renderer === 'smartimposter' && eye && previewTerrain.source
+        ? smartImposterHorizon(area?.origin ?? eye, area?.radius ?? 3000, previewTerrain.source)
+        : {}
+    if (generation === undefined || !eye || !area) return currentScenePackage(at, { includeModels: false, ...horizon })
     const background = currentScenePackage(area.origin, {
       includeModels: false,
+      ...horizon,
       terrainRadiusMeters: area.radius,
       terrainSpacingMeters: area.spacing,
       liveTreeTiles: { generation, size: TREE_TILE_METERS },

@@ -176,6 +176,7 @@ export function RoadViewOptions({
   const setEngineBrowserOptions = useSetEngineBrowserOptions()
   const setEnvironment = (change: Partial<EngineEnvironmentChoice>) =>
     onDriveChange({ engineEnvironment: { ...drive.engineEnvironment, ...change } })
+  const stillWater = drive.renderer === 'smartimposter' && (drive.engineEnvironment.look ?? 'via') === 'via'
   /**
    * The date, time and clock the light is drawn for (`engineEnvironment`): another engine's sun, or PGMaps' trees under
    * *Tree light: Site date and time*. Shown in one place at a time: with the engine's options while one draws, else
@@ -838,7 +839,8 @@ export function RoadViewOptions({
                 <StyledSelect
                   aria-label="Engine wind"
                   className={SELECT_CLASS}
-                  value={String(drive.engineEnvironment.windMs ?? 0)}
+                  disabled={stillWater}
+                  value={stillWater ? '0' : String(drive.engineEnvironment.windMs ?? 0)}
                   onChange={(event) => setEnvironment({ windMs: Number(event.target.value) })}
                 >
                   {ENGINE_WIND.map((entry) => (
@@ -852,6 +854,13 @@ export function RoadViewOptions({
               <p className="text-2xs text-muted-foreground">
                 PGMaps draws lakes and rivers from the map. The wind over water is set here while another renderer draws
                 the road view.
+              </p>
+            )}
+            {drive.renderer === 'smartimposter' && (
+              <p className="text-2xs text-muted-foreground">
+                {stillWater
+                  ? 'VIA convention keeps the water still. To see ripples, choose Photo match under Trees → Look, then set the wind here.'
+                  : 'Calm water mirrors the visible shore. Try Light for gentle ripples. Stronger wind breaks up the reflection.'}
               </p>
             )}
           </Group>

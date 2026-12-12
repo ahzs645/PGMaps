@@ -37,6 +37,24 @@ describe('BC landscape, disturbance and understory models', () => {
     }
   })
 
+  it('separates the pale end grain from the bark and flares cut stumps at the ground', () => {
+    for (const id of ['log', 'stump']) {
+      const m = byId.get(id)!
+      expect(m.solid).toBe(true)
+      expect(m.bark.some((w, i) => w < 0.3 && m.positions[3 * i + 2] === 1)).toBe(true)
+      expect(m.bark.some((w) => w > 0.8)).toBe(true)
+      expect(m.palette.foliage[0]).toBeGreaterThan(m.palette.bark[0])
+    }
+    const { positions } = byId.get('stump')!
+    const radius = (height: number) =>
+      Math.max(
+        ...positions.flatMap((x, i) =>
+          i % 3 === 0 && positions[i + 2] === height ? [Math.hypot(x, positions[i + 1])] : [],
+        ),
+      )
+    expect(radius(0)).toBeGreaterThan(radius(1) * 1.3)
+  })
+
   for (const model of models) {
     describe(model.id, () => {
       it('has valid SIPL metadata and finite geometry normalized to [0, 1] height', () => {
