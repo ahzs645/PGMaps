@@ -160,7 +160,8 @@ checked real-record studies. These open in persisted **Access investigation** mo
 the source map, block/road-record counts and evidence panel replace the engineering
 dashboard. The internal compatibility alignment is neither drawn nor analysed;
 **Start design** opens a design with no road, keeping that alignment hidden as
-`designPlaceholderId` until the first road is pegged, sketched or loaded. A road record's
+`designPlaceholderId` until a user adds a route from **Plan block access**, pegs, sketches
+or loads the first road. A road record's
 **Load as road** starts the design from that mapped road instead. Saved unedited legacy
 opening-60677 starter projects migrate to this mode. See [BC discovery and actual case findings](forestry-road-design/bc-access-discovery.md).
 
@@ -1276,20 +1277,29 @@ multiplier or a contractor price.
 
 ### Access from FSR
 
+Ribbon is the fresh-browser and recovery layout. **Road → Plan block access → Inside block → Check harvest access** opens a service and cost comparison before an alignment exists. The standard line comparison remains available. See [Harvest access comparison](forestry-road-design/planning-constraints.md#harvest-access-comparison) for the assumptions and [the historical replay](research/forestry-road-harvest-review-2026-12-11.md) for the British Columbia checks.
+
+**Before drawing a road**, open **Design → Plan block access** or use **Plan block access** on
+the Road ribbon. Choose a harvest polygon or draw one and finish the block. The plan shows
+where each nearby road could join a route to the same interior point. Compare the mapped
+sections, inspect the grades and skid reach, then choose **Add as road**. That one decision
+replaces the hidden placeholder. The same choices remain under **Access from FSR** after
+adding a road. See [the 60-block BC review](research/forestry-road-access-2026-12-11.md)
+and [the search assumptions and budgets](forestry-road-design/planning-constraints.md#access-from-fsr).
+
 Design → **Access from FSR** (`AccessReviewPanel.tsx`, `accessReview.ts`) works back from where a
 new road has to reach to the roads it could leave, since a new road has to start on an existing one.
 It replaced Block access and the FSR connector.
 
-- **End**: a planned block (planned blocks first, harvested ones marked for a re-entry; a block
-  lands on its edge nearest each start), a point picked on the plan, or **This road**: the active
-  road's start or end, which makes the new road an FSR connector for it.
-- **Start from**: the 1–4 nearest active FSR sections (`nearestFsrConnections`; loaded from BC
-  around the end when the source needs them), or one road you choose: from the nearby-FSR list
-  (**Find nearby FSRs** loads them first) or by clicking any active road on the plan
-  (`pickActiveRoad`, within 250 m). A chosen road that is later closed or retired blocks the run
-  ("The selected FSR is unavailable…") rather than the review quietly starting elsewhere. Closed, retired and unreviewed-deactivated
-  sections are never starts. The snapped junctions and the end are labelled on the plan before
-  anything runs.
+- Choose **Inside block** for a shared destination or **Nearest edge** for a separate
+  approach from each start. You can also pick a point on the plan. **This road** connects
+  the active alignment’s start or end to another road.
+- **Mapped roads** includes permit roads. **Nearest FSRs** tries one to four active Forest
+  Service Road sections (`nearestFsrConnections`). **Find nearby FSRs** loads choices around
+  the destination. To choose an individual host, use the list or click an active road
+  on the plan (`pickActiveRoad`, within 250 m). Closing or retiring a chosen host blocks
+  the run. Unreviewed deactivations and changes requiring geometry review also prevent a
+  start. The plan labels the destination and junctions for the loaded network.
 - For each start, a terrain-cost route from the junction to the end is the corridor, and the route
   goals are compared along it with `compareRoutes`. The start's own route stays in when it already
   leads a goal; a start that finds nothing gives its reason. ★ marks the overall leader of each goal

@@ -191,11 +191,12 @@ test('a fresh browser opens the Ribbon on the linked panels', async ({ page }) =
   await expect(page.getByTestId('road-connected-layout')).toHaveAttribute('data-layout', 'linked')
 })
 
-test('an invalid layout configuration opens the built-in workbench and says so', async ({ page }) => {
+test('an invalid layout configuration opens the built-in Ribbon and says so', async ({ page }) => {
   await page.route('**/workspace-layouts.json', (route) => route.fulfill({ json: [{ id: 'unknown' }] }))
   await page.goto('/dev/forestry/road-design')
-  await expect(page.getByTestId('road-workspace')).toHaveAttribute('data-interface', 'workbench')
-  await expect(page.getByTestId('road-workspace-header')).toContainText('built-in Guided mode')
+  await expect(page.getByTestId('road-workspace')).toHaveAttribute('data-interface', 'ribbon')
+  await expect(page.getByRole('region', { name: 'Command ribbon' })).toBeVisible()
+  await expect(page.getByText(/built-in Ribbon/)).toBeVisible()
 })
 
 test('a link or the last choice opens its interface directly', async ({ page }) => {

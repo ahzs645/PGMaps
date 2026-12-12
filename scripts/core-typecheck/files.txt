@@ -225,6 +225,7 @@ src/pages/dev-forestry-roads/sheetSetups.ts
 src/pages/dev-forestry-roads/sightDistance.ts
 src/pages/dev-forestry-roads/sightPresentation.ts
 src/pages/dev-forestry-roads/skidReach.ts
+src/pages/dev-forestry-roads/accessReach.ts
 src/pages/dev-forestry-roads/skidSpurs.ts
 src/pages/dev-forestry-roads/slopeSheetCase.ts
 src/pages/dev-forestry-roads/slopeSheetCheck.ts

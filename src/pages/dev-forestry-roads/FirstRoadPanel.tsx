@@ -54,8 +54,7 @@ export function FirstRoadPanel({
     <RoadSection title="Add the first road" data-testid="first-road-panel">
       <div className="space-y-3">
         <p className="text-xs text-muted-foreground">
-          This design has no road yet. Peg one point by point, sketch one freehand, import a line, or load a mapped road
-          to read its profile on this terrain.
+          Compare access from nearby roads to a block above, draw a road yourself, or use an existing line.
         </p>
         <div className="grid grid-cols-2 gap-1">
           {tool('peg', 'Peg road', { primary: true })}

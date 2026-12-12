@@ -1,8 +1,22 @@
-import { nearestExistingRoadPoint, nearestFsrConnections } from './fsrNetwork'
+import SimplePointInAreaLocator from 'jsts/org/locationtech/jts/algorithm/locate/SimplePointInAreaLocator.js'
+import JtsCoordinate from 'jsts/org/locationtech/jts/geom/Coordinate.js'
+import type { ToGrid, ToLonLat } from './surfaceGrid'
+import Location from 'jsts/org/locationtech/jts/geom/Location.js'
+import InteriorPointArea from 'jsts/org/locationtech/jts/algorithm/InteriorPointArea.js'
+import GeometryFactory from 'jsts/org/locationtech/jts/geom/GeometryFactory.js'
+import GeoJSONReader from 'jsts/org/locationtech/jts/io/GeoJSONReader.js'
+import IsValidOp from 'jsts/org/locationtech/jts/operation/valid/IsValidOp.js'
+import { nearestExistingRoadPoint, nearestRoadConnections, roadSectionKey } from './fsrNetwork'
 import type { FsrConnectionTarget } from './fsrConnections'
 import { groundTrendTerrain } from './groundTrend'
 import { junctionCandidates, measureJunction, type JunctionOrientation } from './junctionOrientation'
-import { parseRouteSearchOptions, suggestRoutes, type RouteCandidate, type RouteSearchOptions } from './routing'
+import {
+  DEFAULT_ROUTE_OPTIONS,
+  parseRouteSearchOptions,
+  suggestRoutes,
+  type RouteCandidate,
+  type RouteSearchOptions,
+} from './routing'
 import type { ContextFeature, Coordinate, RoadSettings, TerrainSource } from './types'
 
 /** FSR sections tried per block; each search is a full terrain-cost run. */
@@ -52,19 +66,59 @@ const outerRing = (block: ContextFeature) => {
  */
 export type BlockAccessTargets = 'fsr' | 'mapped-roads'
 
-/** Closest point on every active mapped road, per road, as an FSR target would describe it. */
-function nearestMappedRoads(origin: Coordinate, context: ContextFeature[]): FsrConnectionTarget[] {
-  return context.flatMap((road) => {
-    const evidence = road.roadEvidence
-    if (
-      road.kind !== 'existing-road' ||
-      evidence?.condition === 'closed' ||
-      (evidence?.lifecycleStatus && evidence.lifecycleStatus !== 'ACTIVE')
-    )
-      return []
-    const point = nearestExistingRoadPoint(origin, road)
-    return point ? [{ ...point, featureId: road.id, name: road.name }] : []
-  })
+/**
+ * One shared interior destination, so a comparison never favours a short line just
+ * because it serves less of the block. JTS bisects a wide interior interval near
+ * mid-height. A vertex average can land in a hole or outside a concave opening.
+ */
+export function blockInterior(block: ContextFeature): Coordinate {
+  const area = block.geometry
+  if (area.type !== 'Polygon') throw Error('Choose a block drawn or imported as an area.')
+  const polygon = new GeoJSONReader(new GeometryFactory()).read(area)
+  if (!IsValidOp.isValid(polygon)) throw Error('Check the block outline and holes before choosing an interior end.')
+  const point = InteriorPointArea.getInteriorPoint(polygon)
+  const end: Coordinate = [point?.x, point?.y]
+  if (!end.every(Number.isFinite) || SimplePointInAreaLocator.locate(point, polygon) !== Location.INTERIOR)
+    throw Error('No interior end was found. Check the outline or pick an end on the plan.')
+  return end
+}
+
+/** Bounded survey of potential ends on the loaded ground, independent of host location. */
+export const INTERIOR_GRID_SIZE = 5
+export const MAX_INTERIOR_ALTERNATIVES = 3
+export function interiorAlternatives(
+  block: ContextFeature,
+  middle: Coordinate,
+  terrain: TerrainSource,
+  resolutionM: number,
+  grid: { toGrid: ToGrid; toLonLat: ToLonLat },
+) {
+  const ring = outerRing(block)
+  const polygon = new GeoJSONReader(new GeometryFactory()).read(block.geometry)
+  const x = ring.map((p) => p[0]),
+    y = ring.map((p) => p[1])
+  const west = Math.min(...x),
+    south = Math.min(...y)
+  const width = Math.max(...x) - west,
+    height = Math.max(...y) - south
+  // Use at least a terrain cell on each side. The number is site slope, never a route grade.
+  const d = Math.max(DEFAULT_ROUTE_OPTIONS.terrainSlopeSampleM, resolutionM)
+  const candidates: { coordinate: Coordinate; slopePercent: number }[] = []
+  for (let i = 1; i <= INTERIOR_GRID_SIZE; i++)
+    for (let j = 1; j <= INTERIOR_GRID_SIZE; j++) {
+      const coordinate: Coordinate = [
+        west + (width * i) / (INTERIOR_GRID_SIZE + 1),
+        south + (height * j) / (INTERIOR_GRID_SIZE + 1),
+      ]
+      if (SimplePointInAreaLocator.locate(new JtsCoordinate(...coordinate), polygon) !== Location.INTERIOR) continue
+      if (Math.abs(coordinate[0] - middle[0]) < 1e-10 && Math.abs(coordinate[1] - middle[1]) < 1e-10) continue
+      const [e, n] = grid.toGrid(coordinate)
+      const z = (dx: number, dy: number) => terrain.elevationAt(...grid.toLonLat([e + dx, n + dy]))
+      if (!Number.isFinite(terrain.elevationAt(...coordinate))) continue
+      const slopePercent = (Math.hypot(z(d, 0) - z(-d, 0), z(0, d) - z(0, -d)) * 50) / d
+      if (Number.isFinite(slopePercent)) candidates.push({ coordinate, slopePercent })
+    }
+  return candidates.sort((a, b) => a.slopePercent - b.slopePercent).slice(0, MAX_INTERIOR_ALTERNATIVES)
 }
 
 /** Samples the block edge and keeps, per target road, the edge point closest to it. */
@@ -90,13 +144,13 @@ export function blockLandings(
     for (let j = 0; j < count; j++)
       samples.push([a[0] + ((b[0] - a[0]) * j) / count, a[1] + ((b[1] - a[1]) * j) / count])
   })
+  const sections = new Map(context.map((feature) => [feature.id, roadSectionKey(feature)]))
   const best = new Map<string, BlockLanding>()
   for (const landing of samples)
-    for (const target of targets === 'fsr'
-      ? nearestFsrConnections(landing, context, 10)
-      : nearestMappedRoads(landing, context)) {
-      const previous = best.get(target.featureId)
-      if (!previous || target.distanceM < previous.target.distanceM) best.set(target.featureId, { landing, target })
+    for (const target of nearestRoadConnections(landing, context, 10, targets === 'fsr')) {
+      const key = sections.get(target.featureId)!
+      const previous = best.get(key)
+      if (!previous || target.distanceM < previous.target.distanceM) best.set(key, { landing, target })
     }
   return [...best.values()]
     .sort((a, b) => a.target.distanceM - b.target.distanceM || a.target.featureId.localeCompare(b.target.featureId))

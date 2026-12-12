@@ -1,3 +1,4 @@
+import { parseHarvestPlanning } from './harvestPlanning'
 /** Versioned, bounded project and interchange formats; no network or DOM access. */
 import { parseRoadLegal } from './legal/roadLegalRecord'
 import {
@@ -1038,6 +1039,7 @@ export function parseProject(raw: unknown): RoadProject {
     ...(r.routeSearch !== undefined ? { routeSearch: parseRouteSearchOptions(r.routeSearch) } : {}),
     ...(r.haulDestination === undefined ? {} : { haulDestination: parseHaulSettings(r.haulDestination) }),
     ...(r.networkPlanning === undefined ? {} : { networkPlanning: parseNetworkPlanning(r.networkPlanning) }),
+    ...(r.harvestPlanning === undefined ? {} : { harvestPlanning: parseHarvestPlanning(r.harvestPlanning) }),
     ...(r.totalCostPlanning !== undefined ? { totalCostPlanning: parseTotalCostPlanning(r.totalCostPlanning) } : {}),
     ...(r.standards === undefined ? {} : { standards: parseDesignStandards(r.standards) }),
     ...(r.issue === undefined ? {} : { issue: parseProjectIssue(r.issue) }),

@@ -6228,7 +6228,8 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       showControls('design')
       // The design editor is mounted while hidden; reveal its section once the slot is shown.
       requestAnimationFrame(() => {
-        const target = ref.current?.querySelector<HTMLElement>('[data-workflow-section="Find the best route"]')
+        const section = noRoad ? 'Plan block access' : 'Find the best route'
+        const target = ref.current?.querySelector<HTMLElement>(`[data-workflow-section="${section}"]`)
         if (target) revealEditorSection(target)
       })
     },
@@ -6504,14 +6505,10 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     },
     sketch: { disabled: editLocked, reason: lockedReason, pressed: mode === 'sketch' },
     findRoute: {
-      disabled: !!busy || isMappedRoad(alignment) || noRoad,
+      label: noRoad ? 'Plan block access' : undefined,
+      disabled: editLocked || isMappedRoad(alignment),
       reason:
-        busyReason ??
-        (isMappedRoad(alignment)
-          ? 'A mapped road compares routes from its own panel.'
-          : noRoad
-            ? 'Peg or sketch a road first: the search finds a better line between its ends.'
-            : undefined),
+        lockedReason ?? (isMappedRoad(alignment) ? 'A mapped road compares routes from its own panel.' : undefined),
     },
     extend: {
       disabled: editLocked || isMappedRoad(alignment) || noRoad,
@@ -8233,7 +8230,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
                                               terrainOnly={!!terrainProfile}
                                               emptyNote={
                                                 roadlessView
-                                                  ? 'No road yet · peg or sketch the first road on the plan'
+                                                  ? 'No road yet · plan block access, peg or sketch a road'
                                                   : undefined
                                               }
                                               sight={sightBand}
@@ -8893,7 +8890,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
                           className="road-station-controller flex shrink-0 items-center rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground"
                           data-testid="road-station-controller-idle"
                         >
-                          No road yet. Peg or sketch the first road on the plan; its stations play here.
+                          No road yet. Choose Plan block access, peg a road or sketch one on the plan.
                         </div>
                       )}
                       {!investigation && !roadlessView && !(shortPanePicker && isDrawing && focusedPane === 'plan') && (

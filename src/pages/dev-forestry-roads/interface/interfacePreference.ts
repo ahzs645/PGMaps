@@ -8,7 +8,7 @@ import { interfacePreferences } from '@/components/interfaces/interfacePreferenc
 export { workspaceHelpSearch } from '@/components/interfaces/interfacePreference'
 
 /** The built-in layout used when the served catalog cannot be read (`workspaceLayouts.ts`). */
-export const DEFAULT_INTERFACE_NAME = 'Guided mode'
+export const DEFAULT_INTERFACE_NAME = 'Ribbon'
 
 export const roadInterfaces = interfacePreferences('road', 'ribbon')
 export const { initialInterfaceId, readStoredInterface, storeInterface } = roadInterfaces

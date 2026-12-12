@@ -700,6 +700,7 @@ export interface RoadProject {
   /** Browser road-network projection inputs; independent of reviewed haul-network evidence. */
   networkPlanning?: import('./roads/planning').NetworkPlanning
   /** Explicit vehicle, network, evidence, supply and final-check inputs for complete route comparisons. */
+  harvestPlanning?: import('./harvestPlanning').HarvestPlanning
   totalCostPlanning?: TotalCostPlanning
   /** Portable inputs and compact, fingerprinted drainage evidence; full grids are recomputed. */
   drainage?: DrainageProjectState

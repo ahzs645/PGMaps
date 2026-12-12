@@ -57,12 +57,15 @@ export function DesignTab(p: SidebarProps) {
   const full = roadLimitReached(project)
   if (awaitingFirstRoad(project))
     return (
-      <FirstRoadPanel
-        context={project.context}
-        commandStates={p.commandStates}
-        onCommand={(id) => p.onCommand?.(id)}
-        onLoadMappedRoad={(id) => p.onLoadMappedRoad?.(id)}
-      />
+      <>
+        <AccessReviewPanel key={project.designPlaceholderId} {...p} full={full} />
+        <FirstRoadPanel
+          context={project.context}
+          commandStates={p.commandStates}
+          onCommand={(id) => p.onCommand?.(id)}
+          onLoadMappedRoad={(id) => p.onLoadMappedRoad?.(id)}
+        />
+      </>
     )
   const mapped = !!alignment.mappedRoad
   const hasMappedRoads = project.context.some(isLoadableMappedRoad)

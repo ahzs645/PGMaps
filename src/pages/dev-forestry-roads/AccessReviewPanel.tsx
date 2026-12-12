@@ -18,6 +18,7 @@ import {
   pickActiveRoad,
   type AccessEnd,
   type AccessReview,
+  type AccessReviewInput,
   type AccessRow,
   type AccessStart,
   type AccessStartMode,
@@ -34,10 +35,19 @@ import { DEFAULT_ROUTE_OPTIONS } from './routing'
 import { DEFAULT_DRAINAGE_SETTINGS } from './drainageRun'
 import { loadRegionalTerrain, localMetricGrid } from './terrain'
 import { parseProject } from './project'
-import { withAddedAlignments } from './investigationWorkspace'
+import { DEFAULT_SKID_RULE } from './skidReach'
+import { touchesBc } from './demSources'
+import { blockInterior, interiorAlternatives } from './blockAccess'
+import { existingRoadQueryBounds, loadBcExistingRoads } from './existingRoads'
+import { awaitingFirstRoad, withAddedAlignments } from './investigationWorkspace'
 import { departureBearingAt } from './haulDestination'
 import { projectHaulField } from './haulReview'
-import type { JunctionOrientation } from './junctionOrientation'
+import { HarvestFields } from './HarvestFields'
+import { HarvestResults } from './HarvestResults'
+import { compareHarvest, type HarvestReview } from './harvestComparison'
+import { DEFAULT_VEHICLE_CHECK } from './sweptPath'
+import { screenCoverLines } from './cableLayout/cableLayoutClient'
+import { DEFAULT_JUNCTION_RULE, type JunctionOrientation } from './junctionOrientation'
 import type { Coordinate, RoadProject, TerrainSource } from './types'
 import { insetBox } from '@/components/ui/inset-box'
 
@@ -75,7 +85,9 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
         ),
     [project.context],
   )
-  const [endKind, setEndKind] = useState<'point' | 'block' | 'road'>(blocks.length ? 'block' : 'point')
+  const firstRoad = awaitingFirstRoad(project)
+  const [endKind, setEndKind] = useState<'point' | 'block' | 'road'>(firstRoad || blocks.length ? 'block' : 'point')
+  const [reach, setReach] = useState<'inside' | 'edge'>(firstRoad ? 'inside' : 'edge')
   // "This road": the active road's start or end, for a connector that extends it to an FSR.
   const [roadEnd, setRoadEnd] = useState<'start' | 'end'>('end')
   const [regional, setRegional] = useState(false)
@@ -83,7 +95,27 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
   const [endPoint, setEndPoint] = useState<Coordinate | null>(null)
   const [chosenBlock, setChosenBlock] = useState('')
   const block = blocks.find((candidate) => candidate.id === chosenBlock) ?? blocks[0]
-  const [startKind, setStartKind] = useState<'nearest' | 'road'>('nearest')
+  const [startKind, setStartKind] = useState<AccessStartMode['kind']>(firstRoad ? 'mapped' : 'nearest')
+  const hasRoads = project.context.some((feature) => feature.kind === 'existing-road')
+  const loadAroundBlock =
+    !hasRoads &&
+    project.terrain.kind !== 'demo' &&
+    !project.terrain.localPlane &&
+    block?.geometry.type === 'Polygon' &&
+    touchesBc(block.geometry.coordinates[0] as Coordinate[])
+  // Switch to the block just drawn, even if a different block was selected before drawing.
+  const drawingAfter = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    const previous = drawingAfter.current
+    if (!previous) return
+    const drawn = blocks.find((item) => !previous.has(item.id))
+    if (drawn) {
+      setSite('')
+      setChosenBlock(drawn.id)
+      setEndKind('block')
+    }
+    if (!p.drawing) drawingAfter.current = null
+  }, [blocks, p.drawing])
   const [count, setCount] = useState(3)
   const [roadId, setRoadId] = useState<string | null>(null)
   const pickedRoad = project.context.find((feature) => feature.id === roadId)
@@ -93,8 +125,15 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
   const destination = project.haulDestination?.destination ?? null
   const [orientChoice, setOrient] = useState(true)
   const orient = orientChoice && !!destination
+  const [serviceMode, setServiceMode] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const harvestMode = serviceMode && endKind === 'block' && reach === 'inside' && !!block
+  const plan = project.harvestPlanning?.blockId === block?.id ? project.harvestPlanning : undefined
+  const dirty = editing || !plan || !project.totalCostPlanning
   const [run, setRun] = useState<{
+    harvest?: HarvestReview
     review: AccessReview
+    context: RoadProject['context']
     key: string
     source: typeof source
     scope: string
@@ -122,11 +161,28 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
         : null,
     [endKind, roadEnd, active],
   )
+  const [open, setOpen] = useState(false)
+  const [site, setSite] = useState('')
+  const middle = useMemo(() => {
+    if (endKind !== 'block' || !block || reach !== 'inside') return null
+    try {
+      return blockInterior(block)
+    } catch (cause) {
+      return cause instanceof Error ? cause.message : 'Check the block outline or pick an end on the plan.'
+    }
+  }, [block, reach, endKind])
+  const sites = useMemo(() => {
+    if (!open || !block || !middle || typeof middle === 'string') return []
+    return interiorAlternatives(block, middle, source, project.terrain.resolutionM, localMetricGrid(middle))
+  }, [open, block, middle, source, project.terrain.resolutionM])
+  const alternate = sites.find((option) => option.coordinate.join(',') === site)
+  const interior = alternate?.coordinate ?? middle
   const end = useMemo((): AccessEnd | null => {
     if (origin) return { kind: 'point', coordinate: origin.coordinate }
     if (endKind === 'point') return endPoint ? { kind: 'point', coordinate: endPoint } : null
+    if (interior) return typeof interior === 'string' ? null : { kind: 'point', coordinate: interior }
     return block ? { kind: 'block', block } : null
-  }, [origin, endKind, endPoint, block])
+  }, [origin, endKind, endPoint, block, interior])
   const endName = origin
     ? `${origin.alignmentName} ${origin.endpoint}`
     : endKind === 'block' && block
@@ -139,41 +195,64 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
   )
   const mode = useMemo(
     (): AccessStartMode | null =>
-      startKind === 'nearest' ? { kind: 'nearest', count } : roadId ? { kind: 'road', roadId } : null,
-    [startKind, count, roadId],
+      startKind === 'road'
+        ? roadId
+          ? { kind: 'road', roadId }
+          : null
+        : { kind: startKind === 'mapped' && endKind === 'block' ? 'mapped' : 'nearest', count },
+    [startKind, count, roadId, endKind],
   )
   // A road chosen and then closed or retired stays chosen and blocks the run, rather than the
   // review quietly starting from another road.
   const pickedUnavailable = startKind === 'road' && !!roadId && (!pickedRoad || !isActiveRoad(pickedRoad))
-  // What the review was asked: by value, so re-saving the same project does not expire it.
+  // Invalidate when the search inputs, terrain or the project’s context layers change.
   const key = JSON.stringify([
+    endKind,
+    endKind === 'block' && [block?.id, reach],
     end?.kind === 'point' ? end.coordinate : end?.block.geometry,
     mode,
     goals,
     regional,
     project.settings,
+    project.routeSearch,
+    project.standards,
+    project.sharedCrossingCosts,
+    project.drainage?.settings,
+    active.template,
+    origin,
+    endName,
     currency,
     orient,
     project.haulDestination,
+    harvestMode,
+    harvestMode && [plan, project.totalCostPlanning, active.vehicleCheck, dirty],
   ])
-  const stale = !!run && (run.key !== key || run.source !== source)
-  const review = run && !stale ? run.review : null
+  const stale = !!run && (run.key !== key || run.source !== source || run.context !== project.context)
+  const review = run && !stale && !run.harvest ? run.review : null
+  const harvest = run && !stale ? run.harvest : undefined
+  const current = harvest?.options.find((o) => o.id === selected) ?? harvest?.options[0]
 
   // Where roads would start, shown before anything is run: the snapped junctions on the plan.
   const previewStarts = useMemo((): AccessStart[] => {
-    if (!end || !mode) return []
+    if (!open || !end || !mode) return []
     try {
       return accessStarts(end, project.context, mode)
     } catch {
       return []
     }
-  }, [end, mode, project.context])
+  }, [open, end, mode, project.context])
   const { onPreviewAccessMarks, onPreviewRoutes, onPickOnPlan } = p
   // The plan shows the review only while its section is open: a block is the default end, so an
   // unopened panel would otherwise put start chips on every scenario's plan and legend.
-  const [open, setOpen] = useState(false)
   const marks = useMemo((): AccessMark[] | null => {
     if (!open) return null
+    if (harvest)
+      return current
+        ? [
+            { coordinate: current.junction, label: 'Junction', color: '#2563eb' },
+            ...current.decks.map((d) => ({ coordinate: d.centre, label: 'Deck', color: '#d97706' })),
+          ]
+        : null
     const starts = review ? review.attempts.map((attempt) => attempt.start) : previewStarts
     const all = [
       ...(end?.kind === 'point' ? [{ coordinate: end.coordinate, label: 'End', color: '#0f172a' }] : []),
@@ -184,22 +263,58 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
       })),
     ]
     return all.length ? all : null
-  }, [open, review, previewStarts, end])
+  }, [open, review, previewStarts, end, harvest, current])
   useEffect(() => onPreviewAccessMarks?.(marks), [marks, onPreviewAccessMarks])
   useEffect(() => () => onPreviewAccessMarks?.(null), [onPreviewAccessMarks])
   const lines = useMemo(
     () =>
-      open && review
-        ? review.rows.map((row) => ({
-            id: `access-${row.id}`,
-            label: `${row.startIndex + 1}. ${row.label}`,
-            color: ACCESS_START_COLORS[row.startIndex % ACCESS_START_COLORS.length],
-            selected: row.id === selected,
-            coordinates: row.coordinates,
-          }))
-        : null,
-    [open, review, selected],
+      open && current
+        ? [
+            ...current.roads.map((r) => ({
+              id: r.id + ':' + r.alignment!.id,
+              label: r.label,
+              color: '#2563eb',
+              coordinates: r.coordinates,
+              selected: true,
+            })),
+            ...current.decks.map((d, i) => ({
+              id: 'deck-' + i,
+              label: 'Deck',
+              color: '#d97706',
+              coordinates: d.footprint,
+              selected: true,
+            })),
+            ...[current.exit.empty, current.exit.loaded].flatMap((path, i) =>
+              path && path.coordinates.length > 1
+                ? [
+                    {
+                      id: 'exit-' + i,
+                      label: i ? 'Loaded haul' : 'Return haul',
+                      color: i ? '#0f766e' : '#7c3aed',
+                      coordinates: path.coordinates,
+                      selected: true,
+                    },
+                  ]
+                : [],
+            ),
+          ]
+        : open && review
+          ? review.rows.map((row) => ({
+              id: `access-${row.id}`,
+              label: `${row.startIndex + 1}. ${row.label}`,
+              color: ACCESS_START_COLORS[row.startIndex % ACCESS_START_COLORS.length],
+              selected: row.id === selected,
+              coordinates: row.coordinates,
+            }))
+          : null,
+    [open, review, selected, current],
   )
+  const previewCoverage = p.onPreviewSkidReach
+  useEffect(() => {
+    if (!open || !current || !previewCoverage) return
+    previewCoverage(current.unserved)
+    return () => previewCoverage(null)
+  }, [open, current, previewCoverage])
   useEffect(() => onPreviewRoutes?.(lines), [lines, onPreviewRoutes])
   useEffect(() => () => onPreviewRoutes?.(null), [onPreviewRoutes])
   useEffect(() => () => onPickOnPlan?.(null), [onPickOnPlan])
@@ -274,13 +389,30 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
           networkScope = loaded.scope
         }
       }
+      if (mode.kind === 'mapped') {
+        networkScope = 'Compared nearby roads in the project, including permit roads.'
+        if (loadAroundBlock && block?.geometry.type === 'Polygon') {
+          w.setBusy('Looking for mapped BC roads around the block…')
+          const bounds = existingRoadQueryBounds(block.geometry.coordinates[0] as Coordinate[])
+          const roads = await loadBcExistingRoads(bounds, controller.signal, { activeOnly: true })
+          if (controller.signal.aborted) return
+          if (roads.length) {
+            context = parseProject({ ...project, context: [...context, ...roads] }).context
+            w.commit({ ...project, context }, true, 'Load roads around the block')
+            networkScope = 'Compared active BC road records within the block’s 1 km search envelope.'
+          }
+        }
+      }
       const starts = accessStarts(end, context, mode)
+      if (!starts.length && mode.kind === 'mapped')
+        throw Error('No eligible mapped road here. Load roads in Terrain, import a road, or search for nearby FSRs.')
+
       const route = project.routeSearch ?? DEFAULT_ROUTE_OPTIONS
       // Regional terrain spans the end and every start, so routes can leave the loaded terrain.
       let terrain = source
       let terrainMetadata = project.terrain
       if (regional && starts.length) {
-        const points = [accessEndPoint(end), ...starts.map((start) => start.target.coordinate)]
+        const points = [accessEndPoint(end), ...starts.flatMap((start) => [start.target.coordinate, start.landing])]
         const margin = Math.max(1000, route.searchMarginM ?? 0, ...starts.map((s) => s.target.distanceM * 0.4))
         const dLat = margin / 111195
         const dLon = dLat / Math.cos((points[0][1] * Math.PI) / 180)
@@ -304,44 +436,75 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
         if (field)
           orientation = { departureAt: (at) => departureBearingAt(field, at), rule: project.haulDestination.junction }
       }
-      const result = await compareAccessRoutes(
-        {
-          starts,
-          orientation,
-          endName,
-          template: w.alignment.template,
-          terrain,
-          resolutionM: terrainMetadata.resolutionM,
-          settings: project.settings,
+      const input: AccessReviewInput = {
+        starts,
+        harvestBlock: interior && block?.geometry.type === 'Polygon' ? block.geometry : undefined,
+        orientation,
+        endName,
+        template: w.alignment.template,
+        terrain,
+        resolutionM: terrainMetadata.resolutionM,
+        settings: project.settings,
+        context,
+        routeOptions: route,
+        gridAt: localMetricGrid,
+        analysisOptions: {
+          referenceSurfaces: w.referenceSurfaces,
+          verticalReference: terrainMetadata.verticalReference,
+          sharedCrossingCosts: project.sharedCrossingCosts,
+          gradeStandards: project.standards,
+        },
+        options: {
+          goals,
+          corridorHalfWidthM: CORRIDOR_HALF_WIDTH_M,
+          groundWindowM: resolvedGroundWindow(route, terrainMetadata.resolutionM),
+          crossingCost: route.crossingCost,
+          crossDrainCost,
+          currency,
+          drainage: project.drainage?.settings ?? DEFAULT_DRAINAGE_SETTINGS,
+        },
+      }
+      const control: Parameters<typeof compareAccessRoutes>[1] = {
+        signal: controller.signal,
+        onStep: ({ message, step, total }) => {
+          w.setBusy(message)
+          w.setBusyProgress({ step, total })
+        },
+      }
+      if (harvestMode && input.harvestBlock && plan && project.totalCostPlanning) {
+        const harvest = await compareHarvest(
+          {
+            search: { ...input, harvestBlock: input.harvestBlock },
+            plan,
+            network: project.totalCostPlanning,
+            rule: project.haulDestination?.junction ?? DEFAULT_JUNCTION_RULE,
+            vehicle: active.vehicleCheck ?? DEFAULT_VEHICLE_CHECK,
+            alternatives: [...(Array.isArray(middle) ? [middle] : []), ...sites.map((s) => s.coordinate)],
+            signal: controller.signal,
+            screen: (batches, onProgress, signal) => screenCoverLines(batches, { signal, onProgress }),
+          },
+          control,
+        )
+        controller.signal.throwIfAborted()
+        setRun({
+          harvest,
+          review: { rows: [], attempts: [] },
           context,
-          routeOptions: route,
-          gridAt: localMetricGrid,
-          analysisOptions: {
-            referenceSurfaces: w.referenceSurfaces,
-            verticalReference: project.terrain.verticalReference,
-            sharedCrossingCosts: project.sharedCrossingCosts,
-            gradeStandards: project.standards,
-          },
-          options: {
-            goals,
-            corridorHalfWidthM: CORRIDOR_HALF_WIDTH_M,
-            groundWindowM: resolvedGroundWindow(route, terrainMetadata.resolutionM),
-            crossingCost: route.crossingCost,
-            crossDrainCost,
-            currency,
-            drainage: project.drainage?.settings ?? DEFAULT_DRAINAGE_SETTINGS,
-          },
-        },
-        {
-          signal: controller.signal,
-          onStep: ({ message, step, total }) => {
-            w.setBusy(message)
-            w.setBusyProgress({ step, total })
-          },
-        },
-      )
+          key,
+          source,
+          scope: networkScope,
+          origin: null,
+          picked: mode.kind === 'road',
+          regional: regional ? { source: terrain, metadata: terrainMetadata } : null,
+        })
+        setSelected(harvest.options[0]?.id ?? null)
+        w.setNotice('Review the access options and outstanding site decisions. No roads were changed.')
+        return
+      }
+      const result = await compareAccessRoutes(input, control)
       setRun({
         review: result,
+        context,
         key,
         source,
         scope: networkScope,
@@ -349,7 +512,10 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
         picked: mode.kind === 'road',
         regional: regional ? { source: terrain, metadata: terrainMetadata } : null,
       })
-      const lead = result.rows.find((row) => row.overallBest.includes(goals[0])) ?? result.rows[0]
+      const lead =
+        result.rows.find((row) => row.overallBest.includes(goals[0])) ??
+        result.rows.find((row) => row.overallBest.length) ??
+        result.rows[0]
       setSelected(lead?.id ?? null)
       if (!result.rows.length)
         throw Error(
@@ -359,7 +525,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
             .join(' ')}`,
         )
       w.setNotice(
-        `${result.rows.length} roads from ${starts.length} start${starts.length === 1 ? '' : 's'}. Click one to see it on the plan. ${networkScope}`.trim(),
+        `${result.rows.length} road${result.rows.length === 1 ? '' : 's'} from ${starts.length} start${starts.length === 1 ? '' : 's'}. Click one to see it on the plan. ${networkScope}`.trim(),
       )
     } catch (cause) {
       if (controller.signal.aborted) w.setNotice('Access review cancelled. No road was changed.')
@@ -370,9 +536,9 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
     }
   }
 
-  const add = async (row: AccessRow) => {
-    if (!row.alignment || !run) return
-    if (project.alignments.length >= MAX_ROADS) {
+  const add = async (row: AccessRow, spurs: AccessRow[] = []) => {
+    if (!row.alignment || !run || stale) return
+    if (project.alignments.length + spurs.length - Number(firstRoad) >= MAX_ROADS) {
       w.setError(`A project holds at most ${MAX_ROADS} roads. Delete one first.`)
       return
     }
@@ -398,7 +564,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
                 }
               : {}),
           },
-          [road],
+          [road, ...spurs.map((s) => s.alignment!)],
         ),
       )
       p.onReviewRoad?.(null)
@@ -425,6 +591,9 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
       distance(active.points.at(-1)!.coordinate, record.targetCoordinate) > 0.1)
 
   const rows = review?.rows ?? []
+  const mostReach = rows
+    .filter((row) => row.skidReach && !row.blockers.length && row.totalCost !== null)
+    .sort((a, b) => b.skidReach!.coveredShare - a.skidReach!.coveredShare || a.totalCost! - b.totalCost!)[0]
   const selectedRow = rows.find((row) => row.id === selected) ?? null
   // Arrow keys move through the variants, as a list of options does.
   const step = (event: KeyboardEvent, by: number) => {
@@ -441,7 +610,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
 
   return (
     <RoadSection
-      title="Access from FSR"
+      title={firstRoad ? 'Plan block access' : 'Access from FSR'}
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
@@ -451,7 +620,15 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
         }
       }}
       // Always a summary, so the section stays one collapsible section before and after a run.
-      summary={review ? `${rows.length} roads` : end ? endName : 'No end yet'}
+      summary={
+        review
+          ? `${rows.length} road${rows.length === 1 ? '' : 's'}`
+          : end
+            ? endName
+            : endKind === 'block'
+              ? 'Draw a block'
+              : 'No end yet'
+      }
       data-testid="road-access-review"
       help={
         <>
@@ -459,7 +636,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
           could start from. Each start is compared by the route goals; ★ marks the overall leader of a goal across every
           start.
           <br />
-          Loaded trucks run from the end back to the FSR: <em>Loaded ↑</em> is the steepest climb against a load,{' '}
+          Loaded trucks travel back toward the junction. <em>Loaded ↑</em> is the steepest climb against a load,{' '}
           <em>Empty ↑</em> the steepest climb on the way in. Grades are sampled ground; junctions, access rights and
           road condition need review.
         </>
@@ -472,11 +649,14 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
             size="sm"
             label="Access end"
             value={endKind}
-            onChange={setEndKind}
+            onChange={(kind) => {
+              setEndKind(kind)
+              if (kind !== 'block' && startKind === 'mapped') setStartKind('nearest')
+            }}
             options={[
-              { value: 'block', label: 'Planned block', disabled: !blocks.length },
+              { value: 'block', label: 'Planned block' },
               { value: 'point', label: 'Point on plan' },
-              { value: 'road', label: 'This road' },
+              ...(!firstRoad ? [{ value: 'road' as const, label: 'This road' }] : []),
             ]}
           />
           {endKind === 'road' ? (
@@ -498,32 +678,96 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
               </span>
             </div>
           ) : endKind === 'block' ? (
-            <div className="flex items-center gap-1">
-              <div className="min-w-0 flex-1">
-                <RoadSelect
-                  ariaLabel="Harvest block"
-                  className="h-7"
-                  value={block?.id ?? ''}
-                  onValueChange={setChosenBlock}
-                  options={blocks.map((candidate) => {
-                    const e = candidate.harvestEvidence
-                    const year = e?.endYear ?? e?.startYear ?? e?.midYear
-                    return {
-                      value: candidate.id,
-                      label:
-                        e?.status === 'proposed'
-                          ? candidate.name
-                          : `${candidate.name} · harvested${year === undefined ? '' : ` ${year}`}`,
-                    }
-                  })}
-                />
+            <>
+              <div className="flex items-center gap-1">
+                {block ? (
+                  <div className="min-w-0 flex-1">
+                    <RoadSelect
+                      ariaLabel="Harvest block"
+                      className="h-7"
+                      value={block?.id ?? ''}
+                      onValueChange={(value) => {
+                        setChosenBlock(value)
+                        setSite('')
+                      }}
+                      options={blocks.map((candidate) => {
+                        const e = candidate.harvestEvidence
+                        const year = e?.endYear ?? e?.startYear ?? e?.midYear
+                        return {
+                          value: candidate.id,
+                          label:
+                            e?.status === 'proposed'
+                              ? candidate.name
+                              : `${candidate.name} · harvested${year === undefined ? '' : ` ${year}`}`,
+                        }
+                      })}
+                    />
+                  </div>
+                ) : (
+                  <span>Draw a block or import a harvest polygon.</span>
+                )}
+                {p.onDrawBlock && (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    className="shrink-0"
+                    disabled={full}
+                    onClick={() => {
+                      drawingAfter.current = new Set(blocks.map((item) => item.id))
+                      p.onDrawBlock?.()
+                    }}
+                  >
+                    Draw block
+                  </Button>
+                )}
               </div>
-              {p.onDrawBlock && (
-                <Button size="xs" variant="outline" className="shrink-0" disabled={full} onClick={p.onDrawBlock}>
-                  Draw block
-                </Button>
+              {block && (
+                <SegmentedControl
+                  size="sm"
+                  label="Road end in block"
+                  value={reach}
+                  onChange={setReach}
+                  options={[
+                    { value: 'inside', label: 'Inside block' },
+                    { value: 'edge', label: 'Nearest edge' },
+                  ]}
+                />
               )}
-            </div>
+              {typeof interior === 'string' ? (
+                <InlineAlert tone="warning">{interior}</InlineAlert>
+              ) : (
+                interior && (
+                  <>
+                    {sites.length > 0 && (
+                      <RoadSelect
+                        ariaLabel="Interior destination"
+                        className="h-7"
+                        value={alternate ? site : 'middle'}
+                        onValueChange={setSite}
+                        options={[
+                          { value: 'middle', label: 'Mid-block point' },
+                          ...sites.map((s, i) => ({
+                            value: s.coordinate.join(','),
+                            label: `Site ${i + 1} · ${s.slopePercent.toFixed(1)}% ground slope`,
+                          })),
+                        ]}
+                      />
+                    )}
+                    <p className="text-2xs text-muted-foreground">
+                      All starts share one end. {sites.length > 0 ? 'Try another site if the route fails. ' : ''}Check
+                      landing space and extraction reach.
+                      {sites.length > 0 && (
+                        <InfoTip label="About interior sites">
+                          These are the lowest ground slopes sampled inside this block on the current terrain. The slope
+                          at a point cannot establish landing suitability or the road grade. Moving the end changes
+                          which roads are closest.
+                        </InfoTip>
+                      )}
+                    </p>
+                  </>
+                )
+              )}
+            </>
           ) : (
             <div className="flex items-center gap-2">
               <Button
@@ -552,26 +796,44 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
             value={startKind}
             onChange={setStartKind}
             options={[
+              ...(endKind === 'block' ? [{ value: 'mapped' as const, label: 'Mapped roads' }] : []),
               { value: 'nearest', label: 'Nearest FSRs' },
               { value: 'road', label: 'A road I pick' },
             ]}
           />
-          {startKind === 'nearest' ? (
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground">Try the</span>
-              <div className="w-16">
-                <RoadSelect
-                  ariaLabel="FSRs to try"
-                  value={String(count)}
-                  onValueChange={(value) => setCount(Number(value))}
-                  options={Array.from({ length: MAX_ACCESS_STARTS }, (_, i) => ({
-                    value: String(i + 1),
-                    label: String(i + 1),
-                  }))}
-                />
+          {startKind !== 'road' ? (
+            <>
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground">Try the</span>
+                <div className="w-16">
+                  <RoadSelect
+                    ariaLabel={startKind === 'mapped' ? 'Mapped roads to try' : 'FSRs to try'}
+                    value={String(count)}
+                    onValueChange={(value) => setCount(Number(value))}
+                    options={Array.from({ length: MAX_ACCESS_STARTS }, (_, i) => ({
+                      value: String(i + 1),
+                      label: String(i + 1),
+                    }))}
+                  />
+                </div>
+                <span className="text-muted-foreground">
+                  {startKind === 'mapped' ? 'nearest mapped roads' : 'nearest active FSRs'}
+                </span>
               </div>
-              <span className="text-muted-foreground">nearest active FSRs</span>
-            </div>
+              {startKind === 'mapped' && (
+                <p className="text-2xs text-muted-foreground">
+                  {loadAroundBlock
+                    ? 'Compare will load BC roads around the block (1 km buffer).'
+                    : 'Uses roads in this project, including permit roads.'}{' '}
+                  Verify condition and access rights.
+                  {p.onShowExistingRoads && (
+                    <Button size="xs" variant="link" onClick={p.onShowExistingRoads}>
+                      Review existing roads
+                    </Button>
+                  )}
+                </p>
+              )}
+            </>
           ) : (
             // Choose from the nearby FSRs, or click any active road on the plan.
             <div className="space-y-1.5">
@@ -622,6 +884,11 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
               )}
             </div>
           )}
+          {previewStarts.some((s) => s.target.distanceM < 2) && (
+            <InlineAlert tone="warning">
+              A mapped road already meets this end. Inspect it before adding new access.
+            </InlineAlert>
+          )}
           {previewStarts.length > 0 && !review && (
             <p className="text-2xs text-muted-foreground">
               Joins {previewStarts.map((s) => `${s.target.name} (${length(s.target.distanceM)})`).join(', ')}
@@ -629,6 +896,35 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
           )}
         </div>
 
+        {endKind === 'block' && reach === 'inside' && block && (
+          <>
+            <label className="flex items-center gap-2 text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={harvestMode}
+                onChange={(e) => {
+                  setServiceMode(e.target.checked)
+                  setEditing(false)
+                }}
+              />
+              Check harvest access
+            </label>
+            {harvestMode ? (
+              <HarvestFields
+                key={JSON.stringify([block.id, plan, project.totalCostPlanning])}
+                p={p}
+                blockId={block.id}
+                dirty={dirty}
+                onDirty={setEditing}
+              />
+            ) : (
+              <p className="text-2xs text-muted-foreground">
+                Route goals compare individual lines. Check harvest access to test an existing road, trace a haul exit
+                and rank plans by service and cost.
+              </p>
+            )}
+          </>
+        )}
         <div className="flex flex-wrap gap-1" role="group" aria-label="Access goals">
           {ROUTE_GOALS.map((goal) => (
             <Button
@@ -645,22 +941,26 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
             </Button>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={orient}
-            disabled={!destination}
-            onChange={(event) => setOrient(event.target.checked)}
-            data-testid="road-access-orient"
-          />
-          {destination ? `Orient junctions toward ${destination.name}` : 'Orient junctions (choose a haul destination)'}
-          <InfoTip label="About orienting junctions">
-            Moves each junction along its road, within the window set under Review → Haul, and holds the new road&apos;s
-            arrival so a loaded truck turns out toward the destination through at most the project&apos;s largest turn.
-            Where no such junction can be reached, the nearest point is used and its turn is shown. The route goals
-            after the first search keep the junction but not its heading.
-          </InfoTip>
-        </label>
+        {!harvestMode && (
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={orient}
+              disabled={!destination}
+              onChange={(event) => setOrient(event.target.checked)}
+              data-testid="road-access-orient"
+            />
+            {destination
+              ? `Orient junctions toward ${destination.name}`
+              : 'Orient junctions (choose a haul destination)'}
+            <InfoTip label="About orienting junctions">
+              Moves each junction along its road, within the window set under Review → Haul, and holds the new
+              road&apos;s arrival so a loaded truck turns out toward the destination through at most the project&apos;s
+              largest turn. Where no such junction can be reached, the nearest point is used and its turn is shown. The
+              route goals after the first search keep the junction but not its heading.
+            </InfoTip>
+          </label>
+        )}
         <label className="flex items-center gap-2 text-xs">
           <input type="checkbox" checked={regional} onChange={(event) => setRegional(event.target.checked)} />
           Search on regional terrain (screening)
@@ -669,6 +969,12 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
             coarse: adding a road from this run opens a separate reconnaissance project and leaves this one as it was.
           </InfoTip>
         </label>
+        {project.standards?.loadedDirection === 'start-to-end' && project.standards.adverseGradePercent !== null && (
+          <InlineAlert tone="warning">
+            Loaded trucks return to the junction here. The job’s adverse limit is set in the opposite direction and will
+            not constrain this terrain search. Check Design standards before comparing.
+          </InlineAlert>
+        )}
         {currency !== 'CAD' ? (
           <InlineAlert tone="warning">
             Cross-drains are unpriced in {currency}; access totals exclude them. Use Find the best route to compare a
@@ -685,16 +991,35 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
         <Button
           size="xs"
           className="w-full"
-          disabled={!end || !mode || !goals.length || full || pickedUnavailable || !!p.drawing}
+          disabled={
+            !end ||
+            !mode ||
+            !goals.length ||
+            (harvestMode && dirty) ||
+            full ||
+            pickedUnavailable ||
+            !!p.drawing ||
+            !!w.busy
+          }
           title={p.drawing ? 'Finish the road being drawn on the plan first' : undefined}
           onClick={() => void compare()}
           data-testid="road-access-compare"
         >
-          Compare access routes
+          {harvestMode ? 'Compare harvest plans' : 'Compare access routes'}
         </Button>
+        {harvest && (
+          <HarvestResults
+            review={harvest}
+            project={project}
+            currency={currency}
+            selected={current}
+            choose={setSelected}
+            onDraft={(o) => void add(o.roads[0], o.roads.slice(1))}
+          />
+        )}
         {stale && (
           <InlineAlert tone="warning">
-            The end, starts, goals or terrain changed.{' '}
+            The roads, terrain or comparison inputs changed.{' '}
             <button className="underline" onClick={() => void compare()}>
               Compare again
             </button>
@@ -703,6 +1028,38 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
 
         {review && (
           <div className="space-y-2" data-testid="road-access-results">
+            {review.reachError && <InlineAlert tone="warning">Skid reach unavailable. {review.reachError}</InlineAlert>}
+            {rows.length > 0 && !rows.some((row) => row.overallBest.length) && (
+              <InlineAlert tone="warning">
+                No ranked route. Inspect the flags before using a line as a draft.
+              </InlineAlert>
+            )}
+            {rows[0]?.skidReach && (
+              <div className="text-2xs text-muted-foreground">
+                Skid reach shows the share of the block served by each line alone.
+                <InfoTip label="About skid reach">
+                  Share of the block within ground-skidding reach. The screen uses {DEFAULT_SKID_RULE.flatReachM} m on
+                  level ground, falling to {DEFAULT_SKID_RULE.adverseReachM} m at{' '}
+                  {DEFAULT_SKID_RULE.adverseSlopePercent}% uphill. Ground over {DEFAULT_SKID_RULE.maxGroundSlopePercent}
+                  % needs another system. Skids stay inside the block and stop at mapped streams. Assign area
+                  restrictions and check landings separately in Extraction reach. Reach does not change the starred
+                  goals.
+                </InfoTip>
+              </div>
+            )}
+            {selectedRow?.skidReach && selectedRow.skidReach.coveredShare === 0 && (
+              <InlineAlert tone="warning">
+                No block cells are in skid reach of this line. Check terrain detail and try another end.
+              </InlineAlert>
+            )}
+            {mostReach?.skidReach &&
+              selectedRow?.skidReach &&
+              mostReach.skidReach.coveredShare > selectedRow.skidReach.coveredShare && (
+                <Button size="xs" variant="outline" onClick={() => setSelected(mostReach.id)}>
+                  Show most skid reach · {Math.round(mostReach.skidReach.coveredShare * 100)}% ·{' '}
+                  {money(mostReach.totalCost!)}
+                </Button>
+              )}
             <div role="radiogroup" aria-label="Access routes" className="space-y-2">
               {review.attempts.map((attempt, startIndex) => {
                 const color = ACCESS_START_COLORS[startIndex % ACCESS_START_COLORS.length]
@@ -759,6 +1116,13 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
                           ↑ {grade(row.loadedUphillPercent)} · empty ↑ {grade(row.emptyUphillPercent)}
                           {row.totalCost === null ? '' : ` · ${money(row.totalCost)}`}
                         </span>
+                        {row.skidReach && (
+                          <span className="mt-0.5 block tabular-nums">
+                            Skid reach {Math.round(row.skidReach.coveredShare * 100)}% · steep{' '}
+                            {Math.round(row.skidReach.steepShare * 100)}% · unknown{' '}
+                            {Math.round(row.skidReach.unknownShare * 100)}%
+                          </span>
+                        )}
                         {row.junction && (
                           <span
                             className={cn(

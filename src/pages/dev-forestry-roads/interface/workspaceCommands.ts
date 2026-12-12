@@ -432,9 +432,10 @@ export const workspaceCommands = {
   alignment: { label: 'Alignment tools', icon: Route, kind: 'editor', editor: 'design' },
   findRoute: {
     label: 'Find best route',
+    altLabels: ['Plan block access'],
     icon: Signpost,
     description:
-      "Opens Find the best route in the road's design tools: search and price routes between the road's ends.",
+      'Compare access to a block or point before the first road, or compare routes between an existing design’s ends.',
   },
   section: { label: 'Road template', icon: RulerDimensionLine, kind: 'editor', editor: 'template' },
   review: { label: 'Design checks', icon: ClipboardCheck, kind: 'editor', editor: 'review' },

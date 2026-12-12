@@ -95,20 +95,47 @@ footprint before relying on it.
 
 ## Access from FSR
 
-**Design → Access from FSR** (`AccessReviewPanel.tsx`, `accessReview.ts`) works back from where a
-new road has to reach to the roads it could leave. It replaced the separate block-access and
-FSR-connector tools.
+**Design → Plan block access** is available before a design has its first road. From an
+access investigation choose **Start design** first. The Road ribbon opens the same panel.
+After a road exists it is called **Access from FSR**. The comparison never uses the
+placeholder as a guide, destination or host.
 
-**End** is a planned block, a point picked on the plan, or **This road** (the active road's **Road
-start** or **Road end**, default end), which makes the new road an FSR connector. **Start from** is
-the 1–4 nearest active FSR sections, or one road you choose from **FSR to connect to** (after **Find
-nearby FSRs**) or by clicking an active road on the plan. On real terrain the host first loads active
-BC FSRs around the end. FSR targets need `roadClass: 'fsr'`; generic tenure or permit roads do not
-become FSR targets merely because they appear in the same catalogue, though a road you click can be
-any active road. Discovery widens through 2, 5 and 10 km radii to find three sections and reports
-the radius it searched; an imported FSR network is used as loaded instead. A block lands on its edge
-closest to each start (`blockLandings`). Each junction is the exact nearest point on the mapped
-segment.
+- **Inside block** uses one strict interior destination for all starts. The default uses
+  JTS’s midpoint of a wide inside interval near mid-height, which also works for concave
+  outlines and holes. Invalid rings need correction. The site list also offers up to
+  three other points at the lowest sampled ground slopes on a 5 × 5 lattice within
+  the bounding box. The samples exclude holes, edges, the default and missing ground.
+  East–west and north–south differences use a step of one terrain cell or the default
+  terrain slope sampling distance, whichever is larger. These are suggestions on the
+  loaded ground. The regional checkbox changes the subsequent search surface. Only
+  the operator changes the destination. The sites have no landing footprint check.
+- **Nearest edge** samples the closest block edge for each start, as before. **Point on plan**
+  uses a click. Once a road exists, **This road** connects its start or end to another road.
+- **Mapped roads** (the block-first default) compares project roads including permit
+  roads. With no existing lines in a georeferenced BC project, Compare requests active
+  FTEN sections in the block envelope padded by 1 km, subject to the existing query
+  limits. With a loaded network it stays within that network. Use Terrain to refresh or
+  widen incomplete coverage. Mapped active status alone cannot establish that a road is
+  built, passable or authorized. A reviewed rehabilitation plan may still require work.
+- **Nearest FSRs** only targets Forest Service Roads. The BC search widens through
+  2, 5 and 10 km for three sections, or uses the imported FSR network. **A road I pick**
+  accepts a listed FSR or an active road clicked on the plan. Closed condition or access,
+  inactive status, an outstanding geometry review or an unreviewed deactivation prevents
+  a start. Automatic selection keeps the nearest point per source section across its
+  parts. Proximity is measured to the chosen end, along segments between vertices.
+- The initial corridor search and goal comparisons use the same resolved ground trend.
+  The loaded trip goes from end to junction. A job adverse limit in this direction
+  tightens the search. An opposing job direction is disclosed and stays as entered.
+- For interior ends, **Skid reach** shows the share of the whole block served by each
+  candidate alone. The calculation uses `DEFAULT_SKID_RULE` on the same terrain trend,
+  within the polygon only, and treats mapped stream lines as barriers. No host, other
+  design, winch, trail, volume weight or area treatment is assumed. The grid starts at
+  the coarser of the source resolution and `DEFAULT_SKID_CELL_M` with the existing
+  [skid model limits](skid-reach-and-spurs.md). Unmeasured cells remain unknown.
+  **Show most skid reach** selects the highest coverage among priced, unblocked lines,
+  breaking ties by cost. It leaves goal stars unchanged. Inspect restrictions, landings
+  and extraction systems separately in **Extraction reach**. A line that just clips the
+  boundary may reach no cell on a coarse grid.
 
 For each start a terrain-cost search from the junction to the end is the corridor, and the route
 goals are compared along it (`compareAccessRoutes`). Variants are grouped by start with length,
@@ -129,6 +156,8 @@ load terrain spanning the whole connector and try again.
 
 | Limit                             | Value                 | Enforced in                               | When exceeded             |
 | --------------------------------- | --------------------- | ----------------------------------------- | ------------------------- |
+| Interior sites sampled            | 5 × 5, up to 3 extras | `blockAccess.ts` `INTERIOR_GRID_SIZE`, `MAX_INTERIOR_ALTERNATIVES` | Operator selects one |
+| Initial mapped road query | 1 km padding, 0.3° span, 500 records | `existingRoads.ts` `existingRoadQueryBounds`, `MAX_ROAD_QUERY_SPAN`, `MAX_EXISTING_ROADS` | Narrow the extent or import roads |
 | Starts tried per review           | 4                     | `accessReview.ts` `MAX_ACCESS_STARTS`     | Nearest four only         |
 | Nearby choices listed             | 10                    | `accessReview.ts` `nearestFsrConnections` | Nearest ten only          |
 | Road picked on the plan           | within 250 m          | `accessReview.ts` `pickActiveRoad`        | No road; pick closer      |
@@ -142,6 +171,32 @@ proposal, not a chosen landing site. Individual road reuse eligibility still con
 separately from proposing a connection to that road. `blockAccess.ts` keeps the older single-search
 block proposal (`suggestBlockAccess`, at most `MAX_BLOCK_ACCESS_OPTIONS` = 4 sections), which
 real-data scenarios still use.
+
+### Harvest access comparison
+
+With **Inside block** selected, turn on **Check harvest access**. Apply the harvest inputs to save the current block's recipe in `harvestPlanning` and the shared outlet, vehicle policy, connector criteria and rates in `totalCostPlanning`. A new recipe replaces the previous recipe. Changing these inputs invalidates the last comparison. Export the review before changing inputs to retain its decisions. A saved project carries the inputs and selected draft roads. The candidate table and exception notes live in the exported review.
+
+**Exit.** The explicitly selected network outlet governs. The editor can copy a haul destination. A town centre beyond the graph needs a road connection or a specified gateway. The graph attaches to the nominated host and outlet section, traverses reviewed joins and checks both loaded and empty paths. It uses the shortest admissible paths by directed distance, prices the actual weighted haul length, and deduplicates network cost items across trips. Road reuse, condition evidence, rights, permission, season, weight limits, bridge evidence, grades, deactivation and rehabilitation follow the shared network policy. Policy assumptions stay visible. A closed road, failed connection or overload blocks ranking. Imported active sections can be useful proximity candidates with insufficient operating evidence.
+
+**Junctions and decks.** The selected site and next distinct interior candidate each start at the nearest footpoint. A second tie is shortlisted along the host with the project's junction window and turn penalty. The actual exit direction is recomputed there. Route goals explore that corridor, including vertical optimization of the guide. The final fitted centreline and formation go through the connector, grade, prism, blocked-area and crossing screens. Stationed structures on another alignment do not establish a crossing opportunity on this one. Flag unreviewed streams, prohibited areas and unstable terrain in the planning layers. A price does not waive a prohibition. No site-specific stability model is inferred from elevation. Missing stream and exclusion layers are explicitly unknown. Even present layers need a completeness review.
+
+The truck check uses the active road's vehicle or the example vehicle, an entered host width, steer radius and flare, and both travel directions. It tests idealized arms. A vertical sight screen looks both ways on the host with 1 m samples, a truck eye and a 1.3 m object. Its initial sight target is 50 m. Surveyed Z at a matching datum can test vertical difference against the initial 0.25 m tolerance. Ground elevations are proxies for approach grades and sight where Z is unavailable. Check vegetation, load overhang, actual width, curves, vertical transition and the full flare footprint separately. Road clearing excludes separate deck and flare footprints.
+
+**Service and cost.** Each eligible host is also screened without new alignment work. Existing-only service requires a feasible deck. The landing screen tests the entered rectangle for slope, missing ground and conflicts. A footprint touching the block can extend beyond it. The candidate centre must join a truck road within `LANDING_JOIN_M`. The extraction grid stays inside the polygon, treats streams as barriers and blocked polygons as no extraction. It counts served cells once for a skidder, forwarder, cable or the union of skidder and cable reach. Mixed uses one blended extraction rate. All block cells count toward the area denominator. Volume uses the first entered overlapping polygon then the block rate. Missing density on served cells leaves volume and its costs unknown.
+
+Reach is recomputed per scenario. Ground systems may try a single connected spur for the first deck of a deficient line. The suggestion uses uncovered area, even with a volume target. It seeds another fitted corridor and repeats the deck and service checks with both lines. Both decks use the longer road haul as a conservative allowance. This bounded search does not optimize a whole road network. A network outlet and the sequence of actual road sections must be checked on site.
+
+Only options meeting the target with complete costs, no hard failure and any required recorded site decision are ranked. A review note is specific to one scenario. It never supplies a missing price, crossing approval, independent formation or successful engineering computation. Rates include one new construction setup, line construction, drainage and crossings, opening or rehabilitation, road charges, deck and flare allowances, maintenance, deactivation, extraction and both haul directions. The incremental $/m³ uses the difference from the same host's most extensively served connected existing-only case divided by newly served cell volume. Without an existing case the baseline is zero. Lost service, an unpriced baseline or no positive gain suppresses the ratio. Clearing, unserved areas and risk remain separate from the ranking. **Add selected plan as draft** requires an explicit click. The road geometry is a planning draft. The operation does not engineer the deck or corner flare or grant any approval.
+
+| Limit | Value | Enforced in | Effect |
+| --- | --- | --- | --- |
+| Interior destinations per host | 2 | `harvestComparison.ts` `HARVEST_SITES` | Selected end plus one alternate |
+| Tie-ins per destination | 2 | `HARVEST_TIES` | Footpoint and one shifted candidate where available |
+| Deck scenarios per host or line | 2 | `HARVEST_DECKS` | Screened sites nearest the destination |
+| Connected spurs | 1 | `HARVEST_SPURS` | Ground systems only, first deck, one additional deck |
+| Landing centre connection | 25 m | `extractionLandings.ts` `LANDING_JOIN_M` | Move closer to the truck road |
+| Inventory overrides | 100 polygons, 0–3,000 m³/ha | `parseHarvestPlanning`, `MAX_VOLUME_PER_HA` | Invalid inputs rejected |
+| Sight, host width, steer radius, flare, vertical difference | 1–500 m, 1–60 m, 3–200 m, 0–100 m, 0–10 m | `harvestPlanning.ts` `parseHarvestPlanning` | Numeric bounds only. Choose site criteria separately |
 
 ## Real-data scenarios
 
