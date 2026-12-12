@@ -2473,14 +2473,21 @@
       "bearsOn": "Limits the net area to be reforested of an agreement holder's cutblock to 40 ha in the southern and coastal regions and 60 ha in the Cariboo, Northeast, Omineca and Skeena regions, unless the harvest is salvage or sanitation (or emulates a natural disturbance) and the block resembles a natural opening, retains 40% or more of the stand's basal area, or keeps every point of the net area within one or two tree lengths of the boundary or a reserve.",
       "review": "rule",
       "coveredBy": [
-        "bc.fppr@1.3.0:limit-40",
-        "bc.fppr@1.3.0:limit-60",
-        "bc.fppr@1.3.0:limit-60#salvage-or-natural",
-        "bc.fppr@1.3.0:limit-60#basal-retention",
-        "bc.fppr@1.3.0:limit-60#tree-lengths"
+        "bc.fppr@1.5.0:limit-40",
+        "bc.fppr@1.5.0:limit-40#salvage",
+        "bc.fppr@1.5.0:limit-40#sanitation",
+        "bc.fppr@1.5.0:limit-40#natural-design",
+        "bc.fppr@1.5.0:limit-40#basal-retention",
+        "bc.fppr@1.5.0:limit-40#tree-lengths",
+        "bc.fppr@1.5.0:limit-60",
+        "bc.fppr@1.5.0:limit-60#salvage",
+        "bc.fppr@1.5.0:limit-60#sanitation",
+        "bc.fppr@1.5.0:limit-60#natural-design",
+        "bc.fppr@1.5.0:limit-60#basal-retention",
+        "bc.fppr@1.5.0:limit-60#tree-lengths"
       ],
       "gapPriority": "low",
-      "gapNote": "The (2)-(4) exceptions are listed on the size rules: §64(3) is tested against the basal area entered, while (2) and (4) rest on the reviewer’s evidence. The planner could compute the tree-length test from the block, its reserves and stand height.",
+      "gapNote": "Release 1.5.0 separates salvage, sanitation and natural disturbance design. Each needs evidence of post-harvest structure under (2)(b). Plan approvals and ministerial exemptions remain separate decisions. The tree-length test in (4) still rests on reviewer evidence.",
       "encodable": "numeric",
       "proposedFacts": [
         "What share of the stand's pre-harvest basal area will the harvest retain?",

@@ -107,7 +107,9 @@ def order(source: dict, cache: Path) -> dict:
         pdf = Path(tmp) / 'order.pdf'
         pdf.write_bytes(data)
         out = subprocess.run(['pdftotext', '-layout', str(pdf), '-'], capture_output=True)
-        text = out.stdout.decode('utf-8', 'replace') if out.returncode == 0 else ''
+        if out.returncode != 0:
+            return {'error': 'PDF text extraction failed'}
+        text = out.stdout.decode('utf-8', 'replace')
     words = plain(text)
     missing = [q for q in quotes if plain(q) not in words]
     return {

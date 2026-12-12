@@ -38,6 +38,7 @@ export interface ParcelInput {
 }
 
 export interface OverlayResult {
+  zoneDiscrepancy?: string[]
   id: string
   status: 'mapped' | 'review' | 'no-overlap' | 'unavailable'
   squareMetres: number | null

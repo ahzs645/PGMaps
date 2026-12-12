@@ -11,6 +11,14 @@ on:
     - cron: '23 15 * * 2'
   workflow_dispatch:
     inputs:
+      legal_release:
+        description: Require current BC source coverage and reviewed boundaries for a legal release
+        type: boolean
+        default: false
+      municipal_release:
+        description: Require current City sources, replay and independent municipal determinations
+        type: boolean
+        default: false
       parcel_audit_only:
         description: Replay the Prince George public-data audits only
         type: boolean
@@ -31,7 +39,7 @@ jobs:
   # 14-20 minutes: type checks 2-2.7 min, lint and format 3.6-4.9 min, the unit suite 6.6-9.4 min.
   # Three unit shards bring each to about 2-3 minutes of tests, so no job is far longer than lint's.
   types:
-    if: github.event_name != 'schedule' && !inputs.parcel_audit_only
+    if: github.event_name != 'schedule' && (!inputs.parcel_audit_only || inputs.legal_release || inputs.municipal_release)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -47,6 +55,25 @@ jobs:
       # The files AGENTS.md keeps free of DOM access, compiled without the DOM lib (AGENTS.md,
       # **Core type check**). Seconds, and it fails before the slow whole-repository check below.
       - run: npm run typecheck:core
+      # Offline on every PR and push to main. No BC Laws requests or private inputs in Actions.
+      - name: Verify Prince George rules, citations, municipal thresholds and dates
+        run: npm run municipal:verify
+      - name: Require municipal release evidence
+        if: inputs.municipal_release
+        run: npx tsx scripts/prince-george-bylaws/verify.mts --ready
+      - name: Test offline source readers
+        run: python3 -m unittest discover -s scripts/legal-rules -p 'test_import*.py'
+      - name: Verify legal rules, source citations, boundaries and evaluator replay
+        run: npm run legal:verify
+      - name: Report stored coverage for today in British Columbia
+        if: ${{ !inputs.legal_release }}
+        run: npm run legal:date -- --report
+      - name: Require coverage for a legal release
+        if: inputs.legal_release
+        run: npm run legal:date
+      - name: Require reviewed boundaries for a legal release
+        if: ${{ !cancelled() && inputs.legal_release }}
+        run: npm run legal:thresholds -- --require-reviewed
       - run: node scripts/sync-bcdatamapper-data.mjs
       # The whole-repository type check peaks near 4.8 GB; Node's default heap (about 4 GB here) is not
       # enough. GitHub's runners for public repositories have 16 GB.
@@ -208,6 +235,36 @@ jobs:
           name: heic-decode-wasm-rebuilt
           path: crates/heic-decode/target/wasm32-unknown-unknown/release/heic_decode.wasm
           if-no-files-found: ignore
+
+  prince-george-municipal-monitor:
+    if: github.event_name == 'schedule' || inputs.parcel_audit_only || inputs.municipal_release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: python -m pip install 'lxml<7' 'numpy<3' 'shapely>=2.1,<3' 'pyproj<4'
+      - name: Compare City register and monitored attachments without promoting them
+        run: python scripts/prince-george-bylaws/monitor.py municipal-register.json
+      - run: npm ci --ignore-scripts
+      - name: Fetch public municipal replay outside the checkout
+        run: python scripts/prince-george-bylaws/sample_municipal.py "$RUNNER_TEMP/municipal"
+      - name: Replay applications, zoning and Council exhibits
+        run: npm run municipal:backtest -- "$RUNNER_TEMP/municipal/replay.json" municipal-replay.json --compare
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: municipal-public-audit
+          path: |
+            municipal-register.json
+            municipal-replay.json
+          if-no-files-found: error
 
   prince-george-parcel-audit:
     if: github.event_name == 'schedule' || inputs.parcel_audit_only

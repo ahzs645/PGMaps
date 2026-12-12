@@ -58,13 +58,29 @@ describe('old growth 1.2.0', () => {
   })
 })
 
-describe('old growth 1.3.0', () => {
+describe('old growth 1.4.0', () => {
   it('is the block profile’s release, and covers the date the Robson Valley and provincial orders were transcribed', () => {
-    expect(profile.blockReleases).toContain('bc.omineca.old-growth@1.3.0')
-    expect(pack.version).toBe('1.3.0')
+    expect(profile.blockReleases).toContain('bc.omineca.old-growth@1.4.0')
+    expect(pack.version).toBe('1.4.0')
     expect(pack.coverage.from <= profile.assessmentDate).toBe(true)
     expect(pack.coverage).toEqual({ from: '2026-11-17', through: '2026-11-28' })
     expect(findingCounts(run(pack, {}, '2026-11-28').findings).outsideDates).toBe(0)
+  })
+
+  it('uses the smaller Mackenzie ceiling from 50 ha onwards and permits equality at each ceiling', () => {
+    const over = (area: number, disturbed: number) =>
+      raised(pack, {
+        'ogma-order': 'Mackenzie spatial order (2010)',
+        'ogma-area': area,
+        'ogma-disturbed-percent': (disturbed * 100) / area,
+        'ogma-disturbed-ha': disturbed,
+      }).includes('mackenzie-ceiling')
+    expect(over(40, 4)).toBe(false)
+    expect(over(40, 4.01)).toBe(true)
+    expect(over(50, 2.5)).toBe(false)
+    expect(over(50, 2.51)).toBe(true)
+    expect(over(1000, 40)).toBe(false)
+    expect(over(1000, 40.01)).toBe(true)
   })
 
   const kinbasket = 'Robson Valley: East or West Kinbasket, Hugh Allan, Foster or Dawson (2005 order)'
@@ -90,6 +106,10 @@ describe('old growth 1.3.0', () => {
           'ogma-area': area,
           'ogma-removal-percent': percent,
         })
+      expect(removal(50, 12)).toEqual([`${prefix}-boundary`])
+      expect(removal(50, 4)).toEqual([`${prefix}-boundary`])
+      expect(removal(49.99, 8)).toEqual([])
+      expect(removal(50.01, 8)).toEqual([`${prefix}-removal`])
       expect(removal(30, 12)).toEqual([`${prefix}-removal`])
       expect(removal(30, 8)).toEqual([])
       expect(removal(80, 6)).toEqual([`${prefix}-removal`])

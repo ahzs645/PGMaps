@@ -1,0 +1,58 @@
+import json
+import unittest
+
+from build_municipal import numeric
+from monitor import OUT, TRACKED, compare, inventory, source_id
+
+
+class MunicipalTests(unittest.TestCase):
+    def test_inventory_and_sources(self):
+        catalogue = json.loads((OUT / "catalogue.json").read_text())
+        rows = inventory()
+        self.assertEqual(
+            [row["record_id"] for row in rows],
+            [item["id"] for item in catalogue["register"]],
+        )
+        for row, item in zip(rows, catalogue["register"], strict=True):
+            for key in ("number", "title", "adopted"):
+                self.assertEqual(row[key], item[key])
+            self.assertEqual(row["status"] != "indexed", item["missing"])
+            number = source_id(row)
+            if number in TRACKED:
+                source = catalogue["sources"][number]
+                self.assertEqual(source["url"], row["document_urls"])
+                self.assertEqual(source["sha256"], row["document_sha256"])
+        self.assertEqual(sorted(TRACKED), sorted(catalogue["sources"]))
+
+    def test_register_drift_and_ambiguous_data(self):
+        a, b = inventory()[:2]
+        c = dict(b, record_id="new", title="Repeal Bylaw")
+        changes = compare([a, b], [dict(a, title="Amendment Bylaw"), c])
+        self.assertEqual({v["kind"] for v in changes}, {"missing", "added", "modified"})
+        self.assertTrue(
+            next(v for v in changes if v["kind"] == "added")["possible_repeal"]
+        )
+        self.assertTrue(
+            next(v for v in changes if v["kind"] == "modified")["possible_amendment"]
+        )
+        self.assertEqual(compare([a, b], [b, a]), [])
+        for after in ([], [a, a]):
+            with self.assertRaises(ValueError):
+                compare([a, b], after)
+
+    def test_extractor_respects_units_and_conditions(self):
+        def limits(text):
+            return numeric(
+                {"text": text, "page": 1, "clause": "1.1", "scope": "subdivision"}
+            )
+
+        self.assertEqual(limits("The minimum site area is 0.4 ha.")[0]["value"], 4000)
+        self.assertTrue(
+            limits("Maximum height is 12 m, except for dwellings.")[0]["conditional"]
+        )
+        self.assertFalse(limits("Minimum site area is 15 m."))
+        self.assertFalse(limits("Maximum height is 25 m for residential buildings."))
+        self.assertFalse(limits("Maximum height is 25 feet."))
+        self.assertEqual(
+            len(limits("The minimum front, side, and rear yards are 6.0 m.")), 4
+        )

@@ -70,7 +70,13 @@ export function currentReleases(packs: readonly Pack[], entries: readonly string
 
 /** What a release rests on, by catalogue id: statutes and regulations with the sections cited, orders, context. */
 export function releaseSources(pack: Pack, catalogue: readonly CatalogueEntry[], quotes: RuleQuotesFile) {
-  const byUrl = new Map(catalogue.map((c) => [c.url, c]))
+  // A guidance document may reuse the signed order's URL (Prince George TSA).
+  // Resolving that URL to the guidance would silently skip the binding source.
+  const byUrl = new Map<string, CatalogueEntry>()
+  for (const c of catalogue) {
+    const existing = byUrl.get(c.url)
+    if (!existing || existing.kind === 'guidance') byUrl.set(c.url, c)
+  }
   const byId = new Map(catalogue.map((c) => [c.id, c]))
   const statutes = new Map<string, Set<string>>()
   const orders = new Set<string>()
@@ -145,6 +151,7 @@ export function decideCheck(input: {
     if (since >= on) continue
     const why: string[] = []
     const rests = releaseSources(pack, catalogue, quotes)
+    if (!rests.statutes.size && !rests.orders.size) why.push('No binding source was identified.')
     for (const url of rests.uncatalogued) why.push(`A source is not in the catalogue: ${url}`)
     rests.context.forEach((id) => context.add(id))
     for (const [id, cited] of rests.statutes) {
@@ -179,6 +186,7 @@ export function decideCheck(input: {
         why.push(`${id} was not read${r && 'error' in r ? `: ${r.error}` : ''}.`)
         continue
       }
+      if (r.url !== catalogue.find((c) => c.id === id)?.url) why.push(`${id}: the order URL does not match.`)
       const last = lastOrderFile(id, previous)
       if (last && last.sha !== r.pdfSha256)
         why.push(`${id}: the signed PDF is not the file read at the check of ${last.on}.`)

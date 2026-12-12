@@ -1374,7 +1374,7 @@
         {
           "source": "bc.mackenzie.ogma.2010",
           "provision": "3",
-          "quote": "Despite section 3, minor forestry activity into the OGMAs is permitted provided the disturbance to the gross area of the"
+          "quote": "disturbance to the gross area of the OGMA area does not exceed:"
         }
       ],
       "mackenzie-notice": [
@@ -1604,6 +1604,57 @@
           "source": "bc.mackenzie.obo-fox.2002",
           "provision": "2.A.a",
           "quote": "not allowing timber harvesting within 200 metres (slope distance) of Weissener Lake indicated in Table 4"
+        }
+      ],
+      "rv-kinbasket-boundary": [
+        {
+          "source": "bc.robson-valley.ogma-kinbasket.2005",
+          "provision": "Objective 1.0(b)",
+          "quote": "(b) where more than 10% of an OGMA is proposed for removal and where the OGMA is"
+        },
+        {
+          "source": "bc.robson-valley.ogma-kinbasket.2005",
+          "provision": "Objective 1.0(b)",
+          "quote": "less than 50 hectares in size, or, where more than 5% of an OGMA is proposed for"
+        },
+        {
+          "source": "bc.robson-valley.ogma-kinbasket.2005",
+          "provision": "Objective 1.0(b)",
+          "quote": "where the OGMA is more than 50 hectares in size"
+        }
+      ],
+      "rv-north-boundary": [
+        {
+          "source": "bc.robson-valley.ogma-north.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "(b)where more than 10% of an OGMA is proposed for removal where the OGMA is less"
+        },
+        {
+          "source": "bc.robson-valley.ogma-north.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "than 50 hectares in size, or, where more than 5% of an OGMA is proposed for removal"
+        },
+        {
+          "source": "bc.robson-valley.ogma-north.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "where the OGMA is more than 50 hectares in size"
+        }
+      ],
+      "rv-kiwa-canoe-boundary": [
+        {
+          "source": "bc.robson-valley.ogma-kiwa-canoe.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "(b)where more than 10% of an OGMA is proposed for removal where the OGMA is less"
+        },
+        {
+          "source": "bc.robson-valley.ogma-kiwa-canoe.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "than 50 hectares in size, or, where more than 5% of an OGMA is proposed for removal"
+        },
+        {
+          "source": "bc.robson-valley.ogma-kiwa-canoe.2006",
+          "provision": "Objective 1.0(b)",
+          "quote": "where the OGMA is more than 50 hectares in size"
         }
       ]
     },
@@ -5730,6 +5781,262 @@
           "source": "bc.fppr",
           "provision": "86",
           "quote": "the location and approximate size of all associated wildlife tree retention areas"
+        }
+      ]
+    },
+    "bc.fppr@1.5.0": {
+      "retention-block#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 66 if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the stand level set out in section 9.1"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 66 if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "retention-block#tenure-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of any form of minor tenure from one or more specified provisions of this regulation"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of a forestry licence to cut, other than a major licence or a minor tenure, from one or more of sections 35, 36, 47 to 52 and 64 to 67."
+        }
+      ],
+      "retention-period#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 66 if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the stand level set out in section 9.1"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 66 if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "retention-period#tenure-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of any form of minor tenure from one or more specified provisions of this regulation"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of a forestry licence to cut, other than a major licence or a minor tenure, from one or more of sections 35, 36, 47 to 52 and 64 to 67."
+        }
+      ],
+      "wt-harvest#equivalent-wtra": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "The minister may exempt an agreement holder from section 67 if the minister is satisfied that the holder has specified one or more wildlife tree retention areas that provide an area, number of trees or habitat that is equivalent to the portion of the wildlife tree retention area"
+        }
+      ],
+      "wt-harvest#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 67 if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the stand level set out in section 9.1"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 67 if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.5",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "wt-harvest#tenure-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of any form of minor tenure from one or more specified provisions of this regulation"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "91",
+          "quote": "a holder of a forestry licence to cut, other than a major licence or a minor tenure, from one or more of sections 35, 36, 47 to 52 and 64 to 67."
+        }
+      ],
+      "limit-40#salvage": [
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "to recover timber damaged by fire, insect infestation, wind or other similar events, or"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "the holder ensures, to the extent practicable, that the structural characteristics of the cutblock after timber harvesting has been substantially completed resemble an opening that would result from a natural disturbance."
+        }
+      ],
+      "limit-40#sanitation": [
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "for sanitation treatments, or"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "the holder ensures, to the extent practicable, that the structural characteristics of the cutblock after timber harvesting has been substantially completed resemble an opening that would result from a natural disturbance."
+        }
+      ],
+      "limit-40#natural-design": [
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "is designed to be consistent with the structural characteristics and the temporal and spatial distribution of an opening that would result from a natural disturbance, and"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "the holder ensures, to the extent practicable, that the structural characteristics of the cutblock after timber harvesting has been substantially completed resemble an opening that would result from a natural disturbance."
+        }
+      ],
+      "limit-40#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.4",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 64 (1) if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the landscape level set out in section 9"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.4",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 64 (1) if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.4",
+          "quote": "prepares and submits to the minister the proposed forest stewardship plan, including an intended result or strategy for the objective for wildlife and biodiversity at the landscape level set out in section 9, in relation to the areas of primary forest activity under the plan, and"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.4",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "limit-40#fop-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "4.51",
+          "quote": "The minister may exempt an agreement holder who holds a forest operations plan, or a holder of a timber sales licence or road permit to which a forest operations plan relates, from a provision of Part 4 listed in column 1 of the following table if"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "4.51",
+          "quote": "the forest operations plan includes a planning guideline requirement, substituted requirement or additional measure that addresses the matter listed in column 2 opposite the provision in column 1, and"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "4.51",
+          "quote": "the minister considers the planning guideline requirement, substituted requirement or additional measure to be at least as effective as the provision listed in column 1 in addressing the matter in column 2."
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "4.51",
+          "quote": "section 64 (1) ; Managing and conserving landscape level biodiversity"
+        }
+      ],
+      "limit-60#salvage": [
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "to recover timber damaged by fire, insect infestation, wind or other similar events, or"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "the holder ensures, to the extent practicable, that the structural characteristics of the cutblock after timber harvesting has been substantially completed resemble an opening that would result from a natural disturbance."
+        }
+      ],
+      "limit-60#sanitation": [
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "for sanitation treatments, or"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "the holder ensures, to the extent practicable, that the structural characteristics of the cutblock after timber harvesting has been substantially completed resemble an opening that would result from a natural disturbance."
+        }
+      ],
+      "limit-60#natural-design": [
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "is designed to be consistent with the structural characteristics and the temporal and spatial distribution of an opening that would result from a natural disturbance, and"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "64",
+          "quote": "the holder ensures, to the extent practicable, that the structural characteristics of the cutblock after timber harvesting has been substantially completed resemble an opening that would result from a natural disturbance."
+        }
+      ],
+      "limit-60#fsp-result": [
+        {
+          "source": "bc.fppr",
+          "provision": "12.4",
+          "quote": "An agreement holder who is required to prepare a forest stewardship plan is exempt from section 64 (1) if the person prepares and submits to the minister the proposed plan, including an intended result or strategy for wildlife and biodiversity at the landscape level set out in section 9"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.4",
+          "quote": "A holder of a timber sale licence or road permit to which a proposed forest stewardship plan relates is exempt from section 64 (1) if the timber sales manager"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.4",
+          "quote": "prepares and submits to the minister the proposed forest stewardship plan, including an intended result or strategy for the objective for wildlife and biodiversity at the landscape level set out in section 9, in relation to the areas of primary forest activity under the plan, and"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "12.4",
+          "quote": "receives the minister's approval to the plan."
+        }
+      ],
+      "limit-60#fop-exemption": [
+        {
+          "source": "bc.fppr",
+          "provision": "4.51",
+          "quote": "The minister may exempt an agreement holder who holds a forest operations plan, or a holder of a timber sales licence or road permit to which a forest operations plan relates, from a provision of Part 4 listed in column 1 of the following table if"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "4.51",
+          "quote": "the forest operations plan includes a planning guideline requirement, substituted requirement or additional measure that addresses the matter listed in column 2 opposite the provision in column 1, and"
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "4.51",
+          "quote": "the minister considers the planning guideline requirement, substituted requirement or additional measure to be at least as effective as the provision listed in column 1 in addressing the matter in column 2."
+        },
+        {
+          "source": "bc.fppr",
+          "provision": "4.51",
+          "quote": "section 64 (1) ; Managing and conserving landscape level biodiversity"
         }
       ]
     }

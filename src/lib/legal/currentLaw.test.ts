@@ -230,3 +230,47 @@ describe('the recorded checks', () => {
     expect(releaseWindow(byKey.get('bc.forest-permits@1.5.0')!).through >= '2026-11-27').toBe(true)
   })
 })
+
+describe('binding order receipts', () => {
+  it('reads the binding source even when a guidance entry uses the same PDF URL', () => {
+    const pg = packs.find((p) => p.id === 'bc.pgtsa.biodiversity' && p.version === '1.3.0')!
+    for (const entries of [catalogue, [...catalogue].reverse()]) {
+      const rests = releaseSources(pg, entries, quotes)
+      expect([...rests.orders]).toEqual(['bc.pgtsa.2004'])
+      const check = decideCheck({
+        on: '2026-12-11',
+        releases: [pg],
+        catalogue: entries,
+        quotes,
+        readings: {},
+        previous: empty,
+      })
+      expect(check.releases['bc.pgtsa.biodiversity@1.3.0'].confirmed).toBe(false)
+    }
+    const old = record.checks.filter((c) => c.on <= '2026-12-04')
+    expect(windowOf(pg, { ...record, checks: old }).through).toBe(pg.coverage.through)
+    expect(windowOf(pg, record).through >= '2026-12-11').toBe(true)
+  })
+
+  it('rejects an order reading from another URL', () => {
+    const check = decide({
+      'test.reg': regReading(),
+      'test.order': { ...orderReading(), url: 'https://example.test/unrelated' },
+    })
+    expect(check.releases['test.release@1.0.0'].confirmed).toBe(false)
+  })
+
+  it('bases FPPR 1.5.0 on precisely the sections verified for 1.4.0 on December 4', () => {
+    const [old, next] = ['1.4.0', '1.5.0'].map(
+      (version) => packs.find((p) => p.id === 'bc.fppr' && p.version === version)!,
+    )
+    const receipt = record.checks.find((c) => c.on === next.coverage.through)!
+    expect(receipt.releases['bc.fppr@1.4.0'].confirmed).toBe(true)
+    expect(next.sources).toEqual(old.sources)
+    const rests = releaseSources(next, catalogue, quotes)
+    expect(rests).toEqual(releaseSources(old, catalogue, quotes))
+    const fppr = receipt.sources['bc.fppr']
+    if (!('sections' in fppr)) throw Error('Missing FPPR receipt')
+    for (const n of rests.statutes.get('bc.fppr')!) expect(fppr.sections[n], n).toBeTruthy()
+  })
+})

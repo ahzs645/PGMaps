@@ -53,6 +53,18 @@ describe('printedComparisons', () => {
     expect(placed(text, 5, '%')).toBe('below')
   })
 
+  it('distinguishes the Mackenzie gross disturbance ceilings from the 50 ha tier', () => {
+    const text =
+      'disturbance to the gross area of the OGMA area does not exceed: a. 10% in OGMAs less than 50 hectares; or, b. 5% or 40 hectares, whichever is less, in OGMAs of 50 hectares or greater.'
+    expect(placed(text, 10, '%')).toBe('below')
+    expect(placed(text, 5, '%')).toBe('below')
+    expect(placed(text, 40, 'ha')).toBe('below')
+    expect(placed(text, 50, 'ha')).toBe('above')
+    expect(placed(text, 40, '%')).toBeNull()
+    expect(placed(text.replace('does not exceed', 'is'), 10, '%')).toBeNull()
+    expect(placed(text.replace('whichever is less', 'whichever is greater'), 40, 'ha')).toBeNull()
+  })
+
   it('does not read a number with no comparator', () => {
     expect(placed('publicly available for review and comment for a period of 60 days', 60, 'days')).toBeNull()
   })
@@ -187,5 +199,44 @@ describe('thresholdFindingsReport', () => {
         ['lt', false],
       ]),
     )
+  })
+})
+
+describe('source-specific boundary checks', () => {
+  const { packs, textFor, classTables, readings } = loadThresholdInputs()
+  const current = packs.find((p) => p.id === 'bc.fppr' && p.version === '1.5.0')!
+  it('requires the right row and column under a minimum heading', () => {
+    const u = thresholdUses(current).find((u) => u.rule === 'width-47-area' && u.value === 100)!
+    const texts = textFor(u)
+    expect(judge(u, texts).agrees).toBe(true)
+    expect(
+      judge(
+        u,
+        texts.map((t) => t.replace('S1-A ; 100 ; 0 ; 100', 'S1-A ; 90 ; 0 ; 100')),
+      ).agrees,
+    ).toBe(false)
+    expect(judge({ ...u, riparianClasses: ['S2'] }, texts).agrees).toBe(false)
+    expect(
+      judge(
+        u,
+        texts.map((t) => t.replace('the minimum', 'the maximum')),
+      ).agrees,
+    ).toBe(false)
+  })
+  it('follows adjacency to the edition’s area limits, while keeping the 40 percent comparison separate', () => {
+    const uses = packs
+      .filter((p) => p.id === 'bc.fppr')
+      .flatMap(thresholdUses)
+      .filter((u) => u.rule === 'adjacency' && u.fact === 'combined-area')
+    expect(uses.length).toBeGreaterThan(10)
+    for (const u of uses) expect(judge(u, textFor(u)).agrees).toBe(true)
+    expect(placed('minimum equivalent diameter of 600 mm', 600, 'm')).toBeNull()
+    expect(placed('a minimum equivalent diameter of 600 mm', 600, 'mm')).toBe('above')
+  })
+  it('does not treat an empty sign-off or duplicate as a reviewed threshold', () => {
+    const verdicts = packs.flatMap(thresholdUses).map((u) => judge(u, textFor(u)))
+    const copy = structuredClone(readings)
+    copy.thresholds.push({ ...copy.thresholds[0], status: 'read', readBy: ' ', readOn: '2026-02-30', reading: ' ' })
+    expect(compareReadings(verdicts, classTables, copy)).toHaveLength(2)
   })
 })

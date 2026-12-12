@@ -8,6 +8,7 @@ import type { Claim, Pack, Rule } from '../../../packages/legal-rules/src/contra
 import type { Finding } from '@/lib/legal/review/questions'
 import {
   canUseExceptionSignal,
+  sizeEvidence,
   isCombinedSizeException,
   MANUAL_SIZE_EXCEPTION_LABEL,
   SIZE_EXCEPTION_CAUTION,
@@ -96,9 +97,9 @@ export function ExceptionClaim({
       ? MAP_EXEMPTION_AUTHORITY
       : undefined
   const claim = chosen?.claim
-  const offered = signals.filter(
-    (s) => s.pack === pack.id && (!s.rule || s.rule === rule.id) && options.some((x) => x.id === s.exception),
-  )
+  const offered = signals
+    .map((s) => sizeEvidence(s, options))
+    .filter((s) => s.pack === pack.id && (!s.rule || s.rule === rule.id) && options.some((x) => x.id === s.exception))
   // A legacy §64(2) record, or an evidence-only signal, is only corroboration for an explicitly selected claim.
   const relyOnSignal = (signal: ExceptionSignal) => {
     if (!mayUseSignal(rule.id, signal, claim?.exception)) return
@@ -120,13 +121,9 @@ export function ExceptionClaim({
   }
   const choose = (id: string) => {
     if (!id) return onChange(undefined)
-    const next = options.find((x) => x.id === id)!
-    onChange({
-      rule: rule.id,
-      exception: id,
-      ...(claim?.rationale ? { rationale: claim.rationale } : {}),
-      ...(next.kind === 'decision' && claim?.decision ? { decision: claim.decision } : {}),
-    })
+    // An approval, rationale and references belong only to the pathway reviewed.
+    // In particular, an FSP approval cannot establish an FOP exemption.
+    if (claim?.exception !== id) onChange({ rule: rule.id, exception: id })
   }
   // Inputs keep their own text until they lose focus, so each claim's fields start from it.
   const keyed = (part: string) => `${rule.id}:${claim?.exception ?? ''}:${part}`

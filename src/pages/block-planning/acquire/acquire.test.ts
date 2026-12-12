@@ -37,7 +37,7 @@ const library: Pack[] = Object.values(
 ).map(parsePack)
 const release = (key: string) => library.find((p) => releaseKey(p) === key)!
 const permits = release('bc.forest-permits@1.5.0')
-const fppr = release('bc.fppr@1.4.0')
+const fppr = release('bc.fppr@1.5.0')
 const water = release('bc.water-crossings@2.0.0')
 const fpprCrossings = release('bc.fppr-crossings@1.0.0')
 const TODAY = '2026-11-27'

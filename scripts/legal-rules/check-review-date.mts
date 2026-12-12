@@ -1,0 +1,58 @@
+/** Report the stored windows used for a fresh case in each tool. No network or receipt writes. */
+import { z } from 'zod'
+import { assess } from '../../packages/legal-rules/engine/evaluate'
+import { releaseKey } from '../../packages/legal-rules/src/contract'
+import { releaseWindow } from '../../packages/legal-rules/src/releaseWindow'
+import { covers, releasesOn } from '../../src/lib/legal/review/releaseHistory'
+import { REVIEW_SCOPES } from '../../src/lib/legal/review/scopes'
+import { RANGE_RELEASE } from '../../src/pages/block-planning/review/rangeReview'
+import { readPacks } from './read-packs'
+
+if (process.argv.length > 3) throw Error('Pass one ISO date, or omit it for today in British Columbia.')
+const report = process.argv[2] === '--report'
+const date = z.iso
+  .date()
+  .parse(
+    (report ? undefined : process.argv[2]) ??
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date()),
+  )
+const library = readPacks()
+const byKey = new Map(library.map((p) => [releaseKey(p), p]))
+const scopes = [...Object.values(REVIEW_SCOPES), { id: 'grazing', releases: [RANGE_RELEASE] }]
+// Select separately. A historical release offered to a block need not be offered to a landscape.
+const uses = new Map<string, string[]>()
+for (const scope of scopes) {
+  if (!scope.releases.length || scope.releases.some((key) => !byKey.has(key)))
+    throw Error(`Incomplete ${scope.id} profile`)
+  for (const key of releasesOn(date, scope.releases, library)) uses.set(key, [...(uses.get(key) ?? []), scope.id])
+}
+const releases = [...uses].map(([key, scopes]) => {
+  const p = byKey.get(key)!
+  const covered = covers(p, date)
+  const { findings } = assess(date, [p], []).releases[0]
+  if (findings.some((f) => (f.status === 'outside_source_window') === covered))
+    throw Error(`Date disagreement for ${key}`)
+  return { key, scopes, window: releaseWindow(p), covered, rules: findings.length }
+})
+const gaps = releases.filter((r) => !r.covered)
+const total = (rows: typeof releases) => rows.reduce((n, r) => n + r.rules, 0)
+console.log(
+  JSON.stringify(
+    {
+      date,
+      selectedReleases: releases.length,
+      uncoveredReleases: gaps.length,
+      selectedRules: total(releases),
+      outsideSourceWindow: total(gaps),
+      releases,
+      limitation: 'Stored date coverage only. This command cannot confirm the current law or decide a case.',
+    },
+    null,
+    2,
+  ),
+)
+if (gaps.length && report) {
+  console.warn(
+    `::warning::${gaps.length} releases (${total(gaps)} rules) outside stored coverage on ${date}. Legal release blocked.`,
+  )
+} else if (gaps.length) process.exitCode = 1

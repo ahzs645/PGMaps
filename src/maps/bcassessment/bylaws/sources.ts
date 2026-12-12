@@ -237,7 +237,7 @@ export const OVERLAYS: readonly OverlaySource[] = [
     label: 'Development cost charge areas',
     service: `${city}/Administrative_Boundaries/FeatureServer/4`,
     field: 'DCCArea',
-    bylaw: section(`${pdf}/2023-06/BL7825_CONSOLIDATION_2010-09-13_0.pdf`, 4, 'DCC Bylaw 7825 § 4'),
+    bylaw: section(`${pdf}/2023-06/BL7825_CONSOLIDATION_2010-09-13_0.pdf`, 4, 'DCC Bylaw 7825 § 5'),
     review:
       'The GIS features have blank bylaw identifiers. Confirm the applicable schedules and current rates with the City.',
   },

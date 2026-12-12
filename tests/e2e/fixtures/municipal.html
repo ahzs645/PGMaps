@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Municipal review fixture</title>
+  </head>
+  <body>
+    <main id="fixture" class="mx-auto max-w-sm p-2 text-xs"></main>
+    <script type="module">
+      import { createElement } from 'react'
+      import { createRoot } from 'react-dom/client'
+      import '@pgmaps/geo-toolkit/styles.css'
+      import '/src/index.css'
+      import { MunicipalReview } from '/src/maps/bcassessment/bylaws/municipal/MunicipalReview.tsx'
+      const screen = {
+        parcelArea: 510,
+        notes: [],
+        outsideCity: false,
+        overlays: [
+          {
+            id: 'zoning',
+            status: 'mapped',
+            labels: [{ name: 'RS2', squareMetres: 510 }],
+            notes: [],
+            squareMetres: 510,
+            geometry: null,
+          },
+        ],
+      }
+      createRoot(document.querySelector('#fixture')).render(
+        createElement(MunicipalReview, { screen, pid: '000000001', address: 'Example parcel' }),
+      )
+    </script>
+  </body>
+</html>

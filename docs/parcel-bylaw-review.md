@@ -4,6 +4,10 @@ Open **BC Assessment** at `/bc-assessment` and select a parcel on the map, in th
 
 The panel queries the City’s current GIS for Zoning Bylaw 7850, OCP Bylaw 9525 hazard and land-use designations, Servicing Bylaw 8618, and several additional service or local-area layers. The City GIS layers and City-published PDF editions have independent update cycles. PDF links identify the edition and page being cited. Use the [City Bylaw Register](https://www.princegeorge.ca/city-services/bylaw-enforcement/bylaws) for the City’s published copies and information about certified originals.
 
+## Screen a project
+
+Open **Project and bylaw review** to choose activities, enter confirmed measurements, check municipal provisions and save a dated review. The [municipal engine guide](municipal-bylaw-engine.md) explains coverage, limitations, repeatable public data checks and the independent review process.
+
 ## Public bylaw inventory
 
 The December 9, 2026 snapshot covered **697 records across 70 pages** of the City’s bylaw register. It indexed 695 PDFs and 4,586 pages. OCR recovered text on 788 pages. Two records had no attached PDF and 46 pages still had little text after OCR. The index found 253 boundary or parcel candidates, 137 site or layer candidates and 432 possible citations between bylaws. These are screening results. Check the cited instrument and its effective date before using a candidate as a rule. [City bylaw register](https://www.princegeorge.ca/city-services/bylaw-enforcement/bylaws) · [Inventory](research/prince-george-bylaws/bylaws.csv) · [Coverage counts](research/prince-george-bylaws/coverage.json) · [Citation candidates](research/prince-george-bylaws/bylaw-links.csv) · [Source gaps](research/prince-george-bylaws/source-gaps.csv)

@@ -1,0 +1,65 @@
+{
+  "base": "bc-omineca-old-growth.json",
+  "historical": true,
+  "releases": [
+    {
+      "version": "1.4.20140530",
+      "file": "bc-omineca-old-growth-v1.4.20140530.json",
+      "coverage": {
+        "from": "2014-05-30",
+        "through": "2017-12-31"
+      },
+      "texts": {
+        "land-act": "bc.land-act.2014-05-30_2014-12-10"
+      },
+      "leaveOut": {
+        "rules": [
+          "cofa-old-forest"
+        ],
+        "facts": [
+          "cofa"
+        ],
+        "contextSources": [
+          "og-protocol",
+          "pgtsa-loe"
+        ]
+      },
+      "description": "Dated release: the stored 2001–2010 old growth orders and archived Land Act section 93.4. Coverage starts with the first indexed whole Land Act consolidation, not the orders’ commencement. The later old growth protocol and the COFA rule, whose identified areas depend on the 21 December 2022 letter, are absent. Earlier dates are not assessed."
+    },
+    {
+      "version": "1.4.20180101",
+      "file": "bc-omineca-old-growth-v1.4.20180101.json",
+      "coverage": {
+        "from": "2018-01-01",
+        "through": "2022-12-20"
+      },
+      "texts": {
+        "land-act": "bc.land-act.2014-05-30_2014-12-10"
+      },
+      "leaveOut": {
+        "rules": [
+          "cofa-old-forest"
+        ],
+        "facts": [
+          "cofa"
+        ],
+        "contextSources": [
+          "pgtsa-loe"
+        ]
+      },
+      "description": "Dated release: the stored old growth orders and archived Land Act section 93.4, with the December 2017 interim protocol as explanatory context from 1 January 2018. The protocol is not law. The COFA rule is absent before the district managers’ 21 December 2022 letter identifies those areas."
+    },
+    {
+      "version": "1.4.20221221",
+      "file": "bc-omineca-old-growth-v1.4.20221221.json",
+      "coverage": {
+        "from": "2022-12-21",
+        "through": "2026-11-16"
+      },
+      "texts": {
+        "land-act": "bc.land-act.2014-05-30_2014-12-10"
+      },
+      "description": "Dated release: the stored old growth orders and archived Land Act section 93.4. From the 21 December 2022 letter, the COFA rule reads the Prince George TSA order with that letter as context. The letter neither designates legal OGMAs nor amends the order. This release stops before the existing current release."
+    }
+  ]
+}

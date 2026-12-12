@@ -12,8 +12,8 @@ const jre = new Engine([read("../adapters/json-rules-engine/fppr-s64.json")]);
 const base = { legalAsOf:"2026-11-17", forestRegion:"Omineca",
   isAgreementHolder:true, isMinorTenure:false };
 
-test("both actual engines match the canonical trigger for known data", async () => {
-  for (const area of [0,60,60.01,78,200]) {
+async function compareAreas(areas) {
+  for (const area of areas) {
     const request={...base,netAreaToBeReforestedHa:area};
     const facts=buildZenFacts(request);
     const expected=screenOminecaCutblock(request);
@@ -24,4 +24,19 @@ test("both actual engines match the canonical trigger for known data", async () 
     assert.equal(jreResponse.events.some(e=>e.type==="review_required"),
       expected.status==="review_required","JRE trigger mismatch area="+area);
   }
+}
+
+test("both engines match the size trigger at the boundary and with area withheld", async () => {
+  // The event-only engine cannot distinguish an unknown case from one under the limit.
+  await compareAreas([null,0,59.99,60,60.01,78,200]);
 });
+
+// Fixed-date adapter comparison only. backtest-results.mts handles historical release selection.
+const sample = process.env.PGMAPS_RESULTS_SAMPLE;
+if (sample) {
+  const areas = JSON.parse(readFileSync(sample,"utf8")).map(row => row.candidateHa);
+  test(`both engines replay ${areas.length} RESULTS rows at the fixture date`, async () => {
+    assert.ok(areas.length > 0 && areas.every(x => x === null || (Number.isFinite(x) && x > 0)));
+    await compareAreas(areas);
+  });
+}

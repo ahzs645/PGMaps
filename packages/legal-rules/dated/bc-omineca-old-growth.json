@@ -1,5 +1,5 @@
 {
-  "base": "bc-omineca-old-growth.json",
+  "base": "bc-omineca-old-growth-v1.3.0.json",
   "historical": true,
   "releases": [
     {

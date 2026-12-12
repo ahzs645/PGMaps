@@ -40,7 +40,7 @@ def query_layer(url, fields, moment=None):
     for offset in range(0, count, 1000):
         page = json.loads(read(
             url + "/query", f="geojson", where="1=1", outSR=4326, resultOffset=offset, resultRecordCount=1000,
-            outFields="OBJECTID," + fields, orderByFields="OBJECTID", **historical,
+            outFields="OBJECTID" if fields == "OBJECTID" else "OBJECTID," + fields, orderByFields="OBJECTID", **historical,
         ))
         features.extend(page["features"])
     ids = {feature["properties"]["OBJECTID"] for feature in features}

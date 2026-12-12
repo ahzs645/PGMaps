@@ -1,0 +1,79 @@
+# Prince George municipal project screening
+
+Select a property in [BC Assessment](/bc-assessment). Open **Bylaws and overlays** and expand **Project and bylaw review**. This is an advisory screen for a defined proposal. The City decides permits, variances, legal interpretations and applications. A green light cannot be inferred from any combination of findings.
+
+1. Choose a review date. The available public edition was observed on **December 11, 2026**. The City labels its [7850 consolidation](https://www.princegeorge.ca/sites/default/files/2026-12/BL7850_CONSOLIDATED_2026-11-30.pdf) November 30. A download date does not prove that every later amendment is included.
+2. Select activities and a defined use. Screen one building or proposed lot at a time. Save each scenario before switching structures. A principal building and a detached secondary dwelling can have different setback and floor-area rules.
+3. Enter verified facts and measurements. Leave missing facts blank. A GIS area, mapped utility line, historical heritage match or prior permit by itself cannot confirm a legal site dimension, connection, designation or exemption.
+4. Start with discrepancies, then values outside the printed baseline and missing facts. Each finding links to its bylaw, section and PDF page. Read the entire clause, definitions, exceptions and schedules. Treat split-zone and boundary results as separate scenarios requiring a surveyed footprint. The narrowest side and the side required for vehicle access may differ.
+5. Save the JSON locally. It contains PID, address, user notes, evidence summaries, public source digests and findings. Reopening on the same PID recalculates from the inputs and the loaded parcel. Keep project files outside Git. Use the separate **City register** search for other bylaw numbers, titles and source gaps.
+
+**Export LegalKit findings** produces a read-only report. Open it in **View findings report** on the contract review page. **Save review** retains site inputs for recalculation in PGMaps or the [pg-law offline evaluator](https://github.com/ahzs645/pg-law). A reader should check the cited documents and the original observations. Both exports can contain site information.
+
+## What is covered
+
+The dated [catalogue](../src/maps/bcassessment/bylaws/municipal/catalogue.json) contains 697 register entries, 68 base zoning sections, 1,253 principal or secondary use entries and 772 extracted numeric baselines. It recognizes all 80 codes observed in this run, preserving suffix restrictions. The register is a discovery tool. Only the following 15 PDFs are monitored as rule sources. None has been certified through this process.
+
+| City source | Automated screen and remaining checks |
+| --- | --- |
+| 7850 | Zone lists, qualified uses, lot dimensions, height, storeys, yards, density, coverage, accessory structures, secondary dwellings, Z9 and Z19 table columns, small-scale housing, selected parking and conditional limits. Verify special use provisions, alternative designs, legal non-conformity, actual abutting areas, off-street parking exemptions, landscaping, loading and remaining site-specific clauses. |
+| 9525, 8618 | Future land use, flood, wildfire, slope, groundwater and riparian development permit referrals, selected exceptions, service classifications and Urban overrides. Confirm adopted boundaries, project extent, exemptions, access, professional reports and actual engineering works. |
+| 9030, 6343, 8285 | Annual net soil change, short-term volume, area and duration, long-term map, AG and riparian tree controls, flood setback comparisons. Confirm exemptions, the superseded OCP reference, bank measurements and professional evidence. |
+| 8390, 9482, 7202, 8065 | Heritage, building, occupancy, plumbing, demolition, retaining structures, signage and highway work. Confirm designations, exact permit scope, signs and municipal authorizations. |
+| 7825, 9423, 7557, 9507, 7661 | Development cost charge triggers, selected exemptions and reduction candidates, applications, fees, downtown levy and waste referrals. Obtain current schedules, individual calculations, classes and exemptions from the City. |
+
+The engine uses the [existing map services and exhibit checks](parcel-bylaw-review.md). The indexed chronology covers 453 amendment entries. For a different date the panel shows date-filtered amendment leads only, including the basis of each parcel link. Present-day geometry can differ from the historical parcel. A published adoption date may differ from commencement. No complete historical base map, project-specific variance history or continuous lawful-use record is assumed.
+
+## December 11, 2026 public replay
+
+[Machine-readable results, source URLs and SHA-256 fingerprints](research/prince-george-bylaws/municipal-backtest.json)
+
+- All 70 pages of the [City register](https://www.princegeorge.ca/city-services/bylaw-enforcement/bylaws) matched the inventory by record ID, title, number and adoption date. The 15 tracked PDFs matched their stored hashes. Two missing attachments persisted. The inventory also identifies 23 records with low-text pages after extraction.
+- Intersected 33,074 City cadastral features with 5,037 zoning features in BC Albers. Compared the City's semicolon-separated zoning attribute with zones covering more than the greater of 5 m² and 1% of each feature. **32,646 of 32,794 comparable features agreed**, with 148 differences. A total of 280 lacked one or both comparison inputs. 761 had multiple material zones. The two City datasets can share upstream information. This measures agreement only.
+- Replayed 50 adopted destination footprints from 49 bylaws in both Shapely and the application's JSTS geometry code. All 50 agreed on the material discrepancy codes using the relevant edge margin after superseded areas were removed. Checked exclusion before the adoption date and inclusion on that date. Nine footprints link to adoption minutes. Eight had material gaps in GIS coverage, including 9446. The other seven were 9642, 9592, 9570, 9501, 9480, 9474 and 9459.
+- Screened 15,247 application rows across building, subdivision and planning feeds. 7,679 matched one current cadastral feature by exact civic address after normalizing case and whitespace. 5,732 of those had completed status and a completion date. The 5,114 building, plumbing, demolition, sign and subdivision rows all produced their expected class referral. This checks routing from a known work category. No approval or denial prediction was tested.
+- Of 227 matched, completed development permits, **132** intersected at least one of today's five OCP protection or hazard layers. The other **95** warrant historical plan and permit-reason research. Current parcel boundaries, historical designations, exemptions and other permit purposes can all affect this comparison. They are not established misses.
+- No independently labelled municipal project determinations were available for this run. A professional accuracy percentage would be unsupported.
+
+## Records to obtain
+
+Ask City Legislative Services for the signed instruments, schedules, amendments, repeals, adoption and in-force dates for the 15 source numbers above through the intended decision date. Ask Planning and GIS for written reconciliation of the following items. Preserve a reference to the written response for each.
+
+| Review key | Question |
+| --- | --- |
+| 9435 | [Council adoption](https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=28859#page=10) and [Weisbrod Appendix A](https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=24287#page=3) show RM2. Which instrument explains 1,927.60 m² of RT1 beyond the map margin? |
+| 9446 | [Council adoption](https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=33558#page=6) and [Vista Ridge Appendix A](https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=33461#page=3) show RM5. Which instrument explains 2,792.24 m² of RS2 beyond the margin? |
+| 9436, 9591 | Resolve District Lot 243 versus 2433 and the Plan 30943 exclusion versus the adopted exhibit and site-specific clause. |
+| 9227, 8943 | Supply the [51-77](https://www.princegeorge.ca/node/3207) and [LU 22-77](https://www.princegeorge.ca/node/3128) land-use contract discharge documents missing from the register. |
+| 7850-5.18, 7850-RT1 | Confirm the area test where 0.4 ha and 4,050 m² differ, and how § 10.6.4 applies a 12 m maximum alongside 17 m and 15 m minimum widths. |
+
+For an independent benchmark, ask a qualified planner or appropriate specialist to review the actual dated drawings, surveys, title, permits, servicing confirmations, exemptions and decision record without the engine's findings. Include approved, refused, exempt, incomplete and borderline proposals across the covered bylaws. Record the factual basis, decision date, governing provision and written determination. Have a separate person map those conclusions to finding IDs after the determinations are fixed. Do not use generated findings as labels.
+
+## Reproduce and refresh
+
+Use repository Node dependencies, Python 3.12, lxml, PyMuPDF 1.26.6, NumPy, Shapely 2.1 and pyproj. Keep bulk public files and all private materials outside the checkout. Run from the repository root. Replace the example external folder with a new empty folder for a fresh observation.
+
+~~~sh
+npm run municipal:verify
+mkdir -p ../pg-municipal
+python3 scripts/prince-george-bylaws/monitor.py ../pg-municipal/register.json
+python3 scripts/prince-george-bylaws/build_municipal.py ../pg-municipal/7850.pdf --check
+python3 scripts/prince-george-bylaws/sample_municipal.py ../pg-municipal
+npm run municipal:backtest -- ../pg-municipal/replay.json ../pg-municipal/results.json --compare
+npm run municipal:ready
+~~~
+
+For the compiler check, save the PDF linked above as 7850.pdf. Its hash must match the inventory. The sampler stores the underlying public snapshots, including zones.json beside replay.json. Use --reuse only to repeat an explicitly saved snapshot. The release command exits unsuccessfully until the dated authority and independent evidence requirements are met.
+
+**Source changes.** The existing Checks schedule and manual parcel audit run a read-only municipal monitor and public replay. Added, changed or missing records and changed attachments require investigation. A title containing amendment or repeal is a lead. The normal monitor rechecks all register metadata, the 15 monitored PDFs and both missing pages. Use --all-pdfs for a broader attachment comparison. Never infer repeal from a missing row. Rebuild the corpus, reconcile affected clauses, page numbers, schedules and exceptions, and rerun the compiler without --check for an accepted edition. Only use the monitor's --record option after checking the catalogue. It records a matching public observation, which cannot certify the law. Repeat the replay and review its differences before updating the stored municipal-backtest.json.
+
+**Evidence intake.** Run the packet command below with one or more saved, scoped JSON reviews. Omit the input arguments to create a blank template. It refuses to overwrite files or place the packet inside the checkout. Its site data can contain notes, so give the reviewer original documents separately.
+
+~~~sh
+npm run municipal:packet -- ../pg-municipal/packet.json ../pg-municipal/project.json
+MUNICIPAL_REVIEW_FILE=../pg-municipal/packet.json npm run municipal:ready
+~~~
+
+The packet carries the source and evaluator digest and observation date. Record the reviewer, qualification, independence, review date, source confirmation and review evidence references. Enter the written dispositions under the supplied keys. For each case, complete determination and expected with entries like {"id":"wall","status":"review"} only when justified. Status values are conflict, outside, missing, review, within, info, inactive and unavailable. Within and outside refer to the cited numeric or use baseline only.
+
+The strict gate requires the Vancouver observation date, a matching replay, the reviewed source and issue references, and matching independent findings across all 15 source numbers. These are conservative project release controls. A matching packet cannot authenticate the reviewer or certify a document. Confirm authenticity outside the tool. CI can use an explicitly approved public, de-identified packet at docs/research/prince-george-bylaws/municipal-public-review.json. Never commit a private packet. Routine CI runs the offline suite. The manual municipal release option additionally enforces the strict gate and live comparison.

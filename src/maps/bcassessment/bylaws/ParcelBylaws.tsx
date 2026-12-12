@@ -1,3 +1,4 @@
+import { MunicipalReview } from './municipal/MunicipalReview'
 import { ParcelComparisonPanel, type ComparisonSelection } from './ParcelComparisonPanel'
 import { parcelReviewItems } from './parcelReviewEvidence'
 import type { Shape } from '@/lib/geo/albersOverlay'
@@ -96,6 +97,9 @@ export function ParcelBylaws({
         City layers are screened against the assessment parcel. Confirm the project and any exceptions with the cited
         provisions.
       </p>
+      {result && !result.outsideCity && (
+        <MunicipalReview key={(pid ?? '') + address} screen={result} pid={normalizePid(pid)} address={address} />
+      )}
       {!result?.outsideCity && (
         <ParcelComparisonPanel
           pid={normalizePid(pid)}

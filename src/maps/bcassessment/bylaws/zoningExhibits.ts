@@ -122,6 +122,7 @@ export function reviewExhibitFootprints(
     return {
       id: exhibit.id,
       status: needsReview ? 'review' : 'mapped',
+      ...(different.length ? { zoneDiscrepancy: different.map(({ name }) => name) } : {}),
       squareMetres: area(footprint),
       labels: summary?.labels ?? [],
       geometry: toLngLat(footprint),

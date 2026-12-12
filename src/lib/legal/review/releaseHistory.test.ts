@@ -49,7 +49,7 @@ describe('the profile’s release history', () => {
   it('starts a new case on the current releases only', () => {
     const selected = currentReleases(profile.blockReleases)
     expect(new Set(selected.map(instrumentOf)).size).toBe(selected.length)
-    expect(selected).toContain('bc.fppr@1.4.0')
+    expect(selected).toContain('bc.fppr@1.5.0')
     expect(selected).not.toContain('bc.fppr@1.3.2014063001')
   })
 })
@@ -110,7 +110,7 @@ describe('choosing a release by the review date', () => {
   it('keeps a date no stored text covers outside every window, never moved to another release', () => {
     // The 1999 Code regime remains outside all FRPA practice releases.
     const on = releasesOn('1999-06-15', profile.blockReleases, library)
-    expect(on).toContain('bc.fppr@1.4.0')
+    expect(on).toContain('bc.fppr@1.5.0')
     const report = assess(
       '1999-06-15',
       on.map(byKey),
@@ -122,7 +122,7 @@ describe('choosing a release by the review date', () => {
         facts: [],
       })),
     )
-    expect(dateGaps('1999-06-15', report.releases).map((g) => releaseKey(g.pack))).toContain('bc.fppr@1.4.0')
+    expect(dateGaps('1999-06-15', report.releases).map((g) => releaseKey(g.pack))).toContain('bc.fppr@1.5.0')
   })
 
   it('leaves a forest operations plan rule out of a date before the regime existed', () => {
@@ -139,10 +139,10 @@ describe('changing the date of a case', () => {
     selected: currentReleases(profile.blockReleases),
     date: profile.assessmentDate,
     sets: {
-      'bc.fppr@1.4.0': {
+      'bc.fppr@1.5.0': {
         format: 'pgmaps-legal-facts/v1',
         pack: 'bc.fppr',
-        version: '1.4.0',
+        version: '1.5.0',
         source: 'Entered in the block planner',
         facts: [
           { id: 'applicable', value: true, evidence: 'Entered' },
@@ -156,12 +156,12 @@ describe('changing the date of a case', () => {
     const moved = changeReviewDate(start, '2016-11-16', profile.blockReleases, library)
     expect(moved.date).toBe('2016-11-16')
     expect(moved.selected).toContain('bc.fppr@1.3.2014063001')
-    expect(moved.selected).not.toContain('bc.fppr@1.4.0')
-    expect(moved.sets['bc.fppr@1.3.2014063001'].facts).toEqual(start.sets['bc.fppr@1.4.0'].facts)
+    expect(moved.selected).not.toContain('bc.fppr@1.5.0')
+    expect(moved.sets['bc.fppr@1.3.2014063001'].facts).toEqual(start.sets['bc.fppr@1.5.0'].facts)
     // The answers stay where they were given, so going back finds them.
-    expect(moved.sets['bc.fppr@1.4.0']).toEqual(start.sets['bc.fppr@1.4.0'])
+    expect(moved.sets['bc.fppr@1.5.0']).toEqual(start.sets['bc.fppr@1.5.0'])
     const back = changeReviewDate(moved, profile.assessmentDate, profile.blockReleases, library)
-    expect(back.selected).toContain('bc.fppr@1.4.0')
+    expect(back.selected).toContain('bc.fppr@1.5.0')
   })
 
   it('keeps a release the reviewer chose that the profile does not list', () => {
@@ -170,7 +170,7 @@ describe('changing the date of a case', () => {
   })
 
   it('does not carry an answer to a question with changed wording or linkage, even with the same answer type', () => {
-    const from = byKey('bc.fppr@1.4.0')
+    const from = byKey('bc.fppr@1.5.0')
     for (const field of ['label', 'sameAs'] as const) {
       const to = structuredClone(byKey('bc.fppr@1.3.2014063001'))
       const question = to.facts.find((f) => f.id === 'applicable')!
@@ -207,18 +207,18 @@ describe('changing the date of a case', () => {
       { id: 'nar', value: 75, evidence: 'Measured' },
     ])
     const back = changeReviewDate(moved, profile.assessmentDate, profile.blockReleases, versions)
-    expect(back.sets['bc.fppr@1.4.0']).toEqual(start.sets['bc.fppr@1.4.0'])
+    expect(back.sets['bc.fppr@1.5.0']).toEqual(start.sets['bc.fppr@1.5.0'])
     expect(back.sets[oldKey]).toEqual(moved.sets[oldKey])
   })
 
   it('carries no claim to a rule or exception the other release lacks', () => {
-    const from = byKey('bc.fppr@1.4.0')
+    const from = byKey('bc.fppr@1.5.0')
     const to = byKey('bc.fppr@1.3.2014063001')
     const claimed: ReviewCase = {
       ...start,
       sets: {
-        'bc.fppr@1.4.0': {
-          ...start.sets['bc.fppr@1.4.0'],
+        'bc.fppr@1.5.0': {
+          ...start.sets['bc.fppr@1.5.0'],
           claims: [
             { rule: 'limit-60', exception: 'fop-exemption' },
             { rule: 'adjacency', exception: from.rules.find((r) => r.id === 'adjacency')!.exceptions![0].id },
@@ -233,7 +233,7 @@ describe('changing the date of a case', () => {
   })
 
   it('carries only unchanged exception terms and leaves existing historical claims untouched', () => {
-    const from = byKey('bc.fppr@1.4.0')
+    const from = byKey('bc.fppr@1.5.0')
     const to = byKey('bc.fppr@1.3.2014063001')
     const claim = { rule: 'adjacency', exception: 'fsp-result', rationale: 'The approved plan result' }
     const claimed: ReviewCase = {

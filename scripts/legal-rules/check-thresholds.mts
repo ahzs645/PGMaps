@@ -92,6 +92,13 @@ for (const t of classTables)
 console.log(
   `\nOpen readings: ${open.length} thresholds, ${readings.classTables.filter((r) => r.status === 'open').length} class tables.`,
 )
+if (
+  process.argv.includes('--require-reviewed') &&
+  (open.length || readings.classTables.some((r) => r.status === 'open'))
+) {
+  console.error('Independent readings still required. See catalogue/threshold-readings.json.')
+  process.exitCode = 1
+}
 const problems = compareReadings(verdicts, classTables, readings)
 if (problems.length) {
   console.log(`\n${problems.length} not recorded in catalogue/threshold-readings.json (run with --seed):`)

@@ -16,6 +16,7 @@
  * where the pack and the printed words disagree about the boundary value. DOM-free.
  */
 import type { Expression, Pack } from '../../../packages/legal-rules/src/contract'
+import { z } from 'zod'
 import { fold } from './lawText'
 
 export type Comparison = 'lt' | 'lte' | 'gt' | 'gte'
@@ -53,6 +54,8 @@ export interface ThresholdUse {
   comparisons: Comparison[]
   /** True when the fact is compared with the value on both sides, in different alternatives. */
   tiered: boolean
+  /** Every class whose row supplies this particular width, from the matching alternatives. */
+  riparianClasses?: string[]
   placement: Placement
 }
 
@@ -88,7 +91,15 @@ export function thresholdUses(pack: Pack): ThresholdUse[] {
         const below = list.filter((c) => c.op === 'lt' || c.op === 'lte')
         const above = list.filter((c) => c.op === 'gt' || c.op === 'gte')
         const parameter = list.find((c) => c.parameter)?.parameter
+        const width = pack.id === 'bc.fppr' && /^width-4[789]-/.test(rule.id) && where === 'when'
+        const classes = width
+          ? list.map((c) => {
+              const cls = expression[c.alternative].find((t) => t.fact === 'riparian-class' && t.op === 'eq')
+              return typeof cls?.value === 'string' ? cls.value : ''
+            })
+          : undefined
         out.push({
+          ...(classes ? { riparianClasses: classes } : {}),
           pack: pack.id,
           version: pack.version,
           rule: rule.id,
@@ -114,7 +125,7 @@ const BEFORE: [RegExp, Comparison][] = [
     'lte',
   ],
   [
-    /(?:greater than or equal to|≥|>=|at least|not less than|no less than|a minimum of|minimum of|not earlier than|no earlier than)$/,
+    /(?:greater than or equal to|≥|>=|a minimum equivalent diameter of|at least|not less than|no less than|a minimum of|minimum of|not earlier than|no earlier than)$/,
     'gte',
   ],
   [/(?:less than|under|below|fewer than|smaller than|lower than|<)$/, 'lt'],
@@ -159,6 +170,7 @@ const AFTER: [RegExp, Comparison][] = [
   [/^(?:or more|or greater|or larger|or higher|or over|and over|and above)\b/, 'gte'],
 ]
 const UNITS: Record<string, string> = {
+  mm: String.raw`(?:millimetres?|millimeters?|mm)\b`,
   ha: String.raw`(?:hectares?|ha)\b`,
   '%': String.raw`(?:%|per ?cent)`,
   days: String.raw`(?:calendar |business )?days?\b`,
@@ -192,6 +204,15 @@ export function printedComparisons(text: string, value: number, unit?: string): 
   const t = fold(text).toLowerCase()
   const unitWords = unit ? UNITS[unit] : undefined
   const found: Printed[] = []
+  // Mackenzie spatial order s. 3. The introductory ceiling governs both
+  // subparagraphs, but never the hectares that select the size band.
+  const ceiling = t.match(
+    /disturbance to the gross area of the ogma area does not exceed: a\. (\d+)% in ogmas less than (\d+) hectares; or, b\. (\d+)% or (\d+) hectares, whichever is less, in ogmas of \2 hectares or greater\b/,
+  )
+  if (ceiling) {
+    const limits = unit === '%' ? [ceiling[1], ceiling[3]] : unit === 'ha' ? [ceiling[4]] : []
+    if (limits.includes(String(value))) found.push({ phrase: ceiling[0], comparison: 'lte' })
+  }
   const re = new RegExp(numberPattern(value), 'g')
   for (const m of t.matchAll(re)) {
     const start = m.index ?? 0
@@ -200,9 +221,30 @@ export function printedComparisons(text: string, value: number, unit?: string): 
     if (unitWords) {
       const u = rest.match(new RegExp(String.raw`^\s*${unitWords}`))
       // A table cell may print its unit in the column heading: "Basal Area to be Retained (%) | ... ; ≥ 20 |".
-      const cell = !u && /[≥≤<>]=?\s*$/.test(t.slice(Math.max(0, start - 3), start)) && /^\s*(?:\||;|$)/.test(rest)
+      const cell =
+        !u &&
+        /[≥≤<>]=?\s*$/.test(t.slice(Math.max(0, start - 3), start)) &&
+        (/^\s*(?:\||;|$)/.test(rest) ||
+          (unit === '%' && t.includes('riparian management zone (%)') && /^\s+s[1-6] stream\b/.test(rest)))
       if (!u && !cell) continue
       if (u) rest = rest.slice(u[0].length)
+    }
+    // The woodlot default is printed in a child clause under the maximum, or the
+    // least-of minimum. Keep both the subject and fallback wording in the test.
+    if (unit === '%') {
+      const lead = t.slice(0, start).trim()
+      if (
+        /maximum amount of (?:the total area within a cutblock|the woodlot licence area).*occupied by permanent access structures is$/.test(
+          lead,
+        ) &&
+        /^, if there is no amount specified in paragraph \(a\)/.test(rest)
+      )
+        found.push({ phrase: t, comparison: 'lte' })
+      if (
+        lead.endsWith('occupied by wildlife tree retention areas is no less than the least of the following:') &&
+        /^ of the woodlot licence area\b/.test(rest)
+      )
+        found.push({ phrase: t, comparison: 'gte' })
     }
     const before = t.slice(Math.max(0, start - 60), start).replace(/\s+$/, '')
     const pre = BEFORE.find(([words]) => words.test(before))
@@ -222,6 +264,52 @@ export function printedComparisons(text: string, value: number, unit?: string): 
   return found
 }
 
+/**
+ * FPPR ss. 47–49 specify minima in the opening sentence, then three columns of metres.
+ * The two 2018 PDF extractions interleave the heading. Require its exact known shape
+ * and the same order in the opening sentence. A number elsewhere in the row cannot match.
+ */
+function widthMinimum(use: ThresholdUse, texts: string[]): Printed[] {
+  const classes = use.riparianClasses
+  if (!classes?.length || use.unit !== 'm' || use.comparisons.join() !== 'lt') return []
+  const column = ['riparian-area-width', 'riparian-reserve-width', 'riparian-management-width'].indexOf(use.fact)
+  if (column < 0) return []
+  const headers = [
+    'Riparian Class Riparian Management Area (metres) Riparian Reserve Zone (metres) Riparian Management Zone (metres)',
+    'Riparian Riparian Riparian Reserve Riparian Class Management Area Management Zone Zone (metres) (metres)',
+  ]
+  for (const input of texts) {
+    const text = fold(input.replace(/[;|]/g, ' '))
+    if (
+      !text.includes(
+        'the minimum riparian management area width, riparian reserve zone width and riparian management zone width',
+      )
+    )
+      continue
+    const header = headers.find((h) => text.includes('are as follows: ' + h + ' '))
+    if (!header) continue
+    const cells = text
+      .slice(text.indexOf(header) + header.length)
+      .trim()
+      .split(' ')
+    const rows = new Map<string, string[]>()
+    for (let i = 0; i < cells.length; i += 4) {
+      const name = cells[i],
+        values = cells.slice(i + 1, i + 4)
+      if (
+        !/^[SLW]\d(?:-[AB])?$/.test(name) ||
+        rows.has(name) ||
+        values.length !== 3 ||
+        values.some((v) => !/^\d+$/.test(v))
+      )
+        return []
+      rows.set(name, values)
+    }
+    if (classes.every((c) => rows.get(c)?.[column] === String(use.value))) return [{ phrase: input, comparison: 'gte' }]
+  }
+  return []
+}
+
 /** Where the printed words put the boundary value; null when the number is not printed with comparator words. */
 export function printedPlacement(printed: Printed[]): Placement | null {
   return combine(printed.map((p) => ({ placement: placementOf(p.comparison), inclusive: inclusive(p.comparison) })))
@@ -238,7 +326,13 @@ export interface ThresholdVerdict extends ThresholdUse {
 const SIDE = { below: 'the lower side', above: 'the upper side' } as const
 /** Says why a threshold needs a reading, or nothing when the pack and the words agree. */
 export function judge(use: ThresholdUse, texts: string[]): ThresholdVerdict {
-  const printed = texts.flatMap((t) => printedComparisons(t, use.value, use.unit))
+  // In s. 86.1(3) the combined area has a separate comparator and a separate fact.
+  const single =
+    use.pack === 'bc.fppr-reporting' && use.where === 'exception:small-cutblock' && use.fact === 'reporting-cutblock-ha'
+  const passages = single ? texts.flatMap((t) => fold(t).match(/a cutblock of less than 1 ha unless/gi) ?? []) : texts
+  const printed = use.riparianClasses
+    ? widthMinimum(use, texts)
+    : passages.flatMap((t) => printedComparisons(t, use.value, use.unit))
   const words = printedPlacement(printed)
   const phrases = [...new Set(printed.map((p) => p.phrase))]
   const v = use.value
@@ -360,6 +454,14 @@ export function compareReadings(
   file: ThresholdReadingsFile,
 ) {
   const problems: string[] = []
+  const seen = new Set<string>()
+  const validate = (key: string, r: ClassTableReading) => {
+    if (seen.has(key)) problems.push(`${key}: duplicate reading.`)
+    seen.add(key)
+    if (r.status !== 'open' && r.status !== 'read') problems.push(`${key}: invalid review status.`)
+    if (r.status === 'read' && (!r.reading?.trim() || !r.readBy?.trim() || !z.iso.date().safeParse(r.readOn).success))
+      problems.push(`${key}: a read entry needs reading, readBy and readOn.`)
+  }
   const raised = new Map<string, ThresholdVerdict>()
   for (const v of verdicts) if (!v.agrees && !raised.has(findingKey(v))) raised.set(findingKey(v), v)
   const kept = new Set(
@@ -370,16 +472,14 @@ export function compareReadings(
     const key = findingKey({ ...parseKey(r.key), placement: r.rule, printed: r.words })
     if (!raised.has(key))
       problems.push(`${key}: a reading nothing raises any more; remove it, or re-seed if the finding changed.`)
-    if (r.status === 'read' && !(r.reading && r.readBy && r.readOn))
-      problems.push(`${key}: a read entry needs reading, readBy and readOn.`)
+    validate(key, r)
   }
   const tableKeys = new Set(tables.flatMap((t) => t.problems.map((p) => classProblemKey(t.table, p))))
   const keptTables = new Set(file.classTables.map((r) => r.key))
   for (const key of tableKeys) if (!keptTables.has(key)) problems.push(`${key}: no reading.`)
   for (const r of file.classTables) {
     if (!tableKeys.has(r.key)) problems.push(`${r.key}: a reading nothing raises any more; remove it.`)
-    if (r.status === 'read' && !(r.reading && r.readBy && r.readOn))
-      problems.push(`${r.key}: a read entry needs reading, readBy and readOn.`)
+    validate(r.key, r)
   }
   return problems
 }

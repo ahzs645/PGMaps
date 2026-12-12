@@ -184,7 +184,17 @@
     "legal:coverage-book:check": "tsx scripts/legal-rules/coverage-book.ts --check",
     "legal:thresholds": "tsx scripts/legal-rules/check-thresholds.mts",
     "legal:thresholds:seed": "tsx scripts/legal-rules/check-thresholds.mts --seed",
-    "legal:solver": "tsx scripts/legal-rules/check-solver.mts"
+    "legal:solver": "tsx scripts/legal-rules/check-solver.mts",
+    "legal:refresh": "tsx scripts/legal-rules/check-current-law.ts",
+    "legal:benchmark": "tsx scripts/legal-rules/run-benchmark.mts",
+    "municipal:verify": "python3 -m unittest discover -s scripts/prince-george-bylaws -p test_municipal.py && tsx scripts/prince-george-bylaws/verify.mts && vitest run src/maps/bcassessment/bylaws --maxWorkers=3",
+    "municipal:packet": "tsx scripts/prince-george-bylaws/verify.mts --prepare",
+    "municipal:ready": "npm run municipal:verify && tsx scripts/prince-george-bylaws/verify.mts --ready",
+    "municipal:backtest": "tsx scripts/prince-george-bylaws/backtest.mts",
+    "legal:verify": "node scripts/legal-rules/build-packs.mjs --check && npm run legal:coverage-book:check && npm run legal:thresholds && npm run legal:solver -- --changes && vitest run src/lib/legal packages/legal-rules/tests src/pages/block-planning/review/oldGrowth.test.ts src/pages/block-planning/review/datedOrders.test.ts src/pages/block-planning/oldForest/mackenzie.test.ts --maxWorkers=4",
+    "legal:ready": "npm run legal:verify && npm run legal:date && npm run legal:thresholds -- --require-reviewed",
+    "legal:date": "tsx scripts/legal-rules/check-review-date.mts",
+    "legal:backtest-results": "tsx scripts/legal-rules/backtest-results.mts"
   },
   "dependencies": {
     "@ahzs645/legalkit": "file:vendor/legalkit",
