@@ -170,6 +170,7 @@
     "toolkit:build": "npm run build --workspace @pgmaps/geo-toolkit",
     "engines:build": "node scripts/build-engines.mjs",
     "toolkit:watch": "npm run watch --workspace @pgmaps/geo-toolkit",
+    "lidar:regional": "python3 scripts/lidar/run_regional.py",
     "lidar:process": "python3 scripts/lidar/run.py",
     "lidar:fetch-analysis": "node scripts/lidar/fetch-analysis.mjs",
     "photo-match:fetch-models": "node scripts/forestry/photo-matching/fetch-match-models.mjs",

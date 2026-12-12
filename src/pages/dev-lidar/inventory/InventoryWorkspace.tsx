@@ -1,3 +1,5 @@
+import { splitFamily } from './refinement'
+import { supportedInventory } from './experimental'
 import { SelectField } from '@/components/ui/form-field'
 import { InventorySidebar, InventorySidebarTabs } from './InventorySidebar'
 import { InventoryActions } from './InventoryActions'
@@ -21,7 +23,7 @@ import { InventoryLegend, INVENTORY_COLOUR_OPTIONS } from './InventoryLegend'
 import { InventoryPoints } from './InventoryPoints'
 import { StandTable, MethodTable, ReturnTable } from './InventoryTables'
 import { inventoryTableSources } from './inventoryTable'
-import { drawnPolygon, parseInventoryPolygon, type InventoryPolygon } from './geometry'
+import { containsTree, drawnPolygon, parseInventoryPolygon, type InventoryPolygon } from './geometry'
 import {
   inventoryRows,
   summarizeInventory,
@@ -43,7 +45,7 @@ const TABLE_TABS = [
 type TableTab = (typeof TABLE_TABS)[number]['value']
 
 export function InventoryWorkspace({ basemap, sourceSha }: { basemap: Basemap; sourceSha?: string }) {
-  const { data, error, retry } = useInventoryData(sourceSha)
+  const { data, error, retry, warning } = useInventoryData(sourceSha)
   if (!data)
     return (
       <LidarToolLayout
@@ -66,7 +68,16 @@ export function InventoryWorkspace({ basemap, sourceSha }: { basemap: Basemap; s
         </div>
       </LidarToolLayout>
     )
-  return <InventoryViews data={data} basemap={basemap} />
+  return (
+    <>
+      {warning && (
+        <p role="status" className="text-xs">
+          {warning}
+        </p>
+      )}
+      <InventoryViews data={data} basemap={basemap} />
+    </>
+  )
 }
 export function InventoryViews({ data, basemap }: { data: InventoryData; basemap: Basemap }) {
   const mobile = useIsMobile()
@@ -89,30 +100,53 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
     [rules, setRules] = useState<InventoryRules>(DEFAULT_RULES),
     [search, setSearch] = useState(''),
     [fit, setFit] = useState(0)
+  const processing = useMemo(() => supportedInventory(data, method), [data, method])
   const storageKey = `pgmaps-inventory-review-${data.run_id}`
-  const [reviews, setReviews] = useState<Record<string, TreeReview>>(() => {
+  const [initial] = useState(() => {
     try {
       const stored = localStorage.getItem(storageKey)
-      return stored ? parseReviews(JSON.parse(stored), data) : {}
+      return { reviews: stored ? parseReviews(JSON.parse(stored), data) : {}, blocked: false }
     } catch {
-      return {}
+      return { reviews: {}, blocked: true }
     }
   })
+  const storageBlocked = initial.blocked
+  const [reviews, setReviews] = useState<Record<string, TreeReview>>(initial.reviews)
   useEffect(() => {
+    if (storageBlocked) return
     try {
       localStorage.setItem(storageKey, JSON.stringify(reviewManifest(data, reviews)))
     } catch {
       setMessage('Browser storage unavailable; download the review manifest to retain changes.')
     }
-  }, [reviews, data, storageKey])
+  }, [reviews, data, storageKey, storageBlocked])
   const polygon =
-    custom ?? (areaId === 'all' ? null : (data.support.features.find((f) => f.properties?.id === areaId) ?? null))
+    custom ?? (areaId === 'all' ? null : (processing.support.features.find((f) => f.properties?.id === areaId) ?? null))
   const rows = useMemo(
     () => inventoryRows(data, method, rules, reviews, polygon),
     [data, method, rules, reviews, polygon],
   )
+  const lookup = useMemo(() => {
+    const query = search.trim()
+    if (!query.includes(':')) return null
+    const p = data.crowns.features.find(({ properties: p }) => p.id === query || p.local_id === query)?.properties
+    if (!p || rows.some((r) => r.tree.properties.id === p.id)) return null
+    if (custom && !containsTree(custom, p.lon, p.lat)) return { p, reason: 'Outside the drawn boundary' }
+    if (p.height_m < rules.minHeight || (p.point_count != null && p.point_count < rules.minPoints))
+      return { p, reason: 'Hidden by the height or point filter' }
+    return { p, reason: drawing ? 'Finish drawing before switching candidates' : '' }
+  }, [data, search, rows, custom, rules, drawing])
   const active = rows.find((r) => r.tree.properties.id === selected) ?? rows[0] ?? null
-  const totals = useMemo(() => summarizeInventory(rows, data, polygon, rules), [rows, data, polygon, rules])
+  const related = useMemo(
+    () =>
+      active
+        ? splitFamily(data, active.tree.properties).filter(
+            (p) => p.height_m >= rules.minHeight && containsTree(polygon, p.lon, p.lat),
+          )
+        : [],
+    [active, data, polygon, rules.minHeight],
+  )
+  const totals = useMemo(() => summarizeInventory(rows, processing, polygon, rules), [rows, processing, polygon, rules])
   const features = useMemo(
     () => inventoryMapFeatures(rows, colour, active?.tree.properties.id ?? ''),
     [rows, colour, active],
@@ -121,7 +155,7 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
     () => ({
       type: 'FeatureCollection',
       features: [
-        ...data.support.features.map((f) => ({
+        ...processing.support.features.map((f) => ({
           ...f,
           properties: { ...f.properties, colour: INVENTORY_SUPPORT_COLOUR },
         })),
@@ -149,7 +183,7 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
           : []),
       ],
     }),
-    [data.support, polygon, vertices],
+    [processing.support, polygon, vertices],
   )
   const bounds = useMemo<[number, number, number, number]>(() => {
     if (!polygon) return data.bounds
@@ -239,6 +273,9 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
                 aria-label="Inventory method"
                 value={method}
                 onChange={(e) => {
+                  const next = supportedInventory(data, e.target.value)
+                  if (!custom && areaId !== 'all' && !next.support.features.some((f) => f.properties?.id === areaId))
+                    setAreaId('all')
                   setMethod(e.target.value)
                   setSelected('')
                 }}
@@ -261,8 +298,8 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
                   setSelected('')
                 }}
               >
-                <option value="all">All seven processed cores</option>
-                {data.support.features.map((f) => (
+                <option value="all">All {processing.support.features.length} processed cores</option>
+                {processing.support.features.map((f) => (
                   <option value={String(f.properties?.id)} key={String(f.properties?.id)}>
                     Core {String(f.properties?.id)} · 0.25 ha
                   </option>
@@ -325,16 +362,36 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
             />
           </section>
           <InventorySidebar
-            data={data}
+            data={processing}
             sideTab={sideTab}
             currentIndex={currentIndex}
             rows={rows}
             choose={choose}
+            related={related}
+            core={points.core}
+            visible={(p) =>
+              p.height_m >= rules.minHeight &&
+              (p.point_count == null || p.point_count >= rules.minPoints) &&
+              containsTree(custom, p.lon, p.lat)
+            }
+            compare={(p) => {
+              setMethod(p.method)
+              choose(p.id)
+            }}
             active={active}
             review={review}
             rules={rules}
             patch={patch}
             totals={totals}
+            lookup={lookup}
+            openLookup={() => {
+              if (!lookup || lookup.reason) return
+              const { p } = lookup
+              if (!custom && areaId !== 'all') setAreaId(p.chunk)
+              setMethod(p.method)
+              setSearch('')
+              choose(p.id)
+            }}
             search={search}
             setSearch={setSearch}
           />
@@ -356,7 +413,7 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
           setSelected={setSelected}
           fit={() => setFit((n) => n + 1)}
           rows={rows}
-          data={data}
+          data={processing}
           rules={rules}
           polygon={polygon}
           reviews={reviews}
@@ -368,6 +425,11 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
           </Button>
           {table.button}
         </InventoryActions>
+        {storageBlocked && (
+          <InlineAlert tone="warning">
+            Saved reviews are unavailable for this version. Download new reviews to retain them.
+          </InlineAlert>
+        )}
         {message && (
           <div role="status" className="shrink-0 border-b p-2">
             <InlineAlert tone="warning">{message}</InlineAlert>

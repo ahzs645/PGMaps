@@ -96,6 +96,27 @@ describe('inventory workflow interactions', () => {
           .findByProps({ 'aria-label': 'Inventory method' })
           .props.onChange({ target: { value: 'sat' } }),
       )
+      const browse = async (id: string) => {
+        await act(async () =>
+          root()
+            .findAllByType(TabBar)
+            .find((n) => n.props.label === 'Inventory panel tab')!
+            .props.onChange('list'),
+        )
+        await act(async () =>
+          root()
+            .findByProps({ 'aria-label': 'Inventory tree search' })
+            .props.onChange({ target: { value: id } }),
+        )
+      }
+      const jump = data.crowns.features.find((t) => t.properties.local_id === 'foresttools-base:7-25:82')!.properties
+      await browse(jump.id)
+      await act(async () => button('Open foresttools-base · 7-25 · #82').props.onClick())
+      expect(root().findByProps({ 'aria-label': 'Inventory area preset' }).props.value).toBe('7-25')
+      expect(root().findByProps({ 'aria-label': 'Inventory method' }).props.value).toBe('foresttools-base')
+      expect(textOf(root())).toContain(jump.id)
+      await browse('sat:1-19:0')
+      await act(async () => button('Open sat · 1-19 · #0').props.onClick())
       const before = map().props['data-features'].features.length
       const first = map().props['data-features'].features[0].properties.id
       await act(async () => map().props['data-pick'](first))
@@ -146,6 +167,13 @@ describe('inventory workflow interactions', () => {
           .findAllByProps({ role: 'status' })
           .some((n) => textOf(n).includes('Polygon')),
       ).toBe(true)
+      await browse(jump.id)
+      expect(
+        root()
+          .findAllByProps({ role: 'status' })
+          .some((n) => n.children.join('').includes('Outside the drawn boundary')),
+      ).toBe(true)
+      expect(root().findByProps({ 'aria-label': 'Inventory area preset' }).props.value).toBe('custom')
       await act(async () => button('Save reviews').props.onClick())
       expect(JSON.parse(vi.mocked(downloadText).mock.calls.at(-1)![0]).reviews[first].status).toBe('excluded')
       await act(async () => renderer!.unmount())

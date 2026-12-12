@@ -1,8 +1,31 @@
 # LiDAR forest and structures workbench
 
+Start with the [LiDAR processing and inventory guide](research/lidar-workflows.md) for the viewer walkthrough, commands, full-tile GPU result, BCTS estimates and validation limits.
+
 `/dev/lidar/` is a native PGMaps page. The same React workspace is built by
 `npm run lidar:preview:build` for the private Sites preview. There is no iframe,
 embedded upstream application, or second copy of the workspace implementation.
+
+See the [CPU measurements, GPU options and FAIB comparison](research/lidar-processing-and-faib.md)
+for a full-tile benchmark, a one-hectare height experiment and the steps toward provincial products.
+The [Hugging Face T4 and multicore tests](research/lidar-compute-benchmarks.md)
+compare raster, species, tree model and browser workloads separately.
+The [regional FAIB comparison](research/lidar-faib-regional.md) covers five experimental
+BC Albers sheets, three provincial references and follow-up device measurements.
+
+## Tree inventory and regional products
+
+Open Tree inventory at `/dev/lidar/inventory/` and choose core `7-25` to compare the seven saved methods, four experimental watersheds and two crown split options. The [method decision and measured results](research/lidar-tree-decision.md) explain the distinct tests for speed, tree isolation and provincial agreement. The Mapsheet 093G086444 extension covers six forest cores. Existing reviews retain their original IDs.
+
+Use **Browse** to look up a full candidate ID or a local ID such as `faib-watershed:7-25:52`. Enable points and use **Compare by shared returns** in the Tree panel to open a counterpart in another method. The [tree identity audit and timings](research/lidar-tree-identity.md) explain how to interpret the numbers and join exported point and section CSVs to the inventory.
+
+Select **Point-cloud assessment** under Colour for the [individual crown checks](research/lidar-tree-assessments.md). The Tree panel shows canopy shape, raw and filtered heights, model overlap and any visual notes. Use Browse to find disagreements. Reviewer decisions stay separate.
+
+To [compare proposed crown splits](research/lidar-crown-refinement.md), choose **FAIB-style peaks + PGMaps watershed** and search for `#52` in Browse. Select the result and compare the original with each conservative or balanced group. Only tops in the current selection appear. Use the full sheet to review clipped groups.
+
+To [inspect a cross-section](research/lidar-crown-sections.md), open **Points & profile** and select **Cross-section**. The map above the profile marks the strip. Change its rotation, width and offset, then use **Section CSV** to save just those returns. Selecting **Cross-section** again restores the 3D view.
+
+In Canopy at `/dev/lidar/canopy/`, select **Map → FAIB-style products**. Pick one of the 1 m surfaces or 60 forestry metrics at 20 m and toggle the independent treetop overlay. Click to inspect values. The browser loads individual compressed grids on demand. The metre grids use centimetres or hundredths of a percentage point, with missing cells transparent. The 20 m grids retain their float32 values. Map corners are transformed from EPSG 3153 and clicks use the projected source lattice. These experimental layers require independent validation.
 
 ## Architecture and ownership
 
@@ -72,8 +95,8 @@ DSM: maximum valid return elevation per 1 m cell. The canopy-height proxy is
 vegetation is unclassified, structures can remain in this elevated-surface
 height raster. The downloadable DSM retains supported-cell absolute elevations.
 
-The processed footprint covers 228.544 ha; height estimates cover 227.993 ha
-(99.759% of observed cells). Median elevated-cell height (>2 m, excluding detected
+The processed footprint covers 228.544 ha; height estimates cover 227.988 ha
+(99.757% of observed cells). Median elevated-cell height (>2 m, excluding detected
 roof patches) is 20.246 m; P95 is 29.247 m. These are grid-area statistics, not
 field-measured tree heights.
 

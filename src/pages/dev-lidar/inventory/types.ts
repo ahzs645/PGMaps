@@ -1,6 +1,36 @@
 import type { Feature, FeatureCollection, Point, Polygon, MultiPolygon } from 'geojson'
 export type InventoryGeometry = Point | Polygon | MultiPolygon
+export interface CloudMetrics {
+  screened_max_m: number | null
+  noise_n: number
+  excluded_n: number
+  action: string | null
+  note: string | null
+  status: 'Supported' | 'Review' | 'Insufficient'
+  flags: string
+  returns: number
+  canopy_n: number
+  upper_n: number | null
+  max_m: number | null
+  p99_m: number | null
+  p95_m: number | null
+  main_pct: number | null
+  width_long_m: number | null
+  width_short_m: number | null
+  upper_shift_m: number | null
+  nearest_m: number | null
+  sat_groups: number | null
+  forainet_groups: number | null
+  sat_id: number | null
+  forainet_id: number | null
+  sat_iou: number | null
+  forainet_iou: number | null
+}
 export interface TreeAttributes {
+  parent_label?: number | null
+  parent_sheet_id?: number
+  sheet_id?: number
+  structure?: CloudMetrics & { reasons: string[]; disagreement: boolean }
   id: string
   local_id: string
   method: string
@@ -31,6 +61,12 @@ export interface TreeAttributes {
 }
 export type InventoryTree = Feature<InventoryGeometry, TreeAttributes>
 export interface InventoryData {
+  experimental?: {
+    revision: string
+    grids: Record<string, string>
+    cores: string[]
+    refinement?: { revision: string; grids: Record<string, string> }
+  }
   schema_version: number
   run_id: string
   source_sha256: string
@@ -42,7 +78,7 @@ export interface InventoryData {
   support: FeatureCollection<Polygon>
   outline: FeatureCollection
   bounds: [number, number, number, number]
-  methods: { id: string; name: string; parameters: Record<string, number> }[]
+  methods: { id: string; revision?: string; name: string; parameters: Record<string, number> }[]
   foresttools: {
     version: string
     runs: { chunk: string; variant: string; treetops: number; crowns: number; seconds: number; raster_labels: number }[]

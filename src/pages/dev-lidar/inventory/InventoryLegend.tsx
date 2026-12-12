@@ -5,6 +5,7 @@ import {
   INVENTORY_RAMP,
   INVENTORY_RAMP_SCALES,
   INVENTORY_REVIEW_COLOURS,
+  INVENTORY_STRUCTURE_COLOURS,
   INVENTORY_SELECTION_COLOUR,
   INVENTORY_SPECIES_COLOURS,
   INVENTORY_UNAVAILABLE_COLOUR,
@@ -16,6 +17,7 @@ export const INVENTORY_COLOUR_OPTIONS = [
   { value: 'dbh', label: 'Estimated / entered DBH' },
   { value: 'volume', label: 'Modelled total volume' },
   { value: 'texture', label: 'Crown texture' },
+  { value: 'structure', label: 'Point-cloud assessment' },
   { value: 'review', label: 'Review status' },
 ] as const
 
@@ -50,6 +52,13 @@ export function InventoryLegend({ colour }: { colour: string }) {
               <LegendItem key={code} color={fill} swatchShape="square" label={SPECIES_NAMES[code] ?? code} />
             ))}
             <LegendItem color={INVENTORY_OTHER_SPECIES_COLOUR} swatchShape="square" label="Other species" />
+          </>
+        ) : colour === 'structure' ? (
+          <>
+            {Object.entries(INVENTORY_STRUCTURE_COLOURS).map(([status, fill]) => (
+              <LegendItem key={status} color={fill} swatchShape="square" label={status} />
+            ))}
+            <LegendItem color={INVENTORY_UNAVAILABLE_COLOUR} swatchShape="square" label="Unavailable" />
           </>
         ) : colour === 'review' ? (
           Object.entries(INVENTORY_REVIEW_COLOURS).map(([status, fill]) => (

@@ -1,0 +1,71 @@
+{
+  "source": "440b637495c0edb72b0ec00a2aea850cf845fd50803a917e2f0296a7573d66df",
+  "shape": [
+    1468,
+    1701
+  ],
+  "window": {
+    "pg-raw": {
+      "markers": 263,
+      "median_ms": 1.1771,
+      "p25_ms": 1.1552,
+      "p75_ms": 1.239
+    },
+    "pg-mean": {
+      "markers": 95,
+      "median_ms": 1.1617,
+      "p25_ms": 1.1235,
+      "p75_ms": 1.2319
+    },
+    "pg-wide": {
+      "markers": 79,
+      "median_ms": 1.1518,
+      "p25_ms": 1.1283,
+      "p75_ms": 1.2182
+    },
+    "faib-peaks": {
+      "markers": 79,
+      "median_ms": 0.3791,
+      "p25_ms": 0.3643,
+      "p75_ms": 0.4285
+    },
+    "faib-watershed": {
+      "markers": 79,
+      "median_ms": 1.2854,
+      "p25_ms": 1.2528,
+      "p75_ms": 1.3682
+    }
+  },
+  "sheet": {
+    "pg-raw": {
+      "markers": 68248,
+      "median_ms": 707.1824,
+      "p25_ms": 614.1545,
+      "p75_ms": 923.783
+    },
+    "pg-mean": {
+      "markers": 29799,
+      "median_ms": 717.6267,
+      "p25_ms": 620.0964,
+      "p75_ms": 780.5888
+    },
+    "pg-wide": {
+      "markers": 21991,
+      "median_ms": 758.4669,
+      "p25_ms": 646.6277,
+      "p75_ms": 868.2746
+    },
+    "faib-peaks": {
+      "markers": 30278,
+      "median_ms": 200.5338,
+      "p25_ms": 171.1278,
+      "p75_ms": 261.4435
+    },
+    "faib-watershed": {
+      "markers": 30278,
+      "median_ms": 744.6714,
+      "p25_ms": 718.589,
+      "p75_ms": 834.5294
+    }
+  }
+}

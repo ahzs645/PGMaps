@@ -4,7 +4,11 @@
  * the URLs Vite gives them) and a retry count, so a retry is a new read and the last one is let go.
  * The checks are the tools' own plain functions, unchanged. Portable.
  */
+import { gunzipSync, strFromU8 } from 'fflate'
 import { checkAnalysisSummary } from '../data'
+import { withExperimental } from '../inventory/experimental'
+import { withRefinement } from '../inventory/refinement'
+import { withStructure } from '../inventory/structure'
 import { checkInventoryData } from '../inventory/summary'
 import type { InventoryData } from '../inventory/types'
 import type { TreeIsolation } from '../treeIsolation'
@@ -66,6 +70,7 @@ export const treeIsolationReadAtom = readFamily('lidar:tree-isolation', (request
 )
 
 export interface InventoryRequest {
+  extras?: { regionalSource: string; crowns: string; refined: string; structure: string }
   url: string
   /** The analysis summary's source hash, when known; the run must be of it. */
   source?: string
@@ -75,12 +80,40 @@ export interface InventoryRequest {
 /** The inventory run (`useInventoryData`): 45 s, after which it prints the abort, as before. */
 export const inventoryReadAtom = readFamily('lidar:inventory', (request: InventoryRequest) =>
   timedRead(
-    async (fetch, signal): Promise<InventoryData> => {
+    async (fetch, signal): Promise<InventoryData & { warning?: string }> => {
       const response = await fetch(request.url, { signal })
       if (!response.ok) throw Error(`Inventory unavailable (${response.status})`)
       const next = (await response.json()) as InventoryData
       checkInventoryData(next, request.source)
-      return next
+      const { extras } = request
+      if (!extras || next.source_sha256 !== extras.regionalSource) return next
+      const warnings: string[] = []
+      let current = next
+      // A missing or stale optional grid must leave the last validated inventory usable.
+      async function extend<T>(
+        url: string,
+        apply: (data: InventoryData, extension: T) => InventoryData,
+        warning: string,
+      ) {
+        try {
+          const file = await fetch(url, { signal })
+          if (!file.ok) throw Error(warning)
+          const extension = JSON.parse(strFromU8(gunzipSync(new Uint8Array(await file.arrayBuffer()))))
+          const enriched = apply(current, extension)
+          checkInventoryData(enriched, request.source)
+          current = enriched
+        } catch {
+          warnings.push(warning)
+        }
+      }
+      await extend(
+        extras.crowns,
+        withExperimental,
+        'Experimental crown layers could not be loaded. Showing the original inventory.',
+      )
+      if (current.experimental) await extend(extras.refined, withRefinement, 'Crown split proposals are unavailable.')
+      await extend(extras.structure, withStructure, 'Point-cloud assessments are unavailable for this run.')
+      return { ...current, warning: warnings.join(' ') }
     },
     { timeoutMs: 45_000 },
   ),

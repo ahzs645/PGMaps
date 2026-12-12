@@ -1,0 +1,291 @@
+"""Build a verified, optional COPC for the PGMaps point-cloud importer."""
+
+import argparse
+from contextlib import ExitStack
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+import laspy
+import numpy as np
+
+from prepare_full_tile import atomic_json
+
+
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def stage(source, work, bounds, block_size):
+    # PDAL reorders points. Number all input records before any selection.
+    with laspy.open(source) as reader:
+        h = reader.header.copy()
+        if h.point_format.id not in (6, 7, 8) or h.parse_crs() is None:
+            raise ValueError("Expected georeferenced LAS point format 6, 7 or 8")
+        if h.point_count >= 2**32 or "original_row" in h.point_format.dimension_names:
+            raise ValueError("Cannot add an unambiguous uint32 original_row")
+        h.add_extra_dim(laspy.ExtraBytesParams(name="original_row", type=np.uint32))
+        offset = 0
+        writers = {}
+        if (
+            block_size
+            and np.prod(
+                np.floor(h.maxs[:2] / block_size)
+                - np.floor(h.mins[:2] / block_size)
+                + 1
+            )
+            > 512
+        ):
+            raise ValueError("Too many grid blocks for one input sheet")
+        with ExitStack() as stack:
+            for block in reader.chunk_iterator(500_000):
+                rows = np.arange(len(block), dtype=np.uint32) + offset
+                offset += len(block)
+                if bounds is not None:
+                    west, south, east, north = bounds
+                    mask = (
+                        (block.x >= west)
+                        & (block.x < east)
+                        & (block.y >= south)
+                        & (block.y < north)
+                    )
+                    block = block[mask]
+                    rows = rows[mask]
+                if len(rows) == 0:
+                    continue
+                pts = laspy.ScaleAwarePointRecord.zeros(len(rows), header=h)
+                for key in block.array.dtype.names:
+                    pts.array[key] = block.array[key]
+                pts.original_row = rows
+                if block_size:
+                    xs = (
+                        np.floor(np.asarray(block.x) / block_size).astype("i8")
+                        * block_size
+                    )
+                    ys = (
+                        np.floor(np.asarray(block.y) / block_size).astype("i8")
+                        * block_size
+                    )
+                    cells = [
+                        (int(x), int(y))
+                        for x in np.unique(xs)
+                        for y in np.unique(ys[xs == x])
+                    ]
+                else:
+                    cells = [None]
+                for cell in cells:
+                    if cell not in writers:
+                        target = work / f"part-{len(writers)}.las"
+                        writers[cell] = (
+                            target,
+                            stack.enter_context(
+                                laspy.open(target, mode="w", header=h.copy())
+                            ),
+                        )
+                    _, writer = writers[cell]
+                    writer.write_points(
+                        pts if cell is None else pts[(xs == cell[0]) & (ys == cell[1])]
+                    )
+            if offset != h.point_count or not writers:
+                raise ValueError("Incomplete source or empty selection")
+    return offset, {cell: path for cell, (path, _) in writers.items()}
+
+
+def verify(reference, result, cropped):
+    with laspy.mmap(reference) as original, laspy.open(result) as reader:
+        h = reader.header
+        if (
+            h.point_count != len(original.points)
+            or h.parse_crs() != original.header.parse_crs()
+            or not np.array_equal(h.scales, original.header.scales)
+            or not np.array_equal(h.offsets, original.header.offsets)
+            or h.point_format.id != original.header.point_format.id
+            or set(h.point_format.dtype().names)
+            != set(original.points.array.dtype.names)
+        ):
+            raise ValueError("COPC header, CRS or point dimensions changed")
+        seen = np.zeros(h.point_count, dtype=bool)
+        index = np.array(original.original_row) if cropped else None
+        for block in reader.chunk_iterator(250_000):
+            rows = block.array["original_row"]
+            pos = np.searchsorted(index, rows) if index is not None else rows
+            if (
+                np.any(pos >= len(seen))
+                or np.any(seen[pos])
+                or len(np.unique(pos)) != len(pos)
+            ):
+                raise ValueError("Invalid or repeated COPC row")
+            expected = original.points.array[pos]
+            for field in expected.dtype.names:
+                if not np.array_equal(
+                    expected[field], block.array[field], equal_nan=True
+                ):
+                    raise ValueError(f"COPC changed {field}")
+            seen[pos] = True
+        if not seen.all():
+            raise ValueError("Missing COPC rows")
+    # Exercise spatial lookup too. A sequential LAS scan alone misses a broken index.
+    with laspy.CopcReader.open(result) as reader:
+        with laspy.open(reference) as src:
+            pt = src.read_points(1)
+            xy = np.array([pt.x[0], pt.y[0]])
+            row = pt.original_row[0]
+        sample = reader.query(laspy.copc.Bounds(xy - 1, xy + 1))
+        if row not in sample.original_row:
+            raise ValueError("COPC spatial query missed the reference row")
+    return h
+
+
+def build(
+    source,
+    dest,
+    *,
+    bounds=None,
+    pdal="pdal",
+    expected=None,
+    scratch=None,
+    block_size=None,
+):
+    if block_size is not None and (
+        block_size <= 0 or bounds is not None or dest.name.endswith(".laz")
+    ):
+        raise ValueError("Block export requires a fresh directory and no bounds")
+    if not block_size and not dest.name.endswith(".copc.laz"):
+        raise ValueError("Use a .copc.laz destination")
+    if bounds is not None and (
+        not np.isfinite(bounds).all()
+        or bounds[0] >= bounds[2]
+        or bounds[1] >= bounds[3]
+    ):
+        raise ValueError("Expected finite west, south, east, north in source CRS")
+    if not shutil.which(pdal):
+        raise RuntimeError("COPC export requires PDAL with writers.copc")
+    if dest.exists() or (not block_size and dest.with_suffix(".json").exists()):
+        raise FileExistsError(dest)
+    digest = sha(source)
+    if expected is not None and digest != expected:
+        raise ValueError("COPC source checksum mismatch")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=scratch or dest.parent) as work, TemporaryDirectory(
+        dir=dest.parent
+    ) as tmp:
+        count, parts = stage(source, Path(work), bounds, block_size)
+        folder = Path(tmp) / "files"
+        folder.mkdir()
+        files = []
+        for cell, reference in parts.items():
+            if cell is None:
+                name = dest.name
+                extent = bounds
+            else:
+                x, y = cell
+                name = f"{dest.name}-{x}-{y}.copc.laz"
+                extent = [x, y, x + block_size, y + block_size]
+            result = folder / name
+            meta = convert(pdal, reference, result, extent, source, digest, count)
+            files.append(meta)
+            atomic_json(result.with_suffix(".json"), meta)
+            reference.unlink()
+        if not block_size:
+            result.replace(dest)
+            result.with_suffix(".json").replace(dest.with_suffix(".json"))
+            return meta
+        if sum(f["points"] for f in files) != count:
+            raise ValueError("Incomplete COPC set")
+        manifest = dict(
+            schema_version=1,
+            block_size=block_size,
+            source_sha256=digest,
+            points=count,
+            files=files,
+        )
+        atomic_json(folder / "index.json", manifest)
+        folder.rename(dest)
+        return manifest
+
+
+def convert(pdal, reference, result, bounds, source, digest, count):
+    pipeline = [
+        dict(type="readers.las", filename=str(reference)),
+        dict(
+            type="writers.copc",
+            filename=str(result),
+            threads=4,
+            forward="all",
+            extra_dims="all",
+            fixed_seed=True,
+        ),
+    ]
+    subprocess.run(
+        [pdal, "pipeline", "--stdin"],
+        input=json.dumps(pipeline),
+        text=True,
+        check=True,
+    )
+    h = verify(reference, result, bounds is not None)
+    meta = dict(
+        schema_version=1,
+        source=source.name,
+        source_sha256=digest,
+        source_points=count,
+        file=result.name,
+        sha256=sha(result),
+        bytes=result.stat().st_size,
+        points=h.point_count,
+        crs=h.parse_crs().to_wkt(),
+        minimum=h.mins.tolist(),
+        maximum=h.maxs.tolist(),
+        selection_xy=bounds,
+        identity=["source_sha256", "original_row"],
+        row_base=0,
+    )
+    return meta
+
+
+def regional(source, stage_dir, output, block_size=500, **kwargs):
+    from faib_sources import region, SOUTH, OUTPUTS
+
+    keys = [SOUTH] if SOUTH in region(stage_dir) else OUTPUTS
+    files = []
+    for key in keys:
+        info = json.loads((stage_dir / key / "source.json").read_text())
+        result = build(
+            source / info["file"],
+            output / key,
+            expected=info["sha256"],
+            block_size=block_size,
+            **kwargs,
+        )
+        files.extend(dict(f, file=f"{key}/{f['file']}") for f in result["files"])
+    atomic_json(
+        output / "index.json",
+        dict(schema_version=1, block_size=block_size, files=files),
+    )
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("source", type=Path)
+    p.add_argument("dest", type=Path)
+    p.add_argument(
+        "--bounds",
+        nargs=4,
+        type=float,
+        help="Half-open west south east north, in source coordinates",
+    )
+    p.add_argument(
+        "--block-size",
+        type=int,
+        help="Write a directory of COPCs on this source-coordinate grid",
+    )
+    p.add_argument("--pdal", default="pdal")
+    p.add_argument("--scratch", type=Path)
+    p.add_argument("--expected", help="Expected source SHA-256")
+    info = build(**vars(p.parse_args()))
+    print(
+        info.get("file", "Indexed COPC blocks"), info["points"], info["source_sha256"]
+    )

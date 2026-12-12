@@ -1,0 +1,154 @@
+"""Storage invariants for the inventory viewer, regional rasters and tree caches."""
+
+import gzip
+import json
+import shutil
+import tempfile
+import unittest
+from importlib.util import find_spec
+from pathlib import Path
+
+import laspy
+import numpy as np
+import rasterio
+from pyproj import CRS
+from rasterio.transform import from_origin
+
+import inventory_points
+from pointgroup_cache import DELTA, LEGACY, read_tile, write_tile, payload_path
+from prepare_full_tile import atomic_json
+
+
+class PointFiles(unittest.TestCase):
+    def test_single_row_and_decreasing_ids(self):
+        for count in (1, 2):
+            core = dict(
+                source_sha256="sha",
+                run_id="test",
+                chunk="3-1",
+                points=[
+                    [-122.12345678, 53.87654321, 777.01, -0.01, 52, 1, -1, 0, 3, 7, 2],
+                    [-122.12345679, 53.87654320, 777, 0, 0, 0, 0, 0, 1, -1, 0],
+                ][:count],
+            )
+            blob = inventory_points.encode(core)
+            self.assertEqual(inventory_points.decode(blob), core)
+            self.assertEqual(blob, inventory_points.encode(core))
+            with self.assertRaises(ValueError):
+                inventory_points.decode(gzip.compress(gzip.decompress(blob)[:-1]))
+            core["points"][0][2] += 0.001
+            with self.assertRaisesRegex(ValueError, "precision"):
+                inventory_points.encode(core)
+
+    def test_cache_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tile-0-1.json"
+            original = dict(
+                source_rows=np.array([2**32 - 1, 0, 4], dtype="u4"),
+                core=np.array([True, True, False]),
+                semantic=np.array([1, 0, -1], dtype="i1"),
+                instance=np.array([0, 172, -1], dtype="i4"),
+                predictions_per_return=np.array([4, 2, 0], dtype="u2"),
+            )
+            for mode in ([LEGACY, DELTA] if find_spec("zstandard") else [LEGACY]):
+                meta = dict(
+                    tile="0-1",
+                    buffered_returns=3,
+                    core_returns=2,
+                    **write_tile(path, mode, **original),
+                )
+                if mode == LEGACY:
+                    del meta["point_encoding"]
+                atomic_json(path, meta)
+                values = read_tile(path)
+                self.assertEqual(set(values), set(original))
+                for k, v in original.items():
+                    np.testing.assert_array_equal(values[k], v, strict=True)
+                if mode == DELTA:
+                    with self.assertRaisesRegex(ValueError, "size"):
+                        read_tile(path, dict(meta, buffered_returns=50000))
+                payload = payload_path(path, meta)
+                payload.write_bytes(payload.read_bytes()[:-1])
+                with self.assertRaisesRegex(ValueError, "checksum"):
+                    read_tile(path)
+            with self.assertRaisesRegex(ValueError, "encoding"):
+                read_tile(path, dict(meta, point_encoding="unsupported"))
+
+    def test_geotiff_layouts(self):
+        from faib_products import write_grid
+        from refine_crowns import write_sheet
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tr = from_origin(100, 500, 1, 1)
+            z = np.array([[np.nan, 23.12, 0], [50, 4.99, 5.01]], dtype="f4")
+            path = root / "surfaces.tif"
+            write_grid(path, np.stack([z, z]), ["BEM", "CHM"], tr)
+            with rasterio.open(path) as f:
+                self.assertEqual(f.descriptions, ("BEM", "CHM"))
+                self.assertEqual(f.block_shapes, [(256, 256)] * 2)
+                self.assertEqual(f.profile["interleave"], "band")
+                self.assertEqual(f.compression.name, "deflate")
+                self.assertTrue(np.isnan(f.nodata))
+                np.testing.assert_array_equal(f.read(2), z)
+            write_grid(path, np.stack([z] * 60), [str(i) for i in range(60)], tr)
+            with rasterio.open(path) as f:
+                self.assertEqual(f.tags(ns="IMAGE_STRUCTURE")["PREDICTOR"], "3")
+                np.testing.assert_array_equal(f.read(60), z)
+            ids = np.array([[0, -1, 2**24 + 1]], dtype="i4")
+            write_sheet(root, "balanced", ids, [], tr)
+            with rasterio.open(root / "pg-balanced.tif") as f:
+                self.assertEqual(f.block_shapes, [(256, 256)])
+                self.assertEqual(f.nodata, -1)
+                np.testing.assert_array_equal(ids, f.read(1), strict=True)
+
+    @unittest.skipUnless(shutil.which("pdal"), "PDAL optional")
+    def test_copc_full_and_cut(self):
+        import regional_copc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "points.laz"
+            h = laspy.LasHeader(point_format=6, version="1.4")
+            h.add_crs(CRS.from_epsg(3157))
+            xyz = np.arange(10000, dtype=np.int32)
+            data = laspy.LasData(h)
+            data.X = xyz % 100
+            data.Y = xyz // 100
+            data.Z = xyz
+            data.return_number = np.ones(len(xyz), dtype=np.uint8)
+            data.number_of_returns = data.return_number
+            data.gps_time = xyz.astype(float)
+            data.write(source)
+            for k, bounds in enumerate([None, [0.25, 0, 0.75, 1]]):
+                dest = root / f"test{k}.copc.laz"
+                report = regional_copc.build(source, dest, bounds=bounds)
+                self.assertEqual(regional_copc.sha(source), report["source_sha256"])
+                self.assertEqual(regional_copc.sha(dest), report["sha256"])
+                restored = laspy.read(dest)
+                included = xyz if k == 0 else xyz[(xyz % 100 >= 25) & (xyz % 100 < 75)]
+                np.testing.assert_array_equal(np.sort(restored.original_row), included)
+                np.testing.assert_array_equal(restored.original_row, restored.Z)
+                with self.assertRaises(FileExistsError):
+                    regional_copc.build(source, dest)
+            data.X = data.X + 50
+            data.Y = data.Y + 50
+            data.write(source)
+            folder = root / "blocks"
+            report = regional_copc.build(source, folder, block_size=1)
+            self.assertEqual(len(report["files"]), 4)
+            self.assertEqual(json.loads((folder / "index.json").read_text()), report)
+            rows = []
+            for entry in report["files"]:
+                part = laspy.read(folder / entry["file"])
+                x, y, e, n = entry["selection_xy"]
+                self.assertTrue(
+                    ((part.x >= x) & (part.y >= y) & (part.x < e) & (part.y < n)).all()
+                )
+                rows.extend(part.original_row)
+            np.testing.assert_array_equal(np.sort(rows), xyz)
+            with self.assertRaisesRegex(ValueError, "empty selection"):
+                regional_copc.build(
+                    source, root / "empty.copc.laz", bounds=[3, 3, 4, 4]
+                )
+            self.assertFalse((root / "empty.copc.laz").exists())

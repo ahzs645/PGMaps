@@ -1,3 +1,4 @@
+import { regionalLayers, topCount } from './regional/layers'
 import { SelectField } from '@/components/ui/form-field'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -61,6 +62,38 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
         </div>
         {basemap === 'satellite' && <ImageryProvenance bounds={summary.bounds_wgs84} />}
       </SidebarSection>
+      {controller.regionalAvailable && (
+        <SidebarSection title="FAIB-style products">
+          <SelectField
+            label="Regional surface"
+            value={controller.regional?.id ?? ''}
+            onChange={(e) => controller.selectRegional(e.target.value)}
+          >
+            <option value="">Use local surface</option>
+            {[1, 20].map((r) => (
+              <optgroup key={r} label={r === 1 ? '1 m surfaces' : '20 m forestry metrics'}>
+                {regionalLayers
+                  .filter((l) => l.resolution === r)
+                  .map((layer) => (
+                    <option value={layer.id} key={layer.id}>
+                      {layer.title} · {layer.id}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </SelectField>
+          <ToggleRow
+            active={controller.showTops}
+            tone="amber"
+            label={'Treetops ≥4 m · ' + topCount.toLocaleString('en-CA') + ' gold markers'}
+            onClick={() => controller.setShowTops(!controller.showTops)}
+          />
+          <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+            Experimental PGMaps estimates for 093G086444 · BC Albers (EPSG 3153). Transparent cells have no data.
+            Treetops mark canopy peaks. Field validation is pending.
+          </p>
+        </SidebarSection>
+      )}
       <SidebarSection
         title="Processed surface"
         actions={
@@ -75,7 +108,7 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
             .map(([key, layer]) => (
               <ToggleRow
                 key={key}
-                active={raster === key}
+                active={!controller.regional && raster === key}
                 tone="emerald"
                 label={layer.title}
                 onClick={() => selectRaster(key)}

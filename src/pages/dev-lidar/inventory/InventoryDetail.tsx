@@ -22,17 +22,33 @@ export function InventoryDetail({
         <EmptyHint>Select a crown to inspect its attributes.</EmptyHint>
       </div>
     )
-  const p = row.tree.properties
+  const p = row.tree.properties,
+    cloud = p.structure
+  const metres = (v: number | null) => (v == null ? 'Unavailable' : number(v, 2) + ' m')
+  const overlap = (label: number | null, v: number | null) =>
+    v == null ? '—' : (label == null ? '' : '#' + label + ' · ') + number(100 * v) + '%'
   return (
     <>
       <SidebarSection title={`Candidate #${p.label}`} subtitle={<span className="break-all">{p.id}</span>}>
+        <p className="text-xs font-medium">
+          {p.method} · core {p.chunk}
+        </p>
+        {p.sheet_id != null && (
+          <p className="my-2 text-xs">
+            {p.sheet_id === p.parent_sheet_id ? 'Original treetop retained' : 'Proposed additional treetop'} · sheet #
+            {p.sheet_id}.{' '}
+            {p.parent_label == null
+              ? 'The parent apex is outside this core or below the display threshold.'
+              : 'Source crown #' + p.parent_label + ' in this core.'}
+          </p>
+        )}
         <Badge tone="warning" className="mb-2">
           Provisional core-local identity
         </Badge>
         <KeyValueRows
           variant="divided"
           rows={[
-            { label: 'Observed maximum height', value: `${number(p.height_m)} m` },
+            { label: 'Inventory height', value: `${number(p.height_m)} m` },
             { label: 'Point-height p95', value: p.p95_m === null ? 'Not calculated' : `${number(p.p95_m)} m` },
             { label: 'Crown / point-envelope area', value: `${number(p.crown_area_m2)} m²` },
             { label: 'Equivalent-area diameter', value: `${number(p.crown_diameter_m)} m` },
@@ -61,6 +77,64 @@ export function InventoryDetail({
           </InlineAlert>
         )}
       </SidebarSection>
+      {cloud && (
+        <SidebarSection title="Point-cloud assessment">
+          <p className="mb-2 text-xs">
+            <strong>{cloud.status}</strong> ·{' '}
+            {p.point_count === null ? 'Returns inside the 2D crown' : 'Assigned 3D returns'}
+          </p>
+          {cloud.action && (
+            <p className="mb-2 rounded bg-muted p-2 text-xs leading-5">
+              <strong>Visual review · {cloud.action}</strong>
+              <br />
+              {cloud.note}
+            </p>
+          )}
+          <ul className="mb-2 list-disc space-y-1 pl-4 text-xs">
+            {cloud.reasons.map((reason) => (
+              <li key={reason}>{reason}.</li>
+            ))}
+            {cloud.disagreement && (
+              <li>
+                Check for a merged crown or a model split. At least two labels in one neural model each contain 20% or
+                more of this canopy.
+              </li>
+            )}
+          </ul>
+          <KeyValueRows
+            variant="divided"
+            rows={[
+              { label: 'Canopy returns ≥2 m', value: number(cloud.canopy_n, 0) },
+              { label: 'Raw canopy maximum', value: metres(cloud.max_m) },
+              { label: 'Filtered maximum in core', value: metres(cloud.screened_max_m) },
+              { label: 'Excluded by class / withheld', value: number(cloud.excluded_n, 0) },
+              { label: 'Noise returns', value: number(cloud.noise_n, 0) },
+              { label: '99th percentile', value: metres(cloud.p99_m) },
+              { label: '95th percentile', value: metres(cloud.p95_m) },
+              {
+                label: 'Upper returns connected',
+                value: cloud.main_pct == null ? 'Unavailable' : number(cloud.main_pct) + '%',
+              },
+              {
+                label: 'Upper crown spans',
+                value:
+                  cloud.width_long_m == null
+                    ? 'Unavailable'
+                    : number(cloud.width_long_m) + ' × ' + number(cloud.width_short_m) + ' m',
+              },
+              { label: 'Upper centre to apex', value: metres(cloud.upper_shift_m) },
+              { label: 'Nearest top in core', value: metres(cloud.nearest_m) },
+              { label: 'Best SegmentAnyTree overlap', value: overlap(cloud.sat_id, cloud.sat_iou) },
+              { label: 'Best ForAINet overlap', value: overlap(cloud.forainet_id, cloud.forainet_iou) },
+            ]}
+          />
+          <p className="mt-2 text-[10px] leading-4">
+            The filtered maximum keeps non-withheld LAS classes 1, 3, 4 and 5. The screen uses original returns.
+            Supported means the structural checks passed. Overlap compares shared canopy returns with the union of both
+            sets. These checks cannot establish stem count or tree health. Your review below is separate.
+          </p>
+        </SidebarSection>
+      )}
       <SidebarSection
         title="Species, DBH and volume"
         actions={

@@ -207,6 +207,8 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
         summary={summary}
         analysisBase={analysisBase}
         cloudUrl={new URL('ept.json', cloudBase).href}
+        regional={controller.regional}
+        showTops={controller.showTops}
         raster={raster}
         trees={trees}
         buildings={buildings}

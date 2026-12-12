@@ -26,6 +26,20 @@ from matplotlib import colormaps
 
 SOURCE_SHA = "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf"
 NODATA = -9999.0
+# The pinned LAS 1.4 format-6 file stores these fields in separate LAZ layers.
+# The base layer includes XY, return number and number of returns.
+ANALYSIS_FIELDS = (
+    laspy.DecompressionSelection.base()
+    .decompress_z()
+    .decompress_classification()
+    .decompress_flags()
+)
+
+
+def height_profile(heights):
+    """Count finite normalized returns in half-open bands without sorting points."""
+    band = np.searchsorted([0.5, 2, 5, 15, 30], heights, side="right")
+    return np.bincount(band, minlength=6)
 
 
 def save_tif(path, a, transform):
@@ -147,10 +161,11 @@ def main():
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     start = time.time()
-    digest = hashlib.file_digest(args.source.open("rb"), "sha256").hexdigest()
+    with args.source.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
     if digest != SOURCE_SHA:
         raise ValueError("Unexpected source checksum")
-    with laspy.open(args.source) as reader:
+    with laspy.open(args.source, decompression_selection=ANALYSIS_FIELDS) as reader:
         header = reader.header
         res = args.resolution
         xmin = np.floor(header.mins[0] / res) * res
@@ -162,16 +177,12 @@ def main():
         ground_count = np.zeros(size, "uint32")
         ground_sum = np.zeros(size, "float64")
         total = np.zeros(size, "uint32")
-        first = np.zeros(size, "uint32")
         single = np.zeros(size, "uint32")
         zmax = np.full(size, -np.inf, "float32")
-        zmin = np.full(size, np.inf, "float32")
         classes = np.zeros(256, "int64")
-        returns = np.zeros(16, "int64")
         for i, p in enumerate(reader.chunk_iterator(2_000_000)):
             c = np.asarray(p.classification)
             classes += np.bincount(c, minlength=256)
-            returns += np.bincount(np.asarray(p.return_number), minlength=16)
             good = (
                 (c != 7) & (c != 18) & (c != 12) & (~np.asarray(p.withheld, dtype=bool))
             )
@@ -182,13 +193,11 @@ def main():
             row = np.clip(((ymax - y) / res).astype("int32"), 0, height - 1)
             index = row * width + col
             gi = index[good]
-            gz = z[good]
             total += np.bincount(gi, minlength=size).astype("uint32")
-            np.maximum.at(zmax, gi, gz)
-            np.minimum.at(zmin, gi, gz)
-            f = good & (np.asarray(p.return_number) == 1)
+            # Same precision as the DSM accumulator. Keep double precision for
+            # ground sums and normalization, including the exact band boundaries.
+            np.maximum.at(zmax, gi, z[good].astype("float32"))
             s = good & (np.asarray(p.number_of_returns) == 1)
-            first += np.bincount(index[f], minlength=size).astype("uint32")
             single += np.bincount(index[s], minlength=size).astype("uint32")
             g = good & (c == 2)
             ground_count += np.bincount(index[g], minlength=size).astype("uint32")
@@ -202,7 +211,6 @@ def main():
     grid_shape = (height, width)
     ground_count = ground_count.reshape(grid_shape)
     total = total.reshape(grid_shape)
-    first = first.reshape(grid_shape)
     single = single.reshape(grid_shape)
     observed = total > 0
     ground_observed = ground_count > 0
@@ -268,19 +276,22 @@ def main():
     roof_mask = np.isin(labels, keep)
     ll = Transformer.from_crs(3157, 4326, always_xy=True)
     roofs = []
+    # Restrict per-patch statistics to the component's bounding box.
+    boxes = ndi.find_objects(labels)
     for geom, label in shapes(
         labels.astype("int32"), mask=roof_mask, transform=transform
     ):
-        mask = labels == int(label)
+        box = boxes[int(label) - 1]
+        mask = labels[box] == int(label)
         poly = shape(geom).simplify(0.5, preserve_topology=True)
         roofs.append(
             feature(
                 mapping(transform_geometry(ll.transform, poly)),
                 {
                     "id": f"roof-{int(label)}",
-                    "area_m2": round(float(mask.sum() * res * res), 1),
-                    "height_m": round(float(np.nanmedian(chm[mask])), 2),
-                    "roughness_m": round(float(np.median(roughness[mask])), 3),
+                    "area_m2": round(float(areas[int(label)]), 1),
+                    "height_m": round(float(np.nanmedian(chm[box][mask])), 2),
+                    "roughness_m": round(float(np.median(roughness[box][mask])), 3),
                     "status": "unvalidated roof-like planar patch",
                     "method": "5m local plane residual + single-return fraction; area >=20m2",
                 },
@@ -294,15 +305,19 @@ def main():
     smooth = ndi.gaussian_filter(safe, sigma=0.7 / res)
     roof_buffer = ndi.binary_dilation(roof_mask, iterations=max(1, round(2 / res)))
     tree_mask = valid & (safe >= 5) & (~roof_buffer) & (distance <= 3)
-    coords = peak_local_max(
-        smooth,
-        min_distance=max(1, round(3 / res)),
-        threshold_abs=5,
-        labels=tree_mask.astype("uint8"),
-        exclude_border=False,
-    )
     relief = smooth - ndi.minimum_filter(smooth, size=max(3, round(7 / res)))
-    coords = coords[relief[tuple(coords.T)] >= 1.0]
+
+    def crown_peaks(separation):
+        peaks = peak_local_max(
+            smooth,
+            min_distance=max(1, round(separation / res)),
+            threshold_abs=5,
+            labels=tree_mask.astype("uint8"),
+            exclude_border=False,
+        )
+        return peaks[relief[tuple(peaks.T)] >= 1.0]
+
+    coords = crown_peaks(3)
     markers = np.zeros(grid_shape, "int32")
     markers[tuple(coords.T)] = np.arange(1, len(coords) + 1)
     crowns = watershed(-smooth, markers, mask=valid & (safe >= 2) & (~roof_buffer))
@@ -334,26 +349,17 @@ def main():
         json.dumps(feature_collection(trees), separators=(",", ":"))
     )
     # Sensitivity is disclosed rather than implying a single true tree count.
-    sensitivity = []
-    for separation in [2, 3, 5]:
-        peaks = peak_local_max(
-            smooth,
-            min_distance=max(1, round(separation / res)),
-            threshold_abs=5,
-            labels=tree_mask.astype("uint8"),
-            exclude_border=False,
-        )
-        peaks = peaks[relief[tuple(peaks.T)] >= 1]
-        sensitivity.append(
-            {"minimum_separation_m": separation, "local_maxima": len(peaks)}
-        )
+    sensitivity = [
+        {"minimum_separation_m": 2, "local_maxima": len(crown_peaks(2))},
+        {"minimum_separation_m": 3, "local_maxima": len(coords)},
+        {"minimum_separation_m": 5, "local_maxima": len(crown_peaks(5))},
+    ]
     # Stream the original points again; these statistics are return-weighted, not fuel mass.
-    strata = np.zeros(7, "int64")
-    height_bins = [-np.inf, 0.5, 2, 5, 15, 30, np.inf]
+    strata = np.zeros(6, "int64")
     elevated_first = np.zeros(size, "uint32")
     valid_first = np.zeros(size, "uint32")
     ground_residuals = []
-    with laspy.open(args.source) as reader:
+    with laspy.open(args.source, decompression_selection=ANALYSIS_FIELDS) as reader:
         for p in reader.chunk_iterator(2_000_000):
             c = np.asarray(p.classification)
             good = (
@@ -367,7 +373,7 @@ def main():
             )
             h = np.asarray(p.z) - dtm[rows, cols]
             ok = good & np.isfinite(h) & (h >= -1) & (h <= 80)
-            strata[:6] += np.histogram(h[ok], bins=height_bins)[0]
+            strata += height_profile(h[ok])
             f = ok & (np.asarray(p.return_number) == 1)
             idx = rows * width + cols
             valid_first += np.bincount(idx[f], minlength=size).astype("uint32")
@@ -454,7 +460,7 @@ def main():
         "height_histogram": {"edges_m": edges.tolist(), "cell_counts": hist.tolist()},
         "return_height_profile": {
             "bins_m": ["<0.5", "0.5–2", "2–5", "5–15", "15–30", ">=30"],
-            "counts": strata[:6].tolist(),
+            "counts": strata.tolist(),
         },
         "ground_residual_sample_stats_m": array_stats(np.array(ground_residuals)),
         "negative_surface_cells_clamped": negative,

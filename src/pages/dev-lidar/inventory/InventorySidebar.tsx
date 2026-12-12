@@ -1,3 +1,5 @@
+import { InventoryMatches } from './InventoryMatches'
+import type { CorePoints } from './pointIndex'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { SelectField } from '@/components/ui/form-field'
 import { Link } from 'react-router-dom'
@@ -10,9 +12,10 @@ import { TabBar } from '@/components/ui/tab-bar'
 import { ExternalLink } from '@/components/ui/text-button'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { InventoryDetail, number } from './InventoryDetail'
+import { missingSplitReturns } from './refinement'
 import { MODEL_SOURCES } from './allometry'
 import { INVENTORY_REVIEW_COLOURS, type EstimatedTree, type summarizeInventory } from './summary'
-import type { InventoryData, InventoryRules, TreeReview } from './types'
+import type { InventoryData, InventoryRules, TreeReview, TreeAttributes } from './types'
 import { DEFAULT_LOCALE } from '@/lib/format'
 interface Props {
   data: InventoryData
@@ -20,11 +23,17 @@ interface Props {
   currentIndex: number
   rows: EstimatedTree[]
   choose: (id: string) => void
+  core: CorePoints | null
+  visible: (peer: TreeAttributes) => boolean
+  related: TreeAttributes[]
+  compare: (p: TreeAttributes) => void
   active: EstimatedTree | null
   review: (patch: Partial<TreeReview>) => void
   rules: InventoryRules
   patch: (p: Partial<InventoryRules>) => void
   totals: ReturnType<typeof summarizeInventory>
+  lookup: { p: TreeAttributes; reason: string } | null
+  openLookup: () => void
   search: string
   setSearch: (s: string) => void
 }
@@ -67,19 +76,41 @@ export function InventorySidebar({
   currentIndex,
   rows,
   choose,
+  core,
+  visible,
+  related,
+  compare,
   active,
   review,
   rules,
   patch,
   totals,
+  lookup,
+  openLookup,
   search,
   setSearch,
 }: Props) {
-  const filtered = rows.filter(
-    (r) =>
-      !search ||
-      `${r.tree.properties.local_id} ${r.species} ${r.review.status}`.toLowerCase().includes(search.toLowerCase()),
-  )
+  const filtered = rows.filter((r) => {
+    const p = r.tree.properties,
+      s = p.structure
+    if (!search) return true
+    if (search.trim().includes(':')) return [p.id, p.local_id].includes(search.trim())
+    if (/^#\d+$/.test(search.trim())) return p.label === Number(search.trim().slice(1))
+    if (search.trim().toLowerCase() === 'proposed') return p.sheet_id !== p.parent_sheet_id
+    if (search.trim().toLowerCase() === 'review') return s?.status === 'Review'
+    return [
+      p.local_id,
+      r.species,
+      r.review.status,
+      s?.status,
+      s?.flags,
+      s?.action,
+      s?.disagreement ? 'disagreement' : '',
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.trim().toLowerCase())
+  })
   return (
     <>
       <div role="tabpanel" id={`inventory-side-panel-${sideTab}`} aria-labelledby={`inventory-side-tab-${sideTab}`}>
@@ -108,6 +139,49 @@ export function InventorySidebar({
                 <ChevronRight aria-hidden="true" />
               </Button>
             </div>
+            {related.length > 1 && (
+              <SidebarSection title="Compare crown splits">
+                <p className="mb-2 text-xs">
+                  Inspect each part of the same footprint. Extra peaks are proposals. Only tops within this selection
+                  appear here.
+                </p>
+                {missingSplitReturns(related).map(({ id, missing }) => (
+                  <p key={id} className="mb-2 text-xs font-medium">
+                    {id === 'pg-conservative' ? 'Conservative' : 'Balanced'} omits {missing.toLocaleString('en-CA')}{' '}
+                    original returns. Check for tops outside the selection or differences between local and regional
+                    boundaries.
+                  </p>
+                ))}
+                <div className="flex flex-wrap gap-1">
+                  {related.map((p) => (
+                    <Button
+                      key={p.id}
+                      size="sm"
+                      variant={p.id === active?.tree.properties.id ? 'default' : 'outline'}
+                      aria-pressed={p.id === active?.tree.properties.id}
+                      onClick={() => compare(p)}
+                    >
+                      {p.method === 'faib-watershed'
+                        ? 'Original'
+                        : p.method === 'pg-conservative'
+                          ? 'Conservative'
+                          : 'Balanced'}{' '}
+                      #{p.label}
+                    </Button>
+                  ))}
+                </div>
+              </SidebarSection>
+            )}
+            {active && core && (
+              <InventoryMatches
+                key={active.tree.properties.id}
+                data={data}
+                tree={active.tree}
+                core={core}
+                compare={compare}
+                visible={visible}
+              />
+            )}
             <InventoryDetail row={active} onReview={review} />
           </>
         ) : sideTab === 'models' ? (
@@ -175,11 +249,24 @@ export function InventorySidebar({
               <SearchInput
                 icon
                 aria-label="Inventory tree search"
-                placeholder="ID, species or review status"
+                placeholder="ID, species, status or cloud flag"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onClear={() => setSearch('')}
               />
+              <p className="mb-2 text-xs text-muted-foreground">
+                #52 searches this method and area. Paste a full ID to find a record across methods.
+              </p>
+              {lookup &&
+                (lookup.reason ? (
+                  <p role="status" className="text-xs">
+                    {lookup.p.local_id} · {lookup.reason}
+                  </p>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={openLookup}>
+                    Open {lookup.p.method} · {lookup.p.chunk} · #{lookup.p.label}
+                  </Button>
+                ))}
             </div>
             <ListHeader
               count={filtered.length}
@@ -218,7 +305,8 @@ export function InventorySidebar({
             <SidebarSection title="Methods and provenance">
               <div className="space-y-2 text-xs leading-5">
                 <p>
-                  Snapshot {new Date(data.snapshot_utc).toLocaleString(DEFAULT_LOCALE)}. All ≥5 m candidates from seven
+                  Snapshot {new Date(data.snapshot_utc).toLocaleString(DEFAULT_LOCALE)}. This method covers ≥5 m
+                  candidates from {data.support.features.length}
                   non-overlapping 50 m cores are included. This subset is spatially selected and not representative of
                   the whole tile. Neural IDs await final seam merging. Roofs and merged crowns can be candidates.
                 </p>

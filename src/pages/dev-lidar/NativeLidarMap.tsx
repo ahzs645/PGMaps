@@ -1,3 +1,5 @@
+import { useRegional, TOP_LAYER } from './regional/useRegional'
+import type { RegionalLayer } from './regional/layers'
 import {
   DETAIL_LAYER,
   loadHeightDetail,
@@ -76,6 +78,8 @@ interface Props {
   summary: AnalysisSummary
   analysisBase: string
   cloudUrl: string
+  regional: RegionalLayer | null
+  showTops: boolean
   raster: RasterKey
   trees: boolean
   buildings: boolean
@@ -131,14 +135,28 @@ export function NativeLidarMap(props: Props) {
   const detailRef = useRef<Awaited<ReturnType<typeof loadHeightDetail>> | null>(null)
   const [detailStatus, setDetailStatus] = useState('Overview · about 3.5 m display cells')
   const [ready, setReady] = useState(false)
-  const [status, setStatus] = useState('Loading map and analysis layers…')
-  const [error, setError] = useState('')
-  const [height, setHeight] = useState<string | null>(null)
-  const loadingCloud = useRef(false)
   // Counts style loads: a theme or basemap change drops the page's layers, and every effect that
   // set them up runs again on the next count.
   const [styleRevision, setStyleRevision] = useState(0)
 
+  const { current: regionalGrid, notice } = useRegional(
+    map,
+    ready,
+    styleRevision,
+    props.regional,
+    props.surfaceVisible,
+    props.surfaceOpacity,
+    props.showTops,
+  )
+  const [status, setStatus] = useState('Loading map and analysis layers…')
+  const [error, setError] = useState('')
+  const [height, setHeight] = useState<string | null>(null)
+  const [lastLayer, setLastLayer] = useState(props.regional)
+  if (lastLayer !== props.regional) {
+    setLastLayer(props.regional)
+    setHeight(null)
+  }
+  const loadingCloud = useRef(false)
   const viewContext = useMemo(
     () => [
       ready,
@@ -194,7 +212,10 @@ export function NativeLidarMap(props: Props) {
    */
   const installLayers = (instance: MapLibreMap) => {
     const current = latest.current
-    installAnalysisLayers(instance, current.summary, current.analysisBase, current)
+    installAnalysisLayers(instance, current.summary, current.analysisBase, {
+      ...current,
+      surfaceVisible: current.surfaceVisible && !current.regional,
+    })
     installWorkflowLayers(instance)
     setStyleRevision((count) => count + 1)
   }
@@ -269,7 +290,9 @@ export function NativeLidarMap(props: Props) {
         : []
       if (workflowHits[0]?.properties?.id) latest.current.onWorkflowSelect(String(workflowHits[0].properties.id))
       const features = instance.getStyle()?.layers?.some((l) => l.id === 'trees')
-        ? instance.queryRenderedFeatures(event.point, { layers: ['trees', 'roofs-fill', 'reference-trees'] })
+        ? instance.queryRenderedFeatures(event.point, {
+            layers: ['trees', 'roofs-fill', 'reference-trees', ...(instance.getLayer(TOP_LAYER) ? [TOP_LAYER] : [])],
+          })
         : []
       if (features.length) {
         const feature = features[0]
@@ -277,13 +300,18 @@ export function NativeLidarMap(props: Props) {
         const content = document.createElement('div')
         const title = document.createElement('strong')
         title.textContent =
-          feature.layer.id === 'trees'
-            ? 'Crown candidate'
-            : feature.layer.id === 'reference-trees'
-              ? 'GeoLibre tree-test candidate'
-              : 'Roof-like patch'
+          feature.layer.id === TOP_LAYER
+            ? 'FAIB-style canopy peak'
+            : feature.layer.id === 'trees'
+              ? 'Crown candidate'
+              : feature.layer.id === 'reference-trees'
+                ? 'GeoLibre tree-test candidate'
+                : 'Roof-like patch'
         const detail = document.createElement('p')
-        detail.textContent = `Height ${Number(p.height_m).toFixed(1)} m${p.crown_area_m2 || p.area_m2 ? ` · area ${Number(p.crown_area_m2 ?? p.area_m2).toFixed(0)} m²` : ' · GeoLibre integer-Z attribute'}. Unvalidated candidate.`
+        detail.textContent =
+          feature.layer.id === TOP_LAYER
+            ? `Height ${Number(p.height_m).toFixed(2)} m · unvalidated peak`
+            : `Height ${Number(p.height_m).toFixed(1)} m${p.crown_area_m2 || p.area_m2 ? ` · area ${Number(p.crown_area_m2 ?? p.area_m2).toFixed(0)} m²` : ' · GeoLibre integer-Z attribute'}. Unvalidated candidate.`
         content.append(title, detail)
         new maplibregl.Popup().setLngLat(event.lngLat).setDOMContent(content).addTo(instance)
       }
@@ -307,6 +335,15 @@ export function NativeLidarMap(props: Props) {
                 ? `${value.toFixed(2)} m above terrain · 1 m source cell`
                 : `≈${value.toFixed(0)} m above terrain · heatmap display sample`
               : `≈${value.toFixed(0)}% canopy cover >${options.threshold} m · 21 m window`,
+        )
+      } else if (latest.current.surfaceVisible && latest.current.regional) {
+        const layer = latest.current.regional
+        const v =
+          regionalGrid.current?.layer === layer ? regionalGrid.current.sample(event.lngLat.lng, event.lngLat.lat) : null
+        setHeight(
+          v === null
+            ? 'No regional value here'
+            : `${layer.title} · ${v.toFixed(layer.unit === 'fraction' ? 4 : 2)} ${layer.unit} · ${layer.resolution} m cell`,
         )
       } else if (samples) {
         const value = heightAtLocation(samples, initial.summary.sample_grid, event.lngLat.lng, event.lngLat.lat)
@@ -339,11 +376,15 @@ export function NativeLidarMap(props: Props) {
   useEffect(() => {
     const instance = map.current
     if (!ready || !instance) return
-    applyAnalysisLayers(instance, Object.keys(props.summary.rasters), latest.current)
+    applyAnalysisLayers(instance, Object.keys(props.summary.rasters), {
+      ...latest.current,
+      surfaceVisible: props.surfaceVisible && !props.regional,
+    })
   }, [
     ready,
     styleRevision,
     props.raster,
+    props.regional,
     props.surfaceVisible,
     props.surfaceOpacity,
     props.trees,
@@ -641,7 +682,7 @@ export function NativeLidarMap(props: Props) {
       )
   }, [ready, props.focus, props.summary])
 
-  const mapNote = height ?? (props.workflowOptions.mode === 'canopy-height' ? detailStatus : status)
+  const mapNote = notice || (height ?? (props.workflowOptions.mode === 'canopy-height' ? detailStatus : status))
 
   return (
     <div

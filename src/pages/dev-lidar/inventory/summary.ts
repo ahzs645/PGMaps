@@ -12,11 +12,24 @@ export function checkInventoryData(data: InventoryData, source?: string) {
   )
     throw Error('Inventory source or execution metadata mismatch')
   const ids = new Set<string>()
+  const cores = new Set(data.support.features.map((f) => f.properties?.id))
+  const methods = new Map(data.methods.map((m) => [m.id, m]))
   for (const f of data.crowns.features) {
     const p = f.properties
-    if (ids.has(p.id) || !Number.isFinite(p.height_m) || p.height_m < 5 || !data.methods.some((m) => m.id === p.method))
-      throw Error('Invalid inventory candidate')
-    ids.add(p.id)
+    const method = methods.get(p.method)
+    if (!Number.isFinite(p.height_m) || p.height_m < 5 || !method) throw Error('Invalid inventory candidate')
+    const local = [p.method, p.chunk, p.label].join(':')
+    const prefix = method.revision ? [data.run_id, method.revision] : [data.run_id]
+    if (
+      !Number.isSafeInteger(p.label) ||
+      p.label < 0 ||
+      !cores.has(p.chunk) ||
+      p.local_id !== local ||
+      ids.has(local) ||
+      p.id !== [...prefix, local].join(':')
+    )
+      throw Error('Invalid inventory identity')
+    ids.add(local)
   }
 }
 export function treeEstimate(tree: InventoryTree, rules: InventoryRules, reviews: Record<string, TreeReview>) {
@@ -53,6 +66,9 @@ export function inventoryRows(
   reviews: Record<string, TreeReview>,
   polygon: InventoryPolygon | null,
 ) {
+  // A preset already has a half-open metric tile assignment. Reprojected
+  // polygon edges can lose exact boundary returns by a fraction of a millimetre.
+  const chunk = data.support.features.find((f) => f === polygon)?.properties?.id
   return data.crowns.features
     .filter((f) => {
       const p = f.properties
@@ -60,7 +76,7 @@ export function inventoryRows(
         p.method === method &&
         p.height_m >= rules.minHeight &&
         (p.point_count === null || p.point_count >= rules.minPoints) &&
-        containsTree(polygon, p.lon, p.lat)
+        (chunk ? p.chunk === chunk : containsTree(polygon, p.lon, p.lat))
       )
     })
     .map((f) => treeEstimate(f, rules, reviews))
@@ -128,15 +144,28 @@ export function standTable(rows: EstimatedTree[], areaHa: number) {
 }
 export function matchInventories(left: EstimatedTree[], right: EstimatedTree[], distance = 5) {
   const pairs: { a: number; b: number; distance: number }[] = []
-  left.forEach((a, i) =>
-    right.forEach((b, j) => {
-      if (a.tree.properties.chunk !== b.tree.properties.chunk) return
-      const p = a.tree.properties,
-        q = b.tree.properties
-      const d = Math.hypot((p.lon - q.lon) * 111320 * Math.cos((p.lat * Math.PI) / 180), (p.lat - q.lat) * 111320)
-      if (d <= distance) pairs.push({ a: i, b: j, distance: d })
-    }),
-  )
+  // Latitude bands retain all possible neighbours under the original distance formula.
+  const bins = new Map<string, number[]>()
+  const band = (lat: number) => Math.floor((lat * 111320) / Math.max(distance, 0.01))
+  right.forEach(({ tree: { properties: q } }, j) => {
+    const key = q.chunk + '/' + band(q.lat)
+    const list = bins.get(key)
+    if (list) list.push(j)
+    else bins.set(key, [j])
+  })
+  left.forEach(({ tree: { properties: p } }, i) => {
+    const row = band(p.lat),
+      cos = Math.cos((p.lat * Math.PI) / 180)
+    for (const offset of [-1, 0, 1]) {
+      for (const j of bins.get(p.chunk + '/' + (row + offset)) ?? []) {
+        const q = right[j].tree.properties
+        const dx = (p.lon - q.lon) * 111320 * cos
+        if (Math.abs(dx) > distance) continue
+        const d = Math.hypot(dx, (p.lat - q.lat) * 111320)
+        if (d <= distance) pairs.push({ a: i, b: j, distance: d })
+      }
+    }
+  })
   const usedA = new Set<number>(),
     usedB = new Set<number>(),
     matches: typeof pairs = []
@@ -148,6 +177,13 @@ export function matchInventories(left: EstimatedTree[], right: EstimatedTree[], 
   }
   return {
     matches,
+    f1: left.length + right.length ? (2 * matches.length) / (left.length + right.length) : null,
+    heightMae: matches.length
+      ? matches.reduce(
+          (sum, { a, b }) => sum + Math.abs(left[a].tree.properties.height_m - right[b].tree.properties.height_m),
+          0,
+        ) / matches.length
+      : null,
     unmatched_left: left.length - usedA.size,
     unmatched_right: right.length - usedB.size,
     mean_distance: matches.length ? matches.reduce((s, p) => s + p.distance, 0) / matches.length : null,
@@ -171,6 +207,7 @@ export const INVENTORY_SPECIES_COLOURS: Record<string, string> = {
   AC: '#a16207',
   UNKNOWN: INVENTORY_UNAVAILABLE_COLOUR,
 }
+export const INVENTORY_STRUCTURE_COLOURS = { Supported: '#16a34a', Review: '#f59e0b', Insufficient: '#9333ea' }
 export const INVENTORY_REVIEW_COLOURS: Record<TreeReview['status'], string> = {
   accepted: '#16a34a',
   excluded: '#ef4444',
@@ -209,11 +246,15 @@ export function inventoryMapFeatures(rows: EstimatedTree[], colour: string, sele
       const fill =
         colour === 'species'
           ? (INVENTORY_SPECIES_COLOURS[volumeGroup(r.species)] ?? INVENTORY_OTHER_SPECIES_COLOUR)
-          : colour === 'review'
-            ? INVENTORY_REVIEW_COLOURS[r.review.status]
-            : t === null
-              ? INVENTORY_UNAVAILABLE_COLOUR
-              : ramp[Math.min(4, Math.floor(t * 5))]
+          : colour === 'structure'
+            ? p.structure
+              ? INVENTORY_STRUCTURE_COLOURS[p.structure.status]
+              : INVENTORY_UNAVAILABLE_COLOUR
+            : colour === 'review'
+              ? INVENTORY_REVIEW_COLOURS[r.review.status]
+              : t === null
+                ? INVENTORY_UNAVAILABLE_COLOUR
+                : ramp[Math.min(4, Math.floor(t * 5))]
       return { ...r.tree, properties: { ...p, selected: p.id === selected, colour: fill } }
     }),
   }
@@ -237,6 +278,7 @@ export function inventoryExport(
         foresttools_version: data.foresttools.version,
         fora: data.fora,
         height_sha256: data.height_sha256,
+        experimental: data.experimental,
       },
       models: {
         sources: MODEL_SOURCES,
@@ -276,7 +318,7 @@ const csvEscape = (v: unknown) => {
 }
 export function inventoryCsv(rows: EstimatedTree[]) {
   return [
-    'id,method,longitude,latitude,height_m,crown_area_m2,crown_diameter_m,species,species_source,dbh_cm,dbh_source,total_stem_m3,merchantable_stem_m3,review_status,note',
+    'id,method,longitude,latitude,height_m,crown_area_m2,crown_diameter_m,species,species_source,dbh_cm,dbh_source,total_stem_m3,merchantable_stem_m3,review_status,note,cloud_status,cloud_flags,canopy_returns,cloud_max_m,cloud_p99_m,connected_pct,upper_long_m,upper_short_m,sat_iou,forainet_iou,model_disagreement,visual_action,visual_note,filtered_max_m,noise_returns,excluded_returns,parent_label,sheet_id,parent_sheet_id,core,label,local_id,sat_peer_label,forainet_peer_label',
     ...rows.map((r) =>
       [
         r.tree.properties.id,
@@ -294,6 +336,30 @@ export function inventoryCsv(rows: EstimatedTree[]) {
         r.merchant,
         r.review.status,
         r.review.note,
+        r.tree.properties.structure?.status,
+        r.tree.properties.structure?.flags,
+        r.tree.properties.structure?.canopy_n,
+        r.tree.properties.structure?.max_m,
+        r.tree.properties.structure?.p99_m,
+        r.tree.properties.structure?.main_pct,
+        r.tree.properties.structure?.width_long_m,
+        r.tree.properties.structure?.width_short_m,
+        r.tree.properties.structure?.sat_iou,
+        r.tree.properties.structure?.forainet_iou,
+        r.tree.properties.structure?.disagreement,
+        r.tree.properties.structure?.action,
+        r.tree.properties.structure?.note,
+        r.tree.properties.structure?.screened_max_m,
+        r.tree.properties.structure?.noise_n,
+        r.tree.properties.structure?.excluded_n,
+        r.tree.properties.parent_label,
+        r.tree.properties.sheet_id,
+        r.tree.properties.parent_sheet_id,
+        r.tree.properties.chunk,
+        r.tree.properties.label,
+        r.tree.properties.local_id,
+        r.tree.properties.structure?.sat_id,
+        r.tree.properties.structure?.forainet_id,
       ]
         .map(csvEscape)
         .join(','),

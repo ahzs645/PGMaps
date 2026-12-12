@@ -1,7 +1,7 @@
 // Executes only the upstream core segmentation functions at the reviewed commit.
 // FORA: Copyright (c) 2026 Burhan Gencal, MIT; see the upstream LICENSE.
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
+import { readCore } from '../../src/pages/dev-lidar/inventory/pointCodec.ts'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import vm from 'node:vm'
@@ -29,9 +29,13 @@ const runSeg = vm.runInNewContext(code, {}, { timeout: 1000 })
 const crs =
   '+proj=utm +zone=10 +ellps=GRS80 +towgs84=-0.991,1.9072,0.5129,0.0257899075194932,0.0096500989602704,0.0116599432323421,0 +units=m +no_defs'
 const runs = []
-for (const file of readdirSync(pointsDir).filter((f) => f.endsWith('.json'))) {
-  const packed = JSON.parse(readFileSync(`${pointsDir}/${file}`))
-  const core = JSON.parse(gunzipSync(Buffer.from(packed.data, 'base64')).toString())
+const files = new Set(readdirSync(pointsDir))
+const keys = new Set([...files].filter((f) => /^\d+-\d+\.(grid|json)$/.test(f)).map((f) => f.split('.')[0]))
+for (const key of keys) {
+  const legacy = !files.has(key + '.grid')
+  const file = key + (legacy ? '.json' : '.grid')
+  const core = await readCore(new Response(readFileSync(pointsDir + '/' + file)), legacy)
+  if (core.chunk !== key) throw Error('Incorrect point core')
   const xy = core.points.map((p) => proj4('EPSG:4326', crs, p.slice(0, 2))),
     origin = xy[0]
   const pts = {
@@ -45,6 +49,21 @@ for (const file of readdirSync(pointsDir).filter((f) => f.endsWith('.json'))) {
     ['fora-fixed', false],
     ['fora-variable', true],
   ]) {
+    const repeats = Number(process.env.FORA_REPEATS ?? 0)
+    if (repeats > 0) {
+      const times = []
+      const column = variable ? 10 : 9
+      for (let i = -2; i < repeats; i++) {
+        const tic = performance.now()
+        const trial = runSeg(pts, height, 1, 5, 3, variable, 'combined', null)
+        const ms = performance.now() - tic
+        if (i >= 0) times.push(ms)
+        if (!core.points.every((p, j) => p[column] === trial.labels[j] - 1))
+          throw Error('FORA rerun differs from saved point labels')
+      }
+      times.sort((a, b) => a - b)
+      console.log(JSON.stringify({ chunk: core.chunk, id, repeats, median_ms: times[Math.floor(repeats / 2)] }))
+    }
     const start = performance.now(),
       result = runSeg(pts, height, 1, 5, 3, variable, 'combined', null)
     if (result.labels.length !== core.points.length) throw Error('FORA label alignment failed')

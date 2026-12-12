@@ -1,0 +1,556 @@
+{
+  "sheet": "093G086444",
+  "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+  "local": {
+    "process_pairs": [
+      {
+        "run": "old1",
+        "wall_s": 54.7,
+        "cpu_s": 105.96,
+        "rss_mib": 789.3
+      },
+      {
+        "run": "new1",
+        "wall_s": 31.54,
+        "cpu_s": 62.57,
+        "rss_mib": 763.7
+      },
+      {
+        "run": "old2",
+        "wall_s": 53.73,
+        "cpu_s": 105,
+        "rss_mib": 789.5
+      },
+      {
+        "run": "new2",
+        "wall_s": 31.75,
+        "cpu_s": 63.43,
+        "rss_mib": 766.8
+      },
+      {
+        "run": "old3",
+        "wall_s": 54.63,
+        "cpu_s": 104.85,
+        "rss_mib": 788.8
+      },
+      {
+        "run": "new3",
+        "wall_s": 33.3,
+        "cpu_s": 66.04,
+        "rss_mib": 760.5
+      }
+    ],
+    "decoder_sweep": [
+      {
+        "run": "threads-1",
+        "wall_s": 58.64,
+        "cpu_s": 58.58,
+        "rss_mib": 754.2
+      },
+      {
+        "run": "threads-2",
+        "wall_s": 39.99,
+        "cpu_s": 58.29,
+        "rss_mib": 763
+      },
+      {
+        "run": "threads-4",
+        "wall_s": 31.55,
+        "cpu_s": 61.3,
+        "rss_mib": 765.2
+      }
+    ],
+    "quarter_surfaces": [
+      {
+        "split_s": 20.901,
+        "bytes": 550637592
+      },
+      {
+        "workers": 1,
+        "decoder_threads": 1,
+        "cold_s": 21.484,
+        "warm_s": [
+          20.491,
+          20.372,
+          20.939
+        ],
+        "median_s": 20.491,
+        "cells": 2279880,
+        "sha256": "d94be8fe7a1131eb154a99ebc388b649bf21571337838b90bc14e75fd409a791"
+      },
+      {
+        "workers": 1,
+        "decoder_threads": 4,
+        "cold_s": 8.106,
+        "warm_s": [
+          7.623,
+          7.508,
+          7.216
+        ],
+        "median_s": 7.508,
+        "cells": 2279880,
+        "sha256": "d94be8fe7a1131eb154a99ebc388b649bf21571337838b90bc14e75fd409a791"
+      },
+      {
+        "workers": 2,
+        "decoder_threads": 2,
+        "cold_s": 7.602,
+        "warm_s": [
+          6.654,
+          6.448,
+          6.461
+        ],
+        "median_s": 6.461,
+        "cells": 2279880,
+        "sha256": "d94be8fe7a1131eb154a99ebc388b649bf21571337838b90bc14e75fd409a791"
+      },
+      {
+        "workers": 4,
+        "decoder_threads": 1,
+        "cold_s": 6.937,
+        "warm_s": [
+          6.457,
+          6.231,
+          5.981
+        ],
+        "median_s": 6.231,
+        "cells": 2279880,
+        "sha256": "d94be8fe7a1131eb154a99ebc388b649bf21571337838b90bc14e75fd409a791"
+      }
+    ],
+    "browser": [
+      {
+        "chromium": "154.0.8037.57",
+        "mode": "default",
+        "js_ms": 32.3,
+        "valid": 2174482,
+        "reference_sha256": "76e05b72d2c48ae9d4de6aac55029e37fbf8c9fed850cd8e4bbf44303b6dda56",
+        "adapter": "Unavailable"
+      },
+      {
+        "chromium": "154.0.8037.57",
+        "mode": "software",
+        "js_ms": 32.3,
+        "valid": 2174482,
+        "reference_sha256": "76e05b72d2c48ae9d4de6aac55029e37fbf8c9fed850cd8e4bbf44303b6dda56",
+        "adapter": "google swiftshader",
+        "fallback": true,
+        "webgpu_ms": 234.7,
+        "missing_mismatches": 0,
+        "maximum_error_pp": 0
+      }
+    ]
+  },
+  "hugging_face_jobs": [
+    {
+      "name": "pgmaps-lidar-cover-species",
+      "url": "https://huggingface.co/jobs/ahzs645/6b1c6907cc12545d6562eedd",
+      "created_at": "2026-12-11T21:20:07.589Z",
+      "finished_at": "2026-12-11T21:22:22.428Z",
+      "docker_image": "pytorch/pytorch:2.8.0-cuda12.8-cudnn9-runtime",
+      "flavor": "t4-small",
+      "status": "COMPLETED",
+      "device": "cuda",
+      "gpu": "Tesla T4",
+      "torch": "2.8.0+cu128",
+      "cuda": "12.8",
+      "sklearn": "1.8.0",
+      "repeat": 9,
+      "revision": "73ba4128858588f61c18c6bca5ef06aa3011ba94",
+      "cover": {
+        "shape": [
+          1396,
+          1648
+        ],
+        "scipy_ms": 80.4485,
+        "resident_ms": 3.8778,
+        "transfer_included_ms": 8.0314,
+        "valid": 2174482,
+        "max_error_pp": 0.000003806047402576951,
+        "valid_sha256": "9f04dc71b4b665f4f9a63e03de12c8855ece7feb8e5e6657e56fca275868646e"
+      },
+      "species": {
+        "plots": 443,
+        "folds": 21,
+        "trees_per_fold": 128,
+        "depth": 18,
+        "fit_cpu_s": 10.5865,
+        "pack_upload_ms": 69.5197,
+        "sklearn_ms": 199.0217,
+        "resident_ms": 1.709,
+        "transfer_included_ms": 1.7907,
+        "max_error_pp": 5.684341886080802e-14,
+        "snapshot_max_error_pp": 0,
+        "predictions_sha256": "f58b63c8d5df5716e0433f6e3a265cfe01661e0d7b0c8996d80e1a77554482fd"
+      }
+    },
+    {
+      "name": "pgmaps-tree-cuda-replay",
+      "url": "https://huggingface.co/jobs/ahzs645/6b1c69f483f78225c49e9729",
+      "created_at": "2026-12-11T21:24:04.617Z",
+      "finished_at": "2026-12-11T21:26:57.094Z",
+      "docker_image": "maciekwielgosz/segment-any-tree@sha256:e6c6af9780b9096fd92a63aa80f71d5a35123a698ad79e6caf7dbf4a2adfde1d",
+      "flavor": "t4-small",
+      "status": "ERROR",
+      "error": "Inconsistent scikit-learn files in upstream image (METRIC_MAPPING64) before inference."
+    },
+    {
+      "name": "pgmaps-chromium-webgpu",
+      "url": "https://huggingface.co/jobs/ahzs645/6b1c6a9f83f78225c49e9927",
+      "created_at": "2026-12-11T21:26:55.421Z",
+      "finished_at": "2026-12-11T21:27:52.825Z",
+      "docker_image": "python:3.12-bookworm",
+      "flavor": "t4-small",
+      "status": "COMPLETED",
+      "browser": [
+        {
+          "chromium": "141.0.7390.37",
+          "mode": "default",
+          "js_ms": 69,
+          "valid": 2174482,
+          "reference_sha256": "76e05b72d2c48ae9d4de6aac55029e37fbf8c9fed850cd8e4bbf44303b6dda56",
+          "adapter": "Unavailable"
+        },
+        {
+          "chromium": "141.0.7390.37",
+          "mode": "vulkan",
+          "js_ms": 70,
+          "valid": 2174482,
+          "reference_sha256": "76e05b72d2c48ae9d4de6aac55029e37fbf8c9fed850cd8e4bbf44303b6dda56",
+          "adapter": "google swiftshader",
+          "fallback": true,
+          "webgpu_ms": 691.2,
+          "missing_mismatches": 0,
+          "maximum_error_pp": 0
+        }
+      ]
+    },
+    {
+      "name": "pgmaps-tree-cuda-replay-v2",
+      "url": "https://huggingface.co/jobs/ahzs645/6b1c6b31cc12545d6562f58d",
+      "created_at": "2026-12-11T21:29:21.323Z",
+      "finished_at": "2026-12-11T21:32:13.309Z",
+      "docker_image": "maciekwielgosz/segment-any-tree@sha256:e6c6af9780b9096fd92a63aa80f71d5a35123a698ad79e6caf7dbf4a2adfde1d",
+      "flavor": "t4-small",
+      "status": "ERROR",
+      "error": "Inconsistent pandas files in upstream image (DtypeArg) before inference."
+    },
+    {
+      "name": "pgmaps-t4-batched-canopy-species",
+      "url": "https://huggingface.co/jobs/ahzs645/6b1c6badcc12545d6562f6b1",
+      "created_at": "2026-12-11T21:31:25.670Z",
+      "finished_at": "2026-12-11T21:33:53.623Z",
+      "docker_image": "pytorch/pytorch:2.8.0-cuda12.8-cudnn9-runtime",
+      "flavor": "t4-small",
+      "status": "COMPLETED",
+      "device": "cuda",
+      "gpu": "Tesla T4",
+      "torch": "2.8.0+cu128",
+      "cuda": "12.8",
+      "sklearn": "1.8.0",
+      "repeat": 9,
+      "revision": "73ba4128858588f61c18c6bca5ef06aa3011ba94",
+      "cover": {
+        "shape": [
+          1396,
+          1648
+        ],
+        "scipy_ms": 89.2853,
+        "resident_ms": 3.9011,
+        "transfer_included_ms": 8.1705,
+        "valid": 2174482,
+        "max_error_pp": 0.000003806047402576951,
+        "valid_sha256": "9f04dc71b4b665f4f9a63e03de12c8855ece7feb8e5e6657e56fca275868646e"
+      },
+      "species": {
+        "plots": 443,
+        "folds": 21,
+        "trees_per_fold": 128,
+        "depth": 18,
+        "fit_cpu_s": 10.5584,
+        "pack_upload_ms": 76.7847,
+        "sklearn_ms": 206.0932,
+        "packed_cpu_ms": 17.8184,
+        "resident_ms": 1.7466,
+        "transfer_included_ms": 1.8129,
+        "max_error_pp": 5.684341886080802e-14,
+        "snapshot_max_error_pp": 0,
+        "predictions_sha256": "f58b63c8d5df5716e0433f6e3a265cfe01661e0d7b0c8996d80e1a77554482fd"
+      },
+      "batch": {
+        "shape": [
+          8,
+          1396,
+          1648
+        ],
+        "scipy_ms": 763.1649,
+        "resident_ms": 30.971,
+        "transfer_included_ms": 91.9554,
+        "valid": 17395856,
+        "max_error_pp": 0.0000038060474594203697,
+        "valid_sha256": "49659daa5ce83110085e67fc3d046668f9b421c5cef20171dc36cdd078fe545a"
+      }
+    },
+    {
+      "name": "pgmaps-tree-cuda-isolated",
+      "url": "https://huggingface.co/jobs/ahzs645/6b1c6c0e83f78225c49e9e03",
+      "created_at": "2026-12-11T21:33:02.667Z",
+      "finished_at": "2026-12-11T21:36:34.715Z",
+      "docker_image": "maciekwielgosz/segment-any-tree@sha256:e6c6af9780b9096fd92a63aa80f71d5a35123a698ad79e6caf7dbf4a2adfde1d",
+      "flavor": "t4-small",
+      "status": "ERROR",
+      "error": "Stopped before timing. Reapplying transforms to archived crown-85 representatives gave 6720 instead of 6806 rows. Paired comparison uses raw crop returns."
+    },
+    {
+      "name": "pgmaps-cylinders-cpu-vs-cuda",
+      "url": "https://huggingface.co/jobs/ahzs645/6b1c6d3c83f78225c49ea266",
+      "created_at": "2026-12-11T21:38:04.660Z",
+      "finished_at": "2026-12-11T21:39:34.905Z",
+      "docker_image": "maciekwielgosz/segment-any-tree@sha256:e6c6af9780b9096fd92a63aa80f71d5a35123a698ad79e6caf7dbf4a2adfde1d",
+      "flavor": "t4-small",
+      "status": "COMPLETED",
+      "tree_results": [
+        {
+          "model": "sat",
+          "device": "Tesla T4",
+          "torch": "1.9.0+cu111",
+          "cuda": "11.1"
+        },
+        {
+          "model": "sat",
+          "plot": "crown-85",
+          "backend": "cuda",
+          "returns": 7464,
+          "representatives": 6809,
+          "rows_sha256": "db1ce8e1a889d1267d7b3fc3e70441b5bdfc20a4407c7afb26fc03ae24480287",
+          "warmup_s": 1.38271,
+          "times_s": [
+            0.58263,
+            0.58143,
+            0.58305
+          ],
+          "median_s": 0.58263,
+          "instances": 8,
+          "assigned": 3339,
+          "peak_mib": 65.68
+        },
+        {
+          "model": "sat",
+          "plot": "crown-1",
+          "backend": "cuda",
+          "returns": 6755,
+          "representatives": 5326,
+          "rows_sha256": "ad413702b332a9827cf62fc70e64743ff2a4685c8e89e54371c9d7cdf604d7fe",
+          "warmup_s": 0.54003,
+          "times_s": [
+            0.5463,
+            0.53953,
+            0.5453
+          ],
+          "median_s": 0.5453,
+          "instances": 4,
+          "assigned": 1616,
+          "peak_mib": 59.6
+        },
+        {
+          "model": "sat",
+          "plot": "crown-3146-north",
+          "backend": "cuda",
+          "returns": 5366,
+          "representatives": 4616,
+          "rows_sha256": "a20eefbb694aff38540c6df7d614245120597aee54bf647366ef79f374925057",
+          "warmup_s": 0.44487,
+          "times_s": [
+            0.28169,
+            0.28251,
+            0.27525
+          ],
+          "median_s": 0.28169,
+          "instances": 5,
+          "assigned": 1977,
+          "peak_mib": 56.29
+        },
+        {
+          "model": "sat",
+          "plot": "crown-85",
+          "backend": "cpu",
+          "returns": 7464,
+          "representatives": 6809,
+          "rows_sha256": "db1ce8e1a889d1267d7b3fc3e70441b5bdfc20a4407c7afb26fc03ae24480287",
+          "warmup_s": 0.82717,
+          "times_s": [
+            0.81075,
+            0.82754,
+            0.81053
+          ],
+          "median_s": 0.81075,
+          "instances": 8,
+          "assigned": 3339,
+          "semantic_matches": 6809,
+          "both": 3339,
+          "ari": 1
+        },
+        {
+          "model": "sat",
+          "plot": "crown-1",
+          "backend": "cpu",
+          "returns": 6755,
+          "representatives": 5326,
+          "rows_sha256": "ad413702b332a9827cf62fc70e64743ff2a4685c8e89e54371c9d7cdf604d7fe",
+          "warmup_s": 0.66975,
+          "times_s": [
+            0.65806,
+            0.68041,
+            0.67323
+          ],
+          "median_s": 0.67323,
+          "instances": 4,
+          "assigned": 1616,
+          "semantic_matches": 5326,
+          "both": 1616,
+          "ari": 1
+        },
+        {
+          "model": "sat",
+          "plot": "crown-3146-north",
+          "backend": "cpu",
+          "returns": 5366,
+          "representatives": 4616,
+          "rows_sha256": "a20eefbb694aff38540c6df7d614245120597aee54bf647366ef79f374925057",
+          "warmup_s": 0.40893,
+          "times_s": [
+            0.40071,
+            0.39894,
+            0.40648
+          ],
+          "median_s": 0.40071,
+          "instances": 5,
+          "assigned": 1977,
+          "semantic_matches": 4616,
+          "both": 1977,
+          "ari": 1
+        },
+        {
+          "model": "forainet",
+          "device": "Tesla T4",
+          "torch": "1.9.0+cu111",
+          "cuda": "11.1"
+        },
+        {
+          "model": "forainet",
+          "plot": "crown-85",
+          "backend": "cuda",
+          "returns": 7464,
+          "representatives": 6809,
+          "rows_sha256": "db1ce8e1a889d1267d7b3fc3e70441b5bdfc20a4407c7afb26fc03ae24480287",
+          "warmup_s": 1.72086,
+          "times_s": [
+            0.97642,
+            0.9743,
+            0.97245
+          ],
+          "median_s": 0.9743,
+          "instances": 5,
+          "assigned": 2825,
+          "peak_mib": 69.57
+        },
+        {
+          "model": "forainet",
+          "plot": "crown-1",
+          "backend": "cuda",
+          "returns": 6755,
+          "representatives": 5326,
+          "rows_sha256": "ad413702b332a9827cf62fc70e64743ff2a4685c8e89e54371c9d7cdf604d7fe",
+          "warmup_s": 0.64097,
+          "times_s": [
+            0.62455,
+            0.63526,
+            0.63007
+          ],
+          "median_s": 0.63007,
+          "instances": 0,
+          "assigned": 0,
+          "peak_mib": 60.83
+        },
+        {
+          "model": "forainet",
+          "plot": "crown-3146-north",
+          "backend": "cuda",
+          "returns": 5366,
+          "representatives": 4616,
+          "rows_sha256": "a20eefbb694aff38540c6df7d614245120597aee54bf647366ef79f374925057",
+          "warmup_s": 0.41355,
+          "times_s": [
+            0.41693,
+            0.41955,
+            0.41527
+          ],
+          "median_s": 0.41693,
+          "instances": 3,
+          "assigned": 1314,
+          "peak_mib": 56.04
+        },
+        {
+          "model": "forainet",
+          "plot": "crown-85",
+          "backend": "cpu",
+          "returns": 7464,
+          "representatives": 6809,
+          "rows_sha256": "db1ce8e1a889d1267d7b3fc3e70441b5bdfc20a4407c7afb26fc03ae24480287",
+          "warmup_s": 1.37747,
+          "times_s": [
+            1.24481,
+            1.25051,
+            1.24788
+          ],
+          "median_s": 1.24788,
+          "instances": 5,
+          "assigned": 2825,
+          "semantic_matches": 6809,
+          "both": 2825,
+          "ari": 1
+        },
+        {
+          "model": "forainet",
+          "plot": "crown-1",
+          "backend": "cpu",
+          "returns": 6755,
+          "representatives": 5326,
+          "rows_sha256": "ad413702b332a9827cf62fc70e64743ff2a4685c8e89e54371c9d7cdf604d7fe",
+          "warmup_s": 0.75034,
+          "times_s": [
+            0.77424,
+            0.77017,
+            0.7398
+          ],
+          "median_s": 0.77017,
+          "instances": 0,
+          "assigned": 0,
+          "semantic_matches": 5326,
+          "both": 0,
+          "ari": null
+        },
+        {
+          "model": "forainet",
+          "plot": "crown-3146-north",
+          "backend": "cpu",
+          "returns": 5366,
+          "representatives": 4616,
+          "rows_sha256": "a20eefbb694aff38540c6df7d614245120597aee54bf647366ef79f374925057",
+          "warmup_s": 0.53868,
+          "times_s": [
+            0.53715,
+            0.54124,
+            0.53646
+          ],
+          "median_s": 0.53715,
+          "instances": 3,
+          "assigned": 1314,
+          "semantic_matches": 4616,
+          "both": 1314,
+          "ari": 1
+        }
+      ]
+    }
+  ]
+}

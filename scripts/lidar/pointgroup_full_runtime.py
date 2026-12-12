@@ -1,4 +1,4 @@
-"""Official PointGroup network adapter for streaming CPU windows, no fake labels."""
+"""Official PointGroup network adapter for streaming CPU or CUDA windows."""
 
 import hashlib
 import random
@@ -41,8 +41,11 @@ def file_sha(path):
     return result.hexdigest()
 
 
-class PointGroupCPU:
-    def __init__(self, repo, weights, threads=2):
+class PointGroup:
+    def __init__(self, repo, weights, threads=2, device="cpu"):
+        if device == "cuda" and not torch.cuda.is_available():
+            raise RuntimeError("CUDA requested but unavailable")
+        self.device = torch.device(device)
         sys.path.insert(0, str(Path(repo).resolve()))
         from omegaconf import OmegaConf
         from torch_points3d.core.data_transform import (
@@ -68,7 +71,7 @@ class PointGroupCPU:
         self.classes = props["num_classes"]
         self.model = instantiate_model(self.config, SimpleNamespace(**props))
         self.model.load_state_dict(checkpoint["models"]["latest"], strict=True)
-        self.model = self.model.to(torch.device("cpu")).eval()
+        self.model = self.model.to(self.device).eval()
         self.grid = GridSampling3D(
             float(self.config.data.first_subsampling), mode=str(self.config.data.mode)
         )
@@ -96,17 +99,21 @@ class PointGroupCPU:
             Data(pos=positions.clone(), origin_id=original_indices.clone())
         )
         data.batch = torch.zeros(len(data.pos), dtype=torch.long)
-        self.model.input = data
-        self.model.raw_pos = data.pos
+        expected = torch.cat([data.batch[:, None].int(), data.coords.int()], dim=1)
+        self.model.input = data.to(self.device)
+        self.model.raw_pos = self.model.input.pos
         self.coordinates.clear()
-        with torch.inference_mode():
+        # The legacy ForAINet CPU kernels in the CUDA image mutate tensors.
+        # no_grad keeps those tensors usable while disabling autograd.
+        with torch.no_grad():
             self.model.forward(epoch=int(self.model.opt.prepare_epoch) + 1)
-            expected = torch.cat([data.batch[:, None].int(), data.coords.int()], dim=1)
             if len(self.coordinates) != 1 or not torch.equal(
                 self.coordinates[0], expected
             ):
                 raise ValueError("Backbone output/source-coordinate join failed")
             output = self.model.output
+            if output.semantic_logits.device.type != self.device.type:
+                raise ValueError("Network output is on the wrong device")
             if not torch.isfinite(output.semantic_logits).all():
                 raise ValueError("Non-finite model prediction")
             chosen, clusters = output.get_instances(

@@ -35,17 +35,20 @@ export function LidarLegend({ controller, className }: { controller: LidarContro
         ? legend.title
         : 'Processed surface hidden'
   const rows = workflowLegendRows(analysisOptions, workflowRows.length)
-  const description = rows
-    ? undefined
-    : !forestLegend && analysisOptions.mode
-      ? ANALYSIS_MODES.find((item) => item.id === analysisOptions.mode)?.note
-      : !surfaceVisible && !forestLegend
-        ? basemap === 'map'
-          ? 'Vector context only'
-          : basemap === 'satellite'
-            ? 'Satellite context only'
-            : 'Basemap hidden'
-        : undefined
+  const description =
+    controller.regional && surfaceVisible
+      ? controller.regional.resolution + ' m grid · experimental · click to inspect'
+      : rows
+        ? undefined
+        : !forestLegend && analysisOptions.mode
+          ? ANALYSIS_MODES.find((item) => item.id === analysisOptions.mode)?.note
+          : !surfaceVisible && !forestLegend
+            ? basemap === 'map'
+              ? 'Vector context only'
+              : basemap === 'satellite'
+                ? 'Satellite context only'
+                : 'Basemap hidden'
+            : undefined
   return (
     <MapLegendPanel
       title={title}
@@ -77,9 +80,12 @@ export function LidarLegend({ controller, className }: { controller: LidarContro
           ticks={
             forestLegend
               ? [forestLegend.min, `${forestLegend.max}${forestUnit}`]
-              : raster === 'crowns'
+              : !controller.regional && raster === 'crowns'
                 ? ['Categorical regions']
-                : [legend.min.toFixed(0), `${legend.max.toFixed(0)} ${legend.unit}`]
+                : [
+                    legend.min.toFixed(controller.regional ? 2 : 0),
+                    `${legend.max.toFixed(controller.regional ? 2 : 0)} ${legend.unit}`,
+                  ]
           }
         />
       )}

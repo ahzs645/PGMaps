@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import { AsyncResult } from 'effect/reactivity'
@@ -35,6 +36,32 @@ describe('LiDAR product reads', () => {
     expect(calls).toHaveLength(1)
     await settled(registry, summaryReadAtom({ ...request, attempt: 1 }))
     expect(calls).toHaveLength(2)
+  })
+
+  it('validates the regional inventory grids and preserves the base run if the grids are unavailable', async () => {
+    const base = JSON.parse(readFileSync(new URL('../inventory/inventory.generated.json', import.meta.url), 'utf8'))
+    const extras = { regionalSource: base.source_sha256, crowns: 'crowns', refined: 'refined', structure: 'structure' }
+    let unavailable = false
+    const { fetch, calls } = recordingFetch(async (url) => {
+      if (url === 'inventory') return Response.json(base)
+      if (unavailable) return new Response(null, { status: 404 })
+      return new Response(new Uint8Array(readFileSync(new URL('../regional/data/' + url + '.grid', import.meta.url))))
+    })
+    const registry = testRegistry({ fetch })
+    disposers.push(() => registry.dispose())
+    const read = async (attempt: number) =>
+      shownRead(await settled(registry, inventoryReadAtom({ url: 'inventory', extras, attempt })))
+    const full = await read(0)
+    expect(full.error).toBe('')
+    expect(full.data?.warning).toBe('')
+    expect(full.data?.methods).toHaveLength(13)
+    expect(full.data?.crowns.features).toHaveLength(3924)
+    expect(full.data?.crowns.features.every((t) => t.properties.structure)).toBe(true)
+    unavailable = true
+    const partial = await read(1)
+    expect(partial.data?.methods).toHaveLength(7)
+    expect(partial.data?.warning).toContain('original inventory')
+    expect(calls.filter((c) => c.url === 'refined')).toHaveLength(1)
   })
 
   it('starts nothing until a request is read', () => {

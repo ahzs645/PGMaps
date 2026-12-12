@@ -1,0 +1,721 @@
+scope,code,business_area,field_team,operating_area,records,gross_ha,indexed_ha,indexed_with_faib_ha,input_files_20m,full_files_ha,estimated_input_tb,cpu_clipped_hours,cpu_full_files_hours,sat_t4_hours_0.1pct,sat_t4_usd_0.1pct,sat_t4_hours_100pct,sat_t4_usd_100pct
+province,BC,All BCTS,,,700,10013405.59,5333625.91,426693.02,30826.0,7133611.41,17.07852,513.29,686.52,246.92,98.77,246923.69,98769.48
+business,TBA,Babine,,,23,484911.09,310000.29,0.0,1808.0,407164.53,0.74549,29.83,39.18,14.35,5.74,14351.67,5740.67
+business,TCC,Cariboo - Chilcotin,,,37,865935.23,644555.77,237825.13,3509.0,825905.77,2.617,62.03,79.48,29.84,11.94,29840.13,11936.05
+business,TCH,Chinook,,,86,495121.59,253190.56,4728.13,1636.0,403977.99,0.45836,24.37,38.88,11.72,4.69,11721.62,4688.65
+business,TKA,Kamloops,,,109,816751.87,450968.7,38571.8,2741.0,670934.64,0.9417,43.4,64.57,20.88,8.35,20877.89,8351.16
+business,TKO,Kootenay,,,77,1048005.53,687713.96,0.0,3907.0,981118.54,2.28834,66.18,94.42,31.84,12.74,31838.17,12735.27
+business,TOC,Okanagan - Columbia,,,74,650113.74,153193.17,0.0,982.0,244348.68,1.26841,14.74,23.52,7.09,2.84,7092.18,2836.87
+business,TPG,Prince George,,,82,1948483.0,618055.92,5243.86,3634.0,826300.86,2.05504,59.48,79.52,28.61,11.45,28613.3,11445.32
+business,TPL,Peace - Liard,,,28,1287190.07,1064646.07,90517.47,6032.0,1267134.53,3.54252,102.46,121.95,49.29,19.72,49288.49,19715.39
+business,TSG,Strait of Georgia,,,27,297837.97,115083.98,13028.48,788.0,198242.39,0.86714,11.08,19.08,5.33,2.13,5327.89,2131.16
+business,TSK,Skeena,,,66,1142240.36,349609.22,0.0,1851.0,414401.06,0.33404,33.65,39.88,16.19,6.47,16185.39,6474.15
+business,TSN,Stuart - Nechako,,,29,661633.69,620044.08,7497.11,3659.0,823415.69,1.78308,59.67,79.24,28.71,11.48,28705.35,11482.14
+business,TST,Seaward/tłasta,,,62,315205.19,66575.44,29281.03,418.0,102664.17,0.25441,6.41,9.88,3.08,1.23,3082.15,1232.86
+team,TBA,Babine,Burns Lake,,8,150718.17,75322.33,0.0,449.0,102613.52,0.18513,7.25,9.88,3.49,1.39,3487.1,1394.84
+team,TBA,Babine,Houston,,9,170630.16,106607.53,0.0,643.0,144929.67,0.26513,10.26,13.95,4.94,1.97,4935.47,1974.19
+team,TBA,Babine,Smithers,,6,163562.76,128070.43,0.0,753.0,167932.01,0.31048,12.33,16.16,5.93,2.37,5929.1,2371.64
+team,TCC,Cariboo - Chilcotin,Quesnel,,16,414346.53,368985.28,114366.16,2061.0,481538.66,1.53709,35.51,46.34,17.08,6.83,17082.41,6832.97
+team,TCC,Cariboo - Chilcotin,Williams Lake,,21,451588.7,275570.48,123458.97,1490.0,354252.17,1.11124,26.52,34.09,12.76,5.1,12757.72,5103.09
+team,TCH,Chinook,Chilliwack,,14,141473.03,115668.95,0.0,663.0,166711.93,0.18575,11.13,16.04,5.35,2.14,5354.97,2141.99
+team,TCH,Chinook,Haida Gwaii,,43,193184.07,49611.92,0.0,322.0,74541.0,0.09022,4.77,7.17,2.3,0.92,2296.82,918.73
+team,TCH,Chinook,Powell River,,19,108433.26,52179.45,4728.13,418.0,104402.64,0.11711,5.02,10.05,2.42,0.97,2415.68,966.27
+team,TCH,Chinook,Squamish,,10,52031.22,35730.24,0.0,238.0,59577.22,0.06668,3.44,5.73,1.65,0.66,1654.15,661.66
+team,TKA,Kamloops,100 Mile House,,9,148732.57,97095.04,35181.5,578.0,139499.05,0.19858,9.34,13.42,4.5,1.8,4495.08,1798.03
+team,TKA,Kamloops,Clearwater,,20,148374.14,39020.45,0.0,243.0,58075.95,0.08349,3.76,5.59,1.81,0.72,1806.48,722.59
+team,TKA,Kamloops,Kamloops,,26,193439.51,117460.79,3390.3,764.0,187048.22,0.26248,11.3,18.0,5.44,2.18,5437.92,2175.17
+team,TKA,Kamloops,Lillooet,,16,162864.28,115832.39,0.0,659.0,161245.37,0.22641,11.15,15.52,5.36,2.15,5362.54,2145.01
+team,TKA,Kamloops,Merritt,,37,160666.19,81560.02,0.0,514.0,129192.4,0.17659,7.85,12.43,3.78,1.51,3775.87,1510.35
+team,TKA,Kamloops,none,,1,2675.18,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+team,TKO,Kootenay,Arrow,,25,244574.17,74329.32,0.0,533.0,134289.68,0.31218,7.15,12.92,3.44,1.38,3441.12,1376.45
+team,TKO,Kootenay,Boundary,,12,210638.77,204386.94,0.0,1064.0,268625.77,0.62319,19.67,25.85,9.46,3.78,9462.23,3784.89
+team,TKO,Kootenay,East Kootenay,,27,396799.17,319899.83,0.0,1785.0,446336.75,1.04548,30.79,42.95,14.81,5.92,14809.97,5923.99
+team,TKO,Kootenay,Kootenay Lake,,13,195993.44,89097.9,0.0,539.0,135381.75,0.31569,8.57,13.03,4.12,1.65,4124.85,1649.94
+team,TOC,Okanagan - Columbia,COL,,30,391933.17,15318.53,0.0,127.0,30835.7,0.16404,1.47,2.97,0.71,0.28,709.18,283.67
+team,TOC,Okanagan - Columbia,NZ,,26,120087.27,48479.62,0.0,348.0,86400.49,0.4495,4.67,8.31,2.24,0.9,2244.4,897.76
+team,TOC,Okanagan - Columbia,SZ,,18,138093.3,89395.02,0.0,520.0,130351.36,0.67166,8.6,12.54,4.14,1.66,4138.6,1655.44
+team,TPG,Prince George,Mackenzie,,18,1200962.52,124690.33,5243.86,700.0,154857.19,0.39585,12.0,14.9,5.77,2.31,5772.62,2309.05
+team,TPG,Prince George,Prince George,,64,747520.57,493365.61,0.0,2944.0,673668.26,1.66484,47.48,64.83,22.84,9.14,22840.68,9136.27
+team,TPL,Peace - Liard,Dawson Creek,,16,583169.81,539306.41,90517.47,2969.0,657478.13,1.74366,51.9,63.27,24.97,9.99,24967.54,9987.02
+team,TPL,Peace - Liard,Fort Nelson,,12,704020.26,525339.66,0.0,3063.0,609656.4,1.79886,50.56,58.67,24.32,9.73,24320.94,9728.38
+team,TSG,Strait of Georgia,Campbell River 1,,5,91946.91,36314.23,135.12,213.0,52925.83,0.23439,3.49,5.09,1.68,0.67,1681.19,672.48
+team,TSG,Strait of Georgia,Campbell River 2,,10,95197.56,25485.46,593.62,180.0,44578.15,0.19808,2.45,4.29,1.18,0.47,1179.87,471.95
+team,TSG,Strait of Georgia,Port Alberni,,12,110693.5,53284.28,12299.73,412.0,104966.24,0.45338,5.13,10.1,2.47,0.99,2466.83,986.73
+team,TSK,Skeena,Hazelton,,16,197010.86,82484.71,0.0,529.0,116419.77,0.09546,7.94,11.2,3.82,1.53,3818.68,1527.47
+team,TSK,Skeena,North Coast,,34,609273.92,128562.89,0.0,578.0,132737.56,0.10431,12.37,12.77,5.95,2.38,5951.9,2380.76
+team,TSK,Skeena,Terrace,,16,335955.57,138561.62,0.0,744.0,165243.73,0.13426,13.33,15.9,6.41,2.57,6414.8,2565.92
+team,TSN,Stuart - Nechako,DJA,,20,437685.46,410662.76,7497.11,2456.0,547051.08,1.19684,39.52,52.65,19.01,7.6,19011.9,7604.76
+team,TSN,Stuart - Nechako,DVA,,9,223948.22,209381.32,0.0,1209.0,277723.05,0.58916,20.15,26.73,9.69,3.88,9693.44,3877.38
+team,TST,Seaward/tłasta,Port McNeill - THC,,24,173138.57,56327.24,29024.3,339.0,83223.84,0.20632,5.42,8.01,2.61,1.04,2607.71,1043.08
+team,TST,Seaward/tłasta,Port McNeill - THD,,38,142066.62,10248.19,256.74,81.0,19930.0,0.0493,0.99,1.92,0.47,0.19,474.45,189.78
+operating_area,TBA,Babine,Burns Lake,Anders_Allin Creek,1,7471.25,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TBA,Babine,Burns Lake,Baumberger_SamRoss_Tercer,1,25189.55,23754.45,0.0,147.0,33439.95,0.06061,2.29,3.22,1.1,0.44,1099.73,439.89
+operating_area,TBA,Babine,Burns Lake,Binta Knapp,1,25444.48,23765.79,0.0,139.0,31796.81,0.05731,2.29,3.06,1.1,0.44,1100.25,440.1
+operating_area,TBA,Babine,Burns Lake,Broman_Lake,1,18044.0,24.59,0.0,1.0,226.24,0.00041,0.0,0.02,0.0,0.0,1.14,0.46
+operating_area,TBA,Babine,Burns Lake,Colleymount,1,15170.23,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TBA,Babine,Burns Lake,Mount_Colley,1,10821.91,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TBA,Babine,Burns Lake,Takysie,1,37499.54,27777.5,0.0,162.0,37150.51,0.0668,2.67,3.58,1.29,0.51,1285.98,514.39
+operating_area,TBA,Babine,Burns Lake,West_Francois,1,11077.21,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TBA,Babine,Houston,Chisholm,1,9690.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TBA,Babine,Houston,East Gates,1,1087.17,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TBA,Babine,Houston,Fulton,1,7613.92,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TBA,Babine,Houston,Gold West,1,691.21,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TBA,Babine,Houston,Granisle,1,4287.18,4287.18,0.0,37.0,8242.27,0.01526,0.41,0.79,0.2,0.08,198.48,79.39
+operating_area,TBA,Babine,Houston,Lamprey,1,1667.95,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TBA,Babine,Houston,Lennac,1,6968.5,6968.5,0.0,47.0,10539.48,0.01938,0.67,1.01,0.32,0.13,322.61,129.04
+operating_area,TBA,Babine,Houston,Tahtsa,1,19942.48,7152.7,0.0,51.0,11702.35,0.02103,0.69,1.13,0.33,0.13,331.14,132.46
+operating_area,TBA,Babine,Houston,Valley,1,118681.73,88199.15,0.0,508.0,114445.57,0.20946,8.49,11.01,4.08,1.63,4083.24,1633.29
+operating_area,TBA,Babine,Smithers,Babine,2,10280.85,10280.85,0.0,84.0,18447.54,0.03464,0.99,1.78,0.48,0.19,475.96,190.38
+operating_area,TBA,Babine,Smithers,Bulkley_Deep_Creek,1,42110.99,32945.78,0.0,206.0,46246.99,0.08494,3.17,4.45,1.53,0.61,1525.25,610.1
+operating_area,TBA,Babine,Smithers,Copper_Telkwa,1,88606.09,76738.91,0.0,408.0,91297.2,0.16823,7.39,8.79,3.55,1.42,3552.68,1421.07
+operating_area,TBA,Babine,Smithers,Nilkitkwa,1,8104.89,8104.89,0.0,64.0,13957.83,0.02639,0.78,1.34,0.38,0.15,375.22,150.09
+operating_area,TBA,Babine,Smithers,Torkelson,1,14459.94,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Ahbau,1,4217.55,1274.93,0.0,13.0,3019.54,0.0097,0.12,0.29,0.06,0.02,59.02,23.61
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Batnuni,1,93593.55,86612.2,0.0,437.0,101190.94,0.32591,8.34,9.74,4.01,1.6,4009.77,1603.91
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Big Valley,1,17319.46,2168.77,0.0,13.0,3026.82,0.0097,0.21,0.29,0.1,0.04,100.4,40.16
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Charleson,1,19131.22,19066.54,0.0,125.0,29050.76,0.09322,1.83,2.8,0.88,0.35,882.7,353.08
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Clisbako,1,69557.25,69297.67,62765.76,374.0,87888.31,0.27893,6.67,8.46,3.21,1.28,3208.18,1283.27
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Coglistiko,1,1640.75,1640.75,0.0,17.0,3970.31,0.01268,0.16,0.38,0.08,0.03,75.96,30.38
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Gerimi,1,18284.23,17559.81,0.0,121.0,28337.89,0.09024,1.69,2.73,0.81,0.33,812.94,325.18
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Kluskus,1,18333.0,18333.0,0.0,109.0,25414.17,0.08129,1.76,2.45,0.85,0.34,848.74,339.5
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Landslide,1,15415.38,15415.38,15415.38,95.0,22265.74,0.07085,1.48,2.14,0.71,0.29,713.67,285.47
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Little Swift,1,8424.72,2334.73,0.0,16.0,3740.91,0.01193,0.22,0.36,0.11,0.04,108.09,43.24
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Marvin Creek,1,2087.28,2087.28,0.0,21.0,4868.8,0.01566,0.2,0.47,0.1,0.04,96.63,38.65
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Maud,1,13857.17,10099.63,0.0,67.0,15747.48,0.04997,0.97,1.52,0.47,0.19,467.57,187.03
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Milburn,1,17248.75,17248.75,0.0,108.0,25186.83,0.08055,1.66,2.42,0.8,0.32,798.54,319.42
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Morris,1,5155.44,5155.44,0.0,39.0,9089.04,0.02909,0.5,0.87,0.24,0.1,238.67,95.47
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Phillips,1,67876.28,60783.76,0.0,312.0,72996.55,0.23269,5.85,7.02,2.81,1.13,2814.02,1125.61
+operating_area,TCC,Cariboo - Chilcotin,Quesnel,Ramsey,1,42204.51,39906.64,36185.01,215.0,50645.18,0.16035,3.84,4.87,1.85,0.74,1847.5,739.0
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Bambrick,1,757.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Bells,1,9611.96,9611.96,8342.3,60.0,14252.48,0.04475,0.93,1.37,0.44,0.18,444.99,178.0
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Big Creek,1,57539.52,36683.18,0.0,186.0,44698.73,0.13872,3.53,4.3,1.7,0.68,1698.27,679.31
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Cariboo Lake,1,42949.11,3908.83,0.0,27.0,6346.85,0.02014,0.38,0.61,0.18,0.07,180.96,72.38
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Dash,1,6794.31,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Enterprise,1,802.5,802.5,372.63,11.0,2642.94,0.0082,0.08,0.25,0.04,0.01,37.15,14.86
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Gaspard,1,67330.37,34214.27,0.0,183.0,44021.88,0.13648,3.29,4.24,1.58,0.63,1583.97,633.59
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Halfway Ranch,1,6283.6,2093.41,0.0,14.0,3351.85,0.01044,0.2,0.32,0.1,0.04,96.92,38.77
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Hawks Creek,1,61031.26,59213.36,33381.41,336.0,79745.46,0.25059,5.7,7.67,2.74,1.1,2741.32,1096.53
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Little River,1,1562.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Mackin,1,4636.85,4636.85,0.0,34.0,8078.09,0.02536,0.45,0.78,0.21,0.09,214.67,85.87
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,McIntosh,1,11639.26,11639.26,2316.51,69.0,16430.77,0.05146,1.12,1.58,0.54,0.22,538.85,215.54
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Meldrum,1,19273.8,19017.74,4055.36,125.0,29657.3,0.09322,1.83,2.85,0.88,0.35,880.44,352.18
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Mud Creek,1,17056.24,6551.81,3732.77,45.0,10830.07,0.03356,0.63,1.04,0.3,0.12,303.32,121.33
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Nazko,1,44477.25,43446.35,43194.38,232.0,54696.93,0.17302,4.18,5.26,2.01,0.8,2011.38,804.55
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Piltz,1,10555.15,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Punky Moore,1,19092.5,18716.25,11220.88,111.0,26128.83,0.08278,1.8,2.51,0.87,0.35,866.48,346.59
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Quesnel Lake,1,35062.68,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Sky Ranch,1,1508.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Tete Angela,1,7454.43,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCC,Cariboo - Chilcotin,Williams Lake,Twan,1,26169.4,25034.71,16842.72,140.0,33195.79,0.10441,2.41,3.19,1.16,0.46,1159.0,463.6
+operating_area,TCH,Chinook,Chilliwack,American Creek,1,2743.61,2743.61,0.0,23.0,5798.98,0.00644,0.26,0.56,0.13,0.05,127.02,50.81
+operating_area,TCH,Chinook,Chilliwack,Cantelon Creek,1,7237.19,7237.19,0.0,45.0,11398.39,0.01261,0.7,1.1,0.34,0.13,335.05,134.02
+operating_area,TCH,Chinook,Chilliwack,Cascade Creek,1,3017.58,3017.58,0.0,28.0,7064.89,0.00784,0.29,0.68,0.14,0.06,139.7,55.88
+operating_area,TCH,Chinook,Chilliwack,Echo Island,1,552.18,227.81,0.0,4.0,1010.18,0.00112,0.02,0.1,0.01,0.0,10.55,4.22
+operating_area,TCH,Chinook,Chilliwack,Hunter Creek,1,5496.75,5496.75,0.0,33.0,8339.48,0.00925,0.53,0.8,0.25,0.1,254.48,101.79
+operating_area,TCH,Chinook,Chilliwack,Kookipi Creek,1,18799.67,17294.91,0.0,89.0,22218.08,0.02494,1.66,2.14,0.8,0.32,800.68,320.27
+operating_area,TCH,Chinook,Chilliwack,Manning Park,1,5579.43,5579.43,0.0,37.0,9376.51,0.01037,0.54,0.9,0.26,0.1,258.3,103.32
+operating_area,TCH,Chinook,Chilliwack,Ruby Creek,1,5240.4,5240.4,0.0,35.0,8829.24,0.00981,0.5,0.85,0.24,0.1,242.61,97.04
+operating_area,TCH,Chinook,Chilliwack,Sowaqua/Nicolum,1,19077.4,6595.44,0.0,38.0,9599.33,0.01065,0.63,0.92,0.31,0.12,305.34,122.14
+operating_area,TCH,Chinook,Chilliwack,Spuzzum Creek,1,11285.18,2049.5,0.0,20.0,5016.7,0.0056,0.2,0.48,0.09,0.04,94.88,37.95
+operating_area,TCH,Chinook,Chilliwack,Stokke Creek,1,14599.54,14501.79,0.0,83.0,20797.52,0.02325,1.4,2.0,0.67,0.27,671.37,268.55
+operating_area,TCH,Chinook,Chilliwack,Stoyoma Creek,1,4491.71,4424.33,0.0,30.0,7491.97,0.00841,0.43,0.72,0.2,0.08,204.83,81.93
+operating_area,TCH,Chinook,Chilliwack,Upper Stave/Winslow,1,33704.0,33309.16,0.0,171.0,43002.51,0.04791,3.21,4.14,1.54,0.62,1542.07,616.83
+operating_area,TCH,Chinook,Chilliwack,Urquhart Creek,1,9648.38,7951.04,0.0,45.0,11295.93,0.01261,0.77,1.09,0.37,0.15,368.1,147.24
+operating_area,TCH,Chinook,Haida Gwaii,Bill Brown Creek,1,6540.66,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Bonanza Creek,1,4360.35,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Botany Bay,1,8111.63,6445.78,0.0,49.0,11505.95,0.01373,0.62,1.11,0.3,0.12,298.41,119.36
+operating_area,TCH,Chinook,Haida Gwaii,Chinikundle Creek,1,1105.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Christie River,1,13507.61,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Collison River,1,17400.9,51.11,0.0,2.0,457.86,0.00056,0.0,0.04,0.0,0.0,2.37,0.95
+operating_area,TCH,Chinook,Haida Gwaii,Crescent Inlet,1,2448.81,2413.43,0.0,25.0,5869.87,0.007,0.23,0.56,0.11,0.04,111.73,44.69
+operating_area,TCH,Chinook,Haida Gwaii,Dana Inlet,1,2384.63,2384.63,0.0,26.0,6098.34,0.00728,0.23,0.59,0.11,0.04,110.4,44.16
+operating_area,TCH,Chinook,Haida Gwaii,Dawson Harbour,1,2672.41,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,East Coast,1,2385.58,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Fairfax Inlet,1,3330.66,3330.66,0.0,33.0,7753.07,0.00925,0.32,0.75,0.15,0.06,154.19,61.68
+operating_area,TCH,Chinook,Haida Gwaii,Gray Point,1,177.78,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Gregory Creek,1,3352.05,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Gudal Bay,1,961.89,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Hangover Creek,1,1978.89,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Heather,1,259.04,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Hibben Island,1,3178.05,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Honna River,1,2571.9,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Jungle River,1,465.2,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Kano Inlet,1,2828.31,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Kuper,1,8889.1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Lagoon Inlet,1,3101.07,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Lawn,1,1312.24,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Long Inlet,1,5367.95,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Loon Lake,1,5570.09,5570.09,0.0,47.0,10790.87,0.01317,0.54,1.04,0.26,0.1,257.87,103.15
+operating_area,TCH,Chinook,Haida Gwaii,Masset Inlet,1,12086.57,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Maude Island,1,1012.33,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Moresby,1,4003.02,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Naikoon River,1,22188.22,22188.22,0.0,131.0,29945.95,0.0367,2.14,2.88,1.03,0.41,1027.22,410.89
+operating_area,TCH,Chinook,Haida Gwaii,Newcombe,1,5147.78,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Pacofi Bay,1,3965.04,795.06,0.0,8.0,1875.59,0.00224,0.08,0.18,0.04,0.01,36.81,14.72
+operating_area,TCH,Chinook,Haida Gwaii,Riley Creek,1,4524.03,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Sandilands Island,1,254.66,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Security Inlet,1,526.21,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Sewell Inlet,1,5574.54,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Shields Bay,1,4668.08,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Skidegate,1,2657.72,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Slatechuck River,1,4020.68,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Sue Creek,1,247.67,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Talunkwan Island,1,4175.75,4175.75,0.0,30.0,7031.25,0.00841,0.4,0.68,0.19,0.08,193.32,77.33
+operating_area,TCH,Chinook,Haida Gwaii,Tasu Sound,1,7853.36,2257.19,0.0,16.0,3753.32,0.00448,0.22,0.36,0.1,0.04,104.5,41.8
+operating_area,TCH,Chinook,Haida Gwaii,Tlell River,1,174.62,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Haida Gwaii,Trounce Inlet,1,5841.99,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Powell River,Brittain East,1,6814.13,6814.13,0.0,44.0,10945.44,0.01233,0.66,1.05,0.32,0.13,315.46,126.19
+operating_area,TCH,Chinook,Powell River,Brittain West,1,11382.19,7897.59,0.0,52.0,12938.53,0.01457,0.76,1.25,0.37,0.15,365.62,146.25
+operating_area,TCH,Chinook,Powell River,Bunster,1,1737.04,1737.04,0.0,18.0,4483.54,0.00504,0.17,0.43,0.08,0.03,80.42,32.17
+operating_area,TCH,Chinook,Powell River,Chapman,1,2639.19,1449.08,0.0,14.0,3522.32,0.00392,0.14,0.34,0.07,0.03,67.09,26.83
+operating_area,TCH,Chinook,Powell River,Dodd,1,2089.05,2089.05,0.0,18.0,4491.56,0.00504,0.2,0.43,0.1,0.04,96.71,38.69
+operating_area,TCH,Chinook,Powell River,Elphinstone,1,5617.33,1934.74,0.0,19.0,4789.35,0.00532,0.19,0.46,0.09,0.04,89.57,35.83
+operating_area,TCH,Chinook,Powell River,Granville,1,6494.14,3093.64,0.0,28.0,6991.19,0.00784,0.3,0.67,0.14,0.06,143.22,57.29
+operating_area,TCH,Chinook,Powell River,Haslam,1,1935.37,1386.98,0.0,19.0,4751.0,0.00532,0.13,0.46,0.06,0.03,64.21,25.68
+operating_area,TCH,Chinook,Powell River,Homfray,1,4737.68,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Powell River,Lois,1,16812.24,7602.14,0.0,55.0,13738.25,0.01541,0.73,1.32,0.35,0.14,351.95,140.78
+operating_area,TCH,Chinook,Powell River,Maurelle,1,5188.32,5188.32,1835.01,36.0,8919.05,0.01009,0.5,0.86,0.24,0.1,240.2,96.08
+operating_area,TCH,Chinook,Powell River,McNab,1,7895.26,1361.63,0.0,11.0,2761.41,0.00308,0.13,0.27,0.06,0.03,63.04,25.22
+operating_area,TCH,Chinook,Powell River,McNair,1,5445.29,674.71,0.0,7.0,1760.71,0.00196,0.06,0.17,0.03,0.01,31.24,12.49
+operating_area,TCH,Chinook,Powell River,Mount Pearkes,1,1694.61,1694.61,0.0,15.0,3728.38,0.0042,0.16,0.36,0.08,0.03,78.45,31.38
+operating_area,TCH,Chinook,Powell River,Potlatch,1,3374.67,1488.75,0.0,14.0,3515.34,0.00392,0.14,0.34,0.07,0.03,68.92,27.57
+operating_area,TCH,Chinook,Powell River,Rainy,1,5809.53,1703.37,0.0,17.0,4271.6,0.00476,0.16,0.41,0.08,0.03,78.86,31.54
+operating_area,TCH,Chinook,Powell River,Redonda,1,5439.81,1932.13,0.0,16.0,3976.4,0.00448,0.19,0.38,0.09,0.04,89.45,35.78
+operating_area,TCH,Chinook,Powell River,Sechelt,1,3979.18,3979.18,2893.13,48.0,12071.06,0.01345,0.38,1.16,0.18,0.07,184.22,73.69
+operating_area,TCH,Chinook,Powell River,Theodosia,1,9348.23,152.35,0.0,2.0,497.62,0.00056,0.01,0.05,0.01,0.0,7.05,2.82
+operating_area,TCH,Chinook,Squamish,Birkenhead,1,232.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Squamish,Blackwater/Gates,1,6789.0,19.86,0.0,2.0,493.02,0.00056,0.0,0.05,0.0,0.0,0.92,0.37
+operating_area,TCH,Chinook,Squamish,Culliton Creek,1,8223.57,8223.57,0.0,55.0,13744.37,0.01541,0.79,1.32,0.38,0.15,380.72,152.29
+operating_area,TCH,Chinook,Squamish,Fire Creek,1,11190.93,11190.93,0.0,66.0,16500.29,0.01849,1.08,1.59,0.52,0.21,518.09,207.24
+operating_area,TCH,Chinook,Squamish,Haylmore Creek,1,2182.79,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TCH,Chinook,Squamish,Mamquam River,1,6080.33,6080.33,0.0,43.0,10790.41,0.01205,0.59,1.04,0.28,0.11,281.49,112.6
+operating_area,TCH,Chinook,Squamish,Shannon Creek,1,644.86,644.86,0.0,8.0,2007.77,0.00224,0.06,0.19,0.03,0.01,29.85,11.94
+operating_area,TCH,Chinook,Squamish,Sloquet Creek,1,10901.65,3785.1,0.0,29.0,7261.47,0.00812,0.36,0.7,0.18,0.07,175.23,70.09
+operating_area,TCH,Chinook,Squamish,Watts Point,1,144.98,144.98,0.0,3.0,752.97,0.00084,0.01,0.07,0.01,0.0,6.71,2.68
+operating_area,TCH,Chinook,Squamish,Woodfibre Creek,1,5640.61,5640.61,0.0,46.0,11531.57,0.01289,0.54,1.11,0.26,0.1,261.14,104.45
+operating_area,TKA,Kamloops,100 Mile House,Boas Creek,1,8979.6,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,100 Mile House,Canim Lake,1,949.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,100 Mile House,Chasm,1,25316.28,25316.28,8363.08,139.0,33767.41,0.04776,2.44,3.25,1.17,0.47,1172.03,468.81
+operating_area,TKA,Kamloops,100 Mile House,Coal Creek,1,14094.82,14094.82,9900.12,82.0,19941.88,0.02817,1.36,1.92,0.65,0.26,652.53,261.01
+operating_area,TKA,Kamloops,100 Mile House,Jim Creek,1,29439.64,28224.8,0.0,161.0,38758.2,0.05531,2.72,3.73,1.31,0.52,1306.69,522.67
+operating_area,TKA,Kamloops,100 Mile House,Lang Lake,1,31160.67,1975.1,0.0,18.0,4300.1,0.00618,0.19,0.41,0.09,0.04,91.44,36.58
+operating_area,TKA,Kamloops,100 Mile House,Moose Valley 1,1,15649.8,15169.45,12024.47,90.0,21637.18,0.03092,1.46,2.08,0.7,0.28,702.28,280.91
+operating_area,TKA,Kamloops,100 Mile House,Moose Valley 2,1,4893.84,4893.84,4893.84,40.0,9630.64,0.01374,0.47,0.93,0.23,0.09,226.56,90.63
+operating_area,TKA,Kamloops,100 Mile House,Spanish,1,18248.54,7420.75,0.0,55.0,13137.18,0.0189,0.71,1.26,0.34,0.14,343.55,137.42
+operating_area,TKA,Kamloops,Clearwater,Adolph,1,7383.36,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,Avola,1,21662.82,2.2,0.0,2.0,477.57,0.00069,0.0,0.05,0.0,0.0,0.1,0.04
+operating_area,TKA,Kamloops,Clearwater,Cayenne,1,2237.93,2237.93,0.0,18.0,4353.0,0.00618,0.22,0.42,0.1,0.04,103.61,41.44
+operating_area,TKA,Kamloops,Clearwater,Clemina,1,10677.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,Dominion Albreda,1,24386.05,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,Foghorn 1,1,3102.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,Foghorn 2,1,3897.83,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,Foghorn 3,1,2775.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,Hellroar,1,7451.54,2482.2,0.0,20.0,4757.58,0.00687,0.24,0.46,0.11,0.05,114.92,45.97
+operating_area,TKA,Kamloops,Clearwater,Mackenzie,1,3644.67,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,Mahood East,1,551.61,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,Mahood West,1,8034.54,85.28,0.0,3.0,718.55,0.00103,0.01,0.07,0.0,0.0,3.95,1.58
+operating_area,TKA,Kamloops,Clearwater,Mud,1,24631.74,24631.74,0.0,157.0,37364.47,0.05394,2.37,3.6,1.14,0.46,1140.34,456.14
+operating_area,TKA,Kamloops,Clearwater,North Thompson,1,10213.66,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,Peddie,1,3895.59,3895.59,0.0,32.0,7634.77,0.01099,0.37,0.73,0.18,0.07,180.35,72.14
+operating_area,TKA,Kamloops,Clearwater,South Harbor 1,1,73.45,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,South Harbor 2,1,6965.04,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Clearwater,Tracy Creek,1,5046.55,5046.55,0.0,33.0,8005.16,0.01134,0.49,0.77,0.23,0.09,233.63,93.45
+operating_area,TKA,Kamloops,Clearwater,Wilkens,1,1483.14,638.96,0.0,10.0,2385.77,0.00344,0.06,0.23,0.03,0.01,29.58,11.83
+operating_area,TKA,Kamloops,Clearwater,Yellowhead,1,260.23,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Kamloops,Barriere Ridge,1,5218.21,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Kamloops,Barriere Ridge West,1,6849.06,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Kamloops,Black Pines,1,2759.06,478.78,0.0,5.0,1222.35,0.00172,0.05,0.12,0.02,0.01,22.17,8.87
+operating_area,TKA,Kamloops,Kamloops,Demers,1,5204.02,1302.39,0.0,12.0,2893.74,0.00412,0.13,0.28,0.06,0.02,60.3,24.12
+operating_area,TKA,Kamloops,Kamloops,Dunn Lake,1,1772.33,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Kamloops,Eakin Creek,1,7225.39,6724.8,0.0,41.0,9915.87,0.01409,0.65,0.95,0.31,0.12,311.33,124.53
+operating_area,TKA,Kamloops,Kamloops,Fadear Mountain,1,4535.43,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Kamloops,Finney Chipuin,1,3923.29,639.1,0.0,7.0,1715.75,0.0024,0.06,0.17,0.03,0.01,29.59,11.83
+operating_area,TKA,Kamloops,Kamloops,Glossy,1,38344.76,1933.83,0.0,16.0,3935.69,0.0055,0.19,0.38,0.09,0.04,89.53,35.81
+operating_area,TKA,Kamloops,Kamloops,Highland Valley,1,11649.45,11649.45,0.0,74.0,18219.2,0.02542,1.12,1.75,0.54,0.22,539.32,215.73
+operating_area,TKA,Kamloops,Kamloops,Lac LeJeune,1,28769.9,28769.9,0.0,160.0,39491.82,0.05497,2.77,3.8,1.33,0.53,1331.92,532.77
+operating_area,TKA,Kamloops,Kamloops,McGillivray Lake 1,1,19.81,19.81,0.0,4.0,978.15,0.00137,0.0,0.09,0.0,0.0,0.92,0.37
+operating_area,TKA,Kamloops,Kamloops,McGillivray Lake 2,1,13740.6,13740.6,0.0,114.0,27933.65,0.03917,1.32,2.69,0.64,0.25,636.13,254.45
+operating_area,TKA,Kamloops,Kamloops,McGillivray Lake 3,1,3585.26,3585.26,0.0,26.0,6369.71,0.00893,0.35,0.61,0.17,0.07,165.98,66.39
+operating_area,TKA,Kamloops,Kamloops,McQueen Lake,1,2420.69,663.34,0.0,7.0,1713.86,0.0024,0.06,0.16,0.03,0.01,30.71,12.28
+operating_area,TKA,Kamloops,Kamloops,Mow Creek,1,8928.17,5679.67,0.0,38.0,9267.41,0.01306,0.55,0.89,0.26,0.11,262.94,105.18
+operating_area,TKA,Kamloops,Kamloops,Nehalliston,1,6147.18,6147.18,0.0,42.0,10131.83,0.01443,0.59,0.98,0.28,0.11,284.59,113.84
+operating_area,TKA,Kamloops,Kamloops,Peterson Creek,1,6212.76,6212.76,0.0,45.0,10921.71,0.01546,0.6,1.05,0.29,0.12,287.62,115.05
+operating_area,TKA,Kamloops,Kamloops,Peterson Creek 2,1,2677.29,2677.29,0.0,21.0,5104.4,0.00721,0.26,0.49,0.12,0.05,123.95,49.58
+operating_area,TKA,Kamloops,Kamloops,Robertson,1,8114.77,8114.77,0.0,49.0,11986.65,0.01683,0.78,1.15,0.38,0.15,375.68,150.27
+operating_area,TKA,Kamloops,Kamloops,Sabiston Eagle Hills,1,9341.99,3121.76,0.0,20.0,4894.27,0.00687,0.3,0.47,0.14,0.06,144.52,57.81
+operating_area,TKA,Kamloops,Kamloops,Scottie,1,3390.3,3390.3,3390.3,27.0,6589.51,0.00928,0.33,0.63,0.16,0.06,156.96,62.78
+operating_area,TKA,Kamloops,Kamloops,Scuitto Lake,1,3653.34,3653.34,0.0,23.0,5662.92,0.0079,0.35,0.54,0.17,0.07,169.13,67.65
+operating_area,TKA,Kamloops,Kamloops,Sylvester Creek,1,3361.35,3361.35,0.0,25.0,6116.51,0.00859,0.32,0.59,0.16,0.06,155.62,62.25
+operating_area,TKA,Kamloops,Kamloops,Tranquille Lake,1,2446.3,2446.3,0.0,22.0,5377.35,0.00756,0.24,0.52,0.11,0.05,113.25,45.3
+operating_area,TKA,Kamloops,Kamloops,Ware Lake,1,3148.8,3148.8,0.0,28.0,6897.48,0.00962,0.3,0.66,0.15,0.06,145.78,58.31
+operating_area,TKA,Kamloops,Lillooet,Cadwallader,1,47360.82,41909.25,0.0,211.0,51794.02,0.07249,4.03,4.98,1.94,0.78,1940.22,776.09
+operating_area,TKA,Kamloops,Lillooet,French Bar,1,31275.55,31275.55,0.0,173.0,42050.58,0.05944,3.01,4.05,1.45,0.58,1447.92,579.17
+operating_area,TKA,Kamloops,Lillooet,Hog,1,1667.61,1667.61,0.0,14.0,3424.29,0.00481,0.16,0.33,0.08,0.03,77.2,30.88
+operating_area,TKA,Kamloops,Lillooet,Hurley,1,27184.97,27184.97,0.0,148.0,36383.46,0.05085,2.62,3.5,1.26,0.5,1258.55,503.42
+operating_area,TKA,Kamloops,Lillooet,Liza,1,556.69,556.69,0.0,8.0,1952.38,0.00275,0.05,0.19,0.03,0.01,25.77,10.31
+operating_area,TKA,Kamloops,Lillooet,Lost Valley,1,10609.81,59.24,0.0,2.0,492.46,0.00069,0.01,0.05,0.0,0.0,2.74,1.1
+operating_area,TKA,Kamloops,Lillooet,McGillivray,1,5512.48,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Lillooet,Mud Noaxe,1,2467.51,2467.51,0.0,23.0,5597.96,0.0079,0.24,0.54,0.11,0.05,114.23,45.69
+operating_area,TKA,Kamloops,Lillooet,Murray,1,8674.14,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Lillooet,Paradise,1,3083.56,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Lillooet,Pearson,1,1244.86,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Lillooet,Peridotite,1,4420.66,4420.66,0.0,30.0,7321.74,0.01031,0.43,0.7,0.2,0.08,204.66,81.86
+operating_area,TKA,Kamloops,Lillooet,Taylor,1,1018.13,1018.13,0.0,11.0,2685.19,0.00378,0.1,0.26,0.05,0.02,47.14,18.85
+operating_area,TKA,Kamloops,Lillooet,Tom Cole,1,3147.76,3147.76,0.0,26.0,6368.73,0.00893,0.3,0.61,0.15,0.06,145.73,58.29
+operating_area,TKA,Kamloops,Lillooet,Tommy,1,7256.85,471.52,0.0,5.0,1226.93,0.00172,0.05,0.12,0.02,0.01,21.83,8.73
+operating_area,TKA,Kamloops,Lillooet,Yalakom,1,7382.87,1653.5,0.0,15.0,3667.02,0.00515,0.16,0.35,0.08,0.03,76.55,30.62
+operating_area,TKA,Kamloops,Merritt,Arrastra Creek,1,606.13,606.13,0.0,9.0,2270.81,0.00309,0.06,0.22,0.03,0.01,28.06,11.22
+operating_area,TKA,Kamloops,Merritt,Champion Creek,1,1600.2,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Chataway,1,53.27,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Coldwater,1,8169.2,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Copper Creek,1,6369.38,5945.37,0.0,46.0,11653.58,0.0158,0.57,1.12,0.28,0.11,275.24,110.1
+operating_area,TKA,Kamloops,Merritt,Elusive,1,22647.47,216.91,0.0,2.0,499.99,0.00069,0.02,0.05,0.01,0.0,10.04,4.02
+operating_area,TKA,Kamloops,Merritt,Granite Creek,1,8370.75,8370.75,0.0,52.0,13133.2,0.01787,0.81,1.26,0.39,0.16,387.53,155.01
+operating_area,TKA,Kamloops,Merritt,Jim Kelly Creek,1,3689.19,3586.44,0.0,28.0,7051.76,0.00962,0.35,0.68,0.17,0.07,166.04,66.41
+operating_area,TKA,Kamloops,Merritt,July Creek,1,1304.83,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Ketchan Lake,1,5055.25,5055.25,0.0,41.0,10270.34,0.01409,0.49,0.99,0.23,0.09,234.04,93.61
+operating_area,TKA,Kamloops,Merritt,Lightning Lake,1,332.34,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Loon Lake,1,5541.73,5541.73,0.0,40.0,9993.07,0.01374,0.53,0.96,0.26,0.1,256.56,102.62
+operating_area,TKA,Kamloops,Merritt,Lundbom Lake,1,7143.62,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Maka Creek,1,190.81,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Manning Creek,1,2265.82,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Mathew,1,2192.27,0.0,0.0,1.0,250.54,0.00034,0.0,0.02,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Michael Lake,1,713.04,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Midday Creek,1,2557.99,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Mine Creek,1,637.46,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,North Midday,1,6032.06,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Pasayten River,1,7315.55,1654.34,0.0,16.0,4064.8,0.0055,0.16,0.39,0.08,0.03,76.59,30.64
+operating_area,TKA,Kamloops,Merritt,Pattinson Lake,1,8891.83,8891.83,0.0,54.0,13456.23,0.01855,0.86,1.29,0.41,0.16,411.65,164.66
+operating_area,TKA,Kamloops,Merritt,Pennask Lake,1,892.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Peter Hope,1,11803.96,5916.82,0.0,42.0,10407.71,0.01443,0.57,1.0,0.27,0.11,273.92,109.57
+operating_area,TKA,Kamloops,Merritt,Pimainus Lake,1,2747.69,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Placer,1,17004.94,17004.94,0.0,94.0,23854.79,0.03229,1.64,2.3,0.79,0.31,787.25,314.9
+operating_area,TKA,Kamloops,Merritt,Quilchena Creek,1,6025.21,6025.21,0.0,39.0,9720.63,0.0134,0.58,0.94,0.28,0.11,278.94,111.58
+operating_area,TKA,Kamloops,Merritt,Rabbitt Mountain,1,2958.16,1619.24,0.0,18.0,4525.64,0.00618,0.16,0.44,0.07,0.03,74.96,29.99
+operating_area,TKA,Kamloops,Merritt,Railroad Creek,1,1643.03,807.76,0.0,7.0,1764.33,0.0024,0.08,0.17,0.04,0.01,37.4,14.96
+operating_area,TKA,Kamloops,Merritt,Shea Lake,1,844.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Spius Creek,1,470.6,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Swakum,1,191.28,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Thynne Creek,1,110.26,110.26,0.0,2.0,501.4,0.00069,0.01,0.05,0.01,0.0,5.1,2.04
+operating_area,TKA,Kamloops,Merritt,Tyner Lake,1,1837.23,1630.87,0.0,12.0,2972.87,0.00412,0.16,0.29,0.08,0.03,75.5,30.2
+operating_area,TKA,Kamloops,Merritt,Vuich Creek,1,5558.96,2798.34,0.0,21.0,5300.24,0.00721,0.27,0.51,0.13,0.05,129.55,51.82
+operating_area,TKA,Kamloops,Merritt,Wallace Creek,1,397.77,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKA,Kamloops,Merritt,Wolfe Belgie,1,6500.15,5777.82,0.0,41.0,10376.37,0.01409,0.56,1.0,0.27,0.11,267.49,107.0
+operating_area,TKA,Kamloops,none,Demo Forest,1,2675.18,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKO,Kootenay,Arrow,Barnes,1,19245.84,10265.94,0.0,59.0,14693.24,0.03456,0.99,1.41,0.48,0.19,475.27,190.11
+operating_area,TKO,Kootenay,Arrow,Beaton,1,7384.9,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKO,Kootenay,Arrow,Big Sheep,1,19332.94,13597.04,0.0,70.0,17769.9,0.041,1.31,1.71,0.63,0.25,629.48,251.79
+operating_area,TKO,Kootenay,Arrow,Bulldog,1,11013.92,10966.72,0.0,64.0,16168.7,0.03748,1.06,1.56,0.51,0.2,507.71,203.08
+operating_area,TKO,Kootenay,Arrow,Burton,1,14098.69,476.72,0.0,6.0,1496.05,0.00351,0.05,0.14,0.02,0.01,22.07,8.83
+operating_area,TKO,Kootenay,Arrow,Cai,1,4001.33,4001.33,0.0,31.0,7840.8,0.01816,0.39,0.75,0.19,0.07,185.24,74.1
+operating_area,TKO,Kootenay,Arrow,College,1,2823.43,1190.85,0.0,14.0,3541.31,0.0082,0.11,0.34,0.06,0.02,55.13,22.05
+operating_area,TKO,Kootenay,Arrow,Eagle,1,11094.6,10593.75,0.0,71.0,17773.73,0.04158,1.02,1.71,0.49,0.2,490.44,196.18
+operating_area,TKO,Kootenay,Arrow,Grassy,1,2079.94,1114.87,0.0,11.0,2782.65,0.00644,0.11,0.27,0.05,0.02,51.61,20.65
+operating_area,TKO,Kootenay,Arrow,Hills,1,5559.41,629.58,0.0,7.0,1739.44,0.0041,0.06,0.17,0.03,0.01,29.15,11.66
+operating_area,TKO,Kootenay,Arrow,Kuskaneax,1,3407.8,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKO,Kootenay,Arrow,Limpid,1,3870.92,1151.3,0.0,15.0,3809.45,0.00879,0.11,0.37,0.05,0.02,53.3,21.32
+operating_area,TKO,Kootenay,Arrow,Mud Lake,1,1174.28,1174.28,0.0,12.0,3037.29,0.00703,0.11,0.29,0.05,0.02,54.36,21.75
+operating_area,TKO,Kootenay,Arrow,Payne,1,5616.88,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKO,Kootenay,Arrow,Perry Ridge,1,6371.4,799.09,0.0,14.0,3516.73,0.0082,0.08,0.34,0.04,0.01,36.99,14.8
+operating_area,TKO,Kootenay,Arrow,Perry Ridge/TFL 23,1,1934.49,0.27,0.0,1.0,250.69,0.00059,0.0,0.02,0.0,0.0,0.01,0.01
+operating_area,TKO,Kootenay,Arrow,Robson Ridge,1,6755.7,1395.78,0.0,18.0,4549.7,0.01054,0.13,0.44,0.06,0.03,64.62,25.85
+operating_area,TKO,Kootenay,Arrow,Rossland,1,654.99,654.99,0.0,10.0,2534.98,0.00586,0.06,0.24,0.03,0.01,30.32,12.13
+operating_area,TKO,Kootenay,Arrow,Sentinel,1,5196.86,950.12,0.0,15.0,3785.16,0.00879,0.09,0.36,0.04,0.02,43.99,17.59
+operating_area,TKO,Kootenay,Arrow,Slocan Park,1,2531.51,2436.8,0.0,17.0,4278.26,0.00996,0.23,0.41,0.11,0.05,112.81,45.13
+operating_area,TKO,Kootenay,Arrow,Snowshoe,1,2397.19,2397.19,0.0,20.0,4992.53,0.01171,0.23,0.48,0.11,0.04,110.98,44.39
+operating_area,TKO,Kootenay,Arrow,Stagleap,1,24808.17,4589.42,0.0,46.0,11673.36,0.02694,0.44,1.12,0.21,0.08,212.47,84.99
+operating_area,TKO,Kootenay,Arrow,Trout Lake,1,50323.61,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKO,Kootenay,Arrow,Whatshan,1,16646.8,2199.49,0.0,18.0,4493.2,0.01054,0.21,0.43,0.1,0.04,101.83,40.73
+operating_area,TKO,Kootenay,Arrow,Ymir,1,16249.04,3744.25,0.0,34.0,8598.32,0.01991,0.36,0.83,0.17,0.07,173.34,69.34
+operating_area,TKO,Kootenay,Boundary,Cochrane,1,16098.95,16054.51,0.0,94.0,23583.3,0.05506,1.55,2.27,0.74,0.3,743.25,297.3
+operating_area,TKO,Kootenay,Boundary,Gable/Granby,1,35118.16,35118.16,0.0,183.0,46118.23,0.10718,3.38,4.44,1.63,0.65,1625.82,650.33
+operating_area,TKO,Kootenay,Boundary,Gloucester,1,9871.75,9871.75,0.0,56.0,14072.27,0.0328,0.95,1.35,0.46,0.18,457.02,182.81
+operating_area,TKO,Kootenay,Boundary,Gloucester Amendment,1,4793.78,4651.29,0.0,33.0,8304.43,0.01933,0.45,0.8,0.22,0.09,215.33,86.13
+operating_area,TKO,Kootenay,Boundary,Goatskin,1,5966.69,5517.38,0.0,41.0,10267.93,0.02401,0.53,0.99,0.26,0.1,255.43,102.17
+operating_area,TKO,Kootenay,Boundary,Kettle,1,38607.1,36139.54,0.0,190.0,47914.19,0.11128,3.48,4.61,1.67,0.67,1673.1,669.24
+operating_area,TKO,Kootenay,Boundary,Lower Granby,1,53936.92,52261.28,0.0,248.0,62809.51,0.14525,5.03,6.04,2.42,0.97,2419.47,967.79
+operating_area,TKO,Kootenay,Boundary,Never Touch,1,2636.13,2636.13,0.0,19.0,4760.29,0.01113,0.25,0.46,0.12,0.05,122.04,48.82
+operating_area,TKO,Kootenay,Boundary,Nicolson,1,3489.04,3335.87,0.0,29.0,7358.26,0.01699,0.32,0.71,0.15,0.06,154.44,61.77
+operating_area,TKO,Kootenay,Boundary,Rock/Rice,1,25586.85,25035.7,0.0,132.0,33508.55,0.07731,2.41,3.22,1.16,0.46,1159.04,463.62
+operating_area,TKO,Kootenay,Boundary,West Christina,1,8073.57,7305.5,0.0,45.0,11423.3,0.02636,0.7,1.1,0.34,0.14,338.21,135.29
+operating_area,TKO,Kootenay,Boundary,West Kettle,1,6459.82,6459.82,0.0,49.0,12357.22,0.0287,0.62,1.19,0.3,0.12,299.06,119.62
+operating_area,TKO,Kootenay,East Kootenay,Akimina Kishinena,1,12418.62,9864.5,0.0,64.0,16254.73,0.03748,0.95,1.56,0.46,0.18,456.68,182.67
+operating_area,TKO,Kootenay,East Kootenay,Baribeau Redding,1,5773.16,4517.93,0.0,32.0,8029.62,0.01874,0.43,0.77,0.21,0.08,209.16,83.66
+operating_area,TKO,Kootenay,East Kootenay,Brule Elkfords,1,3231.51,3231.29,0.0,28.0,6985.75,0.0164,0.31,0.67,0.15,0.06,149.59,59.84
+operating_area,TKO,Kootenay,East Kootenay,Bugaboo,1,35106.75,31640.76,0.0,154.0,37751.61,0.0902,3.05,3.63,1.46,0.59,1464.83,585.93
+operating_area,TKO,Kootenay,East Kootenay,Cedrus,1,3527.2,859.95,0.0,6.0,1482.46,0.00351,0.08,0.14,0.04,0.02,39.81,15.92
+operating_area,TKO,Kootenay,East Kootenay,Colvalli,1,3315.98,3315.98,0.0,27.0,6813.91,0.01581,0.32,0.66,0.15,0.06,153.52,61.41
+operating_area,TKO,Kootenay,East Kootenay,Couldrey,1,7977.18,2253.63,0.0,14.0,3559.3,0.0082,0.22,0.34,0.1,0.04,104.33,41.73
+operating_area,TKO,Kootenay,East Kootenay,Cranbrook,1,54874.55,53203.69,0.0,271.0,68170.03,0.15873,5.12,6.56,2.46,0.99,2463.1,985.24
+operating_area,TKO,Kootenay,East Kootenay,Cross,1,8959.69,6819.07,0.0,46.0,11290.55,0.02694,0.66,1.09,0.32,0.13,315.69,126.28
+operating_area,TKO,Kootenay,East Kootenay,Crossing,1,5737.15,5736.84,0.0,39.0,9706.83,0.02284,0.55,0.93,0.27,0.11,265.59,106.24
+operating_area,TKO,Kootenay,East Kootenay,Dutch,1,6910.93,1575.2,0.0,10.0,2477.37,0.00586,0.15,0.24,0.07,0.03,72.92,29.17
+operating_area,TKO,Kootenay,East Kootenay,Gold,1,3885.6,3885.6,0.0,28.0,7075.95,0.0164,0.37,0.68,0.18,0.07,179.89,71.95
+operating_area,TKO,Kootenay,East Kootenay,Kindersley,1,3179.09,2527.04,0.0,20.0,4908.47,0.01171,0.24,0.47,0.12,0.05,116.99,46.8
+operating_area,TKO,Kootenay,East Kootenay,Lamb,1,13002.1,12950.18,0.0,71.0,17942.8,0.04158,1.25,1.73,0.6,0.24,599.54,239.81
+operating_area,TKO,Kootenay,East Kootenay,Lavington,1,8963.35,4635.02,0.0,34.0,8463.28,0.01991,0.45,0.81,0.21,0.09,214.58,85.83
+operating_area,TKO,Kootenay,East Kootenay,Lewis Wolf,1,6213.0,6210.05,0.0,40.0,10006.69,0.02343,0.6,0.96,0.29,0.11,287.5,115.0
+operating_area,TKO,Kootenay,East Kootenay,Lost Dog,1,16369.26,16369.26,0.0,96.0,24031.13,0.05623,1.58,2.31,0.76,0.3,757.83,303.13
+operating_area,TKO,Kootenay,East Kootenay,Mark,1,9530.38,4318.37,0.0,34.0,8513.44,0.01991,0.42,0.82,0.2,0.08,199.92,79.97
+operating_area,TKO,Kootenay,East Kootenay,Mary Anne/Kootenay East\Moscow,1,44166.19,29401.36,0.0,164.0,40585.43,0.09606,2.83,3.91,1.36,0.54,1361.15,544.46
+operating_area,TKO,Kootenay,East Kootenay,Moyie,1,26282.18,18363.73,0.0,99.0,24989.25,0.05798,1.77,2.4,0.85,0.34,850.16,340.06
+operating_area,TKO,Kootenay,East Kootenay,Newgate/Grasmere/Galtons,1,41751.49,34287.45,0.0,173.0,43908.21,0.10133,3.3,4.23,1.59,0.63,1587.36,634.94
+operating_area,TKO,Kootenay,East Kootenay,Perry,1,4932.2,202.47,0.0,3.0,753.76,0.00176,0.02,0.07,0.01,0.0,9.37,3.75
+operating_area,TKO,Kootenay,East Kootenay,Premier Diorite,1,11003.82,10289.66,0.0,67.0,16733.81,0.03924,0.99,1.61,0.48,0.19,476.37,190.55
+operating_area,TKO,Kootenay,East Kootenay,Rocky,1,4159.9,4159.9,0.0,29.0,7324.57,0.01699,0.4,0.7,0.19,0.08,192.59,77.03
+operating_area,TKO,Kootenay,East Kootenay,Swansea,1,5314.68,5314.67,0.0,38.0,9581.45,0.02226,0.51,0.92,0.25,0.1,246.05,98.42
+operating_area,TKO,Kootenay,East Kootenay,Toby,1,34575.92,29330.09,0.0,156.0,38533.86,0.09137,2.82,3.71,1.36,0.54,1357.86,543.14
+operating_area,TKO,Kootenay,East Kootenay,White,1,15637.28,14636.15,0.0,85.0,21281.75,0.04978,1.41,2.05,0.68,0.27,677.59,271.04
+operating_area,TKO,Kootenay,Kootenay Lake,Anchor,1,2105.29,2105.27,0.0,16.0,4051.97,0.00937,0.2,0.39,0.1,0.04,97.46,38.99
+operating_area,TKO,Kootenay,Kootenay Lake,Crawford/Houghton,1,24222.78,18709.64,0.0,127.0,31814.69,0.07438,1.8,3.06,0.87,0.35,866.17,346.47
+operating_area,TKO,Kootenay,Kootenay Lake,Duncan Westside,1,15534.15,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKO,Kootenay,Kootenay Lake,Gerard,1,5454.8,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKO,Kootenay,Kootenay Lake,Glacier,1,37709.54,1562.69,0.0,17.0,4208.71,0.00996,0.15,0.41,0.07,0.03,72.35,28.94
+operating_area,TKO,Kootenay,Kootenay Lake,Hall Bohan,1,6216.18,5963.28,0.0,40.0,10114.75,0.02343,0.57,0.97,0.28,0.11,276.07,110.43
+operating_area,TKO,Kootenay,Kootenay Lake,Hawkins,1,22469.92,19067.13,0.0,97.0,24645.85,0.05681,1.83,2.37,0.88,0.35,882.73,353.09
+operating_area,TKO,Kootenay,Kootenay Lake,Hope,1,5235.08,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TKO,Kootenay,Kootenay Lake,Kaslo,1,20227.21,16803.7,0.0,92.0,22927.6,0.05388,1.62,2.21,0.78,0.31,777.94,311.18
+operating_area,TKO,Kootenay,Kootenay Lake,Meadow Mtn.,1,10706.68,4619.29,0.0,24.0,5954.3,0.01406,0.44,0.57,0.21,0.09,213.85,85.54
+operating_area,TKO,Kootenay,Kootenay Lake,Smallwood,1,11581.36,9412.66,0.0,60.0,15098.48,0.03514,0.91,1.45,0.44,0.17,435.77,174.31
+operating_area,TKO,Kootenay,Kootenay Lake,WADF/Sitkum,1,11584.21,10854.22,0.0,66.0,16565.4,0.03866,1.04,1.59,0.5,0.2,502.5,201.0
+operating_area,TKO,Kootenay,Kootenay Lake,Westfall,1,22946.25,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Anstey,1,675.41,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,BMX-Big Fish,1,5133.45,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Bigmouth,1,32259.73,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Blackwater Ridge,1,30459.89,3244.94,0.0,20.0,4826.65,0.02583,0.31,0.46,0.15,0.06,150.23,60.09
+operating_area,TOC,Okanagan - Columbia,COL,Blais,1,860.74,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Bluewater,1,51383.99,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Cascadia,1,73482.14,949.15,0.0,8.0,1956.05,0.01033,0.09,0.19,0.04,0.02,43.94,17.58
+operating_area,TOC,Okanagan - Columbia,COL,Celista,1,2147.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Crazy,1,580.74,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Drimmie Creek,1,8062.94,2805.91,0.0,21.0,5135.04,0.02712,0.27,0.49,0.13,0.05,129.9,51.96
+operating_area,TOC,Okanagan - Columbia,COL,Eagle River,1,101.93,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Esplanade,1,15916.6,46.31,0.0,1.0,241.23,0.00129,0.0,0.02,0.0,0.0,2.14,0.86
+operating_area,TOC,Okanagan - Columbia,COL,Frisby Ridge,1,17249.21,1030.82,0.0,10.0,2438.5,0.01292,0.1,0.23,0.05,0.02,47.72,19.09
+operating_area,TOC,Okanagan - Columbia,COL,Goodfellow,1,18130.98,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Goosegrass,1,10560.73,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Ice River,1,11733.65,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Jumping Creek,1,6656.15,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Long Ridge,1,3102.99,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Mt. English,1,538.57,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Mt. Rev. Prov. Park,1,1520.91,971.33,0.0,11.0,2684.68,0.01421,0.09,0.26,0.04,0.02,44.97,17.99
+operating_area,TOC,Okanagan - Columbia,COL,Mt. Seven,1,7853.86,2524.82,0.0,24.0,5828.6,0.031,0.24,0.56,0.12,0.05,116.89,46.76
+operating_area,TOC,Okanagan - Columbia,COL,Nagle Creek,1,20755.53,1396.85,0.0,13.0,3094.92,0.01679,0.13,0.3,0.06,0.03,64.67,25.87
+operating_area,TOC,Okanagan - Columbia,COL,Ratchford,1,422.07,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Red Rock Harbour,1,489.13,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Smokeyhouse,1,6453.63,258.07,0.0,4.0,967.74,0.00517,0.02,0.09,0.01,0.0,11.95,4.78
+operating_area,TOC,Okanagan - Columbia,COL,Stitt-Normanwood,1,26200.52,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Swan,1,23154.04,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,TFL 56,1,6272.59,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,COL,Wetask Lake,1,6633.25,2090.33,0.0,17.0,4151.21,0.02196,0.2,0.4,0.1,0.04,96.77,38.71
+operating_area,TOC,Okanagan - Columbia,COL,Yellow Creek,1,3140.31,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Branchflower,1,548.62,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Chase Harper,1,2392.9,45.73,0.0,1.0,245.57,0.00129,0.0,0.02,0.0,0.0,2.12,0.85
+operating_area,TOC,Okanagan - Columbia,NZ,Chum,1,1288.84,40.65,0.0,2.0,489.69,0.00258,0.0,0.05,0.0,0.0,1.88,0.75
+operating_area,TOC,Okanagan - Columbia,NZ,Coldstream,1,8071.16,7854.87,0.0,53.0,13128.69,0.06846,0.76,1.26,0.36,0.15,363.65,145.46
+operating_area,TOC,Okanagan - Columbia,NZ,Cooke,1,1738.72,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Currie,1,18048.23,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Echo,1,3921.34,3921.34,0.0,42.0,10415.77,0.05425,0.38,1.0,0.18,0.07,181.54,72.62
+operating_area,TOC,Okanagan - Columbia,NZ,Harris,1,18363.55,18116.55,0.0,108.0,26847.9,0.1395,1.74,2.58,0.84,0.34,838.72,335.49
+operating_area,TOC,Okanagan - Columbia,NZ,Hlina,1,805.69,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Hunter Blurton,1,4091.35,471.72,0.0,3.0,737.61,0.00387,0.05,0.07,0.02,0.01,21.84,8.74
+operating_area,TOC,Okanagan - Columbia,NZ,Ireland,1,10723.14,696.8,0.0,10.0,2472.98,0.01292,0.07,0.24,0.03,0.01,32.26,12.9
+operating_area,TOC,Okanagan - Columbia,NZ,Kal Slopes,1,4069.28,4069.28,0.0,29.0,7205.67,0.03746,0.39,0.69,0.19,0.08,188.39,75.36
+operating_area,TOC,Okanagan - Columbia,NZ,Kettle,1,7364.28,7349.68,0.0,46.0,11458.04,0.05942,0.71,1.1,0.34,0.14,340.26,136.1
+operating_area,TOC,Okanagan - Columbia,NZ,Kwikoit,1,2408.48,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Lamberton,1,1475.42,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Mara-Sicamous,1,7609.31,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Mt. Ida,1,2537.24,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Mugford,1,4105.12,4105.12,0.0,29.0,7229.51,0.03746,0.4,0.7,0.19,0.08,190.05,76.02
+operating_area,TOC,Okanagan - Columbia,NZ,Rose-Swanson,1,1807.87,1807.87,0.0,25.0,6169.06,0.03229,0.17,0.59,0.08,0.03,83.7,33.48
+operating_area,TOC,Okanagan - Columbia,NZ,Ross,1,2035.96,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Sicamous North,1,355.66,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Skimikin,1,2620.25,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Wall Creek,1,491.69,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,White Lake,1,10766.89,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Woods Landing,1,240.23,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,NZ,Yard Creek,1,2206.05,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,SZ,Adelphi,1,8934.18,1447.18,0.0,12.0,2967.06,0.0155,0.14,0.29,0.07,0.03,67.0,26.8
+operating_area,TOC,Okanagan - Columbia,SZ,Banting,1,9911.99,8502.64,0.0,57.0,14212.47,0.07362,0.82,1.37,0.39,0.16,393.64,157.45
+operating_area,TOC,Okanagan - Columbia,SZ,Barton,1,9983.65,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,SZ,Big White,1,787.88,490.17,0.0,6.0,1502.87,0.00775,0.05,0.14,0.02,0.01,22.69,9.08
+operating_area,TOC,Okanagan - Columbia,SZ,Bolean,1,3404.17,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,SZ,Glen Lake,1,1935.58,1921.97,0.0,16.0,4005.59,0.02067,0.18,0.39,0.09,0.04,88.98,35.59
+operating_area,TOC,Okanagan - Columbia,SZ,Graystokes,1,17894.19,14584.65,0.0,90.0,22491.43,0.11625,1.4,2.16,0.68,0.27,675.21,270.08
+operating_area,TOC,Okanagan - Columbia,SZ,Hudson Bay,1,288.19,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,SZ,Jackpine,1,475.32,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,SZ,Mellin Windy,1,4326.44,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,SZ,Mission,1,16347.61,16347.61,0.0,96.0,23966.69,0.124,1.57,2.31,0.76,0.3,756.82,302.73
+operating_area,TOC,Okanagan - Columbia,SZ,Naramata,1,878.16,878.16,0.0,12.0,3012.52,0.0155,0.08,0.29,0.04,0.02,40.66,16.26
+operating_area,TOC,Okanagan - Columbia,SZ,Old Dave,1,1550.61,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,SZ,Paxton,1,10272.51,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TOC,Okanagan - Columbia,SZ,Priest Creek,1,1047.47,1047.47,0.0,10.0,2503.75,0.01292,0.1,0.24,0.05,0.02,48.49,19.4
+operating_area,TOC,Okanagan - Columbia,SZ,Skaha,1,43507.15,43267.1,0.0,213.0,53695.48,0.27512,4.16,5.17,2.0,0.8,2003.08,801.23
+operating_area,TOC,Okanagan - Columbia,SZ,Stuart Terrace,1,2899.87,581.49,0.0,6.0,1492.23,0.00775,0.06,0.14,0.03,0.01,26.92,10.77
+operating_area,TOC,Okanagan - Columbia,SZ,Whitehead,1,3648.33,326.58,0.0,2.0,501.27,0.00258,0.03,0.05,0.02,0.01,15.12,6.05
+operating_area,TPG,Prince George,Mackenzie,Akie,1,63377.65,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Blackwater,2,186451.2,73079.89,0.0,415.0,91891.52,0.23468,7.03,8.84,3.38,1.35,3383.28,1353.31
+operating_area,TPG,Prince George,Mackenzie,Buffalohead,1,87967.03,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Chunamon,1,55909.33,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Clearwater,1,109886.56,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Collins Davis,1,152046.12,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Discovery,1,10828.31,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Duckling,1,27933.66,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Gaffney,1,62668.1,51610.45,5243.86,285.0,62965.67,0.16117,4.97,6.06,2.39,0.96,2389.34,955.74
+operating_area,TPG,Prince George,Mackenzie,Meslinka,1,40846.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Nina Creek,1,22086.48,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Osilinka,1,170218.6,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Ospika,1,24929.73,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Parsnip,1,68862.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Pesika,1,72664.33,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Sewlyn,1,39640.54,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Mackenzie,Swannell,1,4646.67,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Prince George,Angusmac,1,3805.09,3752.21,0.0,27.0,6095.18,0.01527,0.36,0.59,0.17,0.07,173.71,69.48
+operating_area,TPG,Prince George,Prince George,Beaverly,1,2654.09,2654.09,0.0,22.0,5030.17,0.01244,0.26,0.48,0.12,0.05,122.87,49.15
+operating_area,TPG,Prince George,Prince George,Bednesti,1,6299.63,6299.63,0.0,47.0,10765.84,0.02658,0.61,1.04,0.29,0.12,291.65,116.66
+operating_area,TPG,Prince George,Prince George,Buckhorn,2,2270.26,2270.26,0.0,26.0,5967.83,0.0147,0.22,0.57,0.11,0.04,105.1,42.04
+operating_area,TPG,Prince George,Prince George,Chief Lake,2,8038.33,8038.33,0.0,74.0,16833.38,0.04185,0.77,1.62,0.37,0.15,372.14,148.86
+operating_area,TPG,Prince George,Prince George,Chilako,1,4002.98,4002.98,0.0,30.0,6890.17,0.01697,0.39,0.66,0.19,0.07,185.32,74.13
+operating_area,TPG,Prince George,Prince George,Chuchinka,2,13345.57,13345.57,0.0,97.0,21827.84,0.05485,1.28,2.1,0.62,0.25,617.84,247.14
+operating_area,TPG,Prince George,Prince George,Colbourne,1,22180.35,5452.96,0.0,41.0,9128.46,0.02319,0.52,0.88,0.25,0.1,252.45,100.98
+operating_area,TPG,Prince George,Prince George,Dome,1,27864.21,26086.27,0.0,151.0,34686.79,0.08539,2.51,3.34,1.21,0.48,1207.68,483.07
+operating_area,TPG,Prince George,Prince George,Eaglet,4,18439.35,18439.35,0.0,124.0,28221.06,0.07012,1.77,2.72,0.85,0.34,853.66,341.46
+operating_area,TPG,Prince George,Prince George,Eskers,1,1472.73,1472.73,0.0,17.0,3873.98,0.00961,0.14,0.37,0.07,0.03,68.18,27.27
+operating_area,TPG,Prince George,Prince George,Firth,1,33501.48,32279.01,0.0,196.0,43775.66,0.11084,3.11,4.21,1.49,0.6,1494.38,597.75
+operating_area,TPG,Prince George,Prince George,Greg,1,14989.48,12215.11,0.0,86.0,19724.67,0.04863,1.18,1.9,0.57,0.23,565.51,226.2
+operating_area,TPG,Prince George,Prince George,Holman,1,13328.7,13328.7,0.0,85.0,19646.55,0.04807,1.28,1.89,0.62,0.25,617.06,246.82
+operating_area,TPG,Prince George,Prince George,Hominka,1,32835.7,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Prince George,McGregor A,1,15.62,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Prince George,McGregor B,1,10.13,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Prince George,McGregor C,1,99.73,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Prince George,McGregor D,1,48.8,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Prince George,McGregor E,1,1144.78,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Prince George,McLeod,4,38358.61,35891.74,0.0,230.0,51429.17,0.13007,3.45,4.95,1.66,0.66,1661.63,664.65
+operating_area,TPG,Prince George,Prince George,Missinka,1,2564.4,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Prince George,Mooney,4,23443.74,23443.74,0.0,150.0,34814.7,0.08483,2.26,3.35,1.09,0.43,1085.34,434.14
+operating_area,TPG,Prince George,Prince George,North Nechako,3,8234.49,8234.49,0.0,78.0,17819.8,0.04411,0.79,1.71,0.38,0.15,381.22,152.49
+operating_area,TPG,Prince George,Prince George,Parnsnip,1,18477.78,14917.64,0.0,94.0,21024.28,0.05316,1.44,2.02,0.69,0.28,690.62,276.25
+operating_area,TPG,Prince George,Prince George,Penny,1,4208.06,4208.06,0.0,35.0,8011.28,0.01979,0.4,0.77,0.19,0.08,194.81,77.93
+operating_area,TPG,Prince George,Prince George,Punchaw,1,3496.32,3496.32,0.0,34.0,7861.85,0.01923,0.34,0.76,0.16,0.06,161.86,64.75
+operating_area,TPG,Prince George,Prince George,RV,5,184409.76,107973.46,0.0,518.0,121952.43,0.29293,10.39,11.74,5.0,2.0,4998.7,1999.48
+operating_area,TPG,Prince George,Prince George,Renolds,1,36593.97,9116.22,0.0,59.0,13159.82,0.03336,0.88,1.27,0.42,0.17,422.04,168.82
+operating_area,TPG,Prince George,Prince George,Saxton,1,42279.11,41726.75,0.0,252.0,57356.78,0.14251,4.02,5.52,1.93,0.77,1931.77,772.71
+operating_area,TPG,Prince George,Prince George,Stoney Lake,1,33550.75,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Prince George,Summit Lake,1,32227.67,32154.22,0.0,197.0,44608.04,0.1114,3.09,4.29,1.49,0.6,1488.6,595.44
+operating_area,TPG,Prince George,Prince George,Walker,1,59294.21,11319.61,0.0,74.0,16999.2,0.04185,1.09,1.64,0.52,0.21,524.05,209.62
+operating_area,TPG,Prince George,Prince George,Wansa,5,16142.9,15978.57,0.0,104.0,23753.09,0.05881,1.54,2.29,0.74,0.3,739.74,295.9
+operating_area,TPG,Prince George,Prince George,Wansa H,1,47.73,47.73,0.0,2.0,458.82,0.00113,0.0,0.04,0.0,0.0,2.21,0.88
+operating_area,TPG,Prince George,Prince George,Wansa I,1,111.14,111.14,0.0,4.0,917.79,0.00226,0.01,0.09,0.01,0.0,5.15,2.06
+operating_area,TPG,Prince George,Prince George,Wansa J,1,152.36,152.36,0.0,5.0,1147.54,0.00283,0.01,0.11,0.01,0.0,7.05,2.82
+operating_area,TPG,Prince George,Prince George,Wendle,1,2624.18,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPG,Prince George,Prince George,West Lake,2,19771.4,19771.4,0.0,119.0,27385.34,0.0673,1.9,2.64,0.92,0.37,915.33,366.13
+operating_area,TPG,Prince George,Prince George,Woodpecker,1,2536.26,2536.26,0.0,19.0,4382.11,0.01074,0.24,0.42,0.12,0.05,117.42,46.97
+operating_area,TPG,Prince George,Prince George,Zelkwas,1,12648.71,12648.71,0.0,80.0,18281.43,0.04524,1.22,1.76,0.59,0.23,585.58,234.23
+operating_area,TPL,Peace - Liard,Dawson Creek,Bullmoose,1,28749.49,28749.49,0.0,182.0,40366.7,0.10689,2.77,3.88,1.33,0.53,1330.98,532.39
+operating_area,TPL,Peace - Liard,Dawson Creek,Callazon Creek,1,12431.2,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPL,Peace - Liard,Dawson Creek,Eleven Mile Creek,1,1104.69,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPL,Peace - Liard,Dawson Creek,Fisher Creek,1,6140.24,1600.56,0.0,17.0,3726.73,0.00998,0.15,0.36,0.07,0.03,74.1,29.64
+operating_area,TPL,Peace - Liard,Dawson Creek,Groundbirch,1,85435.87,85435.87,55261.61,457.0,100191.24,0.26839,8.22,9.64,3.96,1.58,3955.31,1582.12
+operating_area,TPL,Peace - Liard,Dawson Creek,Hasler,1,197.1,197.1,0.0,8.0,1755.08,0.0047,0.02,0.17,0.01,0.0,9.12,3.65
+operating_area,TPL,Peace - Liard,Dawson Creek,Hook Lake,1,17391.85,17391.85,0.0,109.0,24375.71,0.06401,1.67,2.35,0.81,0.32,805.17,322.07
+operating_area,TPL,Peace - Liard,Dawson Creek,Hudson's Hope,1,15084.6,15084.6,0.0,119.0,25807.16,0.06989,1.45,2.48,0.7,0.28,698.35,279.34
+operating_area,TPL,Peace - Liard,Dawson Creek,Hulcross,1,12778.5,12015.65,0.0,77.0,16835.65,0.04522,1.16,1.62,0.56,0.22,556.27,222.51
+operating_area,TPL,Peace - Liard,Dawson Creek,Kinuseo,1,48398.75,48398.75,0.0,287.0,64272.64,0.16855,4.66,6.19,2.24,0.9,2240.65,896.26
+operating_area,TPL,Peace - Liard,Dawson Creek,Little Boulder,1,6819.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPL,Peace - Liard,Dawson Creek,Mclean Creek,1,11643.67,11643.67,0.0,74.0,16464.42,0.04346,1.12,1.58,0.54,0.22,539.05,215.62
+operating_area,TPL,Peace - Liard,Dawson Creek,Oetata,1,47506.57,47506.57,4485.8,262.0,57729.43,0.15387,4.57,5.56,2.2,0.88,2199.35,879.74
+operating_area,TPL,Peace - Liard,Dawson Creek,Redwillow,1,252005.59,233799.61,0.0,1150.0,256664.88,0.67538,22.5,24.7,10.82,4.33,10823.91,4329.56
+operating_area,TPL,Peace - Liard,Dawson Creek,Septimus Creek,1,23039.25,23039.25,22721.84,137.0,29722.8,0.08046,2.22,2.86,1.07,0.43,1066.62,426.65
+operating_area,TPL,Peace - Liard,Dawson Creek,Stewart Lake,1,14443.44,14443.44,8048.23,97.0,21099.32,0.05697,1.39,2.03,0.67,0.27,668.67,267.47
+operating_area,TPL,Peace - Liard,Fort Nelson,Blunt Creek,1,125136.54,57900.33,0.0,315.0,64908.3,0.185,5.57,6.25,2.68,1.07,2680.53,1072.21
+operating_area,TPL,Peace - Liard,Fort Nelson,Cabin,1,54506.88,54506.88,0.0,318.0,62673.77,0.18676,5.25,6.03,2.52,1.01,2523.43,1009.37
+operating_area,TPL,Peace - Liard,Fort Nelson,Capotblanc,1,24613.0,24613.0,0.0,144.0,28426.5,0.08457,2.37,2.74,1.14,0.46,1139.47,455.79
+operating_area,TPL,Peace - Liard,Fort Nelson,Coal River,1,31829.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPL,Peace - Liard,Fort Nelson,Dunedin,1,24592.37,24585.95,0.0,168.0,33163.24,0.09866,2.37,3.19,1.14,0.46,1138.22,455.29
+operating_area,TPL,Peace - Liard,Fort Nelson,Kiwigana,1,79941.62,79542.97,0.0,441.0,87202.35,0.25899,7.65,8.39,3.68,1.47,3682.49,1473.0
+operating_area,TPL,Peace - Liard,Fort Nelson,Klua,1,21388.38,21388.38,0.0,127.0,25892.42,0.07459,2.06,2.49,0.99,0.4,990.19,396.08
+operating_area,TPL,Peace - Liard,Fort Nelson,Liard,1,125265.01,125068.09,0.0,726.0,141843.57,0.42637,12.04,13.65,5.79,2.32,5790.11,2316.04
+operating_area,TPL,Peace - Liard,Fort Nelson,Milo,1,86384.75,52073.84,0.0,290.0,58584.01,0.17031,5.01,5.64,2.41,0.96,2410.79,964.32
+operating_area,TPL,Peace - Liard,Fort Nelson,Odayin,1,35287.37,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TPL,Peace - Liard,Fort Nelson,Poplar Hillls,1,62916.63,53501.88,0.0,316.0,63332.4,0.18558,5.15,6.09,2.48,0.99,2476.9,990.76
+operating_area,TPL,Peace - Liard,Fort Nelson,Sierra Yoyo,1,32158.34,32158.34,0.0,219.0,43826.77,0.12862,3.09,4.22,1.49,0.6,1488.79,595.52
+operating_area,TSG,Strait of Georgia,Campbell River 1,Burman,1,16617.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSG,Strait of Georgia,Campbell River 1,Eve,1,39474.75,9748.58,0.0,54.0,13332.72,0.05942,0.94,1.28,0.45,0.18,451.32,180.53
+operating_area,TSG,Strait of Georgia,Campbell River 1,Heber Saunders,1,8709.88,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSG,Strait of Georgia,Campbell River 1,Hesquiat,1,498.41,498.41,0.0,5.0,1259.74,0.0055,0.05,0.12,0.02,0.01,23.07,9.23
+operating_area,TSG,Strait of Georgia,Campbell River 1,Sayward,1,26646.86,26067.25,135.12,154.0,38333.36,0.16947,2.51,3.69,1.21,0.48,1206.8,482.72
+operating_area,TSG,Strait of Georgia,Campbell River 2,Artlish,1,22626.6,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSG,Strait of Georgia,Campbell River 2,Bute Inlet,1,907.75,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSG,Strait of Georgia,Campbell River 2,Estero,1,3107.63,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSG,Strait of Georgia,Campbell River 2,Eve,1,19626.58,544.1,0.0,4.0,988.16,0.0044,0.05,0.1,0.03,0.01,25.19,10.08
+operating_area,TSG,Strait of Georgia,Campbell River 2,Fulmore,1,10559.38,5370.6,0.0,43.0,10597.32,0.04732,0.52,1.02,0.25,0.1,248.64,99.45
+operating_area,TSG,Strait of Georgia,Campbell River 2,Kaouk,1,6578.76,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSG,Strait of Georgia,Campbell River 2,Loughborough,1,12638.66,2104.46,0.0,20.0,4939.8,0.02201,0.2,0.48,0.1,0.04,97.43,38.97
+operating_area,TSG,Strait of Georgia,Campbell River 2,Port Eliza,1,1071.4,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSG,Strait of Georgia,Campbell River 2,Sayward,1,15778.06,15652.62,547.56,95.0,23597.65,0.10454,1.51,2.27,0.72,0.29,724.65,289.86
+operating_area,TSG,Strait of Georgia,Campbell River 2,Sonora,1,2302.75,1813.69,46.07,18.0,4455.22,0.01981,0.17,0.43,0.08,0.03,83.97,33.59
+operating_area,TSG,Strait of Georgia,Port Alberni,Alberni,1,47476.91,13634.84,0.0,90.0,22809.9,0.09904,1.31,2.2,0.63,0.25,631.23,252.49
+operating_area,TSG,Strait of Georgia,Port Alberni,Chemainus,1,6770.86,5654.21,1128.44,53.0,13515.24,0.05832,0.54,1.3,0.26,0.1,261.77,104.71
+operating_area,TSG,Strait of Georgia,Port Alberni,Chemainus Pacific,1,2339.4,1972.45,471.88,22.0,5614.28,0.02421,0.19,0.54,0.09,0.04,91.32,36.53
+operating_area,TSG,Strait of Georgia,Port Alberni,Effingham,1,4207.88,3958.99,343.49,34.0,8633.61,0.03741,0.38,0.83,0.18,0.07,183.28,73.31
+operating_area,TSG,Strait of Georgia,Port Alberni,Kennedy,1,23498.1,1855.24,806.38,25.0,6342.3,0.02751,0.18,0.61,0.09,0.03,85.89,34.36
+operating_area,TSG,Strait of Georgia,Port Alberni,Koksilah,1,1049.05,1049.05,1049.05,18.0,4606.4,0.01981,0.1,0.44,0.05,0.02,48.57,19.43
+operating_area,TSG,Strait of Georgia,Port Alberni,May Lake,1,355.56,355.56,0.0,5.0,1272.95,0.0055,0.03,0.12,0.02,0.01,16.46,6.58
+operating_area,TSG,Strait of Georgia,Port Alberni,Nanaimo,1,2952.79,2761.09,1632.91,24.0,6094.96,0.02641,0.27,0.59,0.13,0.05,127.83,51.13
+operating_area,TSG,Strait of Georgia,Port Alberni,Rosander,1,4878.98,4878.98,2828.65,33.0,8437.51,0.03631,0.47,0.81,0.23,0.09,225.88,90.35
+operating_area,TSG,Strait of Georgia,Port Alberni,San Juan,1,12022.42,12022.42,3242.88,82.0,21036.82,0.09024,1.16,2.02,0.56,0.22,556.59,222.63
+operating_area,TSG,Strait of Georgia,Port Alberni,Toquart,1,3493.83,3493.72,690.54,25.0,6349.16,0.02751,0.34,0.61,0.16,0.06,161.74,64.7
+operating_area,TSG,Strait of Georgia,Port Alberni,Tzartus,1,1647.72,1647.72,105.51,16.0,4074.67,0.01761,0.16,0.39,0.08,0.03,76.28,30.51
+operating_area,TSK,Skeena,Hazelton,DATE CREEK,1,34082.49,34071.48,0.0,199.0,43828.18,0.03591,3.28,4.22,1.58,0.63,1577.36,630.94
+operating_area,TSK,Skeena,Hazelton,DEADHORSE,1,6194.05,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,Hazelton,GAIL,1,41079.28,641.01,0.0,8.0,1755.4,0.00144,0.06,0.17,0.03,0.01,29.68,11.87
+operating_area,TSK,Skeena,Hazelton,HELEN LAKE,1,9050.95,9050.95,0.0,62.0,13621.63,0.01119,0.87,1.31,0.42,0.17,419.02,167.61
+operating_area,TSK,Skeena,Hazelton,JUNIPER,1,5117.44,5117.44,0.0,36.0,7997.45,0.0065,0.49,0.77,0.24,0.09,236.92,94.77
+operating_area,TSK,Skeena,Hazelton,KITWANCOOL,1,5675.81,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,Hazelton,LUNO SOUTH,1,1326.56,1326.56,0.0,15.0,3328.35,0.00271,0.13,0.32,0.06,0.02,61.41,24.57
+operating_area,TSK,Skeena,Hazelton,MULDOE,2,14593.08,14593.08,0.0,107.0,23496.2,0.01931,1.4,2.26,0.68,0.27,675.6,270.24
+operating_area,TSK,Skeena,Hazelton,NANGEESE,1,11009.44,10710.14,0.0,68.0,14841.61,0.01227,1.03,1.43,0.5,0.2,495.83,198.33
+operating_area,TSK,Skeena,Hazelton,NASH Y,1,5470.52,2745.99,0.0,17.0,3768.82,0.00307,0.26,0.36,0.13,0.05,127.13,50.85
+operating_area,TSK,Skeena,Hazelton,NATLAN,1,18228.69,33.31,0.0,1.0,220.96,0.00018,0.0,0.02,0.0,0.0,1.54,0.62
+operating_area,TSK,Skeena,Hazelton,SICINTINE,1,32219.43,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,Hazelton,SUSKWA,1,3513.5,3513.5,0.0,28.0,6196.11,0.00505,0.34,0.6,0.16,0.07,162.66,65.06
+operating_area,TSK,Skeena,Hazelton,THOMLINSON,1,6096.87,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,Hazelton,WEST ILTZUL,1,3352.75,681.25,0.0,6.0,1323.12,0.00108,0.07,0.13,0.03,0.01,31.54,12.62
+operating_area,TSK,Skeena,North Coast,ARISTAZABAL ISLAND,1,3065.45,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,BANKS,1,9118.64,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,BILL LAKE,1,1386.25,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,CHEENIS,1,5108.43,3865.21,0.0,22.0,5066.43,0.00397,0.37,0.49,0.18,0.07,178.94,71.58
+operating_area,TSK,Skeena,North Coast,CROW,1,3240.56,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,CUTHBERT,1,2055.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,DAK - ILLIANCE,1,20029.26,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,DEHORSEY,1,973.75,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,GOAT HARBOUR,1,7067.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,KHYEX,1,1894.24,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,KITSAULT,1,19968.88,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,MCKAY REACH,1,2515.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,MONKEY BEACH,1,1378.82,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,NE GRIBBELL,1,5723.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,NEWCOMBE INLET,1,7760.53,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,NORTH PITT ISLAND,1,11418.63,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,PAYNE COVE,1,715.21,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,PORCHER,3,14690.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,RED BLUFF,1,10999.91,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,RIX ISLAND,1,266.25,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,S GRIBBELL,1,1625.88,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,SIMPSON LAKE,1,7601.51,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,SOMERVILLE,1,5341.87,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,STEAMER PASSAGE,1,3268.57,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,TAG CREEK,1,3888.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,TFL 41 OFFSHORE,1,424888.09,115664.03,0.0,527.0,120997.65,0.0951,11.13,11.64,5.35,2.14,5354.74,2141.9
+operating_area,TSK,Skeena,North Coast,TFL 41 OFFSHORE CARIBOU,1,14328.83,5179.66,0.0,26.0,5981.01,0.00469,0.5,0.58,0.24,0.1,239.8,95.92
+operating_area,TSK,Skeena,North Coast,TFL 41 OFFSHORE DANUBE,1,3902.93,3854.0,0.0,30.0,6908.76,0.00541,0.37,0.66,0.18,0.07,178.42,71.37
+operating_area,TSK,Skeena,North Coast,TUWARTZ LAKE,1,4630.17,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,VERNEY PASSAGE,1,6312.81,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,WELDA,1,3454.12,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,North Coast,WILMAN POINT,1,654.09,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,Terrace,BIG CEDAR,1,40106.72,574.5,0.0,3.0,669.06,0.00054,0.06,0.06,0.03,0.01,26.6,10.64
+operating_area,TSK,Skeena,Terrace,BONNEY,1,5634.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,Terrace,BROWNBEAR - VANDYKE,1,29723.29,3107.79,0.0,26.0,5682.41,0.00469,0.3,0.55,0.14,0.06,143.88,57.55
+operating_area,TSK,Skeena,Terrace,DASQUE,1,5422.35,4318.45,0.0,29.0,6557.98,0.00523,0.42,0.63,0.2,0.08,199.93,79.97
+operating_area,TSK,Skeena,Terrace,KINSKUCH,1,10266.2,8248.35,0.0,55.0,12028.24,0.00993,0.79,1.16,0.38,0.15,381.86,152.75
+operating_area,TSK,Skeena,Terrace,KITNAYAKWA,1,29608.18,19474.81,0.0,95.0,21449.18,0.01714,1.87,2.06,0.9,0.36,901.6,360.64
+operating_area,TSK,Skeena,Terrace,LIMONITE,1,12850.68,12096.38,0.0,83.0,18692.33,0.01498,1.16,1.8,0.56,0.22,560.01,224.0
+operating_area,TSK,Skeena,Terrace,NOGOLD,1,38504.35,22685.1,0.0,129.0,28971.02,0.02328,2.18,2.79,1.05,0.42,1050.22,420.09
+operating_area,TSK,Skeena,Terrace,NORTH HIRSCH,1,12634.57,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,Terrace,SALMON RUN,1,5277.43,5209.64,0.0,33.0,7438.55,0.00596,0.5,0.72,0.24,0.1,241.18,96.47
+operating_area,TSK,Skeena,Terrace,SKEENA  WEST,1,23462.6,12771.47,0.0,78.0,17480.94,0.01408,1.23,1.68,0.59,0.24,591.26,236.51
+operating_area,TSK,Skeena,Terrace,SOUTH HIRSCH,1,7156.05,58.34,0.0,1.0,227.55,0.00018,0.01,0.02,0.0,0.0,2.7,1.08
+operating_area,TSK,Skeena,Terrace,TAYLOR - KOTSINTA,1,50028.9,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSK,Skeena,Terrace,THUNDERBIRD,1,16636.09,1372.64,0.0,14.0,3164.07,0.00253,0.13,0.3,0.06,0.03,63.55,25.42
+operating_area,TSK,Skeena,Terrace,WEST NASS,1,37758.86,37758.86,0.0,214.0,46853.44,0.03862,3.63,4.51,1.75,0.7,1748.07,699.23
+operating_area,TSK,Skeena,Terrace,WHITE - PAW,1,10885.27,10885.27,0.0,71.0,15445.37,0.01281,1.05,1.49,0.5,0.2,503.94,201.58
+operating_area,TSN,Stuart - Nechako,DJA,Academus,1,93236.09,93236.09,0.0,510.0,111877.06,0.24853,8.97,10.77,4.32,1.73,4316.43,1726.57
+operating_area,TSN,Stuart - Nechako,DJA,Airline,1,47844.11,30152.72,0.0,161.0,35724.15,0.07846,2.9,3.44,1.4,0.56,1395.94,558.38
+operating_area,TSN,Stuart - Nechako,DJA,All Nations Cunningham,1,1333.78,1333.78,0.0,16.0,3617.73,0.0078,0.13,0.35,0.06,0.02,61.75,24.7
+operating_area,TSN,Stuart - Nechako,DJA,Baptiste,1,62898.43,62898.43,7497.11,354.0,78886.1,0.17251,6.05,7.59,2.91,1.16,2911.92,1164.77
+operating_area,TSN,Stuart - Nechako,DJA,Chuchi,1,33662.27,33662.27,0.0,196.0,43493.59,0.09551,3.24,4.19,1.56,0.62,1558.42,623.37
+operating_area,TSN,Stuart - Nechako,DJA,Cunningham,1,21116.09,21116.09,0.0,150.0,33843.68,0.0731,2.03,3.26,0.98,0.39,977.58,391.03
+operating_area,TSN,Stuart - Nechako,DJA,Kuzkwa,1,12343.89,12343.89,0.0,84.0,18863.96,0.04093,1.19,1.82,0.57,0.23,571.47,228.59
+operating_area,TSN,Stuart - Nechako,DJA,Leo Creek,1,3473.25,3473.25,0.0,33.0,7333.4,0.01608,0.33,0.71,0.16,0.06,160.8,64.32
+operating_area,TSN,Stuart - Nechako,DJA,Marie Lake,1,3959.46,3930.13,0.0,32.0,7237.16,0.01559,0.38,0.7,0.18,0.07,181.95,72.78
+operating_area,TSN,Stuart - Nechako,DJA,Murray Ridge,1,10491.07,6326.07,0.0,52.0,11713.92,0.02534,0.61,1.13,0.29,0.12,292.87,117.15
+operating_area,TSN,Stuart - Nechako,DJA,Nahounli,1,2724.21,2724.21,0.0,27.0,6093.39,0.01316,0.26,0.59,0.13,0.05,126.12,50.45
+operating_area,TSN,Stuart - Nechako,DJA,Necoslie,1,30543.99,30543.99,0.0,184.0,41688.35,0.08967,2.94,4.01,1.41,0.57,1414.05,565.62
+operating_area,TSN,Stuart - Nechako,DJA,O'cock,1,10588.86,10588.86,0.0,75.0,16835.45,0.03655,1.02,1.62,0.49,0.2,490.22,196.09
+operating_area,TSN,Stuart - Nechako,DJA,Pinchie,1,819.14,819.14,0.0,14.0,3145.28,0.00682,0.08,0.3,0.04,0.02,37.92,15.17
+operating_area,TSN,Stuart - Nechako,DJA,Rainbow,1,23405.17,23405.17,0.0,152.0,33862.57,0.07407,2.25,3.26,1.08,0.43,1083.56,433.42
+operating_area,TSN,Stuart - Nechako,DJA,Salmon,1,42852.38,42852.38,0.0,246.0,55026.32,0.11988,4.12,5.3,1.98,0.79,1983.88,793.55
+operating_area,TSN,Stuart - Nechako,DJA,Sawtooth,1,5136.99,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TSN,Stuart - Nechako,DJA,Ta-Da-Chun,1,15929.98,15929.98,0.0,105.0,23241.64,0.05117,1.53,2.24,0.74,0.29,737.49,295.0
+operating_area,TSN,Stuart - Nechako,DJA,Tchentlo,1,6761.75,6761.75,0.0,55.0,12171.45,0.0268,0.65,1.17,0.31,0.13,313.04,125.22
+operating_area,TSN,Stuart - Nechako,DJA,Teardrop,1,8564.54,8564.54,0.0,68.0,15384.57,0.03314,0.82,1.48,0.4,0.16,396.5,158.6
+operating_area,TSN,Stuart - Nechako,DVA,Barlow/Pitka,1,25359.06,18729.16,0.0,101.0,22904.66,0.04922,1.8,2.2,0.87,0.35,867.08,346.83
+operating_area,TSN,Stuart - Nechako,DVA,Blue,1,61639.99,61639.99,0.0,332.0,77062.36,0.16179,5.93,7.42,2.85,1.14,2853.66,1141.47
+operating_area,TSN,Stuart - Nechako,DVA,Clukulz/Cobb,1,16628.77,16312.68,0.0,120.0,27405.29,0.05848,1.57,2.64,0.76,0.3,755.21,302.08
+operating_area,TSN,Stuart - Nechako,DVA,Crystal,1,17148.21,17148.21,0.0,110.0,25291.05,0.0536,1.65,2.43,0.79,0.32,793.89,317.55
+operating_area,TSN,Stuart - Nechako,DVA,Finger East,1,37060.59,36149.48,0.0,215.0,49547.77,0.10477,3.48,4.77,1.67,0.67,1673.56,669.43
+operating_area,TSN,Stuart - Nechako,DVA,Gold,1,29291.76,29098.23,0.0,164.0,37851.29,0.07992,2.8,3.64,1.35,0.54,1347.12,538.85
+operating_area,TSN,Stuart - Nechako,DVA,Hwy 27 East,1,7258.1,1623.66,0.0,18.0,4076.8,0.00877,0.16,0.39,0.08,0.03,75.17,30.07
+operating_area,TSN,Stuart - Nechako,DVA,Sutherland North,1,5970.35,5970.35,0.0,45.0,10167.18,0.02193,0.57,0.98,0.28,0.11,276.4,110.56
+operating_area,TSN,Stuart - Nechako,DVA,Sutherland South,1,23591.4,22709.55,0.0,147.0,33298.39,0.07164,2.19,3.2,1.05,0.42,1051.35,420.54
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Alison Sound,1,10631.88,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Beaver Cove,1,791.28,791.28,0.0,8.0,1970.97,0.00487,0.08,0.19,0.04,0.01,36.63,14.65
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Boydell Lake,1,1529.75,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Burnt Island Harbour,1,7216.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Coal Harbour Hwy,1,1015.42,1015.42,47.49,11.0,2704.16,0.00669,0.1,0.26,0.05,0.02,47.01,18.8
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Driftwood Lake,1,10884.93,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Greaves Island,1,2473.96,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Holberg,1,41437.26,38617.17,16856.78,212.0,52053.99,0.12903,3.72,5.01,1.79,0.72,1787.81,715.12
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Kaikash Creek,1,1417.72,1234.99,0.0,11.0,2713.07,0.00669,0.12,0.26,0.06,0.02,57.17,22.87
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,King Island (cb East),1,24485.33,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Mahatta Creek,1,1899.86,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Mereworth Sound,1,1663.17,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Naysash Inlet,1,7373.33,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Nigei Island,1,6164.12,5670.52,5611.58,37.0,9054.09,0.02252,0.55,0.87,0.26,0.11,262.52,105.01
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Nugent Snd\Schwartzenberg Lgn,1,3764.8,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Nygaard Point,1,281.13,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Pack Lake\Strachan Bay,1,8093.41,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Pierce Bay,1,11868.95,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Port Hardy,1,8115.93,8115.93,5722.18,56.0,13749.99,0.03408,0.78,1.32,0.38,0.15,375.73,150.29
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Stone Point\Rivers Inlet,1,912.85,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Ursie Creek,1,881.92,881.92,786.26,8.0,1960.82,0.00487,0.08,0.19,0.04,0.02,40.83,16.33
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Vernon Lake,1,18350.78,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Vernon Lake (ok),1,518.19,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THC,Wakeman Head,1,1366.36,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Adeane Point,1,4854.89,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Alison Sound Heli,1,1321.26,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Anchorage Cove,1,544.39,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Baker Island,1,672.68,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Balaklava Island,1,256.74,256.74,256.74,6.0,1469.04,0.00365,0.02,0.14,0.01,0.0,11.89,4.75
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Belleisle Snd\Tribune Ch,1,10942.31,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Bond Sound,1,48.33,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Bonwick Island,1,711.23,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Broughton Island,1,3310.4,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Caviar Cove,1,2138.58,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Doc Creek,2,27097.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,East Cracroft,1,2336.13,131.95,0.0,4.0,985.54,0.00243,0.01,0.09,0.01,0.0,6.11,2.44
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Ellen Cove,1,2366.94,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Frederick Bay,1,2576.05,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Gilford Island,1,1129.14,32.25,0.0,3.0,737.4,0.00183,0.0,0.07,0.0,0.0,1.49,0.6
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Gilford Island East,1,1407.24,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Harbledown,1,3491.04,3491.04,0.0,29.0,7141.26,0.01765,0.34,0.69,0.16,0.06,161.62,64.65
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Huaskin Lake,1,16871.19,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Kinnaird Island,1,259.38,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Knight Inlet,1,3957.46,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Knight Inlet (a),1,1818.94,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Knight Inlet (c),1,658.45,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Knight Inlet (d),1,965.35,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Knight Inlet (e),1,1121.31,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Knight Inlet (f),1,3874.27,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Lull Creek,1,646.21,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Matsiu Creek,1,6791.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Minstrel Island,1,290.96,133.06,0.0,3.0,738.2,0.00183,0.01,0.07,0.01,0.0,6.16,2.46
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,O-Brien Bay,1,354.43,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Sargeaunt Passage,1,1871.17,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Turnour Island,1,5537.54,5537.54,0.0,37.0,9104.79,0.02252,0.53,0.88,0.26,0.1,256.36,102.55
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Village Island,1,638.65,638.65,0.0,6.0,1476.0,0.00365,0.06,0.14,0.03,0.01,29.57,11.83
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Viscount Island,1,909.73,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Wahkash Creek,1,18195.04,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Watson Island,1,1634.24,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,West Cracroft,1,1015.33,26.97,0.0,2.0,492.83,0.00122,0.0,0.05,0.0,0.0,1.25,0.5
+operating_area,TST,Seaward/tłasta,Port McNeill - THD,Yeo Island,1,9451.12,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0

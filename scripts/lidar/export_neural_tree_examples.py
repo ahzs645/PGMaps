@@ -2,11 +2,11 @@
 """Export complete core-point sets for a bounded selection of neural candidates."""
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
+from pointgroup_cache import read_tile
 import rasterio
 from prepare_full_tile import DTYPE
 from pyproj import Transformer
@@ -31,9 +31,9 @@ def export(snapshot_path, inputs, runs, dtm_path, output, limit=12):
             ground = np.ma.concatenate(
                 list(terrain.sample(xyz[:, :2], masked=True))
             ).filled(np.nan)
-            assert np.all(np.isfinite(ground)) and np.all(ground != terrain.nodata), (
-                "Missing DTM coverage"
-            )
+            assert np.all(np.isfinite(ground)) and np.all(
+                ground != terrain.nodata
+            ), "Missing DTM coverage"
             height = xyz[:, 2] - ground
             lon, lat = projection.transform(xyz[:, 0], xyz[:, 1])
             tx, ty = map(int, key.split("-"))
@@ -43,17 +43,11 @@ def export(snapshot_path, inputs, runs, dtm_path, output, limit=12):
             )
             upper = lower + manifest["tile_size_m"]
             for model in ["sat", "forainet"]:
-                path = runs / model / f"tile-{key}.npz"
-                meta = json.loads(path.with_suffix(".json").read_text())
-                assert (
-                    hashlib.sha256(path.read_bytes()).hexdigest()
-                    == meta["point_output_sha256"]
-                )
-                with np.load(path) as data:
-                    core = data["core"]
-                    assert np.array_equal(data["source_rows"][core], raw["row"])
-                    labels = data["instance"][core]
-                    semantic = data["semantic"][core]
+                data = read_tile(runs / model / f"tile-{key}.json")
+                core = data["core"]
+                assert np.array_equal(data["source_rows"][core], raw["row"])
+                labels = data["instance"][core]
+                semantic = data["semantic"][core]
                 candidates = []
                 for label in np.unique(labels[labels >= 0]):
                     indices = np.flatnonzero(labels == label)

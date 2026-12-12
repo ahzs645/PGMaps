@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepare all BC tile analysis products; expensive work stays outside the viewer."""
 
-import argparse, shutil, subprocess, sys, tempfile, urllib.request
+import argparse, os, shutil, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
 
 p = argparse.ArgumentParser(description=__doc__)
@@ -11,7 +11,19 @@ p.add_argument(
 )
 # Keep the intermediate products (analysis-grids.npz) for snapshot regeneration.
 p.add_argument("--work", type=Path)
+p.add_argument(
+    "--decoder-threads",
+    type=int,
+    help="LAZ decoder threads (default RAYON_NUM_THREADS or 4)",
+)
 args = p.parse_args()
+if args.decoder_threads is not None:
+    if args.decoder_threads < 1:
+        p.error("Select at least one decoder thread")
+    os.environ["RAYON_NUM_THREADS"] = str(args.decoder_threads)
+os.environ.setdefault("RAYON_NUM_THREADS", "4")
+for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+    os.environ.setdefault(key, "1")
 root = Path(__file__).parent
 with tempfile.TemporaryDirectory(prefix="pgmaps-lidar-analysis-") as tmp:
     source = args.source
