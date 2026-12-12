@@ -3,9 +3,9 @@ import type { Frame } from '../projects/sources'
 import { mapColours, defaultChoice, type ColourChoice, type MapColours } from '@/lib/mapApps/colours'
 import { matches, type MapFilter } from '@/lib/mapApps/insights'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { Alert, Linking } from 'react-native'
+import { Alert } from 'react-native'
 import { mapApp, type MapAppId } from '@/lib/mapApps/catalogue'
-import { readPhoneLink, webPath, type Destination, type MapCamera } from '@/lib/mapApps/links'
+import type { MapCamera } from '@/lib/mapApps/links'
 import { cameraFor, featuresFor, filteredPlaces, type Place, type SavedPlace } from '@/lib/mapApps/places'
 import { haptic } from '../components/haptics'
 import type { FieldMapHandle } from '../components/FieldMap'
@@ -16,24 +16,26 @@ import { useDownloads } from '../offline/useDownloads'
 import { selectTool, type ToolSnapshot } from '../offline/toolSnapshots'
 import { readArea } from '../offline/files'
 import { MIN_ZOOM, selectArea, type Area, type Selection } from '../offline/area'
-import { toolsByMode, type MapTool } from '../tools/registry'
-import { site } from './source'
+import { nativeTools, type MapTool } from '../tools/registry'
+import { favourites } from '../features/explore/favourites'
+
+import type { PanelNavigation } from '../navigation/useNavigation'
+import { selectedTab } from '../navigation/routes'
 
 const city: MapCamera = { lng: -122.75, lat: 53.914, z: 11 }
 const empty: Place[] = []
-type Panel = 'maps' | 'saved' | 'results' | 'detail' | 'download' | 'downloads' | 'legend' | 'tool' | null
 type Options = {
   map: RefObject<FieldMapHandle | null>
   state: AppState | null
   update: (edit: (s: AppState) => AppState) => Promise<void>
   position?: { lng: number; lat: number }
-  fieldBusy: boolean
+  navigation: PanelNavigation
   onField: () => void
 }
 type Loaded = { colours?: MapColours; area?: string; id: MapAppId; data: Dataset }
 
 /** The basemap and camera belong to the shell. A mode contributes just its records and controls. */
-export function useMapWorkspace({ map, state, update, fieldBusy, onField, position }: Options) {
+export function useMapWorkspace({ map, state, update, navigation, onField, position }: Options) {
   const downloads = useDownloads(state, update)
   const { offline } = downloads
   const [online, setActive] = useState<MapAppId>('explorer')
@@ -43,7 +45,7 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
   const inField =
     field ?? (!offline && !!(state?.packs.length || state?.observations.length || state?.basemap.kind === 'pdf'))
   const [projectFrame, showProject] = useState<Frame>()
-  const [panel, setPanel] = useState<Panel>(null)
+  const { panel, setPanel } = navigation
   const [query, setQuery] = useState('')
   const [hidden, setHidden] = useState<string[]>([])
   const [choice, setChoice] = useState(0)
@@ -76,7 +78,6 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const [incoming, setIncoming] = useState<Destination>()
   const [jump, setJump] = useState<MapCamera>()
   const camera = useRef<MapCamera>(city)
   const exploreCamera = useRef<MapCamera>(city)
@@ -105,6 +106,7 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
   }, [panel])
   const ready = !!state
   const app = mapApp(active)
+  const availableTools = useMemo(() => nativeTools(app), [app])
 
   useEffect(() => {
     if (!ready || inField) return
@@ -126,24 +128,6 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
       })
     return () => c.abort()
   }, [ready, inField, active, attempt, offline])
-
-  useEffect(() => {
-    let disposed = false
-    function receive(url: string) {
-      const d = readPhoneLink(url)
-      if (!disposed && d) setIncoming(d)
-    }
-    const subscription = Linking.addEventListener('url', (event) => receive(event.url))
-    void Linking.getInitialURL()
-      .then((url) => {
-        if (url) receive(url)
-      })
-      .catch(() => {})
-    return () => {
-      disposed = true
-      subscription.remove()
-    }
-  }, [])
 
   function resetFilters() {
     setOrdering('original')
@@ -221,16 +205,8 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
       resetFilters()
     }
     setSelected(undefined)
-    setPanel(id === 'projects' ? 'results' : null)
+    setPanel('openResults' in mapApp(id) ? 'results' : null)
   }
-
-  useEffect(() => {
-    if (!ready || !incoming || fieldBusy || downloads.progress) return
-    open(incoming.id, incoming.camera)
-    setIncoming(undefined)
-    // Only consume a request once, after a pending field edit has closed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, incoming, fieldBusy, downloads.progress])
 
   useEffect(() => {
     if (!jump || !ready) return
@@ -257,7 +233,7 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
       setJump(exploreCamera.current)
     }
   }
-  const tab: Tab = panel === 'maps' || panel === 'saved' ? panel : inField ? 'field' : 'explore'
+  const tab = selectedTab(panel, inField)
   const current = loaded?.id === active
   const data = useMemo(
     () => (current && choice && loaded.data.select ? loaded.data.select(choice) : loaded?.data),
@@ -274,7 +250,7 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
     if (active !== bookmark.mode || offline || inField || error) return
     if (bookmark.project && active === 'projects') {
       const project = places.find((p) => p.project === bookmark.project)
-      const guide = project && toolsByMode.projects?.find((t) => t.accepts?.(project))
+      const guide = project && nativeTools(mapApp('projects'))?.find((t) => t.accepts?.(project))
       if (project && guide) {
         setSelected(project)
         setTool(guide)
@@ -372,49 +348,15 @@ export function useMapWorkspace({ map, state, update, fieldBusy, onField, positi
     }
     setPanel(null)
   }
-  function target(place?: Place): SavedPlace {
-    const view = place?.geometry && cameraFor(place.geometry)
-    return {
-      mode: active,
-      title: (place?.title || app.title).slice(0, 300),
-      camera: view || camera.current,
-      ...(place?.project ? { project: place.project } : {}),
-    }
-  }
-  function href(place?: Place) {
-    const p = target(place)
-    return site + (p.project ? '/projects/' + p.project : webPath({ id: p.mode, camera: p.camera }))
-  }
   const saved = state?.saved ?? []
-  const same = (a: SavedPlace, b: SavedPlace) =>
-    a.mode === b.mode &&
-    a.title === b.title &&
-    a.project === b.project &&
-    a.camera.lat === b.camera.lat &&
-    a.camera.lng === b.camera.lng &&
-    a.camera.z === b.camera.z
-  function isSaved(place: Place) {
-    const item = target(place)
-    return saved.some((p) => same(item, p))
-  }
-  function save(place?: Place) {
-    const item = target(place)
-    void update((s) => ({ ...s, saved: [item, ...(s.saved ?? []).filter((p) => !same(item, p))] }))
-      .then(() => setPanel('saved'))
-      .catch((e) => Alert.alert('Could not save', String(e)))
-  }
-  function remove(item: SavedPlace) {
-    void update((s) => ({ ...s, saved: (s.saved ?? []).filter((p) => !same(p, item)) })).catch((e) =>
-      Alert.alert('Could not remove', String(e)),
-    )
-  }
+  const { href, isSaved, save, remove } = favourites(app, camera, saved, update, () => setPanel('saved'))
   function visit(item: SavedPlace) {
     void open(item.mode, item.camera, item)
   }
   return {
     previewSheet: panel === 'legend' || panel === 'detail' || (panel === 'tool' && !!tool?.preview),
     app,
-    tools: current && (!offline || offline.records > 0) && !pending && !error ? toolsByMode[active] : undefined,
+    tools: current && (!offline || offline.records > 0) && !pending && !error ? availableTools : undefined,
     openTool,
     tool,
     ordering,

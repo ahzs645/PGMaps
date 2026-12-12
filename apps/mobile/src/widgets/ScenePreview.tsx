@@ -3,11 +3,10 @@ import { useState, useRef } from 'react'
 import { Alert, Modal, View, useWindowDimensions } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useTheme } from '../components/theme'
-import * as DocumentPicker from 'expo-document-picker'
+import { readDocument } from '../native/documents'
 import * as Sharing from 'expo-sharing'
 import { toByteArray } from 'base64-js'
 import { writeExport } from '../storage/expoStorage'
-import { File } from 'expo-file-system'
 import { demoScene, readFieldPreview, sceneLimit, type Scene, type Rings } from '@/lib/fieldNotes/scene'
 import type { Alignment } from '@/lib/fieldNotes/alignment'
 import type { LngLat } from '@/lib/geo/mapSketch'
@@ -124,14 +123,13 @@ export function ScenePreview({
       show(false)
       return
     }
-    const result = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true })
-    if (result.canceled) return
-    const file = new File(result.assets[0].uri)
-    if (file.size > sceneLimit) throw Error('Choose a scene up to 32 MB.')
-    const data = readFieldPreview(await file.text())
-    refresh((r) => r + 1)
-    set(data)
-    show(false)
+    await readDocument('scene', async (file) => {
+      if (file.size > sceneLimit) throw Error('Choose a scene up to 32 MB.')
+      const data = readFieldPreview(await file.text())
+      refresh((r) => r + 1)
+      set(data)
+      show(false)
+    })
   }
   return (
     <>

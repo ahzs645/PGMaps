@@ -206,8 +206,20 @@ test.describe('Food Map', () => {
       await filters.click()
       await filters.click()
       await expect(dialog.getByRole('region', { name: 'Dining categories' })).toBeVisible()
-      await dialog.locator('.spinner-wheel-spin-button').click()
+      const centre = dialog.locator('.spinner-wheel-spin-button')
+      await centre.tap()
+      await expect(centre).toBeDisabled()
       await expect(dialog.getByRole('region', { name: 'Dining categories' })).toBeHidden()
+      const again = dialog.getByRole('button', { name: 'Spin Again' })
+      await expect(again).toBeVisible({ timeout: 12_000 })
+      await again.tap()
+      await expect(centre).toBeEnabled()
+
+      // A touch just outside the visible play icon should still reach the centre.
+      const box = (await centre.boundingBox())!
+      await page.touchscreen.tap(box.x + box.width / 2 + 32, box.y + box.height / 2)
+      await expect(centre).toBeDisabled()
+      await expect(again).toBeVisible({ timeout: 12_000 })
     })
   })
 

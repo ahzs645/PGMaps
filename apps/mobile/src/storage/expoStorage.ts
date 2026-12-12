@@ -1,20 +1,10 @@
-/**
- * Where the app keeps its data on the phone: the app's own document folder, which the system does
- * not clear and which is not shared with other apps.
- *
- *   field-review/state.json     packs (as their KML), observations, basemap choice
- *   field-review/photos/        photos attached to observations
- *   field-review/basemaps/      PMTiles archives the crew added
- *
- * The state is written to a new file and moved over the old one, so a crash mid-write leaves the
- * last good copy. A state file that cannot be read whole is kept aside under a dated name and never
- * overwritten; the app starts empty and says so.
- */
+// Field metadata lives in SQLite. Large user files stay in the app's documents directory.
+import { openDatabaseAsync } from 'expo-sqlite'
+import { openFieldStore } from '../persistence/fieldDatabase'
 import { toByteArray } from 'base64-js'
 import { imageBody, maxImage, photoData, imageHint } from '@/lib/fieldNotes/notebook'
 import { Directory, File, Paths, FileMode } from 'expo-file-system'
 import { PMTILES_HEADER_BYTES, readPmtilesHeader, type PmtilesHeader } from '../basemap/pmtilesHeader'
-import { EMPTY_STATE, parseAppState, serializeAppState, type AppState } from './state'
 
 const root = () => new Directory(Paths.document, 'field-review')
 const photosDir = () => new Directory(root(), 'photos')
@@ -27,27 +17,19 @@ function ensure(dir: Directory) {
 
 const safeName = (name: string) => name.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 100) || 'file'
 
-export async function loadState(): Promise<{ state: AppState; notice?: string }> {
-  const file = new File(ensure(root()), 'state.json')
-  if (!file.exists) return { state: EMPTY_STATE }
-  const text = await file.text()
+export async function loadState() {
+  const db = await openDatabaseAsync('field-library.db', { useNewConnection: true })
+  const close = () => db.closeAsync()
   try {
-    return { state: parseAppState(text) }
+    const store = await openFieldStore(db, async () => {
+      const file = new File(ensure(root()), 'state.json')
+      return file.exists ? file.text() : null
+    })
+    return { ...store, close }
   } catch (error) {
-    const aside = new File(root(), `state-unreadable-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)
-    file.copySync(aside)
-    return {
-      state: EMPTY_STATE,
-      notice: `Saved data could not be read (${(error as Error).message}) and was kept aside as ${aside.name}. The app started empty.`,
-    }
+    await close()
+    throw error
   }
-}
-
-export async function saveState(state: AppState): Promise<void> {
-  const dir = ensure(root())
-  const next = new File(dir, 'state.next.json')
-  await next.write(serializeAppState(state))
-  await next.move(new File(dir, 'state.json'), { overwrite: true })
 }
 
 export async function loadImage(name: string) {

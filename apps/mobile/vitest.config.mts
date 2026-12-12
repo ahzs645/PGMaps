@@ -5,6 +5,9 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   resolve: {
     alias: {
+      '@pgmaps/geo-toolkit/scales/color': fileURLToPath(
+        new URL('../../packages/geo-toolkit/src/scales/color.ts', import.meta.url),
+      ),
       '@pgmaps/geo-toolkit/index-lab/scoring': fileURLToPath(
         new URL('../../packages/geo-toolkit/src/index-lab/scoring.ts', import.meta.url),
       ),

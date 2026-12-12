@@ -35,9 +35,19 @@ describe('updates in the app config', () => {
     expect(easProjectId(` ${ID} `)).toBe(ID)
     expect(() => easProjectId('my-project')).toThrow(/not a UUID/)
   })
+
+  it('keeps the EAS build link without accepting an update on TestFlight', () => {
+    expect(updatesSettings(ID, 'production', true)).toEqual({
+      eas: { projectId: ID },
+      updates: { enabled: false, checkAutomatically: 'NEVER', fallbackToCacheTimeout: 0 },
+    })
+  })
 })
 
-function client(check: Awaited<ReturnType<UpdateClient['checkForUpdateAsync']>> | Error, fetch?: Awaited<ReturnType<UpdateClient['fetchUpdateAsync']>> | Error) {
+function client(
+  check: Awaited<ReturnType<UpdateClient['checkForUpdateAsync']>> | Error,
+  fetch?: Awaited<ReturnType<UpdateClient['fetchUpdateAsync']>> | Error,
+) {
   const calls: string[] = []
   const c: UpdateClient = {
     async checkForUpdateAsync() {
@@ -69,13 +79,19 @@ describe('a check the crew starts', () => {
   })
 
   it('downloads a rollback although it is not "available"', async () => {
-    const { c } = client({ isAvailable: false, isRollBackToEmbedded: true }, { isNew: false, isRollBackToEmbedded: true })
+    const { c } = client(
+      { isAvailable: false, isRollBackToEmbedded: true },
+      { isNew: false, isRollBackToEmbedded: true },
+    )
     expect(await checkAndDownload(c)).toEqual({ kind: 'downloaded', rollback: true })
   })
 
   it('reports no connection as a failure, never throwing', async () => {
     const offline = await checkAndDownload(client(Error('The Internet connection appears to be offline')).c)
-    expect(offline).toEqual({ kind: 'failed', message: 'Could not reach the update server. The Internet connection appears to be offline.' })
+    expect(offline).toEqual({
+      kind: 'failed',
+      message: 'Could not reach the update server. The Internet connection appears to be offline.',
+    })
     const broken = await checkAndDownload(client({ isAvailable: true }, Error('')).c)
     expect(broken).toEqual({ kind: 'failed', message: 'Could not download the update. No reason was given.' })
   })
@@ -99,6 +115,12 @@ const base: Running = {
 }
 
 describe('the About section', () => {
+  it('gives testers the installed iOS build number even when updates are disabled', () => {
+    const about = aboutView({ ...base, variant: 'TestFlight', enabled: false, buildNumber: '42' }, { kind: 'idle' })
+    expect(about.rows[0].detail).toBe('Version 0.1.0 (42) · TestFlight build')
+    expect(about.action).toBeNull()
+  })
+
   it('says updates are off and offers nothing when the build has none', () => {
     const v = aboutView({ ...base, enabled: false }, { kind: 'idle' })
     expect(v.rows).toEqual([
@@ -124,7 +146,10 @@ describe('the About section', () => {
 
   it('offers the restart only once an update is downloaded, and only as the crew’s press', () => {
     expect(aboutView(base, { kind: 'checking' }).action).toMatchObject({ kind: 'check', disabled: true })
-    expect(aboutView(base, { kind: 'pending', rollback: false }).action).toMatchObject({ kind: 'restart', disabled: false })
+    expect(aboutView(base, { kind: 'pending', rollback: false }).action).toMatchObject({
+      kind: 'restart',
+      disabled: false,
+    })
     expect(aboutView(base, { kind: 'pending', rollback: true }).action?.detail).toMatch(/code this build was made with/)
     expect(aboutView(base, { kind: 'restarting' }).action).toMatchObject({ kind: 'restart', disabled: true })
     expect(aboutView(base, { kind: 'failed', message: 'Could not reach the update server.' }).action?.detail).toBe(

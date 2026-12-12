@@ -51,6 +51,7 @@ function reason(error: unknown): string {
 /** The build and the code it runs, as `expo-updates` and the app config report them. */
 export interface Running {
   version: string
+  buildNumber?: string | null
   variant: string
   /** `Updates.isEnabled`: false in a build made before the EAS project existed. */
   enabled: boolean
@@ -95,7 +96,10 @@ export function shortDate(date: Date): string {
 
 /** The packs sheet's About section. */
 export function aboutView(running: Running, activity: UpdateActivity): AboutView {
-  const rows: AboutRow[] = [{ title: 'PGMaps Field', detail: `Version ${running.version} · ${running.variant} build` }]
+  const build = running.buildNumber ? ` (${running.buildNumber})` : ''
+  const rows: AboutRow[] = [
+    { title: 'PGMaps Field', detail: `Version ${running.version}${build} · ${running.variant} build` },
+  ]
   if (running.development)
     return {
       rows: [...rows, { title: 'Code', detail: 'From the development server' }],
@@ -137,17 +141,34 @@ export function aboutView(running: Running, activity: UpdateActivity): AboutView
         footer: notes.join(' '),
       }
     case 'restarting':
-      return { rows, action: { kind: 'restart', label: 'Restarting…', detail: '', disabled: true }, footer: notes.join(' ') }
+      return {
+        rows,
+        action: { kind: 'restart', label: 'Restarting…', detail: '', disabled: true },
+        footer: notes.join(' '),
+      }
     case 'checking':
-      return { rows, action: { kind: 'check', label: 'Checking for an update…', detail: '', disabled: true }, footer: notes.join(' ') }
+      return {
+        rows,
+        action: { kind: 'check', label: 'Checking for an update…', detail: '', disabled: true },
+        footer: notes.join(' '),
+      }
     case 'current':
       return {
         rows,
-        action: { kind: 'check', label: 'Check for an update', detail: `Up to date at ${shortDate(activity.at)}.`, disabled: false },
+        action: {
+          kind: 'check',
+          label: 'Check for an update',
+          detail: `Up to date at ${shortDate(activity.at)}.`,
+          disabled: false,
+        },
         footer: notes.join(' '),
       }
     case 'failed':
-      return { rows, action: { kind: 'check', label: 'Check for an update', detail: activity.message, disabled: false }, footer: notes.join(' ') }
+      return {
+        rows,
+        action: { kind: 'check', label: 'Check for an update', detail: activity.message, disabled: false },
+        footer: notes.join(' '),
+      }
     case 'idle':
       return {
         rows,

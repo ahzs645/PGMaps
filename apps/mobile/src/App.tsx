@@ -1,4 +1,8 @@
-import { FieldLibrary, shareMap, useIncomingFieldLink } from './field/FieldLibrary'
+import { Boundary } from './features/diagnostics/Boundary'
+import { FieldLibrary, shareMap } from './features/forms/FieldLibrary'
+import { pickIncoming, reviewField } from './features/field/incoming'
+import { useInbox } from './navigation/useInbox'
+import { useNavigation } from './navigation/useNavigation'
 import type { MapCamera } from '@/lib/mapApps/links'
 import { useSheetLibrary } from './field/useSheetLibrary'
 import { SurveyTools, useSurvey, surveyHint } from './field/SurveyTools'
@@ -12,7 +16,7 @@ import type { PhoneObservation } from './observations/model'
 import { validSurvey, surveyId, type Survey } from './field/survey'
 import { boundsOf, onSheet } from './field/sheets'
 import { randomUUID } from 'expo-crypto'
-import * as DocumentPicker from 'expo-document-picker'
+import { importPack, importArchive } from './features/field/maps'
 import * as Sharing from 'expo-sharing'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -25,7 +29,7 @@ import { cableLayoutSelfCheck } from './cableLayout/selfCheck'
 import { FieldMap, type FieldMapHandle } from './components/FieldMap'
 import { ObservationsSheet } from './components/ObservationsSheet'
 import { PacksSheet } from './components/PacksSheet'
-import { RecordSheet, type RecordTarget } from './components/RecordSheet'
+import { RecordSheet } from './components/RecordSheet'
 import { haptic } from './components/haptics'
 import { ActionButton, Notice, PackBar, PositionLine, RoundButton } from './components/MapChrome'
 import { useTheme } from './components/theme'
@@ -34,18 +38,8 @@ import { useLocation } from './location/useLocation'
 import { exportFileName, observationsKml } from './observations/exportKml'
 import { observationsKmz } from './observations/kmz'
 import { issueBounds } from './pack/mapFeatures'
-import { kmzDocument } from './shared/roadDesigner'
-import {
-  addBasemap,
-  basemapUri,
-  deleteBasemap,
-  deletePhoto,
-  photoBytes,
-  photoUri,
-  readPicked,
-  writeExport,
-} from './storage/expoStorage'
-import { withObservation, withoutObservation, withoutPack, withPack } from './storage/state'
+import { basemapUri, deleteBasemap, deletePhoto, photoBytes, photoUri, writeExport } from './storage/expoStorage'
+import { withObservation, withoutObservation, withoutPack } from './storage/state'
 import { MapNavigation } from './components/native/MapNavigation'
 import { useMapWorkspace } from './maps/useMapWorkspace'
 import { areaStyle } from './offline/files'
@@ -59,7 +53,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="auto" />
-      <MapWorkspace />
+      <Boundary>
+        <MapWorkspace />
+      </Boundary>
     </SafeAreaProvider>
   )
 }
@@ -80,7 +76,7 @@ function useCableLayoutSelfCheck() {
 }
 
 function MapWorkspace() {
-  const { state, packs, update, notice, setNotice, flush } = useAppStore()
+  const { state, packs, update, notice, setNotice, flush, reopen } = useAppStore()
   const updates = useAppUpdates(flush)
   const phone = useLocation()
   const tracking = useTracking(update)
@@ -91,10 +87,10 @@ function MapWorkspace() {
   const { draft } = tools
   const map = useRef<FieldMapHandle>(null)
   const [placing, setPlacing] = useState(false)
-  const [target, setTarget] = useState<RecordTarget | null>(null)
+  const navigation = useNavigation()
+  const { sheet, setSheet, target, setTarget } = navigation
   const [photoPoint, markPhotoPoint] = useState<Coordinate | null>(null)
   const [project, setProject] = useState(newAssets)
-  const [sheet, setSheet] = useState<'packs' | 'observations' | 'measure' | null>(null)
   const [busy, setBusy] = useState(false)
   const theme = useTheme()
   const dark = useColorScheme() === 'dark'
@@ -109,7 +105,7 @@ function MapWorkspace() {
     state,
     update,
     position: location.fix ? { lat: location.fix.lat, lng: location.fix.lon } : undefined,
-    fieldBusy: !!(target || sheet || busy || library.importing || placing || draft),
+    navigation,
     onField: () => {
       const b = pdf ? boundsOf(pdf.corners) : issueBounds(active)
       if (b) map.current?.fit(b)
@@ -128,9 +124,9 @@ function MapWorkspace() {
     setSheet(null)
     workspace.openShared(camera)
   }
-  useIncomingFieldLink(
+  const inbox = useInbox(
     !!state &&
-      !sheet &&
+      (!sheet || sheet === 'observations') &&
       !busy &&
       !target &&
       !draft &&
@@ -138,9 +134,26 @@ function MapWorkspace() {
       !workspace.panel &&
       !library.importing &&
       !workspace.downloads.progress,
-    update,
-    showShared,
+    sheet === 'observations',
+    async (item) => {
+      if (!state) return
+      if (item.kind === 'map') return workspace.open(item.destination.id, item.destination.camera)
+      if (item.kind !== 'notes') return reviewField(item, update, showShared)
+      const notes = await openNotes(item, state, update)
+      if (!notes) return
+      setSheet(null)
+      const bounds = noteBounds(notes)
+      if (bounds[0] === bounds[2] && bounds[1] === bounds[3]) map.current?.centre(bounds[0], bounds[1])
+      else map.current?.fit(bounds)
+      setNotice(`Opened ${notes.length} field ${notes.length === 1 ? 'note' : 'notes'}. Tap Notes to see all.`)
+    },
   )
+  function pick(kind: 'notes' | 'form') {
+    void exchange(async () => {
+      const item = await pickIncoming(kind)
+      if (item) inbox.add(item)
+    })
+  }
   const controlsHidden = !!(sheet || target || workspace.panel)
 
   const mapStyle = useMemo(() => {
@@ -173,53 +186,18 @@ function MapWorkspace() {
 
   const openPack = () =>
     run(async () => {
-      const picked = await DocumentPicker.getDocumentAsync({
-        type: [
-          'application/vnd.google-earth.kml+xml',
-          'application/vnd.google-earth.kmz',
-          'application/xml',
-          'text/xml',
-          '*/*',
-        ],
-        copyToCacheDirectory: true,
-        multiple: false,
-      })
-      if (picked.canceled || !picked.assets[0]) return
-      const asset = picked.assets[0]
-      const read = await readPicked(asset.uri)
-      const kml = read.text ?? (await kmzDocument(read.bytes!))
-      const opened: { result?: ReturnType<typeof withPack> } = {}
-      await update((s) => {
-        opened.result = withPack(s, asset.name, kml, new Date())
-        return opened.result.state
-      })
-      const { pack, replaced } = opened.result!
+      const result = await importPack(update)
+      if (!result) return
       haptic.done()
-      setNotice(
-        replaced
-          ? `${pack.issue.label} was already open; it now reads from ${asset.name}.`
-          : `Opened ${pack.issue.label}.`,
-      )
+      setNotice(result.message)
       setSheet(null)
-      const bounds = issueBounds(pack.issue)
+      const bounds = issueBounds(result.issue)
       if (bounds) setTimeout(() => map.current?.fit(bounds), 300)
     })
-
   const addArchive = () =>
     run(async () => {
-      const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false })
-      if (picked.canceled || !picked.assets[0]) return
-      const { file, header } = await addBasemap(picked.assets[0].uri, picked.assets[0].name)
-      await update((s) => ({
-        ...s,
-        activeArea: undefined,
-        basemaps: [
-          ...s.basemaps.filter((b) => b.file !== file),
-          { file, tileType: header.tileType, addedAt: new Date().toISOString() },
-        ],
-        basemap: { kind: 'pmtiles', file, tileType: header.tileType },
-      }))
-      map.current?.fit(header.bounds)
+      const bounds = await importArchive(update)
+      if (bounds) map.current?.fit(bounds)
     })
 
   const share = (kind: 'kml' | 'kmz') =>
@@ -275,7 +253,14 @@ function MapWorkspace() {
   if (!state)
     return (
       <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-        {notice ? <Text style={{ padding: 24, color: theme.label }}>{notice}</Text> : <ActivityIndicator />}
+        {notice ? (
+          <>
+            <Text style={{ padding: 24, color: theme.label }}>{notice}</Text>
+            <ActionButton symbol="retry" label="Try again" onPress={reopen} />
+          </>
+        ) : (
+          <ActivityIndicator />
+        )}
       </View>
     )
 
@@ -558,7 +543,12 @@ function MapWorkspace() {
       <ObservationsSheet
         library={
           <>
-            <FieldLibrary forms={state.forms ?? []} update={update} show={showShared} />
+            <FieldLibrary
+              forms={state.forms ?? []}
+              update={update}
+              pick={() => pick('form')}
+              preview={(url) => inbox.add({ kind: 'field', url, pasted: true })}
+            />
             <OfflineProject
               state={state}
               assets={project}
@@ -596,17 +586,7 @@ function MapWorkspace() {
           map.current?.fit(boundsOf(s.points))
         }}
         onRemoveShape={tools.remove}
-        onOpen={() =>
-          void exchange(async () => {
-            const notes = await openNotes(state, update)
-            if (!notes) return
-            setSheet(null)
-            const bounds = noteBounds(notes)
-            if (bounds[0] === bounds[2] && bounds[1] === bounds[3]) map.current?.centre(bounds[0], bounds[1])
-            else map.current?.fit(bounds)
-            setNotice(`Opened ${notes.length} field ${notes.length === 1 ? 'note' : 'notes'}. Tap Notes to see all.`)
-          })
-        }
+        onOpen={() => pick('notes')}
         onExport={(id) =>
           Alert.alert(
             id ? 'Share this item?' : 'Share all field notes?',

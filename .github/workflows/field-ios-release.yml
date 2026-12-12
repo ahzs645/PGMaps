@@ -1,0 +1,90 @@
+name: Field iOS release
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Check a candidate, build on Expo, or submit an existing build to TestFlight
+        type: choice
+        required: true
+        default: check
+        options: [check, build, submit]
+      build_id:
+        description: Expo build UUID (submit only)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: field-ios-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Restrict signed operations to main
+        env:
+          ACTION: ${{ inputs.action }}
+          BUILD_ID: ${{ inputs.build_id }}
+        run: |
+          if [[ "$ACTION" != check && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Choose main to build or submit."
+            exit 1
+          fi
+          if [[ "$ACTION" == submit ]]; then
+            [[ "$BUILD_ID" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]] || {
+              echo "::error::Enter the exact Expo build UUID to submit."
+              exit 1
+            }
+          elif [[ -n "$BUILD_ID" ]]; then
+            echo "::error::A build UUID is only used with submit."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Get shared sources and project test fixtures
+        run: git submodule update --init --depth 1 packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague
+      - name: Install the standalone app
+        run: npm --prefix apps/mobile ci
+      - name: Check field and project workflows
+        run: |
+          npm --prefix apps/mobile run typecheck
+          npm --prefix apps/mobile test
+      - name: Compile and inspect the unsigned iOS Release app
+        if: inputs.action == 'check'
+        run: npm --prefix apps/mobile run testflight:native
+      - name: Build a signed app on Expo
+        if: inputs.action == 'build'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          : "${EXPO_TOKEN:?Configure the EXPO_TOKEN Actions secret first}"
+          npm --prefix apps/mobile run testflight:build -- --non-interactive --wait --message "$GITHUB_SHA"
+      - name: Verify and submit the selected PGMaps Field build
+        if: inputs.action == 'submit'
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          BUILD_ID: ${{ inputs.build_id }}
+          APP_VARIANT: production
+          PGMAPS_FIELD_TESTFLIGHT: '1'
+        run: |
+          : "${EXPO_TOKEN:?Configure the EXPO_TOKEN Actions secret first}"
+          set -o pipefail
+          npx --yes eas-cli@28.3.1 build:view "$BUILD_ID" --json |
+            jq -e --arg id "$BUILD_ID" '
+              .id == $id and .app.id == "b4cc3fd6-0fc7-4981-a03a-1c0282c5589b" and
+              .appIdentifier == "com.ahmadjalil.pgmaps" and .buildProfile == "testflight" and
+              .platform == "IOS" and .distribution == "STORE" and .status == "FINISHED"
+            ' || { echo "::error::Expected a completed PGMaps Field TestFlight build."; exit 1; }
+          npm run testflight:submit -- --id "$BUILD_ID" --non-interactive --wait

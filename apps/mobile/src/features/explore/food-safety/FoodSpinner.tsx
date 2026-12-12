@@ -3,12 +3,12 @@ import { useCallback, useMemo, useState } from 'react'
 import { DINING_CATEGORIES, ROULETTE_CATEGORIES, type RouletteCategory } from '@/maps/foodmap/dining'
 import type { HazardRating } from '@/maps/foodmap/types'
 import { sampleWheel, wheelChoices, wheelSizes } from '@/lib/mapApps/wheel'
-import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
-import { Supporting } from '../components/native/Supporting'
-import { Wheel } from '../widgets/Wheel'
-import { haptic } from '../components/haptics'
+import { RowIcon, ROW_ICONS } from '../../../components/native/RowIcon'
+import { Supporting } from '../../../components/native/Supporting'
+import { Wheel } from '../../../widgets/Wheel'
+import { haptic } from '../../../components/haptics'
 import { foodChoices } from './foodChoices'
-import type { ToolProps } from './registry'
+import type { ToolProps } from '../../../tools/registry'
 
 const ratings: HazardRating[] = ['Low', 'Moderate', 'High', 'Unknown']
 const toggle = <T,>(values: T[], value: T) =>

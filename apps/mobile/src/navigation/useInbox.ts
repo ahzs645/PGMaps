@@ -1,0 +1,47 @@
+import { releaseDocument } from '../native/documents'
+import { record } from '../features/diagnostics/log'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Alert, Linking } from 'react-native'
+import { enqueue, fromLibrary, incomingLink, type Incoming } from './inbox'
+
+export function useInbox(ready: boolean, libraryOpen: boolean, handle: (request: Incoming) => Promise<void>) {
+  const [queue, setQueue] = useState<Incoming[]>([])
+  const running = useRef(false)
+  const add = useCallback((request: Incoming) => setQueue((q) => enqueue(q, request)), [])
+  useEffect(() => {
+    let active = true
+    const receive = (url: string | null | undefined) => {
+      const request = url && incomingLink(url)
+      if (active && request) add(request)
+    }
+    const sub = Linking.addEventListener('url', (e) => receive(e.url))
+    void Linking.getInitialURL()
+      .then(receive)
+      .catch(() => {})
+    return () => {
+      active = false
+      sub.remove()
+    }
+  }, [add])
+
+  const first = libraryOpen ? queue.find(fromLibrary) : queue[0]
+  useEffect(() => {
+    if (!ready || !first || running.current) return
+    running.current = true
+    void handle(first)
+      .catch((e) => {
+        record('incoming')
+        return new Promise<void>((resolve) =>
+          Alert.alert('Cannot open item', e instanceof Error ? e.message : 'Try opening the item again.', [
+            { text: 'OK', onPress: () => resolve() },
+          ]),
+        )
+      })
+      .finally(() => {
+        if (first.kind === 'notes' || first.kind === 'form') releaseDocument(first.url)
+        running.current = false
+        setQueue((q) => q.filter((item) => item !== first))
+      })
+  }, [ready, first, handle])
+  return { add, pending: queue.length }
+}

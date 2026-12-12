@@ -4,17 +4,14 @@ import { easProjectId, updatesSettings } from './src/updates/updatesConfig.ts'
 /**
  * One app, three variants that install side by side (as T3 Code's mobile app does): a development
  * client, an internal preview and the release. `APP_VARIANT` picks one; it defaults to production.
- * The identifiers are placeholders until the owner registers the app (the desktop app is
- * `com.pgmaps.desktop`).
+ * TestFlight uses the production app's identity, with updates off for a reproducible test.
  */
 type AppVariant = 'development' | 'preview' | 'production'
 
-/**
- * The EAS project that serves this app's over-the-air updates (README, "Updates"). Empty until the
- * owner runs `eas init`: then paste the id it prints here (or set `PGMAPS_FIELD_EAS_PROJECT_ID`).
- * With none, updates are off and the app asks no update server anything.
- */
-const EAS_PROJECT_ID = ''
+// Public project identity. Keep the variant schemes stable when linking Expo.
+const EAS_PROJECT_ID = 'b4cc3fd6-0fc7-4981-a03a-1c0282c5589b'
+const IOS_BUNDLE_ID = 'com.ahmadjalil.pgmaps'
+const APPLE_TEAM_ID = '6347A46LMY'
 
 function appVariant(value: string | undefined): AppVariant {
   if (value === undefined || value === '') return 'production'
@@ -28,28 +25,36 @@ const VARIANTS = {
   production: { name: 'PGMaps Field', id: 'com.pgmaps.mobile', scheme: 'pgmaps-field' },
 } as const
 
-const variantName = appVariant(process.env.APP_VARIANT)
-const variant = VARIANTS[variantName]
-
-// Shown by the system when the app first asks. Each says what the access is for and that nothing
-// leaves the phone until the crew shares an export.
+// Only ask for the permissions used by the selected action. Online maps request the visible area.
 const LOCATION =
-  'PGMaps Field shows your position on the issued road and places the observations you record there. Your position stays on this phone unless you share an export.'
+  'Show your position, find nearby places and locate field notes. Online map providers receive requests for the area you view.'
 const CAMERA =
-  'PGMaps Field uses the camera to take a photo you attach to a field observation. Photos stay on this phone unless you share an export.'
+  'Take pictures to attach to your field notes. Shared projects can include the photos and their locations.'
 const PHOTOS =
-  'PGMaps Field lets you attach a photo from your library to a field observation. Only the photo you choose is copied, and it stays on this phone unless you share an export.'
+  'Attach selected photos to your observations. PGMaps uses their location when available to align them with the terrain.'
 
 export default function config({ config: given }: ConfigContext): ExpoConfig {
+  const variantName = appVariant(process.env.APP_VARIANT)
+  const variant = VARIANTS[variantName]
+  const testflight = process.env.PGMAPS_FIELD_TESTFLIGHT === '1'
+  const registeredId = process.env.PGMAPS_FIELD_IOS_BUNDLE_ID?.trim() || IOS_BUNDLE_ID
+  const bundleIdentifier = variantName === 'production' ? registeredId : variant.id
   const projectId = easProjectId(
     process.env.PGMAPS_FIELD_EAS_PROJECT_ID,
     (given.extra?.eas as { projectId?: string } | undefined)?.projectId,
     EAS_PROJECT_ID,
   )
-  const { updates, eas } = updatesSettings(projectId, variantName)
+  if (testflight) {
+    if (variantName !== 'production') throw Error('TestFlight requires APP_VARIANT=production.')
+    if (bundleIdentifier !== IOS_BUNDLE_ID)
+      throw Error('TestFlight requires the registered iOS bundle ID ' + IOS_BUNDLE_ID)
+    if (projectId !== EAS_PROJECT_ID) throw Error('TestFlight requires the linked @firstform/pgmaps Expo project.')
+  }
+  const { updates, eas } = updatesSettings(projectId, variantName, testflight)
   return {
     name: variant.name,
-    slug: 'pgmaps-field',
+    owner: 'firstform',
+    slug: 'pgmaps',
     version: '0.1.0',
     scheme: variant.scheme,
     orientation: 'default',
@@ -63,7 +68,8 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
     // PGMaps' own mark (`public/favicon.svg`), full-bleed: iOS and Android cut their own corners.
     icon: './assets/icon.png',
     ios: {
-      bundleIdentifier: variant.id,
+      bundleIdentifier,
+      ...(bundleIdentifier === IOS_BUNDLE_ID ? { appleTeamId: APPLE_TEAM_ID } : {}),
       supportsTablet: true,
       infoPlist: {
         NSLocationWhenInUseUsageDescription: LOCATION,
@@ -81,18 +87,22 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
       blockedPermissions: ['android.permission.RECORD_AUDIO'],
     },
     plugins: [
-      // Expo applies the dev launcher's plugin whenever expo-dev-client is installed, so every variant's
-      // Info.plist carries its local-network string (README, "Before a store release").
-      // `toolsButton: false`: the dev menu's floating gear sat on the pack bar and on a sheet's Save.
-      // The menu still opens with a shake (in a simulator, Device → Shake).
-      ['expo-dev-client', { toolsButton: false, skipOnboarding: true }],
+      // Info.plist mods run in reverse registration order. Filter after the two plugins below.
+      ...(variantName === 'development' ? [] : ['./plugins/withReleasePermissions.js']),
+      'expo-task-manager',
+      // The gear covered Save. Only development clients need the extra launcher scheme.
+      [
+        'expo-dev-client',
+        variantName === 'development' ? { toolsButton: false, skipOnboarding: true } : { addGeneratedScheme: false },
+      ],
+      ['expo-splash-screen', { backgroundColor: '#0ea5e9', image: './assets/adaptive-icon.png', imageWidth: 208 }],
       '@maplibre/maplibre-react-native',
       [
         'expo-location',
         {
           locationWhenInUsePermission: LOCATION,
           locationAlwaysAndWhenInUsePermission:
-            'A background track you start records your route while the screen is locked. Return to Measurements to stop. Tracks stay on this device until you share them.',
+            'Keep recording a GPS track you start while the screen is locked or you use another app. Return to Measurements to stop recording.',
           locationAlwaysPermission: false,
           motionUsagePermission: false,
           locationFullAccuracyPermission: false,
@@ -104,6 +114,6 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
       ],
       ['expo-image-picker', { cameraPermission: CAMERA, photosPermission: PHOTOS, microphonePermission: false }],
     ],
-    extra: { appVariant: variantName, ...(eas ? { eas } : {}) },
+    extra: { appVariant: variantName, ...(testflight ? { testflight: true } : {}), ...(eas ? { eas } : {}) },
   }
 }

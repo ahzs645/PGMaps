@@ -1,5 +1,5 @@
 import { validMap, type StoredMap } from '../projects/archive'
-import type { MapAppId } from '@/lib/mapApps/catalogue'
+import { supportsSnapshot, type MapAppId } from '@/lib/mapApps/catalogue'
 import type { ReportTrend, StoryChapter } from '@/lib/mapApps/insights'
 import type { Place } from '@/lib/mapApps/places'
 import type { Board } from '../tools/schedule'
@@ -41,8 +41,7 @@ export function savedBoard(places: Place[]) {
  * Optional basemap tiles still follow the visible viewport and normal transfer limits. */
 export function selectTool(view: View, mode: MapAppId, snapshot: ToolSnapshot): Selection {
   const { kind } = snapshot
-  if (kind !== mode && !(mode === 'explorer' && (kind === 'parks' || kind === 'transit')))
-    throw Error('Choose a tool on the current map.')
+  if (!supportsSnapshot(mode, kind)) throw Error('Choose a tool on the current map.')
   validateView(view)
   const selection = (name: string, note: string, places: Place[]): Selection => {
     if (!places.length) throw Error('No records to save.')

@@ -9,4 +9,10 @@ dist/
 *.p12
 *.key
 *.mobileprovision
-.env*.local
+*.cer
+*.pem
+*.ipa
+*.xcarchive/
+*.dSYM/
+credentials.json
+.env*

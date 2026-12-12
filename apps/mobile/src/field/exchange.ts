@@ -1,5 +1,4 @@
 import { readPackage } from '@/lib/fieldNotes/packageReader'
-import * as DocumentPicker from 'expo-document-picker'
 import * as Sharing from 'expo-sharing'
 import { randomUUID } from 'expo-crypto'
 import { File } from 'expo-file-system'
@@ -55,10 +54,12 @@ export async function shareGpx(state: AppState) {
   const uri = await writeExport('Field-' + Date.now() + '.gpx', data)
   await Sharing.shareAsync(uri, { mimeType: 'application/gpx+xml', dialogTitle: 'Share GPX' })
 }
-export async function openNotes(state: AppState, update: (edit: (s: AppState) => AppState) => Promise<void>) {
-  const pick = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true })
-  if (pick.canceled) return
-  const file = new File(pick.assets[0].uri)
+export async function openNotes(
+  asset: { url: string; name: string },
+  state: AppState,
+  update: (edit: (s: AppState) => AppState) => Promise<void>,
+) {
+  const file = new File(asset.url)
   if (file.size > maxFile) throw Error(largeFile)
   const at = new Date().toISOString()
   async function openPackage() {
@@ -71,9 +72,7 @@ export async function openNotes(state: AppState, update: (edit: (s: AppState) =>
       await db.closeAsync()
     }
   }
-  const notes = /\.gpkg$/i.test(pick.assets[0].name)
-    ? await openPackage()
-    : openMappingFile(await file.text(), randomUUID, at)
+  const notes = /\.gpkg$/i.test(asset.name) ? await openPackage() : openMappingFile(await file.text(), randomUUID, at)
   return installNotes(notes, state, update)
 }
 export async function installNotes(

@@ -17,6 +17,7 @@ import { useTheme } from './theme'
 type SymbolName = SymbolViewProps['name']
 
 const SYMBOLS = {
+  retry: { ios: 'arrow.clockwise', android: 'refresh' },
   measure: { ios: 'ruler', android: 'straighten' },
   undo: { ios: 'arrow.uturn.backward', android: 'undo' },
   save: { ios: 'checkmark', android: 'check' },

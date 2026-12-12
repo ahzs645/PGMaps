@@ -55,19 +55,20 @@ const LINT_ROOTS = ['src/', 'packages/geo-toolkit/src/']
 const LINT_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs)$/
 const FORMAT_RULES = [
   { root: 'src/', ext: /\.(ts|tsx|css)$/ },
+  { root: 'packages/map-apps/', ext: /\.ts$/ },
   { root: 'packages/geo-toolkit/src/', ext: /\.(ts|tsx|css|mjs)$/ },
   { root: 'packages/geo-toolkit/scripts/', ext: /\.(ts|tsx|css|mjs)$/ },
   { root: 'packages/geo-toolkit/tests/', ext: /\.(ts|tsx|css|mjs)$/ },
 ]
 // What vitest's `include` (vitest.config.ts) and its module graph start from.
-const VITEST_ROOTS = ['src/', 'packages/geo-toolkit/src/', 'packages/legal-rules/']
+const VITEST_ROOTS = ['src/', 'packages/geo-toolkit/src/', 'packages/legal-rules/', 'packages/map-apps/']
 const VITEST_INPUTS = /\.(ts|tsx|js|jsx|mjs|json|css)$/
 
 // Whether the core type check (scripts/core-typecheck) may be affected. Which files it reaches is
 // known only by compiling them, which is the check itself (about 20 s), so any TypeScript source it
 // could import runs it: never fewer files than it reaches, sometimes more.
 const CORE_INPUTS = ['scripts/core-typecheck/', 'tsconfig.core.json']
-const CORE_SOURCE_ROOTS = ['src/', 'packages/geo-toolkit/src/', 'packages/legal-rules/']
+const CORE_SOURCE_ROOTS = ['src/', 'packages/geo-toolkit/src/', 'packages/legal-rules/', 'packages/map-apps/']
 
 const under = (file, roots) => roots.some((root) => (root.endsWith('/') ? file.startsWith(root) : file === root))
 const isTest = (file) => /\.test\.(ts|tsx|mjs|js)$/.test(file)
@@ -158,7 +159,9 @@ export function planChecks(changed, context) {
     })
   } else skipped.push({ name: 'node --test', why: 'no changed script under scripts/ has a .test.mjs beside it' })
 
-  const mobileChanged = files.filter((file) => file.startsWith('apps/mobile/') || context.mobileImports.includes(file))
+  const mobileChanged = files.filter(
+    (file) => file.startsWith('apps/mobile/') || file.startsWith('packages/map-apps/') || context.mobileImports.includes(file),
+  )
   if (mobileChanged.length === 0) {
     skipped.push({
       name: 'apps/mobile tests',

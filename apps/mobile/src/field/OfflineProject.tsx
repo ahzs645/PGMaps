@@ -1,9 +1,9 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Alert } from 'react-native'
-import * as DocumentPicker from 'expo-document-picker'
+import { readDocument } from '../native/documents'
 import * as Sharing from 'expo-sharing'
-import { File, FileMode, Paths } from 'expo-file-system'
+import { FileMode } from 'expo-file-system'
 import { maxFile, largeFile } from '@/lib/fieldNotes/notebook'
 import { readFieldPreview } from '@/lib/fieldNotes/scene'
 import {
@@ -48,10 +48,7 @@ export function OfflineProject(props: ProjectProps) {
   const count = Array.from(current.keys()).filter(scope.record).length
   const forms = (state.forms ?? []).filter(scope.template)
   async function load(resource: boolean) {
-    const f = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true })
-    if (f.canceled) return
-    const file = new File(f.assets[0].uri)
-    try {
+    await readDocument('project', async (file) => {
       if (!resource) {
         const reader = projectReader(file.size)
         const handle = file.open(FileMode.ReadOnly)
@@ -78,9 +75,7 @@ export function OfflineProject(props: ProjectProps) {
           { text: 'Replace', onPress: () => set(next) },
         ])
       else set(next)
-    } finally {
-      if (file.uri.startsWith(Paths.cache.uri.replace(/\/$/, '') + '/DocumentPicker/') && file.exists) file.delete()
-    }
+    })
   }
   async function merge(p: FieldProject) {
     const withForms = (s: AppState) => ({ ...s, forms: mergeForms(s.forms ?? [], p.forms) })

@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Alert } from 'react-native'
-import * as DocumentPicker from 'expo-document-picker'
+import { readDocument } from '../native/documents'
 import * as Sharing from 'expo-sharing'
-import { File } from 'expo-file-system'
 import { randomUUID } from 'expo-crypto'
 import { readRevisions, writeRevision, revisionTitle, incomingCopies, type History } from '@/lib/fieldNotes/revisions'
 import { maxFile, largeFile } from '@/lib/fieldNotes/notebook'
@@ -28,12 +27,11 @@ export function TeamFiles({ state, update, busy, run }: Props) {
   const current = entries(state)
   const matches = revision?.notes.filter((n) => current.has(n.id)).length
   async function open() {
-    const f = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true })
-    if (f.canceled) return
-    const file = new File(f.assets[0].uri)
-    if (file.size > maxFile) throw Error(largeFile)
-    preview(readRevisions(await file.text()))
-    pick('0')
+    await readDocument('history', async (file) => {
+      if (file.size > maxFile) throw Error(largeFile)
+      preview(readRevisions(await file.text()))
+      pick('0')
+    })
   }
   async function save() {
     const data = writeRevision(await collectNotes(state), history, new Date().toISOString())

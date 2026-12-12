@@ -20,7 +20,11 @@ export function useAppUpdates(flushWrites: () => Promise<void>): {
     const now = status.currentlyRunning
     return {
       version: Constants.expoConfig?.version ?? 'unknown',
-      variant: String(Constants.expoConfig?.extra?.appVariant ?? 'production'),
+      // EAS increments CFBundleVersion on the builder, independently of the JS manifest.
+      buildNumber: Constants.platform?.ios?.buildNumber,
+      variant: Constants.expoConfig?.extra?.testflight
+        ? 'TestFlight'
+        : String(Constants.expoConfig?.extra?.appVariant ?? 'production'),
       enabled: Updates.isEnabled,
       development: __DEV__,
       embedded: now.isEmbeddedLaunch,
@@ -62,7 +66,10 @@ export function useAppUpdates(flushWrites: () => Promise<void>): {
     void flushWrites()
       .then(() => Updates.reloadAsync())
       .catch((error: unknown) =>
-        setActivity({ kind: 'failed', message: `Could not restart: ${error instanceof Error ? error.message : String(error)}` }),
+        setActivity({
+          kind: 'failed',
+          message: `Could not restart: ${error instanceof Error ? error.message : String(error)}`,
+        }),
       )
   }, [flushWrites])
 

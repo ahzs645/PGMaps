@@ -1,3 +1,4 @@
+import { About } from '../features/settings/About'
 import { SheetLibrary, type LibraryControls } from '../field/SheetLibrary'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { ONLINE_STYLE_CREDIT, pmtilesNote } from '../basemap/styles'
@@ -166,40 +167,11 @@ export function PacksSheet(props: Props) {
         </FieldGroup.Section>
       ) : null}
 
-      <FieldGroup.Section title="About">
-        {props.about.rows.map((row) => (
-          <ListItem key={row.title} supportingText={<Supporting>{row.detail}</Supporting>}>
-            {row.title}
-          </ListItem>
-        ))}
-        {props.about.action ? (
-          <ListItem
-            testID={props.about.action.kind === 'restart' ? 'restart-into-update' : 'check-for-update'}
-            onPress={
-              props.about.action.disabled
-                ? undefined
-                : props.about.action.kind === 'restart'
-                  ? () => {
-                      haptic.press()
-                      props.onRestartIntoUpdate()
-                    }
-                  : () => {
-                      haptic.select()
-                      props.onCheckForUpdate()
-                    }
-            }
-            leading={<RowIcon name={props.about.action.kind === 'restart' ? ROW_ICONS.restart : ROW_ICONS.update} />}
-            supportingText={
-              props.about.action.detail ? <Supporting>{props.about.action.detail}</Supporting> : undefined
-            }
-          >
-            {props.about.action.label}
-          </ListItem>
-        ) : null}
-        <FieldGroup.SectionFooter>
-          <Text>{props.about.footer}</Text>
-        </FieldGroup.SectionFooter>
-      </FieldGroup.Section>
+      <About
+        about={props.about}
+        onCheckForUpdate={props.onCheckForUpdate}
+        onRestartIntoUpdate={props.onRestartIntoUpdate}
+      />
     </Sheet>
   )
 }

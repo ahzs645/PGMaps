@@ -37,11 +37,13 @@ export interface UpdatesSettings {
   eas?: { projectId: string }
 }
 
-export function updatesSettings(projectId: string | null, variant: AppVariant): UpdatesSettings {
-  if (!projectId)
-    // Off: the native module is linked but never starts a request, and the app runs only what its
-    // build holds. `NEVER` as well, so nothing would check even if `enabled` were turned on by hand.
-    return { updates: { enabled: false, checkAutomatically: 'NEVER', fallbackToCacheTimeout: 0 } }
+export function updatesSettings(projectId: string | null, variant: AppVariant, testflight = false): UpdatesSettings {
+  // EAS still needs the project ID to build. Keep each TestFlight build on its embedded code.
+  if (!projectId || testflight)
+    return {
+      updates: { enabled: false, checkAutomatically: 'NEVER', fallbackToCacheTimeout: 0 },
+      ...(projectId ? { eas: { projectId } } : {}),
+    }
   return {
     updates: {
       enabled: true,

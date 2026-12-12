@@ -26,6 +26,7 @@ config.watchFolders = [
   ...new Set([
     ...(config.watchFolders ?? []),
     sharedSrc,
+    path.join(repoRoot, 'packages/map-apps/src'),
     wheel,
     calculations,
     terrain,

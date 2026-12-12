@@ -4,7 +4,7 @@ import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
 import { nearbyRows, distanceLabel, distanceKmToGeometry } from '@/lib/mapApps/proximity'
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Linking, Share } from 'react-native'
-import { MAP_APPS, MAP_TOPICS, mapApp } from '@/lib/mapApps/catalogue'
+import { findMaps, searchable, MAP_TOPICS, mapApp } from '@/lib/mapApps/catalogue'
 import type { Place } from '@/lib/mapApps/places'
 import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
 import { Sheet, useSheetSearch } from '../components/native/Sheet'
@@ -14,9 +14,7 @@ import { DownloadAction, useDownloadForm } from '../offline/DownloadPanels'
 import type { Workspace } from './useMapWorkspace'
 
 function Catalogue({ w, search }: { w: Workspace; search: string }) {
-  const apps = MAP_APPS.filter((d) =>
-    [d.title, d.topic, d.summary].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
-  )
+  const apps = findMaps(search)
   return (
     <>
       {!apps.length ? (
@@ -149,7 +147,7 @@ function Results({ w }: { w: Workspace }) {
   const sortable =
     w.features.points.features.length + w.features.shapes.features.length > 0 && !w.pending && !w.previous
   const rows =
-    (!w.offline || w.offline.records > 0) && w.app.id !== 'parcelmap' && !w.pending ? (
+    (!w.offline || w.offline.records > 0) && searchable(w.app) && !w.pending ? (
       <FieldGroup.Section title={w.results.length.toLocaleString() + (w.results.length === 1 ? ' result' : ' results')}>
         {!w.results.length ? <Text>No matches. Check the search and active layers.</Text> : null}
         {ordered.map(({ place: item, row: i, km }, rank) => (
@@ -328,7 +326,7 @@ export function MapPanels({ workspace: w }: { workspace: Workspace }) {
       search={
         w.panel === 'maps'
           ? { value: mapSearch, prompt: 'Find a map', onChange: setSearch }
-          : w.panel === 'results' && (!w.offline || w.offline.records > 0) && w.app.id !== 'parcelmap'
+          : w.panel === 'results' && (!w.offline || w.offline.records > 0) && searchable(w.app)
             ? { value: resultsSearch, prompt: 'Search names and details', onChange: w.setQuery }
             : undefined
       }

@@ -3,11 +3,11 @@ import type { View } from '../offline/area'
 import type { ToolSnapshot } from '../offline/toolSnapshots'
 import type { ColourChoice } from '@/lib/mapApps/colours'
 import type { ComponentType } from 'react'
-import type { MapAppId } from '@/lib/mapApps/catalogue'
+import { toolsFor, type ToolId, type MapApp } from '@/lib/mapApps/catalogue'
 import type { Place } from '@/lib/mapApps/places'
 import type { MapCamera } from '@/lib/mapApps/links'
 import type { MapFilter } from '@/lib/mapApps/insights'
-import { FoodSpinner } from './FoodSpinner'
+import { FoodSpinner } from '../features/explore/food-safety/FoodSpinner'
 import { Inspections, Canue, Census, BasinHistory } from './AreaTools'
 import { Crime, Chargers } from './Filters'
 import { Stories } from './Stories'
@@ -42,7 +42,7 @@ export type ToolProps = {
   save(place: Place): void
 }
 export type MapTool = {
-  id: string
+  id: ToolId
   title: string
   summary: string
   icon: keyof typeof import('../components/native/RowIcon').ROW_ICONS
@@ -51,118 +51,27 @@ export type MapTool = {
   preview?: 'chart' | 'map'
   Panel: ComponentType<ToolProps>
 }
-const spinner: MapTool = {
-  id: 'food-spinner',
-  title: 'Food spinner',
-  summary: 'Spin to choose a place to eat',
-  icon: 'dining',
-  Panel: FoodSpinner,
+// Presentation bindings are native only. The shared definitions own membership,
+// ordering, preview style, tool labels and compatible offline snapshots.
+type Binding = Pick<MapTool, 'icon' | 'Panel' | 'accepts' | 'shortcut'>
+const bindings: Record<ToolId, Binding> = {
+  'food-spinner': { icon: 'dining', Panel: FoodSpinner, shortcut: 'dining' },
+  inspections: { icon: 'compare', Panel: Inspections, accepts: (p) => p.layer === 'Food' },
+  parks: { icon: 'trail', Panel: Parks, accepts: (p) => ['Parks', 'Trails', 'Amenities'].includes(p.layer) },
+  transit: { icon: 'bus', Panel: Transit, accepts: (p) => !!(p.facts?.stop || p.facts?.route) },
+  canue: { icon: 'chart', Panel: Canue, accepts: (p) => !!p.facts?.air },
+  air: { icon: 'chart', Panel: AirHistory, accepts: (p) => !!p.facts?.station },
+  drought: { icon: 'chart', Panel: BasinHistory, accepts: (p) => !!p.facts?.drought },
+  census: { icon: 'compare', Panel: Census, accepts: (p) => !!p.facts?.census },
+  chargers: { icon: 'filter', Panel: Chargers, accepts: (p) => !!p.facts?.charger },
+  crime: { icon: 'chart', Panel: Crime, accepts: (p) => !!(p.facts?.day || p.facts?.trend) },
+  stories: { icon: 'story', Panel: Stories, accepts: (p) => !!(p.facts?.story || p.facts?.guide) },
 }
-const inspections: MapTool = {
-  id: 'inspections',
-  title: 'Inspections',
-  summary: 'Compare restaurants and review findings',
-  icon: 'compare',
-  Panel: Inspections,
-  preview: 'chart',
-  accepts: (p) => p.layer === 'Food',
-}
-const parks: MapTool = {
-  id: 'parks',
-  title: 'Park guide',
-  summary: 'Trail profiles, amenities and directions',
-  icon: 'trail',
-  Panel: Parks,
-  preview: 'map',
-  accepts: (p) => ['Parks', 'Trails', 'Amenities'].includes(p.layer),
-}
-const transit: MapTool = {
-  id: 'transit',
-  title: 'Departures',
-  summary: 'Stop schedules, routes and favourites',
-  icon: 'bus',
-  Panel: Transit,
-  accepts: (p) => !!(p.facts?.stop || p.facts?.route),
-}
-export const toolsByMode: Partial<Record<MapAppId, readonly MapTool[]>> = {
-  food: [{ ...spinner, shortcut: 'dining' }, inspections],
-  explorer: [spinner, inspections, parks, transit],
-  parks: [parks],
-  transit: [transit],
-  canue: [
-    {
-      id: 'canue',
-      title: 'Monthly air quality',
-      summary: 'Explore PM2.5 and ozone across areas',
-      icon: 'chart',
-      Panel: Canue,
-      preview: 'chart',
-      accepts: (p) => !!p.facts?.air,
-    },
-  ],
-  air: [
-    {
-      id: 'air',
-      title: 'Station history',
-      summary: 'Compare hourly and daily PM2.5',
-      icon: 'chart',
-      Panel: AirHistory,
-      preview: 'chart',
-      accepts: (p) => !!p.facts?.station,
-    },
-  ],
-  drought: [
-    {
-      id: 'drought',
-      title: 'Basin history',
-      summary: 'Compare levels by report date',
-      icon: 'chart',
-      Panel: BasinHistory,
-      preview: 'chart',
-      accepts: (p) => !!p.facts?.drought,
-    },
-  ],
-  census: [
-    {
-      id: 'census',
-      title: 'Compare areas',
-      summary: 'Age groups, households and dwellings',
-      icon: 'compare',
-      Panel: Census,
-      preview: 'chart',
-      accepts: (p) => !!p.facts?.census,
-    },
-  ],
-  ev: [
-    {
-      id: 'chargers',
-      title: 'Charger filters',
-      summary: 'Choose connectors and charging levels',
-      icon: 'filter',
-      Panel: Chargers,
-      accepts: (p) => !!p.facts?.charger,
-    },
-  ],
-  crime: [
-    {
-      id: 'crime',
-      title: 'Report trends',
-      summary: 'Filter by category and date range',
-      icon: 'chart',
-      Panel: Crime,
-      preview: 'chart',
-      accepts: (p) => !!(p.facts?.day || p.facts?.trend),
-    },
-  ],
-  projects: [
-    {
-      id: 'stories',
-      title: 'Project guide',
-      summary: 'Read chapters, explore locations and save offline',
-      icon: 'story',
-      Panel: Stories,
-      accepts: (p) => !!(p.facts?.story || p.facts?.guide),
-      preview: 'map',
-    },
-  ],
+export function nativeTools(app: MapApp): readonly MapTool[] | undefined {
+  const tools = toolsFor(app)
+  if (!tools.length) return
+  return tools.map((tool) => {
+    const { shortcut, ...binding } = bindings[tool.id]
+    return { ...tool, ...binding, shortcut: 'shortcut' in tool && app.id === tool.shortcut ? shortcut : undefined }
+  })
 }

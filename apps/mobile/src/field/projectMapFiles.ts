@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto'
 import { File, Paths, Directory } from 'expo-file-system'
-import * as Picker from 'expo-document-picker'
+import { pickDocument, releaseDocument } from '../native/documents'
 import { fieldPdf } from '../../modules/field-pdf'
 import { checkProjectMap, type ProjectMap, type PaperMap } from '@/lib/fieldNotes/projectMaps'
 import { fontRanges } from '@/lib/fieldNotes/streetTransfer'
@@ -24,9 +24,8 @@ export async function fromPage(sheet: FieldSheet): Promise<PaperMap> {
 export async function pickProjectPdf(page: number, tiled: boolean): Promise<PaperMap | undefined> {
   const renderer = fieldPdf
   if (!renderer) throw Error('This build cannot render PDF maps. Prepare the map in Explorer first.')
-  const result = await Picker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true })
-  if (result.canceled) return
-  const asset = result.assets[0]
+  const asset = await pickDocument('pdf')
+  if (!asset) return
   const file = new File(asset.uri)
   const image = new File(Paths.cache, randomUUID() + '.jpg')
   try {
@@ -49,7 +48,7 @@ export async function pickProjectPdf(page: number, tiled: boolean): Promise<Pape
     }
   } finally {
     if (image.exists) image.delete()
-    if (file.uri.startsWith(Paths.cache.uri.replace(/\/$/, '') + '/DocumentPicker/') && file.exists) file.delete()
+    releaseDocument(asset.uri)
   }
 }
 // Never interpolate a file path from a project. Only local, verified bytes reach MapLibre.

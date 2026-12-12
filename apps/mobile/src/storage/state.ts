@@ -21,6 +21,7 @@ import { FIELD_REVIEW_LIMITS } from '../shared/roadDesigner'
 import { categories, type PhoneObservation } from '../observations/model'
 
 export const STATE_VERSION = 1
+export class StateVersionError extends Error {}
 
 export interface StoredPack {
   fileName: string
@@ -97,8 +98,8 @@ function checkObservation(o: PhoneObservation): boolean {
 /** The kept document, checked. Throws on anything it cannot read whole; the caller keeps the file aside. */
 export function parseAppState(text: string): AppState {
   const raw = JSON.parse(text) as AppState
-  if (!raw || typeof raw !== 'object' || raw.version !== STATE_VERSION)
-    throw Error(`Saved data is not version ${STATE_VERSION}.`)
+  if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.version)) throw Error('Invalid saved field library.')
+  if (raw.version !== STATE_VERSION) throw new StateVersionError(`Saved data is not version ${STATE_VERSION}.`)
   if (!Array.isArray(raw.packs) || !Array.isArray(raw.observations) || !Array.isArray(raw.basemaps))
     throw Error('Saved data is missing its packs, observations or basemaps.')
   for (const p of raw.packs)

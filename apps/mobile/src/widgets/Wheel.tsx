@@ -1,6 +1,6 @@
 import { FieldGroup, ListItem, RNHostView, Text } from '@expo/ui'
 import { useEffect, useState } from 'react'
-import { AccessibilityInfo, useWindowDimensions, View } from 'react-native'
+import { AccessibilityInfo, Pressable, useWindowDimensions, View } from 'react-native'
 import type { WheelChoice } from '@/lib/mapApps/wheel'
 import { haptic } from '../components/haptics'
 import WheelDOM from './WheelDOM'
@@ -54,14 +54,34 @@ export function Wheel({ title, again, entries, spinning, onStart, onFinish, onRe
     <FieldGroup.Section title={title}>
       {animated ? (
         <RNHostView matchContents={{ vertical: true }}>
-          <View style={{ height: size, alignItems: 'center' }}>
-            <WheelDOM
-              dom={{ style: { width: size, height: size }, scrollEnabled: false, unstable_useExpoModulesBridge: false }}
-              choices={JSON.stringify(entries)}
-              spinning={spinning}
-              onReady={async () => setReady(true)}
-              onStart={async () => start()}
-              onFinish={async (id) => onFinish(id)}
+          <View style={{ height: size, alignItems: 'center', justifyContent: 'center' }}>
+            {/* Keep touch handling in the host. The scaled canvas button can be smaller than a finger. */}
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={{ width: size, height: size }}
+            >
+              <WheelDOM
+                dom={{
+                  style: { width: size, height: size },
+                  scrollEnabled: false,
+                  unstable_useExpoModulesBridge: false,
+                }}
+                choices={JSON.stringify(entries)}
+                spinning={spinning}
+                onReady={async () => setReady(true)}
+                onFinish={async (id) => onFinish(id)}
+              />
+            </View>
+            <Pressable
+              testID="spin-wheel-centre"
+              accessibilityRole="button"
+              accessibilityLabel={again ? 'Spin wheel again' : 'Spin wheel'}
+              accessibilityState={{ disabled: !ready || spinning, busy: spinning }}
+              disabled={!ready || spinning}
+              onPress={start}
+              style={{ position: 'absolute', width: 80, height: 80 }}
             />
           </View>
         </RNHostView>

@@ -1,5 +1,5 @@
 import { randomUUID } from 'expo-crypto'
-import * as DocumentPicker from 'expo-document-picker'
+import { pickDocument, releaseDocument } from '../native/documents'
 import { File, Directory, Paths } from 'expo-file-system'
 import { fieldPdf } from '../../modules/field-pdf'
 import { checkSize, inspectSheets, sheetFile, validSheet, type FieldSheet } from './sheets'
@@ -19,13 +19,8 @@ export function eraseSheet(sheet: FieldSheet) {
 /** Import only the georeferenced portion. A failed render or state write leaves the previous selection alone. */
 export async function importSheets(save: (pages: FieldSheet[]) => Promise<void>) {
   if (!fieldPdf) throw Error('Install a build with the field PDF renderer to add a sheet.')
-  const selection = await DocumentPicker.getDocumentAsync({
-    type: 'application/pdf',
-    copyToCacheDirectory: true,
-    multiple: false,
-  })
-  if (selection.canceled) return
-  const asset = selection.assets[0]
+  const asset = await pickDocument('pdf')
+  if (!asset) return
   const source = new File(asset.uri)
   const pages: FieldSheet[] = []
   const created: File[] = []
@@ -56,6 +51,6 @@ export async function importSheets(save: (pages: FieldSheet[]) => Promise<void>)
     throw e
   } finally {
     // Only the picker-created cache copy belongs to us.
-    if (source.uri.startsWith(Paths.cache.uri.replace(/\/$/, '') + '/DocumentPicker/') && source.exists) source.delete()
+    releaseDocument(asset.uri)
   }
 }

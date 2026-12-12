@@ -21,10 +21,17 @@
       "channel": "preview",
       "android": { "buildType": "apk" }
     },
+    "testflight": {
+      "distribution": "store",
+      "environment": "production",
+      "env": { "APP_VARIANT": "production", "PGMAPS_FIELD_TESTFLIGHT": "1" },
+      "ios": { "simulator": false, "buildConfiguration": "Release", "autoIncrement": true }
+    },
     "production": {
       "env": { "APP_VARIANT": "production" },
       "channel": "production",
       "autoIncrement": true
     }
-  }
+  },
+  "submit": { "testflight": { "ios": { "ascAppId": "6846574919", "appleTeamId": "6347A46LMY" } } }
 }

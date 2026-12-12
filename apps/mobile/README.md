@@ -16,6 +16,9 @@ Android NDK (preferred version 28.2.13676358). There is no verified Android bina
 Physical camera, GPS, sharing and airplane mode checks for both platforms are listed under
 [First device run](#first-device-run).
 
+For the first iPhone beta, follow [TestFlight](TESTFLIGHT.md). It covers the local checks,
+unsigned Release build, signing, upload and the first tester's checklist.
+
 ## What this version does
 
 Choose **Maps** to search by topic, then tap the title over the map to search records and filter
@@ -117,13 +120,18 @@ apps/mobile/
   app.config.ts         variants, identifiers, permission texts, config plugins, updates
   eas.json              development, development-simulator, preview, production
   fingerprint.config.js what the native fingerprint (an update's runtime version) hashes
-  metro.config.js       watches ../../src and resolves `@/…` there
+  metro.config.js       watches ../../src and the shared package sources
   index.ts              registerRootComponent
   scripts/typecheck.mjs type-checks the app (see "Type checking")
   scripts/fingerprint.mjs  prints, records and checks the native fingerprints (see "Updates")
   scripts/generate-cable-wasm2c.mjs  the cable module's C from cable_layout.wasm (wasm2c)
   modules/cable-layout/    the cable-layout engine as a native module (no screen yet)
   src/
+    navigation/              one active route, tab selection and incoming requests
+    features/                Explore, Food Safety, field imports, forms, settings and diagnostics
+    native/documents.ts      file picker and cleanup of its temporary copies
+    persistence/             versioned SQLite field library and recovery
+    state/                   favourites and their identity rules
     shared/roadDesigner.ts   imports the web designer's review and interchange rules
     maps/                    native workspace, map readers, layers and search panels
     offline/                 viewport selection, file transfers, PMTiles writer and offline style
@@ -135,7 +143,7 @@ apps/mobile/
     observations/exportKml.ts  the observations KML (pure)
     observations/kmz.ts      KMZ with photos (JSZip)
     storage/state.ts         the kept document and its edits (pure)
-    storage/expoStorage.ts   the document, photos and basemaps on the phone (expo-file-system)
+    storage/expoStorage.ts   opens SQLite and manages photos and basemaps
     storage/useAppStore.ts   load once, save after every edit
     basemap/                 online style, PMTiles header and local style
     location/useLocation.ts  foreground position with accuracy (expo-location)
@@ -147,17 +155,56 @@ apps/mobile/
   test/                      Vitest, in Node
 ```
 
-Versions: Expo SDK 58 (`expo` 58.1.2, React Native 0.88.2, React 19.3.0), the current stable SDK on
-10 December 2026 (npm's `latest`; SDK 59 is `next`). SDK 58 runs on the New Architecture only, so
+Versions include Expo SDK 58 (`expo` 58.1.3, React Native 0.88.2, React 19.3.0).
+SDK 58 runs on the New Architecture only, so
 there is no switch for it. The map is `@maplibre/maplibre-react-native` 11.5.2 (MapLibre Native iOS
 6.31.0, Android 13.6.1), which needs a development build, not Expo Go. Expo's own modules do the
 rest: `expo-location`, `expo-document-picker`, `expo-file-system`, `expo-sharing`,
 `expo-image-picker`, `expo-crypto` (observation ids), `expo-dev-client`, and `expo-updates` with
 `expo-constants` for over-the-air updates and the version the About section shows; the look is
-`@expo/ui`, `expo-glass-effect`, `expo-symbols` and `expo-haptics` (below). Storage is
-`expo-file-system`: one JSON document written to a new file and moved over the old, and the photos
-and basemaps as files beside it. `jszip` and `yalps` are dependencies only because the shared
-modules import them (below).
+`@expo/ui`, `expo-glass-effect`, `expo-symbols` and `expo-haptics` (below). `jszip` and `yalps` are dependencies of the shared modules.
+
+### Field library and recovery
+
+The first launch imports `field-review/state.json` into `field-library.db` in one SQLite
+transaction. The original file remains on the phone as a migration backup. It can contain old
+notes even after you delete them from the current library. An older build that only understands
+the JSON file cannot see subsequent edits. Export current work before changing builds.
+
+Each successful edit keeps a validated metadata snapshot and one previous revision. A failed
+write leaves the previous state in place. If the latest record is unreadable and the previous
+one can be opened, PGMaps keeps the bad record separately and shows a recovery notice. A newer
+schema, unreadable original or database that cannot be opened stops startup and offers a retry.
+Photos, PDFs and downloaded maps stay in their own files. Recovery cannot restore deleted
+attachments. The separate GPS recording journal continues to work independently.
+
+### Navigation, imports and diagnostics
+
+`navigation/routes.ts` selects one native presentation over the map. The record editor owns
+its dismissal. `navigation/useInbox.ts` handles cold and warm launches, queues links until edits,
+imports and downloads settle, and processes a selected notes file or blank form from the library.
+The queue lasts for the current session. A link cannot request arbitrary file access. Document
+selection for packs, archives, projects, team files, scenes, PDFs, forms and notes goes through
+`native/documents.ts`. Each feature retains its own parser and confirmation steps.
+
+Under **Field → Packs and basemaps → Diagnostics**, view or clear the last 20 local incidents.
+You can share the same report shown on screen. Only issue types and times are stored.
+The React error boundary offers to reopen the library after a render failure. Native process
+crashes require device logs. Development builds also offer **Component catalogue** here to
+try the actual input, picker, list row, icon and progress controls without editing records.
+
+### Testing the navigation
+
+The mobile unit suite resolves the iOS and Android component imports separately and tests route
+ownership, queued links and file handling. Run the optional [Maestro flow](test/flows/ios-navigation.yaml)
+with an iPhone simulator showing the development client's map and no sheet or active draft.
+It opens the diagnostics and component catalogue, delivers a Food Safety link while that sheet is
+open, then opens the spinner and checks taps in the middle and near the edge of the play button.
+It needs the map feed and Reduce Motion turned off.
+
+```sh
+maestro test apps/mobile/test/flows/ios-navigation.yaml
+```
 
 ### The native look
 
@@ -427,10 +474,20 @@ Tap the fork and knife on **Food Safety**, or open the results sheet on **Food S
 to keep labels legible. Change the size, shuffle, pick categories or narrow the choices by
 distance, inspection history and hazard rating. The distance origin is fixed when you open the
 tool. The pool follows search and visible layers. An offline area uses its downloaded records.
+Tap the blue centre or **Spin the wheel**. After a draw, tap the centre again to spin the same
+choices, or choose **Shuffle places** for a new sample.
 Tap the winning place for inspection details, save it or choose **Show on map** to highlight
 the correct branch. Reduce Motion uses a direct draw.
 
-`tools/registry.ts` registers a panel for one or more modes with optional map shortcuts.
+The shared [map definitions](../../packages/map-apps/src/catalogue.ts) supply the map IDs,
+web paths, tool membership and order, previews, shortcuts and snapshot support. The same
+definitions drive mobile catalogue search, including tool names. For a new tool, follow the
+[Food Safety example](../../packages/map-apps/src/food-safety/definition.ts), add its native
+binding in `tools/registry.ts`, and implement its panel under `features/explore/`. A new mode
+needs a reader in `maps/datasets.ts`. The compiler checks the tool bindings and readers.
+The web and phone continue to share the existing filters, colours and geometry helpers in
+`src/lib/mapApps`. The package contains no native or browser UI imports.
+
 Each panel gets the visible results, camera, optional position, snapshot date and native actions.
 Screens use the shared native sheet. Add a browser-based component only for the part that needs
 the DOM. The [Expo DOM component](https://docs.expo.dev/guides/dom-components/) runs in
@@ -444,8 +501,8 @@ tag. After Expo upgrades, try both quick chapter changes in the editorial exampl
 through **Show on map**.
 
 `widgets/WheelDOM.tsx` renders the pinned spinner canvas source. Its input is a list of display
-labels and opaque IDs plus the spin state. The host validates the winner and handles navigation
-and haptics. The module bridge stays off. No remote page, coordinates, photos or inspection
+labels and opaque IDs plus the spin state. An 80-point native target over the centre and the
+row below use the same action. The host validates the winner and handles navigation and haptics. The module bridge stays off. No remote page, coordinates, photos or inspection
 history are passed into the widget. The browser and phone share the dining rules, sampling,
 inspection counts and branch disambiguation. The web wheel keeps its existing sounds.
 
@@ -509,11 +566,14 @@ refresh it. The check never replaces a download.
 
 ## Updates
 
+The `testflight` profile always uses the embedded bundle. Linking the Expo project for signing
+does not enable updates for that profile. The other profiles follow the rules below.
+
 A fix to the app's JavaScript, or to the road designer's modules it bundles from `../../src`, can
 reach crews without a new build: `expo-updates` (58.0.23) downloads it from EAS Update and the
-phone runs it from then on. **Updates are off until the owner creates the EAS project** (below):
-until then every build runs only the code it was built with and asks no update server anything,
-exactly as before.
+phone runs it from then on. The app is linked to
+[@firstform/pgmaps](https://expo.dev/accounts/firstform/projects/pgmaps).
+Only builds made with this configuration can receive updates from this project.
 
 ### What an update can change
 
@@ -577,15 +637,11 @@ uses to spread a gradual rollout), and, after an update failed to start, its err
 records goes in it: no position, pack, observation, photo or name. If an update is offered, its
 files are downloaded from the same service. With updates off nothing is sent.
 
-### Turning updates on (the owner, once)
+### Before publishing
 
-1. `cd apps/mobile && npx eas-cli login`, then `npx eas-cli init`. It creates the EAS project and
-   prints its id. `app.config.ts` is a dynamic config, so `eas init` cannot write the id itself:
-   paste it into `EAS_PROJECT_ID` in `app.config.ts` and commit it (a project id is not a secret).
-   `PGMAPS_FIELD_EAS_PROJECT_ID` overrides it for one shell. The config then sets `updates.url` to
-   `https://u.expo.dev/<id>`, `updates.enabled` to true and `extra.eas.projectId`.
-2. Make new builds (`npm run eas:preview`, a production build). Builds made before step 1 have
-   updates off for good; adding the id also moves the fingerprint.
+1. In `apps/mobile`, verify `npx eas-cli project:info` shows `@firstform/pgmaps`. The public UUID is
+   in `app.config.ts`. The owner and slug must match the project.
+2. Make new builds (`npm run eas:preview`, a production build). Linking changes the native fingerprint.
 3. When a build goes to crews, record its fingerprint with
    `npm run native:fingerprint -- --record preview` (or `production`) and commit
    `fingerprints.json`.
@@ -661,17 +717,16 @@ iOS build also needs a simulator runtime (`xcodebuild -downloadPlatform iOS`, ab
 ```sh
 cd apps/mobile
 npx eas-cli login
-npx eas-cli init                 # links an EAS project; its id goes in app.config.ts ("Updates")
+npx eas-cli project:info         # confirm @firstform/pgmaps
 npm run eas:dev:simulator        # iOS simulator build
 npm run eas:dev                  # development builds for devices (internal distribution)
 npm run eas:preview              # standalone internal build (Android APK)
 ```
 
-EAS uploads the repository from its root, because the app reads `../../src`. Add a `.easignore` at
-the repository root before the first build so `public/data`, `examples/` and unrelated vendor
-folders are excluded. Keep the checked-out sources in `packages/geo-toolkit/src/calculations`
-and `vendor/spinnerwheel/packages/spinner-wheel/src` available to Metro. No keys or tokens are committed; EAS credentials stay in the owner's
-account.
+The repository's [`.easignore`](../../.easignore) includes the mobile source, shared map code,
+Geo Toolkit, spinner and climate decoder. Add any new shared directory there when adding it to
+Metro. Run `npm run testflight:check` on macOS to verify the filtered project in isolation.
+The generated development projects, local files and public datasets stay out of the upload.
 
 ## First device run
 
@@ -704,7 +759,8 @@ To check on a real phone, and again in a simulator where it applies:
       airplane mode. Verify that checks pause and the guide and optional basemap still reopen.
 - [ ] Rotate, background and return during recording; the record sheet keeps its text.
 - [ ] Updates (a preview or production build made after the EAS project exists): it opens at once
-      in airplane mode; About shows the version, variant and channel; an update published to its
+      in airplane mode. Use a regular preview or production profile for this check. TestFlight
+      always runs the embedded build. About shows the version, variant and channel. An update published to its
       channel downloads, **Restart into the update** runs it with everything recorded kept, and
       the next cold start runs it too; an update for another variant never shows.
 - [ ] Cable layout (any development build): Metro's log shows `Cable layout self-check: pass` on
@@ -797,10 +853,8 @@ which finds the map's buttons by `record-here`, `place-on-map` and `list`, a she
 
 ## Before a store release
 
-- Register real identifiers (`com.pgmaps.mobile` is a placeholder) and add icons and a splash.
-- `expo-dev-client`'s launcher adds `NSLocalNetworkUsageDescription` to every variant's
-  `Info.plist`; check what a production build carries, and drop the dev client from release builds
-  if it is still there.
+- Confirm the registered identifiers and check the launch screen and icon on a device.
+  [TestFlight](TESTFLIGHT.md) lists the first iOS setup and checks.
 - Android declares `READ_EXTERNAL_STORAGE`/`WRITE_EXTERNAL_STORAGE` through the pickers; check they
   are needed on the Android versions supported.
 - Document location, camera and photo use, the geographic extent visible to online tile providers,
@@ -819,9 +873,8 @@ which finds the map's buttons by `record-here`, `place-on-map` and `list`, a she
 - A first Android build and run (it needs the Android SDK and an emulator or a phone), and a pass
   over the Material sheet's title row, the list rows and each Material Symbol name.
 - A first run on a real iPhone, through [First device run](#first-device-run).
-- The app's tests, its type check and `npm run native:cable-c:check` in the Checks workflow: no
-  workflow runs anything in `apps/mobile` today, so a crate change that leaves the generated C
-  behind the `.wasm` is caught only by hand.
+- The [manual iOS workflow](TESTFLIGHT.md#manual-github-releases) checks an unsigned build by default. Run
+  `npm run native:cable-c:check` with the pinned wabt locally after changing the engine.
 - Let an issued pack name a matching offline area and support resuming interrupted transfers.
 - Split the field-review rules out of `fieldReview.ts` and the shared types out of `types.ts` (items 1
   and 2 above), then drop `yalps` from this app.

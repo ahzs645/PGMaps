@@ -4,7 +4,7 @@ import { point, type Place } from '@/lib/mapApps/places'
 import { DINING_CATEGORIES } from '@/maps/foodmap/dining'
 import { diningFacts, violationsSince } from '@/maps/foodmap/roulette'
 import type { Restaurant } from '@/maps/foodmap/types'
-import { foodChoices, type FoodFilters } from '../src/tools/foodChoices'
+import { foodChoices, type FoodFilters } from '../src/features/explore/food-safety/foodChoices'
 
 const sample: Restaurant = {
   name: 'Bistro',
@@ -24,7 +24,12 @@ const sample: Restaurant = {
       non_critical_violations_count: 1,
       violations: [{ code: 'test', description: 'test', observation: 'test' }],
     },
-    { inspection_date: 'March 18, 2024', hazard_rating: 'Low', critical_violations_count: 0, non_critical_violations_count: 0 },
+    {
+      inspection_date: 'March 18, 2024',
+      hazard_rating: 'Low',
+      critical_violations_count: 0,
+      non_critical_violations_count: 0,
+    },
   ],
 }
 const record: Place = {
@@ -54,7 +59,9 @@ describe('shared food wheel', () => {
       { ...record, geometry: point(-122, 54) },
       { ...record, dining: { ...record.dining!, category: null } },
     ]
-    expect(foodChoices(records, { ...defaults, radius: 1, origin: { lng: -123, lat: 54 } }).map((c) => c.place)).toEqual([record])
+    expect(
+      foodChoices(records, { ...defaults, radius: 1, origin: { lng: -123, lat: 54 } }).map((c) => c.place),
+    ).toEqual([record])
     expect(foodChoices(records, { ...defaults, categories: [] })).toEqual([])
     expect(foodChoices([{ ...record, dining: undefined }], defaults)).toHaveLength(1)
     expect(foodChoices([{ ...record, dining: undefined, title: 'Costco Food Court' }], defaults)).toHaveLength(0)
