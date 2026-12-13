@@ -365,6 +365,7 @@ export function ForestOverlay(props: ForestOverlayProps) {
     let movedAt = performance.now()
     let settleTimer: ReturnType<typeof setTimeout> | null = null
     let detailCount = 0
+    let settledAnchor: { lng: number; lat: number } | null = null
     let nearCount = 0,
       patchCount = 0,
       count = 0
@@ -466,6 +467,10 @@ export function ForestOverlay(props: ForestOverlayProps) {
       get patchCount() {
         return patchCount
       },
+      /** Anchor of the last complete upload. A seek can move the camera before the next forest tick. */
+      get settledAnchor() {
+        return settledAnchor && { lng: settledAnchor.lng, lat: settledAnchor.lat }
+      },
       get coverageMeters() {
         return coverageMeters
       },
@@ -563,11 +568,13 @@ export function ForestOverlay(props: ForestOverlayProps) {
       const close = nearestTrees.filter((tree) => haversineMeters(lastEye, tree) < 180)
       nearCount = style === 'hybrid' || style === 'baked' ? close.length : 0
       patchCount = cache.size
+      const ready = cache.size === wanted.length && !backgroundPending
+      settledAnchor = ready ? lastEye : null
       const triangles = layers.reduce((sum, layer) => sum + layer.treeCount * layer.trianglesPerTree, 0)
       statusRef.current?.({
         configuration: harvest.configuration,
         treeCount: count,
-        ready: cache.size === wanted.length && !backgroundPending,
+        ready,
         backgroundPending,
         nearbyReady: wanted.filter((patch) => patch.band <= 1).every((patch) => cache.has(patch.key)),
         totalPatches: wanted.length,

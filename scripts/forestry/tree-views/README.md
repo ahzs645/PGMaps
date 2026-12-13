@@ -1,5 +1,63 @@
 # Road view tree test views
 
+## Pinned Forest Tree Lab inputs
+
+PGMaps uses the [Forest Tree Lab v0.1.0 release](https://github.com/ahzs645/forest-tree-lab/releases/tag/v0.1.0) to check its generated stand and supply the shared SmartImposter models. From the repository root, run the following after installing the dependencies and initializing the renderer submodules.
+
+```sh
+npm run tree-lab:sync
+npm run engines:build
+```
+
+The first command caches `Forest-Tree-Lab-viewer.zip` in `tmp/forest-tree-lab/v0.1.0`. This archive includes the normalized drawing bank, species and atlas IDs, and the base worker revisions. The larger pack of reference exports is unnecessary for the road view. To work offline, point `PGMAPS_TREE_LAB_ARCHIVE` at an existing copy. A SHA-256 mismatch fails before decompression. Replace a corrupt cache with a verified copy or remove it and sync again.
+
+- Native PGMaps still generates its meshes and foliage in the browser. The build checks both variants of all 29 drawings, their species, crown proportions, indexed geometry, colours and the spray sheet against the release. The app downloads no new models.
+- SmartImposter reads the 38 corresponding meshes and the spray sheet directly from the verified bank. The landscape models and four third variants still come from PGMaps. The complete baker input including slot order must match one of two pinned byte hashes. Node 22 and 24 differ in the last decimal places of five local plants. All 62 models match at float32 precision. The worker bundle must match the exact bytes produced for that build.
+- Worldgen and Nanite keep their own geometry and consume the same species IDs and dimensions through the road scene. All three workers build from the PGMaps submodules. The check compares their base revisions with the release. The viewer's experimental Worldgen changes and its single-specimen adapters stay out of the road view.
+
+The Pages build requires the pinned bank. A development checkout without a cache or an explicit archive can still build entirely from the native generator. Local model overrides are excluded from required builds. To upgrade, review the release, update the tag and digest in `scripts/forestry/forest-tree-lab.ts` together, reconcile any reported drawing or worker differences and repeat the road checks.
+
+## Repeatable road checks
+
+Start a frozen Vite server so a file change cannot reload the page halfway through a drive.
+
+```sh
+npx vite --config scripts/map-loading/vite.frozen.config.ts --host 127.0.0.1 --port 42320 --strictPort
+```
+
+In another terminal, run the matrix sequentially. Set `CHROMIUM_PATH` for a Chromium executable outside Playwright's Chrome channel. WebGPU is needed for the three external workers.
+
+```sh
+set -e
+export PGMAPS_TREE_FIXTURE=1
+for engine in pgmaps smartimposter worldgen nanite; do
+  for route in hill valley; do
+    npm run tree-lab:road -- "$engine" "$route"
+  done
+done
+```
+
+For Chromium on a CPU-only Linux runner, use a browser build that supports SwiftShader and WebGPU. Keep the Vulkan surface enabled so worker pixels reach the screenshots. These settings are for local test pages only.
+
+```sh
+export CHROMIUM_PATH=/usr/bin/chromium
+export PGMAPS_CHROME_ARGS='["--enable-unsafe-webgpu","--ignore-gpu-blocklist","--enable-unsafe-swiftshader","--use-angle=swiftshader","--disable-gpu-watchdog","--disable-dev-shm-usage","--enable-features=Vulkan","--use-vulkan=swiftshader"]'
+```
+
+This opens the actual visual quality page on the Tabor and Purden routes with synthetic Terrarium elevations, a pine and spruce inventory, and empty ancillary geographic services. It uses a small viewport and half-scale worker previews. Omit `PGMAPS_TREE_FIXTURE` to use the live services and normal preview quality. Set `PGMAPS_TREE_PROBE_OUT` to keep separate result directories for different builds.
+
+Check the start and settled images in `tmp/tree-streaming/` with the matching JSON traces. Native measures forest coverage against the same camera with its forest layer hidden and records nine synchronized redraws at each end. Workers report timing before screen recording starts. SmartImposter reports frame duration through GPU completion. Worldgen and Nanite report GPU queue completion latency. These measure different things. Compare a renderer against its own previous run on the same hardware and settings.
+
+The worker probe holds a detail batch through a kilometre of movement. It checks for a retained generation, acknowledgements, visible frames and flashes during the subsequent tile swap. A flash pixel is more than 32 levels on average outside the range between the held and settled colours. A frame with 10% or more of the road view flashing fails. The trace also gives the worst local cell in a 4 by 4 grid, plus sample gaps. A large gap can hide a brief flash. Review the image sequence alongside the metrics.
+
+Use `PGMAPS_TREE_SLOW_TILES=1` on a worker drive to hold the first replacement batch until the 30 second warning appears. The drive then checks that the warning clears and a subsequent batch succeeds. Set `PGMAPS_TREE_DRIVE_MS=60000` to cover the kilometre at 60 km/h on slow devices. By default the drive is accelerated to 16 seconds with the fixture or 8 seconds with live services.
+
+For a clear sky from Worldgen's first frame, start Vite with `VITE_FORESTRY_WORLDGEN_URL='/engines/worldgen/pgmaps-engine.js?embed&cloudCover=0'`. The default road scene already requests zero cloud cover. This option also applies it during startup, before the worker receives that scene.
+
+The worker probe requires at least three timing samples before it records the drive. It waits for three more compositor samples on either side of the tile release and, for Worldgen and Nanite, two fresh queue reports. On software adapters that take several seconds per frame, use a slower drive such as `PGMAPS_TREE_DRIVE_MS=120000` so the recorder can sample each third of the movement. Allow up to 15 minutes for the fixture's first worker build on these machines.
+
+## Interactive native measurements
+
 Fixed cameras on the road view, each measured the same way, so a change to how the stand is drawn
 can be compared with what was there before. For each view: the picture stopped and moving, the
 share of the view the drawn stand covers in each, and the time a frame takes.

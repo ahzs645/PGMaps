@@ -77,6 +77,7 @@ export type EngineCaptureHandle = {
 /** How often, and how long, the bridge retries a scene the road view cannot build yet (its terrain still loading). */
 const SCENE_RETRY_MS = 1000
 const SCENE_WAIT_MS = 120_000
+const SLOW_TREE_TILES = 'Still preparing tree details. The coarse canopy is still visible.'
 
 /** Longest an engine has to build a capture's scene and draw its frames. */
 const CAPTURE_TIMEOUT_MS = 180_000
@@ -191,7 +192,9 @@ export function ExternalRoadRenderer({
       )
       if (update) {
         commitTiles = update.commit
-        tileAckTimer = window.setTimeout(pauseTiles, 30000)
+        // The first batch can include a model bake. Keep the pending commit:
+        // it blocks a second batch and lets a late, same-generation reply resume streaming.
+        tileAckTimer = window.setTimeout(() => setMessage(SLOW_TREE_TILES), 30000)
         post(update.message, update.transfer)
       } else {
         window.clearTimeout(tileTimer)
@@ -328,6 +331,7 @@ export function ExternalRoadRenderer({
       if (raw?.type === 'pgmaps-tree-tiles-applied') {
         if (tiles && commitTiles && raw.generation === current?.liveTreeTiles?.generation) {
           window.clearTimeout(tileAckTimer)
+          setMessage((previous) => (previous === SLOW_TREE_TILES ? null : previous))
           if (raw.error) {
             if (++tileFailures >= 2) {
               pauseTiles()
@@ -365,6 +369,7 @@ export function ExternalRoadRenderer({
       } else if (data.type === 'pgmaps-engine-stats') {
         setStats(data)
       } else if (data.type === 'pgmaps-engine-error') {
+        window.clearTimeout(tileAckTimer)
         engineFailed = data.fatal === true
         captureFailure?.(new Error(data.message ?? 'The engine stopped.'))
         setPhase('error')

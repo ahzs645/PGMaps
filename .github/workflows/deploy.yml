@@ -117,6 +117,7 @@ jobs:
         env:
           # A deploy must fail if this pinned renderer cannot build or validate.
           PGMAPS_REQUIRED_ENGINES: smartimposter
+          PGMAPS_TREE_LAB_REQUIRED: '1'
           PGMAPS_SKIP_VENDOR_DATA_SYNC: '1'
           VITE_BC_DB_CHUNK_BASE_URL: https://data.map.ahmad.sh/census/bc-db-chunks
           VITE_NECHAKO_GATEWAY_URL: https://pgmaps-nechako-portal.ahzs645.workers.dev/api/nechako-portal

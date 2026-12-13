@@ -241,7 +241,13 @@ function importedStand(
 type StandPrescriptionState = { stand: Stand | null; result: PrescriptionResult | null; error: string | null }
 import { roadScar } from './dev-forestry/harvestedGround'
 import { buildScenePackage } from './dev-forestry/scenePackage'
-import { createLiveTreeTiles, roadTreeArea, smartImposterHorizon, TREE_TILE_METERS } from './dev-forestry/liveTreeTiles'
+import {
+  createLiveTreeTiles,
+  liveTreeSpecies,
+  roadTreeArea,
+  smartImposterHorizon,
+  TREE_TILE_METERS,
+} from './dev-forestry/liveTreeTiles'
 import { fetchSceneCover } from './dev-forestry/bcVegetationInventory'
 import type { SceneCoverSource } from './dev-forestry/sceneCover'
 import { buildFinalStand, finalStandBearings, finalStandRadius, moveStandOrigin } from './dev-forestry/finalStand'
@@ -6328,6 +6334,8 @@ function DevForestryVisuals({
     })
     const scale = metersPerDegree(area.origin.lat)
     if (background.liveTreeTiles) {
+      if (drive.renderer === 'nanite' && background.trees.count === 0)
+        background.trees.species = liveTreeSpecies(forestConfiguration)
       background.liveTreeTiles.route = scene.viewpoint.coordinates.map(([lng, lat]) => [
         (lng - area.origin.lng) * scale.lng,
         (lat - area.origin.lat) * scale.lat,

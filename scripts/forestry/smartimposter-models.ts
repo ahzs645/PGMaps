@@ -1,4 +1,6 @@
 // The build-time input to SmartImposter's deterministic CPU baker.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildBcLandscapeModels, type SmartImposterModel } from '../../src/pages/dev-forestry/bcLandscapeModels'
@@ -6,8 +8,14 @@ import { CONE_BASE_DIAMETER, TREE_DRAWING_IDS, type TreeDrawingId } from '../../
 import { drawingPalette } from '../../src/pages/dev-forestry/impostor'
 import { bakedTreeMesh } from '../../src/pages/dev-forestry/impostorBake'
 import { buildSpraySheet } from '../../src/pages/dev-forestry/treeSprays'
+import { loadRelease, version } from './forest-tree-lab'
 
+const sync = process.argv.includes('--sync')
+const required = sync || process.env.PGMAPS_TREE_LAB_REQUIRED === '1'
 const sourceDirectory = process.env.PGMAPS_SMARTIMPOSTER_MODELS_DIR
+if (required && sourceDirectory)
+  throw new Error('Cannot override SmartImposter models in a pinned Forest Tree Lab build.')
+const release = await loadRelease(required)
 if (sourceDirectory && !statSync(sourceDirectory).isDirectory()) {
   throw new Error('PGMAPS_SMARTIMPOSTER_MODELS_DIR must name a directory')
 }
@@ -37,7 +45,9 @@ function loadOverride(id: string): SmartImposterModel | null {
 function buildTreeDrawingModel(drawing: TreeDrawingId, variant: number, id = drawing as string): SmartImposterModel {
   const override = loadOverride(id)
   if (override) return override
-  const { attributes, indices } = bakedTreeMesh(drawing, variant, { branchlets: true })
+  const key = `${drawing}-${variant}`
+  const shared = release?.models.get(key)
+  if (shared) assert.equal(release?.slots.get(key), id, `Wrong atlas slot for ${key}`)
   const isShrub = drawing === 'shrub'
   return {
     id,
@@ -47,6 +57,13 @@ function buildTreeDrawingModel(drawing: TreeDrawingId, variant: number, id = dra
     cull: isShrub ? 650 : 0,
     lodScale: isShrub ? 0.35 : 1,
     atlasResolution: isShrub ? 32 : 64,
+    ...(shared ? JSON.parse(shared.toString()) : nativeMesh(drawing, variant)),
+  }
+}
+
+function nativeMesh(drawing: TreeDrawingId, variant: number) {
+  const { attributes, indices } = bakedTreeMesh(drawing, variant, { branchlets: true })
+  return {
     positions: Array.from(attributes.positions.value, (value, axis) =>
       axis % 3 === 2 ? value : value / CONE_BASE_DIAMETER,
     ),
@@ -71,4 +88,33 @@ const thirdVariantSpecies: readonly TreeDrawingId[] = ['pine', 'spruce', 'dougla
 const thirdVariantModels = thirdVariantSpecies.map((id) => buildTreeDrawingModel(id, 2, `${id}_v2`))
 const models: SmartImposterModel[] = [...treeModels, ...secondVariantModels, ...landscapeModels, ...thirdVariantModels]
 const { width, height, data } = buildSpraySheet()
-process.stdout.write(JSON.stringify({ models, spray: { width, height, data: Array.from(data) } }))
+if (release) {
+  for (const drawing of TREE_DRAWING_IDS)
+    for (const variant of [0, 1]) {
+      const key = `${drawing}-${variant}`
+      assert(
+        release.models.get(key)?.equals(Buffer.from(JSON.stringify(nativeMesh(drawing, variant)))),
+        `Native drawing drift: ${key}`,
+      )
+    }
+  assert.equal(release.width, width)
+  assert.equal(release.height, height)
+  assert(release.spray.equals(Buffer.from(data)), 'Foliage sheet drift')
+}
+const output = JSON.stringify({ models, spray: { width, height, data: Array.from(release?.spray ?? data) } })
+if (release && !sourceDirectory) {
+  // Node 22 (Pages) and 24 (the release) differ by <5e-16 in positions/normals
+  // of five locally generated ground plants. All 62 models match at float32.
+  // Keep exact raw pins. The worker manifest must still match this build's actual bytes.
+  const node22Hash = 'ad9af0ce8a90badc61e78143b334a7f2fd866a08eeedbca78d9fa2a5248a0775'
+  const actual = createHash('sha256').update(output).digest('hex')
+  assert(
+    actual === release.modelHash || (version === 'v0.1.0' && actual === node22Hash),
+    `Unexpected SmartImposter atlas inputs: ${actual}`,
+  )
+}
+if (sync && release)
+  console.log(
+    `Forest Tree Lab ${version}: ${release.models.size} native meshes, ${release.slots.size} SmartImposter slots, foliage sheet and worker pins verified.`,
+  )
+else process.stdout.write(output)

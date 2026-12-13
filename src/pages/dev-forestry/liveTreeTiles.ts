@@ -1,5 +1,5 @@
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
-import { PACKAGE_SPECIES_IDS, packageSpecies } from './forest'
+import { DEFAULT_SPECIES_MIX, PACKAGE_SPECIES_IDS, packageSpecies } from './forest'
 import { forestBands, forestPatches, growForestPatch } from './forestPatches'
 import { SCENE_TREE_FIELDS, treeComponents } from './sceneComponents'
 import type { ScenePackage, ScenePackageInput } from './scenePackage'
@@ -19,6 +19,21 @@ type Point = { lng: number; lat: number }
 type Cell = { x: number; y: number }
 const cellKey = ({ x, y }: Cell) => `${x}/${y}`
 type Tile = Cell & { data: Float64Array }
+
+/** Nanite bakes four crown widths per name in the empty background table.
+ * Cover every tile that might arrive in this generation, including the regional
+ * fallback (also aspen for shrubs). Tile updates carry their own full species
+ * table and Nanite resolves those indices by name, so no stem changes IDs. */
+export function liveTreeSpecies(forest: ScenePackageInput['forest']) {
+  const needed = new Set(DEFAULT_SPECIES_MIX.map(({ species }) => species))
+  for (const stand of forest.inventory ?? []) {
+    if (stand.species) needed.add(stand.species)
+    for (const entry of stand.speciesMix ?? []) needed.add(entry.species)
+  }
+  for (const thinning of forest.thinnings ?? [])
+    for (const tree of thinning.prescribed?.replace ?? []) needed.add(tree.species)
+  return PACKAGE_SPECIES_IDS.filter((id) => needed.has(id))
+}
 
 export function roadTreeArea(route: ReadonlyArray<readonly number[]>, fallback: Point) {
   let west = Infinity,
