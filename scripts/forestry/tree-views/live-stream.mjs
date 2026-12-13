@@ -227,7 +227,7 @@ try {
         return phase === 'ready' || phase === 'error'
       },
       undefined,
-      { timeout: fixture ? 480000 : 120000 },
+      { timeout: fixture ? 900000 : 120000 },
     )
     await state()
     await expect(page.getByTestId('road-view-engine')).toHaveAttribute('data-engine-phase', 'ready')
@@ -236,7 +236,8 @@ try {
         async () => {
           const current = await state()
           const frame = current.stats.at(-1)
-          return (frame?.treeTiles?.count ?? 0) > 8 && (frame?.drawn ?? 0) > 0
+          const visible = current.stats.filter((s) => s.treeTiles?.count > 0 && s.drawn > 0)
+          return (frame?.treeTiles?.count ?? 0) > 8 && (frame?.drawn ?? 0) > 0 && visible.length >= 3
         },
         { timeout: fixture ? 600000 : 90000 },
       )
@@ -280,7 +281,7 @@ try {
       .map((s) => s.frameMs ?? s.queue?.completionLatencyMs)
       .filter((t) => t > 0 && Number.isFinite(t))
       .sort((a, b) => a - b)
-    expect(timings.length, 'no frame or GPU completion timings before recording').toBeGreaterThan(0)
+    expect(timings.length, 'too few frame or GPU completion timings before recording').toBeGreaterThanOrEqual(3)
     result.performance = {
       metric: engine === 'smartimposter' ? 'frameMs' : 'completionLatencyMs',
       medianMs: timings[Math.floor(timings.length / 2)],
@@ -350,6 +351,21 @@ try {
       { start, elapsed },
     )
     const movementFrames = frames.length
+    const waitForPose = async (since, startIndex) => {
+      // A worker may accept the camera or acknowledge the last tile several
+      // GPU frames before the compositor shows it. Wait for fresh samples
+      // on both sides of the swap, even on a software adapter.
+      await expect
+        .poll(
+          async () => {
+            const probe = await state()
+            const completed = probe.stats.filter((s) => s.time >= since && s.queue?.completed > 0)
+            return frames.length >= startIndex + 3 && (engine === 'smartimposter' || completed.length >= 2)
+          },
+          { timeout: fixture ? 180000 : 30000 },
+        )
+        .toBe(true)
+    }
     // Hold the final pose past motion LOD changes before releasing detail.
     // A static view produces no screencast frames. A two-pixel heartbeat
     // lets the compositor sample the held pose even for demand-driven engines.
@@ -363,6 +379,7 @@ try {
       }, 80)
     })
     await page.waitForFunction(() => window.treeProbe.pending.length > 0, undefined, { timeout: 15000 })
+    await waitForPose((await state()).now, movementFrames)
     const slow = process.env.PGMAPS_TREE_SLOW_TILES === '1'
     if (slow) {
       await expect(page.getByTestId('visuals-road-view')).toContainText('Still preparing tree details', {
@@ -384,6 +401,7 @@ try {
     await expect
       .poll(async () => caughtUp(await state(), generation, prior), { timeout: fixture ? 600000 : 60000 })
       .toBe(true)
+    await waitForPose((await state()).now, frames.length)
     await page.waitForTimeout(2500)
     const end = await state()
     driving = false

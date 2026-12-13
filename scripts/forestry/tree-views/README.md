@@ -54,6 +54,8 @@ Use `PGMAPS_TREE_SLOW_TILES=1` on a worker drive to hold the first replacement b
 
 For a clear sky from Worldgen's first frame, start Vite with `VITE_FORESTRY_WORLDGEN_URL='/engines/worldgen/pgmaps-engine.js?embed&cloudCover=0'`. The default road scene already requests zero cloud cover. This option also applies it during startup, before the worker receives that scene.
 
+The worker probe requires at least three timing samples before it records the drive. It waits for three more compositor samples on either side of the tile release and, for Worldgen and Nanite, two fresh queue reports. On software adapters that take several seconds per frame, use a slower drive such as `PGMAPS_TREE_DRIVE_MS=120000` so the recorder can sample each third of the movement. Allow up to 15 minutes for the fixture's first worker build on these machines.
+
 ## Interactive native measurements
 
 Fixed cameras on the road view, each measured the same way, so a change to how the stand is drawn
