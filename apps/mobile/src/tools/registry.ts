@@ -7,6 +7,7 @@ import { toolsFor, type ToolId, type MapApp } from '@/lib/mapApps/catalogue'
 import type { Place } from '@/lib/mapApps/places'
 import type { MapCamera } from '@/lib/mapApps/links'
 import type { MapFilter } from '@/lib/mapApps/insights'
+import type { WheelSound } from '@/lib/mapApps/wheel'
 import { FoodSpinner } from '../features/explore/food-safety/FoodSpinner'
 import { Inspections, Canue, Census, BasinHistory } from './AreaTools'
 import { Crime, Chargers } from './Filters'
@@ -17,6 +18,8 @@ import { AirHistory } from './AirHistory'
 
 /** Results follow all filters. Available rows ignore the tool filter, and places allow comparisons outside search. */
 export type ToolProps = {
+  wheelSound?: WheelSound
+  saveWheelSound(sound: WheelSound): Promise<void>
   colourChoice?: ColourChoice
   setMapChoice(choice?: ColourChoice): void
   places: Place[]

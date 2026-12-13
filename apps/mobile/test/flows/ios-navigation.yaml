@@ -2,10 +2,25 @@
 # This exercise changes no saved data. It needs the public Food Safety feed.
 appId: com.pgmaps.mobile.dev
 ---
+- tapOn: "Maps"
+- assertVisible: "Find a map"
+- assertVisible: "Map appearance"
+- assertVisible: "System"
+- assertVisible: "Light"
+- assertVisible: "Dark"
+- waitForAnimationToEnd
+- tapOn: "Close"
+- assertNotVisible: "Find a map"
+- tapOn: "Saved"
+- assertVisible: "Favourites"
+- waitForAnimationToEnd
+- tapOn: "Close"
+- assertNotVisible: "Favourites"
 - tapOn: "Field"
 - tapOn:
     point: 50%,9%
 - assertVisible: "Packs and basemaps"
+- assertVisible: "Map appearance"
 - scrollUntilVisible:
     element:
       text: "View local report.*"
@@ -26,11 +41,14 @@ appId: com.pgmaps.mobile.dev
     timeout: 20000
 - openLink: "pgmaps-field-dev://map/food?lng=-122.75&lat=53.914&z=13"
 - assertVisible: "Packs and basemaps"
-- tapOn:
-    point: 10%,10%
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: "Food Safety.*"
     timeout: 15000
+- tapOn: "Field"
+- assertNotVisible: "Food Safety.*"
+- tapOn: "Explore"
+- assertVisible: "Food Safety.*"
 - tapOn:
     point: 50%,9%
 - extendedWaitUntil:
@@ -38,8 +56,16 @@ appId: com.pgmaps.mobile.dev
     timeout: 20000
 - tapOn: "Food spinner.*"
 - extendedWaitUntil:
-    visible: "Wheel size and filters"
+    visible: "Options"
     timeout: 15000
+- tapOn: "Places"
+- waitForAnimationToEnd
+- assertVisible: "Shuffle places.*"
+- tapOn: "Options"
+- waitForAnimationToEnd
+- assertVisible: "Subtle"
+- assertVisible: "Reset filters"
+- tapOn: "Wheel"
 - extendedWaitUntil:
     visible: "Spin the wheel"
     timeout: 15000
@@ -49,8 +75,13 @@ appId: com.pgmaps.mobile.dev
     visible: "Your pick"
     timeout: 12000
 - assertVisible: "Spin again"
+- tapOn: "Places"
+- waitForAnimationToEnd
 - tapOn: "Shuffle places.*"
-- assertVisible: "Spin the wheel"
+- tapOn: "Wheel"
+- extendedWaitUntil:
+    visible: "Spin the wheel"
+    timeout: 15000
 - tapOn:
     id: "spin-wheel-centre"
     point: 90%,50%

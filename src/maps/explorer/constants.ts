@@ -1,3 +1,4 @@
+import { explorerLayers } from '@/lib/mapApps/explorer'
 import type { ExplorerDatasetDefinition, ExplorerDatasetId, ExplorerGeometryType } from './types'
 
 export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
@@ -21,7 +22,7 @@ export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
     id: 'restaurants',
     label: 'Food Inspections',
     geometryType: 'point',
-    color: '#f97316',
+    color: explorerLayers.restaurants.color,
     description: 'Restaurant and food facility locations with inspection history.',
     source: 'Northern Health inspections',
   },
@@ -29,7 +30,7 @@ export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
     id: 'parkAmenities',
     label: 'Park Amenities',
     geometryType: 'point',
-    color: '#f59e0b',
+    color: explorerLayers.parkAmenities.color,
     description: 'Amenities and facilities within parks and open spaces.',
     source: 'City open data',
   },
@@ -37,7 +38,7 @@ export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
     id: 'transitStops',
     label: 'Transit Stops',
     geometryType: 'point',
-    color: '#2563eb',
+    color: explorerLayers.transitStops.color,
     description: 'BC Transit bus stops with shelter, accessibility, and service-frequency attributes.',
     source: 'City open data + GTFS',
   },
@@ -61,7 +62,7 @@ export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
     id: 'trails',
     label: 'Trails',
     geometryType: 'line',
-    color: '#22c55e',
+    color: explorerLayers.trails.color,
     description: 'Named trail corridors with use class and maintenance attributes.',
     source: 'City open data',
   },
@@ -77,7 +78,7 @@ export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
     id: 'parks',
     label: 'Parks',
     geometryType: 'polygon',
-    color: '#15803d',
+    color: explorerLayers.parks.color,
     description: 'Parks and open-space boundaries with classification metadata.',
     source: 'City open data',
   },

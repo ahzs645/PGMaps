@@ -1,9 +1,20 @@
+import {
+  workbookSheetName,
+  workbookColumnWidth,
+  orderRows,
+  type MapFeatureTableSortDirection,
+} from '@/lib/mapApps/table'
 import type { ReactNode } from 'react'
 import { toCsv } from '@pgmaps/geo-toolkit/export'
 import { columnStats, type ColumnStats } from '@/lib/featureAttributes'
 
 export type MapFeatureTableColumnType = 'text' | 'numeric' | 'datetime'
-export type MapFeatureTableSortDirection = 'asc' | 'desc'
+export {
+  searchRows,
+  compareSortValues,
+  nextSortDirection,
+  type MapFeatureTableSortDirection,
+} from '@/lib/mapApps/table'
 
 export interface MapFeatureTableColumn<TRow> {
   id: string
@@ -43,11 +54,6 @@ export function clampColumnWidth(width: number): number {
   return Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width)))
 }
 
-/** A header click steps through ascending, descending and unsorted. */
-export function nextSortDirection(current: MapFeatureTableSortDirection | null): MapFeatureTableSortDirection | null {
-  return current === null ? 'asc' : current === 'asc' ? 'desc' : null
-}
-
 /** Plain text of a cell. Non-text React content has none: give that column a `getSearchValue`. */
 export function columnText<TRow>(column: MapFeatureTableColumn<TRow>, row: TRow): string {
   const explicit = column.getSearchValue?.(row)
@@ -73,24 +79,6 @@ export function buildSearchIndex<TRow>(
   )
 }
 
-/** Every whitespace-separated term must appear somewhere in the row. */
-export function searchRows<TRow>(rows: TRow[], index: readonly string[], query: string): TRow[] {
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  if (terms.length === 0) return rows
-  return rows.filter((_, position) => {
-    const text = index[position]
-    return terms.every((term) => text.includes(term))
-  })
-}
-
-export function compareSortValues(a: number | string | null, b: number | string | null): number {
-  if (a === b) return 0
-  if (a === null) return 1
-  if (b === null) return -1
-  if (typeof a === 'number' && typeof b === 'number') return a - b
-  return String(a).localeCompare(String(b), undefined, { numeric: true })
-}
-
 /** Stable sort; empty cells stay at the bottom in both directions. */
 export function sortTableRows<TRow>(
   rows: readonly TRow[],
@@ -98,13 +86,7 @@ export function sortTableRows<TRow>(
   direction: MapFeatureTableSortDirection,
 ): TRow[] {
   const valueOf = column.getSortValue ?? ((row: TRow) => columnText(column, row))
-  const keyed = rows.map((row, index) => ({ row, index, value: valueOf(row) }))
-  keyed.sort((a, b) => {
-    if (a.value === null || b.value === null) return compareSortValues(a.value, b.value) || a.index - b.index
-    const order = compareSortValues(a.value, b.value)
-    return (direction === 'asc' ? order : -order) || a.index - b.index
-  })
-  return keyed.map((entry) => entry.row)
+  return orderRows(rows, valueOf, direction)
 }
 
 /** Columns hidden until someone turns them on. */
@@ -149,10 +131,6 @@ export function tableCsvText<TRow>(rows: readonly TRow[], columns: ReadonlyArray
 /** exceljs, passed in so the table loads it only when a person asks for a workbook. */
 export type TableExcelModule = Pick<typeof import('exceljs'), 'Workbook'>
 
-/** Excel's limit on a sheet name's length, and the characters it refuses in one. */
-const SHEET_NAME_MAX = 31
-const SHEET_NAME_REFUSED = /[\\/?*[\]:]/g
-
 /**
  * The rows as shown, as an Excel workbook of one sheet: the same columns and order as the CSV, with
  * numbers kept as numbers (each column's sort value) so a sum or a chart works in Excel, and the
@@ -165,12 +143,12 @@ export async function tableXlsxBytes<TRow>(
   excel: TableExcelModule,
 ): Promise<Uint8Array> {
   const workbook = new excel.Workbook()
-  const name = sheetName.replace(SHEET_NAME_REFUSED, ' ').trim().slice(0, SHEET_NAME_MAX) || 'Table'
+  const name = workbookSheetName(sheetName)
   const sheet = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] })
   sheet.columns = columns.map((column) => ({
     header: column.exportHeader ?? column.header,
     key: column.id,
-    width: Math.min(60, Math.max(10, Math.round((column.width ?? DEFAULT_COLUMN_WIDTH) / 7))),
+    width: workbookColumnWidth(column.width ?? DEFAULT_COLUMN_WIDTH),
   }))
   sheet.getRow(1).font = { bold: true }
   for (const row of rows) {

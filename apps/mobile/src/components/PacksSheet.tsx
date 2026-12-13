@@ -1,6 +1,7 @@
 import { About } from '../features/settings/About'
 import { SheetLibrary, type LibraryControls } from '../field/SheetLibrary'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
+import type { ReactNode } from 'react'
 import { ONLINE_STYLE_CREDIT, pmtilesNote } from '../basemap/styles'
 import type { FieldPack } from '../pack/readPack'
 import type { AppState } from '../storage/state'
@@ -12,6 +13,7 @@ import { Sheet } from './native/Sheet'
 import { Supporting } from './native/Supporting'
 
 interface Props {
+  mapAppearance: ReactNode
   library: LibraryControls
   visible: boolean
   packs: readonly FieldPack[]
@@ -39,6 +41,7 @@ export function PacksSheet(props: Props) {
   const online = !area && state.basemap.kind === 'online'
   return (
     <Sheet visible={props.visible} title="Packs and basemaps" onClose={props.onClose}>
+      {props.mapAppearance}
       <SheetLibrary controls={props.library} sheets={state.sheets ?? []} busy={props.busy} />
       <FieldGroup.Section title="Field packs">
         {props.packs.map((p) => {
@@ -123,7 +126,7 @@ export function PacksSheet(props: Props) {
             props.onChooseBasemap(null)
           }}
           leading={<RowIcon name={ROW_ICONS.online} tone="muted" />}
-          supportingText={<Supporting>{`Needs a connection. ${ONLINE_STYLE_CREDIT}.`}</Supporting>}
+          supportingText={<Supporting>Requires a connection. See map information for credits.</Supporting>}
           trailing={online ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
         >
           Online map

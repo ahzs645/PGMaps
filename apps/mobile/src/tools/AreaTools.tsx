@@ -79,9 +79,7 @@ export function BasinHistory(props: ToolProps) {
             title="Year"
             options={years}
             value={years.indexOf(selected)}
-            onChange={(i) =>
-              props.setMapChoice({ kind: 'drought', date: all.dates.filter((d) => d.startsWith(years[i])).at(-1)! })
-            }
+            onChange={(i) => props.setMapChoice({ kind: 'drought', date: years[i] + '-01-01', annual: true })}
           />
         }
         index={dates.includes(date) ? dates.indexOf(date) : dates.length - 1}
@@ -96,6 +94,13 @@ export function BasinHistory(props: ToolProps) {
         maximum={5}
         caption="By report start date. Blank periods have no published level. The rating scale changed over time. Compare basins within one year."
       />
+      <FieldGroup.Section>
+        <ListItem onPress={() => props.setMapChoice({ kind: 'drought', date: dates.at(-1)!, annual: true })}>
+          {props.colourChoice?.kind === 'drought' && props.colourChoice.annual && year === selected
+            ? '✓ Highest level in ' + selected
+            : 'Show highest level in ' + selected}
+        </ListItem>
+      </FieldGroup.Section>
       <Compare pair={pair} label="Basin" />
       <FieldGroup.Section title={a.title}>
         <PlaceActions p={a} host={props} />

@@ -1,3 +1,4 @@
+import { violationWindow } from '@/lib/mapApps/foodView'
 import { useState, useMemo, useCallback, useRef } from 'react'
 import { Dices } from 'lucide-react'
 import { RestaurantMap } from './components/RestaurantMap'
@@ -21,7 +22,6 @@ import { getHazardRating } from './hazard'
 import {
   criticalViolationsByMonth,
   encodeTimelineMonth,
-  endOfMonth,
   findRatingChanges,
   hazardRatingAt,
   inspectionDate,
@@ -119,15 +119,10 @@ function FoodMapPage() {
     [inspectionDateRange.end, setTimelineParam],
   )
 
-  const violationDateRange = useMemo(() => {
-    const end = endOfMonth(timelineDate)
-
-    if (timelineMonths === 0) return { start: null as Date | null, end }
-
-    const start = startOfMonth(timelineDate)
-    start.setMonth(start.getMonth() - timelineMonths + 1)
-    return { start, end }
-  }, [timelineDate, timelineMonths])
+  const violationDateRange = useMemo(
+    () => violationWindow(timelineDate, timelineMonths),
+    [timelineDate, timelineMonths],
+  )
 
   const violationTimelineLabel = useMemo(() => {
     const start = violationDateRange.start

@@ -1,7 +1,7 @@
 /**
  * Basemaps the map can draw under the issued road.
  *
- * - Online: OpenFreeMap's Liberty style (OpenStreetMap data, no key or account). It needs a
+ * - Online: CARTO Positron or Dark Matter, as on the web. It needs a
  *   connection; MapLibre Native's ambient cache may still show tiles already seen, but nothing is
  *   promised offline.
  * - A PMTiles archive kept on the phone, read by MapLibre Native through `pmtiles://file://…`. A
@@ -13,13 +13,27 @@
  *
  * Pure: no DOM, React Native or network access.
  */
+import { streetStyles, rasterFor, reference, type Basemap } from '@/lib/mapApps/controls'
+import { ONLINE_LABEL_FONT } from '@/lib/fieldNotes/streetStyle'
 import type { PmtilesTileType } from './pmtilesHeader'
 
-export const ONLINE_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
-/** OpenFreeMap's dark style, for a phone in dark appearance. Same data, glyphs and credit. */
-export const ONLINE_DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
+export { mapAppearances, usesDarkMap, type MapAppearance } from '@/lib/mapApps/controls'
+
+export const ONLINE_STYLE_URL = streetStyles.light
+export const ONLINE_DARK_STYLE_URL = streetStyles.dark
 export const onlineStyleUrl = (dark: boolean) => (dark ? ONLINE_DARK_STYLE_URL : ONLINE_STYLE_URL)
 export { ONLINE_LABEL_FONT, ONLINE_STYLE_CREDIT } from '@/lib/fieldNotes/streetStyle'
+
+// CARTO's Noto Sans has a different baseline from the local Noto glyphs.
+// Pick by glyph source so numbers stay centred on streets and offline.
+const cartoCounts = { font: ['Open Sans Bold'], weightHalo: 0 }
+const localCounts = { font: ONLINE_LABEL_FONT, weightHalo: 0.4 }
+const lightRing = { center: '#ffffff', text: '#0f172a' }
+const darkRing = { center: '#20252e', text: '#f8fafc' }
+export function countStyle(style: string | object, darkMap: boolean) {
+  const glyphs = style === streetStyles.light || style === streetStyles.dark ? cartoCounts : localCounts
+  return { ...glyphs, ring: darkMap ? darkRing : lightRing }
+}
 
 const BACKGROUND = '#ece8df'
 
@@ -72,4 +86,27 @@ export function pmtilesNote(tileType: string): string {
   if (tileType === 'mvt') return 'Vector tiles, drawn assuming the Protomaps basemap layers.'
   if (tileType === 'png' || tileType === 'jpeg' || tileType === 'webp') return 'Raster tiles, drawn as they are.'
   return 'This archive’s tiles cannot be drawn.'
+}
+
+/** Raster styles retain a glyph source for PGMaps' own clusters and field labels. */
+export function onlineStyle(base: Basemap = 'streets', dark = false) {
+  const raster = rasterFor(base)
+  if (!raster) return onlineStyleUrl(dark)
+  const source = (layer: typeof reference) => ({
+    type: 'raster',
+    tiles: [layer.tiles],
+    tileSize: 256,
+    maxzoom: layer.maxZoom,
+    attribution: layer.attribution,
+  })
+  const hybrid = base === 'hybrid'
+  return {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: { base: source(raster), ...(hybrid ? { reference: source(reference) } : {}) },
+    layers: [
+      { id: 'base', type: 'raster', source: 'base' },
+      ...(hybrid ? [{ id: 'reference', type: 'raster', source: 'reference' }] : []),
+    ],
+  }
 }

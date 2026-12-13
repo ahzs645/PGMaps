@@ -1,20 +1,8 @@
 import { timelineBucketKey } from '@pgmaps/geo-toolkit/calculations/timeline'
 import type { HazardRating, Inspection, Restaurant } from './types'
 
-const SHORT_MONTHS: Record<string, number> = {
-  Jan: 0,
-  Feb: 1,
-  Mar: 2,
-  Apr: 3,
-  May: 4,
-  Jun: 5,
-  Jul: 6,
-  Aug: 7,
-  Sep: 8,
-  Oct: 9,
-  Nov: 10,
-  Dec: 11,
-}
+import { parseInspectionDate, startOfMonth } from '@/lib/mapApps/foodView'
+export { parseInspectionDate, startOfMonth, endOfMonth } from '@/lib/mapApps/foodView'
 
 /** Worst-last, so a rise in rank is a worse rating. Unknown is not a rating. */
 const RATING_RANK: Partial<Record<HazardRating, number>> = { Low: 0, Moderate: 1, High: 2 }
@@ -42,27 +30,8 @@ export interface RatingChange {
   direction: 'worse' | 'better'
 }
 
-/** Parse "18-Mar-2024" or "March 18, 2024" as a local date. */
-export function parseInspectionDate(dateStr: string | undefined): Date | null {
-  if (!dateStr) return null
-
-  const short = dateStr.match(/(\d{1,2})-(\w{3})-(\d{4})/)
-  if (short) return new Date(parseInt(short[3]), SHORT_MONTHS[short[2]], parseInt(short[1]))
-
-  if (dateStr.match(/(\w+)\s+(\d{1,2}),\s+(\d{4})/)) return new Date(dateStr)
-  return null
-}
-
 export function inspectionDate(inspection: Inspection): Date | null {
   return parseInspectionDate(inspection.date || inspection.inspection_date)
-}
-
-export function startOfMonth(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), 1)
-}
-
-export function endOfMonth(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999)
 }
 
 export function sameMonth(a: Date, b: Date): boolean {

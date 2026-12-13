@@ -23,6 +23,12 @@
 !/packages/geo-toolkit
 /packages/geo-toolkit/*
 !/packages/geo-toolkit/src
+!/public
+/public/*
+!/public/media
+/public/media/*
+!/public/media/spinner-wheel-tick.mp3
+!/public/media/spinner-wheel-celebration.mp3
 !/vendor
 /vendor/*
 !/vendor/bcdatamapper

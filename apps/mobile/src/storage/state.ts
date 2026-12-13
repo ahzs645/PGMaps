@@ -12,13 +12,16 @@ import { validDetails } from '@/lib/fieldNotes/notebook'
 import { validSurvey, type Survey } from '../field/survey'
 import { validEdits, type Edits } from '../projects/model'
 import { validSheet, type FieldSheet } from '../field/sheets'
-import { MAP_APPS } from '@/lib/mapApps/catalogue'
+import { MAP_APPS, type MapAppId } from '@/lib/mapApps/catalogue'
+import type { TableLayout } from '@/lib/mapApps/resultTable'
+import { wheelSound, type WheelSound } from '@/lib/mapApps/wheel'
 import { validArea, type Area } from '../offline/area'
 import { validCamera } from '@/lib/mapApps/links'
 import type { SavedPlace } from '@/lib/mapApps/places'
 import { readFieldPack, type FieldPack } from '../pack/readPack'
 import { FIELD_REVIEW_LIMITS } from '../shared/roadDesigner'
 import { categories, type PhoneObservation } from '../observations/model'
+import { mapPreferences, type MapPreferences } from '@/lib/mapApps/controls'
 
 export const STATE_VERSION = 1
 export class StateVersionError extends Error {}
@@ -34,7 +37,7 @@ export type BasemapChoice =
   | { kind: 'online' }
   | { kind: 'pmtiles'; file: string; tileType: string }
 
-export interface AppState {
+export interface AppState extends MapPreferences {
   version: typeof STATE_VERSION
   packs: StoredPack[]
   /** The pack new observations are recorded under. */
@@ -48,9 +51,36 @@ export interface AppState {
   models?: Record<string, Edits>
   sheets?: FieldSheet[]
   saved?: SavedPlace[]
+  tableLayouts?: SavedColumns[]
+  wheelSound?: WheelSound
   areas?: Area[]
   activeArea?: string
   lastExport?: { at: string; count: number; file: string }
+}
+
+type SavedColumns = TableLayout & { map: MapAppId; layer: string }
+
+function readTableLayouts(raw: unknown): SavedColumns[] {
+  if (!Array.isArray(raw)) return []
+  const column = (id: unknown): id is string => typeof id === 'string' && /^[a-z0-9-]{1,64}$/.test(id) && id !== 'name'
+  return raw.flatMap((layout): SavedColumns[] => {
+    if (
+      !layout ||
+      !MAP_APPS.some((app) => app.id === layout.map) ||
+      !isText(layout.layer, 300) ||
+      !Array.isArray(layout.hidden)
+    )
+      return []
+    const hidden: string[] = layout.hidden.filter(column)
+    const first = column(layout.first) && !hidden.includes(layout.first) ? layout.first : undefined
+    return hidden.length || first ? [{ map: layout.map, layer: layout.layer, hidden, first }] : []
+  })
+}
+
+export function withTableLayout(state: AppState, map: MapAppId, layer: string, layout: TableLayout): AppState {
+  const remaining = state.tableLayouts?.filter((entry) => entry.map !== map || entry.layer !== layer) ?? []
+  if (layout.hidden.length || layout.first) remaining.push({ map, layer, hidden: layout.hidden, first: layout.first })
+  return { ...state, tableLayouts: remaining.length ? remaining : undefined }
 }
 
 export const EMPTY_STATE: AppState = {
@@ -127,9 +157,12 @@ export function parseAppState(text: string): AppState {
         ? raw.basemap
         : { kind: 'online' }
   const areas = Array.isArray(raw.areas) ? raw.areas.filter(validArea) : []
+  const tableLayouts = readTableLayouts(raw.tableLayouts)
   return {
     version: STATE_VERSION,
     ...(areas.length ? { areas } : {}),
+    ...(tableLayouts.length ? { tableLayouts } : {}),
+    ...(raw.wheelSound !== undefined ? { wheelSound: wheelSound(raw.wheelSound).value } : {}),
     ...(areas.some((a) => a.id === raw.activeArea) ? { activeArea: raw.activeArea } : {}),
     packs: raw.packs,
     activeIssueId: typeof raw.activeIssueId === 'string' ? raw.activeIssueId : null,
@@ -140,6 +173,7 @@ export function parseAppState(text: string): AppState {
     ...(Object.keys(models).length ? { models } : {}),
     ...(sheets.length ? { sheets } : {}),
     basemap,
+    ...mapPreferences(raw),
     ...(Array.isArray(raw.saved)
       ? {
           saved: raw.saved.filter(

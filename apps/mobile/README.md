@@ -198,8 +198,9 @@ try the actual input, picker, list row, icon and progress controls without editi
 The mobile unit suite resolves the iOS and Android component imports separately and tests route
 ownership, queued links and file handling. Run the optional [Maestro flow](test/flows/ios-navigation.yaml)
 with an iPhone simulator showing the development client's map and no sheet or active draft.
-It opens the diagnostics and component catalogue, delivers a Food Safety link while that sheet is
-open, then opens the spinner and checks taps in the middle and near the edge of the play button.
+It checks all four map controls, opens the diagnostics and component catalogue, and delivers a
+Food Safety link while that sheet is open. It also checks taps in the middle and near the edge
+of the spinner's play button.
 It needs the map feed and Reduce Motion turned off.
 
 ```sh
@@ -219,20 +220,26 @@ app and an Android phone a Material one from one set of screens.
   Code's phone app lays its own out: `X.tsx` is the iOS one, `X.android.tsx` the Android one, and
   `X.types.ts` the props both take. Metro picks the file; a screen imports `./native/X`.
   - `Sheet`: on iOS a SwiftUI sheet holding a navigation stack, so the title, the close button and
-    the confirming action are the system's bar and the content a `Form`; it rests at half height
+    the confirming action or overflow menu live in the system bar. The sheet normally holds a
+    `Form`. The table uses a full-screen host with its own scrollable content on both platforms. The sheet rests at half height
     with the map live behind it and pulls up, and `locked` holds it against a drag down. On Android
     a Material 3 modal bottom sheet with a title row.
-  - `MapNavigation` uses a SwiftUI tab bar or a Compose navigation bar. Map search uses
-    the iOS navigation bar's search drawer or an Android text field beneath the title.
+  - `MapNavigation` floats four icon-only SwiftUI buttons with accessibility labels on one `Glass` surface over the iOS map.
+    A full `TabView` draws an extra page background around the controls even with empty pages.
+    Android uses a Compose navigation bar. Map search uses the iOS navigation bar's search
+    drawer or an Android text field beneath the title.
   - `DangerButton`: the destructive button role on iOS, a text button on Android.
   - `RowIcon` and `Supporting` are the same on both (an `expo-symbols` icon, a quieter second line).
 - **Over the map** (`MapChrome.tsx`) the pack bar, the position line and the buttons are `Glass`:
   Liquid Glass (`expo-glass-effect`) on iOS 26 and later, a plain surface in the theme's colour on
   earlier iOS and on Android. Icons are `expo-symbols`, each named twice (`{ ios, android }`): SF
   Symbols and Material Symbols.
-- **Colours** (`theme.ts`) follow the phone's light or dark appearance: the system's semantic
-  colours on iOS, a Material 3 scheme on the app's blue on Android. The online basemap changes with
-  it (OpenFreeMap's `dark`), and the app's own map labels with the basemap.
+- **Colours** (`theme.ts`) follow the phone's appearance with semantic colours on iOS and a
+  Material 3 scheme on Android. In **Maps → Map appearance** or **Field → Packs and basemaps**,
+  choose **System** (the default), **Light** or **Dark** for the map independently of the menus.
+  One preference on the phone controls online streets, downloaded streets and street maps in
+  field projects. Map labels and status bar text follow the street map for contrast. Imported
+  PMTiles archives and PDF sheets keep their own styling.
 - **Haptics** (`haptics.ts`) mark a press on a map control, a choice, a save, a removal and a
   refusal; a phone without them answers nothing.
 - **Never write `Platform.OS` in a screen.** A difference between the platforms is a component in
@@ -391,6 +398,41 @@ the record sheet says so before saving.
 
 ## Map tools
 
+Use **+** at the upper left beside the map title to place a point or photo, draw a line or polygon, or open
+your field notes. The current map stays in place. The stacked layers button
+opens basemap previews, available data layers and a field note visibility switch.
+Choose **Appearance** there to set street and app appearance independently and
+pick an accent colour. Preferences stay on this device. A browser saves its own
+preferences. On web, download a field file to keep new notes when leaving a map.
+
+For a map with result rows, tap the grid below Layers or tap the map title and
+choose **Table**. The full-screen table opens on **All** matching results.
+Choose **Visible** for records whose geographic bounds overlap the map area
+you opened it from. This includes places inside clusters. Rotating to landscape
+reveals more fields and keeps that same area. Reopen after moving the map to
+use a new area. Search, pick a layer and swipe across or
+use the arrows to see the next fields. Each swipe fits whole columns
+beside Name. Scroll through all records continuously. The headings and
+Name column stay in view. Tap a heading to sort or a row to open its record.
+Use **Columns** to choose what follows Name and which fields to display. The
+phone remembers your layout for each map and layer. **Summary** describes a
+column across the filtered rows. The top-right **…** menu opens **Results**,
+**Share CSV** or **Share Excel**. Both file formats include all
+matching rows in order, with just the visible columns. A tile-only map without
+result rows has no table. See
+[Map presentation across clients](../../docs/map-presentation.md).
+
+Food Safety starts with the last 12 months ending in the most recent month in
+the loaded inspection records. In the table, **No inspection** means there was
+no recorded visit in that period. A zero is a measured count and a dash is an
+unavailable value. Rings show how many places fall into each violation
+band. Grey means no inspection in that period. Tap the legend for **Show hazard
+ratings**. The rings then show the mix of hazard ratings. Older files without dated inspections open on hazard ratings.
+The inspection comparison chart still uses all recorded visits.
+
+See [Map presentation across clients](../../docs/map-presentation.md) for
+the shared definitions, comparison procedure and remaining differences.
+
 Tap the map title to see a mode's tools. Open a record to start a compatible tool with that
 selection. The search within a tool can find a second record outside the current results, within
 the same dataset or download. Moving to a hidden record clears the filters blocking it.
@@ -411,7 +453,7 @@ legend to return to the default. The map shows individual points while a point c
 | Air Quality | **Station history** compares hourly PM2.5 for 24 hours or daily means over 7 or 30 days. Charts use the latest available archive timestamps in UTC, from the B.C. hourly station files or AQmap. The map inventory is a separate dated snapshot. Blank readings stay blank. |
 | Crime | **Report trends** counts the loaded reports in the selected category and inclusive date range. The source is limited to the most recent 2,000 reports. |
 | Census | **Compare areas** shows 2021 age group totals and compares population, household and dwelling counts. Suppressed counts stay missing. |
-| Drought | **Basin history** aligns the reporting year by report start date. Missing levels and non-reporting codes appear as gaps. |
+| Drought | **Basin history** opens with each basin’s annual high. Tap a report in the chart to display that start date. Use **Show highest level** to return to the year. Grey means a report without a numeric level, and transparent means no report. |
 | Projects | Open a **Project guide** and choose a chapter. The map follows that chapter. Tap a feature for details, toggle a layer or use **Map view** to switch between comparison sides, tour stops or source measures. |
 
 ### Project maps
@@ -475,7 +517,10 @@ to keep labels legible. Change the size, shuffle, pick categories or narrow the 
 distance, inspection history and hazard rating. The distance origin is fixed when you open the
 tool. The pool follows search and visible layers. An offline area uses its downloaded records.
 Tap the blue centre or **Spin the wheel**. After a draw, tap the centre again to spin the same
-choices, or choose **Shuffle places** for a new sample.
+choices, or choose **Shuffle places** for a new sample. **Places** lists every
+restaurant on that wheel. **Options** contains the wheel size, filters and
+**Wheel sounds**. Choose **Off**, **Subtle** (the default) or **Standard**.
+The phone remembers your sound level. Both clips work offline.
 Tap the winning place for inspection details, save it or choose **Show on map** to highlight
 the correct branch. Reduce Motion uses a direct draw.
 
@@ -501,15 +546,17 @@ tag. After Expo upgrades, try both quick chapter changes in the editorial exampl
 through **Show on map**.
 
 `widgets/WheelDOM.tsx` renders the pinned spinner canvas source. Its input is a list of display
-labels and opaque IDs plus the spin state. An 80-point native target over the centre and the
+labels and opaque IDs plus the spin state and the two bundled audio clips. An 80-point native target over the centre and the
 row below use the same action. The host validates the winner and handles navigation and haptics. The module bridge stays off. No remote page, coordinates, photos or inspection
 history are passed into the widget. The browser and phone share the dining rules, sampling,
-inspection counts and branch disambiguation. The web wheel keeps its existing sounds.
+inspection counts, branch disambiguation, the spinner audio manager and the clips in `public/media`.
 
 ## Basemaps and offline areas
 
-- **Online** (default): OpenFreeMap's Liberty style, OpenStreetMap data, no key or account. Tiles
-  already seen may come from MapLibre's ambient cache offline; nothing is promised.
+- **Online** defaults to the same CARTO Positron and Dark Matter street styles as the web.
+  Satellite, Hybrid and Terrain use Esri services. A tile already seen may be cached.
+  Choose an offline area for disconnected use. Downloads continue to use OpenFreeMap
+  streets with local fonts, independently of the online selection.
 - **A PMTiles archive on the phone** (Packs and basemaps → **Add PMTiles archive…**): the app reads
   the archive's 127-byte v3 header (`basemap/pmtilesHeader.ts`), copies the file into its own folder,
   and draws it through `pmtiles://file://…`. Raster archives (PNG, JPEG, WebP) draw as they are.
@@ -714,10 +761,25 @@ iOS build also needs a simulator runtime (`xcodebuild -downloadPlatform iOS`, ab
 
 ### Through EAS
 
+For live edits on an iPhone, install **PGMaps Field Dev** once alongside the TestFlight app.
+They keep separate field notes and downloads. The development client includes MapLibre and the
+local native modules. Run these commands from `apps/mobile` with the shared submodules present.
+
+1. Run `npx --yes eas-cli@28.3.1 device:create` only when adding an iPhone to the Apple team.
+2. Run `npm run eas:dev -- --platform ios`, select the registered iPhone and open the finished
+   build's install page in Safari on that phone. Enable Developer Mode if iOS requests it.
+3. Put the Mac and iPhone on the same trusted Wi-Fi network. Run `npm start` in this directory,
+   scan the terminal QR code with Camera and allow local network access. The QR uses
+   `pgmaps-field-dev` so changes to Expo's generated scheme do not break the link. You can
+   also enter the Mac's Metro URL in the development client.
+4. Leave Metro running while editing. Save a component to see Fast Refresh. Next session,
+   repeat step 3. Rebuild after changing native code, native dependencies or native configuration.
+   TestFlight keeps using its embedded bundle throughout.
+
 ```sh
 cd apps/mobile
-npx eas-cli login
-npx eas-cli project:info         # confirm @firstform/pgmaps
+npx --yes eas-cli@28.3.1 login
+npx --yes eas-cli@28.3.1 project:info   # confirm @firstform/pgmaps
 npm run eas:dev:simulator        # iOS simulator build
 npm run eas:dev                  # development builds for devices (internal distribution)
 npm run eas:preview              # standalone internal build (Android APK)

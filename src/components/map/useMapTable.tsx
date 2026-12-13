@@ -7,7 +7,8 @@ import { useFlyToSelection } from '@/components/ui/map-fly-to'
 import { setPaneResizing } from '@/components/ui/pane-resize'
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
 import { useSetUrlParams } from '@/hooks/useUrlState'
-import { boundsOverlap, type ViewportBounds } from '@/lib/featureBounds'
+import type { ViewportBounds } from '@/lib/featureBounds'
+import { rowsInView } from '@/lib/mapApps/table'
 import { DEFAULT_LOCALE, formatDate } from '@/lib/format'
 import {
   DEFAULT_TABLE_LABELS,
@@ -195,13 +196,6 @@ function formatColumnStat(column: MapFeatureTableColumn<unknown>, value: number)
     : value.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 2 })
 }
 
-function rowInView(source: MapTableSource, row: unknown, bounds: ViewportBounds): boolean {
-  const box = source.getRowBounds?.(row)
-  if (box) return boundsOverlap(box, bounds)
-  const center = source.getRowCenter?.(row)
-  return center ? boundsOverlap([center[0], center[1], center[0], center[1]], bounds) : false
-}
-
 /**
  * The table a map page gets from a list of sources: the docked pane (a card on
  * phones), the Table button, flying to a row, All/Visible, and `?table=&row=`
@@ -247,7 +241,7 @@ export function useMapTable({
   const inViewOnly = showOnlyInView && !fill
   const rows = useMemo(() => {
     if (!activeSource || !inViewOnly || !bounds) return allRows
-    return allRows.filter((row) => rowInView(activeSource, row, bounds))
+    return rowsInView(allRows, bounds, activeSource)
   }, [activeSource, allRows, bounds, inViewOnly])
 
   const onSelectRowRef = useRef(onSelectRow)

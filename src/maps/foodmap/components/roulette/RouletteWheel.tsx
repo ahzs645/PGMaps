@@ -1,16 +1,18 @@
 import { useMemo, useCallback, useEffect } from 'react'
 import { SpinnerWheel, useSpinnerWheelState } from '@firstform/spinnerwheel'
 import './RouletteWheel.css'
-import { wheelChoices } from '@/lib/mapApps/wheel'
+import { wheelChoices, wheelSound, type WheelSound } from '@/lib/mapApps/wheel'
 import type { RouletteRestaurant } from '../../types'
 
 interface RouletteWheelProps {
+  sound: WheelSound
   restaurants: RouletteRestaurant[]
   onSpinStart: () => void
   onSpinComplete: (winner: RouletteRestaurant) => void
 }
 
-export function RouletteWheel({ restaurants, onSpinStart, onSpinComplete }: RouletteWheelProps) {
+export function RouletteWheel({ restaurants, sound, onSpinStart, onSpinComplete }: RouletteWheelProps) {
+  const volume = wheelSound(sound)
   const initialEntries = useMemo(() => wheelChoices(restaurants.map((r) => r.name)), [restaurants])
 
   const wheel = useSpinnerWheelState({
@@ -76,7 +78,9 @@ export function RouletteWheel({ restaurants, onSpinStart, onSpinComplete }: Roul
             onSegmentChange={wheel.handleSegmentChange}
             onWinnerPopupClose={wheel.closeWinnerPopup}
             showEntryInput={false}
-            audioEnabled={true}
+            audioEnabled={sound !== 'off'}
+            tickVolume={volume.tick}
+            celebrationVolume={volume.winner}
             confettiEnabled={false}
             tickPath={`${import.meta.env.BASE_URL}media/spinner-wheel-tick.mp3`}
             celebrationPath={`${import.meta.env.BASE_URL}media/spinner-wheel-celebration.mp3`}

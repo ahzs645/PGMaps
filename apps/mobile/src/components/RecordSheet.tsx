@@ -31,6 +31,7 @@ import { Sheet } from './native/Sheet'
 import { Supporting } from './native/Supporting'
 
 export interface RecordTarget {
+  photoFirst?: boolean
   observation?: PhoneObservation
   survey?: Survey
   coordinate: Coordinate
@@ -185,6 +186,76 @@ export function RecordSheet(props: Props) {
     pictures.forEach((p) => discardIfNew(p.photo))
     props.onCancel()
   }
+  const photoSection = (
+    <FieldGroup.Section title={pictures.length ? 'Photos · ' + pictures.length + ' of ' + maxPhotos : 'Photo'}>
+      {selected && target ? (
+        <>
+          {pictures.length > 1 ? (
+            <Choice
+              label="Edit photo"
+              value={String(index)}
+              change={(v) => show(Number(v))}
+              options={pictures.map((p, i) => ({ label: 'Photo ' + (i + 1), value: String(i) }))}
+            />
+          ) : null}
+          <Input
+            key={'caption-' + selected.photo}
+            label="Photo caption"
+            id="photo-caption"
+            initial={selected.caption ?? ''}
+            change={(caption) =>
+              setPictures((list) => list.map((p) => (p.photo === selected.photo ? { ...p, caption } : p)))
+            }
+          />
+          <PhotoEditor
+            key={selected.photo}
+            scene={props.scene}
+            centre={props.centre}
+            onLocate={props.onLocate}
+            polygons={props.polygons}
+            name={selected.photo}
+            alignment={selected.alignment}
+            capture={selected.capture}
+            setAlignment={(alignment) =>
+              setPictures((list) => list.map((p) => (p.photo === selected.photo ? { ...p, alignment } : p)))
+            }
+            ink={selected.ink ?? []}
+            setInk={(update) =>
+              setPictures((list) =>
+                list.map((p) =>
+                  p.photo === selected.photo
+                    ? { ...p, ink: typeof update === 'function' ? update(p.ink ?? []) : update }
+                    : p,
+                ),
+              )
+            }
+          />
+          <DangerButton
+            label="Remove photo"
+            onPress={() => {
+              if (saving) return
+              discardIfNew(selected.photo)
+              setPictures(pictures.filter((p) => p !== selected))
+              show(Math.max(0, index - 1))
+            }}
+          />
+        </>
+      ) : null}
+      {pictures.length < maxPhotos && (
+        <>
+          <ListItem onPress={saving ? undefined : () => attach(true)} leading={<RowIcon name={ROW_ICONS.camera} />}>
+            Take photo
+          </ListItem>
+          <ListItem onPress={saving ? undefined : () => attach(false)} leading={<RowIcon name={ROW_ICONS.photos} />}>
+            Choose photo
+          </ListItem>
+          <Text>
+            New camera photos can include a recent GPS fix. Project files and Field GeoJSON include photo locations.
+          </Text>
+        </>
+      )}
+    </FieldGroup.Section>
+  )
   const chosen = issue && checkId ? issue.checks.find((c) => c.id === checkId) : undefined
   return (
     <Sheet
@@ -244,6 +315,7 @@ export function RecordSheet(props: Props) {
         },
       }}
     >
+      {target?.photoFirst ? photoSection : null}
       <FieldGroup.Section title={shape ? description(shape) : 'Title'}>
         <TextInput
           testID="field-title"
@@ -358,74 +430,7 @@ export function RecordSheet(props: Props) {
         ) : null}
       </FieldGroup.Section>
       {target ? <Fields key={id} forms={props.forms} s={submission} change={respond} /> : null}
-      <FieldGroup.Section title={pictures.length ? 'Photos · ' + pictures.length + ' of ' + maxPhotos : 'Photo'}>
-        {selected && target ? (
-          <>
-            {pictures.length > 1 ? (
-              <Choice
-                label="Edit photo"
-                value={String(index)}
-                change={(v) => show(Number(v))}
-                options={pictures.map((p, i) => ({ label: 'Photo ' + (i + 1), value: String(i) }))}
-              />
-            ) : null}
-            <Input
-              key={'caption-' + selected.photo}
-              label="Photo caption"
-              id="photo-caption"
-              initial={selected.caption ?? ''}
-              change={(caption) =>
-                setPictures((list) => list.map((p) => (p.photo === selected.photo ? { ...p, caption } : p)))
-              }
-            />
-            <PhotoEditor
-              key={selected.photo}
-              scene={props.scene}
-              centre={props.centre}
-              onLocate={props.onLocate}
-              polygons={props.polygons}
-              name={selected.photo}
-              alignment={selected.alignment}
-              capture={selected.capture}
-              setAlignment={(alignment) =>
-                setPictures((list) => list.map((p) => (p.photo === selected.photo ? { ...p, alignment } : p)))
-              }
-              ink={selected.ink ?? []}
-              setInk={(update) =>
-                setPictures((list) =>
-                  list.map((p) =>
-                    p.photo === selected.photo
-                      ? { ...p, ink: typeof update === 'function' ? update(p.ink ?? []) : update }
-                      : p,
-                  ),
-                )
-              }
-            />
-            <DangerButton
-              label="Remove photo"
-              onPress={() => {
-                if (saving) return
-                discardIfNew(selected.photo)
-                setPictures(pictures.filter((p) => p !== selected))
-                show(Math.max(0, index - 1))
-              }}
-            />
-          </>
-        ) : null}
-        {pictures.length < maxPhotos && (
-          <>
-            <ListItem onPress={saving ? undefined : () => attach(true)} leading={<RowIcon name={ROW_ICONS.camera} />}>
-              Take photo
-            </ListItem>
-            <ListItem onPress={saving ? undefined : () => attach(false)} leading={<RowIcon name={ROW_ICONS.photos} />}>
-              Choose photo
-            </ListItem>
-            <Text>
-              New camera photos can include a recent GPS fix. Project files and Field GeoJSON include photo locations.
-            </Text>
-          </>
-        )}
-      </FieldGroup.Section>
+      {target?.photoFirst ? null : photoSection}
     </Sheet>
   )
 }

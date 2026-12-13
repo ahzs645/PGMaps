@@ -1,8 +1,17 @@
 import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
 import { useCallback, useMemo, useState } from 'react'
+import { Alert } from 'react-native'
 import { DINING_CATEGORIES, ROULETTE_CATEGORIES, type RouletteCategory } from '@/maps/foodmap/dining'
 import type { HazardRating } from '@/maps/foodmap/types'
-import { sampleWheel, wheelChoices, wheelSizes } from '@/lib/mapApps/wheel'
+import {
+  sampleWheel,
+  wheelChoices,
+  wheelSizes,
+  wheelSound,
+  wheelSoundOptions,
+  type WheelSound,
+} from '@/lib/mapApps/wheel'
+import { SegmentedPicker } from '../../../components/native/SegmentedPicker'
 import { RowIcon, ROW_ICONS } from '../../../components/native/RowIcon'
 import { Supporting } from '../../../components/native/Supporting'
 import { Wheel } from '../../../widgets/Wheel'
@@ -11,6 +20,11 @@ import { foodChoices } from './foodChoices'
 import type { ToolProps } from '../../../tools/registry'
 
 const ratings: HazardRating[] = ['Low', 'Moderate', 'High', 'Unknown']
+const sections = [
+  { value: 'wheel', label: 'Wheel' },
+  { value: 'places', label: 'Places' },
+  { value: 'options', label: 'Options' },
+] as const
 const toggle = <T,>(values: T[], value: T) =>
   values.includes(value) ? values.filter((v) => v !== value) : [...values, value]
 
@@ -27,7 +41,14 @@ export function FoodSpinner(props: ToolProps) {
   const [shuffle, reshuffle] = useState(0)
   const [spinning, setSpinning] = useState(false)
   const [winner, setWinner] = useState<number>()
-  const [filters, setFilters] = useState(false)
+  const [section, setSection] = useState<(typeof sections)[number]['value']>('wheel')
+  const [sound, setSound] = useState(() => wheelSound(props.wheelSound).value)
+  function chooseSound(value: WheelSound) {
+    setSound(value)
+    void props.saveWheelSound(value).catch(() => {
+      Alert.alert('Could not save sound preference', 'Your choice still applies to this wheel.')
+    })
+  }
   const origin = source === 'gps' ? location : center
   const eligible = useMemo(
     () =>
@@ -37,6 +58,7 @@ export function FoodSpinner(props: ToolProps) {
   const draw = useMemo(() => sampleWheel(eligible, size), [eligible, size, shuffle])
   const entries = useMemo(() => wheelChoices(draw.map((r) => r.place.title)), [draw])
   const chosen = winner === undefined ? undefined : draw[winner]
+  const count = draw.length + ' on wheel · ' + eligible.length + ' eligible'
   const stop = useCallback(() => setSpinning(false), [])
   function change(apply: () => void) {
     if (spinning) return
@@ -52,11 +74,26 @@ export function FoodSpinner(props: ToolProps) {
     setMonths(12)
     setSize(8)
   }
+  const shuffleAction = (
+    <ListItem leading={<RowIcon name={ROW_ICONS.restart} />} onPress={() => change(() => reshuffle((n) => n + 1))}>
+      Shuffle places
+    </ListItem>
+  )
   return (
     <>
-      {entries.length ? (
+      <FieldGroup.Section>
+        <SegmentedPicker<(typeof sections)[number]['value']>
+          label="Food spinner view"
+          options={sections}
+          value={section}
+          disabled={spinning}
+          onChange={setSection}
+        />
+      </FieldGroup.Section>
+      {section === 'wheel' && entries.length ? (
         <Wheel
-          title={draw.length + ' on wheel · ' + eligible.length + ' eligible'}
+          title={count}
+          sound={sound}
           again={!!chosen}
           entries={entries}
           spinning={spinning}
@@ -64,7 +101,6 @@ export function FoodSpinner(props: ToolProps) {
           onStart={() => {
             setWinner(undefined)
             setSpinning(true)
-            setFilters(false)
           }}
           onFinish={(id) => {
             const index = entries.findIndex((e) => e.id === id)
@@ -76,7 +112,26 @@ export function FoodSpinner(props: ToolProps) {
           }}
         />
       ) : null}
-      {chosen ? (
+      {section === 'places' && draw.length ? (
+        <FieldGroup.Section title={count}>
+          {shuffleAction}
+          {draw.map(({ place, category, rating }, index) => (
+            <ListItem
+              key={entries[index].id}
+              onPress={() => props.inspect(place)}
+              supportingText={
+                <Supporting>
+                  {[place.detail[0], category, 'Hazard rating · ' + rating].filter(Boolean).join(' · ')}
+                </Supporting>
+              }
+              trailing={winner === index ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
+            >
+              {entries[index].name}
+            </ListItem>
+          ))}
+        </FieldGroup.Section>
+      ) : null}
+      {section === 'wheel' && chosen ? (
         <FieldGroup.Section title="Your pick">
           <ListItem
             testID="wheel-winner"
@@ -104,31 +159,32 @@ export function FoodSpinner(props: ToolProps) {
           </ListItem>
         </FieldGroup.Section>
       ) : null}
-      <FieldGroup.Section>
-        {!draw.length ? <Text>No dining matches. Change the categories or clear your map search.</Text> : null}
-        {!spinning ? (
-          <ListItem
-            leading={<RowIcon name={ROW_ICONS.restart} />}
-            onPress={() => change(() => reshuffle((n) => n + 1))}
-          >
-            Shuffle places
-          </ListItem>
-        ) : null}
-        {!spinning ? (
-          <ListItem onPress={() => setFilters(!filters)}>
-            {filters ? 'Hide filters' : 'Wheel size and filters'}
-          </ListItem>
-        ) : null}
-        <FieldGroup.SectionFooter>
-          <Text>
-            {(props.downloaded
-              ? 'Offline · downloaded ' + new Date(props.downloaded).toLocaleDateString() + '. '
-              : '') + 'Uses your filtered map results. Tap a pick for inspection history.'}
-          </Text>
-        </FieldGroup.SectionFooter>
-      </FieldGroup.Section>
-      {filters && !spinning ? (
+      {section !== 'options' && !spinning && (!draw.length || section === 'wheel') ? (
+        <FieldGroup.Section>
+          {!draw.length ? (
+            <ListItem onPress={() => setSection('options')}>No matches. Change options</ListItem>
+          ) : (
+            shuffleAction
+          )}
+          <FieldGroup.SectionFooter>
+            <Text>
+              {(props.downloaded
+                ? 'Offline · downloaded ' + new Date(props.downloaded).toLocaleDateString() + '. '
+                : '') + 'Uses your filtered map results. Tap a pick for inspection history.'}
+            </Text>
+          </FieldGroup.SectionFooter>
+        </FieldGroup.Section>
+      ) : null}
+      {section === 'options' ? (
         <>
+          <FieldGroup.Section title="Wheel sounds">
+            <SegmentedPicker<WheelSound>
+              label="Wheel sounds"
+              options={wheelSoundOptions}
+              value={sound}
+              onChange={chooseSound}
+            />
+          </FieldGroup.Section>
           <FieldGroup.Section title="Wheel size">
             <Picker selectedValue={size} onValueChange={(v) => change(() => setSize(v))}>
               {wheelSizes.map((n) => (
@@ -136,6 +192,9 @@ export function FoodSpinner(props: ToolProps) {
               ))}
             </Picker>
             <ListItem onPress={() => change(reset)}>Reset filters</ListItem>
+            <FieldGroup.SectionFooter>
+              <Text>{count}</Text>
+            </FieldGroup.SectionFooter>
           </FieldGroup.Section>
           <FieldGroup.Section title="Distance">
             <Picker selectedValue={radius} onValueChange={(v) => change(() => setRadius(v))}>

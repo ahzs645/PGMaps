@@ -45,7 +45,7 @@ it.each(['ios', 'android'])(
       }
     }
     visit(resolve(root, 'App.tsx'), [])
-    for (const control of ['MapNavigation', 'Sheet', 'Progress', 'DangerButton'])
+    for (const control of ['MapNavigation', 'SegmentedPicker', 'Sheet', 'Progress', 'DangerButton'])
       expect(seen.has('components/native/' + control + (platform === 'android' ? '.android' : '') + '.tsx')).toBe(true)
   },
   20000,

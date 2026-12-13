@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { choose } from './styled-select'
 
 /** The history button carries the record count, e.g. "Inspection history (3)". */
 const INSPECTION_HISTORY = /^Inspection history( \(\d+\))?$/
@@ -93,6 +94,11 @@ test.describe('Food Map', () => {
     await expect(dining).toBeVisible()
     await expect(safetyFilters).toHaveAttribute('aria-pressed', 'false')
 
+    const sound = dialog.getByRole('combobox', { name: 'Wheel sounds' })
+    await expect(sound).toHaveText('Subtle')
+    await choose(sound, 'off')
+    await expect(sound).toHaveText('Off')
+
     // Places outside the default list are one category, never individual rows.
     await expect(dialog.getByRole('region', { name: 'Individual exceptions' })).toHaveCount(0)
     await expect(dialog.getByText('Costco Food Court')).toHaveCount(0)
@@ -120,6 +126,10 @@ test.describe('Food Map', () => {
     await dialog.getByRole('button', { name: /^Filters/ }).click()
     await expect(dining).toBeHidden()
     await expect(dialog.getByText('4 available', { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Close restaurant roulette' }).click()
+    await page.getByRole('button', { name: 'Restaurant roulette', exact: true }).click()
+    await filters.click()
+    await expect(sound).toHaveText('Off')
   })
 
   test('roulette shows the blue play button before it is hovered', async ({ page }) => {

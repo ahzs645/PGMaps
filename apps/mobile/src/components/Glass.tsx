@@ -6,12 +6,25 @@
  * plain surface in the theme's colour with a hairline and, on Android, Material's elevation.
  */
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { useTheme } from './theme'
 
 // Asked once: it reads the system version and the app's build settings, which do not change.
 const GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable()
+
+// Against an opposite-brightness map the system glass alone can leave white labels on pale roads.
+const MapTint = createContext<string | undefined>(undefined)
+
+export function MapSurface({ dark, children }: { dark?: boolean; children: ReactNode }) {
+  const theme = useTheme()
+  const tint = dark !== undefined && dark !== theme.dark ? theme.mapGlassTint : undefined
+  return (
+    <MapTint value={tint}>
+      <View style={{ flex: 1 }}>{children}</View>
+    </MapTint>
+  )
+}
 
 export function Glass(props: {
   children?: ReactNode
@@ -22,9 +35,15 @@ export function Glass(props: {
   interactive?: boolean
 }) {
   const theme = useTheme()
+  const mapTint = useContext(MapTint)
   if (GLASS)
     return (
-      <GlassView style={props.style} glassEffectStyle="regular" isInteractive={props.interactive} tintColor={props.tint}>
+      <GlassView
+        style={props.style}
+        glassEffectStyle="regular"
+        isInteractive={props.interactive}
+        tintColor={props.tint ?? mapTint}
+      >
         {props.children}
       </GlassView>
     )

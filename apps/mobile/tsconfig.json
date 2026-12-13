@@ -5,6 +5,8 @@
     "allowJs": false,
     "allowImportingTsExtensions": true,
     "paths": {
+      "@pgmaps/geo-toolkit/map-scale": ["../../packages/geo-toolkit/src/map/map-scale.ts"],
+      "@pgmaps/geo-toolkit/export": ["../../packages/geo-toolkit/src/export/csv.ts"],
       "@pgmaps/geo-toolkit/scales/color": ["../../packages/geo-toolkit/src/scales/color.ts"],
       "@pgmaps/geo-toolkit/index-lab/scoring": ["../../packages/geo-toolkit/src/index-lab/scoring.ts"],
       "@pgmaps/geo-toolkit/format": ["../../packages/geo-toolkit/src/format/index.ts"],

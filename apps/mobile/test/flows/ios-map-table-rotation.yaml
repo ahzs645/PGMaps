@@ -1,0 +1,48 @@
+# Start on a live map with Food Safety data available.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/food?lng=-122.764593&lat=53.909784&z=12"
+- assertVisible: "Food Safety.*"
+- assertVisible:
+    id: "map-scale"
+- tapOn: "Map table"
+- assertVisible: "All"
+- tapOn: "Visible"
+- tapOn: "Sort by Violations"
+- tapOn: "Sort by Violations"
+- waitForAnimationToEnd
+- swipe:
+    start: 65%,82%
+    end: 65%,36%
+    duration: 600
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: table-row-0
+- takeScreenshot: down
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd
+- assertVisible: "Sort by Hazard rating"
+- assertNotVisible:
+    id: table-row-0
+- takeScreenshot: rotated
+- tapOn: "Next columns"
+- waitForAnimationToEnd
+- assertVisible: "Sort by Latitude"
+- takeScreenshot: coords
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd
+- takeScreenshot: narrow
+- tapOn: "Close"
+- setOrientation: LANDSCAPE_RIGHT
+- waitForAnimationToEnd
+- assertVisible:
+    id: "map-scale"
+- assertVisible: "Food spinner"
+- assertVisible: "Map layers"
+- takeScreenshot: mapWide
+- tapOn: "Map table"
+- waitForAnimationToEnd
+- takeScreenshot: wideFresh
+- tapOn: "Close"
+- setOrientation: PORTRAIT

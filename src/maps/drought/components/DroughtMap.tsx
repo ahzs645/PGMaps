@@ -3,7 +3,7 @@ import { MapTableBridge, type MapTableController } from '@/components/map/useMap
 import { Map as PgMap, type MapRef } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { isMobileViewport } from '@/hooks/useIsMobile'
-import { DROUGHT_BC_CENTER } from '../constants'
+import { DROUGHT_BC_CENTER, droughtPaint } from '../constants'
 import type { DroughtFeatureCollection } from '../types'
 
 interface DroughtMapProps {
@@ -14,8 +14,13 @@ interface DroughtMapProps {
   table: MapTableController
 }
 
-const DROUGHT_FILL_COLOR = ['coalesce', ['get', 'droughtColor'], '#8a8f98']
-const DROUGHT_LINE_COLOR = ['case', ['==', ['get', 'droughtLevel'], null], '#4b5563', '#263238']
+const DROUGHT_FILL_COLOR = ['coalesce', ['get', 'droughtColor'], droughtPaint.noLevelColor]
+const DROUGHT_LINE_COLOR = [
+  'case',
+  ['==', ['get', 'droughtLevel'], null],
+  droughtPaint.noLevelLine,
+  droughtPaint.lineColor,
+]
 const DROUGHT_MOBILE_CENTER: [number, number] = [-125.4, 53.8]
 
 export function DroughtMap({ data, selectedId, onFeatureClick, loading = false, table }: DroughtMapProps) {
@@ -58,10 +63,10 @@ export function DroughtMap({ data, selectedId, onFeatureClick, loading = false, 
       <MapFillLayer
         data={mapData}
         fillColor={DROUGHT_FILL_COLOR}
-        fillOpacity={0.82}
+        fillOpacity={droughtPaint.fillOpacity}
         lineColor={DROUGHT_LINE_COLOR}
-        lineOpacity={0.48}
-        lineWidth={0.7}
+        lineOpacity={droughtPaint.lineOpacity}
+        lineWidth={droughtPaint.lineWidth}
         idProperty="id"
         selectedId={selectedId}
         selectionColor="#111827"

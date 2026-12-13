@@ -1,7 +1,10 @@
+import { useWindowDimensions } from 'react-native'
+import { FullScreen } from './FullScreen'
 import { usePreview } from '../../dev/usePreview'
 import {
   VStack,
   ProgressView,
+  TextField,
   Text,
   HStack,
   BottomSheet,
@@ -10,13 +13,19 @@ import {
   Group,
   Host,
   NavigationStack,
+  Menu,
   Toolbar,
   ToolbarItem,
 } from '@expo/ui/swift-ui'
 import {
   font,
+  frame,
+  autocorrectionDisabled,
+  textFieldStyle,
   controlSize,
   disabled,
+  accessibilityLabel,
+  labelStyle,
   interactiveDismissDisabled,
   navigationBarTitleDisplayMode,
   navigationTitle,
@@ -43,6 +52,104 @@ export type { SheetProps } from './Sheet.types'
 export function Sheet(props: SheetProps) {
   const theme = useTheme()
   const preview = usePreview()
+  const { width, height } = useWindowDimensions()
+  const inlineSearch = props.fullScreen && width > height && width >= 640 ? props.search : undefined
+  const contentModifiers = [
+    navigationTitle(props.title),
+    navigationBarTitleDisplayMode('inline'),
+    ...(props.search && !inlineSearch
+      ? [
+          searchable(props.search.value, {
+            placement: 'navigationBarDrawer',
+            prompt: props.search.prompt,
+            onChange: props.search.onChange,
+          }),
+        ]
+      : []),
+  ]
+  const content = (
+    <NavigationStack>
+      <Toolbar>
+        {props.fullScreen ? (
+          <VStack spacing={0} modifiers={contentModifiers}>
+            {props.children}
+          </VStack>
+        ) : (
+          <Form modifiers={[...contentModifiers, scrollDismissesKeyboard('interactively'), listSectionSpacing(10)]}>
+            {props.children}
+          </Form>
+        )}
+        <Toolbar.Content>
+          {inlineSearch ? (
+            <ToolbarItem placement="principal">
+              <HStack spacing={16}>
+                <Text modifiers={[font({ weight: 'semibold', size: 16 })]}>{props.title}</Text>
+                <TextField
+                  text={inlineSearch.value}
+                  placeholder={inlineSearch.prompt}
+                  onTextChange={inlineSearch.onChange}
+                  modifiers={[
+                    textFieldStyle('roundedBorder'),
+                    autocorrectionDisabled(),
+                    frame({ width: 224 }),
+                    accessibilityLabel(inlineSearch.prompt),
+                  ]}
+                />
+              </HStack>
+            </ToolbarItem>
+          ) : preview ? (
+            <ToolbarItem placement="principal">
+              <VStack spacing={0}>
+                <Text modifiers={[font({ weight: 'semibold', size: 16 })]}>{props.title}</Text>
+                <HStack spacing={4}>
+                  <ProgressView modifiers={[controlSize('mini')]} />
+                  <Text modifiers={[font({ size: 11 })]}>Updating preview</Text>
+                </HStack>
+              </VStack>
+            </ToolbarItem>
+          ) : null}
+          <ToolbarItem placement="cancellationAction">
+            {/* The system draws the close role as its own cross and names it for VoiceOver. */}
+            <Button role="close" onPress={props.onClose} />
+          </ToolbarItem>
+          {props.menu ? (
+            <ToolbarItem placement="topBarTrailing">
+              <Menu
+                label={props.menu.label}
+                systemImage="ellipsis"
+                modifiers={[labelStyle('iconOnly'), accessibilityLabel(props.menu.label)]}
+              >
+                {props.menu.items.map((item) => (
+                  <Button
+                    key={item.label}
+                    label={item.label}
+                    onPress={item.onPress}
+                    modifiers={[disabled(!!item.disabled)]}
+                  />
+                ))}
+              </Menu>
+            </ToolbarItem>
+          ) : props.action ? (
+            <ToolbarItem placement="confirmationAction">
+              <Button
+                label={props.action.label}
+                onPress={props.action.onPress}
+                modifiers={[disabled(!!props.action.disabled)]}
+              />
+            </ToolbarItem>
+          ) : null}
+        </Toolbar.Content>
+      </Toolbar>
+    </NavigationStack>
+  )
+  if (props.fullScreen)
+    return props.visible ? (
+      <FullScreen onClose={props.onClose}>
+        <Host style={{ flex: 1 }}>
+          <Group modifiers={[tint(theme.tint)]}>{content}</Group>
+        </Host>
+      </FullScreen>
+    ) : null
   return (
     <Host style={{ position: 'absolute' }} pointerEvents="none">
       <BottomSheet
@@ -63,55 +170,7 @@ export function Sheet(props: SheetProps) {
             tint(theme.tint),
           ]}
         >
-          <NavigationStack>
-            <Toolbar>
-              <Form
-                modifiers={[
-                  navigationTitle(props.title),
-                  navigationBarTitleDisplayMode('inline'),
-                  scrollDismissesKeyboard('interactively'),
-                  listSectionSpacing(10),
-                  ...(props.search
-                    ? [
-                        searchable(props.search.value, {
-                          placement: 'navigationBarDrawer',
-                          prompt: props.search.prompt,
-                          onChange: props.search.onChange,
-                        }),
-                      ]
-                    : []),
-                ]}
-              >
-                {props.children}
-              </Form>
-              <Toolbar.Content>
-                {preview ? (
-                  <ToolbarItem placement="principal">
-                    <VStack spacing={0}>
-                      <Text modifiers={[font({ weight: 'semibold', size: 16 })]}>{props.title}</Text>
-                      <HStack spacing={4}>
-                        <ProgressView modifiers={[controlSize('mini')]} />
-                        <Text modifiers={[font({ size: 11 })]}>Updating preview</Text>
-                      </HStack>
-                    </VStack>
-                  </ToolbarItem>
-                ) : null}
-                <ToolbarItem placement="cancellationAction">
-                  {/* The system draws the close role as its own cross and names it for VoiceOver. */}
-                  <Button role="close" onPress={props.onClose} />
-                </ToolbarItem>
-                {props.action ? (
-                  <ToolbarItem placement="confirmationAction">
-                    <Button
-                      label={props.action.label}
-                      onPress={props.action.onPress}
-                      modifiers={[disabled(!!props.action.disabled)]}
-                    />
-                  </ToolbarItem>
-                ) : null}
-              </Toolbar.Content>
-            </Toolbar>
-          </NavigationStack>
+          {content}
         </Group>
       </BottomSheet>
     </Host>

@@ -93,9 +93,34 @@ describe('chart selections on the map', () => {
       },
       { ...place, facts: { drought: [['2026-07-01', 2]] } },
     ]
-    const levels = mapColours('drought', rows, defaultChoice('drought', rows))
+    const levels = mapColours('drought', rows, { kind: 'drought', date: '2026-08-01' })
     expect(levels.subtitle).toBe('2026-08-01')
-    expect(levels.keys.map((b) => b.label)).toEqual(['Level 0', 'No reading'])
+    expect(levels.keys.map((b) => b.label)).toEqual(['Level 0', 'No report'])
+    expect(levels.keys[1].color).toBe('rgba(0, 0, 0, 0)')
+    expect(defaultChoice('drought', rows)).toMatchObject({ annual: true, date: '2026-08-02' })
+  })
+  it('opens at the annual peak with web colours, preserving explicit non-reporting codes', () => {
+    const rows: Place[] = [
+      {
+        ...place,
+        facts: {
+          drought: [
+            ['2025-01-02', 5],
+            ['2025-02-01', 2],
+            ['2026-01-15', 1],
+          ],
+        },
+      },
+      { ...place, facts: { drought: [['2025-02-01', null]] } },
+      { ...place, facts: { drought: [['2025-01-02', 0]] } },
+      { ...place, facts: { drought: [] } },
+    ]
+    const annual = mapColours('drought', rows, defaultChoice('drought', rows))
+    expect(annual.subtitle).toBe('2025 · Highest level')
+    expect(rows.map((p) => annual.measurement?.(p))).toEqual([5, null, 0, undefined])
+    expect(annual.keys.map((b) => b.color)).toEqual(['#7b0d0d', '#8a8f98', '#e7f0bd', 'rgba(0, 0, 0, 0)'])
+    expect(annual.bins.filter((b) => !b.noData)).toHaveLength(6)
+    expect(mapColours('drought', rows, { kind: 'drought', date: '2025-02-01' }).measurement?.(rows[0])).toBe(2)
   })
   it('uses the charted network and station, never another snapshot from the same identifier', () => {
     const rows = ['FEM', 'PA'].map((network) => ({ ...place, facts: { station: { network, id: '1', pm25: 45 } } }))
@@ -127,5 +152,41 @@ describe('chart selections on the map', () => {
     const c = mapColours('ev', sites)
     expect(c.bins.map((b) => b.count)).toEqual([1, 1, 1, 1])
     expect(featuresFor(sites, c.keys).features.map((f) => f.properties!.color)).toEqual(c.keys.map((b) => b.color))
+  })
+})
+
+describe('same Food Safety default as the web timeline', () => {
+  const row = (date: string, count: number): Place => ({
+    ...place,
+    layer: 'Food',
+    facts: {
+      inspections: [{ date, critical: null, other: null, rating: 'Low', findings: Array(count).fill('finding') }],
+    },
+  })
+  const records = [
+    row('01-May-2025', 0),
+    row('May 2, 2025', 2),
+    row('February 28, 2026', 3),
+    row('30-Apr-2026', 6),
+    row('30-Apr-2025', 8),
+  ]
+  it('uses the last 12 recorded months and distinguishes no inspection from zero violations', () => {
+    const map = mapColours('food', records)
+    expect(map.subtitle).toBe('May 2025 – Apr 2026')
+    expect(map.keys.map((k) => k.label)).toEqual([
+      '0 violations',
+      '1-2 violations',
+      '3-5 violations',
+      '6+ violations',
+      'Not inspected',
+    ])
+    expect(map.bins.map((b) => b.count)).toEqual([1, 1, 1, 1, 1])
+    expect(mapColours('food', [records[4]], undefined, records).keys[0].label).toBe('Not inspected')
+  })
+  it('preserves hazard ratings and inspection-chart totals as separate modes', () => {
+    expect(mapColours('food', records, { kind: 'hazard' }).title).toBe('Hazard rating')
+    expect(mapColours('food', records, { kind: 'food', index: 1 }).title).toBe('Critical violations')
+    expect(mapColours('food', [place]).title).toBe('Hazard rating')
+    expect(mapColours('food', records, undefined, records, true).keys[3].color).toBe('#ec5d5e')
   })
 })

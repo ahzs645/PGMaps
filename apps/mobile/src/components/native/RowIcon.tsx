@@ -14,6 +14,7 @@ export function RowIcon(props: { name: SymbolViewProps['name']; tone?: 'tint' | 
 }
 
 export const ROW_ICONS = {
+  gps: { ios: 'location.fill', android: 'my_location' },
   search: { ios: 'magnifyingglass', android: 'search' },
   chart: { ios: 'chart.bar', android: 'bar_chart' },
   compare: { ios: 'rectangle.split.2x1', android: 'compare_arrows' },

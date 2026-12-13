@@ -24,7 +24,7 @@ export async function food({ signal, raw }: Reader): Promise<Place[]> {
         dining,
         facts: {
           inspections: (r.inspections ?? []).map((i) => ({
-            date: i.inspection_date || i.date || 'Date unknown',
+            date: i.date || i.inspection_date || 'Date unknown',
             rating: i.hazard_rating,
             critical: i.critical_violations_count ?? null,
             other: i.non_critical_violations_count ?? null,

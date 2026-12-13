@@ -53,6 +53,14 @@ export function FieldNotesLayer() {
   const currentId = current?.id
   const shape = current?.kind === 'polygon' ? 'polygon' : 'line'
   const drawing = draft?.drawing
+  // DOM markers, including the Food rings, otherwise consume taps before the
+  // sketch sees them. Restore marker interaction as soon as placement ends.
+  useEffect(() => {
+    if (!drawing || !map) return
+    const container = map.getCanvasContainer()
+    container.classList.add('placing-field-vertex')
+    return () => container.classList.remove('placing-field-vertex')
+  }, [map, drawing])
   // Notes and photo strokes change while typing. Only geometry and the photo flag affect MapLibre.
   const visibleId = drawing ? undefined : currentId
   const coords = drawing ? undefined : current?.points

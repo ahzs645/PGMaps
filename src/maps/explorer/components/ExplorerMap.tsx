@@ -1,3 +1,4 @@
+import { explorerPaint, explorerPoints } from '@/lib/mapApps/explorer'
 import type { StyleSpecification } from 'maplibre-gl'
 import { useProjectStyles } from './projectMapStyles'
 import { FieldNotesLayer } from './FieldNotesLayer'
@@ -68,12 +69,8 @@ export function ExplorerMap({
   // into solid blobs, so density scales the circles and fills down.
   const visiblePointCount = pointCollections.filter((collection) => collection.visible).length
   const visiblePolygonCount = polygonCollections.filter((collection) => collection.visible).length
-  const densePoints = visiblePointCount > 2
   const densePolygons = visiblePolygonCount > 1
-  const clusterSizes = useMemo<[number, number, number]>(
-    () => (densePoints ? [13, 19, 26] : [20, 30, 40]),
-    [densePoints],
-  )
+  const { sizes: clusterSizes, opacity } = useMemo(() => explorerPoints(visiblePointCount), [visiblePointCount])
   const selectedPointCoordinates = useMemo<[number, number] | null>(() => {
     if (!selectedItem || selectedItem.geometry.type !== 'Point') return null
     return selectedItem.geometry.coordinates as [number, number]
@@ -195,7 +192,7 @@ export function ExplorerMap({
             key={collection.datasetId}
             data={collection.data}
             fillColor={collection.color}
-            fillOpacity={densePolygons ? 0.14 : 0.28}
+            fillOpacity={densePolygons ? 0.14 : explorerPaint.fillOpacity}
             lineColor={collection.color}
             lineWidth={densePolygons ? 0.8 : 1.1}
             lineOpacity={densePolygons ? 0.55 : 0.8}
@@ -211,8 +208,8 @@ export function ExplorerMap({
             key={collection.datasetId}
             data={collection.data}
             color={collection.color}
-            width={2.2}
-            opacity={0.75}
+            width={explorerPaint.lineWidth}
+            opacity={explorerPaint.lineOpacity}
             idProperty="itemId"
             selectedId={selectedItemId}
             visible={collection.visible}
@@ -226,11 +223,11 @@ export function ExplorerMap({
             <MapClusterLayer
               key={collection.datasetId}
               data={collection.data}
-              clusterRadius={42}
-              clusterThresholds={[50, 180]}
+              clusterRadius={explorerPaint.clusterRadius}
+              clusterThresholds={explorerPaint.thresholds}
               clusterColors={[collection.color, collection.color, collection.color]}
               clusterSizes={clusterSizes}
-              circleOpacity={densePoints ? 0.78 : 1}
+              circleOpacity={opacity}
               circleStrokeWidth={1.5}
               pointColor={collection.color}
               onPointClick={(feature) => {

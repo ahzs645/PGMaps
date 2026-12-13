@@ -6,6 +6,8 @@
  * Android they are a Material 3 scheme built on the app's blue. Everything inside a sheet is drawn
  * by the platform's own controls (`@expo/ui`) and needs none of this.
  */
+import { createContext, useContext } from 'react'
+import { accents, type Accent } from '@/lib/mapApps/controls'
 import { Platform, PlatformColor, useColorScheme, type ColorValue } from 'react-native'
 
 export interface Theme {
@@ -13,12 +15,16 @@ export interface Theme {
   /** Text and icons on a bar or button. */
   label: ColorValue
   secondaryLabel: ColorValue
+  tableSurface: ColorValue
+  tableHeader: ColorValue
   /** The app's accent: the primary action and the selected state. */
   tint: string
   /** Text and icons on the accent. */
   onTint: string
   /** A bar or button where the system's glass is not drawn (Android, iOS before 26). */
   surface: string
+  /** Keep controls legible when the map and the phone use opposite appearances. */
+  mapGlassTint?: string
   /** The hairline round such a bar or button. */
   outline: string
   /** A notice's background, and the text on it. */
@@ -26,7 +32,7 @@ export interface Theme {
   onNotice: string
 }
 
-const TINT = { light: '#1f5fbf', dark: '#8fb4ff' }
+export const AccentContext = createContext<Accent>('blue')
 
 const IOS_FALLBACK = {
   light: { surface: 'rgba(255,255,255,0.94)', outline: 'rgba(60,60,67,0.18)' },
@@ -41,13 +47,18 @@ const ANDROID = {
 
 export function useTheme(): Theme {
   const dark = useColorScheme() === 'dark'
+  const accent = useContext(AccentContext)
+  const tint = accents.find((item) => item.value === accent) ?? accents[0]
   const mode = dark ? 'dark' : 'light'
   if (Platform.OS === 'ios')
     return {
       dark,
       label: PlatformColor('label'),
+      tableSurface: PlatformColor('systemBackground'),
+      tableHeader: PlatformColor('secondarySystemBackground'),
       secondaryLabel: PlatformColor('secondaryLabel'),
-      tint: TINT[mode],
+      tint: tint[mode],
+      mapGlassTint: dark ? 'rgba(28,28,30,0.78)' : 'rgba(255,255,255,0.78)',
       onTint: dark ? '#0b1b3a' : '#ffffff',
       ...IOS_FALLBACK[mode],
       notice: dark ? 'rgba(44,44,46,0.96)' : 'rgba(27,29,33,0.94)',
@@ -56,8 +67,13 @@ export function useTheme(): Theme {
   return {
     dark,
     ...ANDROID[mode],
-    tint: TINT[mode],
+    tableSurface: ANDROID[mode].surface,
+    tableHeader: dark ? '#292b31' : '#e2e5ee',
+    tint: tint[mode],
     notice: dark ? '#e3e2e9' : '#2f3036',
     onNotice: dark ? '#2f3036' : '#f1f0f7',
   }
 }
+
+// MapLibre iOS positions ornaments inside the safe area. Android uses the map's bounds.
+export const ornamentsRespectSafeArea = Platform.OS === 'ios'

@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
 import { MAP_APPS } from '@/lib/mapApps/catalogue'
+import { defaultChoice, mapColours } from '@/lib/mapApps/colours'
+import { displayedColumns, resultTable, tableSelection } from '@/lib/mapApps/resultTable'
 import { readDataset } from '../src/maps/datasets'
 
 // Opt in only. Read the real published inputs sequentially, including gzipped data, never in CI.
@@ -14,6 +16,20 @@ it.skipIf(process.env.PGMAPS_LIVE_MAPS !== '1')(
         const { places, note } = await readDataset(id, c.signal)
         console.log(id, places.length, note?.slice(0, 48) ?? '')
         expect.soft(places.length, id).toBeGreaterThan(0)
+        const table = resultTable(places, places, mapColours(id, places, defaultChoice(id, places)))
+        const columns = displayedColumns(table)
+        expect.soft(new Set(columns.map((column) => column.id)).size, id + ' column IDs').toBe(columns.length)
+        expect.soft(table.rows.length, id + ' table rows').toBe(places.length)
+        expect
+          .soft(
+            table.rows.every((row, i) => row.place === places[i] && row.cells.length === columns.length),
+            id + ' selectable rows',
+          )
+          .toBe(true)
+        for (const layer of table.layers) {
+          const selected = tableSelection(table, '', layer)
+          expect.soft(selected[0]?.place, id + ' layer ' + layer).toBe(places.find((place) => place.layer === layer))
+        }
         expect
           .soft(
             places.every((p) => typeof p.title === 'string' && p.detail.every((d) => typeof d === 'string')),

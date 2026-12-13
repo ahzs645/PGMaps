@@ -1,3 +1,4 @@
+import { newDraft } from './useFieldCommands'
 import { useState, useEffect } from 'react'
 import { useAtomValue, useAtomSet } from '@effect/atom-react'
 import { Atom } from 'effect/reactivity'
@@ -66,7 +67,7 @@ function describe(n: FieldNote) {
     .join(' · ')
 }
 
-export function FieldNotesPanel({ back }: { back: () => void }) {
+export function FieldNotesPanel({ back, embedded = false }: { back: () => void; embedded?: boolean }) {
   const centre = useAtomValue(cameraAtom)
   const markPhotoPoint = useAtomSet(photoPointAtom)
   const project = useAtomValue(projectAtom)
@@ -89,10 +90,7 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
   const existing = notes.find((n) => n.id === item?.id)
   function start(kind: FieldNote['kind']) {
     setError('')
-    setDraft({
-      drawing: true,
-      item: { id: crypto.randomUUID(), kind, at: new Date().toISOString(), points: [], note: '' },
-    })
+    setDraft(newDraft(kind))
   }
   function patch(changes: Partial<FieldNote>, drawing?: boolean) {
     setDraft((d) =>
@@ -183,6 +181,17 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
   const issue = item && geometryError(item)
   const valid = item && validGeometry(item) && !issue
   const pictures = item ? photos('image', item) : []
+  const attachPhoto = pictures.length < maxPhotos && (
+    <FileButton
+      label="Attach photo"
+      disabled={read.waiting}
+      accept="image/jpeg,image/png,image/webp"
+      onFiles={(files) => pick(files[0], true)}
+    >
+      <Camera />
+      Add photo
+    </FileButton>
+  )
   const matches = pending?.filter((n) => notes.some((p) => p.id === n.id)).length
   return (
     <MapSidebarShell
@@ -194,7 +203,7 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
         !draft ? (
           <Button size="xs" variant="outline" onClick={back}>
             <ArrowLeft />
-            Explorer
+            {embedded ? 'Map' : 'Explorer'}
           </Button>
         ) : undefined
       }
@@ -231,6 +240,7 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
                 />
               )}
             </div>
+            {draft.photoFirst && attachPhoto}
             <div className="space-y-2 rounded-md bg-muted p-3">
               <p>{describe(item)}</p>
               {issue && <p className="text-danger">{issue}</p>}
@@ -405,19 +415,9 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
                 }
               />
             ))}
-            {pictures.length < maxPhotos && (
-              <FileButton
-                label="Attach photo"
-                disabled={read.waiting}
-                accept="image/jpeg,image/png,image/webp"
-                onFiles={(files) => pick(files[0], true)}
-              >
-                <Camera />
-                Add photo
-              </FileButton>
-            )}
+            {!draft.photoFirst && attachPhoto}
             <p className="text-xs text-muted-foreground">
-              Save the note, then download your field notes before leaving Explorer.
+              Save the note, then download your field notes before leaving this map.
             </p>
           </div>
         </SidebarSection>
@@ -495,7 +495,7 @@ export function FieldNotesPanel({ back }: { back: () => void }) {
               </div>
             )}
           </SidebarSection>
-          <OfflineProject />
+          {!embedded && <OfflineProject />}
           <FieldSharing />
           <TeamFiles
             notes={notes}

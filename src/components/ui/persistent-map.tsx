@@ -1,3 +1,4 @@
+import { useContext } from 'react'
 import { useWorkspace, WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 // Geographic and theme defaults are application configuration.
 import { useTheme } from '@/lib/theme/ThemeProvider'
@@ -8,7 +9,7 @@ import {
   type SharedMapProps,
 } from '@pgmaps/geo-toolkit/map/persistent-map'
 import { PG_CENTER, PG_DEFAULT_ZOOM } from './map-styles'
-import { MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
+import { MapExtras, MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
 import { usePaneResizing } from './pane-resize'
 export * from '@pgmaps/geo-toolkit/map/persistent-map'
 /**
@@ -16,10 +17,15 @@ export * from '@pgmaps/geo-toolkit/map/persistent-map'
  * essentials (right-click menu, status bar, camera keys) on the same terms.
  */
 export function SharedMap({ essentials, ...props }: SharedMapProps & { essentials?: MapEssentialsOptions | boolean }) {
+  const extras = useContext(MapExtras)
   const resizing = usePaneResizing()
   const parts = resolveMapEssentials(essentials, props.controls)
   return (
-    <ToolkitSharedMap {...props} deferResize={props.deferResize ?? resizing}>
+    <ToolkitSharedMap
+      {...props}
+      styles={props.styles ?? (parts ? extras?.streetStyles : undefined)}
+      deferResize={props.deferResize ?? resizing}
+    >
       {props.children}
       {parts && <MapEssentials {...parts} />}
     </ToolkitSharedMap>
@@ -27,15 +33,17 @@ export function SharedMap({ essentials, ...props }: SharedMapProps & { essential
 }
 export function PersistentMapProvider(props: PersistentMapProviderProps) {
   const { resolvedTheme } = useTheme()
+  const extras = useContext(MapExtras)
   const workspace = useWorkspace()
   // Defaults go after the spread: callers such as SharedMapLayout forward `center`/`zoom`
   // as explicit undefined, which would otherwise override them and open on the world view.
   const content = (
     <ToolkitPersistentMapProvider
       {...props}
+      defaultStyles={props.defaultStyles ?? extras?.streetStyles}
       center={props.center ?? PG_CENTER}
       zoom={props.zoom ?? PG_DEFAULT_ZOOM}
-      theme={props.theme ?? (resolvedTheme === 'dark' ? 'dark' : 'light')}
+      theme={props.theme ?? extras?.mapTheme ?? (resolvedTheme === 'dark' ? 'dark' : 'light')}
     />
   )
   return workspace ? (

@@ -17,6 +17,8 @@ import { useTheme } from './theme'
 type SymbolName = SymbolViewProps['name']
 
 const SYMBOLS = {
+  table: { ios: 'tablecells', android: 'table_chart' },
+  layers: { ios: 'square.3.layers.3d', android: 'layers' },
   retry: { ios: 'arrow.clockwise', android: 'refresh' },
   measure: { ios: 'ruler', android: 'straighten' },
   undo: { ios: 'arrow.uturn.backward', android: 'undo' },
@@ -188,11 +190,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     height: 50,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     borderRadius: 25,
   },
   actionText: { fontSize: 16, fontWeight: '600' },
   count: { fontSize: 15, fontVariant: ['tabular-nums'] },
-  grow: { flex: 1 },
+  grow: { flexGrow: 1 },
   disabled: { opacity: 0.45 },
 })

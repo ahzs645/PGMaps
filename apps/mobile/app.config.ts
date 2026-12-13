@@ -55,7 +55,7 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
     name: variant.name,
     owner: 'firstform',
     slug: 'pgmaps',
-    version: '0.1.0',
+    version: '0.2.0',
     scheme: variant.scheme,
     orientation: 'default',
     // The chrome and the sheets follow the phone's light or dark appearance (`src/components/theme.ts`).

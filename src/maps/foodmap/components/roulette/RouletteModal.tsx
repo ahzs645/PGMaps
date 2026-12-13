@@ -2,11 +2,12 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { FilterChipGroup } from '@/components/ui/map-panels'
 import { FilterToggleButton } from '@/components/ui/sticky-list-toolbar'
+import { AppSelect } from '@/components/ui/select'
 import { SelectAllActions } from '@/components/ui/text-button'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { ROULETTE_CATEGORIES } from '../../dining'
 import { RouletteFilters } from './RouletteFilters'
-import { wheelSizes as wheelSizeOptions } from '@/lib/mapApps/wheel'
+import { wheelSizes as wheelSizeOptions, wheelSound, wheelSoundOptions } from '@/lib/mapApps/wheel'
 import { RouletteWheel } from './RouletteWheel'
 import { RouletteResult } from './RouletteResult'
 import { useRouletteState } from '../../hooks/useRouletteState'
@@ -19,7 +20,25 @@ interface RouletteModalProps {
   onSelectOnMap: (restaurant: RestaurantWithStats) => void
 }
 
+const soundKey = 'pgmaps.food.wheelSound'
+
 export function RouletteModal({ restaurants, onClose, onSelectOnMap }: RouletteModalProps) {
+  const [sound, setSound] = useState(() => {
+    try {
+      return wheelSound(window.localStorage.getItem(soundKey)).value
+    } catch {
+      return wheelSound(undefined).value
+    }
+  })
+  function changeSound(value: string) {
+    const next = wheelSound(value).value
+    setSound(next)
+    try {
+      window.localStorage.setItem(soundKey, next)
+    } catch {
+      // Private browsing can restrict preference storage.
+    }
+  }
   const [filtersOpen, setFiltersOpen] = useState(false)
   const filtersPanelId = useId()
   const {
@@ -181,6 +200,16 @@ export function RouletteModal({ restaurants, onClose, onSelectOnMap }: RouletteM
         <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-1 sm:p-4 sm:pt-1">
           {filtersOpen && (
             <div id={filtersPanelId} className="space-y-3 rounded-xl border border-border bg-muted/50 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-semibold">Wheel sounds</span>
+                <AppSelect
+                  triggerAriaLabel="Wheel sounds"
+                  value={sound}
+                  disabled={isSpinning}
+                  options={wheelSoundOptions.map(({ value, label }) => ({ value, label }))}
+                  onValueChange={changeSound}
+                />
+              </div>
               <section aria-label="Dining categories" className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">Dining categories</h3>
@@ -290,6 +319,7 @@ export function RouletteModal({ restaurants, onClose, onSelectOnMap }: RouletteM
             {!(hasSpun && !isSpinning && winner) && (
               <RouletteWheel
                 restaurants={wheelRestaurants}
+                sound={sound}
                 onSpinStart={handleSpinStart}
                 onSpinComplete={completeSpinningWithWinner}
               />

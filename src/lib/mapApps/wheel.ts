@@ -22,3 +22,14 @@ export function sampleWheel<T>(items: readonly T[], size: number, random: () => 
 }
 
 export const wheelSizes = [4, 6, 8, 10, 65, 0] as const
+
+/** Both canvases use linear gain. Subtle keeps the winner near the level of the ticks. */
+export const wheelSoundOptions = [
+  { value: 'off', label: 'Off', tick: 0, winner: 0 },
+  { value: 'subtle', label: 'Subtle', tick: 0.1, winner: 0.12 },
+  { value: 'standard', label: 'Standard', tick: 0.5, winner: 0.7 },
+] as const
+export type WheelSound = (typeof wheelSoundOptions)[number]['value']
+export function wheelSound(value: unknown) {
+  return wheelSoundOptions.find((option) => option.value === value) ?? wheelSoundOptions[1]
+}

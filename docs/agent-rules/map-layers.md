@@ -4,7 +4,14 @@
 
 ## Map layer loading
 
+- Keep the Food Safety ring image cache mounted above the conditional dataset layers while switching between Explore and Field. Re-register the cached images when the style changes so the coloured wedges return with the counts.
+- Keep Food Safety ring centres and counts in the native circle and text layers. Their contrast follows the basemap, which can be different from the phone's appearance. Baking a centre into the cached wedge image would keep the earlier colour after a style change.
+
+- Mini-app raster choices in `MiniBasemap` keep the working street style under the raster and app data above it. Use the shared raster hand-off for a source change. Never insert an online preview or an imagery source over an active local project map. The Explorer check and its limits are in `docs/map-layer-loading.md` under **Mini-app basemaps**.
+
 - PGMaps Field keeps the registered PDF overview fixed at its four corners. High-resolution projects keep four opaque local images above it with matching Web Mercator edges (`sheetTiles.ts`). Never drop the overview on a zoom or tile failure. Measure both resolutions with `field-sheet.mjs` (`PGMAPS_SHEET_TILED=1` for the four tiles). Index edits change the paint by region ID. Prague chapter maps use the shared ArcGIS renderer, with bounded feature queries on explicit reload. Run the matching `field-sheet.mjs`, `mobile-index.mjs` or `mobile-arcgis.mjs` setup and verify the native view separately.
+
+- Drought uses the annual peak per basin when the timeline is off. Keep an absent report transparent and a reported non-numeric level grey. Level zero is a valid rating. Use the shared selector and palette in `src/maps/drought/constants.ts`.
 
 - For a chart that recolours loaded GeoJSON, keep the geometry stable between slider steps. Use the same row classification for paint, counts and legend values (`src/lib/mapApps/colours.ts`). Rebuilding the source on each step makes the renderer retile unchanged shapes and risks a blank frame. The browser measurement in `scripts/map-loading/setups/mobile-area-colours.mjs` exercises the shared expression. Verify the platform renderer separately.
 - `docs/map-layer-loading.md` is the contract for anything a map loads because of the view or a changing choice: nothing is removed because the camera moves, loading starts during the move, the superseded read is aborted, a swap is one frame, and a map that lags a choice says so. To add such a layer, or fix one that blanks, flickers or loads only after the map stops, read `.agents/skills/pgmaps-map-layer-loading/SKILL.md` and take the first pattern in the guide's table that fits (tiles, hand-off, `moveLayer`, view window, blocks) before writing a loader of its own.

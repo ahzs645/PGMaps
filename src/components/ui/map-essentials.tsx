@@ -1,10 +1,17 @@
-import { useCallback, useState } from 'react'
+import { createContext, useContext, useCallback, useState, type ReactNode } from 'react'
 
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { MapCameraKeys, MapShortcutsDialog } from '@/components/ui/map-camera-keys'
 import { MapContextMenu, type MapMenuPoint } from '@/components/ui/map-context-menu'
 import { MapStatusBar } from '@/components/ui/map-status-bar'
 import { MapWhatsHere } from '@/components/ui/map-whats-here'
+
+// The host can supply controls without coupling the standalone map or designer to a page.
+export const MapExtras = createContext<{
+  mapTheme: 'light' | 'dark'
+  streetStyles: { light: string; dark: string }
+  tools: ReactNode
+} | null>(null)
 
 /**
  * What every PGMaps map gets without asking (`docs/shared-ui.md`, **Map essentials**): the
@@ -23,9 +30,17 @@ export interface MapEssentialsOptions {
   statusBar?: boolean
   /** N, U, R and ?. Default on. */
   cameraKeys?: boolean
+  /** Keep the notebook mounted when the narrative temporarily covers a map. */
+  toolsHidden?: boolean
 }
 
-export function MapEssentials({ contextMenu = true, statusBar = true, cameraKeys = true }: MapEssentialsOptions) {
+export function MapEssentials({
+  contextMenu = true,
+  statusBar = true,
+  cameraKeys = true,
+  toolsHidden = false,
+}: MapEssentialsOptions) {
+  const extras = useContext(MapExtras)
   const isMobile = useIsMobile()
   const [whatsHere, setWhatsHere] = useState<MapMenuPoint | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
@@ -33,6 +48,7 @@ export function MapEssentials({ contextMenu = true, statusBar = true, cameraKeys
 
   return (
     <>
+      {extras && <div hidden={toolsHidden}>{extras.tools}</div>}
       {statusBar && !isMobile && <MapStatusBar />}
       {cameraKeys && <MapCameraKeys onHelp={showShortcuts} />}
       {contextMenu && <MapContextMenu onWhatsHere={setWhatsHere} onShowShortcuts={showShortcuts} />}

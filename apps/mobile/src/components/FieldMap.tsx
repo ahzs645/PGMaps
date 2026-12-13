@@ -1,3 +1,6 @@
+import { cityView } from '@/lib/mapApps/controls'
+import { ornamentsRespectSafeArea } from './theme'
+import { MapScale, type MapScaleHandle } from './MapScale'
 import type { View } from '../offline/area'
 import type { MapCamera } from '@/lib/mapApps/links'
 import { SelectionOverlay, useReduceMotion } from '../maps/SelectionOverlay'
@@ -7,11 +10,11 @@ import { surveyId, surveyData, type Survey } from '../field/survey'
 import { MapLayers } from '../maps/MapLayers'
 import type { Workspace } from '../maps/useMapWorkspace'
 import { Camera, GeoJSONSource, Marker, Layer, Map, type MapRef, type CameraRef } from '@maplibre/maplibre-react-native'
-import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react'
-import { Image, StyleSheet, useColorScheme, useWindowDimensions } from 'react-native'
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { Image, StyleSheet, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
-import { ONLINE_LABEL_FONT } from '../basemap/styles'
+import { countStyle, ONLINE_LABEL_FONT } from '../basemap/styles'
 import { accuracyRing, type Fix } from '../location/useLocation'
 import { observationFeatures, packFeatures } from '../pack/mapFeatures'
 import type { PhoneObservation } from '../observations/model'
@@ -25,8 +28,12 @@ export interface FieldMapHandle {
 }
 
 interface Props {
+  headerHeight: number
+  landscape: boolean
   workspace: Workspace
   mapStyle: string | object
+  darkMap: boolean
+  drawing: boolean
   /** Symbol (text) layers only where the style names glyphs; a local archive's style has none. */
   labels: boolean
   issues: readonly FieldIssue[]
@@ -59,16 +66,26 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const reduced = useReduceMotion()
   const camera = useRef<CameraRef>(null)
   const native = useRef<MapRef>(null)
+  const scale = useRef<MapScaleHandle>(null)
+  const [styleRevision, setStyleRevision] = useState(0)
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
   // Keep the camera target above the half-height chart and below the key.
   const sheetInset = props.workspace.previewSheet ? Math.round(height * 0.34) : 0
+  // In landscape the scale and attribution share the top row with the shortened map title.
+  const safe = ornamentsRespectSafeArea ? { top: 0, right: 0 } : insets
+  const ornamentTop = safe.top + (props.landscape ? 18 : Math.max(112, props.headerHeight - insets.top + 10))
   // The app's own labels are set light on the dark basemap and dark on the light one.
-  const dark = useColorScheme() === 'dark' && props.labels
+  const dark = props.darkMap
   const labelPaint = { 'text-color': dark ? '#f2f2f7' : '#1c1c1e', 'text-halo-color': dark ? '#000000' : '#ffffff' }
   const padding = useMemo(
-    () => ({ top: insets.top + CHROME_TOP, right: CHROME_RIGHT, bottom: insets.bottom + CHROME_BOTTOM, left: 40 }),
-    [insets.top, insets.bottom],
+    () => ({
+      top: insets.top + (props.landscape ? 64 : CHROME_TOP),
+      right: insets.right + CHROME_RIGHT,
+      bottom: insets.bottom + (props.landscape ? 90 : CHROME_BOTTOM),
+      left: insets.left + 40,
+    }),
+    [insets.top, insets.bottom, insets.left, insets.right, props.landscape],
   )
   useImperativeHandle(
     ref,
@@ -152,25 +169,22 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
     [props.pending],
   )
 
-  return (
+  const map = (
     <Map
       ref={native}
       style={StyleSheet.absoluteFill}
       mapStyle={props.mapStyle as string}
       contentInset={{ bottom: sheetInset }}
       attribution
-      // The map's own ornaments stand clear of the chrome: the scale bar and compass under the pack
-      // bar, the attribution button above the position line.
-      attributionPosition={{ bottom: insets.bottom + (props.workspace.inField ? 154 : 76), left: 14 }}
-      scaleBarPosition={{
-        top: insets.top + (!props.workspace.inField && props.workspace.colours ? 162 : 72),
-        left: 16,
-      }}
-      compassPosition={{ top: insets.top + 72, right: 16 }}
+      attributionPosition={{ top: ornamentTop, right: safe.right + 23 }}
+      compassPosition={{ top: safe.top + 72, right: safe.right + (props.landscape ? 76 : 16) }}
       logo={false}
       compass
-      scaleBar
+      scaleBar={false}
+      onRegionWillChange={() => scale.current?.hide()}
+      onDidFinishLoadingStyle={() => setStyleRevision((i) => i + 1)}
       onRegionDidChange={({ nativeEvent: v }) => {
+        scale.current?.update(v.pitch)
         props.workspace.onCamera({ lng: v.center[0], lat: v.center[1], z: v.zoom })
       }}
       onPress={(event) => {
@@ -188,10 +202,16 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
               }
             : props.workspace.inField
               ? { bounds: props.initialBounds ?? BC, padding }
-              : { center: [-122.75, 53.914], zoom: 11 }
+              : { center: [cityView.lng, cityView.lat], zoom: cityView.z }
         }
       />
-      <MapLayers workspace={props.workspace} labels={props.labels} />
+      <MapLayers
+        counts={countStyle(props.mapStyle, dark)}
+        styleRevision={styleRevision}
+        workspace={props.workspace}
+        labels={props.labels}
+        drawing={props.drawing}
+      />
       <SelectionOverlay w={props.workspace} reduced={reduced} />
 
       {measurements.features.length ? (
@@ -393,5 +413,17 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         />
       </GeoJSONSource>
     </Map>
+  )
+  return (
+    <>
+      {map}
+      <MapScale
+        ref={scale}
+        map={native}
+        styleRevision={styleRevision}
+        top={ornamentTop + insets.top - safe.top}
+        right={insets.right + 60}
+      />
+    </>
   )
 })

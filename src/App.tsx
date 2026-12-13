@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom'
 import { MapPinned } from 'lucide-react'
+import { MiniMapProvider } from '@/components/map/mini-apps/MiniMapProvider'
 import { Shell } from '@/components/layout/Shell'
 import { ColorVisionPreview } from '@/components/ui/color-vision-preview'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
@@ -118,6 +119,14 @@ function NotFound() {
 }
 
 function App() {
+  return (
+    <MiniMapProvider>
+      <Application />
+    </MiniMapProvider>
+  )
+}
+
+function Application() {
   useSiteWebMCP()
   usePageIcon()
 

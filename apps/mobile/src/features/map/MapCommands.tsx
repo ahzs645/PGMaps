@@ -1,0 +1,243 @@
+import { FieldGroup, ListItem, Text } from '@expo/ui'
+import { Image, View } from 'react-native'
+import { useEffect, useState, type ReactNode } from 'react'
+import { basemapThumbnailUrl, PLAIN_MAP_RASTER_TILES, THUMBNAIL_ZOOM } from '@/lib/geo/basemapThumbnail'
+import {
+  accents,
+  cityView,
+  basemaps,
+  mapActions,
+  mapAppearances,
+  rasterFor,
+  reference,
+  type Basemap,
+  type MapAction,
+  type MapPreferences,
+} from '@/lib/mapApps/controls'
+import { Sheet } from '../../components/native/Sheet'
+import { ROW_ICONS, RowIcon } from '../../components/native/RowIcon'
+import { Supporting } from '../../components/native/Supporting'
+import { SegmentedPicker } from '../../components/native/SegmentedPicker'
+import { useTheme } from '../../components/theme'
+import type { Workspace } from '../../maps/useMapWorkspace'
+
+const icons = {
+  point: ROW_ICONS.place,
+  photo: ROW_ICONS.camera,
+  line: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'timeline' },
+  polygon: { ios: 'pentagon', android: 'pentagon' },
+} as const
+
+export function AddSheet({
+  visible,
+  close,
+  create,
+  gps,
+  notes,
+}: {
+  visible: boolean
+  close(): void
+  create(action: MapAction): void
+  gps?: () => void
+  notes(): void
+}) {
+  return (
+    <Sheet visible={visible} title="Add to map" onClose={close}>
+      <FieldGroup.Section>
+        {mapActions.map(({ id, title, hint }) => (
+          <ListItem
+            key={id}
+            testID={'add-' + id}
+            leading={<RowIcon name={icons[id]} />}
+            supportingText={<Supporting>{hint}</Supporting>}
+            onPress={() => create(id)}
+          >
+            {title}
+          </ListItem>
+        ))}
+        {gps ? (
+          <ListItem onPress={gps} leading={<RowIcon name={ROW_ICONS.gps} />}>
+            Record at my location
+          </ListItem>
+        ) : null}
+      </FieldGroup.Section>
+      <FieldGroup.Section>
+        <ListItem onPress={notes} leading={<RowIcon name={ROW_ICONS.photos} />}>
+          Field notes and photos
+        </ListItem>
+      </FieldGroup.Section>
+    </Sheet>
+  )
+}
+
+function Thumbnail({ base, dark }: { base: Basemap; dark: boolean }) {
+  const [failed, fail] = useState(false)
+  const preview = (tiles: string) => ({ uri: basemapThumbnailUrl(tiles, cityView.lng, cityView.lat, THUMBNAIL_ZOOM) })
+  if (failed) return <RowIcon name={ROW_ICONS.online} />
+  const source = rasterFor(base)?.tiles ?? PLAIN_MAP_RASTER_TILES[dark ? 'dark' : 'light']
+  return (
+    <View style={{ width: 56, height: 40, borderRadius: 8, overflow: 'hidden' }}>
+      <Image source={preview(source)} style={{ width: 56, height: 40 }} onError={() => fail(true)} />
+      {base === 'hybrid' ? (
+        <Image source={preview(reference.tiles)} style={{ position: 'absolute', width: 56, height: 40 }} />
+      ) : null}
+    </View>
+  )
+}
+
+function check(on: boolean) {
+  return on ? <RowIcon name={ROW_ICONS.selected} /> : undefined
+}
+
+export function DatasetLayers({ w }: { w: Workspace }) {
+  return (
+    <FieldGroup.Section title="Data layers">
+      {w.layers.map((label) => (
+        <ListItem
+          key={label}
+          trailing={check(!w.hidden.includes(label))}
+          onPress={() =>
+            w.setHidden((current) =>
+              current.includes(label) ? current.filter((s) => s !== label) : [...current, label],
+            )
+          }
+        >
+          {label}
+        </ListItem>
+      ))}
+    </FieldGroup.Section>
+  )
+}
+
+export function LayersSheet({
+  visible,
+  close,
+  w,
+  prefs,
+  change,
+  localName,
+  dark,
+  appearance,
+  showNotes,
+  toggleNotes,
+  showPacks,
+  togglePacks,
+  downloads,
+}: {
+  visible: boolean
+  close(): void
+  w: Workspace
+  prefs: MapPreferences
+  change(patch: MapPreferences): void
+  localName?: string
+  dark: boolean
+  appearance: ReactNode
+  showNotes: boolean
+  toggleNotes(): void
+  showPacks: boolean
+  togglePacks(): void
+  downloads(): void
+}) {
+  const theme = useTheme()
+  const [settings, setSettings] = useState(false)
+  useEffect(() => {
+    if (!visible) setSettings(false)
+  }, [visible])
+  return (
+    <Sheet
+      visible={visible}
+      onClose={close}
+      title={settings ? 'Appearance' : 'Map layers'}
+      action={{ label: settings ? 'Layers' : 'Appearance', onPress: () => setSettings(!settings) }}
+    >
+      {settings ? (
+        <>
+          {appearance}
+          <FieldGroup.Section title="App appearance">
+            <SegmentedPicker
+              label="App appearance"
+              options={mapAppearances}
+              value={prefs.appAppearance ?? 'system'}
+              onChange={(appAppearance) => change({ appAppearance })}
+            />
+          </FieldGroup.Section>
+          <FieldGroup.Section title="Accent colour">
+            {accents.map(({ value, label, light, dark: night }) => (
+              <ListItem
+                key={value}
+                leading={
+                  <View
+                    style={{ backgroundColor: theme.dark ? night : light, width: 22, height: 22, borderRadius: 11 }}
+                  />
+                }
+                trailing={check(value === (prefs.accent ?? 'blue'))}
+                onPress={() => change({ accent: value })}
+              >
+                {label}
+              </ListItem>
+            ))}
+          </FieldGroup.Section>
+        </>
+      ) : (
+        <>
+          <FieldGroup.Section title="Basemap">
+            {localName ? (
+              <ListItem
+                leading={<RowIcon name={ROW_ICONS.offline} />}
+                trailing={check(true)}
+                supportingText={<Supporting>Local map · Online styles are paused</Supporting>}
+              >
+                {localName}
+              </ListItem>
+            ) : visible ? (
+              basemaps.map(({ value, label }) => (
+                <ListItem
+                  key={value}
+                  testID={'basemap-' + value}
+                  leading={<Thumbnail base={value} dark={dark} />}
+                  trailing={check(value === (prefs.baseLayer ?? 'streets'))}
+                  supportingText={
+                    <Supporting>
+                      {
+                        {
+                          streets: 'Roads and places',
+                          satellite: 'Aerial imagery',
+                          hybrid: 'Imagery with place labels',
+                          terrain: 'Topographic map',
+                        }[value]
+                      }
+                    </Supporting>
+                  }
+                  onPress={() => change({ baseLayer: value })}
+                >
+                  {label}
+                </ListItem>
+              ))
+            ) : null}
+            <ListItem leading={<RowIcon name={ROW_ICONS.update} />} onPress={downloads}>
+              Offline maps
+            </ListItem>
+            <FieldGroup.SectionFooter>
+              <Text>
+                {localName
+                  ? 'Return to an online map to switch styles.'
+                  : 'Imagery and terrain need a connection. Offline downloads use streets.'}
+              </Text>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
+          <FieldGroup.Section title="Show on map">
+            <ListItem onPress={toggleNotes} trailing={check(showNotes)}>
+              Field notes and photos
+            </ListItem>
+            {w.inField ? (
+              <ListItem onPress={togglePacks} trailing={check(showPacks)}>
+                Field packs
+              </ListItem>
+            ) : null}
+          </FieldGroup.Section>
+          {!w.inField && !w.projectFrame && w.layers.length ? <DatasetLayers w={w} /> : null}
+        </>
+      )}
+    </Sheet>
+  )
+}

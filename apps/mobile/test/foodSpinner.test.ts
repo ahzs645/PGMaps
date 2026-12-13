@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { sampleWheel, wheelChoices } from '@/lib/mapApps/wheel'
+import { sampleWheel, wheelChoices, wheelSound } from '@/lib/mapApps/wheel'
+import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
 import { point, type Place } from '@/lib/mapApps/places'
 import { DINING_CATEGORIES } from '@/maps/foodmap/dining'
 import { diningFacts, violationsSince } from '@/maps/foodmap/roulette'
@@ -42,6 +43,18 @@ const record: Place = {
 const defaults: FoodFilters = { categories: DINING_CATEGORIES, excluded: [], limit: -1, months: 0, radius: 0 }
 
 describe('shared food wheel', () => {
+  it('defaults to subtle audio and remembers a muted wheel after restarting', () => {
+    const quiet = wheelSound(undefined)
+    const normal = wheelSound('standard')
+    expect(quiet.value).toBe('subtle')
+    expect(quiet.tick).toBeGreaterThan(0)
+    expect(quiet.tick).toBeLessThan(normal.tick)
+    expect(quiet.winner).toBeLessThan(normal.winner)
+    const state = parseAppState(serializeAppState({ ...EMPTY_STATE, wheelSound: 'off' }))
+    expect(wheelSound(state.wheelSound)).toMatchObject({ value: 'off', tick: 0, winner: 0 })
+    expect(wheelSound('bad setting')).toBe(quiet)
+  })
+
   it('keeps the same category, rating and inspection data after saving the area', () => {
     const saved: Place = JSON.parse(JSON.stringify(record))
     expect(foodChoices([saved], defaults)).toMatchObject([{ category: 'Restaurant', rating: 'Moderate', count: 1 }])

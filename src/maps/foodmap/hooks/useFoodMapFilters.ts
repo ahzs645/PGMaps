@@ -1,3 +1,4 @@
+import { foodView } from '@/lib/mapApps/foodView'
 import { useMemo } from 'react'
 import {
   numberCodec,
@@ -59,7 +60,7 @@ const markerStyleCodec = stringUnionCodec(
   MARKER_STYLE_OPTIONS.map((opt) => opt.value),
   'cluster',
 )
-const monthsCodec = numberCodec(12)
+const monthsCodec = numberCodec(foodView.months)
 // Older shared links spelled "all time" as violationTimeline=cumulative.
 const LEGACY_CUMULATIVE_PARAM = 'violationTimeline'
 const legacyTimelineCodec = stringCodec('')

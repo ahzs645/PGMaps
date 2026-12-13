@@ -1,3 +1,8 @@
+import { DEFAULT_YEAR, DROUGHT_LEVELS, droughtPaint, selectBasinReport } from '../../maps/drought/constants'
+import { getHazardBandIndex, HAZARD_RATINGS } from './foodBands'
+import { explorerLayers } from './explorer'
+import { getViolationBucketIndex, VIOLATION_BUCKET_STYLES } from '../../maps/foodmap/violationBuckets'
+import { foodView, parseInspectionDate, violationWindow } from './foodView'
 import { HAZARD_HEX_COLORS } from '../../maps/foodmap/hazard'
 import type { MapAppId } from './catalogue'
 import { months, type Reading } from './insights'
@@ -7,15 +12,17 @@ import type { Place } from './places'
 export type ColourChoice =
   | { kind: 'canue'; series: number; index: number; fixed?: boolean }
   | { kind: 'census'; ages: boolean; index: number }
-  | { kind: 'drought'; date: string }
+  | { kind: 'drought'; date: string; annual?: boolean }
   | { kind: 'food'; index: number }
+  | { kind: 'hazard' }
   | { kind: 'crime'; from: string; to: string; category: string }
   | { kind: 'air'; date: string; days?: number; readings: Record<string, Reading> }
   | { kind: 'trail'; name: string; start: number[]; lng: number; lat: number; meters: number; elevation: number }
 
-export type LegendBin = { label: string; color: string; count: number }
-type Key = { label: string; color: string }
+type Key = { label: string; color: string; noData?: boolean }
+export type LegendBin = Key & { count: number }
 type Scale = {
+  violationBands?: boolean
   title: string
   subtitle: string
   period?: string
@@ -23,8 +30,10 @@ type Scale = {
   keys: Key[]
   classify: (p: Place) => number
   reading?: (p: Place) => string
+  measurement?: (p: Place) => Reading | undefined
+  unit?: string
 }
-const missing: Key = { color: '#87939f', label: 'No reading' }
+const missing: Key = { noData: true, color: '#87939f', label: 'No reading' }
 const blues = ['#c6edf1', '#76c7ce', '#249da8', '#176791', '#25366f']
 const gold = ['#fff0b0', '#febc62', '#fa844c', '#c94457', '#761b56']
 const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -72,6 +81,8 @@ function numeric(
       const i = cuts.findIndex((v) => n < v)
       return i < 0 ? cuts.length : i
     },
+    measurement: value,
+    unit,
     reading(p) {
       const v = value(p)
       return v == null || !Number.isFinite(v) ? missing.label : [number(v), unit].filter(Boolean).join(' ')
@@ -82,15 +93,70 @@ export function defaultChoice(id: MapAppId, places: Place[]): ColourChoice | und
   if (id === 'canue') return { kind: 'canue', series: 0, index: 0 }
   if (id === 'census') return { kind: 'census', ages: false, index: 0 }
   if (id === 'drought') {
-    const date = places.reduce(
-      (latest, p) =>
-        p.facts?.drought?.reduce((d, [stamp, v]) => (v != null && stamp > d ? stamp : d), latest) ?? latest,
-      '',
-    )
-    if (date) return { kind: 'drought', date }
+    let latest = ''
+    let preferred = ''
+    for (const place of places)
+      for (const [date] of place.facts?.drought ?? []) {
+        if (date > latest) latest = date
+        if (date.startsWith(DEFAULT_YEAR + '-') && date > preferred) preferred = date
+      }
+    if (latest) return { kind: 'drought', date: preferred || latest, annual: true }
   }
 }
-function scaleFor(id: MapAppId, places: Place[], choice: ColourChoice | undefined, domain: Place[]): Scale {
+// The reference month comes from the whole feed, even after a search. Older
+// downloads without dated inspections can still display current hazard ratings.
+export function foodPeriod(domain: Place[]) {
+  let latest: Date | undefined
+  for (const p of domain)
+    for (const item of p.facts?.inspections ?? []) {
+      const date = parseInspectionDate(item.date)
+      if (date && Number.isFinite(date.getTime()) && (!latest || date > latest)) latest = date
+    }
+  if (!latest) return
+  const { start, end } = violationWindow(latest, foodView.months)
+  if (!start) return
+  return { start, end }
+}
+
+export function foodStats(place: Place, period: { start: Date; end: Date }) {
+  let total = 0,
+    inspectionCount = 0,
+    critical: number | null = 0
+  let last: Date | undefined
+  for (const inspection of place.facts?.inspections ?? []) {
+    const date = parseInspectionDate(inspection.date)
+    if (!date || !(date >= period.start && date <= period.end)) continue
+    inspectionCount++
+    total += inspection.findings.length
+    critical = critical === null || inspection.critical === null ? null : critical + inspection.critical
+    if (!last || date > last) last = date
+  }
+  return { total, inspectionCount, critical, last }
+}
+
+function violations(domain: Place[], mode: 'light' | 'dark'): Scale | undefined {
+  const period = foodPeriod(domain)
+  if (!period) return
+  const { start, end } = period
+  const stamp = (d: Date) => months[d.getMonth()] + ' ' + d.getFullYear()
+  return {
+    violationBands: true,
+    title: 'Violations',
+    subtitle: stamp(start) + ' – ' + stamp(end),
+    keys: VIOLATION_BUCKET_STYLES.map(({ label, markerColor }) => ({ label, color: markerColor[mode] })),
+    classify(place) {
+      return getViolationBucketIndex(foodStats(place, period))
+    },
+  }
+}
+
+function scaleFor(
+  id: MapAppId,
+  places: Place[],
+  choice: ColourChoice | undefined,
+  domain: Place[],
+  mode: 'light' | 'dark',
+): Scale {
   if (choice?.kind === 'canue' && id === 'canue') {
     const { series, index } = choice
     const measure = domain.find((p) => p.facts?.air)?.facts?.air?.[series]
@@ -127,16 +193,32 @@ function scaleFor(id: MapAppId, places: Place[], choice: ColourChoice | undefine
     return numeric(title, '2021 Census', '', cuts, (p) => (ages ? p.facts?.ages : p.facts?.census)?.[index])
   }
   if (choice?.kind === 'drought' && id === 'drought') {
-    const keys = ['#78b6dc', '#a6d99c', '#f8d675', '#fa9c4c', '#d74a42', '#822454'].map((color, i) => ({
-      label: 'Level ' + i,
-      color,
-    }))
+    const year = choice.date.slice(0, 4)
+    const levels = new Map(
+      places.map((p) => {
+        const series = p.facts?.drought ?? []
+        const report = choice.annual
+          ? selectBasinReport(
+              series.filter(([date]) => date.startsWith(year + '-')),
+              (r) => r[1],
+            )
+          : series.find(([date]) => date === choice.date)
+        return [p, report?.[1]]
+      }),
+    )
+    const keys: Key[] = DROUGHT_LEVELS.map(({ level, color }) => ({ label: 'Level ' + level, color }))
+    const noLevel = keys.push({ label: 'No numeric level', noData: true, color: droughtPaint.noLevelColor }) - 1
+    const noReport = keys.push({ label: 'No report', noData: true, color: droughtPaint.noReportColor }) - 1
     return {
       title: 'Drought level',
-      subtitle: choice.date,
+      measurement: (p) => levels.get(p),
+      subtitle: choice.annual ? year + ' · Highest level' : choice.date,
       ends: ['0', '5'],
       keys,
-      classify: (p) => p.facts?.drought?.find(([date]) => date === choice.date)?.[1] ?? -1,
+      classify: (p) => {
+        const value = levels.get(p)
+        return value === undefined ? noReport : (value ?? noLevel)
+      },
     }
   }
   if (choice?.kind === 'air' && id === 'air') {
@@ -154,12 +236,15 @@ function scaleFor(id: MapAppId, places: Place[], choice: ColourChoice | undefine
         (p) => inspectionCounts(p)[choice.index],
         gold,
       )
-    const ratings = ['Low', 'Moderate', 'High', 'Unknown'] as const
+    if (!choice) {
+      const window = violations(domain, mode)
+      if (window) return window
+    }
     return {
       title: 'Hazard rating',
       subtitle: 'Food inspections',
-      keys: ratings.map((label) => ({ label, color: HAZARD_HEX_COLORS.light[label] })),
-      classify: (p) => ratings.indexOf(p.dining?.rating ?? 'Unknown'),
+      keys: HAZARD_RATINGS.map((label) => ({ label, color: HAZARD_HEX_COLORS[mode][label] })),
+      classify: (p) => getHazardBandIndex(p.dining?.rating ?? 'Unknown'),
     }
   }
   if (choice?.kind === 'trail' && (id === 'parks' || id === 'explorer')) {
@@ -230,7 +315,10 @@ function scaleFor(id: MapAppId, places: Place[], choice: ColourChoice | undefine
     subtitle: '',
     keys: layers.map((label, i) => ({
       label,
-      color: places.find((p) => p.layer === label)?.color ?? colors[i % colors.length],
+      color:
+        (id === 'explorer' ? Object.values(explorerLayers).find((d) => d.layer === label)?.color : undefined) ??
+        places.find((p) => p.layer === label)?.color ??
+        colors[i % colors.length],
     })),
     classify: (p) => layers.indexOf(p.layer),
   }
@@ -238,8 +326,14 @@ function scaleFor(id: MapAppId, places: Place[], choice: ColourChoice | undefine
 
 /** The same classification supplies the feature colours, scale, counts and record readout.
  * Each slider step only changes paint. Point charts switch out of cluster mode on first selection. */
-export function mapColours(id: MapAppId, places: Place[], choice?: ColourChoice, domain: Place[] = places) {
-  const scale = scaleFor(id, places, choice, domain)
+export function mapColours(
+  id: MapAppId,
+  places: Place[],
+  choice?: ColourChoice,
+  domain: Place[] = places,
+  dark = false,
+) {
+  const scale = scaleFor(id, places, choice, domain, dark ? 'dark' : 'light')
   const bins: LegendBin[] = scale.keys.map((k) => ({ ...k, count: 0 }))
   const indices: number[][] = bins.map(() => [])
   const keys = places.map((p, row) => {
@@ -263,7 +357,15 @@ export function mapColours(id: MapAppId, places: Place[], choice?: ColourChoice,
   const paint: string | ['match', ['get', 'row'], number[], string, ...(number[] | string)[], string] = first
     ? ['match', ['get', 'row'], first.rows, first.color, ...rest.flatMap(({ rows, color }) => [rows, color]), fallback]
     : fallback
+  const unreported = id === 'drought' ? indices.flatMap((rows, i) => (bins[i].noData ? rows : [])) : []
+  const basinLine: string | ['match', ['get', 'row'], number[], string, string] = unreported.length
+    ? ['match', ['get', 'row'], unreported, droughtPaint.noLevelLine, droughtPaint.lineColor]
+    : droughtPaint.lineColor
   return {
+    basinLine,
+    bands: scale.violationBands ? keys.map((key) => bins.indexOf(key)) : undefined,
+    measurement: scale.measurement,
+    unit: scale.unit,
     title: scale.title,
     subtitle: scale.subtitle,
     period: scale.period ?? scale.subtitle,

@@ -1,7 +1,7 @@
 import { Layers } from 'lucide-react'
 import { MapLegendPanel, MapSteppedLegend } from '@/components/ui/map-panels'
 import { readableTextColor } from '@/lib/color'
-import { DROUGHT_LEVELS } from '../constants'
+import { DROUGHT_LEVELS, droughtPaint } from '../constants'
 
 const DROUGHT_LEGEND_BANDS = [
   ...DROUGHT_LEVELS.map((item) => ({
@@ -10,7 +10,7 @@ const DROUGHT_LEGEND_BANDS = [
     textColor: readableTextColor(item.color, { threshold: 0.55, dark: '#000000', weights: '709' }),
     swatchLabel: item.level,
   })),
-  { label: 'Not updated / no numeric level', color: '#8a8f98', swatchLabel: '' },
+  { label: 'Not updated / no numeric level', color: droughtPaint.noLevelColor, swatchLabel: '' },
 ]
 
 export function DroughtLegend() {

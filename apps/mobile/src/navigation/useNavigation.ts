@@ -22,6 +22,7 @@ export function useNavigation() {
     setPanel,
     sheet: route?.kind === 'field' ? route.sheet : null,
     setSheet,
+    closeSheet: (sheet: FieldSheet) => dispatch({ kind: 'dismiss', owner: 'field', sheet }),
     target: route?.kind === 'record' ? route.target : null,
     setTarget,
   }

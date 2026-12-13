@@ -26,7 +26,7 @@ export function MapKey({ w }: { w: Workspace }) {
   const theme = useTheme()
   const c = w.colours
   if (!c || w.inField || !c.bins.length) return null
-  const ramp = c.ends ? c.bins.filter((b) => b.label !== 'No reading') : c.bins
+  const ramp = c.ends ? c.bins.filter((b) => !b.noData) : c.bins
   const endpointStyle = { fontSize: 11, color: theme.label, fontWeight: '500' as const }
   return (
     <Pressable
@@ -83,6 +83,11 @@ export function Legend({ w }: { w: Workspace }) {
   if (!c) return null
   return (
     <>
+      {w.app.id === 'food' && c.bands ? (
+        <FieldGroup.Section>
+          <ListItem onPress={() => w.setMapChoice({ kind: 'hazard' })}>Show hazard ratings</ListItem>
+        </FieldGroup.Section>
+      ) : null}
       <FieldGroup.Section title={[c.title, c.subtitle].filter(Boolean).join(' · ')}>
         {c.bins.map(({ label, color, count }, i) => (
           <ListItem
@@ -102,7 +107,11 @@ export function Legend({ w }: { w: Workspace }) {
             {w.results.length.toLocaleString() +
               (w.results.length === 1 ? ' matching record.' : ' matching records across the map.') +
               (w.features.points.features.length && !w.individualPoints && (!w.offline || w.offline.tiles)
-                ? ' Blue numbered circles group nearby points. Zoom in to see individual colours.'
+                ? w.foodRings
+                  ? ' Rings show the proportion of places in each band. The number counts places.'
+                  : w.features.explorer
+                    ? ' Numbered circles group places of the same colour.'
+                    : ' Blue numbered circles group nearby points. Zoom in to see individual colours.'
                 : '') +
               (w.colourChoice?.kind === 'canue'
                 ? w.colourChoice.fixed
@@ -120,7 +129,7 @@ export function Legend({ w }: { w: Workspace }) {
             leading={<RowIcon name={ROW_ICONS.restart} />}
             onPress={() => w.setMapChoice(undefined)}
           >
-            Reset map colours
+            {w.app.id === 'food' ? 'Show default food map' : 'Reset map colours'}
           </ListItem>
         </FieldGroup.Section>
       ) : null}

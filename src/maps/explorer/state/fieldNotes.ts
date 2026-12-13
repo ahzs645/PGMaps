@@ -16,7 +16,14 @@ export const photoPointAtom = Atom.make<import('@/lib/geo/mapSketch').LngLat | n
   Atom.withLabel('explorer:photo-point'),
 )
 export const jumpAtom = Atom.make<MapCamera | null>(null).pipe(Atom.keepAlive, Atom.withLabel('explorer:field-jump'))
-export type Draft = { item: FieldNote; drawing: boolean; vertex?: number; snap?: boolean; snapped?: boolean }
+export type Draft = {
+  item: FieldNote
+  drawing: boolean
+  photoFirst?: boolean
+  vertex?: number
+  snap?: boolean
+  snapped?: boolean
+}
 export const notebookAtom = Atom.make<FieldNote[]>([]).pipe(Atom.keepAlive, Atom.withLabel('explorer:field-notes'))
 export const draftAtom = Atom.make<Draft | null>(null).pipe(Atom.keepAlive, Atom.withLabel('explorer:note-draft'))
 export const frameAtom = Atom.make<[number, number, number, number] | null>(null).pipe(

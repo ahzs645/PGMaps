@@ -11,8 +11,10 @@ const repoRoot = path.resolve(projectRoot, '../..')
 const sharedSrc = path.join(repoRoot, 'src')
 // Share the pure toolkit and climate decoder without pulling web React or Deck.gl into the app.
 const scales = path.join(repoRoot, 'packages/geo-toolkit/src/scales')
+const mapScale = path.join(repoRoot, 'packages/geo-toolkit/src/map')
 const scoring = path.join(repoRoot, 'packages/geo-toolkit/src/index-lab')
 const format = path.join(repoRoot, 'packages/geo-toolkit/src/format')
+const csv = path.join(repoRoot, 'packages/geo-toolkit/src/export')
 const storyMath = path.join(repoRoot, 'packages/geo-toolkit/src/stories')
 const climate = path.join(repoRoot, 'vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate')
 const wheel = path.join(repoRoot, 'vendor/spinnerwheel/packages/spinner-wheel/src')
@@ -27,12 +29,15 @@ config.watchFolders = [
     ...(config.watchFolders ?? []),
     sharedSrc,
     path.join(repoRoot, 'packages/map-apps/src'),
+    path.join(repoRoot, 'public/media'),
     wheel,
     calculations,
     terrain,
     scales,
+    mapScale,
     scoring,
     format,
+    csv,
     storyMath,
     climate,
   ]),
@@ -67,9 +72,12 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     return resolve(context, path.join(storyMath, 'diagrams/storyDiagrams.ts'), platform)
   if (moduleName === '@pgmaps/geo-toolkit/scales/color')
     return resolve(context, path.join(scales, 'color.ts'), platform)
+  if (moduleName === '@pgmaps/geo-toolkit/map-scale')
+    return resolve(context, path.join(mapScale, 'map-scale.ts'), platform)
   if (moduleName === '@pgmaps/geo-toolkit/index-lab/scoring')
     return resolve(context, path.join(scoring, 'scoring.ts'), platform)
   if (moduleName === '@pgmaps/geo-toolkit/format') return resolve(context, path.join(format, 'index.ts'), platform)
+  if (moduleName === '@pgmaps/geo-toolkit/export') return resolve(context, path.join(csv, 'csv.ts'), platform)
   if (moduleName === '@pgmaps/geo-toolkit/stories/storyScene')
     return resolve(context, path.join(storyMath, 'storyScene.ts'), platform)
   if (moduleName === 'bc-climate/deckgl.mjs') return resolve(context, path.join(climate, 'deckgl.mjs'), platform)

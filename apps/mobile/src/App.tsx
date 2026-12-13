@@ -20,19 +20,23 @@ import { importPack, importArchive } from './features/field/maps'
 import * as Sharing from 'expo-sharing'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react-native'
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { Appearance, Alert, ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { cableLayoutNative } from '../modules/cable-layout'
-import { onlineStyleUrl, pmtilesStyle } from './basemap/styles'
+import { onlineStyle, pmtilesStyle, usesDarkMap } from './basemap/styles'
+import { MapAppearanceSection } from './features/settings/MapAppearanceSection'
 import { cableLayoutSelfCheck } from './cableLayout/selfCheck'
 import { FieldMap, type FieldMapHandle } from './components/FieldMap'
+import { MapSurface } from './components/Glass'
 import { ObservationsSheet } from './components/ObservationsSheet'
 import { PacksSheet } from './components/PacksSheet'
 import { RecordSheet } from './components/RecordSheet'
 import { haptic } from './components/haptics'
 import { ActionButton, Notice, PackBar, PositionLine, RoundButton } from './components/MapChrome'
-import { useTheme } from './components/theme'
+import { AddSheet, LayersSheet } from './features/map/MapCommands'
+import type { MapAction, MapPreferences } from '@/lib/mapApps/controls'
+import { AccentContext, useTheme } from './components/theme'
 import { useTracking } from './location/Tracking'
 import { useLocation } from './location/useLocation'
 import { exportFileName, observationsKml } from './observations/exportKml'
@@ -52,7 +56,6 @@ export default function App() {
   useCableLayoutSelfCheck()
   return (
     <SafeAreaProvider>
-      <StatusBar style="auto" />
       <Boundary>
         <MapWorkspace />
       </Boundary>
@@ -76,7 +79,20 @@ function useCableLayoutSelfCheck() {
 }
 
 function MapWorkspace() {
-  const { state, packs, update, notice, setNotice, flush, reopen } = useAppStore()
+  const store = useAppStore()
+  const mode = store.state?.appAppearance
+  useEffect(() => {
+    Appearance.setColorScheme(!mode || mode === 'system' ? 'auto' : mode)
+  }, [mode])
+  return (
+    <AccentContext value={store.state?.accent ?? 'blue'}>
+      <MapScreen store={store} />
+    </AccentContext>
+  )
+}
+
+function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
+  const { state, packs, update, notice, setNotice, flush, reopen } = store
   const updates = useAppUpdates(flush)
   const phone = useLocation()
   const tracking = useTracking(update)
@@ -86,14 +102,22 @@ function MapWorkspace() {
   const tools = useSurvey(location.fix, state, update)
   const { draft } = tools
   const map = useRef<FieldMapHandle>(null)
-  const [placing, setPlacing] = useState(false)
+  const [placing, setPlacing] = useState<'point' | 'photo' | false>(false)
+  const [fieldNotes, setFieldNotes] = useState(true)
+  const [exploreNotes, setExploreNotes] = useState(false)
+  const [showPacks, setShowPacks] = useState(true)
+  const [headerHeight, setHeaderHeight] = useState(0)
+  const { width, height } = useWindowDimensions()
+  const safe = useSafeAreaInsets()
+  const usable = width - safe.left - safe.right
+  const landscape = width > height && height < 540 && usable >= 560
   const navigation = useNavigation()
   const { sheet, setSheet, target, setTarget } = navigation
   const [photoPoint, markPhotoPoint] = useState<Coordinate | null>(null)
   const [project, setProject] = useState(newAssets)
   const [busy, setBusy] = useState(false)
   const theme = useTheme()
-  const dark = useColorScheme() === 'dark'
+  const dark = usesDarkMap(state?.mapAppearance, theme.dark)
 
   const issues = useMemo(() => packs.packs.map((p) => p.issue), [packs])
   const active = issues.find((i) => i.id === state?.activeIssueId) ?? null
@@ -112,6 +136,8 @@ function MapWorkspace() {
     },
   })
   const { inField } = workspace
+  const showNotes = inField ? fieldNotes : exploreNotes
+  const setShowNotes = inField ? setFieldNotes : setExploreNotes
   const projectMap = inField ? project.maps?.[project.activeMap ?? -1] : undefined
   const mapCentre = workspace.resultCenter()
   function locateGround([lng, lat]: Coordinate) {
@@ -157,20 +183,26 @@ function MapWorkspace() {
   const controlsHidden = !!(sheet || target || workspace.panel)
 
   const mapStyle = useMemo(() => {
-    if (projectMap) return projectMapStyle(projectMap, dark)
+    if (projectMap) return { ...projectMapStyle(projectMap, dark), fixed: projectMap.kind === 'pdf' }
     if (workspace.offline) return { style: areaStyle(workspace.offline, dark), labels: !!workspace.offline.tiles }
-    if (inField && library.style) return { style: library.style, labels: false }
+    if (inField && library.style) return { style: library.style, labels: false, fixed: true }
     if (state?.basemap.kind === 'pmtiles') {
       const chosen = state.basemap
       const entry = state.basemaps.find((b) => b.file === chosen.file)
       try {
-        if (entry) return { style: pmtilesStyle(basemapUri(entry.file), entry.tileType), labels: false }
+        if (entry) return { style: pmtilesStyle(basemapUri(entry.file), entry.tileType), labels: false, fixed: true }
       } catch {
         // falls through to the online map, and the basemap row says the archive cannot be drawn
       }
     }
-    return { style: onlineStyleUrl(dark), labels: true }
-  }, [projectMap, state?.basemap, state?.basemaps, workspace.offline, dark, inField, library.style])
+    const base = state?.baseLayer ?? 'streets'
+    return {
+      style: onlineStyle(base, dark),
+      labels: true,
+      imagery: base !== 'streets',
+      dark: base === 'streets' ? dark : base !== 'terrain',
+    }
+  }, [projectMap, state?.baseLayer, state?.basemap, state?.basemaps, workspace.offline, dark, inField, library.style])
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true)
@@ -247,7 +279,7 @@ function MapWorkspace() {
     if (draft) return tools.add([coordinate[0], coordinate[1]])
     if (!placing) return
     setPlacing(false)
-    setTarget({ coordinate, source: 'map' })
+    setTarget({ coordinate, source: 'map', photoFirst: placing === 'photo' })
   }
 
   if (!state)
@@ -283,25 +315,53 @@ function MapWorkspace() {
     }
   }
   const fix = location.fix
+  const fixedMap = !!mapStyle.fixed
+  const darkMap = mapStyle.dark ?? dark
+  const savePreferences = (patch: MapPreferences) => void tryEdit((s) => ({ ...s, ...patch }), haptic.select)
+  function create(action: MapAction) {
+    workspace.pinMode()
+    setSheet(null)
+    if (action === 'point' || action === 'photo') setPlacing(action)
+    else tools.start(action)
+  }
+  const mapAppearance = (
+    <MapAppearanceSection
+      fixedMap={fixedMap || !!mapStyle.imagery}
+      value={state.mapAppearance ?? 'system'}
+      onChange={(mapAppearance) => {
+        if (mapAppearance === (state.mapAppearance ?? 'system')) return
+        savePreferences({ mapAppearance })
+      }}
+    />
+  )
   return (
-    <View style={{ flex: 1 }}>
+    <MapSurface dark={fixedMap ? undefined : darkMap}>
+      <StatusBar style={fixedMap ? 'auto' : darkMap ? 'light' : 'dark'} />
       <FieldMap
         ref={map}
+        headerHeight={headerHeight}
+        landscape={landscape}
         workspace={workspace}
         mapStyle={mapStyle.style}
+        darkMap={darkMap}
+        drawing={!!placing || !!draft}
         labels={mapStyle.labels}
-        issues={inField ? issues : []}
+        issues={inField && showPacks ? issues : []}
         activeIssueId={state.activeIssueId}
-        observations={inField ? state.observations : []}
+        observations={showNotes ? state.observations : []}
         fix={fix}
-        draft={inField ? draft : undefined}
+        draft={draft}
         activeVertex={tools.vertex}
         surveys={
-          inField ? (draft ? state.surveys?.filter((s) => surveyId(s) !== surveyId(draft)) : state.surveys) : undefined
+          showNotes
+            ? draft
+              ? state.surveys?.filter((s) => surveyId(s) !== surveyId(draft))
+              : state.surveys
+            : undefined
         }
-        pending={target?.survey ? null : (target?.coordinate ?? (inField && !draft && !placing ? photoPoint : null))}
+        pending={target?.survey ? null : (target?.coordinate ?? (!draft && !placing ? photoPoint : null))}
         onNote={
-          inField && !draft && !placing && !target && !sheet
+          showNotes && !draft && !placing && !target && !sheet && !workspace.panel
             ? (id) => {
                 const item =
                   state.observations.find((o) => o.id === id) ?? state.surveys?.find((s) => surveyId(s) === id)
@@ -312,48 +372,60 @@ function MapWorkspace() {
         initialBounds={pdf ? boundsOf(pdf.corners) : issueBounds(active)}
         onPress={onMapPress}
       />
-      <SafeAreaView edges={['top']} style={ui.top} pointerEvents="box-none">
-        {inField ? (
-          <PackBar
-            title={
-              projectMap
-                ? projectMap.name
-                : active
-                  ? `${active.label} · ${active.roadName || 'Unnamed road'}`
-                  : pdf
-                    ? pdf.name
-                    : 'Field maps and packs'
-            }
-            subtitle={
-              projectMap
-                ? 'Project · ' +
-                  (projectMap.kind === 'streets' ? 'Offline streets' : 'PDF page ' + projectMap.registration.page) +
-                  ' · Tap for maps'
-                : workspace.offline
-                  ? 'Offline · ' + workspace.offline.name
-                  : pdf
-                    ? (fix && !onSheet(pdf, [fix.lon, fix.lat]) ? 'GPS outside sheet' : 'Offline PDF') +
-                      ' · ' +
-                      (active ? pdf.name + ' · ' : '') +
-                      'Page ' +
-                      pdf.page +
-                      ' · Tap for maps'
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        style={ui.top}
+        pointerEvents="box-none"
+        onLayout={({ nativeEvent }) => setHeaderHeight(Math.ceil(nativeEvent.layout.height))}
+      >
+        <View style={[ui.mapHeader, landscape && { width: Math.min(360, usable - 264) }]} pointerEvents="box-none">
+          {!placing && !draft ? <RoundButton symbol="record" label="Add" onPress={() => setSheet('add')} /> : null}
+          <View style={{ flex: 1 }}>
+            {inField ? (
+              <PackBar
+                title={
+                  projectMap
+                    ? projectMap.name
                     : active
-                      ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
-                      : 'Open a PDF map, field pack or offline basemap'
-            }
-            onPress={() => {
-              if (!draft) setSheet(projectMap ? 'observations' : 'packs')
-            }}
-          />
-        ) : (
-          <PackBar
-            title={workspace.offline?.name ?? workspace.app.title}
-            subtitle={workspace.status}
-            onPress={() => workspace.setPanel('results')}
-          />
-        )}
-        <MapKey w={workspace} />
+                      ? `${active.label} · ${active.roadName || 'Unnamed road'}`
+                      : pdf
+                        ? pdf.name
+                        : 'Field maps and packs'
+                }
+                subtitle={
+                  projectMap
+                    ? 'Project · ' +
+                      (projectMap.kind === 'streets' ? 'Offline streets' : 'PDF page ' + projectMap.registration.page) +
+                      ' · Tap for maps'
+                    : workspace.offline
+                      ? 'Offline · ' + workspace.offline.name
+                      : pdf
+                        ? (fix && !onSheet(pdf, [fix.lon, fix.lat]) ? 'GPS outside sheet' : 'Offline PDF') +
+                          ' · ' +
+                          (active ? pdf.name + ' · ' : '') +
+                          'Page ' +
+                          pdf.page +
+                          ' · Tap for maps'
+                        : active
+                          ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
+                          : 'Open a PDF map, field pack or offline basemap'
+                }
+                onPress={() => {
+                  if (!draft && !placing) setSheet(projectMap ? 'observations' : 'packs')
+                }}
+              />
+            ) : (
+              <PackBar
+                title={workspace.offline?.name ?? workspace.app.title}
+                subtitle={workspace.status}
+                onPress={() => {
+                  if (!placing && !draft) workspace.setPanel('results')
+                }}
+              />
+            )}
+          </View>
+        </View>
+        {!draft && !placing ? <MapKey w={workspace} /> : null}
         {workspace.outside ? <Notice text="Outside the downloaded area. Tap the viewfinder to return." /> : null}
         {!inField && workspace.previous ? (
           <Notice
@@ -364,17 +436,34 @@ function MapWorkspace() {
         ) : null}
         {!inField && workspace.error && !workspace.previous ? <Notice text={workspace.error} /> : null}
         {notice ? <Notice text={notice} onDismiss={() => setNotice(null)} /> : null}
-        {placing ? <Notice text="Tap the map where the observation is." /> : null}
+        {placing ? (
+          <Notice text={placing === 'photo' ? 'Tap the map to place your photo.' : 'Tap the map to place a point.'} />
+        ) : null}
       </SafeAreaView>
 
       {/* A sheet covers the foot of the map; its glass would show the actions through it. */}
       <SafeAreaView
-        edges={placing || draft ? ['bottom'] : []}
-        style={[ui.bottom, controlsHidden && ui.hidden]}
+        edges={placing || draft ? ['left', 'right', 'bottom'] : ['left', 'right']}
+        style={[ui.bottom, landscape && { paddingBottom: 10 }, controlsHidden && ui.hidden]}
         pointerEvents={controlsHidden ? 'none' : 'box-none'}
       >
-        <View style={ui.cameraButtons} pointerEvents="box-none">
-          {!inField
+        <View
+          style={[
+            ui.cameraButtons,
+            landscape && {
+              flexWrap: 'wrap-reverse',
+              maxHeight: Math.max(48, height - safe.top - safe.bottom - (inField || draft ? 235 : 167)),
+            },
+          ]}
+          pointerEvents="box-none"
+        >
+          {!placing && !draft ? (
+            <RoundButton symbol="layers" label="Map layers" onPress={() => setSheet('layers')} />
+          ) : null}
+          {!inField && !placing && !draft && workspace.results.length > 0 ? (
+            <RoundButton symbol="table" label="Map table" onPress={() => workspace.setPanel('table')} />
+          ) : null}
+          {!inField && !placing && !draft
             ? workspace.tools?.map((tool) =>
                 tool.shortcut ? (
                   <RoundButton
@@ -409,7 +498,7 @@ function MapWorkspace() {
             <RoundButton symbol="centre" label="Centre on me" onPress={() => map.current?.centre(fix.lon, fix.lat)} />
           ) : null}
         </View>
-        {inField && draft ? (
+        {draft ? (
           <>
             <PositionLine
               text={
@@ -446,9 +535,11 @@ function MapWorkspace() {
                   />
                 </>
               ) : null}
-              <ActionButton symbol="cancel" label="Cancel" onPress={tools.cancel} />
+              <RoundButton symbol="cancel" label="Cancel" onPress={tools.cancel} />
             </View>
           </>
+        ) : placing ? (
+          <ActionButton symbol="cancel" label="Cancel" onPress={() => setPlacing(false)} />
         ) : inField ? (
           <>
             <PositionLine
@@ -479,12 +570,7 @@ function MapWorkspace() {
                 }
                 testID="record-here"
               />
-              <ActionButton
-                symbol={placing ? 'cancel' : 'place'}
-                label={placing ? 'Cancel' : 'Place'}
-                onPress={() => setPlacing((p) => !p)}
-                testID="place-on-map"
-              />
+              <ActionButton symbol="place" label="Place" onPress={() => create('point')} testID="place-on-map" />
               <ActionButton
                 symbol="list"
                 label="Notes"
@@ -498,7 +584,46 @@ function MapWorkspace() {
         {!placing && !draft ? <MapNavigation selected={workspace.tab} onSelect={workspace.navigate} /> : null}
       </SafeAreaView>
 
-      <MapPanels workspace={workspace} />
+      <AddSheet
+        visible={sheet === 'add'}
+        close={() => navigation.closeSheet('add')}
+        create={create}
+        gps={
+          fix
+            ? () => {
+                workspace.pinMode()
+                setTarget({ coordinate: [fix.lon, fix.lat], source: 'gps', accuracyM: fix.accuracyM ?? undefined })
+              }
+            : undefined
+        }
+        notes={() => {
+          workspace.pinMode()
+          setSheet('observations')
+        }}
+      />
+      <LayersSheet
+        visible={sheet === 'layers'}
+        close={() => navigation.closeSheet('layers')}
+        w={workspace}
+        prefs={state}
+        change={savePreferences}
+        dark={dark}
+        appearance={mapAppearance}
+        localName={
+          projectMap?.name ??
+          workspace.offline?.name ??
+          (fixedMap ? (inField && pdf ? pdf.name : 'Imported archive') : undefined)
+        }
+        showNotes={showNotes}
+        toggleNotes={() => setShowNotes(!showNotes)}
+        showPacks={showPacks}
+        togglePacks={() => setShowPacks(!showPacks)}
+        downloads={() => {
+          if ((inField || fixedMap) && !workspace.offline) setSheet(projectMap ? 'observations' : 'packs')
+          else workspace.setPanel('downloads')
+        }}
+      />
+      <MapPanels workspace={workspace} mapAppearance={mapAppearance} />
       <SurveyTools
         tools={tools}
         tracking={tracking}
@@ -517,13 +642,14 @@ function MapWorkspace() {
         forms={state.forms ?? []}
         target={target}
         issues={issues}
-        activeIssueId={state.activeIssueId}
+        activeIssueId={inField ? state.activeIssueId : null}
         newId={randomUUID}
         onSaveShape={async (shape) => {
           await update((s) => ({
             ...s,
             surveys: [shape, ...(s.surveys ?? []).filter((i) => surveyId(i) !== surveyId(shape))],
           }))
+          setShowNotes(true)
           tools.finish()
           haptic.done()
           setTarget(null)
@@ -536,6 +662,7 @@ function MapWorkspace() {
               ? { ...s, observations: s.observations.map((v) => (v.id === o.id ? o : v)) }
               : withObservation(s, o),
           )
+          setShowNotes(true)
           haptic.done()
           setTarget(null)
         }}
@@ -578,10 +705,12 @@ function MapWorkspace() {
         onEdit={editItem}
         onGeometry={(s) => {
           setSheet(null)
+          setShowNotes(true)
           map.current?.fit(boundsOf(s.points))
           tools.edit(s)
         }}
         onShowShape={(s) => {
+          setShowNotes(true)
           setSheet(null)
           map.current?.fit(boundsOf(s.points))
         }}
@@ -610,12 +739,14 @@ function MapWorkspace() {
           )
         }}
         onShow={(o) => {
+          setShowNotes(true)
           setSheet(null)
           map.current?.centre(o.coordinate[0], o.coordinate[1])
         }}
         onClose={() => setSheet(null)}
       />
       <PacksSheet
+        mapAppearance={mapAppearance}
         library={library}
         visible={sheet === 'packs'}
         packs={packs.packs}
@@ -656,16 +787,17 @@ function MapWorkspace() {
           <ActivityIndicator color={theme.tint} />
         </View>
       ) : null}
-    </View>
+    </MapSurface>
   )
 }
 
 const ui = StyleSheet.create({
+  mapHeader: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12, paddingTop: 4, gap: 8 },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 12, gap: 8 },
   // The camera controls stand at the right edge, above the actions.
   cameraButtons: { alignSelf: 'flex-end', gap: 10, marginBottom: 4 },
-  actions: { flexDirection: 'row', gap: 8 },
+  actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   hidden: { opacity: 0 },
   busy: { position: 'absolute', top: '50%', alignSelf: 'center' },
 })

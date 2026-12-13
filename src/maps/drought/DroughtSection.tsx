@@ -16,8 +16,9 @@ import { DroughtSidebar } from './components/DroughtSidebar'
 import { useDroughtData } from './hooks/useDroughtData'
 import type { DroughtFeature, DroughtFeatureCollection, DroughtTimeSeriesRecord } from './types'
 
-const DEFAULT_YEAR = 2025
-const FALLBACK_YEARS = Array.from({ length: 11 }, (_, index) => 2025 - index)
+import { DEFAULT_YEAR, droughtPaint, selectBasinReport } from './constants'
+
+const FALLBACK_YEARS = Array.from({ length: 11 }, (_, index) => DEFAULT_YEAR - index)
 
 const EMPTY_COLLECTION: DroughtFeatureCollection = {
   type: 'FeatureCollection',
@@ -88,16 +89,6 @@ function recordOverlapsWindow(record: DroughtTimeSeriesRecord, startMs: number, 
   if (start != null && start > endMs) return false
   if (end != null && end < startMs) return false
   return true
-}
-
-function selectRecordForBasin(records: DroughtTimeSeriesRecord[]) {
-  if (records.length === 0) return null
-  return records.slice().sort((left, right) => {
-    const leftLevel = left.droughtLevel ?? -1
-    const rightLevel = right.droughtLevel ?? -1
-    if (leftLevel !== rightLevel) return rightLevel - leftLevel
-    return (right.endDateMs ?? 0) - (left.endDateMs ?? 0)
-  })[0]
 }
 
 interface DroughtSectionProps {
@@ -176,14 +167,18 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
       ...collection,
       features: collection.features.map((feature) => {
         const basinId = String(feature.properties.basinId ?? feature.id)
-        const record = selectRecordForBasin(recordsByBasin.get(basinId) ?? [])
+        const record = selectBasinReport(
+          recordsByBasin.get(basinId) ?? [],
+          (r) => r.droughtLevel,
+          (r) => r.endDateMs ?? 0,
+        )
         return {
           ...feature,
           properties: {
             ...feature.properties,
             droughtLevel: record?.droughtLevel ?? null,
             droughtLevelRaw: record?.droughtLevelRaw ?? null,
-            droughtColor: record?.droughtColor ?? 'rgba(0, 0, 0, 0)',
+            droughtColor: record?.droughtColor ?? droughtPaint.noReportColor,
             startDate: record?.startDate ?? null,
             endDate: record?.endDate ?? null,
             startDateMs: record?.startDateMs ?? null,

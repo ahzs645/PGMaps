@@ -1,9 +1,10 @@
+import { useContext } from 'react'
 import { useWorkspace, WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 // Application adapter: the map follows the app's colour scheme (`@/lib/theme/ThemeProvider`).
 import { forwardRef } from 'react'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { usePaneResizing } from './pane-resize'
-import { MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
+import { MapExtras, MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
 import { Map as ToolkitMap, type MapProps as ToolkitMapProps, type MapRef } from '@pgmaps/geo-toolkit/map/map'
 export * from '@pgmaps/geo-toolkit/map/map'
 
@@ -19,11 +20,18 @@ export type MapProps = ToolkitMapProps & {
 export const Map = forwardRef<MapRef, MapProps>(function Map({ essentials, ...props }, ref) {
   const { resolvedTheme, forcedTheme } = useTheme()
   const theme = props.theme ?? ((forcedTheme ?? resolvedTheme) === 'dark' ? 'dark' : 'light')
+  const extras = useContext(MapExtras)
   const workspace = useWorkspace()
   const resizing = usePaneResizing()
   const parts = resolveMapEssentials(essentials, props.controls)
   const content = (
-    <ToolkitMap {...props} deferResize={props.deferResize ?? resizing} theme={theme} ref={ref}>
+    <ToolkitMap
+      {...props}
+      styles={props.styles ?? (parts ? extras?.streetStyles : undefined)}
+      deferResize={props.deferResize ?? resizing}
+      theme={props.theme ?? (parts && extras ? extras.mapTheme : theme)}
+      ref={ref}
+    >
       {props.children}
       {parts && <MapEssentials {...parts} />}
     </ToolkitMap>

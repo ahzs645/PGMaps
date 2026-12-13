@@ -1,8 +1,12 @@
+import { getHazardBandIndex } from '@/lib/mapApps/foodBands'
+import { cityView } from '@/lib/mapApps/controls'
+import type { WheelSound } from '@/lib/mapApps/wheel'
+import { useTheme } from '../components/theme'
 import { storedMap } from '../projects/archive'
 import type { Frame } from '../projects/sources'
 import { mapColours, defaultChoice, type ColourChoice, type MapColours } from '@/lib/mapApps/colours'
 import { matches, type MapFilter } from '@/lib/mapApps/insights'
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Alert } from 'react-native'
 import { mapApp, type MapAppId } from '@/lib/mapApps/catalogue'
 import type { MapCamera } from '@/lib/mapApps/links'
@@ -10,7 +14,8 @@ import { cameraFor, featuresFor, filteredPlaces, type Place, type SavedPlace } f
 import { haptic } from '../components/haptics'
 import type { FieldMapHandle } from '../components/FieldMap'
 import type { Tab } from '../components/native/MapNavigation.types'
-import type { AppState } from '../storage/state'
+import { withTableLayout, type AppState } from '../storage/state'
+import type { TableLayout } from '@/lib/mapApps/resultTable'
 import { readDataset, type Dataset } from './datasets'
 import { useDownloads } from '../offline/useDownloads'
 import { selectTool, type ToolSnapshot } from '../offline/toolSnapshots'
@@ -22,7 +27,7 @@ import { favourites } from '../features/explore/favourites'
 import type { PanelNavigation } from '../navigation/useNavigation'
 import { selectedTab } from '../navigation/routes'
 
-const city: MapCamera = { lng: -122.75, lat: 53.914, z: 11 }
+const city: MapCamera = cityView
 const empty: Place[] = []
 type Options = {
   map: RefObject<FieldMapHandle | null>
@@ -40,6 +45,7 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
   const { offline } = downloads
   const [online, setActive] = useState<MapAppId>('explorer')
   const active = offline?.mode ?? online
+  const { dark } = useTheme()
   const [selection, setSelection] = useState<Selection>()
   const [field, setField] = useState<boolean>()
   const inField =
@@ -184,6 +190,20 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
       Alert.alert('Cannot select area', (e as Error).message)
     }
   }
+  // Remember each online map independently. Explicit links and offline snapshots always win.
+  const views = useRef(
+    new Map<
+      MapAppId,
+      {
+        camera: MapCamera
+        query: string
+        hidden: string[]
+        choice: number
+        filter?: MapFilter
+        mapChoice?: typeof mapChoice
+      }
+    >(),
+  )
   async function open(id: MapAppId, view?: MapCamera, item?: SavedPlace) {
     if (offline) {
       try {
@@ -193,6 +213,15 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
         return
       }
     }
+    if (!offline && id !== active)
+      views.current.set(active, {
+        camera: inField ? exploreCamera.current : camera.current,
+        query,
+        hidden,
+        choice,
+        filter,
+        mapChoice,
+      })
     setBookmark(item)
     if (item) resetFilters()
     if (inField || view) setJump(view ?? exploreCamera.current)
@@ -203,6 +232,15 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
       setError('')
       setPending(true)
       resetFilters()
+      const prior = !offline && !view && !item && views.current.get(id)
+      if (prior) {
+        setJump(prior.camera)
+        setQuery(prior.query)
+        setHidden(prior.hidden)
+        setChoice(prior.choice)
+        setFilter(prior.filter)
+        setMapChoice(prior.mapChoice)
+      }
     }
     setSelected(undefined)
     setPanel('openResults' in mapApp(id) ? 'results' : null)
@@ -284,20 +322,52 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     [current, mapChoice, active, places],
   )
   const baseColours = useMemo(
-    () => (current && results.some((p) => p.geometry) ? mapColours(active, results) : loaded?.colours),
-    [current, active, results, loaded],
+    () =>
+      current && results.some((p) => p.geometry)
+        ? mapColours(active, results, undefined, places, dark)
+        : loaded?.colours,
+    [current, active, results, loaded, places, dark],
   )
   const colours = useMemo(
-    () => (colourChoice && baseColours ? mapColours(active, results, colourChoice, places) : baseColours),
-    [active, results, colourChoice, baseColours, places],
+    () => (colourChoice && baseColours ? mapColours(active, results, colourChoice, places, dark) : baseColours),
+    [active, results, colourChoice, baseColours, places, dark],
   )
   const features = useMemo(() => {
     const all = featuresFor(results, baseColours?.keys)
+    const bands = baseColours?.bands
+    // Both tallies belong to the same source. Changing the ring only changes its icon.
+    if (loaded?.id === 'food')
+      for (const f of all.features)
+        if (f.properties) {
+          const row = f.properties.row
+          f.properties.bandIndex = bands?.[row] ?? -1
+          f.properties.hazardIndex = getHazardBandIndex(results[row].dining?.rating ?? 'Unknown')
+        }
     const points: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
     const shapes: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
     for (const f of all.features) (f.geometry.type === 'Point' ? points : shapes).features.push(f)
-    return { points, shapes }
-  }, [results, baseColours])
+    const explorer = loaded?.id === 'explorer'
+    const groups = new Map<string, GeoJSON.FeatureCollection>()
+    if (explorer) {
+      for (const feature of points.features) {
+        const name = results[feature.properties!.row].layer
+        const group = groups.get(name) ?? { type: 'FeatureCollection' as const, features: [] as GeoJSON.Feature[] }
+        group.features.push(feature)
+        groups.set(name, group)
+      }
+    } else groups.set('results', points)
+    return {
+      points,
+      shapes,
+      explorer,
+      drought: loaded?.id === 'drought',
+      groups: Array.from(groups, ([id, data]) => ({
+        id,
+        data,
+        color: data.features[0]?.properties?.color as string | undefined,
+      })),
+    }
+  }, [results, baseColours, loaded?.id])
   function expandCluster(lng: number, lat: number) {
     setJump({ lng, lat, z: Math.min(18, camera.current.z + 2) })
   }
@@ -350,12 +420,17 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
   }
   const saved = state?.saved ?? []
   const { href, isSaved, save, remove } = favourites(app, camera, saved, update, () => setPanel('saved'))
+  const currentView = useCallback(() => map.current?.view(), [map])
   function visit(item: SavedPlace) {
     void open(item.mode, item.camera, item)
   }
   return {
     previewSheet: panel === 'legend' || panel === 'detail' || (panel === 'tool' && !!tool?.preview),
     app,
+    currentView,
+    tableLayout: (layer: string) =>
+      state?.tableLayouts?.find((layout) => layout.map === app.id && layout.layer === layer),
+    saveTableLayout: (layer: string, layout: TableLayout) => update((s) => withTableLayout(s, app.id, layer, layout)),
     tools: current && (!offline || offline.records > 0) && !pending && !error ? availableTools : undefined,
     openTool,
     tool,
@@ -380,6 +455,12 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
           : undefined,
     filter,
     setFilter,
+    foodRings:
+      loaded?.id === 'food' && (!colourChoice || colourChoice.kind === 'hazard')
+        ? colours?.bands
+          ? ('violations' as const)
+          : ('hazard' as const)
+        : undefined,
     individualPoints: colourChoice?.kind === 'air' || colourChoice?.kind === 'food' || colourChoice?.kind === 'crime',
     paint: colourChoice && colours ? colours.paint : (['get', 'color'] as ['get', 'color']),
     colours: current ? colours : undefined,
@@ -388,6 +469,8 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     setMapChoice,
     projectFrame: !inField && active === 'projects' ? (panel === 'tool' ? projectFrame : offlineFrame) : undefined,
     toolInputs: {
+      wheelSound: state?.wheelSound,
+      saveWheelSound: (wheelSound: WheelSound) => update((s) => ({ ...s, wheelSound })),
       models: state?.models,
       saveModel: (slug: string, edit?: import('../projects/model').Edits) =>
         update((s) => {
@@ -397,7 +480,7 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
           return { ...s, models }
         }),
       showProject,
-      currentView: () => map.current?.view(),
+      currentView,
       colourChoice,
       setMapChoice,
       places,
@@ -424,6 +507,7 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     prepare: () => prepare(),
     useArea,
     inField,
+    pinMode: () => setField(inField),
     tab,
     navigate,
     open,

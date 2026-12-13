@@ -1,8 +1,10 @@
+import { DatasetLayers } from '../features/map/MapCommands'
+import { useResultTable } from '../features/map/ResultTable'
 import { Legend, Swatch } from './Legend'
 import { filterTitle } from '@/lib/mapApps/insights'
 import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
 import { nearbyRows, distanceLabel, distanceKmToGeometry } from '@/lib/mapApps/proximity'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Alert, Linking, Share } from 'react-native'
 import { findMaps, searchable, MAP_TOPICS, mapApp } from '@/lib/mapApps/catalogue'
 import type { Place } from '@/lib/mapApps/places'
@@ -262,33 +264,25 @@ function Results({ w }: { w: Workspace }) {
           </Picker>
         </FieldGroup.Section>
       ) : null}
-      {!projects && w.layers.length > 1 ? (
-        <FieldGroup.Section title="Layers">
-          {w.layers.map((label) => (
-            <ListItem
-              key={label}
-              trailing={w.hidden.includes(label) ? undefined : <RowIcon name={ROW_ICONS.selected} />}
-              onPress={() =>
-                w.setHidden((current) =>
-                  current.includes(label) ? current.filter((s) => s !== label) : [...current, label],
-                )
-              }
-            >
-              {label}
-            </ListItem>
-          ))}
-        </FieldGroup.Section>
-      ) : null}
+      {!projects && w.layers.length > 1 ? <DatasetLayers w={w} /> : null}
       <Links w={w} />
       {!projects && !searching && !origin ? rows : null}
     </>
   )
 }
 
-export function MapPanels({ workspace: w }: { workspace: Workspace }) {
+export function MapPanels({ workspace: w, mapAppearance }: { workspace: Workspace; mapAppearance: ReactNode }) {
   const [search, setSearch] = useState('')
   const mapSearch = useSheetSearch('')
   const resultsSearch = useSheetSearch('')
+  const tableSearch = useSheetSearch('')
+  const [tableQuery, filterTable] = useState('')
+  useEffect(() => {
+    if (w.panel !== 'table') {
+      tableSearch.set('')
+      filterTable('')
+    }
+  }, [w.panel, tableSearch])
   useEffect(() => {
     if (w.panel !== 'maps') {
       mapSearch.set('')
@@ -301,6 +295,7 @@ export function MapPanels({ workspace: w }: { workspace: Workspace }) {
   useEffect(() => {
     if (!w.query) resultsSearch.set('')
   }, [w.query, resultsSearch])
+  const table = useResultTable(w, tableQuery)
   const download = useDownloadForm(w)
   const detail = w.selected
   const km =
@@ -324,12 +319,16 @@ export function MapPanels({ workspace: w }: { workspace: Workspace }) {
     <Sheet
       visible={w.panel !== null}
       search={
-        w.panel === 'maps'
-          ? { value: mapSearch, prompt: 'Find a map', onChange: setSearch }
-          : w.panel === 'results' && (!w.offline || w.offline.records > 0) && searchable(w.app)
-            ? { value: resultsSearch, prompt: 'Search names and details', onChange: w.setQuery }
-            : undefined
+        w.panel === 'table'
+          ? { value: tableSearch, prompt: 'Search table', onChange: filterTable }
+          : w.panel === 'maps'
+            ? { value: mapSearch, prompt: 'Find a map', onChange: setSearch }
+            : w.panel === 'results' && (!w.offline || w.offline.records > 0) && searchable(w.app)
+              ? { value: resultsSearch, prompt: 'Search names and details', onChange: w.setQuery }
+              : undefined
       }
+      menu={table?.menu}
+      fullScreen={!!table}
       full={!w.previewSheet}
       title={w.panel === 'legend' ? 'Map legend' : w.panel === 'tool' && w.tool ? w.tool.title : title}
       locked={!!w.downloads.progress}
@@ -338,13 +337,15 @@ export function MapPanels({ workspace: w }: { workspace: Workspace }) {
         w.setPanel(null)
       }}
       action={
-        w.panel === 'downloads'
-          ? { label: 'Saved', onPress: () => w.setPanel('saved') }
-          : chart
-            ? { label: 'Chart', onPress: () => w.openTool(chart) }
-            : w.panel === 'legend' || w.panel === 'detail' || w.panel === 'tool'
-              ? { label: 'Results', onPress: () => w.setPanel('results') }
-              : download?.action
+        w.panel === 'results' && w.results.length
+          ? { label: 'Table', onPress: () => w.setPanel('table') }
+          : w.panel === 'downloads'
+            ? { label: 'Saved', onPress: () => w.setPanel('saved') }
+            : chart
+              ? { label: 'Chart', onPress: () => w.openTool(chart) }
+              : w.panel === 'legend' || w.panel === 'detail' || w.panel === 'tool'
+                ? { label: 'Results', onPress: () => w.setPanel('results') }
+                : download?.action
       }
     >
       {w.panel === 'tool' && w.tool ? (
@@ -354,11 +355,16 @@ export function MapPanels({ workspace: w }: { workspace: Workspace }) {
       ) : download ? (
         download.content
       ) : w.panel === 'maps' ? (
-        <Catalogue w={w} search={search} />
+        <>
+          {search.trim() ? null : mapAppearance}
+          <Catalogue w={w} search={search} />
+        </>
       ) : w.panel === 'downloads' ? (
         <DownloadManager w={w} />
       ) : w.panel === 'saved' ? (
         <Saved w={w} />
+      ) : table ? (
+        table.content
       ) : w.panel === 'results' ? (
         <Results key={w.app.id} w={w} />
       ) : w.panel === 'detail' && detail ? (

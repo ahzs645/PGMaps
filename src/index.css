@@ -557,6 +557,10 @@ a,
 .map-handle-dragging .maplibregl-canvas {
   cursor: grabbing !important;
 }
+.placing-field-vertex .maplibregl-marker,
+.placing-field-vertex .maplibregl-marker * {
+  pointer-events: none !important;
+}
 
 /* Hover popup styling - more subtle and lightweight */
 .hover-popup .maplibregl-popup-content {

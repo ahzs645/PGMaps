@@ -1,11 +1,13 @@
 import { FieldGroup, ListItem, RNHostView, Text } from '@expo/ui'
 import { useEffect, useState } from 'react'
 import { AccessibilityInfo, Pressable, useWindowDimensions, View } from 'react-native'
-import type { WheelChoice } from '@/lib/mapApps/wheel'
+import type { WheelChoice, WheelSound } from '@/lib/mapApps/wheel'
 import { haptic } from '../components/haptics'
 import WheelDOM from './WheelDOM'
+import { wheelSounds, type WheelSounds } from './wheelSounds'
 
 type Props = {
+  sound: WheelSound
   title: string
   again: boolean
   entries: WheelChoice[]
@@ -16,10 +18,11 @@ type Props = {
 }
 
 /** The host owns the choice list and winner. Its canvas only sees display labels and opaque ids. */
-export function Wheel({ title, again, entries, spinning, onStart, onFinish, onReset }: Props) {
+export function Wheel({ title, again, entries, spinning, sound, onStart, onFinish, onReset }: Props) {
   const [ready, setReady] = useState(false)
   const [reduce, setReduce] = useState<boolean>()
   const [failed, setFailed] = useState(false)
+  const [sounds, setSounds] = useState<WheelSounds>()
   const size = Math.min(310, Math.max(170, useWindowDimensions().width - 90))
   useEffect(() => {
     let live = true
@@ -44,6 +47,21 @@ export function Wheel({ title, again, entries, spinning, onStart, onFinish, onRe
     return () => clearTimeout(timer)
   }, [ready, spinning, onReset, reduce, entries.length, failed])
   const animated = entries.length > 1 && !failed && reduce === false
+  useEffect(() => {
+    if (!animated || sound === 'off') return
+    let live = true
+    void wheelSounds().then(
+      (audio) => {
+        if (live) setSounds(audio)
+      },
+      () => {
+        // A missing audio asset must never prevent a draw.
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [animated, sound])
   function start() {
     if (!entries.length || spinning) return
     haptic.press()
@@ -66,8 +84,12 @@ export function Wheel({ title, again, entries, spinning, onStart, onFinish, onRe
                 dom={{
                   style: { width: size, height: size },
                   scrollEnabled: false,
+                  // The user's press lands in the native host, outside the canvas.
+                  mediaPlaybackRequiresUserAction: false,
                   unstable_useExpoModulesBridge: false,
                 }}
+                sound={sound}
+                sounds={sound === 'off' ? undefined : sounds}
                 choices={JSON.stringify(entries)}
                 spinning={spinning}
                 onReady={async () => setReady(true)}

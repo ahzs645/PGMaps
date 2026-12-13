@@ -1,24 +1,48 @@
 'use dom'
 
 import type { DOMProps } from 'expo/dom'
-import { useEffect, useState, useMemo } from 'react'
-import type { WheelChoice } from '@/lib/mapApps/wheel'
+import { useEffect, useState, useMemo, useRef } from 'react'
+import { wheelSound, type WheelChoice, type WheelSound } from '@/lib/mapApps/wheel'
 import { SpinnerWheelCanvas } from '../../../../vendor/spinnerwheel/packages/spinner-wheel/src/components/SpinnerWheelCanvas'
+import {
+  createAudioManager,
+  type AudioManager,
+} from '../../../../vendor/spinnerwheel/packages/spinner-wheel/src/utils/audio'
+import type { WheelSounds } from './wheelSounds'
 
 type Props = {
   dom?: DOMProps
   choices: string
   spinning: boolean
+  sound: WheelSound
+  sounds?: WheelSounds
   onReady(): Promise<void>
   onFinish(id: string): Promise<void>
 }
 
 /** The only code in the web view. No URL, map, location, file access or native module bridge. */
-export default function WheelDOM({ choices, spinning, onReady, onFinish }: Props) {
+export default function WheelDOM({ choices, spinning, sound, sounds, onReady, onFinish }: Props) {
   // Each native prop update crosses a serialization boundary. Keep the canvas' input stable
   // when only the spin state changes, or its idle animation restarts during the draw.
   const entries = useMemo<WheelChoice[]>(() => JSON.parse(choices), [choices])
   const [scale, setScale] = useState(0.5)
+  const audio = useRef<AudioManager | null>(null)
+  const tick = sounds?.tick
+  const celebration = sounds?.celebration
+  useEffect(() => {
+    if (sound === 'off' || !tick || !celebration) return
+    const manager = createAudioManager(tick, celebration)
+    const volume = wheelSound(sound)
+    manager.setVolume(volume.tick, volume.winner)
+    audio.current = manager
+    return () => {
+      audio.current = null
+      manager.dispose()
+    }
+  }, [tick, celebration, sound])
+  useEffect(() => {
+    if (spinning) audio.current?.prepare()
+  }, [spinning, tick, celebration])
   useEffect(() => {
     const fit = () => setScale(Math.min(window.innerWidth, window.innerHeight) / 525)
     fit()
@@ -55,7 +79,9 @@ export default function WheelDOM({ choices, spinning, onReady, onFinish }: Props
           isSpinning={spinning}
           spinDuration={4}
           spinRevolutions={5}
+          onTickSound={() => audio.current?.playTick()}
           onSpinComplete={(segment) => {
+            audio.current?.playCelebration()
             const item = entries.find((e) => e.name === segment.fullText)
             if (item) void onFinish(item.id)
           }}

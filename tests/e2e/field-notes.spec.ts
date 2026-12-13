@@ -122,12 +122,14 @@ test('field forms, annotated albums, GIS downloads and shared map copies', async
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR42mNkAAAAAgABSK+kcQAAAABJRU5ErkJggg==',
     'base64',
   )
-  for (let i = 0; i < 2; i++)
+  const photos = page.locator('svg[aria-label="Draw on photo"]')
+  for (let i = 0; i < 2; i++) {
     await page
       .getByLabel('Attach photo', { exact: true })
       .setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: image })
-  const photos = page.locator('svg[aria-label="Draw on photo"]')
-  await expect(photos).toHaveCount(2)
+    // The picker is disabled until each file and its metadata have been read.
+    await expect(photos).toHaveCount(i + 1)
+  }
   await choose('Ink colour', 'Blue')
   await choose('Markup tool', 'Text')
   await page.getByLabel('Photo text', { exact: true }).fill('Check')
@@ -152,13 +154,11 @@ test('field forms, annotated albums, GIS downloads and shared map copies', async
   await expect(copy.getByText('Test feature', { exact: true })).toBeVisible()
   await expect(copy.getByText('Hidden answer')).toHaveCount(0)
   await expect(copy.getByLabel('Open photo for Test feature')).toHaveCount(0)
-  await page
-    .locator('input[aria-label="Open field notes"]')
-    .setInputFiles({
-      name: 'import.gpkg',
-      mimeType: 'application/geopackage+sqlite3',
-      buffer: Buffer.from(packageBytes, 'binary'),
-    })
+  await page.locator('input[aria-label="Open field notes"]').setInputFiles({
+    name: 'import.gpkg',
+    mimeType: 'application/geopackage+sqlite3',
+    buffer: Buffer.from(packageBytes, 'binary'),
+  })
   await expect(page.getByText(/replace 0 matching/)).toBeVisible()
   await button('Merge file').click()
   const merged = JSON.parse(await download('Download'))
@@ -187,7 +187,7 @@ test('field forms, annotated albums, GIS downloads and shared map copies', async
     ],
   }
   await page
-    .getByLabel('Open 3D scene', { exact: true })
+    .getByLabel('Open 3D scene or photo layers', { exact: true })
     .setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(scene)) })
   await expect(page.getByAltText('Alignment reference')).toBeVisible()
   await expect(page.getByLabel('Terrain and polygon preview')).toBeVisible()
@@ -236,7 +236,7 @@ test('responsive trial answers, custom size, team history and 3D preview', async
   await page.locator('input[aria-label="Open team history"]').setInputFiles(path)
   await button('Keep both').click()
   await expect(page.getByText('On this map · 2')).toBeVisible()
-  await button('3D terrain preview').click()
+  await button('3D terrain & photo layers').click()
   await expect(page.getByLabel('Terrain and polygon preview')).toBeVisible()
   await page.getByRole('slider', { name: 'Bearing' }).press('ArrowRight')
   await expect(page.getByRole('slider', { name: 'Bearing' })).toHaveValue('0.1')

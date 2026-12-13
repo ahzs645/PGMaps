@@ -195,6 +195,27 @@ Rules for a run:
 
 ## What was measured
 
+### Mini-app basemaps, 12 December 2026
+
+Explorer at 390 × 844, Prince George, zoom 12, live imagery. The baseline used
+the original satellite tile source directly. The second run selected Satellite
+through the shared menu. Use `scripts/map-loading/setups/mini-basemap.mjs` with
+`--layer mini-basemap --layer mini-basemap-handoff --host services.arcgisonline.com`
+and set `PGMAPS_BASEMAP_BASELINE=1` only for the baseline.
+
+| Interaction | Frames before / after | Requests before / after | Peak extra empty share before / after | Filled after gesture, ms before / after |
+| --- | --- | --- | --- | --- |
+| Drag | 188 / 186 | 7 / 7 | 2% / 2% | 0 / 0 |
+| Zoom in | 60 / 60 | 13 / 15 | 0% / 0% | 0 / 0 |
+| Zoom out | 95 / 94 | 15 / 15 | 8.2% / 8.2% | 37 / 52 |
+
+Both runs had zero absent or wholly empty gesture frames, zero long frames and
+zero final empty share. Mid-drag and settled captures showed continuous imagery.
+The second run used two extra zoom-in requests and filled 15 ms later on zoom-out.
+These are single browser runs. The simulator checks cover interaction and appearance.
+
+### Earlier measurements
+
 Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f.
 
 | Layer                                                                                 | Pattern                                                                                                                                                                                                                                         | Before                                                                                                                                                             | After                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -226,6 +247,9 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 | Terrain rasters of your own on the road plan (10 December) | View window (`useRasterView`, `RasterViewLayer`): one picture of the file's own cells a window, coloured on the page's thread (`terrainRgba`, `bareEarthRgba`), from a bare earth picked on the computer (`scripts/map-loading/setups/road-terrain-data.mjs`, a 5 km, 1 m EPSG:3153 cut of an operating area's bare earth) | New layer. Coloured through the block sheet's `hillshadeRgba` and `slopeClassRgba`, a 6 million cell window took 1.6 s (relief), 1.4 s (hillshade), 0.8 s (slope), and the run's worst frames were 2.2–3.7 s | At zoom 15: 0 frames without it over a drag, zoom in, zoom out and three changes of look (slope, hillshade, relief), none all empty. Coloured in one pass (`bareEarthRgba`, pinned to the sheet's functions): 0.35 s, 0.20 s and 0.17 s for 6 million cells; worst frames 0.5–0.9 s. The zoom-out left 77% of the view waiting at its peak, filled 0.64 s after (the next window is read only past the last one's edge). Slope classes read 61% empty because ground under 20% is left clear. Headless Chromium, software rendering (`--executable`), so frame timings are rough |
 | Explorer on mobile web (11 December) | Cluster layer with shared park and transit readers, Chromium at 390 × 844, drag then zoom in and out | 380 frames, none without the layer and none all empty. No data requests during gestures. | 378 frames (209, 77, 92), none without the layer and none all empty. Peak extra empty shares 0.004, 0 and 0.031. No new reads during gestures. Both runs loaded the restaurant file once, six ArcGIS requests and one BC data request. |
 | Field census colours (11 December) | Browser proxy for the shared GeoJSON and fill expression on Explorer, Chromium at 390 × 844. Drag, zoom in and out, then switch measures five times. Use `scripts/map-loading/setups/mobile-area-colours.mjs` with `PGMAPS_AREA_BASELINE=1` for the original fixed paint. | 352 frames (186, 66, 94, 6), none without the layer or all empty. | 357 frames (188, 67, 89, 13), none without the layer or all empty. Peak extra empty shares were 0, 0.035, 0 and 0 in both runs. One initial census request per run, none during gestures or measure changes. The iOS simulator separately confirmed the visible change from residents to households. Browser frame counts do not measure native performance. |
+| Field drought colours (12 December) | Chromium proxy on Explorer, 390 × 844, `scripts/map-loading/setups/mobile-drought.mjs`, local basin shapes and reports. Drag, zoom both ways and change the report five times on the same geometry. | 346 frames (188, 60, 84, 14) with the original palette and opacity. | 355 frames (185, 60, 95, 15) with the shared palette and opacity. Both runs had zero frames without the layer, zero fully empty frames and zero extra drought requests during those actions. This measures browser fill updates only. |
+| Food Safety groups (12 December) | Chromium reference at 390 × 844, zoom 12, 457 records. Use `scripts/map-loading/setups/food-clusters.mjs` with `--no-isolate` because the web rings are SVG markers above the canvas. | 379 frames (207 drag, 77 zoom in, 95 zoom out). On the iOS simulator the rings disappeared on return from Field, leaving white circles with counts. | 369 frames (205, 70, 94). Both browser runs had zero frames missing the point layer and zero extra restaurant requests during gestures. Drag screenshots retained the SVG rings. Separately, switching between Field and Explore on iOS kept the coloured rings in both Violations and Hazard rating. |
+| Food Safety in dark mode (12 December) | Same Chromium reference as above, with `PGMAPS_FOOD_DARK=1`. The web view is a control for the native styling change. SVG rings are checked in screenshots. | 390 frames (220, 77, 93). The phone rendered white centres on dark streets and the scale crossed a group near the legend. | 368 frames (204, 71, 93). Each run had zero frames missing the point layer and zero extra restaurant requests during gestures. On iOS, dark streets now have dark ring centres and light text. The scale sits beside the attribution button. Map content can still pass beneath these fixed controls when panning. |
 | Field project chapters (11 December) | Chromium, 390 × 844, Explorer with `scripts/map-loading/setups/mobile-project-scene.mjs`. Drag, zoom in and out, then switch Northern B.C. chapter highlights five times. `PGMAPS_SCENE_BASELINE=1` uses the fixed layer paint. | 327 frames (187, 59, 75, 6), none missing or completely empty. Peak extra empty shares 0, 0.36, 0.018, 0. | 346 frames (187, 59, 77, 23), none missing or completely empty. Peak extra empty shares 0, 0.358, 0.021, 0. Each run fetched the package and the boundary once and made no requests during the gestures or switches. The iOS simulator separately showed chapter highlights, layer visibility and measure changes. Browser counts cover the shared styling only. |
 | Field PDF (11 December) | Chromium at 390 × 844 with `scripts/map-loading/setups/field-sheet.mjs`. Compare a fixed image and the four-corner Field style using a synthetic grid. Drag, zoom in, zoom out. | 188, 60, 94 frames. Idle after 88, 136, 218 ms. | 187, 60, 76 frames. Idle after 125, 139, 136 ms. Both runs had zero missing or empty frames, extra empty area and gesture requests. The iOS simulator separately imported a registered map through Files, cropped the margins and displayed a simulated fix at the control point after restart. |
 | Field project PDF (12 December) | Chromium at 390 × 844, synthetic grid in `field-sheet.mjs`. Compare the original image to `PGMAPS_SHEET_TILED=1` with four detail images over the overview. Drag, zoom in, zoom out. | 188, 60, 78 frames. Idle after 149, 137, 156 ms. | 188, 59, 76 frames. Idle after 155, 136, 142 ms. Both runs had zero missing or fully empty frames and zero extra empty area. All images are local. The iOS simulator opened and re-exported a 104 MiB test project with four tiled sheets and streets. |
@@ -235,6 +259,10 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- Mini-app Satellite, Hybrid and Terrain need a connection. The imagery check above
+  covers the main satellite surface. It does not time the extra Hybrid labels,
+  provider outages or native frame delivery.
 
 - Field browser measurements exercise the shared layers. Native device frame times, memory pressure during PDF rendering, and poor reception remain to be measured. The user requests another building window after panning. ArcGIS raster tiles and remote vector archives still stream.
 

@@ -134,6 +134,13 @@ try {
   for (const file of [ios.bundle, ...ios.assets.map((a) => a.path)]) {
     assert(statSync(join(dist, file)).size > 0, 'Empty iOS bundle asset: ' + file)
   }
+  for (const sound of ['spinner-wheel-tick.mp3', 'spinner-wheel-celebration.mp3']) {
+    const original = readFileSync(join(work, 'public/media', sound))
+    assert(
+      ios.assets.some((asset) => asset.ext === 'mp3' && readFileSync(join(dist, asset.path)).equals(original)),
+      'Missing offline wheel sound: ' + sound,
+    )
+  }
   const views = readdirSync(join(dist, 'www.bundle')).filter((file) => file.endsWith('.html'))
   assert(views.length >= 4, 'Expected photo, terrain, story and spinner views')
   console.log('TestFlight inputs, iOS prebuild and Hermes export passed for com.ahmadjalil.pgmaps.')

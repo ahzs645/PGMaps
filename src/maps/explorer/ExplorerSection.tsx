@@ -1,5 +1,5 @@
-import { useAtomValue } from '@effect/atom-react'
-import { draftAtom, unsavedAtom } from './state/fieldNotes'
+import { useFieldCommands } from './components/useFieldCommands'
+import { ExplorerCommands } from '@/components/map/mini-apps/display'
 import { FieldNotesPanel } from './components/FieldNotesPanel'
 import { useEffect, useMemo, useState } from 'react'
 import { HeatmapMashupLayer } from '@/components/HeatmapMashupLayer'
@@ -34,46 +34,7 @@ function ExplorerPage() {
     window.addEventListener('hashchange', receive)
     return () => window.removeEventListener('hashchange', receive)
   }, [])
-  const dirty = useAtomValue(unsavedAtom)
-  const editing = !!useAtomValue(draftAtom)
-  useEffect(() => {
-    if (!dirty && !editing) return
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    // React Router's same-tab navigation does not fire beforeunload.
-    function follow(event: MouseEvent) {
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey
-      )
-        return
-      const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-      if (
-        !(link instanceof HTMLAnchorElement) ||
-        link.download ||
-        link.target === '_blank' ||
-        link.origin !== location.origin ||
-        link.pathname === location.pathname
-      )
-        return
-      if (!window.confirm('Leave Explorer and lose unsaved field notes? Download a copy first to keep your changes.')) {
-        event.preventDefault()
-        event.stopPropagation()
-      }
-    }
-    document.addEventListener('click', follow, true)
-    window.addEventListener('beforeunload', warn)
-    return () => {
-      window.removeEventListener('beforeunload', warn)
-      document.removeEventListener('click', follow, true)
-    }
-  }, [dirty, editing])
+  const commands = useFieldCommands()
   const isMobileViewport = useIsMobile()
   const [neighborhoodPoint, setNeighborhoodPoint] = useState<{ lat: number; lng: number } | null>(null)
 
@@ -156,100 +117,112 @@ function ExplorerPage() {
   const showLegend = showHeatmap || (activeDatasetIds.length > 0 && geometryFilters.length > 0)
 
   return (
-    <MapSectionLayout
-      table={field ? undefined : table}
-      desktopSidebarWidth={370}
-      mobilePeekTitle={field ? 'Field notes' : <>Explorer · {formatNumber(filteredItems.length)} visible</>}
-      mobilePeekSubtitle={
-        field ? (
-          'Open, draw and share'
-        ) : (
-          <>
-            {activeDatasetIds.length === ALL_DATASET_IDS.length
-              ? 'All datasets'
-              : `${activeDatasetIds.length} datasets`}
-            {selectedItem ? ` · ${selectedItem.name}` : searchQuery ? ` · "${searchQuery}"` : ''}
-          </>
-        )
-      }
-      sidebar={
-        field ? (
-          <FieldNotesPanel back={() => setField(false)} />
-        ) : (
-          <ExplorerSidebar
-            openField={() => setField(true)}
-            className={MAP_SIDEBAR_CLASS}
-            loading={loading}
-            errors={errors}
-            geometryFilters={geometryFilters}
-            onToggleGeometry={toggleGeometry}
-            datasetStats={datasetStats}
-            activeDatasetIds={activeDatasetIds}
-            onToggleDataset={toggleDataset}
-            onSelectAllDatasets={selectAllDatasets}
-            onClearDatasets={clearDatasets}
-            searchQuery={searchQuery}
-            onSearchQueryChange={setSearchQuery}
-            sortMode={sortMode}
-            onSortModeChange={setSortMode}
-            items={filteredItems}
-            selectedItem={selectedItem}
-            onSelectItem={setSelectedItemId}
-            onClearSelection={() => setSelectedItemId(null)}
-            spatialFilter={spatialFilter}
-            onClearSpatialFilter={() => setSpatialFilter(null)}
-            dateRange={dateRange}
-            onDateRangeChange={setDateRange}
-            onExport={handleExport}
-            showHeatmap={showHeatmap}
-            onToggleHeatmap={() => setShowHeatmap((current) => !current)}
-          />
-        )
-      }
+    <ExplorerCommands
+      value={{
+        field,
+        local: field && commands.local,
+        editing: commands.editing,
+        open(action) {
+          setField(true)
+          commands.start(action)
+        },
+      }}
     >
-      <div className="relative h-full">
-        <ExplorerMap
-          field={field}
-          pointCollections={field || showHeatmap ? [] : pointCollections}
-          lineCollections={field ? [] : lineCollections}
-          polygonCollections={field ? [] : polygonCollections}
-          selectedItem={field ? null : selectedItem}
-          onItemSelect={(itemId) => {
-            setSelectedItemId((current) => (current === itemId ? null : itemId))
-            const datasetId = filteredItems.find((item) => item.id === itemId)?.datasetId
-            if (datasetId) table.follow(datasetId)
-          }}
-          spatialFilter={spatialFilter}
-          onSpatialFilterChange={setSpatialFilter}
-          onMapRightClick={field ? undefined : (lng, lat) => setNeighborhoodPoint({ lat, lng })}
-          heatmapLayer={!field && showHeatmap ? <HeatmapMashupLayer datasets={heatmapDatasets} visible /> : null}
-          loading={!field && loading}
-          table={table}
-        />
-
-        {!field && neighborhoodPoint && (
-          <NeighborhoodReport
-            lat={neighborhoodPoint.lat}
-            lng={neighborhoodPoint.lng}
-            onClose={() => setNeighborhoodPoint(null)}
+      <MapSectionLayout
+        table={field ? undefined : table}
+        desktopSidebarWidth={370}
+        mobilePeekTitle={field ? 'Field notes' : <>Explorer · {formatNumber(filteredItems.length)} visible</>}
+        mobilePeekSubtitle={
+          field ? (
+            'Open, draw and share'
+          ) : (
+            <>
+              {activeDatasetIds.length === ALL_DATASET_IDS.length
+                ? 'All datasets'
+                : `${activeDatasetIds.length} datasets`}
+              {selectedItem ? ` · ${selectedItem.name}` : searchQuery ? ` · "${searchQuery}"` : ''}
+            </>
+          )
+        }
+        sidebar={
+          field ? (
+            <FieldNotesPanel back={() => setField(false)} />
+          ) : (
+            <ExplorerSidebar
+              openField={() => setField(true)}
+              className={MAP_SIDEBAR_CLASS}
+              loading={loading}
+              errors={errors}
+              geometryFilters={geometryFilters}
+              onToggleGeometry={toggleGeometry}
+              datasetStats={datasetStats}
+              activeDatasetIds={activeDatasetIds}
+              onToggleDataset={toggleDataset}
+              onSelectAllDatasets={selectAllDatasets}
+              onClearDatasets={clearDatasets}
+              searchQuery={searchQuery}
+              onSearchQueryChange={setSearchQuery}
+              sortMode={sortMode}
+              onSortModeChange={setSortMode}
+              items={filteredItems}
+              selectedItem={selectedItem}
+              onSelectItem={setSelectedItemId}
+              onClearSelection={() => setSelectedItemId(null)}
+              spatialFilter={spatialFilter}
+              onClearSpatialFilter={() => setSpatialFilter(null)}
+              dateRange={dateRange}
+              onDateRangeChange={setDateRange}
+              onExport={handleExport}
+              showHeatmap={showHeatmap}
+              onToggleHeatmap={() => setShowHeatmap((current) => !current)}
+            />
+          )
+        }
+      >
+        <div className="relative h-full">
+          <ExplorerMap
+            field={field}
+            pointCollections={field || showHeatmap ? [] : pointCollections}
+            lineCollections={field ? [] : lineCollections}
+            polygonCollections={field ? [] : polygonCollections}
+            selectedItem={field ? null : selectedItem}
+            onItemSelect={(itemId) => {
+              setSelectedItemId((current) => (current === itemId ? null : itemId))
+              const datasetId = filteredItems.find((item) => item.id === itemId)?.datasetId
+              if (datasetId) table.follow(datasetId)
+            }}
+            spatialFilter={spatialFilter}
+            onSpatialFilterChange={setSpatialFilter}
+            onMapRightClick={field ? undefined : (lng, lat) => setNeighborhoodPoint({ lat, lng })}
+            heatmapLayer={!field && showHeatmap ? <HeatmapMashupLayer datasets={heatmapDatasets} visible /> : null}
+            loading={!field && loading}
+            table={table}
           />
-        )}
 
-        {!field && showLegend && (
-          <ExplorerLegend
-            legendDatasets={legendDatasets}
-            datasetStats={datasetStats}
-            selectedItem={selectedItem}
-            defaultDetailDisplay="count"
-            allowDetailToggle
-          />
-        )}
+          {!field && neighborhoodPoint && (
+            <NeighborhoodReport
+              lat={neighborhoodPoint.lat}
+              lng={neighborhoodPoint.lng}
+              onClose={() => setNeighborhoodPoint(null)}
+            />
+          )}
 
-        {!field && isMobileViewport && selectedItem && (
-          <MobileExplorerFeatureCard item={selectedItem} onClose={() => setSelectedItemId(null)} />
-        )}
-      </div>
-    </MapSectionLayout>
+          {!field && showLegend && (
+            <ExplorerLegend
+              legendDatasets={legendDatasets}
+              datasetStats={datasetStats}
+              selectedItem={selectedItem}
+              defaultDetailDisplay="count"
+              allowDetailToggle
+            />
+          )}
+
+          {!field && isMobileViewport && selectedItem && (
+            <MobileExplorerFeatureCard item={selectedItem} onClose={() => setSelectedItemId(null)} />
+          )}
+        </div>
+      </MapSectionLayout>
+    </ExplorerCommands>
   )
 }
 
