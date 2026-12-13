@@ -9,7 +9,8 @@ import {
   type SharedMapProps,
 } from '@pgmaps/geo-toolkit/map/persistent-map'
 import { PG_CENTER, PG_DEFAULT_ZOOM } from './map-styles'
-import { MapExtras, MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
+import { MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
+import { MapExtras } from './map-extras'
 import { usePaneResizing } from './pane-resize'
 export * from '@pgmaps/geo-toolkit/map/persistent-map'
 /**

@@ -1,17 +1,11 @@
-import { createContext, useContext, useCallback, useState, type ReactNode } from 'react'
+import { useContext, useCallback, useState } from 'react'
 
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { MapCameraKeys, MapShortcutsDialog } from '@/components/ui/map-camera-keys'
 import { MapContextMenu, type MapMenuPoint } from '@/components/ui/map-context-menu'
 import { MapStatusBar } from '@/components/ui/map-status-bar'
 import { MapWhatsHere } from '@/components/ui/map-whats-here'
-
-// The host can supply controls without coupling the standalone map or designer to a page.
-export const MapExtras = createContext<{
-  mapTheme: 'light' | 'dark'
-  streetStyles: { light: string; dark: string }
-  tools: ReactNode
-} | null>(null)
+import { MapExtras } from './map-extras'
 
 /**
  * What every PGMaps map gets without asking (`docs/shared-ui.md`, **Map essentials**): the

@@ -4,7 +4,8 @@ import { useWorkspace, WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/w
 import { forwardRef } from 'react'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { usePaneResizing } from './pane-resize'
-import { MapExtras, MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
+import { MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
+import { MapExtras } from './map-extras'
 import { Map as ToolkitMap, type MapProps as ToolkitMapProps, type MapRef } from '@pgmaps/geo-toolkit/map/map'
 export * from '@pgmaps/geo-toolkit/map/map'
 

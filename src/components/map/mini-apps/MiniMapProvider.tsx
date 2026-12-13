@@ -1,7 +1,7 @@
 import { streetStyles } from '@/lib/mapApps/controls'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { MapExtras } from '@/components/ui/map-essentials'
+import { MapExtras } from '@/components/ui/map-extras'
 import { appAtPath } from '@/lib/mapApps/catalogue'
 import { useMiniDisplay } from './display'
 
