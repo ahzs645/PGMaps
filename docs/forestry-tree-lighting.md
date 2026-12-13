@@ -26,6 +26,24 @@ Compare each pair with the native value in the same column. A value closer to th
 3. Use the lab’s canopy measurement on each 440 × 440 frame. It reports the 25th percentile of rounded display luma (0–255) in the same narrow strip through the crowns, from 28% to 72% across and 48.5% to 50.6% down. Compare the reference taken at that hour. The sheet above shows centre crops. These Chromium runs used SwiftShader, so timings do not predict hardware performance.
 4. Run the [road exposure checks](../scripts/forestry/tree-views/README.md#checking-the-tree-lab-exposure-preset) to exercise the PGMaps controls with mixed pine and spruce.
 
+## Mixed pine and spruce on the road
+
+The Tabor Mountain test drives from 1.05 km to 2.05 km on simulated terrain. Each pair shows the same camera position after the forest finishes loading. The native views compare the previous release with this one. Each external renderer shows 0 stops on the left and Tree Lab on the right.
+
+The test holds the sun at the scene's original location while the camera moves. After the drive it checks that changing exposure leaves the sun angles, scene and tree tiles alone. It then tries +1 stop and returns to 0 stops to check that the change is reversible.
+
+![Matched road views at 2.05 km for native PGMaps, SmartImposter, Worldgen and Nanite Forest](assets/forestry-tree-lighting/PGMaps-road-lighting.png)
+
+These readings average the whole frame on a 0–255 scale. Compare settings within a row. Differences in the amount of road, sky and ground make these averages unsuitable for matching canopy brightness across renderers.
+
+| Renderer | Original | Tree Lab | Manual +1 stop | Reset |
+| --- | ---: | ---: | ---: | ---: |
+| SmartImposter | 101.26 | 86.67 | 135.17 | 101.26 |
+| Worldgen | 88.06 | 83.96 | 132.97 | 88.02 |
+| Nanite Forest | 90.42 | 106.13 | 123.83 | 89.06 |
+
+Each worker applied 14 tile batches in one scene. All three restored the original exposure setting. The largest difference between the two neutral frames was 1.36 points in Nanite Forest. Both loaded native frames matched the previous release byte for byte.
+
 ## Earlier comparison screenshots
 
 The [initial morning experiment](assets/forestry-tree-lighting/Tree-Lab-lighting.png) supplied the preset values. That experiment used the Worldgen projected-detail trial. The new comparison above uses the Worldgen build shipped with PGMaps.

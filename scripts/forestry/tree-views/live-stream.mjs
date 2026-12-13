@@ -7,7 +7,7 @@ import { nativeDrive } from './native.mjs'
 import { roadFixture } from './fixture.mjs'
 import { chromium } from 'playwright'
 import { expect } from '@playwright/test'
-import { caughtUp, transitionScore } from './transition.mjs'
+import { caughtUp, checkExposureFrames, transitionScore } from './transition.mjs'
 import { decode } from 'fast-png'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
@@ -425,7 +425,7 @@ try {
     result.settled = await camera()
     expect(result.settled.distance).toBe(start + 1000)
     expect(result.settled.pitch, 'settled camera lost the stand').toBeGreaterThan(70)
-    await screenshot('settled')
+    const settledFrame = await screenshot('settled')
     await mask.evaluate((style) => style.remove())
     const first = frames.findIndex((f) => f.time >= release)
     result.release = { generation, release, first, recorded: frames.length }
@@ -514,6 +514,7 @@ try {
     if (process.env.PGMAPS_TEST_EXPOSURE === '1') {
       const original = end.stats.at(-1).sun
       const stops = { worldgen: -0.1, nanite: 0.5, smartimposter: -0.5 }[engine]
+      const images = { settled: decode(settledFrame) }
       const measureExposure = async (option, ev, tag) => {
         // Worldgen reports two decimal places. Both the starting and the resulting values are rounded.
         const factor = 2 ** ev
@@ -536,7 +537,7 @@ try {
           .toBe(true)
         const current = await state()
         const sun = current.stats.at(-1).sun
-        expect(current.lights.at(-1).exposureStops).toBe(ev)
+        expect(current.lights.at(-1)).toEqual({ ...end.lights.at(-1), exposureStops: ev })
         expect(Math.abs(sun.exposure - expected)).toBeLessThanOrEqual(tolerance)
         expect(sun.drawnElevation).toBe(original.drawnElevation)
         expect(sun.drawnAzimuth).toBe(original.drawnAzimuth)
@@ -545,7 +546,7 @@ try {
         expect(await camera()).toEqual(result.settled)
         const hidden = await hideControls()
         try {
-          await screenshot(tag)
+          images[tag] = decode(await screenshot(tag))
         } finally {
           await hidden.evaluate((style) => style.remove())
         }
@@ -557,6 +558,15 @@ try {
         adjusted: await measureExposure('+1 stop', 1, 'plus-one-stop'),
         restored: await measureExposure('0 stops', 0, 'neutral'),
       }
+      result.frameLuma = checkExposureFrames(
+        {
+          settled: images.settled,
+          lab: images['tree-lab'],
+          adjusted: images['plus-one-stop'],
+          restored: images.neutral,
+        },
+        stops,
+      )
     }
     console.log(
       `${name} ${samples.length} composited frames, ${end.sent.length} tile messages, ${end.scenes.length} scene builds`,

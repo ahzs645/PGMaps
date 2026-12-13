@@ -60,6 +60,8 @@ The worker probe requires at least three timing samples before it records the dr
 
 Set `PGMAPS_TEST_EXPOSURE=1` on the road checks above. On a worker, the probe holds the final camera still, selects **Tree Lab**, switches to **+1 stop**, then restores **0 stops**. It checks the exposure ratio reported by the worker against the requested stops, the sun angles, the camera and the scene and tile messages. It waits for fresh frames before saving `-tree-lab.png`, `-plus-one-stop.png` and `-neutral.png`. Compare those files with `-settled.png` at the same position. Use a fresh browser context for the neutral starting exposure.
 
+The trace records the worker readings in `exposure` and the mean brightness of the four canvas images in `frameLuma`. The preset must change brightness in the expected direction by more than the difference between the two neutral frames. The manual +1 stop must produce the brightest image. This catches a frozen canvas even when worker messages look correct.
+
 Native PGMaps is the unchanged reference. Its check captures the loaded forest at both stations. For the separate comparison at three times of day, see [Tree Lab lighting](../../../docs/forestry-tree-lighting.md).
 
 ## Interactive native measurements
