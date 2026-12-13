@@ -9,20 +9,26 @@ export async function nativeDrive(page, start, path) {
   for (const distance of [start, start + 1000]) {
     if (distance !== start) expect(await page.evaluate((m) => window.treeMap.seek(m), distance)).toBe(true)
     await page.waitForFunction(
-      (m) => {
+      ({ distance, previous }) => {
         const map = window.treeMap.findMap()
         const layer = map?.getLayer('forestry-trees')?.implementation
+        const anchor = layer?.settledAnchor
+        // The controller aims 40 m ahead and the forest anchor moves after
+        // 75 m. The two stations are a kilometre apart on both routes.
         return (
           map?.getTerrain() &&
           layer?.bakedCards &&
           layer.treeCount > 0 &&
+          anchor &&
+          map.getCenter().distanceTo(anchor) < 120 &&
+          (!previous || map.getCenter().distanceTo(previous) > 500) &&
           !window.treeMap.preparing() &&
           Number(
             document.querySelector('[data-testid="visuals-road-view"] input[aria-label="Route position"]')?.value,
-          ) === m
+          ) === distance
         )
       },
-      distance,
+      { distance, previous: poses.at(-1)?.anchor },
       { timeout: 600000, polling: 500 },
     )
     const { png, ...pose } = await page.evaluate(() => {
@@ -50,6 +56,7 @@ export async function nativeDrive(page, start, path) {
       return {
         png: image.c.toDataURL(),
         trees: layer.treeCount,
+        anchor: layer.settledAnchor,
         cover: (changed * 4) / image.data.length,
         frameMs: median(times),
         times,
@@ -62,6 +69,7 @@ export async function nativeDrive(page, start, path) {
       Buffer.from(png.split(',')[1], 'base64'),
     )
     console.log(distance, pose)
+    expect(pose.anchor).toBeTruthy()
     expect(pose.pitch, 'expected the camera to face the stand').toBeGreaterThan(70)
     expect(pose.cover).toBeGreaterThan(0.01)
     expect(pose.frameMs).toBeGreaterThan(0)
