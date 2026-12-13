@@ -10,6 +10,7 @@ PGMaps builds one background scene from the road view's existing terrain and inv
 - The sender prepares up to two tiles per update at least 120 ms apart. One update can be in flight. The active list holds up to 48 tiles, and a loaded tile can stay to 850 m to reduce churn when the camera turns or backs up. These messages reuse the existing terrain and VRI reads. Each worker checks the background generation before applying changes.
 - The coarse forest supplies a picture while tiles load. Worldgen and Nanite update an occupancy texture in the same frame that draws incoming detail. SmartImposter swaps the tile's coarse instances for detailed stems in its next forest update. Removing detailed trees restores coarse cover in those cells. The live viewing gap clips the coarse canopy, detailed trees and their shadows.
 - Worldgen reuses its model and impostor cache across streamed tiles. Nanite grows a shared set of species and crown-width variants for the preview, then reuses the GPU instance buffers and draw pipelines. Nanite has a 100,000-stem budget for active detail. If a tile would exceed that budget, its coarse fallback stays visible. The report path still uses its own tree models, attributes and full-density stand.
+- Nanite prepares four live crown widths per species. PGMaps lists the regional mix, every recorded species and mix entry, and any imported replacement stems in the empty preview background. This selection covers the full inventory for the generation, including trees outside the starting view. Each tile still carries the full PGMaps species table. The worker resolves its indices by name. A stand with all 17 species can still require the full atlas.
 - SmartImposter takes the road alignment in local metres through `tree-tile-route-v1`. The alignment keeps the denser fallback fixed as the camera moves. The worker fills tiles within about 480 m of the road more closely than the rest of the terrain, allowing about 96,000 candidate positions for this band. Every coarse cell holds its inventory crown closure, in trees at their own crown width where the budget allows and wider crowns where it does not (`docs/smartimposter-integration.md`). SmartImposter keeps the terrain and atlases through each tile swap, caps the buffer at 1.3 million pixels and keeps its coarse trees if an update would exceed its 500,000-stem budget.
 
 ## Light and evidence
@@ -35,6 +36,8 @@ node scripts/forestry/tree-views/live-stream.mjs smartimposter valley
 ```
 
 The probe outputs to `tmp/tree-streaming/`. It checks that the terrain generation holds while tile replies wait and that composited frames retain visible content. Inspect the saved images for continuity of the forest itself. Use worker completion telemetry separately for performance measurements, since screencast readback adds work.
+
+The [road test guide](../scripts/forestry/tree-views/README.md) covers the pinned Forest Tree Lab bank, the native PGMaps coverage and redraw check, and a repeatable offline landscape for all four renderers. The worker checks reject blank images, large flashes, lost graphics contexts and WebGPU errors. Keep fixture and live-service measurements separate.
 
 ### Results on the Apple M4 Pro
 

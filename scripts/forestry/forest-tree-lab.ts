@@ -64,13 +64,31 @@ export function readRelease(bytes: Uint8Array) {
   return { models, slots, spray, width: index.spray.width, height: index.spray.height, modelHash: index.smartModelHash }
 }
 
+// GitHub's download gateway sometimes times out before the redirect. The
+// public asset API addresses the same bytes by immutable numeric asset ID.
+const assetUrl = 'https://api.github.com/repos/ahzs645/forest-tree-lab/releases/assets/875651485'
+export async function downloadArchive(request = fetch) {
+  const failures = []
+  for (const endpoint of [url, assetUrl, url]) {
+    try {
+      const response = await request(endpoint, {
+        headers: { Accept: 'application/octet-stream' },
+        signal: AbortSignal.timeout(120000),
+      })
+      if (!response.ok) throw new Error(`${endpoint} returned HTTP ${response.status}`)
+      return Buffer.from(await response.arrayBuffer())
+    } catch (error) {
+      failures.push(error)
+    }
+  }
+  throw new AggregateError(failures, `Could not fetch Forest Tree Lab ${version}`)
+}
+
 export async function loadRelease(sync: boolean) {
   const path = process.env.PGMAPS_TREE_LAB_ARCHIVE || cache
   if (existsSync(path) || process.env.PGMAPS_TREE_LAB_ARCHIVE) return readRelease(readFileSync(path))
   if (!sync) return null
-  const response = await fetch(url, { signal: AbortSignal.timeout(120000) })
-  if (!response.ok) throw new Error(`Fetching ${url} failed (HTTP ${response.status})`)
-  const bytes = Buffer.from(await response.arrayBuffer())
+  const bytes = await downloadArchive()
   const release = readRelease(bytes)
   mkdirSync(directory, { recursive: true })
   const temporary = cache + '.' + randomUUID()

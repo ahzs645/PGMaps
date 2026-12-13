@@ -14,9 +14,11 @@ function terrainTile(path, hill) {
     const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y * 256 + j + 0.5)) / side))) * 180) / Math.PI
     for (let i = 0; i < 256; i++) {
       const lng = ((x * 256 + i + 0.5) / side) * 360 - 180
+      // The valley road crosses the floor. A steep slope under the eye
+      // can force MapLibre to pitch down as it resolves the terrain.
       const elevation = hill
         ? 800 + 300 * Math.exp(-(((lng + 122.635) / 0.021) ** 2))
-        : 800 + Math.min(300, Math.abs(lat - 53.909) * 8000)
+        : 800 + Math.min(300, Math.max(0, Math.abs(lat - 53.906) - 0.006) * 14000)
       const sample = Math.round((32768 + elevation) * 256)
       const offset = (j * 256 + i) * 3
       data[offset] = sample >> 16

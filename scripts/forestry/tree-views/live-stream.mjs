@@ -44,12 +44,17 @@ const page = await browser.newPage({
 })
 page.setDefaultTimeout(180000)
 if (fixture) await roadFixture(page, hill)
+const result = { engine, terrain, fixture, pageErrors: [], requests: {} }
 page.on('console', (msg) => {
+  // An exhausted WebGPU device can still acknowledge tiles and leave a
+  // plausible old frame on screen. Keep the first failure, not the cascade.
+  if (/GPU(?:OutOfMemory|Validation|Internal)Error|WebGPU device lost/i.test(msg.text())) {
+    if (!result.pageErrors.length) result.pageErrors.push(msg.text().slice(0, 500))
+    return
+  }
   if (process.env.PGMAPS_TREE_DEBUG && ['warning', 'error'].includes(msg.type()))
     console.log('browser', msg.text().slice(0, 150))
 })
-page.on('pageerror', console.log)
-const result = { engine, terrain, fixture, pageErrors: [], requests: {} }
 page.on('pageerror', (error) => result.pageErrors.push(error.message))
 let driving = false
 const sceneReads = new Set()
@@ -116,11 +121,17 @@ const screenshot = async (suffix) => {
   if (!clip) throw new Error('Road view canvas is missing')
   return page.screenshot({ clip, path: `${folder}/${name}-${suffix}.png`, timeout: fixture ? 120000 : 30000 })
 }
-const state = () =>
+const readProbe = () =>
   page.evaluate(() => {
     const { pending, ...probe } = window.treeProbe
     return { ...probe, pending: pending.length, now: performance.now() }
   })
+const state = async () => {
+  const current = await readProbe()
+  const errors = [...result.pageErrors, ...current.errors]
+  if (errors.length) throw new Error(errors.join('\n'))
+  return current
+}
 
 try {
   const gpuSession = await browser.newBrowserCDPSession()
@@ -213,8 +224,7 @@ try {
       undefined,
       { timeout: fixture ? 480000 : 120000 },
     )
-    const initial = await state()
-    if (initial.errors.length) throw new Error(initial.errors.join('\n'))
+    await state()
     await expect(page.getByTestId('road-view-engine')).toHaveAttribute('data-engine-phase', 'ready')
     await expect
       .poll(
@@ -238,7 +248,22 @@ try {
       .toBe(true)
     console.log(`${name} initial tiles ready`)
     await expect(page.getByTestId('road-view-engine')).toHaveAttribute('data-engine', engine)
-    expect(await page.evaluate(() => !!window.treeMap.findMap()?.getTerrain())).toBe(true)
+    const camera = () =>
+      page.evaluate(() => {
+        const map = window.treeMap.findMap()
+        return {
+          terrain: !!map?.getTerrain(),
+          pitch: map?.getPitch(),
+          bearing: map?.getBearing(),
+          distance: Number(
+            document.querySelector('[data-testid=visuals-road-view] input[aria-label="Route position"]')?.value,
+          ),
+        }
+      })
+    result.start = await camera()
+    expect(result.start.terrain).toBe(true)
+    expect(result.start.distance).toBe(start)
+    expect(result.start.pitch, 'expected the camera to face the stand').toBeGreaterThan(70)
     // Measure the rendered stand without the overlaid controls, status or attribution.
     const mask = await page.addStyleTag({
       content: `
@@ -351,6 +376,8 @@ try {
     // differently sized frame. Only take the clip after the recording ends.
     await cdp.send('Page.stopScreencast')
     await cdp.detach()
+    result.settled = await camera()
+    expect(result.settled.pitch, 'settled camera lost the stand').toBeGreaterThan(70)
     await screenshot('settled')
     await mask.evaluate((style) => style.remove())
     const first = frames.findIndex((f) => f.time >= release)
@@ -450,7 +477,7 @@ try {
 } catch (error) {
   result.error = error instanceof Error ? error.stack : String(error)
   await page.screenshot({ path: `${folder}/${name}-failure.png`, timeout: 10000 }).catch(() => {})
-  result.lastState = await state().catch(() => null)
+  result.lastState = await readProbe().catch(() => null)
   throw error
 } finally {
   await writeFile(`${folder}/${name}-trace.json`, JSON.stringify(result, null, 2))

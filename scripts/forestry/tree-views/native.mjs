@@ -62,6 +62,7 @@ export async function nativeDrive(page, start, path) {
       Buffer.from(png.split(',')[1], 'base64'),
     )
     console.log(distance, pose)
+    expect(pose.pitch, 'expected the camera to face the stand').toBeGreaterThan(70)
     expect(pose.cover).toBeGreaterThan(0.01)
     expect(pose.frameMs).toBeGreaterThan(0)
     poses.push({ distance, ...pose })

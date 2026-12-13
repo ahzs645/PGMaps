@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { PACKAGE_SPECIES_IDS } from './forest'
 import { buildScenePackage } from './scenePackage'
 import {
   createLiveTreeTiles,
+  liveTreeSpecies,
   roadTreeArea,
   smartImposterHorizon,
   treeTileCandidates,
@@ -9,6 +11,56 @@ import {
 } from './liveTreeTiles'
 
 describe('live road tree tiles', () => {
+  it('bakes regional, surveyed, mixed and imported species for the whole drive in package order', () => {
+    const geometry = {
+      type: 'Polygon' as const,
+      coordinates: [
+        [
+          [-122, 54],
+          [-121, 54],
+          [-122, 55],
+          [-122, 54],
+        ],
+      ],
+    }
+    const forest = { stands: [], clearings: [], standHeightMeters: 20 }
+    const regional = ['pine', 'spruce', 'fir', 'douglasFir', 'aspen', 'birch']
+    expect(liveTreeSpecies(forest)).toEqual(regional)
+    expect(
+      liveTreeSpecies({
+        ...forest,
+        inventory: [
+          { geometry, heightMeters: 20, species: 'sitkaSpruce', speciesMix: [{ species: 'blackSpruce', share: 1 }] },
+        ],
+        thinnings: [
+          {
+            geometry,
+            keepFraction: 1,
+            prescribed: {
+              spacingMeters: 4,
+              seed: 1,
+              anchorLatitude: 54,
+              removed: new Set(),
+              shareAt: () => 1,
+              replace: [
+                {
+                  lng: -122,
+                  lat: 54,
+                  species: 'garryOak',
+                  heightMeters: 14,
+                  elevationMeters: 575,
+                  slenderness: 0.4,
+                  tone: 0.5,
+                  variant: 0,
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    ).toEqual([...regional, 'blackSpruce', 'sitkaSpruce', 'garryOak'])
+  })
+
   it('keeps the ground frame independent of where the drive opens on a buffered route', () => {
     const route = [
       [-122.1, 54],
@@ -71,8 +123,10 @@ describe('live road tree tiles', () => {
       liveTreeTiles: { generation: 9, size: TREE_TILE_METERS },
     })
     expect(scene.trees.count).toBe(0)
+    scene.trees.species = liveTreeSpecies(forest)
     const stream = createLiveTreeTiles(scene, forest, ground)
     const original = stream.next([0, 0, 576.5], 0, 60)!
+    expect(original.message.species).toEqual(PACKAGE_SPECIES_IDS)
     expect(original.message.generation).toBe(9)
     expect(original.message.add).toHaveLength(2)
     expect(original.transfer).toHaveLength(2)
@@ -82,6 +136,7 @@ describe('live road tree tiles', () => {
     for (const tile of original.message.add) {
       expect(tile.data.length).toBeGreaterThan(0)
       for (let index = 0; index < tile.data.length; index += stride) {
+        expect(scene.trees.species).toContain(original.message.species[tile.data[index + 3]])
         expect(Math.floor(tile.data[index] / TREE_TILE_METERS)).toBe(tile.x)
         expect(Math.floor(tile.data[index + 1] / TREE_TILE_METERS)).toBe(tile.y)
       }
