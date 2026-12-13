@@ -48,6 +48,7 @@ export interface OverlayResult {
   links?: BylawLink[]
 }
 export interface ParcelScreen {
+  capturedAt?: string
   parcelArea: number
   outsideCity: boolean
   notes: string[]
@@ -317,6 +318,7 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
   ])
   const legalAttributes = cityParcels?.length === 1 ? cityParcels[0].properties : null
   return {
+    capturedAt: new Date().toISOString(),
     parcelArea,
     outsideCity: false,
     notes,

@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import observation from './observation.json'
 
+import revision from './revision.json'
 export { observation }
+export const engineRevision = revision.engine
+export function supportsDate(date: string) {
+  return date === observation.observed || (observation.previous as string[]).includes(date)
+}
 export const work = {
   principal: 'Principal building or addition',
   accessory: 'Accessory structure',
@@ -38,6 +43,12 @@ export const fields = {
   suiteCount: 'Secondary suites',
   buildings: 'Principal buildings',
   commercialShare: 'Commercial share of gross floor area (%)',
+  gross: 'Principal gross floor area across all storeys (m²)',
+  commercialGross: 'Total commercial gross floor area on site (m²)',
+  parkSpaceWidth: 'Manufactured home space width (m)',
+  parkSpaceArea: 'Manufactured home space area (m²)',
+  serviceGross: 'Site gross floor area for office, financial and health services combined (m²)',
+  spaceGross: 'Combined accessory gross floor area per manufactured home space (m²)',
   floor: 'Ground floor area (m²)',
   coverage: 'Site coverage (%)',
   far: 'Floor area ratio',
@@ -61,6 +72,9 @@ export const fields = {
   parkDistance: 'Nearest park or education use (m)',
 }
 export const questions = {
+  z8Exception: 'Financial service subject to a site-specific exception under § 15.8.6(3) or (4)?',
+  mixedConfirmed: 'Does the building contain both housing and a verified non-residential use?',
+  appendix8050: 'Confirmed among the excepted 10% of lots in Bylaw 8050 Appendix A?',
   separateHotel: 'Hotel on a separate lot?',
   interiorAbuts: 'Does the measured interior side abut a listed zone, use or street under this clause?',
   exteriorAbuts: 'Does the measured exterior side abut a listed zone, use or street under this clause?',
@@ -227,6 +241,10 @@ export const siteSchema = z.object({
     .nullable(),
   address: z.string(),
   outsideCity: z.boolean(),
+  legal: z
+    .object({ lot: z.string(), districtLot: z.string(), plan: z.string(), block: z.string().optional() })
+    .nullish(),
+  capturedAt: z.iso.datetime().optional(),
   parcelArea: z.number().positive(),
   notes: z.array(z.string()),
   heritage: z.string().optional(),
@@ -245,13 +263,16 @@ export type Site = z.infer<typeof siteSchema>
 
 // Recalculate from saved facts only. Never read decisions, links or code from the file.
 const savedScreen = z.object({
-  format: z.literal('pgmaps-municipal-1'),
+  format: z.enum(['pgmaps-municipal-1', 'pgmaps-municipal-2']),
+  engineRevision: z.string().optional(),
   current: z.literal(true),
-  observation: z.object({ catalogue: z.literal(observation.catalogue), observed: z.literal(observation.observed) }),
+  observation: z.object({ catalogue: z.literal(observation.catalogue), observed: z.iso.date().refine(supportsDate) }),
   pid: siteSchema.shape.pid,
   address: z.string(),
   project: projectSchema,
   evidence: z.object({
+    legal: siteSchema.shape.legal,
+    capturedAt: siteSchema.shape.capturedAt,
     area: siteSchema.shape.parcelArea,
     notes: siteSchema.shape.notes,
     layers: siteSchema.shape.overlays,
@@ -261,12 +282,24 @@ const savedScreen = z.object({
   }),
 })
 export function savedInputs(input: unknown) {
-  const { pid, address, project, evidence: e } = savedScreen.parse(input)
-  if (project.date !== observation.observed) throw Error('The saved project falls outside this public edition.')
+  const {
+    pid,
+    address,
+    project,
+    observation: savedObservation,
+    evidence: e,
+    format,
+    engineRevision: sourceRevision,
+  } = savedScreen.parse(input)
+  if (format === 'pgmaps-municipal-2' && sourceRevision !== engineRevision)
+    throw Error('Use the matching engine revision for exact replay.')
+  if (project.date !== savedObservation.observed) throw Error('The saved project falls outside this public edition.')
   const [assessment, city] = e.schedule
   const site: Site = {
     pid,
     address,
+    legal: e.legal,
+    capturedAt: e.capturedAt,
     parcelArea: e.area,
     notes: e.notes,
     overlays: e.layers,

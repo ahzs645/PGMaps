@@ -2,10 +2,20 @@ import json
 import unittest
 
 from build_municipal import numeric
-from monitor import OUT, TRACKED, compare, inventory, source_id
+from monitor import OUT, TRACKED, compare, inventory, preserve_dates, source_id
 
 
 class MunicipalTests(unittest.TestCase):
+    def test_only_identical_observations_retain_previous_dates(self):
+        old = dict(observed="2026-12-10", inventory="a", records=1, documents={"1": "b"}, catalogue="c")
+        step = dict(old, observed="2026-12-12")
+        saved = preserve_dates(step.copy(), old)
+        self.assertEqual(saved["previous"], ["2026-12-10"])
+        self.assertEqual(preserve_dates(step.copy(), saved), saved)
+        self.assertEqual(preserve_dates(dict(step, inventory="new"), old)["previous"], [])
+        with self.assertRaises(ValueError):
+            preserve_dates(old.copy(), saved)
+
     def test_inventory_and_sources(self):
         catalogue = json.loads((OUT / "catalogue.json").read_text())
         rows = inventory()

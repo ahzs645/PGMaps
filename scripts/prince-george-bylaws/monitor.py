@@ -99,6 +99,42 @@ def pdf(row, work):
     return "matched"
 
 
+def council_evidence(work):
+    """Check the archive separately from the register, keeping documents outside Git."""
+    from collect_amendment_exhibits import fetch
+
+    packets = json.loads((OUT / "contracts.json").read_text())
+    cases = json.loads((BASE / "council-variances.json").read_text())
+    sources = [(item["minutes"], item["pdfSha256"]) for item in cases]
+    for record in packets:
+        for part in ("packet", "minutes"):
+            sources.append((record[part]["url"], record[part]["sha256"]))
+    checked = {}
+    for url, expected in sources:
+        pdf_url = url.split("#")[0]
+        if pdf_url not in checked:
+            try:
+                data = fetch(pdf_url, work / f"minutes-{len(checked)}.pdf")
+                checked[pdf_url] = sha256(data).hexdigest() if data.startswith(b"%PDF") else None
+            except OSError:
+                checked[pdf_url] = None
+        if expected != checked[pdf_url]:
+            raise ValueError(f"Council source changed or unavailable: {pdf_url}")
+    return checked
+
+
+def preserve_dates(stamp, previous):
+    """Support only individually observed dates with identical evidence."""
+    if previous and all(previous.get(key) == stamp[key] for key in ("records", "catalogue", "inventory", "documents")):
+        dates = set(previous.get("previous", [])) | {previous["observed"]}
+        if max(dates) > stamp["observed"]:
+            raise ValueError("Refusing to backdate an observation")
+        stamp["previous"] = sorted(dates - {stamp["observed"]})
+    else:
+        stamp["previous"] = []
+    return stamp
+
+
 def main():
     from corpus import fetch_register
     from lxml.etree import LxmlError
@@ -157,6 +193,10 @@ def main():
                 status == "no attachment" and row["status"] == "no_pdf_listed"
             ):
                 report["errors"].append(row["number"] + " " + status)
+        try:
+            report["council"] = council_evidence(work)
+        except (ValueError, OSError) as error:
+            report["errors"].append(str(error))
     if datetime.now(ZoneInfo("America/Vancouver")).date() != start.date():
         report["errors"].append("Date changed during observation")
     report["clean"] = not (report["errors"] or report["changes"])
@@ -174,7 +214,9 @@ def main():
             "inventory": sha256((BASE / "bylaws.csv").read_bytes()).hexdigest(),
             "documents": {source_id(r): r["document_sha256"] for r in target},
         }
-        (OUT / "observation.json").write_text(json.dumps(stamp, indent=2) + "\n")
+        path = OUT / "observation.json"
+        previous = json.loads(path.read_text()) if path.exists() else None
+        path.write_text(json.dumps(preserve_dates(stamp, previous), indent=2) + "\n")
 
 
 if __name__ == "__main__":

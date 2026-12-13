@@ -11,6 +11,7 @@ import type { ParcelScreen } from '../screen'
 import { ZONING_EXHIBITS } from '../zoningExhibits'
 import { ZONING_AMENDMENTS } from '../zoningHistory'
 import url from './catalogue.json?url'
+import contracts from './contracts.json'
 import { evaluate, zoneCodes, type Review } from './engine'
 import {
   banks,
@@ -28,7 +29,7 @@ import {
   type Project,
   type Site,
 } from './model'
-import { usesFor } from './zoning'
+import { housingForm, usesFor } from './zoning'
 
 interface Props {
   pid: string | null
@@ -39,7 +40,7 @@ const sources = { exhibits: ZONING_EXHIBITS, amendments: ZONING_AMENDMENTS }
 const link = 'text-primary underline underline-offset-2'
 const grid = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2'
 const order = keys(labels)
-const initial = (): Project => projectSchema.parse({ date: vancouverDay(), work: [] })
+const initial = (): Project => projectSchema.parse({ date: observation.observed, work: [] })
 
 export function MunicipalReview({ screen, pid, address }: Props) {
   const [catalogue, setCatalogue] = useState<Catalogue>()
@@ -65,6 +66,7 @@ export function MunicipalReview({ screen, pid, address }: Props) {
   }
   const site: Site = {
     ...screen,
+    legal: screen.cityParcel?.legal,
     pid,
     address,
     heritage: heritage?.designation?.description ?? (heritage ? 'Legacy heritage area.' : undefined),
@@ -93,6 +95,7 @@ export function MunicipalReview({ screen, pid, address }: Props) {
 
 function ProjectPanel({ c, site }: { c: Catalogue; site: Site }) {
   const [p, set] = useState(initial)
+  const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const parsed = projectSchema.safeParse(p)
   const valid = parsed.success
@@ -107,9 +110,21 @@ function ProjectPanel({ c, site }: { c: Catalogue; site: Site }) {
     try {
       if (file.size > 2_000_000) throw Error()
       const saved = JSON.parse(await file.text())
-      if (!site.pid || saved.format !== review.format || saved.pid !== site.pid) throw Error()
+      if (
+        !site.pid ||
+        ![review.format, 'pgmaps-municipal-1'].includes(saved.format) ||
+        saved.pid !== site.pid ||
+        !saved.current
+      )
+        throw Error()
       const restored = projectSchema.parse(saved.project)
       if (restored.work.filter((w) => structures.includes(w)).length > 1) throw Error()
+      setNotice(
+        'Recalculated the saved inputs with this parcel’s loaded maps and the installed rules.' +
+          (saved.engineRevision !== review.engineRevision
+            ? ' The original engine differs or was unversioned. Compare results before relying on them.'
+            : ''),
+      )
       set(restored)
       setError('')
     } catch {
@@ -123,6 +138,16 @@ function ProjectPanel({ c, site }: { c: Catalogue; site: Site }) {
         {observation.observed}. Findings are provisional. Confirm the signed bylaws, current amendments and permits with
         the City.
       </p>
+      {notice && <InlineAlert>{notice}</InlineAlert>}
+      {p.date !== vancouverDay() && review.current && (
+        <InlineAlert tone="warning">
+          Using the {p.date} public snapshot. Today is {vancouverDay()}. This is a dated comparison only.
+        </InlineAlert>
+      )}
+      <p>
+        Available snapshot dates · {[...observation.previous, observation.observed].join(', ')}. Map loaded ·{' '}
+        {site.capturedAt ?? 'time unavailable'}. These layers do not establish historical zoning.
+      </p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="space-y-1">
           Review date
@@ -133,6 +158,11 @@ function ProjectPanel({ c, site }: { c: Catalogue; site: Site }) {
             onChange={(e) => update({ date: e.target.value })}
           />
         </label>
+        {p.date !== vancouverDay() && (
+          <Button size="sm" variant="outline" onClick={() => update({ date: vancouverDay() })}>
+            Check today
+          </Button>
+        )}
         {p.date !== observation.observed && (
           <Button size="sm" variant="outline" onClick={() => update({ date: observation.observed })}>
             Use {observation.observed} snapshot
@@ -207,7 +237,12 @@ function ProjectPanel({ c, site }: { c: Catalogue; site: Site }) {
                       aria-label="Proposed use"
                       className="w-full"
                       value={p.use || 'unknown'}
-                      onValueChange={(v) => update({ use: v === 'unknown' ? '' : v })}
+                      onValueChange={(v) =>
+                        update({
+                          use: v === 'unknown' ? '' : v,
+                          form: p.role === 'principalUse' && p.form === 'unknown' ? (housingForm(v) ?? p.form) : p.form,
+                        })
+                      }
                       options={[{ value: 'unknown', label: 'Select a defined use' }, ...choices]}
                     />
                   </label>
@@ -308,7 +343,7 @@ function ProjectPanel({ c, site }: { c: Catalogue; site: Site }) {
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          disabled={!valid}
+          disabled={!valid || !review.current || !review.evidence}
           onClick={() =>
             downloadText(
               JSON.stringify(review, null, 2),
@@ -340,6 +375,7 @@ function ProjectPanel({ c, site }: { c: Catalogue; site: Site }) {
           variant="outline"
           onClick={() => {
             set(initial())
+            setNotice('')
             setError('')
           }}
         >
@@ -363,8 +399,9 @@ function ProjectPanel({ c, site }: { c: Catalogue; site: Site }) {
       )}
       {error && <InlineAlert tone="warning">{error}</InlineAlert>}
       <p className="text-muted-foreground">
-        Saved reviews include the address, PID and project notes. Reloading recalculates locally. LegalKit exports are
-        read-only. Check both files for site details before sharing.
+        {!review.current && 'Only a read-only findings report is available for this date or jurisdiction. '}
+        Saved reviews include the address, PID, legal description and project notes. Reloading recalculates locally.
+        LegalKit exports are read-only. Check both files for site details before sharing.
       </p>
       <Register c={c} />
     </div>
@@ -411,6 +448,9 @@ function Findings({ review: r }: { review: Review }) {
           </details>
         )
       })}
+      {r.contractLeads.map((row) => (
+        <ContractLead key={row.number} row={row} />
+      ))}
       <details className="border-t pt-2">
         <summary className="cursor-pointer font-semibold">Amendments by review date · {r.history.length}</summary>
         <p>
@@ -447,6 +487,22 @@ function Findings({ review: r }: { review: Review }) {
   )
 }
 
+function ContractLead({ row }: { row: (typeof contracts)[number] }) {
+  return (
+    <span className="block">
+      Land use contract discharge · {row.number} · {row.date}.{' '}
+      <a className={link} href={row.packet.url} target="_blank" rel="noreferrer">
+        Council packet
+      </a>
+      {' · '}
+      <a className={link} href={row.minutes.url} target="_blank" rel="noreferrer">
+        Adoption minutes
+      </a>
+      . {row.note}
+    </span>
+  )
+}
+
 function Register({ c }: { c: Catalogue }) {
   const [query, search] = useState('')
   const [limit, show] = useState(10)
@@ -477,7 +533,12 @@ function Register({ c }: { c: Catalogue }) {
             {r.title}
           </a>{' '}
           · {r.adopted || 'Date unknown'}
-          {r.missing ? ' · PDF missing' : r.weak ? ' · Check scanned pages' : ''}
+          {r.missing ? ' · PDF missing from register' : r.weak ? ' · Check scanned pages' : ''}
+          {contracts
+            .filter((row) => row.number === r.number)
+            .map((row) => (
+              <ContractLead key={row.number} row={row} />
+            ))}
         </p>
       ))}
       {limit < results.length && (

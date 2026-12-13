@@ -4,6 +4,7 @@ import { strict as assert } from 'node:assert'
 import { z } from 'zod'
 import { base, catalogue as c, edition, hash, history, read } from './inputs.mts'
 import {
+  engineRevision,
   fields,
   keys,
   labels,
@@ -17,6 +18,9 @@ import { evaluate } from '../../src/maps/bcassessment/bylaws/municipal/engine.ts
 
 const research = 'docs/research/prince-george-bylaws/'
 const problems: string[] = []
+assert.equal(engineRevision, edition, 'Regenerate the engine revision and replay with npm run municipal:stamp')
+assert.deepEqual(observation.previous, [...new Set(observation.previous)].sort())
+for (const day of observation.previous) assert(z.iso.date().safeParse(day).success && day < observation.observed)
 const today = vancouverDay()
 assert.equal(
   hash(base + 'catalogue.json'),
@@ -103,8 +107,9 @@ if (process.argv.includes('--prepare')) {
         throw Error('Invalid saved review or edition mismatch.')
       }
     })()
-    if (!parsed.site.pid || !parsed.project.work.length) throw Error('Select a project and PID before exporting.')
-    return { caseId: 'case-' + (i + 1), ...parsed, determination: '', expected: [] }
+    if (!parsed.site.pid || !parsed.project.work.length || parsed.project.date !== observation.observed)
+      throw Error('Select a project, PID and the latest observation date before exporting.')
+    return { evidenceReference: '', caseId: 'case-' + (i + 1), ...parsed, determination: '', expected: [] }
   })
   const packet = {
     edition,
@@ -127,7 +132,12 @@ if (process.argv.includes('--prepare')) {
   process.exit(0)
 }
 const reference = z.string().trim().min(4)
-const check = z.strictObject({ id: z.string().min(1), status: z.enum(keys(labels)) })
+const check = z.strictObject({
+  id: z.string().min(1),
+  status: z.enum(keys(labels)),
+  clause: z.string().trim().min(1),
+  manualDecision: reference.optional(),
+})
 const receipt = z.strictObject({
   edition: z.literal(edition),
   asOf: z.literal(observation.observed),
@@ -143,6 +153,7 @@ const receipt = z.strictObject({
       z.strictObject({
         caseId: reference,
         determination: reference,
+        evidenceReference: reference,
         site: siteSchema,
         project: projectSchema,
         expected: z.array(check).min(1),
@@ -166,6 +177,7 @@ if (!existsSync(path)) {
   for (const id of unresolved) if (!review.dispositions[id]) problems.push('Missing disposition for ' + id)
   const unique = new Set<string>(),
     covered = new Set<string>()
+  const families = new Set<string>()
   let decisions = 0,
     differences = 0
   for (const item of review.cases) {
@@ -183,13 +195,29 @@ if (!existsSync(path)) {
     for (const e of item.expected) {
       const match = actual.findings.find((f) => f.id === e.id)
       decisions++
-      if (match?.status !== e.status) differences++
-      else covered.add(match.bylaw)
+      if (!match || match.status !== e.status || match.clause !== e.clause) differences++
+      else if (['within', 'outside', 'inactive'].includes(match.status)) {
+        covered.add(match.bylaw)
+        if (match.bylaw === '7850' && /\.(principal|accessory|secondary|subdivision)\./.test(match.id))
+          families.add(match.id.split('.')[1] + '.' + match.status)
+        if (match.id === 'parking' || match.id.endsWith('.units'))
+          families.add(match.id === 'parking' ? 'parking' : 'density')
+      } else if (
+        match.status === 'review' &&
+        ['sign', 'highway', 'servicing', 'heritage', 'planning', 'fees', 'garbage', 'bia'].includes(match.id)
+      ) {
+        // These sources provide referrals only. A case-specific manual disposition must accompany each.
+        if (e.manualDecision) covered.add(match.bylaw)
+      }
     }
   }
   console.log(
     unique.size + ' independently labelled cases, ' + decisions + ' findings, ' + differences + ' differences.',
   )
+  for (const family of ['principal', 'accessory', 'secondary', 'subdivision']
+    .flatMap((scope) => [scope + '.within', scope + '.outside'])
+    .concat(['parking', 'density']))
+    if (!families.has(family)) problems.push('Missing independent zoning comparison for ' + family)
   if (differences) problems.push('Resolve independent case differences.')
   const missing = Object.keys(c.sources).filter((n) => !covered.has(n))
   if (missing.length) problems.push('No matching professional determination for ' + missing.join(', ') + '.')

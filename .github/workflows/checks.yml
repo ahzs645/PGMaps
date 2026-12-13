@@ -9,6 +9,7 @@ on:
     branches: [main]
   schedule:
     - cron: '23 15 * * 2'
+    - cron: '23 15 * * 0,1,3-6'
   workflow_dispatch:
     inputs:
       legal_release:
@@ -253,6 +254,8 @@ jobs:
       - name: Compare City register and monitored attachments without promoting them
         run: python scripts/prince-george-bylaws/monitor.py municipal-register.json
       - run: npm ci --ignore-scripts
+      - name: Check dated source coverage without promoting any legal release
+        run: npm run legal:date -- --report
       - name: Fetch public municipal replay outside the checkout
         run: python scripts/prince-george-bylaws/sample_municipal.py "$RUNNER_TEMP/municipal"
       - name: Replay applications, zoning and Council exhibits
@@ -267,7 +270,7 @@ jobs:
           if-no-files-found: error
 
   prince-george-parcel-audit:
-    if: github.event_name == 'schedule' || inputs.parcel_audit_only
+    if: github.event.schedule == '23 15 * * 2' || inputs.parcel_audit_only
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

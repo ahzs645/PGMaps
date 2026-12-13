@@ -14,6 +14,15 @@ export function usesFor(c: Catalogue, codes: string[], role: Project['role']) {
     .map((value) => ({ value, label: (local.has(value) ? 'In zone list · ' : '') + value }))
 }
 
+/** A single defined housing use selects its column. A mixed project needs its own column. */
+export function housingForm(use: string): Project['form'] | undefined {
+  if (use === 'housing, apartment') return 'apartment'
+  if (use === 'housing, single detached') return 'single'
+  if (use === 'housing, two-unit') return 'two'
+  if (use.startsWith('housing, ')) return 'other'
+  return undefined
+}
+
 function table(code: string, form: Project['form']): Limit[] {
   if (form === 'unknown') return []
   const limits: Limit[] = []
@@ -51,9 +60,9 @@ function table(code: string, form: Project['form']): Limit[] {
     if (other) {
       max('density', 60)
       min('separation', 4.5)
-    } else min('floor', two ? 120 : 80)
+    } else min('gross', two ? 120 : 80)
     row('accessory', 'front', 'min', other ? null : 15)
-    row('accessory', 'accessoryArea', 'max', other ? null : 90)
+    row('accessory', 'accessoryGross', 'max', other ? null : 90)
     row('accessory', 'rear', 'min', 1.2)
     row('accessory', 'interior', 'min', 1.2)
     row('accessory', 'exterior', 'min', 3)
@@ -367,7 +376,7 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
       l.conditional =
         form === 'unknown' ||
         (form === 'two' && a.attached === undefined) ||
-        l.op === 'max' ||
+        (l.op === 'max' && !(base === 'Z14' && a.appendix8050 === false)) ||
         (rt1 && l.field === 'width')
     }
     if (l.scope === 'principal' && /^RM[123]$/.test(base)) {
@@ -385,6 +394,30 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
       }
     }
     compare(ctx, code, l)
+  }
+  if (base === 'Z14' && scopes.includes('subdivision')) {
+    ask('appendix8050')
+    if (a.appendix8050 === false) {
+      compare(ctx, code, {
+        field: 'area',
+        value: 845,
+        op: 'max',
+        scope: 'subdivision',
+        clause: '15.14.4(4)',
+        page: 213,
+        conditional: false,
+      })
+    } else {
+      add(
+        code + '.appendix8050',
+        a.appendix8050 === undefined ? 'missing' : 'review',
+        code + ' · Appendix A lot exception',
+        'The 845 m² maximum has a limited exception. Confirm the excepted 10% of lots. Width relief also requires an area no greater than 1,000 m².',
+        '7850',
+        '15.14.4(2), (4)',
+        213,
+      )
+    }
   }
   if (base === 'RT1' && scopes.includes('subdivision'))
     add(
@@ -422,6 +455,18 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
     })
   }
   if (scopes.includes('accessory')) {
+    if ((base === 'RM9' && use !== 'campground') || base === 'Z14') {
+      const space = base === 'RM9'
+      compare(ctx, code, {
+        field: space ? 'spaceGross' : 'accessoryGross',
+        value: space ? 10 : 90,
+        scope: 'accessory',
+        op: 'max',
+        conditional: false,
+        clause: space ? '10.17.7(1)' : '15.14.6(1)',
+        page: space ? 157 : 214,
+      })
+    }
     if (rural) need('area')
     if (base === 'RS4') need('width')
     const limit =
@@ -445,6 +490,16 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
         page: base === 'RS4' && limit !== 60 ? 135 : (z.headings.find((h) => h.scope === 'accessory')?.page ?? z.page),
       })
   }
+  if (base === 'RM9' && (scopes.includes('principal') || scopes.includes('accessory')))
+    add(
+      code + '.parkSpace',
+      'review',
+      code + ' · Space boundary',
+      'Measure setbacks from the manufactured home space boundary. Check use-specific rules and other structures separately.',
+      '7850',
+      '10.17.6–10.17.8',
+      157,
+    )
   if (!scopes.includes('principal')) return
   const extra = (field: Limit['field'], value: number, clause: string, op: Limit['op'] = 'max') =>
     compare(ctx, code, { field, value, op, scope: 'principal', conditional: false, clause, page: z.page })
@@ -480,9 +535,40 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
   }
   if ((rural || base === 'AR3') && form === 'single') extra('storeys', 3, z.section + '.5')
   if (['C8', 'Z12'].includes(base)) extra('buildings', 1, z.section + '.5')
+  if (base === 'RM9' && (use === 'manufactured home park' || use === 'housing, manufactured')) {
+    for (const [field, value, op, part] of [
+      ['density', 22, 'max', 1],
+      ['coverage', 45, 'max', 2],
+      ['parkSpaceWidth', 13, 'min', 3],
+      ['parkSpaceArea', 350, 'min', 4],
+    ] as const)
+      compare(ctx, code, {
+        field,
+        value,
+        op,
+        scope: 'principal',
+        conditional: false,
+        clause: '10.17.5(' + part + ')',
+        page: 157,
+      })
+  }
+  if (base === 'Z8') {
+    ask('z8Exception')
+    compare(ctx, code, {
+      field: 'serviceGross',
+      value: 500,
+      op: 'max',
+      scope: 'principal',
+      conditional: a.z8Exception !== false,
+      clause: '15.8.6(2)',
+      page: 205,
+      condition: 'Check the two site-specific financial service tenancy exceptions in subsections 3 and 4',
+    })
+  }
   if (base === 'RM8') {
     extra('commercialShare', 10, '10.16.5', 'min')
     extra('commercialShare', 35, '10.16.5')
+    extra('commercialGross', 1680, '10.16.5(4)')
   }
   if (rural) {
     need('area')

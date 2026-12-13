@@ -1,5 +1,5 @@
 {
-  "observed": "2026-12-11",
+  "observed": "2026-12-12",
   "records": 697,
   "catalogue": "5dab490d93dc9d14948d3ba90b779ed506c1e3c524ea44387b924ebfdb01232c",
   "inventory": "0f9ae90eff1f778e9cad3d8317fd50a814bb7a63e762c3f2684ba37f3224553a",
@@ -19,5 +19,8 @@
     "8618": "5142451c27c21177fec22f6a4fb8c5bbbd8ceb327dbaed6c620da174a286afe8",
     "6343": "c1e4e91c78cdd77cc96c530e826bf91807675ecde19946018e154a18af64f353",
     "7850": "d109033e003f332f2014a92f1dd95ae4ff7729572870610ad6d8fb1dd158361a"
-  }
+  },
+  "previous": [
+    "2026-12-11"
+  ]
 }

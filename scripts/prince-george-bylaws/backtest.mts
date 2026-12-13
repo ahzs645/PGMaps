@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path'
 import { boundsOf, extentsIntersect, type CityFeature } from '../../src/maps/bcassessment/bylaws/cityLayers.ts'
 import { toAlbers } from '../../src/lib/geo/albersOverlay.ts'
 import { screenZoningExhibits, ZONING_EXHIBITS } from '../../src/maps/bcassessment/bylaws/zoningExhibits.ts'
-import { writeFileSync } from 'node:fs'
+import { realpathSync, writeFileSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 import { catalogue, edition, hash, history, read } from './inputs.mts'
 import { evaluate, amendmentsAt } from '../../src/maps/bcassessment/bylaws/municipal/engine.ts'
@@ -83,7 +83,9 @@ function siteFor(row: Row): Site {
   })
   return { address: '', pid: row.pid, parcelArea: row.area, outsideCity: false, overlays, notes: [] }
 }
-for (const row of data.parcels) {
+const scenarioCounts = { RS2: 0, Z9: 0, Z19: 0, Z14: 0, RM9: 0 }
+const discrepanciesByFeature: { feature: number; pid: string | null; attribute: string[]; mapped: string[] }[] = []
+for (const [feature, row] of data.parcels.entries()) {
   if (row.pid) count.withPid++
   const site = siteFor(row)
   const r = evaluate(catalogue, site, { date, work: ['subdivision', 'principal'] }, empty)
@@ -99,8 +101,55 @@ for (const row of data.parcels) {
   if (!row.field.length) count.missingField++
   if (row.field.length && material.length) {
     count.compared++
+    if (material.length === 1 && row.field.length === 1 && material[0] === row.field[0]) {
+      // Hold the mapped parcel fixed and vary synthetic facts only. Never score these as actual permit outcomes.
+      const code = material[0]
+      const simulate = (p: Partial<Project>) =>
+        evaluate(catalogue, site, { date, work: ['principal'], ...p }, empty).findings
+      if (code === 'RS2' && row.area > 280 && row.area < 4000) {
+        const input = {
+          use: 'housing, apartment',
+          numbers: { units: 5, area: row.area },
+          answers: { schedule: true, protected2023: false, water: true, sewer: true },
+        }
+        assert(
+          simulate({ ...input, form: 'commercial' }).some((f) => f.id === 'form.conflict' && f.status === 'conflict'),
+        )
+        assert(
+          simulate({ ...input, form: 'apartment' }).some(
+            (f) => f.id === 'RS2.units' && f.status === (r.zones.length === 1 ? 'outside' : 'review'),
+          ),
+        )
+        scenarioCounts.RS2++
+      }
+      if (code === 'Z19') {
+        const flags = simulate({ form: 'other', use: 'housing, apartment', numbers: { front: 3.5, rear: 3.5 } })
+        assert(flags.some((f) => f.id === 'form.conflict' && f.status === 'conflict'))
+        scenarioCounts.Z19++
+      }
+      if (code === 'Z9' || code === 'Z14' || code === 'RM9') {
+        const findings = simulate({
+          work: ['accessory'],
+          form: code === 'RM9' ? 'other' : 'single',
+          numbers: { accessoryArea: 70, accessoryGross: 110, spaceGross: 11 },
+        })
+        const suffix = code === 'RM9' ? '.spaceGross.max' : '.accessoryGross.max'
+        assert(
+          findings.some(
+            (f) =>
+              f.id.startsWith(code + '.') &&
+              f.id.endsWith(suffix) &&
+              f.status === (r.zones.length === 1 ? 'outside' : 'review'),
+          ),
+        )
+        scenarioCounts[code]++
+      }
+    }
     if (row.field.join('|') === material.join('|')) count.equal++
-    else count.different++
+    else {
+      count.different++
+      discrepanciesByFeature.push({ feature, pid: row.pid, attribute: row.field, mapped: material })
+    }
   }
   for (const id of ids) {
     const mapped = !!Object.keys(row.layers[id]).length
@@ -111,6 +160,10 @@ for (const row of data.parcels) {
 }
 const classes: Record<string, { records: number; uniqueLocation: number; completedWithDate: number; routed: number }> =
   {}
+const varianceRows: { feature: number; completed: string; zones: string[]; pid: string | null }[] = []
+const matchedFeatures = new Set<number>()
+let beforeConsolidation = 0,
+  dpBeforePlan = 0
 let dpLocated = 0,
   dpWithOverlay = 0
 function route(a: App): [Project['work'][number], string] | undefined {
@@ -120,6 +173,7 @@ function route(a: App): [Project['work'][number], string] | undefined {
   if (a.kind === 'DEMOLITION PERMIT') return ['demolition', 'building']
   if (a.kind.startsWith('BUILDING PERMIT')) return ['principal', 'building']
 }
+const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' })
 for (const a of data.applications) {
   const tally = (classes[a.kind] ??= { records: 0, uniqueLocation: 0, completedWithDate: 0, routed: 0 })
   tally.records++
@@ -128,8 +182,20 @@ for (const a of data.applications) {
   const site = siteFor(data.parcels[a.parcel])
   if (a.status !== 'COMPLETED' || !a.completed) continue
   tally.completedWithDate++
+  const completed = day.format(new Date(a.completed))
+  if (a.kind === 'DEVELOPMENT VARIANCE PERMIT') {
+    const row = data.parcels[a.parcel]
+    varianceRows.push({
+      feature: a.parcel,
+      completed,
+      pid: row.pid,
+      zones: Object.keys(row.layers.zones).filter((k) => row.layers.zones[k] > Math.max(5, row.area * 0.01)),
+    })
+  }
   const target = route(a)
   if (target) {
+    if (completed < '2026-11-30') beforeConsolidation++
+    matchedFeatures.add(a.parcel)
     const [work, rule] = target
     const result = evaluate(catalogue, site, { date, work: [work] }, empty)
     if (result.findings.some((f) => f.id === rule && f.status === 'review')) tally.routed++
@@ -138,6 +204,7 @@ for (const a of data.applications) {
   if (a.kind === 'DEVELOPMENT PERMIT') {
     dpLocated++
     if (ids.some((id) => Object.keys(data.parcels[a.parcel!].layers[id]).length)) dpWithOverlay++
+    else if (completed < '2025-01-01') dpBeforePlan++
   }
 }
 const raw = read(join(dirname(file), 'zones.json')) as {
@@ -194,6 +261,10 @@ for (const e of data.exhibits) {
     })
 }
 assert(dpLocated > 0 && Object.values(classes).some((t) => t.routed > 0), 'Missing application linkage')
+const motions = read('docs/research/prince-george-bylaws/council-variances.json') as {
+  approvalMotion: string
+  checks: unknown[]
+}[]
 const summary = {
   edition,
   date,
@@ -202,15 +273,36 @@ const summary = {
   sources: data.sources,
   parcelComparison: {
     ...count,
+    singleCodeDifferences: discrepanciesByFeature.filter((row) => row.attribute.length === 1 && row.mapped.length === 1)
+      .length,
     distinctCodes: zones.size,
     method:
       'Zone union > max(5 m², 1% of feature) against City cadastre Zoning. Disagreement is a review queue, not an adjudication.',
+  },
+  syntheticProposals: {
+    features: scenarioCounts,
+    method:
+      'Hypothetical inputs on matching single-material-zone geography. Checks contradictory forms and area measures only.',
   },
   positiveOverlap: risks,
   applications: {
     classes,
     dpLocated,
     dpWithOverlay,
+    withoutOverlayBefore2025: dpBeforePlan,
+    distinctRoutedFeatures: matchedFeatures.size,
+    routedBeforeNov30Consolidation: beforeConsolidation,
+    varianceCandidates: {
+      completed: varianceRows.length,
+      distinctFeatures: new Set(varianceRows.map((v) => v.feature)).size,
+    },
+    councilBenchmark: {
+      motions: motions.length,
+      measurements: motions.flatMap((v) => v.checks).length,
+      defeated: motions.filter((v) => v.approvalMotion === 'defeated').length,
+      method:
+        'Replayed separately by municipal:verify against cited baselines. Independent of address matches and approval outcomes.',
+    },
     method:
       'Exact civic address on one current feature after case and whitespace normalization. Route completed dated permit classes through current referrals. Compare completed development permit locations with five current OCP areas. No historic entitlement or outcome inference.',
   },
@@ -225,6 +317,26 @@ const summary = {
   },
   limitations:
     'Public-source consistency, temporal regression and routing checks. Spatial sources may share upstream data. No independent professional determinations.',
+}
+// Only export private working lists on request. Never include them in the public summary or CI artifacts.
+if (process.env.MUNICIPAL_QUEUE_FILE) {
+  const path = process.env.MUNICIPAL_QUEUE_FILE
+  if ((realpathSync(dirname(path)) + '/').startsWith(realpathSync('.') + '/'))
+    throw Error('Keep work queues outside the repository.')
+  writeFileSync(
+    path,
+    JSON.stringify(
+      {
+        sourceFile: summary.sourceFile,
+        featureIndex: 'zero-based replay.parcels',
+        varianceRows,
+        discrepanciesByFeature,
+      },
+      null,
+      2,
+    ) + '\n',
+    { flag: 'wx', mode: 0o600 },
+  )
 }
 if (output) writeFileSync(output, JSON.stringify(summary, null, 2) + '\n')
 console.log(
@@ -251,5 +363,11 @@ if (process.argv.includes('--compare')) {
     conflicts(prior.exhibits.discrepancies),
     'Review changes to adopted exhibits versus GIS',
   )
+  if (
+    count.different > prior.parcelComparison.different ||
+    count.noMaterialZone > prior.parcelComparison.noMaterialZone
+  )
+    throw Error('Review an increase in parcel discrepancies or unmapped features')
+  assert(varianceRows.length > 0, 'Variance source missing or no completed matches')
   assert.equal(summary.exhibits.materialGaps, prior.exhibits.materialGaps, 'Review changes in exhibit coverage')
 }

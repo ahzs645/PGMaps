@@ -27,13 +27,14 @@ npm run legal:ready
 
 `--orders-only` restricts the refresh to releases based entirely on provincial PDFs. It cannot refresh mixed instruments. The command only records fresh checks for today's BC date. A same-day partial check cannot replace a broader one. Inspect unconfirmed sources even when the script completes. It also records failed reads. Investigate changed sections, missing dates and changed PDFs, issue successors where necessary, and regenerate the coverage book. Never edit the receipts to extend a date. Do not assign an earlier date to a case to obtain a result.
 
-### Findings on 11 December 2026
+### Findings on 12 December 2026
 
 | Date checked | Releases covered | Rules within their window |
 | --- | ---: | ---: |
 | 28 November 2026 | 17 of 17 | 223 of 223 |
 | 4 December 2026 | 16 of 17 | 194 of 223 |
 | 11 December 2026 | 2 of 17 | 14 of 223 |
+| 12 December 2026 | 2 of 17 | 14 of 223 |
 
 The order check confirmed Mackenzie and Prince George TSA. The 2008 Mackenzie transcription now separates two passages and records the younger-stand ceiling. All 70 excerpts matched the PDF text, as did all 47 from the Prince George order. The unchanged 2010 amendment is a scan. Its nine excerpts were checked visually against pages 1 and 4, with no automated text matches or professional sign-off. The binding Prince George order and a guidance entry shared a URL. The checker now selects the order, and excludes four older incomplete confirmations while retaining the original receipts.
 

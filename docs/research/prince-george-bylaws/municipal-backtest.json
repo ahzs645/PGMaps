@@ -1,8 +1,8 @@
 {
-  "edition": "f92c5e14f80980c769537420ceb5b42f42edf2e7032e0f8d15e6769c993b9c03",
-  "date": "2026-12-11",
-  "sourceFile": "039b90dca6c2a754de4d3a00d4c67c1c773ba1e964a1306324aa2f9bcf977afb",
-  "built": "2026-12-11T21:44:45.270366+00:00",
+  "edition": "474b5a5bf87cd3fdaf79d5a46802df61e7cdfb0387f0911622cd3003630674a6",
+  "date": "2026-12-12",
+  "sourceFile": "b7f23667d47a8eef687d032cc0efeffe760c067381c4301609b10e24de8d10d3",
+  "built": "2026-12-13T00:21:31.390958+00:00",
   "sources": {
     "zones": {
       "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Land_Use_Planning/FeatureServer/1",
@@ -11,7 +11,7 @@
     },
     "lots": {
       "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Cadastre/FeatureServer/6",
-      "ordered_feature_sha256": "31f9670ac5774e4566203de065316d9edfa87ca2316a3ad65b49892a9567b549",
+      "ordered_feature_sha256": "770fce0dcb527f35f1ddadeb661b2fffb3f2c95772dafb08db3e561ce1f80531",
       "records": 33074
     },
     "servicing": {
@@ -51,18 +51,18 @@
     },
     "permit": {
       "url": "https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Building_Permit_Applications/FeatureServer/3/query",
-      "records": 13250,
-      "ordered_feature_sha256": "f5123cf27bb397137cbdbe4db0f45ba36d0f67c1d76def1e2717d27606758539"
+      "records": 13252,
+      "ordered_feature_sha256": "99adb3db3f7118f9a85918832ceaa515372fd734c1501dc57108be33c7c75b01"
     },
     "subdivision": {
       "url": "https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Subdivision_Permits/FeatureServer/2/query",
       "records": 328,
-      "ordered_feature_sha256": "9d3a7065e9cb2910093673815b9772a9ad7d76c9a5352bb457399c62d1f29d07"
+      "ordered_feature_sha256": "db5ec81952fa89cca4ab771b0ef8ec37e6e69e049ff27f4f247e3c55d27044e2"
     },
     "planning": {
       "url": "https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Current_Planning_Applications/FeatureServer/1/query",
       "records": 1669,
-      "ordered_feature_sha256": "0ff86dbbdcf7c50fccf9829fd8250118023ea1b49b58c3241a00a1f1fb1791bb"
+      "ordered_feature_sha256": "6592187fb3633c251dd992418005c05750993b054dfe58c1e530e715c279887f"
     }
   },
   "parcelComparison": {
@@ -75,8 +75,19 @@
     "equal": 32646,
     "different": 148,
     "unknownCodes": 0,
+    "singleCodeDifferences": 23,
     "distinctCodes": 80,
     "method": "Zone union > max(5 m², 1% of feature) against City cadastre Zoning. Disagreement is a review queue, not an adjudication."
+  },
+  "syntheticProposals": {
+    "features": {
+      "RS2": 11350,
+      "Z9": 49,
+      "Z19": 1,
+      "Z14": 90,
+      "RM9": 23
+    },
+    "method": "Hypothetical inputs on matching single-material-zone geography. Checks contradictory forms and area measures only."
   },
   "positiveOverlap": {
     "slopes": 4432,
@@ -102,20 +113,20 @@
       "BUILDING PERMIT- SINGLE FAMILY": {
         "records": 5063,
         "uniqueLocation": 3078,
-        "completedWithDate": 2202,
-        "routed": 2202
+        "completedWithDate": 2204,
+        "routed": 2204
       },
       "DEMOLITION PERMIT": {
-        "records": 288,
+        "records": 289,
         "uniqueLocation": 162,
         "completedWithDate": 144,
         "routed": 144
       },
       "PLUMBING PERMIT": {
-        "records": 4706,
+        "records": 4707,
         "uniqueLocation": 2367,
-        "completedWithDate": 1832,
-        "routed": 1832
+        "completedWithDate": 1833,
+        "routed": 1833
       },
       "SIGN PERMIT": {
         "records": 963,
@@ -162,6 +173,19 @@
     },
     "dpLocated": 227,
     "dpWithOverlay": 132,
+    "withoutOverlayBefore2025": 83,
+    "distinctRoutedFeatures": 2827,
+    "routedBeforeNov30Consolidation": 5108,
+    "varianceCandidates": {
+      "completed": 217,
+      "distinctFeatures": 203
+    },
+    "councilBenchmark": {
+      "motions": 11,
+      "measurements": 16,
+      "defeated": 1,
+      "method": "Replayed separately by municipal:verify against cited baselines. Independent of address matches and approval outcomes."
+    },
     "method": "Exact civic address on one current feature after case and whitespace normalization. Route completed dated permit classes through current referrals. Compare completed development permit locations with five current OCP areas. No historic entitlement or outcome inference."
   },
   "exhibits": {

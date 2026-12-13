@@ -17,7 +17,7 @@ export const history: History = {
 export const edition = createHash('sha256')
   .update(
     JSON.stringify([
-      ...['model.ts', 'engine.ts', 'zoning.ts', 'permits.ts', 'catalogue.json', 'observation.json'].map((v) =>
+      ...['model.ts', 'engine.ts', 'zoning.ts', 'permits.ts', 'catalogue.json', 'contracts.json'].map((v) =>
         hash(base + v),
       ),
       hash(base + '../screen.ts'),

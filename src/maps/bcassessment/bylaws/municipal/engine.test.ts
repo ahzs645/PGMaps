@@ -80,6 +80,23 @@ describe('public edition and date controls', () => {
     expect(amendmentsAt(history, s, '2025-10-06')[0]).toMatchObject({ number: '9546', targets: ['M2'] })
     expect(evaluate(c, s, { date: '2025-10-06', work: ['principal'] }, history).evidence).toBeUndefined()
   })
+  it('returns dated contract evidence only for exact City lot, district lot and plan matches', () => {
+    for (const [lot, districtLot, plan, number, adopted] of [
+      ['A', '750', '23849', '8943', '2019-10-07'],
+      ['75', '4028', '24401', '9227', '2022-06-13'],
+    ]) {
+      const parcel = { ...site(), legal: { lot, districtLot, plan } }
+      const review = evaluate(c, parcel, { date, work: [] }, history)
+      expect(review.contractLeads.map((x) => x.number)).toEqual([number])
+      expect(savedInputs(review).site.legal).toEqual(parcel.legal)
+      expect(evaluate(c, parcel, { date: adopted, work: [] }, history).contractLeads).toHaveLength(1)
+      expect(evaluate(c, parcel, { date: '2019-10-06', work: [] }, history).contractLeads).toEqual([])
+      expect(
+        evaluate(c, { ...parcel, legal: { lot, districtLot, plan: 'other' } }, { date, work: [] }, history)
+          .contractLeads,
+      ).toEqual([])
+    }
+  })
   it('flags adopted map conflicts independently of the cadastral label', () => {
     for (const [number, expected, actual] of [
       ['9435', 'RM2', 'RT1'],
@@ -111,7 +128,7 @@ describe('zoning', () => {
   it('compares both zones, does not accept an unknown suffix, and checks use qualifications', () => {
     const both = run('RS2/RS4', { numbers: { coverage: 44, width: 8 }, answers: { lane: true } })
     expect(find(both, 'zone')?.status).toBe('review')
-    expect(both.filter((f) => f.id.endsWith('.coverage.max')).map((f) => f.status)).toEqual(['outside', 'within'])
+    expect(both.filter((f) => f.id.endsWith('.coverage.max')).map((f) => f.status)).toEqual(['review', 'review'])
     expect(find(run('RS2q'), 'RS2q.unknown')?.status).toBe('missing')
     expect(baseZone('C4lc')).toBe('C4')
     expect(find(run('RS2', { use: 'housing, manufactured' }), 'RS2.use')?.detail).toContain('differs')
@@ -258,5 +275,176 @@ describe('portable municipal replay', () => {
     expect(result.zones).toEqual([])
     expect(() => savedInputs(result)).toThrow()
     expect(() => savedInputs(evaluate(c, site(), { date: '2010-01-01', work: [] }, history))).toThrow()
+  })
+})
+
+describe('municipal audit regressions', () => {
+  it('holds inconsistent forms, including imported choices, and infers a defined housing column', () => {
+    const use = 'housing, apartment'
+    const numbers = { area: 510, units: 5, front: 3.5, rear: 3.5 }
+    for (const form of ['commercial', 'other', 'two', 'mixed'] as const) {
+      for (const code of ['Z19', 'RS2']) {
+        const f = run(code, { use, form, numbers, answers })
+        expect(find(f, 'form.conflict')?.status).toBe('conflict')
+        expect(f.some((v) => v.id.startsWith(code + '.') && v.status === 'within')).toBe(false)
+        expect(find(f, 'building')).toBeDefined()
+      }
+    }
+    expect(find(run('RS2', { use, numbers, answers }), 'RS2.units')?.status).toBe('outside')
+    expect(field(run('Z19', { use, numbers }), 'rear.min')?.status).toBe('outside')
+    expect(
+      field(run('Z19', { use, form: 'mixed', answers: { mixedConfirmed: true }, numbers }), 'front.min')?.status,
+    ).toBe('outside')
+  })
+  it('never treats ground floor or accessory footprint as gross floor area', () => {
+    const principal = { form: 'single' as const, numbers: { floor: 65 } }
+    expect(field(run('Z9', principal), 'gross.min')?.status).toBe('missing')
+    expect(field(run('Z9', { ...principal, numbers: { floor: 65, gross: 90 } }), 'gross.min')?.status).toBe('within')
+    const accessory = {
+      work: ['accessory'] as Project['work'],
+      form: 'single' as const,
+      numbers: { accessoryArea: 70 },
+    }
+    expect(field(run('Z9', accessory), 'accessoryGross.max')?.status).toBe('missing')
+    expect(
+      field(run('Z9', { ...accessory, numbers: { accessoryArea: 70, accessoryGross: 110 } }), 'accessoryGross.max')
+        ?.status,
+    ).toBe('outside')
+    expect(field(run('RS2', accessory), 'accessoryArea.max')?.status).toBe('within')
+  })
+  it.each([
+    ['Z9', 'principal', 'single', 'gross', 'min', 80],
+    ['Z9', 'principal', 'two', 'gross', 'min', 120],
+    ['Z9', 'accessory', 'single', 'accessoryGross', 'max', 90],
+    ['Z14', 'accessory', 'single', 'accessoryGross', 'max', 90],
+    ['Z14', 'subdivision', 'single', 'area', 'max', 845],
+    ['RM9', 'accessory', 'other', 'spaceGross', 'max', 10],
+    ['RM8', 'principal', 'mixed', 'commercialGross', 'max', 1680],
+    ['Z8', 'principal', 'commercial', 'serviceGross', 'max', 500],
+  ] as const)('checks %s %s %s %s %s at %d', (code, work, form, key, op, limit) => {
+    const check = (value?: number) =>
+      field(
+        run(code, {
+          form,
+          work: [work],
+          answers: { appendix8050: false, z8Exception: false },
+          numbers: { [key]: value },
+        }),
+        key + '.' + op,
+      )?.status
+    expect(check()).toBe('missing')
+    expect(check(limit)).toBe('within')
+    expect(check(limit + (op === 'max' ? 0.01 : -0.01))).toBe('outside')
+  })
+  it('requires evidence for special lots, service uses and manufactured home boundaries', () => {
+    expect(find(run('Z14', { work: ['subdivision'], numbers: { area: 900 } }), 'Z14.appendix8050')?.status).toBe(
+      'missing',
+    )
+    expect(
+      find(run('Z14', { work: ['subdivision'], answers: { appendix8050: true } }), 'Z14.appendix8050')?.status,
+    ).toBe('review')
+    expect(field(run('Z8', { numbers: { serviceGross: 501 } }), 'serviceGross.max')?.status).toBe('review')
+    const park = run('RM9', {
+      use: 'manufactured home park',
+      numbers: { area: 10000, units: 23, parkSpaceWidth: 13, parkSpaceArea: 349, coverage: 46 },
+    })
+    for (const id of ['density.max', 'coverage.max', 'parkSpaceArea.min'])
+      expect(field(park, id)?.status).toBe('outside')
+    expect(field(park, 'parkSpaceWidth.min')?.status).toBe('within')
+  })
+  it('preserves the original observation and map provenance and rejects swapped engine versions', () => {
+    const capturedAt = '2026-12-13T00:00:00.000Z'
+    const r = evaluate(c, { ...site(), capturedAt }, { date: '2026-12-11', work: ['principal'] }, history)
+    expect(r.current).toBe(true)
+    expect(r.observation.observed).toBe('2026-12-11')
+    expect(savedInputs(r).site.capturedAt).toBe(capturedAt)
+    expect(() => savedInputs({ ...r, engineRevision: 'a'.repeat(64) })).toThrow()
+    expect(() => savedInputs({ ...r, project: { ...r.project, date: '2020-01-01' } })).toThrow()
+    expect(savedInputs({ ...r, format: 'pgmaps-municipal-1', engineRevision: undefined }).project.date).toBe(
+      '2026-12-11',
+    )
+  })
+})
+
+describe('published Council variance measurements', () => {
+  interface Motion {
+    permit: string
+    meeting: string
+    approvalMotion: 'carried' | 'defeated'
+    minutes: string
+    pdfSha256: string
+    zone: string
+    work: Project['work'][number]
+    checks: {
+      field: string
+      op: 'min' | 'max'
+      clause: string
+      baseline: number
+      proposed: number
+      conditional: boolean
+    }[]
+  }
+  const motions: Motion[] = JSON.parse(
+    readFileSync('docs/research/prince-george-bylaws/council-variances.json', 'utf8'),
+  )
+  it('includes carried and defeated main motions with distinct, dated source references', () => {
+    expect(new Set(motions.map((v) => v.permit)).size).toBe(motions.length)
+    expect(new Set(motions.map((v) => v.approvalMotion))).toEqual(new Set(['carried', 'defeated']))
+    expect(motions.flatMap((v) => v.checks).length).toBeGreaterThanOrEqual(16)
+    for (const row of motions) {
+      expect(row.meeting <= date).toBe(true)
+      expect(row.minutes).toMatch(
+        /^https:\/\/pub-princegeorge\.escribemeetings\.com\/filestream\.ashx\?DocumentId=\d+#page=\d+$/,
+      )
+      expect(row.pdfSha256).toMatch(/^[a-f0-9]{64}$/)
+    }
+  })
+  for (const row of motions) {
+    it(row.permit + ' checks the printed baseline and each departure independently of the vote', () => {
+      // Neither the requested outcome nor the vote is part of the evaluator input.
+      for (const x of row.checks) {
+        const check = (value: number) =>
+          find(
+            run(row.zone, {
+              work: [row.work],
+              answers: row.zone === 'Z8' ? { z8Exception: false } : {},
+              numbers: { [x.field]: value },
+            }),
+            [row.zone, row.work, x.clause, x.field, x.op].join('.'),
+          )
+        const departure = check(x.proposed)
+        expect(departure).toMatchObject({
+          bylaw: '7850',
+          clause: x.clause,
+          status: x.conditional ? 'review' : 'outside',
+        })
+        expect(departure?.detail).toContain((x.op === 'min' ? 'minimum ' : 'maximum ') + x.baseline)
+        if (x.conditional) expect(departure?.detail).toContain('Outside printed value')
+        expect(check(x.baseline)?.status).toBe(x.conditional ? 'review' : 'within')
+      }
+    })
+  }
+})
+
+describe('extracted scalar boundary regression', () => {
+  it('does not supply missing measures and checks both sides of direct limits', () => {
+    let tested = 0
+    for (const [code, zone] of Object.entries(c.zones))
+      for (const l of zone.limits) {
+        if (l.conditional || l.field === 'density') continue
+        if (['RT1', 'RT2', 'Z14'].includes(code) && l.scope === 'subdivision' && ['width', 'area'].includes(l.field))
+          continue
+        const id = [code, l.scope, l.clause, l.field, l.op].join('.')
+        const step = ['units', 'buildings', 'perBuilding'].includes(l.field) ? 1 : 0.01
+        for (const value of [undefined, l.value, l.value + (l.op === 'max' ? step : -step)]) {
+          if (value !== undefined && (value < 0 || (l.field === 'coverage' && value > 100))) continue
+          const f = run(code, { work: [l.scope], numbers: { [l.field]: value } })
+          expect(find(f, id)?.status, id).toBe(
+            value === undefined ? 'missing' : value === l.value ? 'within' : 'outside',
+          )
+          tested++
+        }
+      }
+    expect(tested).toBeGreaterThanOrEqual(2004)
   })
 })

@@ -7,10 +7,13 @@ import {
   type Question,
   type Site,
   observation,
+  engineRevision,
+  supportsDate,
   projectSchema,
   verifyCatalogue,
 } from './model'
-import { screenZone } from './zoning'
+import { housingForm, screenZone } from './zoning'
+import contracts from './contracts.json'
 import { screenPermits } from './permits'
 
 export function amendmentsAt(h: History, site: Site, date: string) {
@@ -57,11 +60,21 @@ export function zoneCodes(site: Site) {
 export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
   verifyCatalogue(c)
   const project = projectSchema.parse(input)
+  const inferred = housingForm(project.use)
+  const incompatible =
+    (inferred && project.role === 'secondaryUse') ||
+    (inferred &&
+      project.form !== 'unknown' &&
+      project.form !== inferred &&
+      !(project.form === 'mixed' && project.answers.mixedConfirmed === true)) ||
+    (project.work.includes('secondary') && project.form === 'commercial')
+  // Do not use a conflicting form for any dependent zoning or servicing check.
+  const resolved = incompatible ? 'unknown' : project.form === 'unknown' && inferred ? inferred : project.form
   const findings: Finding[] = []
   const questions = new Set<Question>(),
     fields = new Set<Field>()
   const ctx: Context = {
-    project,
+    project: { ...project, form: resolved },
     site,
     add: (id, status, title, detail, bylaw, clause, page) => {
       findings.push({ id, status, title, detail, bylaw, clause, page })
@@ -70,11 +83,22 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
     ask: (...names) => names.forEach((n) => questions.add(n)),
   }
   const { add } = ctx
-  const current = project.date === observation.observed && !site.outsideCity
+  const current = supportsDate(project.date) && !site.outsideCity
   const overlays = site.overlays
   const history = site.outsideCity
     ? []
     : amendmentsAt(h, site, project.date < observation.observed ? project.date : observation.observed)
+  const legal = site.legal
+  const contractLeads =
+    !legal || site.outsideCity || legal.block
+      ? []
+      : contracts.filter(
+          (row) =>
+            row.date <= project.date &&
+            row.lot === legal.lot &&
+            row.districtLot === legal.districtLot &&
+            row.plan === legal.plan,
+        )
   const zones = current ? zoneCodes(site) : []
   if (site.outsideCity)
     add(
@@ -91,7 +115,7 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
       'edition',
       'unavailable',
       'No verified edition for this date',
-      'This screen covers the public snapshot of ' +
+      'The latest public snapshot is ' +
         observation.observed +
         '. Only indexed amendment evidence through the earlier of that day and the requested date is shown. Obtain the applicable text, effective dates, parcel lineage and schedules.',
       '7850',
@@ -170,7 +194,41 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
         36,
       )
     else {
-      for (const code of zones) screenZone(ctx, c, code)
+      if (inferred && project.form === 'mixed') ctx.ask('mixedConfirmed')
+      if (incompatible) {
+        add(
+          'form.conflict',
+          'conflict',
+          'Development type and use disagree',
+          'Choose a compatible building type and defined use, or confirm a mixed use in Site facts. Zoning comparisons are withheld until these agree.',
+          '7850',
+          '3',
+          41,
+        )
+      } else {
+        const uncertain =
+          zones.length > 1 || zoning?.status !== 'mapped' || findings.some((f) => f.status === 'conflict')
+        const zoneContext: Context = uncertain
+          ? {
+              ...ctx,
+              add(id, status, title, detail, bylaw, clause, page) {
+                const hold = status === 'within' || status === 'outside'
+                add(
+                  id,
+                  hold ? 'review' : status,
+                  title,
+                  hold
+                    ? detail + ' · Confirm surveyed location, zone boundaries and amendments before comparing.'
+                    : detail,
+                  bylaw,
+                  clause,
+                  page,
+                )
+              },
+            }
+          : ctx
+        for (const code of zones) screenZone(zoneContext, c, code)
+      }
       screenPermits(ctx, zones)
       add(
         'general',
@@ -185,6 +243,8 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
   }
   const evidence = current
     ? {
+        legal: site.legal,
+        capturedAt: site.capturedAt,
         area: site.parcelArea,
         parcelMap: site.parcelMapArea,
         notes: site.notes,
@@ -203,9 +263,11 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
       }
     : undefined
   return {
-    format: 'pgmaps-municipal-1',
+    format: 'pgmaps-municipal-2',
+    engineRevision,
     purpose: 'Advisory screening only. No finding grants approval or establishes lawful use.',
-    observation,
+    observation: { ...observation, observed: current ? project.date : observation.observed },
+    latestObservation: observation.observed,
     sources: c.sources,
     project,
     pid: site.pid,
@@ -214,6 +276,7 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
     zones,
     evidence,
     history,
+    contractLeads,
     findings,
     fields: [...fields],
     questions: [...questions],
