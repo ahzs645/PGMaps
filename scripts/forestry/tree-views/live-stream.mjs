@@ -96,7 +96,12 @@ await page.addInitScript((id) => {
   })
   WorkerClass.prototype.postMessage = function (data, ...args) {
     if (workers.has(this) && data?.type === 'pgmaps-scene' && data.scene) {
-      probe.scenes.push({ time: performance.now(), region: data.scene.liveTreeTiles, origin: data.scene.origin })
+      probe.scenes.push({
+        time: performance.now(),
+        region: data.scene.liveTreeTiles,
+        origin: data.scene.origin,
+        species: data.scene.trees.species,
+      })
     }
     if (workers.has(this) && data?.type === 'pgmaps-tree-tiles') {
       probe.sent.push({
@@ -313,6 +318,10 @@ try {
       window.treeProbe.defer = true
     })
     driving = true
+    // At 60 km/h a kilometre takes a minute. Let slower devices sample
+    // that whole interval without reducing the frame or coverage checks.
+    const elapsed = Number(process.env.PGMAPS_TREE_DRIVE_MS ?? (fixture ? 16000 : 8000))
+    if (!Number.isFinite(elapsed) || elapsed <= 0) throw new Error('Invalid PGMAPS_TREE_DRIVE_MS')
     const trace = await page.evaluate(
       async ({ start, elapsed }) => {
         const range = document.querySelector('[data-testid=visuals-road-view] input[aria-label="Route position"]')
@@ -336,9 +345,9 @@ try {
           }
           requestAnimationFrame(tick)
         })
-        return { steps, final: Number(range.value) }
+        return { steps, elapsed, final: Number(range.value) }
       },
-      { start, elapsed: fixture ? 16000 : 8000 },
+      { start, elapsed },
     )
     const movementFrames = frames.length
     // Hold the final pose past motion LOD changes before releasing detail.
@@ -354,6 +363,12 @@ try {
       }, 80)
     })
     await page.waitForFunction(() => window.treeProbe.pending.length > 0, undefined, { timeout: 15000 })
+    const slow = process.env.PGMAPS_TREE_SLOW_TILES === '1'
+    if (slow) {
+      await expect(page.getByTestId('visuals-road-view')).toContainText('Still preparing tree details', {
+        timeout: 60000,
+      })
+    }
     await page.waitForTimeout(900)
     const pending = await state()
     const generation = pending.scenes.at(-1).region.generation
@@ -377,6 +392,7 @@ try {
     await cdp.send('Page.stopScreencast')
     await cdp.detach()
     result.settled = await camera()
+    expect(result.settled.distance).toBe(start + 1000)
     expect(result.settled.pitch, 'settled camera lost the stand').toBeGreaterThan(70)
     await screenshot('settled')
     await mask.evaluate((style) => style.remove())
@@ -438,6 +454,13 @@ try {
     expect(end.ready).toEqual(before.ready)
     expect(end.errors).toEqual([])
     expect(caughtUp(end, generation, prior)).toBe(true)
+    if (slow) {
+      // Acknowledging the held message alone is insufficient. The bridge
+      // must commit it and send another batch for the new camera position.
+      expect(end.applied.filter((a) => a.generation === generation).length).toBeGreaterThan(prior + 1)
+      await expect(page.getByTestId('visuals-road-view')).not.toContainText('Still preparing tree details')
+      result.resumedAfterWarning = true
+    }
     const times = samples
       .slice(0, movementFrames)
       .map(({ time }) => time)

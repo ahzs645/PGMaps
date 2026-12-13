@@ -50,6 +50,10 @@ Check the start and settled images in `tmp/tree-streaming/` with the matching JS
 
 The worker probe holds a detail batch through a kilometre of movement. It checks for a retained generation, acknowledgements, visible frames and flashes during the subsequent tile swap. A flash pixel is more than 32 levels on average outside the range between the held and settled colours. A frame with 10% or more of the road view flashing fails. The trace also gives the worst local cell in a 4 by 4 grid, plus sample gaps. A large gap can hide a brief flash. Review the image sequence alongside the metrics.
 
+Use `PGMAPS_TREE_SLOW_TILES=1` on a worker drive to hold the first replacement batch until the 30 second warning appears. The drive then checks that the warning clears and a subsequent batch succeeds. Set `PGMAPS_TREE_DRIVE_MS=60000` to cover the kilometre at 60 km/h on slow devices. By default the drive is accelerated to 16 seconds with the fixture or 8 seconds with live services.
+
+For a clear sky from Worldgen's first frame, start Vite with `VITE_FORESTRY_WORLDGEN_URL='/engines/worldgen/pgmaps-engine.js?embed&cloudCover=0'`. The default road scene already requests zero cloud cover. This option also applies it during startup, before the worker receives that scene.
+
 ## Interactive native measurements
 
 Fixed cameras on the road view, each measured the same way, so a change to how the stand is drawn
