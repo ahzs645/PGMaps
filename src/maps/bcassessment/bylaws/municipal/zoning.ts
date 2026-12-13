@@ -1,7 +1,7 @@
 import { fields, type Context, type Catalogue, type Limit, type Project, type Zone, type Scope } from './model'
 
 export function baseZone(code: string) {
-  return /^(?:(?:AR3|RS[12])m|C[146][lc]|C2c|C[46]lc|M[1235]n|RM9r)$/.test(code) ? code.replace(/[a-z]+$/, '') : code
+  return /^(?:(?:AR3|RS[12])m|C[146][lc]|C2c|C[146]lc|M[1235]n|RM9r)$/.test(code) ? code.replace(/[a-z]+$/, '') : code
 }
 export function usesFor(c: Catalogue, codes: string[], role: Project['role']) {
   const names = new Set<string>()
@@ -107,14 +107,23 @@ function density(ctx: Context, code: string, base: string, z: Zone) {
   need('area', 'units')
   ask('water', 'sewer', 'protected2023', 'schedule')
   const k = site.scheduleK
-  const ambiguous = minLot[base] >= 4000 || (n.area !== undefined && n.area >= 4000 && n.area < 4050)
   const knownOutside =
-    (n.area ?? 0) >= 4050 || a.water === false || a.sewer === false || a.protected2023 === true || a.schedule === false
+    minLot[base] >= 4050 ||
+    (n.area ?? 0) >= 4050 ||
+    a.water === false ||
+    a.sewer === false ||
+    a.protected2023 === true ||
+    a.schedule === false
+  const tests = [
+    ...((n.area ?? 0) >= 4000 ? ['parcel area (§ 5.18.1(b))'] : []),
+    ...(minLot[base] >= 4000 ? ['subdivision minimum (§ 5.18.1(d))'] : []),
+  ]
+  const ambiguous = !knownOutside && tests.length > 0
   const unresolved = [a.water, a.sewer, a.schedule, a.protected2023, n.area].includes(undefined)
   const conflict = [k?.assessment, k?.city].some(
     (v) =>
       v &&
-      ((v.overlap === 'mapped' && a.schedule === false) ||
+      (((v.overlap === 'mapped' || (v.overlap === 'small' && v.squareMetres > 0)) && a.schedule === false) ||
         (v.coverage === 'full' && v.overlap === 'none' && a.schedule === true)),
   )
   const cite = z.section + (base === 'RS4' ? '.6' : '.5')
@@ -128,20 +137,12 @@ function density(ctx: Context, code: string, base: string, z: Zone) {
     code + '.eligibility',
     conflict || ambiguous ? 'conflict' : !knownOutside && unresolved ? 'missing' : 'review',
     code + ' · Small-scale housing',
-    summary + (ambiguous ? ' Resolve 0.4 ha versus 4,050 m² with the City.' : ''),
+    summary + (ambiguous ? ' Resolve 0.4 ha versus 4,050 m² for the ' + tests.join(' and ') + ' with the City.' : ''),
     '7850',
     '5.18',
     78,
   )
-  if (
-    ambiguous &&
-    !knownOutside &&
-    !unresolved &&
-    !conflict &&
-    n.area !== undefined &&
-    n.area >= 4000 &&
-    n.area < 4050
-  ) {
+  if (ambiguous && !unresolved && !conflict && n.area !== undefined) {
     if (n.units === 2) ask('suite')
     const proposed = n.units
     const lower =
@@ -152,7 +153,8 @@ function density(ctx: Context, code: string, base: string, z: Zone) {
           : proposed > 2 || (proposed === 2 && !a.suite)
             ? 'outside'
             : 'within'
-    const upper = proposed === undefined ? 'units missing' : proposed > 4 ? 'outside' : 'within'
+    const upperLimit = n.area <= 280 ? 3 : 4
+    const upper = proposed === undefined ? 'units missing' : proposed > upperLimit ? 'outside' : 'within'
     add(
       code + '.areaReadings',
       'conflict',
@@ -161,7 +163,9 @@ function density(ctx: Context, code: string, base: string, z: Zone) {
         n.area +
         ' m², the 4,000 m² reading gives the one principal plus one secondary dwelling path (' +
         lower +
-        '). The 4,050 m² reading gives a four dwelling maximum (' +
+        '). The 4,050 m² reading gives a maximum of ' +
+        upperLimit +
+        ' dwellings (' +
         upper +
         '). Confirm § 5.18 and the subdivision minimum with Planning.',
       '7850',
@@ -290,20 +294,72 @@ function compare(ctx: Context, code: string, l: Limit) {
   )
 }
 
+// Withhold only the affected comparisons. An asserted exception or plan prefix
+// is a reason to check the instrument, never an approval of an individual lot.
+function subdivisionReview(ctx: Context, code: string, base: string) {
+  const { project, site, ask, add } = ctx
+  const a = project.answers
+  const strataZone = /^(?:RT3|(?:RM|C|M|P|Z)\d+)$/.test(base)
+  const planHint = /^(?:EPS|BCS|PGS)\s*\d+$/i.test(site.legal?.plan.trim() ?? '')
+  ask('airSpaceParcel', 'consolidation', 'dedication', 'specialSubdivision')
+  if (strataZone) ask('strataLot')
+  const strata = strataZone && (a.strataLot === true || (planHint && a.strataLot === undefined))
+  if (strata && a.strataLot) ask('planMeetsMinimums')
+  const reasons: string[] = []
+  if (a.airSpaceParcel) reasons.push('Check the air space parcel instrument (§ 4.6.5).')
+  if (strata && (!a.strataLot || a.planMeetsMinimums !== false))
+    reasons.push(
+      !a.strataLot
+        ? 'The plan reference may indicate strata. Verify the proposed lot type and whole plan (§ 4.6.5).'
+        : a.planMeetsMinimums
+          ? 'Check documented whole-plan compliance before excluding the individual strata lot minimums (§ 4.6.5).'
+          : 'Confirm lot area and width compliance for the entire strata plan (§ 4.6.5).',
+    )
+  if (a.specialSubdivision)
+    reasons.push(
+      'Check the eligible use or protection purpose, zone, sewage and applicable covenant requirements (§§ 4.6.3–4).',
+    )
+  const areaReasons: string[] = []
+  if (a.dedication)
+    areaReasons.push(
+      'Check highway bisection or dedication and the 95% test for each resulting lot where applicable (§§ 4.6.1–2).',
+    )
+  if (a.consolidation) areaReasons.push('Verify consolidation of existing lots (§ 4.6.7).')
+  if (reasons.length || areaReasons.length)
+    add(
+      code + '.subdivision.exceptions',
+      'review',
+      code + ' · Subdivision exceptions',
+      [...reasons, ...areaReasons].join(' ') +
+        ' Affected lot comparisons are withheld. Check any separately worded site requirements.' +
+        (project.evidence ? '' : ' Record the supporting instrument in evidence.'),
+      '7850',
+      '4.6.1–4.6.7',
+      a.dedication || a.specialSubdivision ? 71 : 72,
+    )
+  return (l: Limit) =>
+    l.scope === 'subdivision' &&
+    ((l.field === 'area' && (a.consolidation === true || (l.op === 'min' && a.dedication === true))) ||
+      ((l.field === 'width' || l.field === 'area') && l.op === 'min' && reasons.length > 0))
+}
+
 export function screenZone(ctx: Context, c: Catalogue, code: string) {
   const { add, need, ask, project: p } = ctx
   const { numbers: n, answers: a, form } = p
   const base = baseZone(code)
   const z = Object.prototype.hasOwnProperty.call(c.zones, base) ? c.zones[base] : undefined
   if (!z) {
+    const legacy = /^AF[0O]-[12]$/.test(code)
     add(
       code + '.unknown',
       'missing',
       'Unknown designation · ' + code,
-      'Check the map, suffix and applicable amendments.',
+      legacy
+        ? 'Table 1.1 links former AFO-1 and AFO-2 (letter O) to AF under the transition in § 1.11.3. Verify spelling, applicability and current zoning. Do not substitute AF automatically.'
+        : 'Check the map, suffix and applicable amendments.',
       '7850',
-      '2',
-      40,
+      legacy ? '1.11.3, Table 1.1' : '2',
+      legacy ? 38 : 40,
     )
     return
   }
@@ -364,6 +420,13 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
       h?.clause ?? z.section,
       h?.page ?? z.page,
     )
+  }
+  const withheld = scopes.includes('subdivision') ? subdivisionReview(ctx, code, base) : () => false
+  const areas: Limit[] = []
+  function check(l: Limit) {
+    const hold = withheld(l)
+    if (l.scope === 'subdivision' && l.field === 'area') areas.push({ ...l, conditional: hold || l.conditional })
+    if (!hold) compare(ctx, code, l)
   }
   for (const l of limits) {
     if (!scopes.includes(l.scope)) continue
@@ -429,12 +492,12 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
         l.conditional = false
       }
     }
-    compare(ctx, code, l)
+    check(l)
   }
   if (base === 'Z14' && scopes.includes('subdivision')) {
     ask('appendix8050')
     if (a.appendix8050 === false) {
-      compare(ctx, code, {
+      check({
         field: 'area',
         value: 845,
         op: 'max',
@@ -444,6 +507,15 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
         conditional: false,
       })
     } else {
+      areas.push({
+        field: 'area',
+        value: 845,
+        op: 'max',
+        scope: 'subdivision',
+        clause: '15.14.4(4)',
+        page: 213,
+        conditional: true,
+      })
       add(
         code + '.appendix8050',
         a.appendix8050 === undefined ? 'missing' : 'review',
@@ -455,16 +527,34 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
       )
     }
   }
-  if (base === 'RT1' && scopes.includes('subdivision'))
+  if (base === 'RT1' && scopes.includes('subdivision')) {
+    ask('sameWidth')
+    compare(ctx, code, {
+      field: 'lotWidth',
+      op: 'max',
+      value: 12,
+      scope: 'subdivision',
+      conditional: true,
+      clause: '10.6.4(1)',
+      page: 137,
+    })
+    const attached = form === 'two' && a.attached
+    const distinct = n.width !== undefined && n.lotWidth !== undefined && n.width !== n.lotWidth
+    const incompatible = form !== 'unknown' && (form !== 'two' || a.attached === false)
     add(
       code + '.width',
-      'conflict',
-      'RT1 · Inconsistent widths',
-      'The 12 m maximum conflicts with the 17 m general and 15 m single detached minima. Confirm interpretation.',
+      a.sameWidth && (incompatible || distinct) ? 'conflict' : 'review',
+      'RT1 · Site and lot widths',
+      'Measure the site and lot separately under § 2.3. A site can include abutting lots. ' +
+        (a.sameWidth && distinct ? 'The two inputs disagree for a shared measurement. ' : '') +
+        (attached
+          ? 'For one attached side-by-side unit the site minimum is 8.5 m.'
+          : 'If the same width governs, a 15 m or 17 m site minimum cannot meet a 12 m lot maximum. Verify the form and measurement with Planning.'),
       '7850',
-      '10.6.4',
+      '10.6.4(1)',
       137,
     )
+  }
   const rural = ['AG', 'AF', 'AR1', 'AR2', 'AR4'].includes(base)
   if (rural && residential) {
     need('area', 'principalCount', 'suiteCount')
@@ -536,7 +626,7 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
       '10.17.6–10.17.8',
       157,
     )
-  if (!scopes.includes('principal')) return
+  if (!scopes.includes('principal')) return areas
   const extra = (field: Limit['field'], value: number, clause: string, op: Limit['op'] = 'max') =>
     compare(ctx, code, { field, value, op, scope: 'principal', conditional: false, clause, page: z.page })
   if (['RS1', 'RS2', 'RS3', 'RT1', 'RT2', 'Z14'].includes(base)) {
@@ -625,5 +715,33 @@ export function screenZone(ctx: Context, c: Catalogue, code: string) {
       extra('storeys', form === 'commercial' ? 2 : 6, '15.22.5')
       extra('height', form === 'commercial' ? 12 : 25, '15.22.5')
     }
+  }
+  return areas
+}
+
+// Only combine area constraints when the same lot or portion is confirmed.
+// Do not use an absent maximum as evidence of a permissive numerical limit.
+export function screenSplit(ctx: Context, rows: (Limit[] | undefined)[], aligned: boolean) {
+  const { ask, add, project } = ctx
+  if (rows.length < 2 || !project.work.includes('subdivision') || !aligned) return
+  ask('splitApplies')
+  if (!project.answers.splitApplies || !project.evidence) return
+  for (const op of ['min', 'max'] as const) {
+    const groups = rows.map((r) => r?.filter((l) => l.op === op))
+    if (groups.some((g) => !g?.length || g.some((l) => l.conditional))) continue
+    const values = groups.flatMap((g) => g!.map((l) => l.value))
+    const value = op === 'min' ? Math.max(...values) : Math.min(...values)
+    const actual = project.numbers.area
+    const within = actual !== undefined && (op === 'min' ? actual >= value : actual <= value)
+    add(
+      'zone.split.' + op,
+      actual === undefined ? 'missing' : within ? 'within' : 'outside',
+      'Split lot · ' + (op === 'min' ? 'largest minimum' : 'smallest maximum') + ' area',
+      value +
+        ' m² for the confirmed lot or portion. Check the surveyed boundary and any exceptions. Assess widths and siting separately.',
+      '7850',
+      '2.2.4',
+      40,
+    )
   }
 }

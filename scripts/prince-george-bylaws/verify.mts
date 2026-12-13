@@ -83,6 +83,7 @@ if (
   replay.date !== observation.observed ||
   replay.exhibits.total !== history.exhibits.length ||
   replay.parcelComparison.unknownCodes !== 0 ||
+  replay.parcelComparison.crossCheck?.matchingCodes !== replay.parcelComparison.different ||
   !replay.applications.dpLocated
 )
   problems.push('Refresh dated municipal-backtest.json for this code and rule edition.')

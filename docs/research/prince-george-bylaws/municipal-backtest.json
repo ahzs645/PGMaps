@@ -1,8 +1,8 @@
 {
-  "edition": "a8735312164a7b8c538e3b8b8388a69796e777ce96f2c2889559c770f0d7ef3d",
-  "date": "2026-12-12",
-  "sourceFile": "b7f23667d47a8eef687d032cc0efeffe760c067381c4301609b10e24de8d10d3",
-  "built": "2026-12-13T00:21:31.390958+00:00",
+  "edition": "8520cf8c1d1e5e7ebbc87ee33c4cfd65c36d772d99eb0ea8a07a43cea248c982",
+  "date": "2026-12-13",
+  "sourceFile": "434ff0f037661f23b8808ccd2eab42c4d4eb8d840c5fb1aecb4727e02af9c1b6",
+  "built": "2026-12-13T21:56:38.987612+00:00",
   "sources": {
     "zones": {
       "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Land_Use_Planning/FeatureServer/1",
@@ -11,7 +11,7 @@
     },
     "lots": {
       "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Cadastre/FeatureServer/6",
-      "ordered_feature_sha256": "770fce0dcb527f35f1ddadeb661b2fffb3f2c95772dafb08db3e561ce1f80531",
+      "ordered_feature_sha256": "3ae9421fb69612a35f76e0d9f3e440ac7e4b5514f35dae91e3852c10a27f2cd4",
       "records": 33074
     },
     "servicing": {
@@ -51,23 +51,23 @@
     },
     "permit": {
       "url": "https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Building_Permit_Applications/FeatureServer/3/query",
-      "records": 13252,
-      "ordered_feature_sha256": "99adb3db3f7118f9a85918832ceaa515372fd734c1501dc57108be33c7c75b01"
+      "records": 13257,
+      "ordered_feature_sha256": "9c5af086b03153d325d8250b6b8191e89568410f48d1f414d8d4c7c0a7f00193"
     },
     "subdivision": {
       "url": "https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Subdivision_Permits/FeatureServer/2/query",
       "records": 328,
-      "ordered_feature_sha256": "db5ec81952fa89cca4ab771b0ef8ec37e6e69e049ff27f4f247e3c55d27044e2"
+      "ordered_feature_sha256": "9d3a7065e9cb2910093673815b9772a9ad7d76c9a5352bb457399c62d1f29d07"
     },
     "planning": {
       "url": "https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Current_Planning_Applications/FeatureServer/1/query",
       "records": 1669,
-      "ordered_feature_sha256": "6592187fb3633c251dd992418005c05750993b054dfe58c1e530e715c279887f"
+      "ordered_feature_sha256": "0ff86dbbdcf7c50fccf9829fd8250118023ea1b49b58c3241a00a1f1fb1791bb"
     }
   },
   "parcelComparison": {
     "features": 33074,
-    "withPid": 32877,
+    "withPid": 32879,
     "materialSplit": 761,
     "noMaterialZone": 60,
     "missingField": 231,
@@ -76,6 +76,20 @@
     "different": 148,
     "unknownCodes": 0,
     "queueDigest": "b1ae72ee4a8bde6c53a7e7bf550c4f1f0be6b94a37afb4f823325495489e2454",
+    "crossCheck": {
+      "checked": 148,
+      "matchingCodes": 148,
+      "withoutNumericPid": 6,
+      "planReferences": 3,
+      "otherIdentifiers": 3,
+      "suffixOnly": 4,
+      "reversalsWithPlanReference": 1,
+      "reversalsWithMinimumsWithheld": 1
+    },
+    "unknownFieldCodes": {
+      "AF0-1": 1,
+      "AF0-2": 1
+    },
     "noCommon": 24,
     "cutoffFit": {
       "absent": 63,
@@ -167,14 +181,14 @@
       "BUILDING PERMIT - MULT FAMILY": {
         "records": 781,
         "uniqueLocation": 139,
-        "completedWithDate": 97,
-        "routed": 97
+        "completedWithDate": 99,
+        "routed": 99
       },
       "BUILDING PERMIT- SINGLE FAMILY": {
-        "records": 5063,
-        "uniqueLocation": 3078,
-        "completedWithDate": 2204,
-        "routed": 2204
+        "records": 5066,
+        "uniqueLocation": 3081,
+        "completedWithDate": 2205,
+        "routed": 2205
       },
       "DEMOLITION PERMIT": {
         "records": 289,
@@ -183,10 +197,10 @@
         "routed": 144
       },
       "PLUMBING PERMIT": {
-        "records": 4707,
-        "uniqueLocation": 2367,
-        "completedWithDate": 1833,
-        "routed": 1833
+        "records": 4709,
+        "uniqueLocation": 2369,
+        "completedWithDate": 1836,
+        "routed": 1836
       },
       "SIGN PERMIT": {
         "records": 963,

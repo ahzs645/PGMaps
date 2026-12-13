@@ -33,11 +33,4 @@ export async function readParcelMapArea(pid: string, signal: AbortSignal): Promi
   return { status: 'found', squareMetres, plan: record.PLAN_NUMBER?.trim() || null }
 }
 
-export function areaCutoffsDiffer(assessment: number, parcelMap: number): boolean {
-  return (
-    assessment <= 280 !== parcelMap <= 280 ||
-    assessment >= 281 !== parcelMap >= 281 ||
-    assessment < 4050 !== parcelMap < 4050 ||
-    assessment <= 4050 !== parcelMap <= 4050
-  )
-}
+export { areaCutoffsDiffer } from './municipal/comparison'

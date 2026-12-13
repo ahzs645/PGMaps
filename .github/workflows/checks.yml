@@ -259,7 +259,7 @@ jobs:
       - name: Fetch public municipal replay outside the checkout
         run: python scripts/prince-george-bylaws/sample_municipal.py "$RUNNER_TEMP/municipal"
       - name: Replay applications, zoning and Council exhibits
-        run: npm run municipal:backtest -- "$RUNNER_TEMP/municipal/replay.json" municipal-replay.json --compare
+        run: npm run municipal:backtest -- "$RUNNER_TEMP/municipal/replay.json" municipal-replay.json --compare --geometry
       - uses: actions/upload-artifact@v4
         if: always()
         with:

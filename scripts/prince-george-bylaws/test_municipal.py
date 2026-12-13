@@ -2,10 +2,16 @@ import json
 import unittest
 
 from build_municipal import numeric
+from cadastre import cadastral_pid
 from monitor import OUT, TRACKED, compare, inventory, preserve_dates, source_id
 
 
 class MunicipalTests(unittest.TestCase):
+    def test_cadastral_pid(self):
+        self.assertEqual(cadastral_pid(" 001234567 "), "001234567")
+        for token in (None, 123456789, "12345678", "1234567890", "EPS3221", "123 45678", "１２３４５６７８９"):
+            self.assertIsNone(cadastral_pid(token))
+
     def test_only_identical_observations_retain_previous_dates(self):
         old = dict(observed="2026-12-10", inventory="a", records=1, documents={"1": "b"}, catalogue="c")
         step = dict(old, observed="2026-12-12")

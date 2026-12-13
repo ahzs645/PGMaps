@@ -198,7 +198,9 @@ describe('parcel bylaw screen', () => {
     expect(areaCutoffsDiffer(280.99, 281)).toBe(true)
     expect(areaCutoffsDiffer(4049.99, 4050)).toBe(true)
     expect(areaCutoffsDiffer(4050, 4050.01)).toBe(true)
-    expect(areaCutoffsDiffer(281.01, 4049.99)).toBe(false)
+    expect(areaCutoffsDiffer(3999.99, 4000)).toBe(true)
+    expect(areaCutoffsDiffer(281.01, 3999.99)).toBe(false)
+    expect(areaCutoffsDiffer(4000, 4049.99)).toBe(false)
   })
 
   it('measures the published Schedule J tiers without counting the inner tier twice', () => {

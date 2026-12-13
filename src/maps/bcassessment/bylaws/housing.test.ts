@@ -36,6 +36,9 @@ describe('small-scale housing interactions', () => {
   })
 
   it('flags the City wording at 4,050 m² and suppresses the band above the statutory cutoff', () => {
+    expect(reviewHousing(parcel(3999.99))?.areaNote).toBeUndefined()
+    for (const area of [4000, 4025, 4049.99]) expect(reviewHousing(parcel(area))?.areaNote).toContain('4,000 m²')
+    expect(reviewHousing(parcel(4050.01))?.areaNote).toContain('exceeds')
     expect(reviewHousing(parcel(4050))?.areaNote).toContain('exemption begins above 4,050 m²')
     expect(reviewHousing(parcel(4051))).toMatchObject({
       areaBand: null,

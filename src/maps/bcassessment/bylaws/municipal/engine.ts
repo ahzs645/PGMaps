@@ -12,8 +12,8 @@ import {
   projectSchema,
   verifyCatalogue,
 } from './model'
-import { housingForm, screenZone } from './zoning'
-import { zoningOptions } from './comparison'
+import { housingForm, screenZone, screenSplit } from './zoning'
+import { areaCutoffsDiffer, zoningOptions } from './comparison'
 import contracts from './contracts.json'
 import { screenPermits } from './permits'
 
@@ -129,6 +129,21 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
         '1',
         36,
       )
+    const fabric = site.parcelMapArea
+    if (fabric?.status === 'found' && areaCutoffsDiffer(site.parcelArea, fabric.squareMetres))
+      add(
+        'identity.area',
+        'conflict',
+        'Mapped areas cross a housing threshold',
+        'Assessment footprint ' +
+          Number(site.parcelArea.toFixed(2)) +
+          ' m². ParcelMap BC ' +
+          Number(fabric.squareMetres.toFixed(2)) +
+          ' m². The footprint may cover multiple lots. Confirm the legal lot and survey before relying on the comparison. Neither map supplies a project measurement.',
+        '7850',
+        '5.18.1',
+        78,
+      )
     if (comparison?.disagreement || comparison?.incomplete) {
       const city = site.cityZoning!
       add(
@@ -143,7 +158,7 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
           city.records +
           '. Confirm the signed schedule, amendments and surveyed location. Each scenario is conditional.',
         '7850',
-        '2.2.4, 2.3.4',
+        '2.2.1–2.2.4',
         40,
       )
     }
@@ -155,11 +170,11 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
         [
           (zoning?.notes ?? []).join(' '),
           zones.length > 1
-            ? 'Review every zone separately. Apply the most restrictive applicable subdivision standards and locate each building on the surveyed plan.'
+            ? 'Multiple readings alone do not establish a split. For a confirmed split, treat the zone line as a property line. Check each portion and building. Apply the largest applicable minimum or smallest applicable maximum subdivision area to the lot or portion being created.'
             : 'Confirm current Schedule A coverage.',
         ].join(' '),
         '7850',
-        '2.2.4, 2.3.4',
+        '2.2.1–2.2.4',
         40,
       )
     }
@@ -178,10 +193,10 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
       add(
         'scope.' + row.number,
         'conflict',
-        'Bylaw ' + row.number + ' · Text and exhibit differ',
+        'Bylaw ' + row.number + (row.number === '9436' ? ' · Check district lot' : ' · Check Plan 30943'),
         row.number === '9436'
           ? 'District Lot 243 in the text differs from DL 2433 on Appendix A. Check the signed record.'
-          : 'Verify the Plan 30943 exception against Appendix A and the site-specific text.',
+          : 'Section 1(a) says “Except Plan 30943” but Appendix A shows Lot 1, DL 4030, Plan 30943 split between AR1 and AR2. Confirm the signed extent. Check the separate animal-use exception in § 9.3.7(4) independently.',
         '7850',
         'List of amendments',
         row.page,
@@ -244,7 +259,17 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
           41,
         )
       } else {
-        for (const code of zones) screenZone(zoneContext, c, code)
+        const areas = zones.map((code) => screenZone(zoneContext, c, code))
+        const aligned =
+          zoning?.status === 'mapped' &&
+          !!site.cityZoning &&
+          !comparison?.incomplete &&
+          !comparison?.disagreement &&
+          zoneOptions.every(
+            (o) => o.sources.includes('City footprint') && o.sources.includes('Assessment footprint'),
+          ) &&
+          !findings.some((f) => f.status === 'conflict')
+        screenSplit(zoneContext, areas, aligned)
       }
       screenPermits(ctx, zones, zoneContext)
       add(

@@ -45,3 +45,14 @@ export function zoningOptions(site: Site, history: History, date: string) {
   const incomplete = !!city && (city.records !== 1 || !city.attribute.length || !city.mapped.length)
   return { options: [...options].map(([code, sources]) => ({ code, sources: [...sources] })), disagreement, incomplete }
 }
+
+// Include both printed readings of § 5.18 as well as the statutory boundaries.
+export function areaCutoffsDiffer(assessment: number, parcelMap: number): boolean {
+  return (
+    assessment <= 280 !== parcelMap <= 280 ||
+    assessment >= 281 !== parcelMap >= 281 ||
+    assessment < 4000 !== parcelMap < 4000 ||
+    assessment < 4050 !== parcelMap < 4050 ||
+    assessment <= 4050 !== parcelMap <= 4050
+  )
+}

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import shapely
 from audit_zoning_exhibits import compare, load, projected
+from cadastre import cadastral_pid
 from refresh_parcel_audits import (
     CADASTRE,
     ROOT,
@@ -118,10 +119,9 @@ def main():
     rows = []
     for lot, polygon in zip(lots, parcels, strict=True):
         v = lot["properties"]
-        pid = v["ParcelID"] or ""
         rows.append(
             {
-                "pid": pid if pid.isdecimal() and len(pid) == 9 else None,
+                "pid": cadastral_pid(v["ParcelID"]),
                 "area": round(polygon.area, 2),
                 "field": sorted(
                     {s.strip() for s in (v["Zoning"] or "").split(";") if s.strip()}

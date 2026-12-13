@@ -1,0 +1,15 @@
+{
+  "sourceFile": "434ff0f037661f23b8808ccd2eab42c4d4eb8d840c5fb1aecb4727e02af9c1b6",
+  "assessmentSha256": "40c19112317051cc5cf526245495958b96d9cd153a2282b191cf0ca2a32fe99f",
+  "assessmentRecords": 30634,
+  "differencesChecked": 148,
+  "result": {
+    "differentFromBoth": 10,
+    "noAssessmentMatch": 28,
+    "sameAsCadastralField": 5,
+    "sameAsCityFootprint": 97,
+    "noNumericPid": 6,
+    "multipleAssessmentRecords": 2
+  },
+  "method": "One record per PID in both sources. Same City zoning polygons, assessment footprint instead of City footprint. No legal determination."
+}

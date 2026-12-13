@@ -1,3 +1,4 @@
+import { recheck } from './recheck.mts'
 import { createHash } from 'node:crypto'
 import { cutoffFit, materialZones } from '../../src/maps/bcassessment/bylaws/municipal/comparison.ts'
 import { dirname, join } from 'node:path'
@@ -58,6 +59,7 @@ assert.equal(data.exhibits.length, history.exhibits.length)
 const date = observation.observed
 const empty: History = { amendments: [], exhibits: [] }
 const zones = new Set<string>()
+const unmappedFieldCodes = new Map<string, number>()
 const count = {
   features: data.parcels.length,
   withPid: 0,
@@ -133,6 +135,9 @@ function compareZones(site: Site, row: Row, mapped: string[], feature: number) {
 }
 for (const [feature, row] of data.parcels.entries()) {
   if (row.pid) count.withPid++
+  for (const code of row.field)
+    if (!Object.prototype.hasOwnProperty.call(catalogue.zones, baseZone(code)))
+      unmappedFieldCodes.set(code, (unmappedFieldCodes.get(code) ?? 0) + 1)
   const site = siteFor(row)
   const r = evaluate(catalogue, site, { date, work: ['subdivision', 'principal'] }, empty)
   if (!r.zones.length) assert(r.findings.some((v) => v.id === 'zone' && v.status === 'missing'))
@@ -281,6 +286,9 @@ const raw = read(join(dirname(file), 'zones.json')) as {
 }
 assert.equal(raw.metadata.ordered_feature_sha256, data.sources.zones.ordered_feature_sha256)
 const spatial = raw.features.map((f) => ({ feature: f, extent: boundsOf(f.geometry) }))
+const crossCheck = process.argv.includes('--geometry')
+  ? recheck(dirname(file), data.sources.lots, spatial, discrepanciesByFeature)
+  : undefined
 const discrepancies: object[] = []
 let gaps = 0,
   days = 0,
@@ -348,6 +356,8 @@ const summary = {
   parcelComparison: {
     ...count,
     queueDigest,
+    crossCheck,
+    unknownFieldCodes: Object.fromEntries([...unmappedFieldCodes].sort()),
     noCommon: discrepanciesByFeature.filter((v) => v.noCommon).length,
     cutoffFit: fitCounts,
     sensitivity,

@@ -60,9 +60,12 @@ export function reviewHousing(parcel: ParcelScreen): HousingReview | null {
   const size = parcel.parcelArea
   const areaBand = zoneLinks.length && size <= 4050 ? (size <= 280 ? 3 : 4) : null
   let areaNote: string | undefined
-  if (zoneLinks.length && Math.round(size) === 4050) {
+  if (zoneLinks.length && size >= 4000 && size < 4050) {
     areaNote =
-      'The measured area rounds to 4,050 m². The City clause uses less than 4,050 m², while the statutory parcel-size exemption begins above 4,050 m². Confirm the legal area and City interpretation.'
+      'City § 5.18.1(b) pairs 0.4 ha (4,000 m²) with 4,050 m². The mapped area falls between the two strict cutoffs. Confirm legal area and the local interpretation before applying a unit limit.'
+  } else if (zoneLinks.length && size === 4050) {
+    areaNote =
+      'The measured area is 4,050 m². The City clause uses less than 4,050 m², while the statutory parcel-size exemption begins above 4,050 m². Confirm the legal area and City interpretation.'
   } else if (zoneLinks.length && size > 4050) {
     areaNote =
       'The mapped area exceeds 4,050 m², the statutory parcel-size exemption threshold. Verify the legal parcel area.'

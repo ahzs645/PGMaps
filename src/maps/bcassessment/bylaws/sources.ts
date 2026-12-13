@@ -103,7 +103,7 @@ const SUBDIVISION: Readonly<Record<string, { section: string; minimum: string; r
     section: '10.6.4',
     minimum: '650 m² generally, 500 m² single detached, 325 m² for one attached side-by-side unit',
     review:
-      'The width clause lists a 17 m general minimum and 15 m for single detached housing alongside a 12 m maximum. Verify how the City applies these widths.',
+      'Site minima are 17 m generally, 15 m for single detached and 8.5 m for one side-by-side attached unit. Check the separate 12 m maximum lot width. Confirm how these measurements apply to the proposed site.',
   },
   RT2: {
     section: '10.7.4',

@@ -98,6 +98,20 @@ describe('public edition and date controls', () => {
       ).toEqual([])
     }
   })
+  it('keeps the 9591 map conflict distinct from the animal-use exception', () => {
+    const pid = history.amendments.find((row) => row.number === '9591')!.matches[0].pid
+    const f = evaluate(
+      c,
+      { ...site('AR1'), pid },
+      { date, work: ['subdivision'], numbers: { area: 500 } },
+      history,
+    ).findings
+    expect(find(f, 'scope.9591')).toMatchObject({
+      status: 'conflict',
+      detail: expect.stringMatching(/Except Plan 30943.*Appendix A.*9.3.7/),
+    })
+    expect(field(f, 'area.min')?.status).toBe('review')
+  })
   it('flags adopted map conflicts independently of the cadastral label', () => {
     for (const [number, expected, actual] of [
       ['9435', 'RM2', 'RT1'],
@@ -213,7 +227,7 @@ describe('zoning', () => {
     expect(
       field(run('RS4', { work: ['accessory'], numbers: { accessoryArea: 61, width: 8 } }), 'accessoryArea.max')?.status,
     ).toBe('outside')
-    expect(find(run('RT1', { work: ['subdivision'] }), 'RT1.width')?.status).toBe('conflict')
+    expect(find(run('RT1', { work: ['subdivision'] }), 'RT1.width')?.status).toBe('review')
   })
 })
 describe('municipal permit referrals', () => {
@@ -510,5 +524,165 @@ describe('extracted scalar boundary regression', () => {
         }
       }
     expect(tested).toBeGreaterThanOrEqual(2004)
+  })
+})
+
+describe('questions resolved from the printed zoning provisions', () => {
+  const subdivision: Partial<Project> = { work: ['subdivision'], form: 'single', numbers: { area: 1000, width: 25 } }
+  it('retains the City combined code without inferring permission for qualified uses', () => {
+    expect(baseZone('C1lc')).toBe('C1')
+    expect(find(run('C1lc', { use: 'retail, cannabis' }), 'C1lc.use')).toMatchObject({
+      status: 'review',
+      detail: expect.stringContaining('C1c'),
+    })
+    expect(find(run('AF0-1'), 'AF0-1.unknown')).toMatchObject({
+      status: 'missing',
+      page: 38,
+      detail: expect.stringContaining('letter O'),
+    })
+    for (const code of ['AF0-1', 'AF0-2', 'AFO-1', 'AFO-2', 'Z18', 'C9r', 'RS5c']) expect(baseZone(code)).toBe(code)
+    for (const zone of ['AR3', 'RS1', 'RS2']) {
+      const use = 'housing, manufactured'
+      expect(find(run(zone, { use }), zone + '.use')?.detail).toContain('Required designation ' + zone + 'm')
+      expect(find(run(zone + 'm', { use }), zone + 'm.use')?.detail).not.toContain('differs')
+    }
+  })
+  it('carries conflicting area sources into saved review without filling in a project measurement', () => {
+    const input = {
+      ...site(),
+      parcelArea: 4001.60653,
+      parcelMapArea: { status: 'found' as const, squareMetres: 276.3572, plan: null },
+    }
+    const out = evaluate(c, input, { date, work: ['principal'], answers }, history)
+    expect(find(out.findings, 'identity.area')?.status).toBe('conflict')
+    expect(out.project.numbers.area).toBeUndefined()
+    const reloaded = savedInputs(out)
+    const findings = evaluate(
+      c,
+      reloaded.site,
+      { ...reloaded.project, numbers: { area: 500, units: 4 } },
+      history,
+    ).findings
+    expect(find(findings, 'RS2.units')).toMatchObject({ status: 'review', conditionalStatus: 'within' })
+    expect(
+      find(
+        evaluate(c, { ...input, parcelArea: 280 }, { date, work: ['principal'] }, history).findings,
+        'identity.area',
+      ),
+    ).toBeUndefined()
+  })
+  it('tests the minimum independently of actual area and respects definite exclusions', () => {
+    for (const area of [280, 281, 3999, 4000, 4049.99]) {
+      const f = run('AR3', { answers, numbers: { area, units: 4 } })
+      expect(find(f, 'AR3.eligibility')?.detail).toContain('subdivision minimum (§ 5.18.1(d))')
+      expect(find(f, 'AR3.areaReadings')?.detail).toContain(
+        area <= 280 ? '3 dwellings (outside)' : '4 dwellings (within)',
+      )
+      expect(find(f, 'AR3.units')).toBeUndefined()
+    }
+    for (const [area, water] of [
+      [4050, true],
+      [4025, false],
+    ] as const) {
+      const f = run('AR3', { answers: { ...answers, water }, numbers: { area, units: 4 } })
+      expect(find(f, 'AR3.eligibility')?.status).toBe('review')
+      expect(find(f, 'AR3.areaReadings')).toBeUndefined()
+      expect(find(f, 'AR3.units')?.status).toBe('outside')
+    }
+  })
+  it('checks a small positive Schedule K intersection separately from contact', () => {
+    for (const overlap of ['small', 'edge'] as const) {
+      const input = {
+        ...site(),
+        scheduleK: {
+          assessment: { coverage: 'full', overlap, squareMetres: overlap === 'small' ? 1 : 0, pages: [1] },
+          city: null,
+        },
+      } as Site
+      const f = evaluate(
+        c,
+        input,
+        { date, work: ['principal'], answers: { ...answers, schedule: false }, numbers: { area: 500, units: 4 } },
+        history,
+      ).findings
+      expect(find(f, 'RS2.eligibility')?.status).toBe(overlap === 'small' ? 'conflict' : 'review')
+      expect(find(f, 'RS2.units')?.status).toBe(overlap === 'small' ? undefined : 'outside')
+    }
+  })
+  it('compares RT1 site minima separately from the lot maximum', () => {
+    const f = run('RT1', { ...subdivision, numbers: { width: 15, lotWidth: 12 }, answers: { sameWidth: false } })
+    expect(field(f, 'width.min')).toMatchObject({ status: 'review', detail: expect.stringContaining('minimum 15') })
+    expect(field(f, 'lotWidth.max')).toMatchObject({ status: 'review', detail: expect.stringContaining('maximum 12') })
+    expect(find(f, 'RT1.width')?.status).toBe('review')
+    expect(find(run('RT1', { ...subdivision, answers: { sameWidth: true } }), 'RT1.width')?.status).toBe('conflict')
+    const attached = run('RT1', {
+      ...subdivision,
+      form: 'two',
+      numbers: { width: 9, lotWidth: 9 },
+      answers: { sameWidth: true, attached: true },
+    })
+    expect(find(attached, 'RT1.width')?.status).toBe('review')
+    expect(field(attached, 'width.min')?.detail).toContain('minimum 8.5')
+  })
+  it('holds only affected individual-lot comparisons for subdivision exceptions', () => {
+    const check = (zone: string, a: Project['answers']) => run(zone, { ...subdivision, answers: a })
+    for (const a of [
+      { strataLot: true },
+      { strataLot: true, planMeetsMinimums: true },
+      { airSpaceParcel: true },
+      { specialSubdivision: true },
+    ]) {
+      const f = check('Z11', a)
+      expect(field(f, 'area.min')).toBeUndefined()
+      expect(field(f, 'width.min')).toBeUndefined()
+      expect(field(f, 'area.max')?.status).toBe('within')
+      expect(find(f, 'Z11.subdivision.exceptions')?.status).toBe('review')
+    }
+    expect(field(check('Z11', { strataLot: true, planMeetsMinimums: false }), 'area.min')?.status).toBe('outside')
+    expect(field(check('AR3', { strataLot: true, planMeetsMinimums: true }), 'area.min')?.status).toBe('outside')
+    expect(field(check('RS1', { dedication: true }), 'area.max')?.status).toBe('within')
+    for (const zone of ['RS1', 'Z14']) {
+      const f = check(zone, { consolidation: true, appendix8050: false })
+      expect(field(f, 'area.max')).toBeUndefined()
+      expect(field(f, 'area.min')).toBeUndefined()
+      expect(field(f, 'width.min')).toBeDefined()
+    }
+  })
+  it('treats a possible strata plan as a prompt, without assuming the proposed lot type', () => {
+    const input = { ...site('Z11'), legal: { lot: '1', plan: 'EPS1234', districtLot: '1' } }
+    const screen = (a: Project['answers']) => evaluate(c, input, { date, ...subdivision, answers: a }, history).findings
+    expect(field(screen({}), 'area.min')).toBeUndefined()
+    expect(field(screen({ strataLot: false }), 'area.min')?.status).toBe('outside')
+  })
+  it('computes conditional area bounds only for an evidenced split with aligned sources', () => {
+    const codes = ['RS1', 'RS2']
+    const screen = (
+      attribute = codes,
+      evidence = 'Survey, test only',
+      a: Project['answers'] = { splitApplies: true },
+    ) =>
+      evaluate(
+        c,
+        { ...site(codes.join('/')), cityZoning: { attribute, mapped: codes, records: 1 } },
+        { date, ...subdivision, evidence, answers: a, numbers: { area: 800, width: 25 } },
+        history,
+      ).findings
+    expect(find(screen(), 'zone.split.min')).toMatchObject({
+      status: 'review',
+      conditionalStatus: 'outside',
+      detail: expect.stringContaining('845 m²'),
+    })
+    expect(find(screen(), 'zone.split.max')).toMatchObject({
+      status: 'review',
+      conditionalStatus: 'within',
+      detail: expect.stringContaining('2000 m²'),
+    })
+    for (const f of [
+      screen(['RS1']),
+      screen(codes, ''),
+      screen(codes, 'survey', {}),
+      screen(codes, 'survey', { splitApplies: true, consolidation: true }),
+    ])
+      expect(find(f, 'zone.split.min')).toBeUndefined()
   })
 })
