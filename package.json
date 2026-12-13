@@ -196,7 +196,9 @@
     "legal:verify": "node scripts/legal-rules/build-packs.mjs --check && npm run legal:coverage-book:check && npm run legal:thresholds && npm run legal:solver -- --changes && vitest run src/lib/legal packages/legal-rules/tests src/pages/block-planning/review/oldGrowth.test.ts src/pages/block-planning/review/datedOrders.test.ts src/pages/block-planning/oldForest/mackenzie.test.ts --maxWorkers=4",
     "legal:ready": "npm run legal:verify && npm run legal:date && npm run legal:thresholds -- --require-reviewed",
     "legal:date": "tsx scripts/legal-rules/check-review-date.mts",
-    "legal:backtest-results": "tsx scripts/legal-rules/backtest-results.mts"
+    "legal:backtest-results": "tsx scripts/legal-rules/backtest-results.mts",
+    "tree-lab:sync": "node --import tsx scripts/forestry/smartimposter-models.ts --sync",
+    "tree-lab:road": "node scripts/forestry/tree-views/live-stream.mjs"
   },
   "dependencies": {
     "@ahzs645/legalkit": "file:vendor/legalkit",
