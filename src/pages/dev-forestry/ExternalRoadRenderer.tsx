@@ -205,7 +205,7 @@ export function ExternalRoadRenderer({
       if (!listening) return
       const pose = poseRef.current
       const place = pose ?? current?.origin
-      if (place) post(engineEnvironment(environmentRef.current, place, new Date()))
+      if (place) post(engineEnvironment(environmentRef.current, place, new Date(), renderer))
     }
     const sendRenderOptions = () => {
       if (listening && engineAccepts(accepts, ACCEPTS_RENDER_OPTIONS))

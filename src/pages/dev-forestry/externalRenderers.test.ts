@@ -153,6 +153,23 @@ describe('an engine on a site of its own', () => {
 })
 
 describe('engine environment', () => {
+  it.each([
+    ['pgmaps', 0],
+    ['worldgen', -0.1],
+    ['nanite', 0.5],
+    ['smartimposter', -0.5],
+  ] as const)('resolves Tree Lab lighting for %s without changing the sky or stacking manual stops', (id, stops) => {
+    const when = new Date('2026-06-21T14:00:00Z')
+    const site = { lng: -122.75, lat: 53.9 }
+    const choice = { ...DEFAULT_ENGINE_ENVIRONMENT, time: '07:00', exposureStops: 'tree-lab' as const }
+    const neutral = { ...choice, exposureStops: 0 }
+    const base = engineEnvironment(neutral, site, when, id)
+    expect(engineEnvironment(choice, site, when, id)).toEqual({ ...base, exposureStops: stops })
+    expect(engineEnvironment({ ...choice, exposureStops: 1 }, site, when, id)).toEqual({ ...base, exposureStops: 1 })
+    expect(engineEnvironmentKey(choice, id)).toBe(engineEnvironmentKey({ ...choice, exposureStops: stops }, id))
+    expect(engineEnvironmentKey(choice, id) === engineEnvironmentKey(neutral, id)).toBe(id === 'pgmaps')
+  })
+
   it('sends bounded exposure compensation independently of the sun and clock', () => {
     const today = new Date('2026-11-26T20:00:00Z')
     const place = { lng: -122.7, lat: 53.9 }

@@ -56,6 +56,12 @@ For a clear sky from Worldgen's first frame, start Vite with `VITE_FORESTRY_WORL
 
 The worker probe requires at least three timing samples before it records the drive. It waits for three more compositor samples on either side of the tile release and, for Worldgen and Nanite, two fresh queue reports. On software adapters that take several seconds per frame, use a slower drive such as `PGMAPS_TREE_DRIVE_MS=120000` so the recorder can sample each third of the movement. Allow up to 15 minutes for the fixture's first worker build on these machines.
 
+## Checking the Tree Lab exposure preset
+
+Set `PGMAPS_TEST_EXPOSURE=1` on the road checks above. On a worker, the probe holds the final camera still, selects **Tree Lab**, switches to **+1 stop**, then restores **0 stops**. It checks the exposure ratio reported by the worker against the requested stops, the sun angles, the camera and the scene and tile messages. It waits for fresh frames before saving `-tree-lab.png`, `-plus-one-stop.png` and `-neutral.png`. Compare those files with `-settled.png` at the same position. Use a fresh browser context for the neutral starting exposure.
+
+Native PGMaps is the unchanged reference. Its check captures the loaded forest at both stations. For the separate comparison at three times of day, see [Tree Lab lighting](../../../docs/forestry-tree-lighting.md).
+
 ## Interactive native measurements
 
 Fixed cameras on the road view, each measured the same way, so a change to how the stand is drawn

@@ -6294,7 +6294,7 @@ function DevForestryVisuals({
         height: canvas.clientHeight,
         pixelRatio: canvas.width / canvas.clientWidth,
       },
-      environment: engineEnvironment(drive.engineEnvironment, eye, createdAt),
+      environment: engineEnvironment(drive.engineEnvironment, eye, createdAt, drive.renderer),
       createdAt,
       forest,
       elevation: ground,
@@ -7164,11 +7164,12 @@ function DevForestryVisuals({
         phase,
         optionsKey: engineCaptureOptionsKey(engineBrowserOptions.render[engine]),
         // Drawn again under another sky: a figure keeps the light and weather it was drawn under.
-        environmentKey: engineEnvironmentKey(drive.engineEnvironment),
+        environmentKey: engineEnvironmentKey(drive.engineEnvironment, engine),
       }),
       viewId,
       viewName: phase ? `${name}, before harvest` : name,
       engine,
+      environment: drive.engineEnvironment,
       renderOptions: { ...engineBrowserOptions.render[engine] },
       ...(phase ? { phase } : {}),
       work: {

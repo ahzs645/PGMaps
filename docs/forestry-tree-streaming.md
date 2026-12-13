@@ -16,7 +16,7 @@ PGMaps builds one background scene from the road view's existing terrain and inv
 
 ## Light and evidence
 
-The external previews now offer exposure from −1 to +2 stops under View options. A stop doubles or halves the exposure of the lit image. The selected clock and sun direction still determine what casts shadows. The PGMaps assessment reads its own terrain, forms and sightlines.
+Under **View options → Trees → Exposure**, choose [Tree Lab](forestry-tree-lighting.md) for a renderer-specific correction measured in low sunlight, or choose a fixed value from −1 to +2 stops. The default is 0 stops. A stop doubles or halves the exposure of the lit image. The selected clock and sun direction still determine what casts shadows. The PGMaps assessment reads its own terrain, forms and sightlines.
 
 Nanite's live preview restores diffuse sky light to the shaded foliage in its coarse canopy and stand impostors. The added light follows the environment's hemisphere light. At the same Purden Lake station, the far canopy crop went from mean luma 16 to 60 on a 255-point scale with the sun at 13.7° and default exposure. The sky crop stayed at 202. Worldgen's canopy at the same camera measured 70. Final capture class passes use their existing colours.
 

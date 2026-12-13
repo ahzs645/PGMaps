@@ -283,7 +283,10 @@ function useCaptureBridge(
               },
             )
         }
-        post(engineEnvironment(environmentRef.current, scene.origin, new Date()))
+        // The queued engine can differ from the live one. Keep the scene and the separate light message in sync.
+        const light = engineEnvironment(environmentRef.current, scene.origin, new Date(), engine)
+        scene = { ...scene, environment: light }
+        post(light)
         // The package's numbers go as buffers handed over, not copied, and a page that still draws this very
         // package is sent its key alone (`scenePosting.ts`); an engine that takes neither gets the plain package.
         const compatible = sceneForEngine(scene, accepts)
@@ -381,7 +384,7 @@ export function useBackgroundRenders(input: {
   const { helloRef, handleRef } = useCaptureBridge(
     channel,
     engine,
-    input.environment,
+    (running ?? next)?.job.environment ?? input.environment,
     (engine ? input.renderOptions?.[engine] : null) ?? DEFAULT_ENGINE_RENDER_OPTIONS,
   )
   const runRef = useRef(input.run)

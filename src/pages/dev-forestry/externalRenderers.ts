@@ -258,8 +258,8 @@ export type EngineEnvironmentChoice = {
   visibilityKm: number
   /** Wind over water, m/s: 0 a mirror, 2–4 a ripple, 8+ whitecaps (Cox–Munk roughness). */
   windMs?: number
-  /** Exposure compensation for the preview's lit image, in stops. */
-  exposureStops?: number
+  /** Absolute manual stops, or the Tree Lab setting for whichever renderer draws this view. */
+  exposureStops?: number | 'tree-lab'
   /** `via`: the consultants' convention (dark olive canopy, mirror lakes, little haze); `photo`: a photo's look. */
   look?: EngineLook
 }
@@ -268,6 +268,21 @@ export type EngineLook = 'via' | 'photo'
 
 /** A visibility this far or farther means no haze at all: engines draw no aerial perspective. */
 export const NO_HAZE_KM = 1000
+
+// Relative to the native eight-view cards. These affect the lit image only.
+// See docs/forestry-tree-lighting.md for the fixed-camera comparisons.
+export const TREE_LAB_EXPOSURE: Readonly<Record<RoadRendererId, number>> = {
+  pgmaps: 0,
+  worldgen: -0.1,
+  nanite: 0.5,
+  smartimposter: -0.5,
+}
+
+function exposureFor(choice: EngineEnvironmentChoice, renderer: RoadRendererId) {
+  const stops = choice.exposureStops
+  if (stops === 'tree-lab') return TREE_LAB_EXPOSURE[renderer]
+  return typeof stops === 'number' && Number.isFinite(stops) ? Math.max(-1, Math.min(2, stops)) : undefined
+}
 
 export const DEFAULT_ENGINE_ENVIRONMENT: EngineEnvironmentChoice = {
   date: null,
@@ -289,7 +304,7 @@ export const DEFAULT_ENGINE_ENVIRONMENT: EngineEnvironmentChoice = {
  * choice as made, so a date left as today stays "today". Cloud is read as `engineEnvironment` sends it (full in
  * overcast, rain and snow). Defaults fill what an older choice lacks.
  */
-export function engineEnvironmentKey(choice: EngineEnvironmentChoice): string {
+export function engineEnvironmentKey(choice: EngineEnvironmentChoice, renderer: RoadRendererId = 'pgmaps'): string {
   const value = { ...DEFAULT_ENGINE_ENVIRONMENT, ...choice }
   const cloud = value.weather === 'clear' ? value.cloudCover : 1
   return [
@@ -303,7 +318,7 @@ export function engineEnvironmentKey(choice: EngineEnvironmentChoice): string {
     cloud,
     value.visibilityKm,
     value.windMs ?? 0,
-    value.exposureStops ?? 0,
+    exposureFor(choice, renderer) ?? 0,
     value.look ?? 'via',
   ].join(':')
 }
@@ -458,7 +473,9 @@ export function engineEnvironment(
   choice: EngineEnvironmentChoice,
   place: { lng: number; lat: number },
   today: Date,
+  renderer: RoadRendererId = 'pgmaps',
 ): EngineEnvironment {
+  const exposureStops = exposureFor(choice, renderer)
   const timeZone = knownZone(choice.timeZone) ? choice.timeZone : siteTimeZone(place)
   const dateMatch =
     /^(\d{4})-(\d{2})-(\d{2})$/.exec(choice.date ?? '') ?? /^(\d{4})-(\d{2})-(\d{2})$/.exec(localDate(today, timeZone))!
@@ -497,9 +514,7 @@ export function engineEnvironment(
           ? Math.min(1, Math.max(0, choice.cloudCover))
           : DEFAULT_ENGINE_ENVIRONMENT.cloudCover,
     windMs: Number.isFinite(choice.windMs) ? Math.min(20, Math.max(0, choice.windMs!)) : 0,
-    ...(typeof choice.exposureStops === 'number' && Number.isFinite(choice.exposureStops)
-      ? { exposureStops: Math.max(-1, Math.min(2, choice.exposureStops)) }
-      : {}),
+    ...(exposureStops === undefined ? {} : { exposureStops }),
     look: choice.look === 'photo' ? 'photo' : 'via',
     visibilityKm:
       Number.isFinite(choice.visibilityKm) && choice.visibilityKm > 0
