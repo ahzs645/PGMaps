@@ -106,7 +106,7 @@ describe('background renders', () => {
     expect(engineWindow.postMessage.mock.calls.some(([data]) => data.type === 'pgmaps-capture')).toBe(false)
     await act(async () => renderer.unmount())
   })
-  it('posts the queued quality snapshot through the progress wrapper after the scene is ready', async () => {
+  it('posts the queued quality and lighting even after the live settings change', async () => {
     const seen: { current: ReturnType<typeof useBackgroundRenders> | null } = { current: null }
     function Host(): ReactNode {
       const renders = useBackgroundRenders({
@@ -135,16 +135,23 @@ describe('background renders', () => {
         createNodeMock: (element) => (element.type === 'iframe' ? { contentWindow: engineWindow } : null),
       })
     })
-    const queued = { ...job, renderOptions: { ...DEFAULT_ENGINE_RENDER_OPTIONS, dissolvePixels: 8 } }
+    const queued: RenderJob = {
+      ...job,
+      environment: { ...DEFAULT_ENGINE_ENVIRONMENT, exposureStops: 'tree-lab' },
+      renderOptions: { ...DEFAULT_ENGINE_RENDER_OPTIONS, dissolvePixels: 8 },
+    }
     await act(async () => seen.current!.enqueue([queued]))
-    queued.renderOptions.dissolvePixels = 1
+    queued.renderOptions!.dissolvePixels = 1
+    queued.environment!.exposureStops = 1
     await act(async () =>
       send('http://localhost:8460', { type: 'pgmaps-engine-hello', accepts: ['render-options-v1'] }),
     )
     await act(async () => send('http://localhost:8460', { type: 'pgmaps-engine-ready' }))
-    const posted = engineWindow.postMessage.mock.calls
-      .map(([data]) => data)
-      .find((data) => data.type === 'pgmaps-capture')
+    const messages = engineWindow.postMessage.mock.calls.map(([data]) => data)
+    const lighting = messages.find((data) => data.type === 'pgmaps-environment')
+    expect(lighting).toMatchObject({ exposureStops: -0.1 })
+    expect(messages.find((data) => data.type === 'pgmaps-scene').scene.environment).toEqual(lighting)
+    const posted = messages.find((data) => data.type === 'pgmaps-capture')
     expect(posted.renderOptions).toMatchObject({ dissolvePixels: 8, dissolveMode: 'relative' })
     expect(posted.canopyCutoffPx).toBe(8)
     expect(posted.renderOptions).not.toBe(queued.renderOptions)

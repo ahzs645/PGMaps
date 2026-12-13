@@ -60,3 +60,25 @@ export function caughtUp(probe, generation, prior) {
     !probe.errors.length
   )
 }
+
+// A worker can acknowledge the light while the canvas still shows an old frame.
+// Compare display luma across the whole canvas because exposure affects the whole image.
+export function checkExposureFrames({ settled, lab, adjusted, restored }, stops) {
+  const mean = ({ width, height, channels, data }) => {
+    if (width !== settled.width || height !== settled.height || channels < 3)
+      throw new Error('Exposure frames need matching RGB dimensions')
+    let sum = 0
+    for (let i = 0; i < data.length; i += channels)
+      sum += data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722
+    return sum / (width * height)
+  }
+  const baseline = mean(settled)
+  const preset = mean(lab)
+  const manual = mean(adjusted)
+  const reset = mean(restored)
+  // Allow small changes from moving foliage. The preset must be distinguishable from that drift.
+  const signal = (preset - baseline) * Math.sign(stops)
+  if (!(signal > Math.abs(reset - baseline))) throw new Error('Tree Lab exposure did not change and reset as expected')
+  if (!(manual > Math.max(baseline, preset, reset))) throw new Error('Manual +1 stop did not brighten the view')
+  return { baseline, preset, manual, reset }
+}

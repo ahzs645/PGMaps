@@ -14,6 +14,7 @@ import {
   ENGINE_WIND,
   ENGINE_WEATHER,
   SITE_TIME_ZONES,
+  TREE_LAB_EXPOSURE,
   localDate,
   ROAD_RENDERERS,
   roadRendererUnavailable,
@@ -176,6 +177,7 @@ export function RoadViewOptions({
   const setEngineBrowserOptions = useSetEngineBrowserOptions()
   const setEnvironment = (change: Partial<EngineEnvironmentChoice>) =>
     onDriveChange({ engineEnvironment: { ...drive.engineEnvironment, ...change } })
+  const labStops = TREE_LAB_EXPOSURE[drive.renderer]
   const stillWater = drive.renderer === 'smartimposter' && (drive.engineEnvironment.look ?? 'via') === 'via'
   /**
    * The date, time and clock the light is drawn for (`engineEnvironment`): another engine's sun, or PGMaps' trees under
@@ -566,15 +568,31 @@ export function RoadViewOptions({
                       <option value="daylight">Kept to daylight</option>
                     </StyledSelect>
                   </Row>
-                  <Row label="Exposure">
+                  <Row
+                    label="Exposure"
+                    info={
+                      <InfoTip label="About engine exposure">
+                        Tree Lab adjusts the whole image for each renderer using a pine stand in low sunlight. Check the
+                        result at midday. Choose 0 stops to restore the original exposure. Lighting does not affect
+                        sightline measurements.
+                      </InfoTip>
+                    }
+                  >
                     <StyledSelect
                       aria-label="Engine exposure"
                       className={SELECT_CLASS}
                       value={drive.engineEnvironment.exposureStops ?? 0}
-                      onChange={(event) => setEnvironment({ exposureStops: Number(event.target.value) })}
+                      onChange={(event) => {
+                        const value = event.target.value
+                        setEnvironment({ exposureStops: value === 'tree-lab' ? value : Number(value) })
+                      }}
                     >
+                      <option value="tree-lab">
+                        Tree Lab ({labStops > 0 ? '+' : '−'}
+                        {Math.abs(labStops)} EV)
+                      </option>
                       <option value={-1}>−1 stop</option>
-                      <option value={0}>Default</option>
+                      <option value={0}>0 stops</option>
                       <option value={1}>+1 stop</option>
                       <option value={2}>+2 stops</option>
                     </StyledSelect>

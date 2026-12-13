@@ -203,9 +203,9 @@ export function ExternalRoadRenderer({
     }
     const sendEnvironment = () => {
       if (!listening) return
-      const pose = poseRef.current
-      const place = pose ?? current?.origin
-      if (place) post(engineEnvironment(environmentRef.current, place, new Date()))
+      // Keep the site used by the scene's initial light. A drive moves the eye while the stand stays put.
+      const place = current?.origin ?? poseRef.current
+      if (place) post(engineEnvironment(environmentRef.current, place, new Date(), renderer))
     }
     const sendRenderOptions = () => {
       if (listening && engineAccepts(accepts, ACCEPTS_RENDER_OPTIONS))

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { transitionScore, caughtUp } from './transition.mjs'
+import { transitionScore, caughtUp, checkExposureFrames } from './transition.mjs'
 const rgb = (v) => ({ width: 8, height: 8, channels: 4, data: new Uint8Array(256).fill(v) })
 const rect = { x: 0.5, y: 0, width: 0.5, height: 1 }
 test('counts only excursions inside the road view and localizes an exposed hole', () => {
@@ -39,4 +39,15 @@ test('RGB and RGBA compositor frames can alternate without changing the sampled 
   three.data.fill(255, 12, 15)
   assert.equal(transitionScore(image, three, image, rect).flashShare, 1 / 32)
   assert.throws(() => transitionScore(image, three, image, { ...rect, x: 1 }))
+})
+
+test('checks visible exposure changes in both directions and a return to the original brightness', () => {
+  const frames = { settled: rgb(80), lab: rgb(76), adjusted: rgb(115), restored: rgb(81) }
+  const means = checkExposureFrames(frames, -0.1)
+  assert.ok(Math.abs(means.preset - 76) < 1e-6)
+  assert.doesNotThrow(() => checkExposureFrames({ ...frames, lab: rgb(93) }, 0.5))
+  assert.throws(() => checkExposureFrames(frames, 0.5), /Tree Lab/)
+  assert.throws(() => checkExposureFrames({ ...frames, lab: rgb(80) }, -0.1), /Tree Lab/)
+  assert.throws(() => checkExposureFrames({ ...frames, restored: rgb(76) }, -0.1), /reset/)
+  assert.throws(() => checkExposureFrames({ ...frames, adjusted: rgb(80) }, -0.1), /Manual/)
 })

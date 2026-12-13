@@ -15,6 +15,7 @@
  */
 import { Atom } from 'effect/reactivity'
 
+import type { EngineEnvironmentChoice } from '../externalRenderers'
 import { parseEngineRenderOptions, type EngineRenderOptions } from '../engineRenderOptions'
 import {
   estimateRender,
@@ -40,6 +41,8 @@ export type RenderJob = {
   work: RenderWork
   /** Frozen when enqueued; changing live quality does not alter a queued final image. */
   renderOptions?: EngineRenderOptions
+  /** Keep the lighting used by the figure cache key, even if the live view changes. */
+  environment?: EngineEnvironmentChoice
 }
 
 export type RenderJobState = {
@@ -102,6 +105,7 @@ export function queuedJobs(
         (job): RenderJobState => ({
           job: {
             ...job,
+            ...(job.environment ? { environment: { ...job.environment } } : {}),
             ...(job.renderOptions ? { renderOptions: parseEngineRenderOptions(job.renderOptions) } : {}),
           },
           status: 'waiting',

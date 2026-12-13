@@ -7,7 +7,7 @@ import { nativeDrive } from './native.mjs'
 import { roadFixture } from './fixture.mjs'
 import { chromium } from 'playwright'
 import { expect } from '@playwright/test'
-import { caughtUp, transitionScore } from './transition.mjs'
+import { caughtUp, checkExposureFrames, transitionScore } from './transition.mjs'
 import { decode } from 'fast-png'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
@@ -72,7 +72,17 @@ await page.addInitScript((id) => {
   const WorkerClass = window.Worker
   const post = WorkerClass.prototype.postMessage
   const workers = new WeakSet()
-  const probe = { scenes: [], ready: [], sent: [], applied: [], stats: [], errors: [], defer: false, pending: [] }
+  const probe = {
+    lights: [],
+    scenes: [],
+    ready: [],
+    sent: [],
+    applied: [],
+    stats: [],
+    errors: [],
+    defer: false,
+    pending: [],
+  }
   window.treeProbe = probe
   window.addEventListener('webglcontextlost', () => probe.errors.push('Road view lost its WebGL context'), true)
   window.Worker = new Proxy(WorkerClass, {
@@ -95,6 +105,7 @@ await page.addInitScript((id) => {
     },
   })
   WorkerClass.prototype.postMessage = function (data, ...args) {
+    if (workers.has(this) && data?.type === 'pgmaps-environment') probe.lights.push(data)
     if (workers.has(this) && data?.type === 'pgmaps-scene' && data.scene) {
       probe.scenes.push({
         time: performance.now(),
@@ -271,11 +282,13 @@ try {
     expect(result.start.distance).toBe(start)
     expect(result.start.pitch, 'expected the camera to face the stand').toBeGreaterThan(70)
     // Measure the rendered stand without the overlaid controls, status or attribution.
-    const mask = await page.addStyleTag({
-      content: `
+    const hideControls = () =>
+      page.addStyleTag({
+        content: `
     [data-testid="visuals-road-view"] * {visibility:hidden!important}
     [data-testid="visuals-road-view"] [data-testid="road-view-engine"] canvas {visibility:visible!important}`,
-    })
+      })
+    const mask = await hideControls()
     const warm = (await state()).stats.filter((s) => s.treeTiles?.count > 0 && s.drawn > 0)
     const timings = warm
       .map((s) => s.frameMs ?? s.queue?.completionLatencyMs)
@@ -412,7 +425,7 @@ try {
     result.settled = await camera()
     expect(result.settled.distance).toBe(start + 1000)
     expect(result.settled.pitch, 'settled camera lost the stand').toBeGreaterThan(70)
-    await screenshot('settled')
+    const settledFrame = await screenshot('settled')
     await mask.evaluate((style) => style.remove())
     const first = frames.findIndex((f) => f.time >= release)
     result.release = { generation, release, first, recorded: frames.length }
@@ -500,15 +513,60 @@ try {
     )
     if (process.env.PGMAPS_TEST_EXPOSURE === '1') {
       const original = end.stats.at(-1).sun
-      await select('Engine exposure', '+1 stop')
-      await expect
-        .poll(async () => (await state()).stats.at(-1)?.sun?.exposure, { timeout: 30000 })
-        .toBeCloseTo(2 * original.exposure, 1)
-      const bright = await state()
-      expect(bright.scenes).toEqual(end.scenes)
-      expect(bright.stats.at(-1).sun.drawnElevation).toBe(original.drawnElevation)
-      await screenshot('plus-one-stop')
-      result.exposure = { original, adjusted: bright.stats.at(-1).sun }
+      const stops = { worldgen: -0.1, nanite: 0.5, smartimposter: -0.5 }[engine]
+      const images = { settled: decode(settledFrame) }
+      const measureExposure = async (option, ev, tag) => {
+        // Worldgen reports two decimal places. Both the starting and the resulting values are rounded.
+        const factor = 2 ** ev
+        const tolerance = (engine === 'worldgen' ? 0.005 : 0.0005) * (1 + factor) + 1e-6
+        const expected = original.exposure * factor
+        const first = (await state()).stats.length
+        await select('Engine exposure', option)
+        // A worker can report the new exposure while the old image is still in the GPU queue.
+        await expect
+          .poll(
+            async () => {
+              const readings = (await state()).stats
+                .slice(first)
+                .filter((s) => Math.abs(s.sun?.exposure - expected) <= tolerance)
+              if (engine === 'smartimposter') return readings.length >= 3
+              return readings.at(-1)?.queue?.completed - readings[0]?.queue?.completed >= 3
+            },
+            { timeout: fixture ? 180000 : 30000 },
+          )
+          .toBe(true)
+        const current = await state()
+        const sun = current.stats.at(-1).sun
+        expect(current.lights.at(-1)).toEqual({ ...end.lights.at(-1), exposureStops: ev })
+        expect(Math.abs(sun.exposure - expected)).toBeLessThanOrEqual(tolerance)
+        expect(sun.drawnElevation).toBe(original.drawnElevation)
+        expect(sun.drawnAzimuth).toBe(original.drawnAzimuth)
+        expect(current.scenes).toEqual(end.scenes)
+        expect(current.sent).toEqual(end.sent)
+        expect(await camera()).toEqual(result.settled)
+        const hidden = await hideControls()
+        try {
+          images[tag] = decode(await screenshot(tag))
+        } finally {
+          await hidden.evaluate((style) => style.remove())
+        }
+        return sun
+      }
+      result.exposure = {
+        original,
+        lab: await measureExposure(/^Tree Lab/, stops, 'tree-lab'),
+        adjusted: await measureExposure('+1 stop', 1, 'plus-one-stop'),
+        restored: await measureExposure('0 stops', 0, 'neutral'),
+      }
+      result.frameLuma = checkExposureFrames(
+        {
+          settled: images.settled,
+          lab: images['tree-lab'],
+          adjusted: images['plus-one-stop'],
+          restored: images.neutral,
+        },
+        stops,
+      )
     }
     console.log(
       `${name} ${samples.length} composited frames, ${end.sent.length} tile messages, ${end.scenes.length} scene builds`,
