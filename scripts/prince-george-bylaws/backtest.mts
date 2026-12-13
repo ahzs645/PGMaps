@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { cutoffFit, materialZones } from '../../src/maps/bcassessment/bylaws/municipal/comparison.ts'
 import { dirname, join } from 'node:path'
 import { boundsOf, extentsIntersect, type CityFeature } from '../../src/maps/bcassessment/bylaws/cityLayers.ts'
 import { toAlbers } from '../../src/lib/geo/albersOverlay.ts'
@@ -84,7 +86,51 @@ function siteFor(row: Row): Site {
   return { address: '', pid: row.pid, parcelArea: row.area, outsideCity: false, overlays, notes: [] }
 }
 const scenarioCounts = { RS2: 0, Z9: 0, Z19: 0, Z14: 0, RM9: 0 }
-const discrepanciesByFeature: { feature: number; pid: string | null; attribute: string[]; mapped: string[] }[] = []
+const discrepanciesByFeature: {
+  feature: number
+  pid: string | null
+  attribute: string[]
+  mapped: string[]
+  fit: string
+  noCommon: boolean
+  reversal: boolean
+}[] = []
+const sensitivity = [
+  [0, 0],
+  [5, 0],
+  [5, 0.001],
+  [5, 0.005],
+  [5, 0.01],
+  [5, 0.02],
+  [5, 0.05],
+].map(([floor, share]) => ({ floor, share, gains: 0, losses: 0, empty: 0 }))
+const fitCounts = { absent: 0, order: 0, possible: 0 }
+const changedAtHalfPercent: { feature: number; effect: string }[] = []
+function compareZones(site: Site, row: Row, mapped: string[], feature: number) {
+  const attribute = row.field
+  const noCommon = !attribute.some((code) => mapped.includes(code))
+  const fit = cutoffFit(attribute, row.layers.zones)
+  fitCounts[fit]++
+  const sample = evaluate(
+    catalogue,
+    { ...site, cityZoning: { attribute, mapped, records: 1 } },
+    { date, work: ['subdivision'], form: 'single', numbers: { area: 1000, width: 25 } },
+    empty,
+  )
+  assert(sample.findings.some((f) => f.id === 'zone.cadastre' && f.status === 'conflict'))
+  for (const code of [...attribute, ...mapped]) assert(sample.zones.includes(code))
+  const result = (code: string, key: string) =>
+    sample.findings.find((f) => f.id.startsWith(code + '.subdivision.') && f.id.endsWith(key))?.conditionalStatus
+  const reversal =
+    attribute.length === 1 &&
+    mapped.length === 1 &&
+    ['area.min', 'width.min'].some((key) => {
+      const a = result(attribute[0], key),
+        b = result(mapped[0], key)
+      return (a === 'within' && b === 'outside') || (a === 'outside' && b === 'within')
+    })
+  discrepanciesByFeature.push({ feature, pid: row.pid, attribute, mapped, fit, noCommon, reversal })
+}
 for (const [feature, row] of data.parcels.entries()) {
   if (row.pid) count.withPid++
   const site = siteFor(row)
@@ -101,6 +147,17 @@ for (const [feature, row] of data.parcels.entries()) {
   if (!row.field.length) count.missingField++
   if (row.field.length && material.length) {
     count.compared++
+    const agreed = row.field.join('|') === material.join('|')
+    for (const trial of sensitivity) {
+      const next = materialZones(row.layers.zones, row.area, trial.floor, trial.share)
+      const match = row.field.join('|') === next.join('|')
+      if (!next.length) trial.empty++
+      if (match !== agreed) {
+        const effect = match ? 'gains' : 'losses'
+        trial[effect]++
+        if (trial.share === 0.005) changedAtHalfPercent.push({ feature, effect })
+      }
+    }
     if (material.length === 1 && row.field.length === 1 && material[0] === row.field[0]) {
       // Hold the mapped parcel fixed and vary synthetic facts only. Never score these as actual permit outcomes.
       const code = material[0]
@@ -148,7 +205,7 @@ for (const [feature, row] of data.parcels.entries()) {
     if (row.field.join('|') === material.join('|')) count.equal++
     else {
       count.different++
-      discrepanciesByFeature.push({ feature, pid: row.pid, attribute: row.field, mapped: material })
+      compareZones(site, row, material, feature)
     }
   }
   for (const id of ids) {
@@ -160,7 +217,14 @@ for (const [feature, row] of data.parcels.entries()) {
 }
 const classes: Record<string, { records: number; uniqueLocation: number; completedWithDate: number; routed: number }> =
   {}
-const varianceRows: { feature: number; completed: string; zones: string[]; pid: string | null }[] = []
+const varianceRows: {
+  feature: number
+  completed: string
+  zones: string[]
+  pid: string | null
+  application: number
+  status: string
+}[] = []
 const matchedFeatures = new Set<number>()
 let beforeConsolidation = 0,
   dpBeforePlan = 0
@@ -174,31 +238,35 @@ function route(a: App): [Project['work'][number], string] | undefined {
   if (a.kind.startsWith('BUILDING PERMIT')) return ['principal', 'building']
 }
 const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' })
-for (const a of data.applications) {
+for (const [application, a] of data.applications.entries()) {
   const tally = (classes[a.kind] ??= { records: 0, uniqueLocation: 0, completedWithDate: 0, routed: 0 })
   tally.records++
   if (a.parcel === null) continue
   tally.uniqueLocation++
   const site = siteFor(data.parcels[a.parcel])
-  if (a.status !== 'COMPLETED' || !a.completed) continue
-  tally.completedWithDate++
+  if (!a.completed) continue
   const completed = day.format(new Date(a.completed))
-  if (a.kind === 'DEVELOPMENT VARIANCE PERMIT') {
+  if (a.kind === 'DEVELOPMENT VARIANCE PERMIT' && ['COMPLETED', 'DENIED'].includes(a.status)) {
     const row = data.parcels[a.parcel]
     varianceRows.push({
+      application,
+      status: a.status,
       feature: a.parcel,
       completed,
       pid: row.pid,
-      zones: Object.keys(row.layers.zones).filter((k) => row.layers.zones[k] > Math.max(5, row.area * 0.01)),
+      zones: materialZones(row.layers.zones, row.area),
     })
   }
+  if (a.status !== 'COMPLETED') continue
+  tally.completedWithDate++
   const target = route(a)
   if (target) {
     if (completed < '2026-11-30') beforeConsolidation++
     matchedFeatures.add(a.parcel)
     const [work, rule] = target
     const result = evaluate(catalogue, site, { date, work: [work] }, empty)
-    if (result.findings.some((f) => f.id === rule && f.status === 'review')) tally.routed++
+    if (result.findings.some((f) => (f.id === rule || f.id.endsWith('.permit.' + rule)) && f.status === 'review'))
+      tally.routed++
     else throw Error('Missing referral for ' + a.kind)
   }
   if (a.kind === 'DEVELOPMENT PERMIT') {
@@ -265,6 +333,12 @@ const motions = read('docs/research/prince-george-bylaws/council-variances.json'
   approvalMotion: string
   checks: unknown[]
 }[]
+const completedRows = varianceRows.filter((v) => v.status === 'COMPLETED')
+const deniedRows = varianceRows.filter((v) => v.status === 'DENIED')
+const completedFeatures = new Set(completedRows.map((v) => v.feature))
+const deniedFeatures = new Set(deniedRows.map((v) => v.feature))
+const reviewOrder = discrepanciesByFeature.map((v) => v.feature)
+const queueDigest = createHash('sha256').update(JSON.stringify(reviewOrder)).digest('hex')
 const summary = {
   edition,
   date,
@@ -273,6 +347,13 @@ const summary = {
   sources: data.sources,
   parcelComparison: {
     ...count,
+    queueDigest,
+    noCommon: discrepanciesByFeature.filter((v) => v.noCommon).length,
+    cutoffFit: fitCounts,
+    sensitivity,
+    subdivisionReversals: discrepanciesByFeature.filter((v) => v.reversal).length,
+    trial:
+      'Single detached subdivision, 1000 m² and 25 m wide. Reversal of either minimum across two single codes. Hypothetical only.',
     singleCodeDifferences: discrepanciesByFeature.filter((row) => row.attribute.length === 1 && row.mapped.length === 1)
       .length,
     distinctCodes: zones.size,
@@ -293,8 +374,11 @@ const summary = {
     distinctRoutedFeatures: matchedFeatures.size,
     routedBeforeNov30Consolidation: beforeConsolidation,
     varianceCandidates: {
-      completed: varianceRows.length,
-      distinctFeatures: new Set(varianceRows.map((v) => v.feature)).size,
+      completed: completedRows.length,
+      distinctFeatures: completedFeatures.size,
+      denied: deniedRows.length,
+      totalFeatures: new Set(varianceRows.map((v) => v.feature)).size,
+      bothStatuses: [...deniedFeatures].filter((f) => completedFeatures.has(f)).length,
     },
     councilBenchmark: {
       motions: motions.length,
@@ -330,7 +414,12 @@ if (process.env.MUNICIPAL_QUEUE_FILE) {
         sourceFile: summary.sourceFile,
         featureIndex: 'zero-based replay.parcels',
         varianceRows,
+        changedAtHalfPercent,
         discrepanciesByFeature,
+        reconciliation: {
+          sourceFile: summary.sourceFile,
+          decisions: reviewOrder.map((feature) => ({ feature, authority: '', conclusion: '' })),
+        },
       },
       null,
       2,
@@ -368,6 +457,13 @@ if (process.argv.includes('--compare')) {
     count.noMaterialZone > prior.parcelComparison.noMaterialZone
   )
     throw Error('Review an increase in parcel discrepancies or unmapped features')
-  assert(varianceRows.length > 0, 'Variance source missing or no completed matches')
+  assert(completedRows.length > 0, 'Variance source missing or no completed matches')
+  if (prior.applications.varianceCandidates.denied) assert(deniedRows.length > 0, 'Missing denied variance records')
+  if (summary.sourceFile === prior.sourceFile && prior.parcelComparison.queueDigest) {
+    assert.equal(queueDigest, prior.parcelComparison.queueDigest)
+    assert.deepEqual(sensitivity, prior.parcelComparison.sensitivity)
+    assert.deepEqual(summary.applications.varianceCandidates, prior.applications.varianceCandidates)
+    assert.equal(summary.parcelComparison.subdivisionReversals, prior.parcelComparison.subdivisionReversals)
+  }
   assert.equal(summary.exhibits.materialGaps, prior.exhibits.materialGaps, 'Review changes in exhibit coverage')
 }

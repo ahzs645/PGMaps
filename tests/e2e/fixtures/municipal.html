@@ -14,6 +14,7 @@
       import '/src/index.css'
       import { MunicipalReview } from '/src/maps/bcassessment/bylaws/municipal/MunicipalReview.tsx'
       const screen = {
+        ...(location.search === '?conflict' ? { cityZoning: { attribute: ['AR3'], mapped: ['RS2'], records: 1 } } : {}),
         parcelArea: 510,
         notes: [],
         outsideCity: false,

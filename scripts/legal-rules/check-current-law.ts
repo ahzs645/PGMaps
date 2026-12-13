@@ -13,10 +13,11 @@
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync, mkdirSync, realpathSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
+import { ancientForest, scanPacket, scanProof } from './scan-review'
 import { parsePack } from '../../packages/legal-rules/src/contract'
 import { parseCurrentChecks } from '../../packages/legal-rules/src/currentChecks'
 import { currentReleases, decideCheck, releaseSources, type SourceReading } from '../../src/lib/legal/currentLaw'
@@ -32,8 +33,31 @@ const { values: args } = parseArgs({
     date: { type: 'string' },
     'dry-run': { type: 'boolean' },
     'orders-only': { type: 'boolean' },
+    'scan-packet': { type: 'string' },
+    'scan-review': { type: 'string' },
   },
 })
+const orderText = () => read('catalogue/orders/' + ancientForest + '.json')
+function lastScan() {
+  const checks = parseCurrentChecks(read('catalogue/current-checks.json')).checks
+  for (const check of checks.reverse()) {
+    const s = check.sources[ancientForest]
+    if (s && 'pdfSha256' in s) return s.pdfSha256
+  }
+  throw Error('No recorded scan for comparison.')
+}
+function external(file: string) {
+  const path = relative(root, realpathSync(file))
+  if (!isAbsolute(path) && !/^\.\.([\\/]|$)/.test(path)) throw Error('Keep scan evidence outside Git.')
+}
+if (args['scan-packet']) {
+  const path = args['scan-packet']
+  if (Object.keys(args).length !== 1) throw Error('Prepare the packet in a separate command.')
+  external(dirname(path))
+  writeFileSync(path, JSON.stringify(scanPacket(orderText(), lastScan()), null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+  console.log('Prepared a blank page review. No source check or confirmation recorded.')
+  process.exit(0)
+}
 const cacheRoot = args.cache
 if (!cacheRoot) throw Error('Give --cache, a download folder outside the repository.')
 mkdirSync(resolve(cacheRoot), { recursive: true })
@@ -44,6 +68,12 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }
 const on = z.iso.date().parse(args.date ?? today)
 if (on !== today && !args['dry-run']) throw Error('Only today’s fresh reads can be recorded.')
 const ordersOnly = args['orders-only']
+const scanPath = args['scan-review']
+if (scanPath) {
+  external(scanPath)
+  if (ordersOnly) throw Error('Scan review requires a full check.')
+}
+const proof = scanPath ? scanProof(JSON.parse(readFileSync(scanPath, 'utf8')), orderText(), lastScan(), on) : undefined
 
 const packs = readdirSync(join(legal, 'packs'))
   .filter((n) => n.endsWith('.json'))
@@ -98,7 +128,7 @@ const readings = JSON.parse(
   ).toString(),
 ) as Record<string, SourceReading>
 
-const check = decideCheck({ on, releases, catalogue, quotes, readings, previous })
+const check = decideCheck({ on, releases, catalogue, quotes, readings, previous, scanProof: proof })
 for (const [key, result] of Object.entries(check.releases))
   console.log(result.confirmed ? `confirmed  ${key}` : `NOT confirmed  ${key}\n    ${result.why.join('\n    ')}`)
 for (const [id, s] of Object.entries(check.sources))

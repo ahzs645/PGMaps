@@ -5,7 +5,7 @@ import { assess } from '../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type Pack } from '../../packages/legal-rules/src/contract'
 import profile from '../../packages/legal-rules/forestry-profile.json'
 import { covers, releaseLines, releaseOn } from '../../src/lib/legal/review/releaseHistory'
-import { rerunDatedBacktest } from './backtest-dates'
+import { datedBacktestSchema, rerunDatedBacktest } from './backtest-dates'
 
 const text = z.string().trim().min(1)
 const label = z.strictObject({
@@ -30,11 +30,50 @@ const panel = z.strictObject({
   professionalRole: text,
   reviewedOn: z.iso.date(),
   independentOfImplementation: z.literal(true),
+  cohort: z.enum(['calibration', 'held-out']).optional(),
+  recordedBeforeComparison: z.literal(true).optional(),
   labels: z.array(label).min(1),
 })
 
+/** Enumerate dated targets without loading the rule library or exposing claims, facts or findings. */
+export function prepareDeterminations(bytes: Buffer) {
+  const input = datedBacktestSchema.parse(JSON.parse(bytes.toString('utf8')))
+  if (new Set(input.cases.map((c) => c.caseNumber)).size !== input.cases.length) throw Error('Duplicate case number')
+  const labels = input.cases.flatMap((c) =>
+    Object.entries(c.dates).flatMap(([dateKind, date]) =>
+      Object.entries(c.passes).flatMap(([pass, scope]) =>
+        Array.from({ length: 1 + (scope.crossings?.length ?? 0) }, (_, ordinal) => ({
+          caseNumber: c.caseNumber,
+          dateKind,
+          date,
+          pass,
+          ordinal,
+          instrument: '',
+          rule: '',
+          outcome: '',
+          rationale: '',
+          evidenceReference: '',
+        })),
+      ),
+    ),
+  )
+  return {
+    format: 'pgmaps-independent-review/v1',
+    casesSha256: createHash('sha256').update(bytes).digest('hex'),
+    cohort: '',
+    recordedBeforeComparison: false,
+    reviewedBy: '',
+    professionalRole: '',
+    reviewedOn: '',
+    independentOfImplementation: false,
+    labels,
+  }
+}
+
 export function compareDeterminations(bytes: Buffer, raw: unknown, packs: Pack[], original = false) {
   const review = panel.parse(raw)
+  if (!!review.cohort !== !!review.recordedBeforeComparison || (original && review.cohort === 'calibration'))
+    throw Error('Record blind determinations for a single cohort.')
   if (createHash('sha256').update(bytes).digest('hex') !== review.casesSha256) throw Error('Evidence changed')
   const replay = rerunDatedBacktest(JSON.parse(bytes.toString('utf8')), packs, {
     useOriginalProfile: original,
@@ -43,6 +82,8 @@ export function compareDeterminations(bytes: Buffer, raw: unknown, packs: Pack[]
   const seen = new Set<string>()
   const covered = new Set<number>()
   const counts = { matched: 0, disagreed: 0, unrepresented: 0, outsideDates: 0, missingEvidence: 0, indeterminate: 0 }
+  let missedReviews = 0,
+    additionalReviews = 0
   for (const l of review.labels) {
     const key = JSON.stringify([l.caseNumber, l.dateKind, l.pass, l.ordinal, l.instrument, l.rule])
     if (seen.has(key)) throw Error('Duplicate target')
@@ -69,9 +110,17 @@ export function compareDeterminations(bytes: Buffer, raw: unknown, packs: Pack[]
       f.exception?.standing === l.exception?.standing
     )
       counts.matched++
-    else counts.disagreed++
+    else {
+      counts.disagreed++
+      if (l.outcome === 'review_required' && f.status !== 'review_required') missedReviews++
+      if (f.status === 'review_required' && (l.outcome === 'condition_not_triggered' || l.outcome === 'outside_scope'))
+        additionalReviews++
+    }
   }
   return {
+    cohort: review.cohort ?? 'unassigned',
+    missedReviews,
+    additionalReviews,
     caseCount: replay.caseCount,
     targets: seen.size,
     reviewRows: replay.rows.length,

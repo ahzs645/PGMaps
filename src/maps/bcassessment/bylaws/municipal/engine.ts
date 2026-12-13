@@ -13,6 +13,7 @@ import {
   verifyCatalogue,
 } from './model'
 import { housingForm, screenZone } from './zoning'
+import { zoningOptions } from './comparison'
 import contracts from './contracts.json'
 import { screenPermits } from './permits'
 
@@ -46,17 +47,6 @@ export function amendmentsAt(h: History, site: Site, date: string) {
     .sort((a, b) => b.adopted.localeCompare(a.adopted))
 }
 
-export function zoneCodes(site: Site) {
-  return [
-    ...new Set(
-      site.overlays
-        .find((o) => o.id === 'zoning' && (o.status === 'mapped' || o.status === 'review'))
-        ?.labels.filter((l) => l.squareMetres > 0.01)
-        .map((l) => l.name) ?? [],
-    ),
-  ]
-}
-
 export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
   verifyCatalogue(c)
   const project = projectSchema.parse(input)
@@ -77,7 +67,10 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
     project: { ...project, form: resolved },
     site,
     add: (id, status, title, detail, bylaw, clause, page) => {
-      findings.push({ id, status, title, detail, bylaw, clause, page })
+      const evidenceLevel = ['conflict', 'review', 'missing', 'unavailable'].includes(status)
+        ? 'unresolved'
+        : 'provisional'
+      findings.push({ id, status, title, detail, bylaw, clause, page, evidenceLevel })
     },
     need: (...names) => names.forEach((n) => fields.add(n)),
     ask: (...names) => names.forEach((n) => questions.add(n)),
@@ -99,7 +92,9 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
             row.districtLot === legal.districtLot &&
             row.plan === legal.plan,
         )
-  const zones = current ? zoneCodes(site) : []
+  const comparison = current ? zoningOptions(site, h, project.date) : undefined
+  const zoneOptions = comparison?.options ?? []
+  const zones = zoneOptions.map((o) => o.code)
   if (site.outsideCity)
     add(
       'jurisdiction',
@@ -134,6 +129,24 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
         '1',
         36,
       )
+    if (comparison?.disagreement || comparison?.incomplete) {
+      const city = site.cityZoning!
+      add(
+        'zone.cadastre',
+        comparison.disagreement ? 'conflict' : 'missing',
+        'City zoning sources',
+        'Parcel field · ' +
+          (city.attribute.join(', ') || 'unavailable') +
+          '. City footprint · ' +
+          (city.mapped.join(', ') || 'no material zone') +
+          '. Matching records · ' +
+          city.records +
+          '. Confirm the signed schedule, amendments and surveyed location. Each scenario is conditional.',
+        '7850',
+        '2.2.4, 2.3.4',
+        40,
+      )
+    }
     if (!zones.length || zoning?.status !== 'mapped' || zones.length > 1) {
       add(
         'zone',
@@ -195,6 +208,31 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
       )
     else {
       if (inferred && project.form === 'mixed') ctx.ask('mixedConfirmed')
+      const uncertain =
+        !!comparison?.incomplete ||
+        zones.length !== 1 ||
+        zoning?.status !== 'mapped' ||
+        findings.some((f) => f.status === 'conflict')
+      const zoneContext: Context = uncertain
+        ? {
+            ...ctx,
+            add(id, status, title, detail, bylaw, clause, page) {
+              const conditionalStatus =
+                status === 'within' || status === 'outside' || status === 'inactive' ? status : undefined
+              findings.push({
+                id,
+                title,
+                bylaw,
+                clause,
+                page,
+                detail,
+                status: conditionalStatus ? 'review' : status,
+                evidenceLevel: 'unresolved',
+                ...(conditionalStatus ? { conditionalStatus } : {}),
+              })
+            },
+          }
+        : ctx
       if (incompatible) {
         add(
           'form.conflict',
@@ -206,30 +244,9 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
           41,
         )
       } else {
-        const uncertain =
-          zones.length > 1 || zoning?.status !== 'mapped' || findings.some((f) => f.status === 'conflict')
-        const zoneContext: Context = uncertain
-          ? {
-              ...ctx,
-              add(id, status, title, detail, bylaw, clause, page) {
-                const hold = status === 'within' || status === 'outside'
-                add(
-                  id,
-                  hold ? 'review' : status,
-                  title,
-                  hold
-                    ? detail + ' · Confirm surveyed location, zone boundaries and amendments before comparing.'
-                    : detail,
-                  bylaw,
-                  clause,
-                  page,
-                )
-              },
-            }
-          : ctx
         for (const code of zones) screenZone(zoneContext, c, code)
       }
-      screenPermits(ctx, zones)
+      screenPermits(ctx, zones, zoneContext)
       add(
         'general',
         'review',
@@ -243,6 +260,7 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
   }
   const evidence = current
     ? {
+        cityZoning: site.cityZoning,
         legal: site.legal,
         capturedAt: site.capturedAt,
         area: site.parcelArea,
@@ -274,6 +292,7 @@ export function evaluate(c: Catalogue, site: Site, input: unknown, h: History) {
     address: site.address,
     current,
     zones,
+    zoneOptions,
     evidence,
     history,
     contractLeads,

@@ -1,5 +1,5 @@
 // Negative test only. No reviewer labels are derived for an actual project.
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,7 +41,18 @@ try {
       reviewedOn: observation.observed,
       reviewEvidence: fixture,
       dispositions: {},
-      cases: [{ caseId: fixture, determination: fixture, evidenceReference: fixture, site, project, expected }],
+      cases: [
+        {
+          cohort: 'held-out',
+          projectGroup: fixture,
+          caseId: fixture,
+          determination: fixture,
+          evidenceReference: fixture,
+          site,
+          project,
+          expected,
+        },
+      ],
     }),
     { mode: 0o600, flag: 'wx' },
   )
@@ -57,6 +68,26 @@ try {
   assert.match(result.stdout, /0 differences/)
   assert.match(result.stderr, /Missing independent zoning comparison for principal.within/)
   assert.match(result.stderr, /No matching professional determination for/)
+  assert.match(result.stderr, /Missing or mismatched City zoning decisions/)
+  const packet = JSON.parse(readFileSync(file, 'utf8'))
+  const refuse = (pattern: RegExp) => {
+    writeFileSync(file, JSON.stringify(packet))
+    const failed = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', 'scripts/prince-george-bylaws/verify.mts', '--ready'],
+      { env: { ...process.env, MUNICIPAL_REVIEW_FILE: file }, encoding: 'utf8' },
+    )
+    assert.equal(failed.status, 1)
+    assert.match(failed.stderr, pattern)
+    assert(!failed.stderr.includes(fixture))
+  }
+  packet.cases.push({ ...packet.cases[0], caseId: 'other', cohort: 'calibration' })
+  refuse(/Keep related projects/)
+  packet.cases[1].site = { ...site, pid: '000000002' }
+  refuse(/Keep related projects/)
+  packet.cases[1].projectGroup = 'unrelated'
+  packet.reconciliation = { sourceFile: 'unrelated', decisions: [] }
+  refuse(/Missing or mismatched City zoning decisions/)
   assert(![result.stdout, result.stderr].some((text) => text.includes(fixture) || text.includes(site.pid)))
 } finally {
   rmSync(folder, { recursive: true, force: true })

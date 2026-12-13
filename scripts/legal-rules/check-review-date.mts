@@ -1,4 +1,6 @@
 /** Report the stored windows used for a fresh case in each tool. No network or receipt writes. */
+import { readFileSync } from 'node:fs'
+import { refreshPlan } from '../../src/lib/legal/currentLaw'
 import { z } from 'zod'
 import { assess } from '../../packages/legal-rules/engine/evaluate'
 import { releaseKey } from '../../packages/legal-rules/src/contract'
@@ -9,7 +11,8 @@ import { RANGE_RELEASE } from '../../src/pages/block-planning/review/rangeReview
 import { readPacks } from './read-packs'
 
 if (process.argv.length > 3) throw Error('Pass one ISO date, or omit it for today in British Columbia.')
-const report = process.argv[2] === '--report'
+const plan = process.argv[2] === '--plan'
+const report = plan || process.argv[2] === '--report'
 const date = z.iso
   .date()
   .parse(
@@ -35,11 +38,21 @@ const releases = [...uses].map(([key, scopes]) => {
   return { key, scopes, window: releaseWindow(p), covered, rules: findings.length }
 })
 const gaps = releases.filter((r) => !r.covered)
+const catalogue = (name: string) =>
+  JSON.parse(readFileSync(new URL('../../packages/legal-rules/catalogue/' + name + '.json', import.meta.url), 'utf8'))
+const pending = plan
+  ? refreshPlan(
+      gaps.map((row) => byKey.get(row.key)!),
+      catalogue('sources').sources,
+      catalogue('rule-quotes'),
+    )
+  : undefined
 const total = (rows: typeof releases) => rows.reduce((n, r) => n + r.rules, 0)
 console.log(
   JSON.stringify(
     {
       date,
+      refreshPlan: pending,
       selectedReleases: releases.length,
       uncoveredReleases: gaps.length,
       selectedRules: total(releases),

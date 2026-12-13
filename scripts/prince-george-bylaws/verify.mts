@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { dirname } from 'node:path'
 import { existsSync, realpathSync, writeFileSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
@@ -85,6 +86,15 @@ if (
   !replay.applications.dpLocated
 )
   problems.push('Refresh dated municipal-backtest.json for this code and rule edition.')
+const reconciliationMatches = (value: { sourceFile: string; decisions: { feature: number }[] }) => {
+  const features = value.decisions.map((d) => d.feature).sort((a, b) => a - b)
+  return (
+    value.sourceFile === replay?.sourceFile &&
+    features.length === replay.parcelComparison.different &&
+    new Set(features).size === features.length &&
+    createHash('sha256').update(JSON.stringify(features)).digest('hex') === replay.parcelComparison.queueDigest
+  )
+}
 const unresolved = [
   ...c.register.filter((r) => r.missing).map((r) => r.number),
   ...new Set<string>(replay?.exhibits.discrepancies.map((e: { number: string }) => e.number) ?? []),
@@ -109,9 +119,41 @@ if (process.argv.includes('--prepare')) {
     })()
     if (!parsed.site.pid || !parsed.project.work.length || parsed.project.date !== observation.observed)
       throw Error('Select a project, PID and the latest observation date before exporting.')
-    return { evidenceReference: '', caseId: 'case-' + (i + 1), ...parsed, determination: '', expected: [] }
+    return {
+      cohort: '',
+      projectGroup: '',
+      evidenceReference: '',
+      caseId: 'case-' + (i + 1),
+      ...parsed,
+      determination: '',
+      expected: [],
+    }
   })
+  const queue = process.env.MUNICIPAL_QUEUE_FILE
+  if (queue && !outside(queue)) throw Error('Use a private queue outside the repository.')
+  const reconciliation = {
+    sourceFile: replay?.sourceFile,
+    decisions: [] as { feature: number; authority: string; conclusion: string }[],
+  }
+  if (queue) {
+    const raw = z
+      .object({
+        reconciliation: z.object({
+          sourceFile: z.string(),
+          decisions: z.array(z.object({ feature: z.number().int().nonnegative() })),
+        }),
+      })
+      .safeParse(read(queue))
+    if (!raw.success || !reconciliationMatches(raw.data.reconciliation))
+      throw Error('The zoning queue does not match the pinned replay.')
+    reconciliation.decisions = raw.data.reconciliation.decisions.map(({ feature }) => ({
+      feature,
+      authority: '',
+      conclusion: '',
+    }))
+  }
   const packet = {
+    reconciliation,
     edition,
     asOf: observation.observed,
     authoritativeSources: '',
@@ -148,10 +190,20 @@ const receipt = z.strictObject({
   reviewedOn: z.iso.date(),
   reviewEvidence: reference,
   dispositions: z.record(z.string(), reference),
+  reconciliation: z
+    .strictObject({
+      sourceFile: z.string(),
+      decisions: z.array(
+        z.strictObject({ feature: z.number().int().nonnegative(), authority: reference, conclusion: reference }),
+      ),
+    })
+    .optional(),
   cases: z
     .array(
       z.strictObject({
         caseId: reference,
+        cohort: z.enum(['calibration', 'held-out']),
+        projectGroup: reference,
         determination: reference,
         evidenceReference: reference,
         site: siteSchema,
@@ -166,6 +218,8 @@ const path = privateFile || research + 'municipal-public-review.json'
 if (privateFile && realpathSync(privateFile).startsWith(realpathSync('.') + '/'))
   throw Error('Keep private review evidence outside the checkout.')
 if (!existsSync(path)) {
+  if (replay?.parcelComparison.different)
+    problems.push('Reconcile ' + replay.parcelComparison.different + ' zoning records with dated City evidence.')
   problems.push('Missing independent professional cases and dated authoritative source review.')
   problems.push('Record authoritative dispositions for ' + unresolved.join(', ') + '.')
 } else {
@@ -175,6 +229,9 @@ if (!existsSync(path)) {
   if (review.reviewedOn < review.asOf || review.reviewedOn > today)
     problems.push('Review date outside the observation window.')
   for (const id of unresolved) if (!review.dispositions[id]) problems.push('Missing disposition for ' + id)
+  if (replay?.parcelComparison.different && (!review.reconciliation || !reconciliationMatches(review.reconciliation)))
+    problems.push('Missing or mismatched City zoning decisions for this replay.')
+  const assignments = new Map<string, string>()
   const unique = new Set<string>(),
     covered = new Set<string>()
   const families = new Set<string>()
@@ -190,6 +247,12 @@ if (!existsSync(path)) {
     )
       throw Error('Duplicate or out-of-scope case')
     unique.add(item.caseId)
+    for (const key of ['pid:' + item.site.pid, 'project:' + item.projectGroup.trim().toLowerCase()]) {
+      if (assignments.has(key) && assignments.get(key) !== item.cohort)
+        throw Error('Keep related projects and parcels in one cohort.')
+      assignments.set(key, item.cohort)
+    }
+    if (item.cohort === 'calibration') continue
     const actual = evaluate(c, item.site, item.project, history)
     if (new Set(item.expected.map((e) => e.id)).size !== item.expected.length) throw Error('Duplicate case finding')
     for (const e of item.expected) {
@@ -212,7 +275,12 @@ if (!existsSync(path)) {
     }
   }
   console.log(
-    unique.size + ' independently labelled cases, ' + decisions + ' findings, ' + differences + ' differences.',
+    review.cases.filter((item) => item.cohort === 'held-out').length +
+      ' held-out cases, ' +
+      decisions +
+      ' findings, ' +
+      differences +
+      ' differences.',
   )
   for (const family of ['principal', 'accessory', 'secondary', 'subdivision']
     .flatMap((scope) => [scope + '.within', scope + '.outside'])

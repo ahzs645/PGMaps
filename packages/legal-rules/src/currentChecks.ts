@@ -30,6 +30,13 @@ const orderSource = z.strictObject({
   textLayer: z.boolean(),
   quotes: z.number().int().nonnegative(),
   quotesFound: z.number().int().nonnegative(),
+  scanReview: z
+    .strictObject({
+      transcriptionSha256: z.string().regex(/^[a-f0-9]{64}$/),
+      reviewSha256: z.string().regex(/^[a-f0-9]{64}$/),
+      reviewedOn: date,
+    })
+    .optional(),
 })
 const notRead = z.strictObject({ notRead: z.string().min(1) })
 const releaseResult = z.union([

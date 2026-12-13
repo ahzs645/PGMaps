@@ -12,6 +12,7 @@ import {
   printedComparisons,
   printedPlacement,
   thresholdKey,
+  thresholdTreatment,
   thresholdUses,
   type ThresholdUse,
   unitProblems,
@@ -184,6 +185,20 @@ describe('thresholdFindingsReport', () => {
   const verdicts = packs.flatMap((p) => thresholdUses(p)).map((u) => judge(u, textFor(u)))
   const report = thresholdFindingsReport(verdicts, packs, readings, readings.classTables)
 
+  it('never applies a proposal as a decision or assigns an omitted tier', () => {
+    for (const r of [...readings.thresholds, ...readings.classTables]) {
+      if (r.status !== 'open') continue
+      const t = thresholdTreatment(r)
+      if (!('words' in r) || r.words === 'gap') expect(t.level).toBe('unresolved')
+      else if ('proposal' in r && r.proposal) expect(t.level).toBe('provisional')
+      expect(t.detail.trim()).not.toBe('')
+    }
+    for (const value of [10, 20]) {
+      const row = readings.thresholds.find((r) => r.key === 'bc.fppr:basal-retention:when:basal-pct@' + value)!
+      expect(thresholdTreatment({ ...row, status: 'open' }).detail).toContain('equality at ' + value + '%')
+      expect(thresholdTreatment({ ...row, status: 'open', proposal: undefined }).level).toBe('unresolved')
+    }
+  })
   it('is a findings report LegalKit reads back', () => {
     expect(decodeFindingsReport(encodeFindingsReport(report)).entries.length).toBe(report.entries.length)
   })

@@ -12,7 +12,7 @@ import { ZONING_EXHIBITS } from '../zoningExhibits'
 import { ZONING_AMENDMENTS } from '../zoningHistory'
 import url from './catalogue.json?url'
 import contracts from './contracts.json'
-import { evaluate, zoneCodes, type Review } from './engine'
+import { evaluate, type Review } from './engine'
 import {
   banks,
   forms,
@@ -101,7 +101,7 @@ function ProjectPanel({ c, site }: { c: Catalogue; site: Site }) {
   const valid = parsed.success
   const review = evaluate(c, site, valid ? p : { ...p, date: observation.observed, numbers: {} }, sources)
   const structures = ['principal', 'secondary', 'accessory']
-  const choices = usesFor(c, zoneCodes(site), p.role)
+  const choices = usesFor(c, review.zones, p.role)
   const update = (patch: Partial<Project>) => {
     setError('')
     set({ ...p, ...patch })
@@ -135,8 +135,9 @@ function ProjectPanel({ c, site }: { c: Catalogue; site: Site }) {
     <div className="mt-3 space-y-3">
       <p>
         Screen a proposal for <strong>{site.address || site.pid || 'this parcel'}</strong>. Public register checked{' '}
-        {observation.observed}. Findings are provisional. Confirm the signed bylaws, current amendments and permits with
-        the City.
+        {observation.observed}.{' '}
+        {globalThis.crypto?.subtle ? 'Verified catalogue digest.' : 'Catalogue digest unavailable.'} Findings are
+        provisional or unresolved. Confirm the signed bylaws, current amendments and permits with the City.
       </p>
       {notice && <InlineAlert>{notice}</InlineAlert>}
       {p.date !== vancouverDay() && review.current && (
@@ -415,6 +416,18 @@ function Findings({ review: r }: { review: Review }) {
         {r.current ? (r.zones.join(' / ') || 'Zoning unknown') + ' · ' : ''}
         {r.findings.length} findings
       </p>
+      {r.zoneOptions.length > 1 && (
+        <InlineAlert tone="warning">
+          Compare these alternatives separately. Confirm the applicable zone with Planning before using any comparison.
+          <ul>
+            {r.zoneOptions.map((o) => (
+              <li key={o.code}>
+                <strong>{o.code}</strong> · {o.sources.join(', ')}
+              </li>
+            ))}
+          </ul>
+        </InlineAlert>
+      )}
       {order.map((status) => {
         const group = r.findings.filter((f) => f.status === status)
         if (!group.length) return null
@@ -433,6 +446,10 @@ function Findings({ review: r }: { review: Review }) {
               {group.map((f, i) => (
                 <li key={f.id + i}>
                   <p className="font-semibold">{f.title}</p>
+                  <p>
+                    {f.evidenceLevel === 'provisional' ? 'Provisional' : 'Unresolved'}
+                    {f.conditionalStatus && ' · If this zone applies · ' + labels[f.conditionalStatus]}
+                  </p>
                   <p>{f.detail}</p>
                   <a
                     className={link}

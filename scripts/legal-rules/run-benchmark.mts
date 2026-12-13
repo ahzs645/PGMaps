@@ -1,7 +1,7 @@
-import { readFileSync, realpathSync } from 'node:fs'
-import { isAbsolute, relative, sep } from 'node:path'
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { dirname, isAbsolute, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { compareDeterminations, compareViews } from './benchmark'
+import { prepareDeterminations, compareDeterminations, compareViews } from './benchmark'
 import { readPacks } from './read-packs'
 const root = realpathSync(fileURLToPath(new URL('../../', import.meta.url)))
 const external = (path: string) => {
@@ -12,6 +12,14 @@ const external = (path: string) => {
 }
 const [mode, ...paths] = process.argv.slice(2)
 try {
+  if (mode === 'prepare' && paths.length === 2) {
+    const bytes = readFileSync(external(paths[0]))
+    external(dirname(paths[1]))
+    const template = prepareDeterminations(bytes)
+    writeFileSync(paths[1], JSON.stringify(template, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+    console.log('Prepared ' + template.labels.length + ' blank review rows outside Git.')
+    process.exit(0)
+  }
   const files = paths.map(external)
   if (new Set(files).size !== files.length) throw Error('Duplicate files')
   const library = readPacks()

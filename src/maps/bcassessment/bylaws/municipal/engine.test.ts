@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { cutoffFit, materialZones } from './comparison'
 import { evaluate, amendmentsAt } from './engine'
 import {
   observation,
@@ -105,12 +106,32 @@ describe('public edition and date controls', () => {
       const s = site(actual, ['zoning-exhibit-' + number + '-' + expected])
       Object.assign(s.overlays[1], { status: 'review', zoneDiscrepancy: [actual] })
       const result = evaluate(c, s, { date, work: ['principal'] }, history)
+      expect(result.zones).toEqual([actual, expected])
+      expect(result.zoneOptions[1].sources).toEqual(['Exhibit ' + number])
       expect(result.history.find((v) => v.number === number)?.targets).toContain(expected)
       expect(result.findings.some((v) => v.status === 'conflict')).toBe(true)
     }
   })
 })
 describe('zoning', () => {
+  it('distinguishes a missing code, a tie and a smaller zone filtered out of the audit', () => {
+    const areas = { AG: 5, RS2: 980, RS2m: 10 }
+    expect(materialZones(areas, 1000)).toEqual(['RS2'])
+    expect(materialZones(areas, 1000, 5, 0.005)).toEqual(['RS2', 'RS2m'])
+    expect(cutoffFit(['AG', 'RS2'], areas)).toBe('order')
+    expect(cutoffFit(['RS2'], { RS2: 20, RS1: 20 })).toBe('order')
+    expect(cutoffFit(['AG', 'P1'], areas)).toBe('absent')
+    expect(cutoffFit(['RS2', 'RS2m'], areas)).toBe('possible')
+  })
+  it.each([
+    ['RS1', 845, 20],
+    ['AR3', 4000, 35],
+  ] as const)('checks both subdivision minima for %s', (code, area, width) => {
+    for (const d of [-0.01, 0, 0.01]) {
+      const f = run(code, { work: ['subdivision'], form: 'single', numbers: { area: area + d, width: width + d } })
+      for (const id of ['area.min', 'width.min']) expect(field(f, id)?.status).toBe(d < 0 ? 'outside' : 'within')
+    }
+  })
   it('covers every zone and keeps stable cited checks', () => {
     expect(Object.keys(c.zones)).toHaveLength(68)
     for (const [code, z] of Object.entries(c.zones)) {
@@ -259,6 +280,49 @@ describe('municipal permit referrals', () => {
 })
 
 describe('portable municipal replay', () => {
+  it('retains conflicting field, map and conditional results through replay', () => {
+    const input = { ...site('AR3'), cityZoning: { mapped: ['AR3'], attribute: ['RS1'], records: 1 } }
+    const r = evaluate(
+      c,
+      input,
+      { date, work: ['subdivision'], form: 'single', numbers: { area: 1000, width: 25 } },
+      history,
+    )
+    expect(r.zones).toEqual(['AR3', 'RS1'])
+    expect(find(r.findings, 'zone.cadastre')).toMatchObject({ status: 'conflict', evidenceLevel: 'unresolved' })
+    for (const [code, result] of [
+      ['AR3', 'outside'],
+      ['RS1', 'within'],
+    ]) {
+      for (const field of ['area.min', 'width.min'])
+        expect(r.findings.find((f) => f.id.startsWith(code + '.') && f.id.endsWith(field))).toMatchObject({
+          status: 'review',
+          conditionalStatus: result,
+          evidenceLevel: 'unresolved',
+        })
+    }
+    const facts = savedInputs(JSON.parse(JSON.stringify({ ...r, zoneOptions: [], findings: [] })))
+    expect(evaluate(c, facts.site, facts.project, history).findings).toEqual(r.findings)
+    expect(evaluate(c, input, { date: '2015-10-01', work: ['principal'] }, history).zoneOptions).toEqual([])
+  })
+  it('separates suffixes, unknown codes and zone-dependent permits', () => {
+    const input = { ...site('RS2'), cityZoning: { mapped: ['RS2'], attribute: ['RS2m', 'AG', 'AF0-2'], records: 1 } }
+    const r = evaluate(c, input, { date, work: ['trees', 'principal'], use: 'housing, manufactured' }, history)
+    expect(r.zones).toEqual(['RS2', 'RS2m', 'AG', 'AF0-2'])
+    expect(find(r.findings, 'AF0-2.unknown')?.status).toBe('missing')
+    expect(find(r.findings, 'AG.permit.trees')?.status).toBe('review')
+    expect(r.questions).toContain('agAccess')
+    expect(new Set(r.findings.map((f) => f.id)).size).toBe(r.findings.length)
+  })
+  it('keeps both area readings unresolved only inside the gap', () => {
+    for (const area of [3999.99, 4000, 4049.99, 4050]) {
+      const f = run('RS2', { answers, numbers: { area, units: 3 } })
+      if (area >= 4000 && area < 4050) {
+        expect(find(f, 'RS2.areaReadings')?.detail).toMatch(/outside.*within/)
+        expect(find(f, 'RS2.units')).toBeUndefined()
+      } else expect(find(f, 'RS2.areaReadings')).toBeUndefined()
+    }
+  })
   it('recomputes rather than copying saved outputs', () => {
     const result = evaluate(c, site(), { work: ['principal'], date, numbers: { height: 12 } }, history)
     const saved = JSON.parse(JSON.stringify({ ...result, findings: [], sources: {} }))

@@ -7,7 +7,7 @@ export function usesFor(c: Catalogue, codes: string[], role: Project['role']) {
   const names = new Set<string>()
   for (const z of Object.values(c.zones)) for (const item of z.uses) if (item.role === role) names.add(item.name)
   const local = new Set(
-    codes.flatMap((code) => c.zones[baseZone(code)]?.uses.filter((u) => u.role === role).map((u) => u.name) ?? []),
+    codes.flatMap((code) => c.zones[baseZone(code)]?.uses?.filter((u) => u.role === role).map((u) => u.name) ?? []),
   )
   return [...names]
     .sort((a, b) => Number(local.has(b)) - Number(local.has(a)) || a.localeCompare(b))
@@ -133,6 +133,42 @@ function density(ctx: Context, code: string, base: string, z: Zone) {
     '5.18',
     78,
   )
+  if (
+    ambiguous &&
+    !knownOutside &&
+    !unresolved &&
+    !conflict &&
+    n.area !== undefined &&
+    n.area >= 4000 &&
+    n.area < 4050
+  ) {
+    if (n.units === 2) ask('suite')
+    const proposed = n.units
+    const lower =
+      proposed === undefined
+        ? 'units missing'
+        : proposed === 2 && a.suite === undefined
+          ? 'confirm the secondary dwelling'
+          : proposed > 2 || (proposed === 2 && !a.suite)
+            ? 'outside'
+            : 'within'
+    const upper = proposed === undefined ? 'units missing' : proposed > 4 ? 'outside' : 'within'
+    add(
+      code + '.areaReadings',
+      'conflict',
+      code + ' · Alternative area readings',
+      'At ' +
+        n.area +
+        ' m², the 4,000 m² reading gives the one principal plus one secondary dwelling path (' +
+        lower +
+        '). The 4,050 m² reading gives a four dwelling maximum (' +
+        upper +
+        '). Confirm § 5.18 and the subdivision minimum with Planning.',
+      '7850',
+      '5.18',
+      78,
+    )
+  }
   if (conflict || (!knownOutside && (unresolved || ambiguous))) return
   const limit = knownOutside ? 2 : n.area! <= 280 ? 3 : 4
   if (knownOutside && n.units === 2) ask('suite')

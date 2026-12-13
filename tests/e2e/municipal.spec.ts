@@ -1,5 +1,32 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+test('conflicting zoning follows each alternative into the mobile export', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/tests/e2e/fixtures/municipal.html?conflict')
+  await page.getByText('Project and bylaw review').click()
+  await expect(page.getByText('City zoning sources', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Compare these alternatives separately/)).toBeVisible()
+  await page.getByText('Principal building or addition').click()
+  await page.getByText(/Measurements ·/).click()
+  await page.getByLabel('Height (m)', { exact: true }).fill('11.1')
+  const pending = page.waitForEvent('download')
+  await page.getByText('Export LegalKit findings').click()
+  const report = JSON.parse(await readFile(await (await pending).path(), 'utf8'))
+  for (const code of ['AR3', 'RS2']) {
+    expect(report.entries).toContainEqual(
+      expect.objectContaining({
+        id: expect.stringMatching(new RegExp('^' + code + '[.].*height[.]max$')),
+        finding: expect.objectContaining({ status: 'review_required' }),
+        details: expect.arrayContaining([
+          { label: 'Evidence level', value: 'unresolved' },
+          expect.objectContaining({ label: 'Only if the zone applies' }),
+        ]),
+      }),
+    )
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+})
+
 const observation = JSON.parse(await readFile('src/maps/bcassessment/bylaws/municipal/observation.json', 'utf8'))
 
 test('municipal review loads on expansion, computes, exports and reopens a dated proposal', async ({ page }) => {

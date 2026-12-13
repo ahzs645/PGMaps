@@ -1,6 +1,6 @@
 # Legal release verification
 
-A finding asks a reviewer to check a case. Keep date coverage, tests of the engine and independent evidence about actual files separate. [The baseline study](research/forestry-rule-checks.md) describes the public samples and assumptions. [Legal review](legal-review.md) describes the tools and the open decision on scanned documents.
+A finding asks a reviewer to check a case. Keep date coverage, tests of the engine and independent evidence about actual files separate. [The baseline study](research/forestry-rule-checks.md) describes the public samples and assumptions. [Legal review](legal-review.md) describes the tools and the required human check of scanned documents.
 
 ## Before releasing rules
 
@@ -16,6 +16,16 @@ From the repository root with submodules initialized, use the Node version in `.
 The Checks workflow runs the offline verification and Python reader tests on pull requests and pushes to main. Ordinary runs use `legal:date -- --report` to warn on stale coverage. For a legal release, run Checks manually with **legal_release** selected. Both date and reading checks must pass. This is a release verification step. It does not change the site's deployment policy, retrieve live laws or send private inputs to GitHub. Recheck the date on the day of use.
 
 ## Refresh the source record
+
+Run `npm run --silent legal:date -- --plan` for a local source list. It joins each uncovered release to its binding sections and orders, excludes guidance and counts a release once only if the first five sources cover all dependencies. On December 12, 15 uncovered releases depended on 16 legislative sources and 15 orders. Eight releases comprising 103 rules used only the Forest Planning and Practices Regulation, Forest and Range Practices Act, Forest Act, Woodlot Licence Planning and Practices Regulation and Private Managed Forest Land Act. The projection cannot change coverage.
+
+### Ancient Forest order
+
+Prepare a blank review with `npm run legal:refresh -- --scan-packet /outside/scan.json`. An authorized person must compare the signed PDF and its digest with all six quotations on page 1. Retain the original file and the dated evidence privately. Record reviewedBy, reviewedOn and evidenceReference, and set confirmedAllSix only if all six are accurate. The tool cannot authenticate the signer. A discrepancy requires a new source review.
+
+For an accepted record, append `--scan-review /outside/scan.json` to the full dry run and full refresh below. The check requires a fresh URL and PDF match, the exact provision IDs, pages and quotations, a matching previous PDF receipt and all other binding sources. The receipt contains the review and transcription digests and date. It retains the actual text match count. No human approval ships with this change.
+
+### Full comparison
 
 A person runs the full check under [the source access policy](bc-law-lean-pipeline.md). Use Python 3 and Poppler's `pdftotext`. Choose an external directory with room for a fresh copy on every run.
 
@@ -44,6 +54,8 @@ The other 15 releases still need a full source check. Old growth still requires 
 
 Run `npm run legal:thresholds -- --findings /outside/thresholds.json` to export the queue. Check the cited edition, provision, column and unit in each case. The update reduced 67 flagged comparisons to 27. Matching class-specific table cells, historical wording, explicit cross-references and the complete Mackenzie disturbance limits resolved 40 flags. Two previously distinct results now coincide. Of 115 distinct checks, 88 agree with the stored text. The 27 open entries comprise 22 without explicit comparator words, three exact 50 ha omissions and two historic basal-area symbols. Two class gaps remain separately.
 
+The threshold report separates proposed readings from signed readings. The current 24 provisional proposals include the two inclusive FPPR § 52 minima pending confirmation. Three notice gaps and two patch table gaps remain unresolved. Proposals do not change the operator, the release window or the review gate.
+
 The [readings catalogue](../packages/legal-rules/catalogue/threshold-readings.json) contains proposed interpretations for review. Only a reviewer records `status` as `read` with `reading`, `readBy` and ISO `readOn`. Explain the controlling source, treatment of equality and rationale. A reading by itself does not change a rule. When implementation must change, add a version, preserve saved claims and archived releases, and test below, at and above each boundary. Use `npm run legal:thresholds:seed` to record new findings as open.
 
 - Old growth 1.4.0 and its three dated editions flag exactly 50 ha for separate review in the three Robson Valley orders. The notice tier remains unresolved. The archived 1.3 releases preserve earlier behaviour.
@@ -59,6 +71,8 @@ The s. 12.4 stewardship plan and s. 4.51 operations plan paths have separate eli
 ## Independent benchmark
 
 Keep all case files, labels and outputs outside Git. Freeze the unmodified evidence, case order, operative dates, plan versions and crossing order before testing. Reserve unseen cases. An independent professional should record the expected review findings and their reasons without seeing the engine output. Comparing a file to answers derived from the same implementation cannot measure legal accuracy.
+
+Start with five authorized calibration files. Keep related sites, dates and crossings in the same group and reserve the original 22 cases for separate testing if available. To create a blank private template, run `npm run legal:benchmark -- prepare /outside/cases.json /outside/labels.json`. The template lists targets by case, date, pass and crossing ordinal. Supply the underlying records separately. Repeat a target row for each relevant instrument and rule. Complete the cohort as `calibration` or `held-out`, with recordedBeforeComparison true only after the independent determinations are fixed. Legacy packets without either field report an unassigned cohort. The original study mode rejects calibration packets. Missed and additional review counts describe disagreement with the supplied labels. Missing evidence and unsupported dates are counted separately.
 
 Use `pgmaps-dated-backtest/v1` as defined in [backtest-dates.ts](../scripts/legal-rules/backtest-dates.ts). Pair it with a UTF-8 JSON file in the following shape. This example is invented. Replace the digest with the lowercase SHA-256 of the exact case file bytes. Use one entry per reviewed rule and supply a label for every row being assessed.
 

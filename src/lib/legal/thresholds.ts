@@ -415,6 +415,8 @@ export const findingKey = (
 
 export interface ThresholdReading {
   key: string
+  /** Suggested treatment only. Never used by the rule evaluator or as a reviewer decision. */
+  proposal?: string
   /** What the check found when the reading was recorded; a different finding reopens it. */
   rule: Placement
   words: Placement | null
@@ -434,6 +436,14 @@ export interface ClassTableReading {
   readBy?: string
   readOn?: string
 }
+export function thresholdTreatment(row: ThresholdReading | ClassTableReading) {
+  if (row.status === 'read' && row.reading?.trim() && row.readBy?.trim() && z.iso.date().safeParse(row.readOn).success)
+    return { level: 'reviewed', detail: row.reading } as const
+  if ('words' in row && row.words !== 'gap' && row.rule !== 'gap' && row.proposal?.trim())
+    return { level: 'provisional', detail: row.proposal } as const
+  return { level: 'unresolved', detail: ('proposal' in row && row.proposal) || row.note } as const
+}
+
 export interface ThresholdReadingsFile {
   format: 'pgmaps-threshold-readings/v1'
   notice: string

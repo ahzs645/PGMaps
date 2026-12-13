@@ -144,9 +144,8 @@ function development(ctx: Context) {
   }
 }
 
-function services(ctx: Context, codes: string[]) {
-  const { site, add, need, ask, project: p } = ctx
-  const { answers: a, numbers: n, form } = p
+function services(zoning: Context, codes: string[]) {
+  const { site } = zoning
   const designated = names(site, 'ocp-land-use').some((v) =>
     /^(Highway Commercial|Civic and Institutional|Neighbou?rhood Centres and Corridors)$/i.test(v),
   )
@@ -161,7 +160,7 @@ function services(ctx: Context, codes: string[]) {
     semiurban: 'Municipal water and sewer, open drainage, street lighting and overhead wiring.',
     rural: 'Private sewage, open drainage and overhead wiring. Confirm on-site water arrangements.',
   }
-  add(
+  zoning.add(
     'servicing',
     override ? 'review' : s.state === 'unavailable' ? 'missing' : 'review',
     'Works and services',
@@ -177,7 +176,7 @@ function services(ctx: Context, codes: string[]) {
     '7.1.1–7.1.3',
     9,
   )
-  add(
+  zoning.add(
     'servicing.table',
     list[category] ? 'info' : 'missing',
     'Schedule B · Table 1',
@@ -187,6 +186,15 @@ function services(ctx: Context, codes: string[]) {
     'Table 1',
     12,
   )
+}
+function developmentCharges(ctx: Context) {
+  const {
+    site,
+    add,
+    need,
+    ask,
+    project: { numbers: n, answers: a, form, work },
+  } = ctx
   add(
     'dcc',
     'review',
@@ -197,7 +205,7 @@ function services(ctx: Context, codes: string[]) {
     '5',
     4,
   )
-  if (p.work.some((w) => ['principal', 'accessory', 'alteration', 'secondary', 'wall'].includes(w))) {
+  if (work.some((w) => ['principal', 'accessory', 'alteration', 'secondary', 'wall'].includes(w))) {
     need('workValue', 'perBuilding')
     ask('exclusiveResidential')
     if (a.exclusiveResidential && (n.perBuilding ?? Infinity) < 3) ask('grouped')
@@ -435,14 +443,29 @@ function parking(ctx: Context, codes: string[]) {
   )
 }
 
-export function screenPermits(ctx: Context, codes: string[]) {
+export function screenPermits(ctx: Context, codes: string[], zoning: Context = ctx) {
   const { site, project: p, add, need, ask } = ctx
   const { numbers: n, answers: a } = p
   const has = (...options: Project['work']) => p.work.some((w) => options.includes(w))
   const building = has('principal', 'secondary', 'accessory', 'alteration', 'wall')
   if (building || has('subdivision', 'land', 'soil', 'trees', 'demolition', 'sign', 'highway')) development(ctx)
-  if (building || has('subdivision', 'change', 'land')) services(ctx, codes)
-  if (has('principal', 'change', 'alteration')) parking(ctx, codes)
+  // Zone-dependent referrals must not inherit a different alternative's parking or servicing rules.
+  const alternatives = codes.length > 1 ? codes.map((code) => [code]) : [codes]
+  const needsServices = building || has('subdivision', 'change', 'land')
+  if (needsServices) developmentCharges(ctx)
+  for (const option of alternatives) {
+    const scoped: Context =
+      codes.length > 1
+        ? {
+            ...zoning,
+            add: (id, status, title, ...rest) =>
+              zoning.add(option[0] + '.permit.' + id, status, option[0] + ' · ' + title, ...rest),
+          }
+        : zoning
+    if (needsServices) services(scoped, option)
+    if (has('principal', 'change', 'alteration')) parking(scoped, option)
+    if (has('trees')) trees(scoped, option)
+  }
   if (building || has('plumbing', 'change', 'demolition')) {
     add(
       'building',
@@ -486,7 +509,6 @@ export function screenPermits(ctx: Context, codes: string[]) {
       '4.01',
       11,
     )
-  if (has('trees')) trees(ctx, codes)
   if (has('soil')) soil(ctx)
   ask('heritage')
   add(

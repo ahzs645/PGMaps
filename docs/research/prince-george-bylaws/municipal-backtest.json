@@ -1,5 +1,5 @@
 {
-  "edition": "474b5a5bf87cd3fdaf79d5a46802df61e7cdfb0387f0911622cd3003630674a6",
+  "edition": "a8735312164a7b8c538e3b8b8388a69796e777ce96f2c2889559c770f0d7ef3d",
   "date": "2026-12-12",
   "sourceFile": "b7f23667d47a8eef687d032cc0efeffe760c067381c4301609b10e24de8d10d3",
   "built": "2026-12-13T00:21:31.390958+00:00",
@@ -75,6 +75,66 @@
     "equal": 32646,
     "different": 148,
     "unknownCodes": 0,
+    "queueDigest": "b1ae72ee4a8bde6c53a7e7bf550c4f1f0be6b94a37afb4f823325495489e2454",
+    "noCommon": 24,
+    "cutoffFit": {
+      "absent": 63,
+      "order": 14,
+      "possible": 71
+    },
+    "sensitivity": [
+      {
+        "floor": 0,
+        "share": 0,
+        "gains": 26,
+        "losses": 2252,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0,
+        "gains": 30,
+        "losses": 65,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0.001,
+        "gains": 29,
+        "losses": 33,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0.005,
+        "gains": 20,
+        "losses": 6,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0.01,
+        "gains": 0,
+        "losses": 0,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0.02,
+        "gains": 11,
+        "losses": 17,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0.05,
+        "gains": 16,
+        "losses": 95,
+        "empty": 1
+      }
+    ],
+    "subdivisionReversals": 12,
+    "trial": "Single detached subdivision, 1000 m² and 25 m wide. Reversal of either minimum across two single codes. Hypothetical only.",
     "singleCodeDifferences": 23,
     "distinctCodes": 80,
     "method": "Zone union > max(5 m², 1% of feature) against City cadastre Zoning. Disagreement is a review queue, not an adjudication."
@@ -178,7 +238,10 @@
     "routedBeforeNov30Consolidation": 5108,
     "varianceCandidates": {
       "completed": 217,
-      "distinctFeatures": 203
+      "distinctFeatures": 203,
+      "denied": 13,
+      "totalFeatures": 213,
+      "bothStatuses": 3
     },
     "councilBenchmark": {
       "motions": 11,

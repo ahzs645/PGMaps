@@ -235,6 +235,13 @@ const layer = z
     'Inactive layers cannot supply designations',
   )
 export const siteSchema = z.object({
+  cityZoning: z
+    .object({
+      attribute: z.array(z.string().trim().min(1)),
+      mapped: z.array(z.string().trim().min(1)),
+      records: z.number().int().positive(),
+    })
+    .optional(),
   pid: z
     .string()
     .regex(/^\d{9}$/)
@@ -271,6 +278,7 @@ const savedScreen = z.object({
   address: z.string(),
   project: projectSchema,
   evidence: z.object({
+    cityZoning: siteSchema.shape.cityZoning,
     legal: siteSchema.shape.legal,
     capturedAt: siteSchema.shape.capturedAt,
     area: siteSchema.shape.parcelArea,
@@ -296,6 +304,7 @@ export function savedInputs(input: unknown) {
   if (project.date !== savedObservation.observed) throw Error('The saved project falls outside this public edition.')
   const [assessment, city] = e.schedule
   const site: Site = {
+    cityZoning: e.cityZoning,
     pid,
     address,
     legal: e.legal,
@@ -322,6 +331,8 @@ export const labels = {
 }
 export type Status = keyof typeof labels
 export interface Finding {
+  evidenceLevel: 'provisional' | 'unresolved'
+  conditionalStatus?: 'within' | 'outside' | 'inactive'
   id: string
   status: Status
   title: string

@@ -1,3 +1,4 @@
+import { ancientForest, scanPacket, scanProof } from '../../../scripts/legal-rules/scan-review'
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parsePack, type Pack } from '../../../packages/legal-rules/src/contract'
@@ -5,7 +6,14 @@ import { parseCurrentChecks, windowOf, type CurrentChecks } from '../../../packa
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import { RANGE_RELEASE } from '../../pages/block-planning/review/rangeReview'
 import { covers, PROFILE_RELEASES } from './review/releaseHistory'
-import { currentReleases, decideCheck, releaseSources, WHOLE_SOURCE, type SourceReading } from './currentLaw'
+import {
+  refreshPlan,
+  currentReleases,
+  decideCheck,
+  releaseSources,
+  WHOLE_SOURCE,
+  type SourceReading,
+} from './currentLaw'
 import type { RuleQuotesFile } from './ruleQuotes'
 
 const root = new URL('../../../packages/legal-rules/', import.meta.url)
@@ -83,6 +91,19 @@ const decide = (readings: Record<string, SourceReading>, previous = empty, on = 
   decideCheck({ on, releases: [pack], catalogue: testCatalogue, quotes: noQuotes, readings, previous })
 
 describe('what a current release rests on', () => {
+  it('counts complete dependencies once and excludes a missing or mixed source', () => {
+    const current = currentReleases(packs, [...PROFILE_RELEASES, RANGE_RELEASE])
+    const gaps = current.filter((p) => !covers(p, '2026-12-12'))
+    const plan = refreshPlan(gaps, catalogue, quotes)
+    expect(new Set(plan.sources.map((s) => s.id)).size).toBe(plan.sources.length)
+    for (const row of plan.releases.filter((r) => r.priorityOnly))
+      expect(row.required.every((id) => plan.prioritySources.some((v) => v === id))).toBe(true)
+    const known = refreshPlan([pack], testCatalogue, noQuotes)
+    expect(known.priorityRules).toBe(0)
+    expect(known.sources.map((s) => s.id)).toEqual(['test.reg', 'test.order'])
+    expect(known.sources[0].sections).toEqual(['14'])
+    expect(refreshPlan([pack], [], noQuotes).releases[0].priorityOnly).toBe(false)
+  })
   it('reads the cited sections of a statute, the orders whole and policy as context', () => {
     const rests = releaseSources(pack, testCatalogue, noQuotes)
     expect([...rests.statutes]).toEqual([['test.reg', new Set(['14'])]])
@@ -232,6 +253,51 @@ describe('the recorded checks', () => {
 })
 
 describe('binding order receipts', () => {
+  it('requires a separate dated review bound to the exact scan and provision text', () => {
+    const text = read('catalogue/orders/' + ancientForest + '.json')
+    const sha = 'b'.repeat(64),
+      on = '2026-12-12'
+    const blank = scanPacket(text, sha)
+    expect(() => scanProof(blank, text, sha, on)).toThrow()
+    const signed = {
+      ...blank,
+      reviewedBy: 'Synthetic reviewer',
+      reviewedOn: on,
+      evidenceReference: 'Test only',
+      confirmedAllSix: true,
+    }
+    const proof = scanProof(signed, text, sha, on)
+    expect(JSON.stringify(proof)).not.toContain('Synthetic reviewer')
+    expect(() => scanProof(signed, text, sha, '2026-12-11')).toThrow()
+    expect(() => scanProof(signed, text, 'c'.repeat(64), on)).toThrow()
+    const changed = structuredClone(text)
+    changed.provisions[0].quotes[0] += ' changed'
+    expect(() => scanProof(signed, changed, sha, on)).toThrow()
+    expect(() => scanProof({ ...signed, provisions: changed.provisions }, text, sha, on)).toThrow()
+    const testSources = testCatalogue.map((s) => (s.id === 'test.order' ? { ...s, id: ancientForest } : s))
+    const scan = { ...orderReading(sha), textLayer: false, quotes: 6, quotesFound: 0 }
+    const readings = { 'test.reg': regReading(), [ancientForest]: scan }
+    const opts = { on, releases: [pack], catalogue: testSources, quotes: noQuotes, readings, previous: empty }
+    const first = decideCheck({ ...opts, on: '2026-12-11' })
+    expect(first.releases['test.release@1.0.0'].confirmed).toBe(false)
+    const previous = { ...empty, checks: [first] }
+    const scanEvidence = { ...proof, url: 'https://example.test/order.pdf' }
+    const result = decideCheck({ ...opts, previous, scanProof: scanEvidence })
+    expect(result.releases['test.release@1.0.0'].confirmed).toBe(true)
+    expect(result.sources[ancientForest]).toMatchObject({
+      quotesFound: 0,
+      scanReview: { reviewSha256: proof.reviewSha256 },
+    })
+    expect(decideCheck({ ...opts, previous, scanProof: proof }).releases['test.release@1.0.0'].confirmed).toBe(false)
+    expect(
+      decideCheck({
+        ...opts,
+        previous,
+        scanProof: scanEvidence,
+        readings: { ...readings, [ancientForest]: { ...scan, pdfSha256: 'd'.repeat(64) } },
+      }).releases['test.release@1.0.0'].confirmed,
+    ).toBe(false)
+  })
   it('reads the binding source even when a guidance entry uses the same PDF URL', () => {
     const pg = packs.find((p) => p.id === 'bc.pgtsa.biodiversity' && p.version === '1.3.0')!
     for (const entries of [catalogue, [...catalogue].reverse()]) {

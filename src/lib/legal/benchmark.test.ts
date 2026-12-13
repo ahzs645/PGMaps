@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
-import { compareViews, compareDeterminations } from '../../../scripts/legal-rules/benchmark'
+import { prepareDeterminations, compareViews, compareDeterminations } from '../../../scripts/legal-rules/benchmark'
 import { readPacks } from '../../../scripts/legal-rules/read-packs'
 const library = readPacks()
 
@@ -50,6 +50,24 @@ describe('private benchmarks return only totals', () => {
     independentOfImplementation: true,
     labels: [target],
   }
+  it('prepares blank dated targets without claims or model answers', () => {
+    const packet = prepareDeterminations(bytes)
+    expect(packet.labels.map((v) => v.dateKind)).toEqual(['permit', 'harvest'])
+    expect(packet.labels[0]).toMatchObject({ outcome: '', rule: '', instrument: '', ordinal: 0 })
+    expect(JSON.stringify(packet)).not.toMatch(/salvage|Invented|limit-60|Omineca/)
+    expect(() => compareDeterminations(bytes, packet, library)).toThrow()
+    expect(() => compareDeterminations(bytes, { ...panel, cohort: 'held-out' }, library)).toThrow()
+    expect(
+      compareDeterminations(bytes, { ...panel, cohort: 'held-out', recordedBeforeComparison: true }, library).cohort,
+    ).toBe('held-out')
+    expect(
+      compareDeterminations(
+        bytes,
+        { ...panel, labels: [{ ...target, exception: undefined, outcome: 'condition_not_triggered' }] },
+        library,
+      ).additionalReviews,
+    ).toBe(1)
+  })
   it('keeps a claimed exception, an unsupported date, an absent rule and missing evidence distinct', () => {
     const result = compareDeterminations(
       bytes,

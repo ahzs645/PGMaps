@@ -10,6 +10,14 @@ Select a property in [BC Assessment](/bc-assessment). Open **Bylaws and overlays
 
 **Export LegalKit findings** produces a read-only report. Open it in **View findings report** on the contract review page. **Save review** retains site inputs for recalculation in PGMaps or the [pg-law offline evaluator](https://github.com/ahzs645/pg-law). A reader should check the cited documents and the original observations. Both exports can contain site information.
 
+## Comparing conflicting zones
+
+The screen retains the assessment footprint, City footprint, and cadastral zoning attribute separately. A conflicting, dated exhibit adds its destination as another possibility. An address match alone cannot add a zone. Suffixes remain significant. The screen evaluates the same proposal against each candidate, including zone-sensitive servicing, parking and tree referrals. A code without a rule section requires more evidence.
+
+**Verified** in the browser describes a successful SHA-256 comparison with the pinned catalogue only. **Provisional** describes an advisory comparison. **Unresolved** identifies a missing fact, conflict, review or unavailable edition. When the applicable zone is uncertain, a conditional comparison stays under review even if every alternative agrees. Saved reviews retain the source data. LegalKit exports keep the conditional result separate from the review status. Exact offline replay needs the matching engine digest.
+
+For § 5.18, when the other facts support comparison and the site measures at least 4,000 but less than 4,050 m², inspect both readings. The engine withholds a single density result. RT1 width remains unresolved where the limits conflict.
+
 ## What is covered
 
 The dated [catalogue](../src/maps/bcassessment/bylaws/municipal/catalogue.json) contains 697 register entries, 68 base zoning sections, 1,253 principal or secondary use entries and 772 extracted numeric baselines. It recognizes all 80 codes observed in this run, preserving suffix restrictions. The register is a discovery tool. Only the following 15 PDFs are monitored as rule sources. None has been certified through this process.
@@ -45,6 +53,14 @@ A defined housing use selects the matching development type when blank. If these
 - [Council variance benchmark](research/prince-george-bylaws/council-variances.json) records 11 public motions, 10 carried and one defeated. The 16 requested departures include 15 outside comparisons and one conditional RM3 side yard. The tests compare the clause, original printed limit and requested figure with the observed edition. They also test the exact boundary. Neither the motion result nor an inferred approval enters the engine. The cases were transcribed from the minutes separately from the address-linked candidates. The sample cannot establish historical entitlement or population accuracy.
 - Checked 2,004 direct numeric comparisons against extracted parameters and tested hypothetical proposals on 11,513 mapped features across RS2, Z9, Z19, Z14 and RM9. These are regressions for input consistency and calculations. They do not validate the original interpretation.
 - No independently labelled municipal project determinations were available for this run. A professional accuracy percentage would be unsupported.
+
+### Zoning sensitivity and real file selection
+
+With the December 12 replay, 24 of 148 differences had no common material zone. In 63 cases at least one listed code had no stored overlap. In another 14 an omitted code covered at least as much as a listed one. An area cutoff cannot reproduce those 77 records. Reducing the share from 1% to 0.5% kept the 5 m² floor and gained 20 matches while losing six. Keep small areas for site review.
+
+The backtest compares both single-zone readings for a hypothetical 1,000 m² lot of width 25 m. At least one minimum reversed in 12 of 23 direct conflicts. First request the eight RS1 and AR3 records in District Lot 2101, then the three AF and RS2 records in District Lot 2425. The two exhibit conflicts are separate from this comparison.
+
+The variance queue includes 217 completed and 13 denied records across 213 present-day features. Three features appear under both statuses. Ask an independent planner to pilot ten authorized files, including decisions on both sides, ordinary work, exemptions and incomplete evidence. Add non-variance cases. Keep all related submissions together. A feed status is a retrieval lead. The actual requirements, discretionary relief and eventual decision need separate records.
 
 ## Records to obtain
 
@@ -84,9 +100,14 @@ To create a private work queue, set `MUNICIPAL_QUEUE_FILE` to a new file outside
 **Evidence intake.** Run the packet command below with one or more saved, scoped JSON reviews. Omit the input arguments to create a blank template. It refuses to overwrite files or place the packet inside the checkout. Its site data can contain notes, so give the reviewer original documents separately.
 
 ~~~sh
-npm run municipal:packet -- ../pg-municipal/packet.json ../pg-municipal/project.json
+MUNICIPAL_QUEUE_FILE=../pg-municipal/queue.json npm run municipal:backtest -- ../pg-municipal/replay.json ../pg-municipal/check.json --compare
+MUNICIPAL_QUEUE_FILE=../pg-municipal/queue.json npm run municipal:packet -- ../pg-municipal/packet.json ../pg-municipal/project.json
 MUNICIPAL_REVIEW_FILE=../pg-municipal/packet.json npm run municipal:ready
 ~~~
+
+Use a new external filename for each queue and packet. The replay must match the published digest to prepare reconciliation. Keep the queue with the coordinator. The packet imports only the zero-based discrepancy indexes and leaves each authority and conclusion blank. Obtain dated written support for every one. The gate checks the replay hash and the complete set of indexes against the aggregate report, including duplicate and omitted records. A blank packet without a queue cannot satisfy a pending zoning reconciliation.
+
+Assign each case a stable projectGroup and a cohort of `calibration` or `held-out`. Use a common group across related parcels. Neither a PID nor a project group can cross cohorts. Only held-out cases count toward the independent comparison. Exclude the eleven published regression motions. A historical file outside the edition requires a matching dated engine and evidence before scoring.
 
 The packet carries the source and evaluator digest and observation date. Record the reviewer, qualification, independence, review date, source confirmation and review evidence references. Enter the written dispositions under the supplied keys. For each case, complete evidenceReference, determination and expected. For example, {"id":"wall","status":"inactive","clause":"9.3–9.4"} requires a supported measurement and interpretation. A referral-only source must include a case-specific manualDecision with its matching review finding. Missing facts, generic referrals alone, unavailable values, conflicts and directory references cannot satisfy coverage. Supply independent within and outside determinations for principal, accessory, secondary and subdivision comparisons, plus density and parking outcomes. Status values are conflict, outside, missing, review, within, info, inactive and unavailable. Within and outside refer to the cited numeric or use baseline only.
 
