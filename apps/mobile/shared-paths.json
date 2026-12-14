@@ -1,0 +1,54 @@
+{
+  "about": "What PGMaps Field takes from outside apps/mobile, as paths from the repository root. metro.config.js and vitest.config.mts read this file; tsconfig.json's paths and the repository's .easignore cannot, so scripts/check-shared-paths.mjs (npm run paths:check, and test/sharedPaths.test.ts) holds them to it. README, Shared code.",
+  "modules": [
+    { "id": "@pgmaps/geo-toolkit/scales/color", "file": "packages/geo-toolkit/src/scales/color.ts" },
+    { "id": "@pgmaps/geo-toolkit/map-scale", "file": "packages/geo-toolkit/src/map/map-scale.ts" },
+    { "id": "@pgmaps/geo-toolkit/index-lab/scoring", "file": "packages/geo-toolkit/src/index-lab/scoring.ts" },
+    { "id": "@pgmaps/geo-toolkit/format", "file": "packages/geo-toolkit/src/format/index.ts" },
+    { "id": "@pgmaps/geo-toolkit/export", "file": "packages/geo-toolkit/src/export/csv.ts" },
+    { "id": "@pgmaps/geo-toolkit/stories/storyScene", "file": "packages/geo-toolkit/src/stories/storyScene.ts" },
+    { "id": "@pgmaps/geo-toolkit/calculations/geo", "file": "packages/geo-toolkit/src/calculations/geo.ts" },
+    { "id": "@pgmaps/geo-toolkit/terrain/terrain", "file": "packages/geo-toolkit/src/terrain/terrain.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/terrain",
+      "file": "packages/geo-toolkit/src/terrain/terrain.ts",
+      "only": "runtime",
+      "why": "Imported by shared web modules only, whose types the root project checks."
+    },
+    {
+      "id": "bc-climate/deckgl.mjs",
+      "file": "vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate/deckgl.mjs",
+      "only": "runtime",
+      "why": "Typed by src/maps/project-story/adapters/nativeClimate.d.ts, which tsconfig.json includes."
+    },
+    {
+      "id": "@pgmaps/geo-toolkit/stories/model/types",
+      "file": "packages/geo-toolkit/src/stories/model/types.ts",
+      "only": "types",
+      "why": "Imported with import type; nothing of it is bundled or run."
+    },
+    {
+      "id": "@pgmaps/geo-toolkit/projects/storyTypes",
+      "file": "packages/geo-toolkit/src/projects/storyTypes.ts",
+      "only": "types",
+      "why": "Imported with import type; nothing of it is bundled or run."
+    }
+  ],
+  "prefixes": [{ "id": "@/", "dir": "src" }],
+  "watch": [
+    "src",
+    "packages/map-apps/src",
+    "public/media",
+    "vendor/spinnerwheel/packages/spinner-wheel/src",
+    "packages/geo-toolkit/src/calculations",
+    "packages/geo-toolkit/src/terrain",
+    "packages/geo-toolkit/src/scales",
+    "packages/geo-toolkit/src/map",
+    "packages/geo-toolkit/src/index-lab",
+    "packages/geo-toolkit/src/format",
+    "packages/geo-toolkit/src/export",
+    "packages/geo-toolkit/src/stories",
+    "vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate"
+  ],
+  "packagesFromApp": ["src", "vendor/spinnerwheel/packages/spinner-wheel/src", "packages/geo-toolkit/src/stories"]
+}

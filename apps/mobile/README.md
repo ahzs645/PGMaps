@@ -145,6 +145,7 @@ apps/mobile/
   eas.json              development, development-simulator, preview, production
   fingerprint.config.js what the native fingerprint (an update's runtime version) hashes
   metro.config.js       watches ../../src and the shared package sources
+  shared-paths.json     the one list of what the app takes from outside itself (see "Shared code")
   index.ts              registerRootComponent
   scripts/typecheck.mjs type-checks the app (see "Type checking")
   scripts/fingerprint.mjs  prints, records and checks the native fingerprints (see "Updates")
@@ -186,7 +187,7 @@ there is no switch for it. The map is `@maplibre/maplibre-react-native` 11.5.2 (
 rest: `expo-location`, `expo-document-picker`, `expo-file-system`, `expo-sharing`,
 `expo-image-picker`, `expo-crypto` (observation ids), `expo-dev-client`, and `expo-updates` with
 `expo-constants` for over-the-air updates and the version the About section shows; the look is
-`@expo/ui`, `expo-glass-effect`, `expo-symbols` and `expo-haptics` (below). `jszip` and `yalps` are dependencies of the shared modules.
+`@expo/ui`, `expo-glass-effect`, `expo-symbols` and `expo-haptics` (below). `jszip` is a dependency of the shared KML reader; `yalps` is one of the road engine, which only the round-trip test runs.
 
 ### Field library and recovery
 
@@ -297,9 +298,12 @@ ParcelMap uses a native PMTiles source and needs a visual check.
 The app imports the road designer's own modules from `../../src` instead of copying them
 (`src/shared/roadDesigner.ts`):
 
-- `src/pages/dev-forestry-roads/fieldReview.ts`: `FIELD_CHECK_KINDS`, `FIELD_PACK_TICK_M`,
+- `src/pages/dev-forestry-roads/fieldReviewRules.ts`: `FIELD_CHECK_KINDS`, `FIELD_PACK_TICK_M`,
   `FIELD_REVIEW_LIMITS`, `namedCheck` (how a returned point names its issue and check),
-  `stationCandidates`, `issuedPositionAt` and the `FieldIssue`/`FieldCheck` types.
+  `stationCandidates`, `issuedPositionAt` and the `FieldIssue`/`FieldCheck` types. It is the part of
+  the designer's field review that needs no road; `fieldReview.ts`, which issues one, exports the
+  same names and imports the road engine, so the phone never imports that file (only the round-trip
+  test does, to issue the road it reads back).
 - `src/pages/dev-forestry-roads/surveyInterchange.ts`: `parseKml` (the designer's KML reader, used to
   read the pack) and `kmzDocument` (a KMZ's `doc.kml`).
 
@@ -309,14 +313,30 @@ installed. `tsconfig.json` and `vitest.config.mts` map `@/*` the same way. Metro
 spinner source and the toolkit calculations. It resolves the pure geographic distance and terrain
 math modules directly. The app uses the same TypeScript source as the web build.
 
+Every one of those paths is listed once, in [`shared-paths.json`](shared-paths.json): the module ids
+resolved to a single file, the `@/` prefix, the folders Metro watches and the folders whose package
+imports resolve from this app. `metro.config.js` and `vitest.config.mts` read the list.
+`tsconfig.json`'s `paths` and the repository's `.easignore` cannot, so `npm run paths:check`
+(`scripts/check-shared-paths.mjs`, also `test/sharedPaths.test.ts`) fails naming the entry one of them
+lacks or still holds. To share another module, add it to the list, then to the two files the check
+names.
+
+Three large modules are loaded where they are used, not as the app starts (`expo export
+--no-bytecode` shows each behind an `import()` or an inline `require`): the PDF reader and `pdf-lib`
+when a map sheet is inspected (`inspectSheets`), `jszip` when a KMZ is read or written, and the
+Index Lab's packed inputs (`src/projects/inputs.generated.js`) when a model is first asked for.
+Together they were 1.1 MB of the 3.7 MB of JavaScript the bundle evaluated at start (14 December
+2026); what that saves on a phone was not measured.
+
 What could not be used, and why. This list is for the next round of work on shared packages:
 
-1. **`fieldReview.ts` brings the whole road engine.** It imports `engine.ts` for `roadCentreline`
-   and `issueRoad` (`centrelineSamples`, `positionAt`), so 40 engine modules and the `yalps` and
-   `heap` packages are in the phone bundle although the phone runs none of them. It bundles for
-   Hermes (no DOM, no `import.meta`, no `?url`, no WebAssembly in that graph), but splitting the
-   pure review rules (kinds, labels, `namedCheck`, `stationCandidates`, `issuedPositionAt`, the
-   types, `parseFieldReview`) into a module that does not import the engine would drop it.
+1. **`fieldReview.ts` brings the whole road engine** (done, 14 December 2026). It imports
+   `engine.ts` for `roadCentreline` and `issueRoad` (`centrelineSamples`, `positionAt`), which put 41
+   designer modules and the `yalps` and `heap` packages in the phone bundle although the phone runs
+   none of them. The rules the phone uses (kinds, labels, `namedCheck`, `stationCandidates`,
+   `issuedPositionAt`, the types) are now `fieldReviewRules.ts`, which imports no engine: the iOS
+   bundle went from 1,516 modules and 5.10 MB of Hermes bytecode to 1,469 and 4.66 MB.
+   `parseFieldReview` stays in `fieldReview.ts`; the phone does not call it.
 2. **The types reach Vite-only web files.** `fieldReview.ts` imports its types from `types.ts`,
    whose `import type` graph reaches about 255 web-app files, among them `deployment.ts` and
    `terrain.ts` (`import.meta.env`), `src/lib/lidar/largeLaz.worker.ts`
@@ -807,14 +827,19 @@ files are downloaded from the same service. With updates off nothing is sent.
 
 ### Before publishing
 
-1. In `apps/mobile`, verify `npx eas-cli project:info` shows `@firstform/pgmaps`. The public UUID is
+1. In `apps/mobile`, verify `npx --yes eas-cli@28.3.1 project:info` shows `@firstform/pgmaps`. The public UUID is
    in `app.config.ts`. The owner and slug must match the project.
 2. Make new builds (`npm run eas:preview`, a production build). Linking changes the native fingerprint.
 3. When a build goes to crews, record its fingerprint with
    `npm run native:fingerprint -- --record preview` (or `production`) and commit
    `fingerprints.json`.
 4. Publish the first update: `npm run update:preview -- --message "…"` (it runs
-   `APP_VARIANT=preview eas update --channel preview`; `update:production` likewise).
+   `APP_VARIANT=preview npx --yes eas-cli@28.3.1 update --channel preview`; `update:production`
+   likewise). Every script that calls eas-cli names that one version, so a build, a submission and
+   an update never run under whichever `eas` a machine happens to have installed; `eas:preview`
+   also sends the filtered working tree from the repository root (`EAS_NO_VCS`,
+   `EAS_PROJECT_ROOT`), as `eas:dev` and `testflight:build` do, so its upload holds the shared
+   submodules a git clone of the repository would leave out.
 
 ### Publishing, and checking first
 
@@ -827,7 +852,7 @@ npm run update:preview -- --message "Fix the station readout"
 
 `--check` recomputes each recorded build's fingerprint and names the sources that changed. If one
 moved, an update published now carries a runtime version no phone in the field has, so none of them
-would see it: make a new build instead. `npx eas-cli fingerprint:compare` makes the same comparison
+would see it: make a new build instead. `npx --yes eas-cli@28.3.1 fingerprint:compare` makes the same comparison
 against the builds EAS made, with an account. Publish under the variant's `APP_VARIANT` (the
 `update:*` scripts set it): the variant is part of the fingerprint, so an update published for the
 wrong one reaches no build. There is no automatic workflow for this; the repository's rule is that
@@ -836,8 +861,8 @@ only `checks.yml` and `deploy.yml` run on their own.
 Rolling back: republish the update before the bad one to the channel (`eas update:republish`), or
 send the channel back to the code its builds hold (`eas update:roll-back-to-embedded`); phones take
 either at the next start or check, like any update. `eas update:rollback` asks which. These
-commands are eas-cli's and were not run here (no account): check `npx eas-cli update --help` for
-the version in use.
+commands are eas-cli's and were not run here (no account): run them as `npx --yes eas-cli@28.3.1 …`
+and check `npx --yes eas-cli@28.3.1 update --help`.
 
 ## Run it
 
@@ -908,7 +933,7 @@ npm run eas:preview              # standalone internal build (Android APK)
 
 The repository's [`.easignore`](../../.easignore) includes the mobile source, shared map code,
 Geo Toolkit, spinner and climate decoder. Add any new shared directory there when adding it to
-Metro. Run `npm run testflight:check` on macOS to verify the filtered project in isolation.
+`shared-paths.json`; `npm run paths:check` fails while it is missing. Run `npm run testflight:check` on macOS to verify the filtered project in isolation.
 The generated development projects, local files and public datasets stay out of the upload.
 
 ## First device run
@@ -1059,8 +1084,8 @@ which finds the map's buttons by `record-here`, `place-on-map` and `list`, a she
 - The [manual iOS workflow](TESTFLIGHT.md#manual-github-releases) checks an unsigned build by default. Run
   `npm run native:cable-c:check` with the pinned wabt locally after changing the engine.
 - Let an issued pack name a matching offline area and support resuming interrupted transfers.
-- Split the field-review rules out of `fieldReview.ts` and the shared types out of `types.ts` (items 1
-  and 2 above), then drop `yalps` from this app.
+- Split the shared types out of `types.ts` (item 2 above). `yalps` is no longer bundled (item 1); it
+  stays a dependency while the round-trip test issues a road through the engine.
 - Edit a saved observation, with the designer told it replaces the earlier one (today it would be a
   second observation).
 - Lines and areas once the designer's import reads them.

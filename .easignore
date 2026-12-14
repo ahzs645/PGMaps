@@ -1,5 +1,7 @@
 # EAS reads this file instead of every .gitignore. Ship just the mobile app
 # and Metro's shared inputs, including the three checked-out submodules.
+# apps/mobile/shared-paths.json lists those inputs; `npm --prefix apps/mobile run paths:check`
+# fails when one of them is left out here.
 /*
 !/apps
 /apps/*
@@ -15,6 +17,7 @@
 !/apps/mobile/package.json
 !/apps/mobile/package-lock.json
 !/apps/mobile/plugins
+!/apps/mobile/shared-paths.json
 !/apps/mobile/src
 !/apps/mobile/tsconfig.json
 !/packages

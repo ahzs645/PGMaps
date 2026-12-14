@@ -95,6 +95,7 @@ src/pages/dev-forestry-roads/exportStyles.ts
 src/pages/dev-forestry-roads/extractionLandings.ts
 src/pages/dev-forestry-roads/extractionReach.ts
 src/pages/dev-forestry-roads/fieldReview.ts
+src/pages/dev-forestry-roads/fieldReviewRules.ts
 src/pages/dev-forestry-roads/fillPlacement.ts
 src/pages/dev-forestry-roads/followStation.ts
 src/pages/dev-forestry-roads/footprintEncroachment.ts

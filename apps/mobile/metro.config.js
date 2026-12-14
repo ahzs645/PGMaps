@@ -6,42 +6,25 @@
 const path = require('node:path')
 const { getDefaultConfig } = require('expo/metro-config')
 
+const shared = require('./shared-paths.json')
+
 const projectRoot = __dirname
 const repoRoot = path.resolve(projectRoot, '../..')
-const sharedSrc = path.join(repoRoot, 'src')
-// Share the pure toolkit and climate decoder without pulling web React or Deck.gl into the app.
-const scales = path.join(repoRoot, 'packages/geo-toolkit/src/scales')
-const mapScale = path.join(repoRoot, 'packages/geo-toolkit/src/map')
-const scoring = path.join(repoRoot, 'packages/geo-toolkit/src/index-lab')
-const format = path.join(repoRoot, 'packages/geo-toolkit/src/format')
-const csv = path.join(repoRoot, 'packages/geo-toolkit/src/export')
-const storyMath = path.join(repoRoot, 'packages/geo-toolkit/src/stories')
-const climate = path.join(repoRoot, 'vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate')
-const wheel = path.join(repoRoot, 'vendor/spinnerwheel/packages/spinner-wheel/src')
-const terrain = path.join(repoRoot, 'packages/geo-toolkit/src/terrain')
-const calculations = path.join(repoRoot, 'packages/geo-toolkit/src/calculations')
+// What the app takes from outside itself is listed once, in shared-paths.json: the pure toolkit modules and the
+// climate decoder (without web React or Deck.gl), each a module id resolved to one file; `@/…`, the web app's
+// source; and the folders Metro watches for them. tsconfig.json and the repository's .easignore are held to the same
+// list by `npm run paths:check`.
+const fromRepo = (relative) => path.join(repoRoot, relative)
+const storyMath = fromRepo('packages/geo-toolkit/src/stories')
+const sharedModules = new Map(shared.modules.filter((m) => m.only !== 'types').map((m) => [m.id, fromRepo(m.file)]))
+const sharedPrefixes = shared.prefixes.map((p) => ({ id: p.id, dir: fromRepo(p.dir) }))
+// A package a module in one of these folders imports resolves from this app's node_modules.
+const packagesFromApp = shared.packagesFromApp.map(fromRepo)
 
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(projectRoot)
 
-config.watchFolders = [
-  ...new Set([
-    ...(config.watchFolders ?? []),
-    sharedSrc,
-    path.join(repoRoot, 'packages/map-apps/src'),
-    path.join(repoRoot, 'public/media'),
-    wheel,
-    calculations,
-    terrain,
-    scales,
-    mapScale,
-    scoring,
-    format,
-    csv,
-    storyMath,
-    climate,
-  ]),
-]
+config.watchFolders = [...new Set([...(config.watchFolders ?? []), ...shared.watch.map(fromRepo)])]
 config.resolver.nodeModulesPaths = [path.join(projectRoot, 'node_modules')]
 
 const defaultResolve = config.resolver.resolveRequest
@@ -70,23 +53,11 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     return resolve(context, path.join(projectRoot, 'src/dev/PreviewLoading.js'), platform)
   if (moduleName === './storyDiagrams.js' && context.originModulePath.startsWith(storyMath + path.sep))
     return resolve(context, path.join(storyMath, 'diagrams/storyDiagrams.ts'), platform)
-  if (moduleName === '@pgmaps/geo-toolkit/scales/color')
-    return resolve(context, path.join(scales, 'color.ts'), platform)
-  if (moduleName === '@pgmaps/geo-toolkit/map-scale')
-    return resolve(context, path.join(mapScale, 'map-scale.ts'), platform)
-  if (moduleName === '@pgmaps/geo-toolkit/index-lab/scoring')
-    return resolve(context, path.join(scoring, 'scoring.ts'), platform)
-  if (moduleName === '@pgmaps/geo-toolkit/format') return resolve(context, path.join(format, 'index.ts'), platform)
-  if (moduleName === '@pgmaps/geo-toolkit/export') return resolve(context, path.join(csv, 'csv.ts'), platform)
-  if (moduleName === '@pgmaps/geo-toolkit/stories/storyScene')
-    return resolve(context, path.join(storyMath, 'storyScene.ts'), platform)
-  if (moduleName === 'bc-climate/deckgl.mjs') return resolve(context, path.join(climate, 'deckgl.mjs'), platform)
-  if (moduleName === '@pgmaps/geo-toolkit/calculations/geo')
-    return resolve(context, path.join(calculations, 'geo.ts'), platform)
-  if (moduleName.startsWith('@/')) return resolve(context, path.join(sharedSrc, moduleName.slice(2)), platform)
-  if (moduleName === '@pgmaps/geo-toolkit/terrain/terrain' || moduleName === '@pgmaps/geo-toolkit/terrain')
-    return resolve(context, path.join(terrain, 'terrain.ts'), platform)
-  const fromShared = [sharedSrc, wheel, storyMath].some((root) => context.originModulePath.startsWith(root + path.sep))
+  const sharedModule = sharedModules.get(moduleName)
+  if (sharedModule) return resolve(context, sharedModule, platform)
+  const prefix = sharedPrefixes.find((p) => moduleName.startsWith(p.id))
+  if (prefix) return resolve(context, path.join(prefix.dir, moduleName.slice(prefix.id.length)), platform)
+  const fromShared = packagesFromApp.some((root) => context.originModulePath.startsWith(root + path.sep))
   if (fromShared && !moduleName.startsWith('.') && !path.isAbsolute(moduleName))
     return resolve({ ...context, originModulePath: path.join(projectRoot, 'index.ts') }, moduleName, platform)
   return resolve(context, moduleName, platform)

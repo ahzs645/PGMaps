@@ -89,6 +89,9 @@ const walk = (dir) => {
   }
 }
 if (existsSync('apps/mobile/src')) walk('apps/mobile/src')
+// Its tests import more of the designer than the app does: the round-trip test issues a road through
+// `fieldReview.ts`, which the app reaches only as `fieldReviewRules.ts`.
+if (existsSync('apps/mobile/test')) walk('apps/mobile/test')
 const mobileImports = [...new Set(mobileSources.flatMap((file) => aliasImports(readFileSync(file, 'utf8'), isFile)))]
 
 // Git's pathspec `*` crosses folders, so this is every depth; untracked tests count too.

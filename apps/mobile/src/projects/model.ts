@@ -14,11 +14,16 @@ import {
 import { scoreRegionRowsWithBcEnviroScreen } from '@/maps/scorebuilder/lib/bcEnviroScreenScoring'
 import { scoreRegionRowsWithModulePercentiles } from '@/maps/scorebuilder/lib/modulePercentileScoring'
 import { scoreRegionRowsWithHealthyPlanPriority } from '@/maps/scorebuilder/lib/healthyPlanPriorityScoring'
-import bundle from './inputs.generated'
+import type inputs from './inputs.generated'
 import type { Package } from './book'
 
-const packed: Record<string, string> = bundle.models
-export const inputsDate = bundle.date
+// The packed inputs are one 480 KB module, and this file is imported as the app starts (the kept document checks a
+// saved model's edits with `validEdits`). They are read when a model is first asked for, so a start that opens no Index
+// Lab project never evaluates them.
+let loaded: typeof inputs | undefined
+const bundle = (): typeof inputs => (loaded ??= (require('./inputs.generated') as { default: typeof inputs }).default)
+/** The day the inputs were captured from the web app. */
+export const inputsDate = () => bundle().date
 export const methods = {
   percentile: 'Percentile',
   minMax: 'Min–max',
@@ -51,15 +56,16 @@ const unpack = (s: string) => JSON.parse(strFromU8(gunzipSync(toByteArray(s))))
 // Only expand one model, retaining the web comparison universe through every edit.
 // Region geometry is joined separately by its source ID after calculation.
 export function modelFor(slug: string, recipe?: Package['lab']) {
+  const { models: packed, pool } = bundle()
   if (!Object.hasOwn(packed, slug)) return
   const input: Encoded = unpack(packed[slug])
   if (recipe && JSON.stringify(recipe) !== JSON.stringify(input.recipe)) return
-  const rows: RegionMetricRow[] = unpack(bundle.pool[input.regions])
+  const rows: RegionMetricRow[] = unpack(pool[input.regions])
   const cache = new Map<number, number[]>()
   for (const kind of ['counts', 'metrics'] as const) {
     const values = rows.map(() => ({}) as Record<string, number>)
     for (const [key, index] of Object.entries(input[kind])) {
-      if (!cache.has(index)) cache.set(index, unpack(bundle.pool[index]))
+      if (!cache.has(index)) cache.set(index, unpack(pool[index]))
       const column = cache.get(index)!
       for (let i = 0; i < rows.length; i++) values[i][key] = column[i]
     }

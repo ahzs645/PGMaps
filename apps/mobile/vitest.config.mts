@@ -1,42 +1,25 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
-// Tests run in Node against the pure modules and the road designer's own code in ../../src.
+// Tests run in Node against the pure modules and the road designer's own code in ../../src. The aliases are the
+// module ids and prefixes Metro resolves, read from the same list (shared-paths.json).
+const shared = JSON.parse(readFileSync(new URL('./shared-paths.json', import.meta.url), 'utf8')) as {
+  modules: { id: string; file: string; only?: 'types' | 'runtime' }[]
+  prefixes: { id: string; dir: string }[]
+}
+const fromRepo = (relative: string) => fileURLToPath(new URL('../../' + relative, import.meta.url))
+const exact = (id: string) => new RegExp('^' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')
+
 export default defineConfig({
   resolve: {
-    alias: {
-      '@pgmaps/geo-toolkit/map-scale': fileURLToPath(
-        new URL('../../packages/geo-toolkit/src/map/map-scale.ts', import.meta.url),
-      ),
-      '@pgmaps/geo-toolkit/export': fileURLToPath(
-        new URL('../../packages/geo-toolkit/src/export/csv.ts', import.meta.url),
-      ),
-      '@pgmaps/geo-toolkit/scales/color': fileURLToPath(
-        new URL('../../packages/geo-toolkit/src/scales/color.ts', import.meta.url),
-      ),
-      '@pgmaps/geo-toolkit/index-lab/scoring': fileURLToPath(
-        new URL('../../packages/geo-toolkit/src/index-lab/scoring.ts', import.meta.url),
-      ),
-      '@pgmaps/geo-toolkit/format': fileURLToPath(
-        new URL('../../packages/geo-toolkit/src/format/index.ts', import.meta.url),
-      ),
-      'bc-climate/deckgl.mjs': fileURLToPath(
-        new URL('../../vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate/deckgl.mjs', import.meta.url),
-      ),
-      '@pgmaps/geo-toolkit/stories/storyScene': fileURLToPath(
-        new URL('../../packages/geo-toolkit/src/stories/storyScene.ts', import.meta.url),
-      ),
-      '@pgmaps/geo-toolkit/terrain/terrain': fileURLToPath(
-        new URL('../../packages/geo-toolkit/src/terrain/terrain.ts', import.meta.url),
-      ),
-      '@pgmaps/geo-toolkit/terrain': fileURLToPath(
-        new URL('../../packages/geo-toolkit/src/terrain/terrain.ts', import.meta.url),
-      ),
-      '@pgmaps/geo-toolkit/calculations/geo': fileURLToPath(
-        new URL('../../packages/geo-toolkit/src/calculations/geo.ts', import.meta.url),
-      ),
-      '@': fileURLToPath(new URL('../../src', import.meta.url)),
-    },
+    alias: [
+      ...shared.modules
+        .filter((m) => m.only !== 'types')
+        .map((m) => ({ find: exact(m.id), replacement: fromRepo(m.file) })),
+      // `@/x` is `../../src/x`.
+      ...shared.prefixes.map((p) => ({ find: p.id.replace(/\/$/, ''), replacement: fromRepo(p.dir) })),
+    ],
   },
   test: {
     include: ['test/**/*.test.ts'],

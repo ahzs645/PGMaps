@@ -145,7 +145,7 @@ export function ModelEditor({
           <FieldGroup.SectionFooter>
             <Text>
               {'PGMaps-derived scores · Input snapshot ' +
-                inputsDate +
+                inputsDate() +
                 '. Relative to the full study area. CIMD composites are derived by PGMaps. Tap an area for rank and coverage.'}
             </Text>
           </FieldGroup.SectionFooter>

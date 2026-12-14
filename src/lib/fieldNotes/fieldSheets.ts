@@ -1,4 +1,4 @@
-import { readMapFrames, type MapFrame } from '@/lib/geoPdf/georeference'
+import type { MapFrame } from '@/lib/geoPdf/georeference'
 import { PDF_LIMITS, type Box, type XY } from '@/lib/geoPdf/types'
 
 export const SHEET_LIMITS = { bytes: 32_000_000, pixels: 9_000_000, side: 4096, displacementM: 3 }
@@ -87,6 +87,9 @@ export function checkSize(bytes: number) {
 }
 export async function inspectSheets(data: Uint8Array) {
   checkSize(data.byteLength)
+  // The PDF reader and pdf-lib behind it are loaded when a sheet is inspected, not with this file: PGMaps Field
+  // imports the sheet rules above as it starts, and they were a tenth of what its bundle evaluated then.
+  const { readMapFrames } = await import('@/lib/geoPdf/georeference')
   const { frames, pageLayout, notices } = await readMapFrames(data)
   const pages = frames.map((frame) => {
     const { crop, media, rotation } = pageLayout(frame.page)

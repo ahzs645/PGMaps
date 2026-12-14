@@ -5,8 +5,6 @@
  * The road designer reads a KMZ's `doc.kml` and reports the other files it did not keep
  * (`kmzDocument`), so the photos travel with the answers and stay with the returned file.
  */
-import JSZip from 'jszip'
-
 export interface KmzPhoto {
   /** File name inside `photos/`. */
   name: string
@@ -14,6 +12,8 @@ export interface KmzPhoto {
 }
 
 export async function observationsKmz(kml: string, photos: readonly KmzPhoto[]): Promise<Uint8Array> {
+  // Loaded when a KMZ is written, as the designer's reader loads it when one is read (`kmzDocument`).
+  const { default: JSZip } = await import('jszip')
   const zip = new JSZip()
   // A fixed date keeps the archive the same bytes for the same contents.
   const date = new Date(Date.UTC(2000, 0, 1))
