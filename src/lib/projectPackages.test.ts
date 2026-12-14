@@ -718,3 +718,39 @@ describe('Flight paths project', () => {
     expect(parse([airports[0], { ...airports[1], location: [139, 35] }])).toBeNull()
   })
 })
+
+describe('linked map workspaces', () => {
+  const workspace = {
+    type: 'linked-maps',
+    schema: 'linked-maps-v1',
+    data: '/data/linked-maps/prince-george.json.gz',
+    initial: ['income', 'age'],
+  }
+  const parse = (options: Partial<typeof workspace>) =>
+    normalizeProjectPackage({
+      ...HEAT_PACKAGE,
+      kind: 'research-pack',
+      lab: undefined,
+      workspace: { ...workspace, ...options },
+    })?.workspace
+
+  it('preserves the project-defined dataset order and allows 1 to 16 maps', () => {
+    expect(parse({})).toEqual(workspace)
+    for (const n of [1, 16]) {
+      const initial = Array.from({ length: n }, (_, i) => 'data-' + i)
+      expect(parse({ initial })).toMatchObject({ initial })
+    }
+  })
+  it('rejects invalid sources, malformed IDs and unsupported map counts', () => {
+    for (const options of [
+      { data: 'https://example.com/example.json' },
+      { data: '/data/linked-maps/../example.json' },
+      { schema: 'linked-maps-v2' },
+      { initial: [] },
+      { initial: ['a', 'a'] },
+      { initial: ['a,b'] },
+      { initial: Array.from({ length: 17 }, (_, i) => String(i)) },
+    ])
+      expect(parse(options)).toBeUndefined()
+  })
+})

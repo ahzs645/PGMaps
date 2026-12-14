@@ -6,6 +6,7 @@ import {
   UtensilsCrossed,
   Trees,
   BarChart3,
+  LayoutGrid,
   ShieldAlert,
   Wind,
   MapPin,
@@ -161,6 +162,15 @@ function staticSearchIndex(): SearchItem[] {
       icon: Trees,
       iconColor: 'text-green-500',
       params: { tab: 'parks' },
+    },
+    {
+      id: 'nav-census-atlas',
+      label: 'Prince George Census Atlas',
+      sublabel: 'Compare income, age, housing and travel on linked maps',
+      section: 'Maps',
+      sectionPath: '/projects/prince-george-census',
+      icon: LayoutGrid,
+      iconColor: 'text-cyan-600',
     },
     {
       id: 'nav-census',

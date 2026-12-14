@@ -76,6 +76,7 @@ const FILTER_OPTIONS: Array<{ value: CatalogFilter; label: string }> = [
 
 const FEATURED_PROJECT_SLUGS = [
   'flight-paths',
+  'prince-george-census',
   'canada-administrative-divisions',
   'echoscreen-climate-health',
   'score-preset-pedestrian-network-study-mi',
@@ -745,21 +746,34 @@ function ProjectCatalogPage({
                           </div>
                         </td>
                         <td className="text-xs leading-5 text-muted-foreground">
-                          <div>
-                            <span className="font-medium text-foreground">
-                              {project.catalogCounts?.layers ?? project.layers.length}
-                            </span>{' '}
-                            layers
-                          </div>
-                          <div>
-                            <span className="font-medium text-foreground">
-                              {project.catalogCounts?.scenes ?? project.scenes.length}
-                            </span>{' '}
-                            scenes
-                          </div>
-                          <div>
-                            <span className="font-medium text-foreground">{project.lab ? 'Lab' : 'Story'}</span> recipe
-                          </div>
+                          {project.kind === 'research-pack' &&
+                          !(project.catalogCounts?.scenes ?? project.scenes.length) &&
+                          project.catalogMetrics.length ? (
+                            project.catalogMetrics.slice(0, 3).map((metric) => (
+                              <div key={metric.label}>
+                                <span className="font-medium text-foreground">{metric.value}</span> {metric.label}
+                              </div>
+                            ))
+                          ) : (
+                            <>
+                              <div>
+                                <span className="font-medium text-foreground">
+                                  {project.catalogCounts?.layers ?? project.layers.length}
+                                </span>{' '}
+                                layers
+                              </div>
+                              <div>
+                                <span className="font-medium text-foreground">
+                                  {project.catalogCounts?.scenes ?? project.scenes.length}
+                                </span>{' '}
+                                scenes
+                              </div>
+                              <div>
+                                <span className="font-medium text-foreground">{project.lab ? 'Lab' : 'Story'}</span>{' '}
+                                recipe
+                              </div>
+                            </>
+                          )}
                         </td>
                         <td className="text-right">
                           <Button

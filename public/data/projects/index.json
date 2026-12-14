@@ -9748,6 +9748,54 @@
         "layerCount": 2,
         "sceneCount": 0
       }
+    },
+    {
+      "file": "prince-george-census.json",
+      "revision": "0eb111dc04ba",
+      "catalog": {
+        "slug": "prince-george-census",
+        "title": "Prince George Census Atlas",
+        "kind": "research-pack",
+        "theme": "cyan",
+        "owner": "PGMaps",
+        "updated": "2026-12-13",
+        "region": "Prince George, BC",
+        "status": "Interactive demo",
+        "summary": "Compare up to 16 linked maps of income, housing, age, education, work and travel across Prince George.",
+        "sourceNote": "Adapted from Statistics Canada’s 2021 Census of Population. Income is for 2020. The City of Prince George provides the road network.",
+        "details": [
+          "Choose census indicators and point to a neighbourhood to see the same dissemination area on every map. Pin a location or expand a map to read the definition.",
+          "Counts are subject to random rounding. Missing or suppressed estimates appear in grey. Each map uses its own scale."
+        ],
+        "links": [
+          {
+            "label": "Statistics Canada 2021 Census Profile",
+            "href": "https://www12.statcan.gc.ca/census-recensement/2021/dp-pd/prof/index.cfm?Lang=E"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Datasets",
+            "value": "40"
+          },
+          {
+            "label": "Areas",
+            "value": "135"
+          },
+          {
+            "label": "Census",
+            "value": "2021"
+          }
+        ],
+        "files": [
+          {
+            "label": "Census indicators and geography",
+            "detail": "40 datasets joined by 2021 dissemination area ID"
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 0
+      }
     }
   ]
 }

@@ -48,6 +48,7 @@ import {
 } from '@/lib/projectPackages'
 import { useLoadedProjectWebMCP } from '@/lib/projectWebMCP'
 import { cn } from '@/lib/utils'
+const ProjectLinkedMaps = lazy(() => import('@/maps/project-linked/ProjectLinkedMaps'))
 const ProjectMapExplorer = lazy(() =>
   import('@/maps/project-explorer/ProjectMapExplorer').then((m) => ({ default: m.ProjectMapExplorer })),
 )
@@ -948,6 +949,10 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
 function ConfiguredProjectWorkspace({ project, onBack }: { project: ProjectPackage; onBack: () => void }) {
   const workspace = project.workspace
   if (!workspace) return null
+
+  if (workspace.type === 'linked-maps') {
+    return <ProjectLinkedMaps key={project.slug} project={project} config={workspace} onBack={onBack} />
+  }
 
   if (workspace.type === 'story-map') {
     return (

@@ -132,7 +132,7 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    dedupe: ['react', 'react-dom'],
+    dedupe: ['react', 'react-dom', 'react-native-web'],
     alias: [
       { find: /^brandkit\/consumer$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/engine/consumer.js') },
       { find: /^brandkit\/artwork$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/engine/artwork.js') },

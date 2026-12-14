@@ -4,6 +4,7 @@ import {
   UtensilsCrossed,
   Wind,
   BarChart3,
+  LayoutGrid,
   FlaskConical,
   Calendar,
   Layers,
@@ -111,6 +112,14 @@ const mapProjects: MapCardProps[] = [
     icon: BarChart3,
     href: mapApp('census').path,
     color: 'bg-amber-600',
+    status: 'available',
+  },
+  {
+    title: 'Prince George Census Atlas',
+    description: 'Compare up to 16 linked census maps. Explore income, age, housing and travel across Prince George.',
+    icon: LayoutGrid,
+    href: '/projects/prince-george-census',
+    color: 'bg-cyan-700',
     status: 'available',
   },
   {

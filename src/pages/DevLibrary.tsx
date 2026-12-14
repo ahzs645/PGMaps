@@ -23,6 +23,14 @@ const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0
 
 const devEntries: DevEntry[] = [
   {
+    title: 'Atlanta Atlas',
+    description: 'Compare 16 demographic maps of Atlanta using the linked maps project view.',
+    href: '/dev/atlas',
+    icon: Globe2,
+    color: 'bg-teal-700',
+    label: '/dev/atlas',
+  },
+  {
     title: 'Georeference maps',
     description:
       'Match image and map landmarks, preview scale and local warp adjustments, and download editable projects or rectified GeoTIFFs.',

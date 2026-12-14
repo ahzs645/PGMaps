@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "slug": "prince-george-census",
+  "title": "Prince George Census Atlas",
+  "kind": "research-pack",
+  "theme": "cyan",
+  "owner": "PGMaps",
+  "updated": "2026-12-13",
+  "region": "Prince George, BC",
+  "status": "Interactive demo",
+  "summary": "Compare up to 16 linked maps of income, housing, age, education, work and travel across Prince George.",
+  "sourceNote": "Adapted from Statistics Canada’s 2021 Census of Population. Income is for 2020. The City of Prince George provides the road network.",
+  "details": [
+    "Choose census indicators and point to a neighbourhood to see the same dissemination area on every map. Pin a location or expand a map to read the definition.",
+    "Counts are subject to random rounding. Missing or suppressed estimates appear in grey. Each map uses its own scale."
+  ],
+  "links": [
+    {
+      "label": "Statistics Canada 2021 Census Profile",
+      "href": "https://www12.statcan.gc.ca/census-recensement/2021/dp-pd/prof/index.cfm?Lang=E"
+    }
+  ],
+  "catalogMetrics": [
+    { "label": "Datasets", "value": "40" },
+    { "label": "Areas", "value": "135" },
+    { "label": "Census", "value": "2021" }
+  ],
+  "layers": [
+    { "id": "areas", "label": "2021 dissemination areas", "type": "boundary", "checked": true },
+    { "id": "roads", "label": "Major roads", "type": "line", "checked": true }
+  ],
+  "legend": [{ "label": "Unavailable", "color": "#485261" }],
+  "scenes": [],
+  "files": [
+    { "label": "Census indicators and geography", "detail": "40 datasets joined by 2021 dissemination area ID" }
+  ],
+  "workspace": {
+    "type": "linked-maps",
+    "schema": "linked-maps-v1",
+    "data": "/data/linked-maps/prince-george.json.gz",
+    "initial": [
+      "income",
+      "degree",
+      "age",
+      "density",
+      "single",
+      "children",
+      "transit",
+      "immigrants",
+      "seniors",
+      "low-income",
+      "unemployment",
+      "home",
+      "size",
+      "moving",
+      "walk",
+      "employment"
+    ]
+  }
+}

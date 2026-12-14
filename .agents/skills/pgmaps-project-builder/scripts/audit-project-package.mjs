@@ -2,6 +2,7 @@
 import { validateImportedStory } from '../../../../src/maps/project-story/editorial/model/validateImport.mjs'
 /* global process, console, URL */
 
+import { gunzipSync } from 'node:zlib'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -164,7 +165,45 @@ const featureRegistry = {
 const coverage = []
 let mode = 'catalog-only'
 
-if (project.workspace?.type === 'map-explorer') {
+if (project.workspace?.type === 'linked-maps') {
+  const { schema, initial, data } = project.workspace
+  mode = 'linked-maps-v1'
+  if (schema !== mode) errors.push('workspace.schema must be linked-maps-v1')
+  const component = 'src/maps/project-linked/ProjectLinkedMaps.tsx'
+  const reference = 'docs/project-linked-maps.md'
+  const componentExists = existsSync(resolve(repoRoot, component))
+  const referenceExists = existsSync(resolve(repoRoot, reference))
+  coverage.push({ type: mode, component, reference, componentExists, referenceExists })
+  if (!componentExists || !referenceExists) errors.push('Missing linked map renderer or documentation')
+  if (
+    !Array.isArray(initial) ||
+    !initial.length ||
+    initial.length > 16 ||
+    new Set(initial).size !== initial.length ||
+    !initial.every((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id))
+  ) {
+    errors.push('workspace.initial needs 1–16 unique dataset IDs')
+  }
+  if (typeof data !== 'string' || !/^\/data\/linked-maps\/[a-z0-9-]+\.json(?:\.gz)?$/.test(data)) {
+    errors.push('Expected a local linked-maps JSON dataset')
+  } else {
+    try {
+      const bytes = readFileSync(resolve(repoRoot, 'public' + data))
+      const source = JSON.parse((data.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString())
+      const ids = new Set(source.metrics.map((m) => m.id))
+      if (
+        source.schema !== 'linked-areas-v1' ||
+        !source.features.length ||
+        ids.size !== source.metrics.length ||
+        !source.features.every((f) => f.values.length === ids.size) ||
+        !initial.every((id) => ids.has(id))
+      )
+        errors.push('The linked area data and package disagree')
+    } catch {
+      errors.push('Missing or unreadable linked area data. Build it before auditing with npm run projects:linked.')
+    }
+  }
+} else if (project.workspace?.type === 'map-explorer') {
   mode = project.workspace.schema ?? 'map-explorer (missing schema)'
   if (project.workspace.schema !== 'map-explorer-v1') errors.push('workspace.schema must be map-explorer-v1')
   const source = project.workspace.data

@@ -210,7 +210,15 @@ export interface ProjectMapExplorerWorkspaceDef {
   features: ProjectExplorerFeatureDef[]
 }
 
+export interface ProjectLinkedMapsWorkspaceDef {
+  type: 'linked-maps'
+  schema: 'linked-maps-v1'
+  data: string
+  initial: string[]
+}
+
 export type ProjectWorkspaceDef =
+  | ProjectLinkedMapsWorkspaceDef
   | ProjectMapExplorerWorkspaceDef
   | ProjectStoryWorkspaceDef
   | ProjectAreaExplorerWorkspaceDef
@@ -823,6 +831,21 @@ function normalizeExplorerData(value: unknown): ProjectMapExplorerWorkspaceDef['
 function normalizeWorkspace(value: unknown): ProjectWorkspaceDef | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const candidate = value as Record<string, unknown>
+  if (candidate.type === 'linked-maps') {
+    const { schema, data, initial } = candidate
+    if (
+      schema !== 'linked-maps-v1' ||
+      typeof data !== 'string' ||
+      !/^\/data\/linked-maps\/[a-z0-9-]+\.json(?:\.gz)?$/.test(data) ||
+      !Array.isArray(initial) ||
+      initial.length === 0 ||
+      initial.length > 16 ||
+      !initial.every((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id)) ||
+      new Set(initial).size !== initial.length
+    )
+      return undefined
+    return { type: 'linked-maps', schema, data, initial }
+  }
   const storyWorkspace = normalizeStoryWorkspace(candidate)
   if (storyWorkspace) return storyWorkspace
   if (candidate.type === 'area-explorer') return normalizeAreaExplorerWorkspace(candidate)

@@ -69,6 +69,7 @@ const Help = lazy(() => import('@/pages/help/Help'))
 const DevTransit = lazy(() => import('@/pages/DevTransit'))
 const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
 const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
+const DevAtlas = lazy(() => import('@/pages/DevAtlas'))
 const Projects = lazy(() => import('@/pages/Projects'))
 const DevWaterTemperature = lazy(() => import('@/pages/DevWaterTemperature'))
 const DevBcer = lazy(() => import('@/pages/DevBcer'))
@@ -161,6 +162,7 @@ function Application() {
             <Route path="/misc" element={<MiscDataSection />} />
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
+            <Route path="/dev/atlas" element={<DevAtlas />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />

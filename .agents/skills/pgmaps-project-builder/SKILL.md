@@ -13,6 +13,8 @@ data contract and interaction cannot be expressed by an existing one.
 
 - For the common package envelope, catalog registration, ownership, and
   validation workflow, read [references/project-package.md](references/project-package.md).
+- For `workspace.type: "linked-maps"`, read `docs/project-linked-maps.md` to
+  compare ordered indicators over a shared set of areas.
 - For `workspace.type: "map-explorer"`, read
   [references/map-explorer.md](references/map-explorer.md), then read only the
   feature reference files for the blocks being used or changed.

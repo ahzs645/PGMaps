@@ -1,0 +1,82 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+
+const route = '/projects/prince-george-census'
+const title = 'Prince George Census Atlas'
+
+for (const mobile of [false, true]) {
+  test.describe(mobile ? 'phone' : 'desktop', () => {
+    test.use({ hasTouch: mobile, viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } })
+
+    test('linked maps share the Projects navigation, table and selection', async ({ page }) => {
+      const problems: string[] = []
+      page.on('pageerror', (error) => problems.push(error.message))
+      const button = (name: string) => page.getByRole('button', { name, exact: true })
+      const markers = page.getByTestId('laser')
+      await page.goto('/projects')
+      const entry = page.locator('[data-entry="project"]').filter({ hasText: title })
+      await entry.getByRole('button', { name: /^Enter/ }).click()
+      await expect(page).toHaveURL(route)
+      await expect(markers).toHaveCount(mobile ? 4 : 16)
+      if (!mobile) {
+        await button('Toggle theme').click()
+        await button('Focus Average age').click()
+        await expect(markers).toHaveCount(1)
+        await button('Return to grid').click()
+      }
+      await button('Choose datasets').click()
+      await expect(page.getByTestId('dataset-population')).toBeDisabled()
+      await button('Clear selection').click()
+      await expect(button('Apply datasets')).toBeDisabled()
+      for (const id of ['income', 'age', 'density']) await page.getByTestId('dataset-' + id).click()
+      await button('Apply datasets').click()
+      await expect(markers).toHaveCount(3)
+      await button('Add dataset').click()
+      await page.getByTestId('dataset-degree').click()
+      await button('Apply datasets').click()
+      await expect(page).toHaveURL(route + '?datasets=income%2Cage%2Cdensity%2Cdegree')
+      await page.reload()
+      await expect(markers).toHaveCount(4)
+      await button('Open table').click()
+      await expect(button('Sort by Average age')).toBeVisible()
+      if (!mobile) {
+        await button('Table options').click()
+        const download = page.waitForEvent('download')
+        await page.getByText('Download CSV (135 rows)').click()
+        const csv = await readFile(await (await download).path(), 'utf8')
+        expect(csv.trim().split(/\r?\n/)).toHaveLength(136)
+        expect(csv.split('\n')[0]).toContain('Household income')
+        expect(csv.split('\n')[0]).not.toContain('Public transit')
+      }
+      const area = mobile ? '59530018' : '59530050'
+      await page.getByText(area, { exact: true }).first().click()
+      await expect(button('Unpin selection')).toBeAttached()
+      await page
+        .getByRole('button', { name: /^Close/ })
+        .last()
+        .click()
+      await expect(button('Open table')).toBeVisible()
+      await button('Unpin selection').click()
+      await expect(page.getByTestId('location')).toContainText(area)
+      const transforms = await markers.evaluateAll((nodes) =>
+        nodes.map((node) => (node as HTMLElement).style.transform),
+      )
+      expect(new Set(transforms).size).toBe(1)
+      if (mobile) await button('Show panel').tap()
+      await button('All projects').click()
+      await expect(page).toHaveURL('/projects')
+      expect(problems).toEqual([])
+    })
+  })
+}
+
+test('invalid data can be retried and stale bookmarks restore the defaults', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const data = '**/linked-maps/prince-george.json.gz*'
+  await page.route(data, (request) => request.fulfill({ json: {} }))
+  await page.goto(route + '?datasets=unknown')
+  await expect(page.getByText('Map data is unavailable.')).toBeVisible()
+  await page.unroute(data)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByTestId('laser')).toHaveCount(16)
+})

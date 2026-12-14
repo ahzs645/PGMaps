@@ -23,6 +23,7 @@ const spaRoutes = [
   'correlation-lab',
   'projects',
   'dev',
+  'dev/atlas',
   'dev/view',
   'dev/georeference',
   'dev/view/edit',

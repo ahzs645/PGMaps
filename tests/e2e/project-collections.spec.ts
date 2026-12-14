@@ -22,7 +22,7 @@ for (const width of [320, 390, 1024, 1440]) {
     await expect(folderEntry).toContainText('20 projects')
     await expect(folder).toHaveAttribute('href', folderUrl)
     const folders = await page.locator('[data-entry="folder"]').count()
-    await expect(page.getByRole('status')).toContainText(`1–12 of ${folders + 19} · ${folders} folders · 19 projects`)
+    await expect(page.getByRole('status')).toContainText(`1–12 of ${folders + 20} · ${folders} folders · 20 projects`)
     await folder.click()
     await expect(page.getByRole('heading', { name: 'B.C. Climate & Health', exact: true })).toBeVisible()
     await expect(page.getByRole('status')).toContainText('1–12 of 20 projects')

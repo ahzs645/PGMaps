@@ -191,3 +191,6 @@ __pycache__/
 # The cable-layout crate's native libraries for the phone app (scripts/build-cable-native.mjs)
 apps/mobile/modules/cable-layout/ios/CableLayoutNative.xcframework/
 apps/mobile/modules/cable-layout/android/libs/
+
+# Compiled linked map project data.
+public/data/linked-maps/
