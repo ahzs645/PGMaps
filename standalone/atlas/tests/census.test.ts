@@ -3,8 +3,25 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { prepareAtlas, prepareComparison, selectedIndices, withDatasets, format, type AtlasData } from '../src/model'
 import { layoutFor } from '../src/layout'
+import { legendProps } from '../src/drawing'
 const data = JSON.parse(readFileSync(new URL('../src/pg.generated.json', import.meta.url), 'utf8')) as AtlasData
 const model = prepareAtlas(data)
+test('legends follow the map domain and palette across compact, grid and focused maps', () => {
+  for (const metric of model.metrics) {
+    const legend = legendProps(metric, false, false)
+    assert.equal(legend.colors, metric.ramp)
+    assert.equal(legend.minLabel, format(metric, metric.lo, true))
+    assert.equal(legend.maxLabel, format(metric, metric.hi, true))
+    assert.equal(legend.overlaySize, 'md')
+    assert.deepEqual(legendProps(metric, false, true), { ...legend, overlaySize: 'sm' })
+    assert.deepEqual(legendProps(metric, true, true), { ...legend, overlaySize: 'lg' })
+  }
+  const income = legendProps(model.metrics[0], false, true)
+  assert.equal(income.minLabel, '$45k')
+  assert.equal(income.maxLabel, '$145k')
+  assert.equal(income.description, 'Household income colour scale from $45,000 to $145,000')
+  assert.equal(legendProps(model.metrics[1], false, true).minLabel, '0%')
+})
 test('Prince George population and an independently checked DA match the 2021 profile', () => {
   assert.equal(model.metrics.length, 40)
   assert.equal(model.tracts.length, 135)

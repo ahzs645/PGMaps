@@ -14,13 +14,20 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
+import { MapGradientLegendItem } from '@/components/ui/map-panels'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useElementSize } from '@/hooks/useElementSize'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { LinkedCard } from '../../../standalone/atlas/comparison.js'
+import type { LegendProps } from '../../../standalone/atlas/src/drawing'
 import { layoutFor } from '../../../standalone/atlas/src/layout'
 import { anchored, screen, type AtlasModel, type Point, type Tract } from '../../../standalone/atlas/src/model'
 import { useAtlas } from '../../../standalone/atlas/src/useAtlas'
 import { areaPoint } from './linkedAreas'
+
+function LinkedLegend({ description, ...scale }: LegendProps) {
+  return <MapGradientLegendItem variant="overlay" role="img" aria-label={description} {...scale} />
+}
 
 export interface GridHandle {
   select: (area: Tract) => void
@@ -74,11 +81,13 @@ function Board({
   const gap = width < 640 ? 6 : 10
   const narrow = width < 650
   const pad = narrow ? 8 : 12
+  // Leave the desktop sidebar's 32px toggle clear of first-column labels and map gestures.
+  const left = useIsMobile() ? pad : 36
   const top = 52
   const bottom = 46
   const extra = single && height >= 425 ? (narrow ? 94 : 66) : 0
   const frame = {
-    w: (width - pad * 2 - gap * (cols - 1)) / cols,
+    w: (width - left - pad - gap * (cols - 1)) / cols,
     h: Math.max(50, (height - top - bottom - extra - gap * (rows - 1)) / rows),
   }
   const { cam, control, scene, spot, point, pinned } = useAtlas(frame, model)
@@ -245,12 +254,19 @@ function Board({
       </div>
       <div
         className="grid shrink-0"
-        style={{ gap, paddingInline: pad, paddingTop: gap, gridTemplateColumns: 'repeat(' + cols + ',minmax(0,1fr))' }}
+        style={{
+          gap,
+          paddingLeft: left,
+          paddingRight: pad,
+          paddingTop: gap,
+          gridTemplateColumns: 'repeat(' + cols + ',minmax(0,1fr))',
+        }}
       >
         {selected.slice(start, start + count).map((index) => (
           <LinkedCard
             key={index}
             index={index}
+            Legend={LinkedLegend}
             {...{ cam, control, scene, spot, pinned, expand }}
             tract={area}
             focus={single}

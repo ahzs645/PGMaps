@@ -8,6 +8,42 @@ for (const mobile of [false, true]) {
   test.describe(mobile ? 'phone' : 'desktop', () => {
     test.use({ hasTouch: mobile, viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } })
 
+    test('each map has a readable, passive legend that matches its dataset preview', async ({ page }) => {
+      if (mobile) await page.setViewportSize({ width: 320, height: 568 })
+      await page.goto(route)
+      const legends = page.getByRole('img', { name: /colour scale from/ })
+      await expect(legends).toHaveCount(mobile ? 4 : 16)
+      const income = page.getByRole('img', { name: 'Household income colour scale from $45,000 to $145,000' })
+      await expect(income).toContainText('$45k')
+      await expect(income).toContainText('$145k')
+      const ramps = await legends.evaluateAll((items) =>
+        items.map((item) => {
+          const card = item.closest('[data-testid^="card-"]')!.getBoundingClientRect()
+          const box = item.getBoundingClientRect()
+          const bar = item.querySelector<HTMLElement>('[style*="linear-gradient"]')!
+          const hitsMap = (x: number) =>
+            document.elementFromPoint(x, box.y + box.height / 2)?.closest('[role="application"]')
+          return {
+            inside: box.left >= card.left && box.right <= card.right && box.bottom <= card.bottom,
+            interactive: [box.left + 4, box.x + box.width / 2, box.right - 4].every(hitsMap),
+            width: bar.clientWidth,
+            ramp: bar.style.backgroundImage,
+          }
+        }),
+      )
+      expect(ramps.every((r) => r.inside && r.interactive && r.width > 0)).toBe(true)
+      expect(new Set(ramps.map((r) => r.ramp)).size).toBe(ramps.length)
+      await page.getByRole('button', { name: 'Expand Household income' }).click()
+      await expect(legends).toHaveCount(1)
+      const expanded = income.locator('[style*="linear-gradient"]')
+      expect(await expanded.evaluate((el) => el.clientWidth)).toBeGreaterThan(ramps[0].width)
+      expect(await expanded.evaluate((el) => (el as HTMLElement).style.backgroundImage)).toBe(ramps[0].ramp)
+      await page.getByRole('button', { name: 'Choose datasets' }).click()
+      const preview = page.getByTestId('dataset-income').locator('[style*="linear-gradient"]')
+      await expect(preview).toBeVisible()
+      expect(await preview.evaluate((el) => (el as HTMLElement).style.backgroundImage)).toBe(ramps[0].ramp)
+    })
+
     test('linked maps share the Projects navigation, table and selection', async ({ page }) => {
       const problems: string[] = []
       page.on('pageerror', (error) => problems.push(error.message))

@@ -60,6 +60,14 @@ Set the unit to `percent`, `age`, `money`, `count`, `density`, `year` or `decima
 Store percentages in points, such as 14.5. Use null for unavailable values.
 Colour limits clamp the fill only. Each numeric readout shows the area's value.
 
+Every card uses the same legend component with the selected metric's own
+`ramp`, `lo` and `hi`. These limits stay fixed while you move, zoom or change
+the grid. The PGMaps host supplies `MapGradientLegendItem` with
+`variant="overlay"` and uses `variant="bar"` in the picker. The standalone
+React Native renderer takes the same legend properties from
+`standalone/atlas/src/drawing.ts`, including a full description for screen
+readers. A compact dollar label such as $45k is read as $45,000.
+
 Coordinates are in a local plane with x increasing east and y increasing south.
 Use x = (longitude − central longitude) × x scale and y = (central latitude −
 latitude) × y scale. Flatten each ring or line as consecutive x,y pairs.

@@ -1298,6 +1298,13 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   mounted timeline by itself; `elevated` is deprecated and does nothing. Don't
   render a panel that only says its layers are off: drop it, unless its rows
   are the only way to turn those layers back on.
+- For an individual map in a comparison grid, `MapGradientLegendItem variant="overlay"`
+  places the ramp between its two endpoint labels and lets input pass through.
+  Pick `overlaySize` from the card size (`sm`, `md`, or `lg`). Place the key
+  inside the card and give it an accessible name with the metric and full
+  limits. If the scale needs more ticks, `ticks` keeps them below the bar.
+  Use `variant="bar"` to preview the same ramp in a labelled dataset row.
+  See `src/maps/project-linked/LinkedGrid.tsx` and `DatasetDialog.tsx`.
 - Timelines: `Timeline` (`src/components/ui/timeline.tsx`) adapts the
   toolkit's `MapTimeline` to the date props pages already pass. New pages can
   use `MapTimeline` with `buildTimelineBuckets`, `timelineBucketKey` and

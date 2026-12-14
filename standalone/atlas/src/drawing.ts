@@ -1,7 +1,26 @@
-import type { Scene } from './model'
+import { format, type Metric, type Scene } from './model'
 export type ArtProps = { scene: Scene; index: number }
 export type GlyphProps = { d: string; color: string; size: number; fill?: boolean }
 export type ShadeProps = { colors: string[]; vertical?: boolean }
+export type LegendProps = {
+  colors: string[]
+  minLabel: string
+  maxLabel: string
+  description: string
+  overlaySize: 'sm' | 'md' | 'lg'
+}
+
+// Both renderers use the layer's fixed colour limits, even when the marker is outside them.
+export function legendProps(m: Metric, focus: boolean, small: boolean): LegendProps {
+  return {
+    colors: m.ramp,
+    minLabel: format(m, m.lo, true),
+    maxLabel: format(m, m.hi, true),
+    description: `${m.title} colour scale from ${format(m, m.lo)} to ${format(m, m.hi)}`,
+    overlaySize: focus ? 'lg' : small ? 'sm' : 'md',
+  }
+}
+
 export function strokes(scene: Scene) {
   return [
     { path: scene.outline, color: '#effaff', width: 0.55, opacity: 0.58 },

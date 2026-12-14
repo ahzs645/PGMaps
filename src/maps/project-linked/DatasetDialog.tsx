@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Check, Plus } from 'lucide-react'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { Button } from '@/components/ui/button'
-import { SearchInput } from '@/components/ui/map-panels'
+import { MapGradientLegendItem, SearchInput } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { format, type AtlasModel, type Tract } from '../../../standalone/atlas/src/model'
@@ -118,11 +118,7 @@ export function DatasetDialog({ model, selection, area, onApply, onClose }: Prop
             trailing={
               <span className="flex min-w-14 flex-col items-end gap-1 tabular-nums">
                 <span className="text-xs">{format(m, area?.values[index] ?? null)}</span>
-                <span
-                  aria-hidden
-                  className="h-1.5 w-14 rounded-full"
-                  style={{ background: 'linear-gradient(to right,' + m.ramp.join(',') + ')' }}
-                />
+                <MapGradientLegendItem aria-hidden variant="bar" colors={m.ramp} className="h-1.5 w-14 rounded-full" />
               </span>
             }
           />

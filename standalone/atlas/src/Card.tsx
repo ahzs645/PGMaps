@@ -1,12 +1,14 @@
-import { memo } from 'react'
+import { memo, type ComponentType } from 'react'
 import { View, StyleSheet } from './ui'
 import { MapArt, Shade } from './Art'
+import { legendProps, type LegendProps } from './drawing'
 import { Button, Label, row } from './Controls'
 import Input from './Input'
 import type { Control } from './gestures'
 import { type Metric, format, screen, type Point, type Tract, type Scene, type Camera } from './model'
 
 type CardProps = {
+  Legend?: ComponentType<LegendProps>
   index: number
   control: Control
   scene: Scene
@@ -87,41 +89,50 @@ const Background = memo(function Background({
     </View>
   )
 })
-const Legend = memo(function Legend({ m, focus, small }: { m: Metric; focus: boolean; small: boolean }) {
+function StandaloneLegend({ colors, minLabel, maxLabel, description, overlaySize }: LegendProps) {
+  const focus = overlaySize === 'lg'
+  const small = overlaySize === 'sm'
   const text = { fontSize: focus ? 13 : small ? 10 : 11, fontWeight: '600' as const }
   return (
     <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={description}
       style={{
         ...row,
         gap: 6,
         alignSelf: 'flex-start',
+        maxWidth: '100%',
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 6,
         backgroundColor: '#090f1dd4',
       }}
     >
-      <Label style={text}>{format(m, m.lo, true)}</Label>
+      <Label style={text}>{minLabel}</Label>
       <View
         style={{
           width: focus ? 134 : small ? 36 : 74,
+          flexShrink: 1,
           height: focus ? 8 : 6,
           borderRadius: 2,
           overflow: 'hidden',
         }}
       >
-        <Shade colors={m.ramp} />
+        <Shade colors={colors} />
       </View>
-      <Label style={text}>{format(m, m.hi, true)}</Label>
+      <Label style={text}>{maxLabel}</Label>
     </View>
   )
-})
+}
 const Chrome = memo(function Chrome({
+  Legend = StandaloneLegend,
   m,
   focus,
   small,
   short,
 }: {
+  Legend?: ComponentType<LegendProps>
   m: Metric
   focus: boolean
   small: boolean
@@ -140,9 +151,11 @@ const Chrome = memo(function Chrome({
           position: 'absolute',
           bottom: focus ? 20 : small || short ? 8 : 11,
           left: focus ? 18 : small ? 8 : 12,
+          right: focus ? 18 : small ? 8 : 12,
+          alignItems: 'flex-start',
         }}
       >
-        <Legend m={m} focus={focus} small={small} />
+        <Legend {...legendProps(m, focus, small)} />
       </View>
       <View style={styles.edge} />
     </View>
@@ -212,6 +225,7 @@ const Readout = memo(function Readout({
   )
 })
 export default function Card({
+  Legend,
   index,
   control,
   scene,
@@ -231,7 +245,7 @@ export default function Card({
   return (
     <View testID={'card-' + index} style={[styles.card, { width: w, height: h }]}>
       <Background control={control} scene={scene} cam={cam} index={index} />
-      <Chrome m={m} focus={focus} small={small} short={short} />
+      <Chrome Legend={Legend} m={m} focus={focus} small={small} short={short} />
       <Readout m={m} small={small} short={short} value={value} focus={focus} />
       <View
         pointerEvents="none"
