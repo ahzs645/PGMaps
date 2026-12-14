@@ -272,8 +272,9 @@ export function measureInstrument(
 export type GroundStage =
   | {
       kind: 'layer'
+      /** A layer being read: the one just started, or, as a read ends, the one that has been running longest. */
       layer: GroundLayer
-      /** Layers whose read had ended when this one started, of `total`. */
+      /** Layers whose read had ended when this was said, of `total`. */
       done: number
       total: number
     }
@@ -350,7 +351,11 @@ export async function readGroundInstruments({
       ? datedInstruments(layer, layerInstruments(layer, catalogue))
       : layerInstruments(layer, catalogue)
   const tallies = new Map<string, LayerAsOfTally>()
+  // The layers in flight, oldest first. Progress is said as each read ends as well as when it starts: said only at
+  // the start, the count stopped at the last layer started while the slowest four were still being read.
+  const running: GroundLayer[] = []
   const outcomes = await inLanes(catalogue.layers, concurrency, async (layer): Promise<LayerOutcome> => {
+    running.push(layer)
     onProgress?.({ kind: 'layer', layer, done, total })
     try {
       const instruments = instrumentsOf(layer)
@@ -388,6 +393,8 @@ export async function readGroundInstruments({
       return { message: e instanceof Error && e.message ? e.message.slice(0, 2000) : 'The read failed.' }
     } finally {
       done++
+      running.splice(running.indexOf(layer), 1)
+      if (running.length && !signal?.aborted) onProgress?.({ kind: 'layer', layer: running[0], done, total })
     }
   })
   catalogue.layers.forEach((layer, k) => {

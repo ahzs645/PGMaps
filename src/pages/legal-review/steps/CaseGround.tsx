@@ -4,12 +4,13 @@ import * as Option from 'effect/Option'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import type { CommandPresentation } from '@/components/interfaces/CommandButton'
-import { GroundSourceLinks } from '@/components/legal/GroundOffers'
+import { OfferBasis } from '@/components/legal/GroundOffers'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisclosureCard, DisclosureRow } from '@/components/ui/disclosure'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { TextButton } from '@/components/ui/text-button'
 import { groundInstrument, groundLayer } from '@/lib/legal/groundInstruments'
 import { reviewedElsewhere, type CaseOffers, type FactOffer } from '@/lib/legal/ground/caseOffers'
 import { asOfLines, failedByReason, groundReadDate } from '@/lib/legal/ground/groundRecord'
@@ -17,7 +18,7 @@ import { plainQuestion } from '@/lib/legal/review/questionWording'
 import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { splitQuestion } from '@/lib/legal/review/worklist'
 import { caseFootprint, caseGroundState, type LegalCase } from '../reviewFile'
-import { caseGroundReadAtom, IDLE_GROUND_READ } from '../state/ground'
+import { caseGroundReadAtom, IDLE_GROUND_READ, type CaseGroundReadState } from '../state/ground'
 
 /**
  * Draws one of the tool's shape commands (`drawBlock`, `importShapes`) as a sidebar `CommandButton`, with the page's
@@ -27,39 +28,93 @@ export type ShapeCommands = (id: 'drawBlock' | 'importShapes', presentation?: Co
 
 const today = () => new Date().toISOString().slice(0, 10)
 
-/** One mapped answer: the question, what the map shows and what that rests on, and **Use**. */
-function OfferRow({ item, onUse }: { item: FactOffer; onUse: () => void }) {
+/**
+ * One mapped answer on one row: the question (two lines at most; whole in its tooltip and under *Questions to answer*,
+ * where the same offer sits), what the map shows, what that rests on behind the (i), and **Use**.
+ */
+function OfferRow({ item, readOn, onUse }: { item: FactOffer; readOn?: string; onUse: () => void }) {
   const offer = item.offer!
   const ask = plainQuestion(item.pack.id, item.fact) ?? splitQuestion(item.label).ask
   return (
-    <li
-      // In a narrow pane the answer and its button wrap under the question rather than squeezing it
-      // to a word a line.
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/60 py-1.5 first:border-t-0 first:pt-0"
-      data-testid={`case-offer-${item.fact}`}
-    >
-      <span className="min-w-0 grow basis-52">
-        <span className="block text-foreground">{ask}</span>
-        <span className="block truncate text-2xs text-muted-foreground">
-          {item.differs ? 'Your answer differs from the map · ' : ''}
-          {item.pack.title}
+    <li className="flex items-center gap-2 py-1.5" data-testid={`case-offer-${item.fact}`}>
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 text-foreground" title={ask}>
+          {ask}
         </span>
+        {item.differs && <span className="block text-2xs text-warning">Your answer differs from the map</span>}
       </span>
-      <span className="ml-auto flex shrink-0 items-center gap-2">
-        <strong className="text-foreground">{offer.shown}</strong>
-        <InfoTip label="What the mapped answer rests on">{offer.basis}.</InfoTip>
+      <span className="flex max-w-[55%] shrink-0 items-center gap-1">
+        <strong className="min-w-0 text-right text-foreground">{offer.shown}</strong>
+        <OfferBasis item={item} readOn={readOn} />
         {item.answered ? (
           <Badge tone="neutral" size="sm">
             Used
           </Badge>
         ) : (
-          <Button size="sm" variant="outline" onClick={onUse}>
+          <Button size="2xs" variant="outline" onClick={onUse}>
             {item.differs ? 'Use instead' : 'Use'}
           </Button>
         )}
       </span>
-      <GroundSourceLinks sources={item.sources} />
     </li>
+  )
+}
+
+/** The offers under the instrument that asks them, in the order the read lists them. */
+function byInstrument(offered: FactOffer[]) {
+  const groups: { title: string; items: FactOffer[] }[] = []
+  for (const item of offered) {
+    const group = groups.find((g) => g.title === item.pack.title)
+    if (group) group.items.push(item)
+    else groups.push({ title: item.pack.title, items: [item] })
+  }
+  return groups
+}
+
+/**
+ * A read in progress: a bar that moves as each layer's read ends, the count, and what is being read now. After the
+ * layers, what RESULTS records nearby is read with the bar full.
+ */
+function ReadProgress({
+  state,
+  onCancel,
+}: {
+  state: Extract<CaseGroundReadState, { status: 'reading' }>
+  onCancel?: () => void
+}) {
+  // Empty until the first layer is asked for, full once the last is read.
+  const { done, total } = state.layers ?? { done: state.layersRead ? 1 : 0, total: 1 }
+  return (
+    <div className="space-y-1" role="status" data-testid="case-ground-progress">
+      <div
+        role="progressbar"
+        aria-label="Layers read"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+        className="h-1 overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+          style={{ width: `${total > 0 ? Math.min(100, (done / total) * 100) : 0}%` }}
+        />
+      </div>
+      <p className="flex gap-2 text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate" title={state.stage}>
+          {state.stage}
+        </span>
+        {state.layers && (
+          <span className="shrink-0 tabular-nums">
+            {done} of {total} layers
+          </span>
+        )}
+        {onCancel && (
+          <TextButton className="shrink-0" onClick={onCancel}>
+            Cancel
+          </TextButton>
+        )}
+      </p>
+    </div>
   )
 }
 
@@ -147,12 +202,20 @@ export function CaseGround({
         <Button size="sm" onClick={start} disabled={state.status === 'reading'}>
           Check this footprint
         </Button>
-        {state.status === 'reading' && <p role="status">{state.stage}</p>}
+        {state.status === 'reading' && <ReadProgress state={state} />}
         {state.status === 'failed' && <InlineAlert tone="error">{state.error}</InlineAlert>}
         {ground.kind === 'stale' && <InlineAlert tone="warning">{ground.why}Check this footprint again.</InlineAlert>}
         <PitRecords legalCase={legalCase} onReference={onReference} onAnswer={onAnswer} />
       </section>
     )
+
+  // The read's control stands in the card's body, as the planner's does and as the cards beside this one keep their
+  // headers to a title, a chevron and an (i): a 36 px button in a folding header read as the header's own control.
+  const readButton = (label: string) => (
+    <Button size="xs" onClick={start} data-testid="case-ground-read">
+      {label}
+    </Button>
+  )
 
   const summary =
     state.status === 'reading'
@@ -177,42 +240,52 @@ export function CaseGround({
             on.
           </>
         }
-        actions={
-          state.status === 'reading' ? (
-            <Button size="sm" variant="outline" onClick={cancel}>
-              Cancel
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant={ground.kind === 'current' ? 'outline' : 'default'}
-              onClick={start}
-              data-testid="case-ground-read"
-            >
-              {ground.kind === 'none' ? 'Read the ground' : 'Read again'}
-            </Button>
-          )
-        }
       >
-        {state.status === 'reading' && <p className="text-muted-foreground">{state.stage}</p>}
+        {state.status === 'reading' && <ReadProgress state={state} onCancel={cancel} />}
         {state.status === 'failed' && <InlineAlert tone="error">{state.error}</InlineAlert>}
         {ground.kind === 'none' && state.status !== 'reading' && (
-          <p className="text-muted-foreground">
-            {date < today()
-              ? `The ground is read as it stood on ${date} where each layer’s dates allow, and as today’s map where they do not.`
-              : 'The ground is read as today’s map.'}
-          </p>
+          <>
+            <p className="text-muted-foreground">
+              {date < today()
+                ? `The ground is read as it stood on ${date} where each layer’s dates allow, and as today’s map where they do not.`
+                : 'The ground is read as today’s map.'}
+            </p>
+            {readButton('Read the ground')}
+          </>
         )}
         {ground.kind === 'stale' && (
-          <InlineAlert tone="warning">{ground.why}Read again to be offered answers.</InlineAlert>
+          <>
+            <InlineAlert tone="warning">{ground.why}Read again to be offered answers.</InlineAlert>
+            {state.status !== 'reading' && readButton('Read again')}
+          </>
         )}
         {ground.kind === 'current' && (
           <>
-            <p className="text-muted-foreground">
-              Read on {read!.readOn}
-              {read!.asOf ? ` for ${groundReadDate(read!)}` : ''} · {read!.footprintHa.toFixed(1)} ha ·{' '}
-              {found.length ? `on it: ${found.join(', ')}` : 'no catalogued instrument mapped on it'}.
-            </p>
+            <div className="space-y-1.5" data-testid="case-ground-found">
+              <p className="flex items-baseline gap-2 text-muted-foreground">
+                <span className="min-w-0 flex-1">
+                  Read on {read!.readOn}
+                  {read!.asOf ? ` for ${groundReadDate(read!)}` : ''} · {read!.footprintHa.toFixed(1)} ha
+                  {found.length ? ' · mapped on it:' : ' · no catalogued instrument mapped on it.'}
+                </span>
+                {state.status !== 'reading' && (
+                  <TextButton className="shrink-0" onClick={start} data-testid="case-ground-read">
+                    Read again
+                  </TextButton>
+                )}
+              </p>
+              {found.length > 0 && (
+                <ul className="flex flex-wrap gap-1">
+                  {found.map((label) => (
+                    <li key={label}>
+                      <Badge tone="neutral" size="sm" className="whitespace-normal text-left">
+                        {label}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             {elsewhere.map((e) => (
               <div
                 key={e.instrument}
@@ -233,7 +306,7 @@ export function CaseGround({
                 </span>
                 {onAddCase &&
                   e.scopes.map((s) => (
-                    <Button key={s} size="sm" variant="outline" className="ml-auto" onClick={() => onAddCase(s)}>
+                    <Button key={s} size="xs" variant="outline" className="ml-auto" onClick={() => onAddCase(s)}>
                       Add a {REVIEW_SCOPES[s].label.toLowerCase()} case here
                     </Button>
                   ))}
@@ -241,21 +314,48 @@ export function CaseGround({
             ))}
             {failed.length > 0 && (
               <InlineAlert tone="warning">
-                {failedByReason(failed)
-                  .map(
-                    ({ reason, ids }) =>
-                      `Not read: ${ids.map((id) => groundInstrument(id)?.label ?? id).join(', ')} (${reason})`,
-                  )
-                  .join(' ')}{' '}
-                Their questions are not offered an answer.
+                <span data-testid="case-ground-failed">
+                  Not read: {failed.map((r) => groundInstrument(r.instrument)?.label ?? r.instrument).join(', ')}.{' '}
+                  {failed.length === 1 ? 'Its' : 'Their'} questions are offered no answer; read again to retry.{' '}
+                  <InfoTip label="Why they were not read" bubbleClassName="w-80">
+                    {failedByReason(failed).map(({ reason, ids }) => (
+                      <span key={reason} className="block break-words">
+                        <span className="font-medium">
+                          {ids.map((id) => groundInstrument(id)?.label ?? id).join(', ')}:
+                        </span>{' '}
+                        {reason}
+                      </span>
+                    ))}
+                  </InfoTip>
+                </span>
               </InlineAlert>
             )}
             {offered.length ? (
-              <ul className="space-y-0" data-testid="case-ground-offers">
-                {offered.map((item) => (
-                  <OfferRow key={`${item.pack.id}:${item.fact}`} item={item} onUse={() => onUse(item)} />
+              <div className="space-y-2" data-testid="case-ground-offers">
+                <p className="flex items-baseline justify-between gap-2">
+                  <span className="font-medium text-foreground">Answers the map offers</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {offered.length - toUse.length} of {offered.length} used
+                  </span>
+                </p>
+                {byInstrument(offered).map((group) => (
+                  <section key={group.title} aria-label={group.title}>
+                    <h5 className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {group.title}
+                    </h5>
+                    <ul className="divide-y divide-border/60">
+                      {group.items.map((item) => (
+                        <OfferRow
+                          key={`${item.pack.id}:${item.fact}`}
+                          item={item}
+                          readOn={read!.readOn}
+                          onUse={() => onUse(item)}
+                        />
+                      ))}
+                    </ul>
+                  </section>
                 ))}
-              </ul>
+              </div>
             ) : (
               <p className="text-muted-foreground">The read offers no answer to this case’s questions.</p>
             )}

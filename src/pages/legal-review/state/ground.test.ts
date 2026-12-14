@@ -48,7 +48,11 @@ describe('the case ground read atom', () => {
     expect(await settledValue(registry, caseGroundReadAtom)).toEqual({ status: 'idle' })
     expect(asked.length).toBeGreaterThan(0)
     expect(seen[0]).toEqual({ status: 'reading', stage: 'Starting the read…' })
-    expect(seen.some((s) => s.status === 'reading' && s.stage.includes('layers'))).toBe(true)
+    // Each layer is named with the count read so far, and the count reaches the last layer but one: progress is said
+    // as a read ends, not only as one starts.
+    const counts = seen.flatMap((s) => (s.status === 'reading' && s.layers ? [s.layers] : []))
+    expect(counts.length).toBeGreaterThan(0)
+    expect(Math.max(...counts.map((c) => c.done))).toBe(counts[0].total - 1)
     const kept = registry.get(reviewFileAtom).cases[0]
     const ground = caseGroundState(kept)
     expect(ground.kind).toBe('current')

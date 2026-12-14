@@ -21,16 +21,29 @@ import { reviewFileAtom } from './review'
 
 export type CaseGroundReadState =
   | { status: 'idle' }
-  | { status: 'reading'; stage: string }
+  | {
+      status: 'reading'
+      /** What is being read now, as a sentence. */
+      stage: string
+      /** Layers read of the catalogue's, while the layers are read; absent before and after them. */
+      layers?: { done: number; total: number }
+      /** Every layer is read and what RESULTS records nearby is being read. */
+      layersRead?: boolean
+    }
   | { status: 'failed'; error: string }
 
 export const IDLE_GROUND_READ: CaseGroundReadState = { status: 'idle' }
 
-/** A read's progress as the panel prints it. */
+/** What a read is doing, as the panel prints it under its bar: the layer's own title, which the count stands beside. */
 export const groundStageText = (stage: GroundStage) =>
-  stage.kind === 'layer'
-    ? `Reading ${stage.layer.title.toLowerCase()}… (${stage.done} of ${stage.total} layers)`
-    : `Reading RESULTS precedent: ${stage.step}…`
+  stage.kind === 'layer' ? `${stage.layer.title}…` : `What RESULTS records nearby: ${stage.step}…`
+
+/** A stage as the panel's state: its sentence, and the layers read so far while layers are being read. */
+export const groundStageState = (stage: GroundStage): CaseGroundReadState => ({
+  status: 'reading',
+  stage: groundStageText(stage),
+  ...(stage.kind === 'layer' ? { layers: { done: stage.done, total: stage.total } } : { layersRead: true }),
+})
 
 /** The day a read is stamped with: British Columbia's for a gravel pit's parts, else today in UTC, as before. */
 export const groundReadOn = (legalCase: Pick<LegalCase, 'pitPart'>, millis: number) =>
@@ -71,7 +84,7 @@ export const caseGroundReadAtom = toolRuntime
           readFailure,
         )
       }),
-      progress: (stage): CaseGroundReadState => ({ status: 'reading', stage: groundStageText(stage) }),
+      progress: groundStageState,
       done: (read): CaseGroundReadState => {
         get.registry.update(reviewFileAtom, (f) => saveCaseGroundRead(f, read))
         return IDLE_GROUND_READ

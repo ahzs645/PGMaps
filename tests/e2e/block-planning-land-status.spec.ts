@@ -62,13 +62,15 @@ test('Local Government land is offered as private, answers only on Use, and take
   const review = page.getByTestId('block-planning-block-review')
   const land = review.getByRole('region', { name: 'BC land status of a block' })
   await expect(land).toBeVisible()
-  // Before the ground is read, the question says where its candidates come from.
-  await expect(land).toContainText('Read On this ground')
-  const source = land.getByRole('link', { name: 'Parcels by owner type (ParcelMap BC)', exact: true })
+  // Before the ground is read, the question says so; where its candidates come from is behind that line's (i).
+  await land.getByRole('button', { name: 'Map not read' }).first().click()
+  await expect(page.getByText(/Read On this ground/).first()).toBeVisible()
+  const source = page.getByRole('link', { name: 'Parcels by owner type (ParcelMap BC)', exact: true })
   await expect(source).toHaveAttribute(
     'href',
     'https://catalogue.data.gov.bc.ca/dataset/4cf233c2-f020-4f7a-9b87-1923252fbc24',
   )
+  await page.keyboard.press('Escape')
 
   // Read the ground: the parcel, and the reserves and treaty land, which hold nothing here.
   await page.getByRole('button', { name: /^On this ground/ }).click()
@@ -87,8 +89,11 @@ test('Local Government land is offered as private, answers only on Use, and take
   // The offer is a candidate: nothing is answered until Use.
   const landOffer = land.getByTestId('land-offer-land')
   await expect(landOffer).toContainText('Private land')
-  await expect(landOffer).toContainText('ParcelMap BC owner type: Local Government')
-  await expect(landOffer).toContainText('PID 000-000-001')
+  // What the offer rests on is behind its (i); a click pins it.
+  await landOffer.getByRole('button', { name: 'What the mapped answer rests on' }).click()
+  await expect(page.getByText(/ParcelMap BC owner type: Local Government/)).toBeVisible()
+  await expect(page.getByText(/PID 000-000-001/).first()).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(question(land, /^What land is the block on\?/)).toHaveText(/Not answered/)
   await landOffer.getByRole('button', { name: 'Use' }).click()
   // Answered, it moves to the answered list, its evidence the read it rests on. The licence area,

@@ -126,7 +126,7 @@ export function CaseReview({
     pack: Pack,
     q: Question,
     value: Scalar | null,
-    { prominent = false, onAnswered }: AnswerOptions = {},
+    { prominent = false, onAnswered, aside }: AnswerOptions = {},
   ) => {
     const shared = links.linked(pack, q)
     const dateCheck =
@@ -192,15 +192,24 @@ export function CaseReview({
           instrument={pack.id}
           value={value}
           prominent={prominent}
+          // One line under the control: what a tool or the map offers, the other instruments the answer reaches
+          // (named behind their (i)), and at its end what answering is worth. Each stood on a line of its own.
           hint={
-            also ? (
-              <>
-                {hint}
-                {hint ? ' ' : ''}Also answers {also}, which asks the same.
-              </>
-            ) : (
-              hint
-            )
+            hint || also || aside ? (
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                {hint && <span className="min-w-0">{hint}</span>}
+                {/* Beside what the answer decides, whose (i) names those instruments, it would say so twice. */}
+                {also && !aside && (
+                  <InfoTip
+                    showLabel
+                    label={`Also answers ${shared!.also.length === 1 ? '1 other' : `${shared!.also.length} others`}`}
+                  >
+                    Also answers {also}, which {shared!.also.length === 1 ? 'asks' : 'ask'} the same.
+                  </InfoTip>
+                )}
+                {aside && <span className="ml-auto shrink-0">{aside}</span>}
+              </span>
+            ) : undefined
           }
           onChange={(v) => change(v)}
         />
@@ -292,7 +301,6 @@ export function CaseReview({
                 </ol>
               </InfoTip>
             </p>
-            <p className="text-xs text-muted-foreground">{outcome.next[0]}</p>
           </div>
           <StatGroup
             variant="tiles"

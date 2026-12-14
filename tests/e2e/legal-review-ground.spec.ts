@@ -55,8 +55,11 @@ test('a case with a shape reads the ground, is offered answers it takes only on 
   // The land is offered, and nothing is answered until Use.
   const land = ground.getByTestId('case-offer-land')
   const parcelUrl = 'https://catalogue.data.gov.bc.ca/dataset/4cf233c2-f020-4f7a-9b87-1923252fbc24'
-  await expect(land.getByRole('link', { name: /ParcelMap BC/ })).toHaveAttribute('href', parcelUrl)
   await expect(land).toContainText('Crown land')
+  // What the answer rests on, with the layers it was read from, is behind the row's (i); a click pins it.
+  await land.getByRole('button', { name: 'What the mapped answer rests on' }).click()
+  await expect(page.getByRole('link', { name: /ParcelMap BC/ })).toHaveAttribute('href', parcelUrl)
+  await page.keyboard.press('Escape')
   const caseReview = page.getByTestId('legal-review-case')
   await expect(caseReview.getByTestId('review-outcome')).toHaveAttribute('data-outcome', 'unanswered')
   await land.getByRole('button', { name: 'Use' }).click()

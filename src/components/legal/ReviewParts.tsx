@@ -5,6 +5,7 @@ import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { CitationSourceLink } from '@ahzs645/legalkit/citation-react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, NullableNumberField, StyledSelect } from '@/components/ui/form-field'
+import { InfoTip } from '@/components/ui/info-tip'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TextButton } from '@/components/ui/text-button'
 import { ACTION_KIND } from '@/lib/legal/decisionTree'
@@ -40,30 +41,43 @@ export const STATUS_TONE: Record<Status, BadgeTone> = {
 }
 
 /**
- * A question's label. In the worklist it reads as the question itself: what is asked in the text
- * colour, and whatever the pack's wording adds after the question mark as a quieter line. The
+ * A question's label and what stands behind its (i). In the worklist the label is the question alone, in the text
+ * colour; the release's own wording of a fact asked in plain words (it is what the rule reads), or whatever the
+ * pack's wording adds after the question mark, is one hover away rather than a paragraph under every question. The
  * control's name stays the whole label.
  */
-function questionLabel(label: string, prominent: boolean, plain?: { ask: string; release: string }): ReactNode {
-  // A fact its release words as a statement reads as the plain question (`questionWording.ts`), the
-  // release's own wording kept beside it: it is what the rule reads.
-  if (plain)
-    return (
-      <>
-        <span className={cn('block', prominent && 'text-sm font-medium leading-5 text-foreground')}>{plain.ask}</span>
-        <span className="mt-0.5 block text-2xs leading-4 text-muted-foreground">
-          As the release words it: {plain.release}
-        </span>
-      </>
-    )
-  if (!prominent) return label
-  const { ask, note } = splitQuestion(label)
-  return (
-    <>
-      <span className="block text-sm font-medium leading-5 text-foreground">{ask}</span>
-      {note && <span className="mt-0.5 block leading-4">{note}</span>}
-    </>
+function questionLabel(
+  label: string,
+  prominent: boolean,
+  plain?: { ask: string; release: string },
+): { label: ReactNode; about?: ReactNode } {
+  // What the (i) holds stays in the label for a screen reader, and so in the control's name.
+  const ask = (text: string, behind?: string) => (
+    <span className={cn('block', prominent && 'text-sm font-medium leading-5 text-foreground')}>
+      {text}
+      {behind && <span className="sr-only"> {behind}</span>}
+    </span>
   )
+  if (plain)
+    return {
+      label: ask(plain.ask, `As the release words it: ${plain.release}`),
+      about: (
+        <InfoTip label="As the release words it" bubbleClassName="w-80">
+          <span className="block font-medium">As the release words it</span>
+          <span className="block">{plain.release}</span>
+        </InfoTip>
+      ),
+    }
+  if (!prominent) return { label }
+  const split = splitQuestion(label)
+  return {
+    label: ask(split.ask, split.note),
+    about: split.note ? (
+      <InfoTip label="About this question" bubbleClassName="w-80">
+        {split.note}
+      </InfoTip>
+    ) : undefined,
+  }
 }
 
 export function Answer({
@@ -87,11 +101,15 @@ export function Answer({
   const unit = fact.unit && fact.type === 'number' ? ` (${fact.unit})` : ''
   const name = fact.label + unit
   const plain = instrument ? plainQuestion(instrument, fact.id) : undefined
-  const label = questionLabel(name, prominent, plain ? { ask: plain + unit, release: fact.label } : undefined)
+  const { label, about } = questionLabel(
+    name,
+    prominent,
+    plain ? { ask: plain + unit, release: fact.label } : undefined,
+  )
   // In the worklist a yes or no takes one press; pressing the answer again takes it back.
   if (prominent && fact.type === 'boolean')
     return (
-      <FormField label={label} description={hint} group>
+      <FormField label={label} description={hint} hintAction={about} group>
         <SegmentedControl
           label={name}
           variant="solid"
@@ -109,7 +127,7 @@ export function Answer({
   if (fact.type === 'boolean' || fact.type === 'choice') {
     const options = answerOptions(fact)
     return (
-      <FormField label={label} description={hint} group>
+      <FormField label={label} description={hint} hintAction={about} group>
         <StyledSelect
           aria-label={name}
           value={value === null ? '' : String(value)}
@@ -124,6 +142,7 @@ export function Answer({
       <NullableNumberField
         label={label}
         description={hint}
+        hintAction={about}
         value={typeof value === 'number' ? value : null}
         min={fact.min}
         max={fact.max}
@@ -132,7 +151,7 @@ export function Answer({
       />
     )
   return (
-    <FormField label={label} description={hint}>
+    <FormField label={label} description={hint} hintAction={about}>
       <input
         className={FORM_INPUT_CLASS}
         defaultValue={value === null ? '' : String(value)}

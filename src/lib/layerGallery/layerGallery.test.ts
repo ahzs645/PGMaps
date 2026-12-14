@@ -27,14 +27,15 @@ describe('the gallery catalogue', () => {
     expect(new Set(GALLERY_LAYERS.map((l) => l.id)).size).toBe(GALLERY_LAYERS.length)
   })
 
-  it('offers every layer the ground catalogue reads, but one whose map service fails', () => {
+  it('offers every layer the ground catalogue reads', () => {
     const ground = JSON.parse(readFileSync('packages/legal-rules/ground/instruments.json', 'utf8')) as {
       layers: { typeName: string }[]
     }
     const offered = new Set(GALLERY_LAYERS.flatMap((l) => (l.access.kind === 'wms' ? [l.access.layer] : [])))
-    // Its WMS answered "LayerNotDefined" to most requests on 2026-12-07; its WFS, which the ground read
-    // uses, answers. docs/layer-gallery.md, **Not offered**.
-    const notOffered = ['WHSE_WATER_MANAGEMENT.WLS_WATER_RIGHTS_LICENCES_SV']
+    // None today. The water licences' `…_SV` view stood here until 14 December 2026, when DataBC's WFS answered
+    // "Feature type unknown" for it and every ground read listed the layer as not read; the catalogue now reads the
+    // `…_SP` layer the gallery already drew, which holds the same fields.
+    const notOffered: string[] = []
     const missing = ground.layers
       .map((layer) => layer.typeName.replace(/^pub:/, ''))
       .filter((name) => !offered.has(name) && !notOffered.includes(name))

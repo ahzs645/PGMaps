@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
+import { InfoTip } from '@/components/ui/info-tip'
 import { TextButton } from '@/components/ui/text-button'
 import { exceptionKey } from '@/lib/legal/ruleQuotes'
 import type { ExceptionStanding } from '../../../packages/legal-rules/engine/evaluate'
@@ -43,6 +44,9 @@ export const STANDING_TONE: Record<ExceptionStanding, BadgeTone> = {
 
 /** The evidence row a reviewer can always add, beside the ones the exception asks for. */
 const OTHER = 'Other evidence'
+
+/** An evidence row's label longer than this is cut to two lines in a sidebar, so it gets an (i) holding all of it. */
+const LONG_EVIDENCE_LABEL = 90
 
 /**
  * A public record's words added to a claim's evidence, in the row the signal names when the
@@ -247,12 +251,28 @@ export function ExceptionClaim({
             />
           </FormField>
           <div className="space-y-1">
-            <p className="font-medium">Evidence</p>
+            <p className="flex items-baseline justify-between gap-2">
+              <span className="font-medium">Evidence</span>
+              <span className="w-[8.5rem] shrink-0 text-muted-foreground">Dated</span>
+            </p>
             {rows.map((label) => (
-              <div key={label} className="grid grid-cols-[1fr_8.5rem] gap-1.5">
-                <FormField label={label}>
+              // What the row is evidence of, held to two lines with the rest behind its (i): an order's row runs to a
+              // paragraph, and beside its date field that paragraph stood seven lines tall in a sidebar.
+              <div key={label} className="space-y-1" role="group" aria-label={label} data-evidence-row="">
+                <p className="flex items-start gap-1 text-muted-foreground">
+                  <span className="line-clamp-2 min-w-0" title={label}>
+                    {label}
+                  </span>
+                  {label.length > LONG_EVIDENCE_LABEL && (
+                    <InfoTip label="The whole evidence row" bubbleClassName="w-80">
+                      {label}
+                    </InfoTip>
+                  )}
+                </p>
+                <div className="grid grid-cols-[1fr_8.5rem] gap-1.5">
                   <input
                     key={keyed('ref:' + label)}
+                    aria-label={label}
                     className={FORM_INPUT_CLASS}
                     defaultValue={evidenceOf(label)?.reference ?? ''}
                     placeholder="Document, file or reference"
@@ -261,8 +281,6 @@ export function ExceptionClaim({
                         setEvidence(label, { reference: e.target.value.trim() })
                     }}
                   />
-                </FormField>
-                <FormField label="Dated">
                   <input
                     type="date"
                     aria-label={`${label} date`}
@@ -270,7 +288,7 @@ export function ExceptionClaim({
                     value={evidenceOf(label)?.date ?? ''}
                     onChange={(e) => setEvidence(label, { date: e.target.value })}
                   />
-                </FormField>
+                </div>
               </div>
             ))}
           </div>

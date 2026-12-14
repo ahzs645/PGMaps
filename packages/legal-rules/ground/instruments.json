@@ -697,7 +697,7 @@
     {
       "id": "water-licences",
       "title": "Water licences (points of diversion)",
-      "typeName": "pub:WHSE_WATER_MANAGEMENT.WLS_WATER_RIGHTS_LICENCES_SV",
+      "typeName": "pub:WHSE_WATER_MANAGEMENT.WLS_WATER_RIGHTS_LICENCES_SP",
       "geometryField": "SHAPE",
       "key": "WLS_WRL_SYSID",
       "catalogue": "https://catalogue.data.gov.bc.ca/dataset/5549cae0-c2b1-4b96-9777-529d9720803c",
