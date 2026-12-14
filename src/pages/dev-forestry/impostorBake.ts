@@ -284,7 +284,7 @@ function spreadSurface(surface: Uint8ClampedArray, colour: Uint8ClampedArray, wi
 let bakedAtlas: ImpostorAtlas | null = null
 
 /** An empty atlas of every drawing's views, and the work of filling one drawing's row. */
-function atlasInProgress() {
+function atlasDimensions() {
   const cellHeight = BAKED_CELL_HEIGHT
   const cellWidth = Math.round(cellHeight * BILLBOARD_ASPECT)
   const { blocks, rows, speciesRow, speciesBlock } = atlasLayout(cellHeight)
@@ -292,8 +292,15 @@ function atlasInProgress() {
   const columns = perBlock * blocks
   const width = cellWidth * columns
   const height = cellHeight * rows
-  const image: AtlasImage = { width, height, data: new Uint8ClampedArray(width * height * 4) }
-  const surface: AtlasImage = { width, height, data: new Uint8ClampedArray(width * height * 4) }
+  return { width, height, cellHeight, cellWidth, blocks, rows, speciesRow, speciesBlock, columns, perBlock }
+}
+
+function atlasInProgress(raw?: Uint8ClampedArray) {
+  const { width, height, cellHeight, cellWidth, blocks, rows, speciesRow, speciesBlock, columns, perBlock } =
+    atlasDimensions()
+  const size = width * height * 4
+  const image: AtlasImage = { width, height, data: raw?.subarray(0, size) ?? new Uint8ClampedArray(size) }
+  const surface: AtlasImage = { width, height, data: raw?.subarray(size) ?? new Uint8ClampedArray(size) }
   /** Bakes the drawing at `index` in `TREE_DRAWING_IDS` into its row. */
   const bakeRow = (index: number) => {
     const drawing = TREE_DRAWING_IDS[index]
@@ -355,10 +362,22 @@ let baking: Promise<ImpostorAtlas> | null = null
 export function bakeImpostorAtlasInSteps(
   pause: () => Promise<void>,
   onProgress?: (done: number, total: number) => void,
+  load?: (expectedBytes: number) => Promise<Uint8ClampedArray>,
 ): Promise<ImpostorAtlas> {
   if (bakedAtlas) return Promise.resolve(bakedAtlas)
   if (baking) return baking
   baking = (async () => {
+    if (load) {
+      const { width, height } = atlasDimensions()
+      const bytes = width * height * 8
+      // No partial publication. Missing or corrupt assets use the original deterministic bake.
+      const raw = await load(bytes).catch(() => undefined)
+      if (bakedAtlas) return bakedAtlas
+      if (raw?.length === bytes) {
+        bakedAtlas = atlasInProgress(raw).atlas
+        return bakedAtlas
+      }
+    }
     const work = atlasInProgress()
     for (let index = 0; index < work.drawings; index += 1) {
       work.bakeRow(index)

@@ -128,6 +128,7 @@ describe('live road tree tiles', () => {
     const original = stream.next([0, 0, 576.5], 0, 60)!
     expect(original.message.species).toEqual(PACKAGE_SPECIES_IDS)
     expect(original.message.generation).toBe(9)
+    expect(original.message.more).toBe(true)
     expect(original.message.add).toHaveLength(2)
     expect(original.transfer).toHaveLength(2)
     const stride = original.message.fields.length
@@ -143,6 +144,14 @@ describe('live road tree tiles', () => {
     }
     original.commit()
     const turned = stream.next([0, 0, 576.5], 180, 60)!
+    let batch = turned
+    for (let i = 0; i < 200 && batch.message.more; i++) {
+      batch.commit()
+      batch = stream.next([0, 0, 576.5], 180, 60)!
+    }
+    expect(batch.message.more).toBe(false)
+    batch.commit()
+    expect(stream.next([0, 0, 576.5], 180, 60)).toBeNull()
     expect(turned.message.remove).toEqual([])
     expect(turned.message.add.every((tile) => !keys.has(key(tile.x, tile.y)))).toBe(true)
   })

@@ -7,7 +7,7 @@ import { nativeDrive } from './native.mjs'
 import { roadFixture } from './fixture.mjs'
 import { chromium } from 'playwright'
 import { expect } from '@playwright/test'
-import { caughtUp, checkExposureFrames, transitionScore } from './transition.mjs'
+import { poseRendered, caughtUp, checkExposureFrames, transitionScore } from './transition.mjs'
 import { decode } from 'fast-png'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
@@ -22,6 +22,11 @@ if (!Object.hasOwn(renderers, engine) || !['hill', 'valley'].includes(terrain)) 
   throw new Error('Choose pgmaps, worldgen, nanite or smartimposter, and hill or valley.')
 }
 const fixture = process.env.PGMAPS_TREE_FIXTURE === '1'
+// Software rasterizers can take seconds per submission. Keep the same sample
+// requirements, visual limits and drive duration on both paths.
+const slowGPU = fixture && process.env.PGMAPS_TREE_SLOW_GPU === '1'
+const frameTimeout = slowGPU ? 480000 : 180000
+const startupTimeout = slowGPU ? 1800000 : 900000
 const hill = terrain === 'hill'
 const folder = process.env.PGMAPS_TREE_PROBE_OUT ?? 'tmp/tree-streaming'
 const name = `${engine}-${terrain}`
@@ -42,7 +47,7 @@ const page = await browser.newPage({
     : { viewport: { width: 1560, height: 1000 } }),
   serviceWorkers: 'block',
 })
-page.setDefaultTimeout(180000)
+page.setDefaultTimeout(frameTimeout)
 if (fixture) await roadFixture(page, hill)
 const result = { engine, terrain, fixture, pageErrors: [], requests: {} }
 page.on('console', (msg) => {
@@ -72,6 +77,7 @@ await page.addInitScript((id) => {
   const WorkerClass = window.Worker
   const post = WorkerClass.prototype.postMessage
   const workers = new WeakSet()
+  let cameraKey
   const probe = {
     lights: [],
     scenes: [],
@@ -105,6 +111,13 @@ await page.addInitScript((id) => {
     },
   })
   WorkerClass.prototype.postMessage = function (data, ...args) {
+    if (workers.has(this) && data?.type === 'pgmaps-camera' && data.position) {
+      const key = JSON.stringify([data.position, data.bearingDegrees, data.pitchDegrees, data.verticalFovDegrees])
+      if (key !== cameraKey) {
+        probe.poseAt = performance.now()
+        cameraKey = key
+      }
+    }
     if (workers.has(this) && data?.type === 'pgmaps-environment') probe.lights.push(data)
     if (workers.has(this) && data?.type === 'pgmaps-scene' && data.scene) {
       probe.scenes.push({
@@ -118,6 +131,7 @@ await page.addInitScript((id) => {
       probe.sent.push({
         time: performance.now(),
         generation: data.generation,
+        more: data.more,
         added: data.add.map(({ x, y }) => [x, y]),
         removed: data.remove,
         bytes: data.add.reduce((sum, tile) => sum + tile.data.byteLength, 0),
@@ -188,7 +202,7 @@ try {
     await expect(combo).toHaveAttribute('aria-expanded', 'false', { timeout: 120000 })
     if (keepOpen) return
     if (await panel.isVisible()) await bar.getByRole('button', { name: /^View options/ }).dispatchEvent('click')
-    await expect(panel).toBeHidden({ timeout: 120000 })
+    await expect(panel).toBeHidden({ timeout: slowGPU ? frameTimeout : 120000 })
   }
   console.log('entered road')
   const helpers = await readFile(new URL('./views.js', import.meta.url), 'utf8')
@@ -235,7 +249,7 @@ try {
     // probe separately verifies pixels after a completed render.
     await select('Renderer', renderers[engine], true)
     await page.waitForFunction(() => window.treeProbe.lights.length > 0, undefined, {
-      timeout: fixture ? 900000 : 120000,
+      timeout: fixture ? startupTimeout : 120000,
     })
     console.log(name, 'environment received')
     const last = () => page.evaluate(() => window.treeProbe.lights.at(-1))
@@ -271,7 +285,7 @@ try {
         return phase === 'ready' || phase === 'error'
       },
       undefined,
-      { timeout: fixture ? 900000 : 120000 },
+      { timeout: fixture ? startupTimeout : 120000 },
     )
     await state()
     await expect(page.getByTestId('road-view-engine')).toHaveAttribute('data-engine-phase', 'ready')
@@ -405,10 +419,9 @@ try {
         .poll(
           async () => {
             const probe = await state()
-            const completed = probe.stats.filter((s) => s.time >= since && s.queue?.completed > 0)
-            return frames.length >= startIndex + 3 && (engine === 'smartimposter' || completed.length >= 2)
+            return frames.length >= startIndex + 3 && (engine === 'smartimposter' || poseRendered(probe, since))
           },
-          { timeout: fixture ? 180000 : 30000 },
+          { timeout: fixture ? frameTimeout : 30000 },
         )
         .toBe(true)
     }
@@ -565,7 +578,7 @@ try {
               if (engine === 'smartimposter') return readings.length >= 3
               return readings.at(-1)?.queue?.completed - readings[0]?.queue?.completed >= 3
             },
-            { timeout: fixture ? 180000 : 30000 },
+            { timeout: fixture ? frameTimeout : 30000 },
           )
           .toBe(true)
         const current = await state()

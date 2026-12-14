@@ -82,3 +82,13 @@ export function checkExposureFrames({ settled, lab, adjusted, restored }, stops)
   if (!(manual > Math.max(baseline, preset, reset))) throw new Error('Manual +1 stop did not brighten the view')
   return { baseline, preset, manual, reset }
 }
+
+// A stats message describes the frame being submitted. Its completion count
+// belongs to earlier work. Drain that work and sample the new pose through
+// the same three completions used for exposure comparisons.
+export function poseRendered(probe, since) {
+  const after = Math.max(since, probe.poseAt ?? 0)
+  const samples = probe.stats.filter((s) => s.time >= after && Number.isFinite(s.queue?.completed))
+  if (samples.length < 2) return false
+  return samples.at(-1).queue.completed - samples[0].queue.completed >= 3
+}
