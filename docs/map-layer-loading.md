@@ -214,6 +214,30 @@ zero final empty share. Mid-drag and settled captures showed continuous imagery.
 The second run used two extra zoom-in requests and filled 15 ms later on zoom-out.
 These are single browser runs. The simulator checks cover interaction and appearance.
 
+### Weather radar (`/dev/weather`), 14 December 2026
+
+A new page, so there is no before. Chromium with software rendering (`--executable`: presence
+and requests only, no frame timings) in a cloud container, live MSC GeoMet, BC at zoom 4.6. Use
+`scripts/map-loading/setups/weather-radar.mjs` with
+`--layer weather-radar --layer weather-radar-handoff --host geo.weather.gc.ca`. The radar is a
+hand-off with a note (`MapRasterHandoff`): a time step or a change of colour table is a new tile
+URL. A wxtools or uploaded palette is drawn through `pgmaps-wxradar://` (`addProtocol`), which
+fetches the tile in a bin-encoded style (`SLD_BODY`) and recolours it on the page.
+
+| Interaction | Frames | Requests | Peak extra empty share | Filled after gesture, ms |
+| --- | --- | --- | --- | --- |
+| Drag | 1 | 0 | 0% | 0 |
+| Zoom in | 49 | 10 | 3.6% | 0 |
+| Zoom out | 55 | 12 | 0.2% | 0 |
+| Previous frame (×3) | 13–16 | 9 each | 0–0.2% | 0 |
+| ECCC colours → Ben's BR | 15 | 9 | 0.6% | 0 |
+| Ben's BR → AWIPS | 6 | 0 | 0% | 0 |
+
+No frame was without the layer and no gesture frame was wholly empty. The first palette fetches
+the bin-encoded tiles while GeoMet's own colours stay up; any later palette recolours the 64
+decoded tiles it keeps (`RADAR_BINS_KEPT`) and asks GeoMet for nothing. The drag phase ended
+before the page had finished settling, so it measured one frame. Frame timings wait for a GPU run.
+
 ### Earlier measurements
 
 Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f.
@@ -272,6 +296,11 @@ Known gaps, so nobody assumes they are covered.
   shows 6–8% of the view empty for about a second and a zoom-out up to 62%. Not cancelling tiles
   while zooming, 1024 px tiles and a larger cache were measured and did not help; a coarse stand-in
   under a translucent layer double-draws. MapLibre has no ancestor preload.
+- **GeoMet's failed tiles are not retried** (`/dev/weather`). A GetMap error comes back without
+  CORS headers, so the browser reports it as a network failure, and MapLibre leaves that tile empty
+  (seen on GOES-West tiles through the cloud container's proxy) until the time or the view changes.
+  The radar's palette is a GET `SLD_BODY`: GeoMet refused URLs past about 8 KB (414) and has no POST,
+  so a palette's bins stay at 76 of 1 dBZ. A step of the timeline is not prefetched.
 - **No shared grid reader for bounding-box vector reads.** The view window covers one read a view.
   Snapping to grid cells, caching by cell and aborting cells that leave the view (OpenLayers' tile
   loading strategy) would be the next building block; nothing in the app needs it yet.

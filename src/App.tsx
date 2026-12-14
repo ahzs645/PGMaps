@@ -72,6 +72,7 @@ const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
 const DevAtlas = lazy(() => import('@/pages/DevAtlas'))
 const Projects = lazy(() => import('@/pages/Projects'))
 const DevWaterTemperature = lazy(() => import('@/pages/DevWaterTemperature'))
+const DevWeather = lazy(() => import('@/pages/DevWeather'))
 const DevBcer = lazy(() => import('@/pages/DevBcer'))
 const AqMapSection = lazy(() => import('@/maps/aqmap').then((m) => ({ default: m.AqMapSection })))
 
@@ -219,6 +220,7 @@ function Application() {
             <Route path="/dev/flatten/pg" element={<DevFlatten key="pg" cityId="pg" />} />
             <Route path="/dev/outdoors" element={<DevOutdoors />} />
             <Route path="/dev/water-temperature" element={<DevWaterTemperature />} />
+            <Route path="/dev/weather" element={<DevWeather />} />
             <Route path="/dev/bcer" element={<DevBcer />} />
             <Route path="/dev/aqmap" element={<AqMapSection />} />
             <Route path="/dev/aqmap/main" element={<AqMapSection variant="main" />} />

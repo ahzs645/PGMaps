@@ -690,3 +690,6 @@ src/lib/resolveDataPath.ts
 src/maps/parks/parkData.ts
 src/maps/scorebuilder/lib/transitStops.ts
 src/maps/foodmap/roulette.ts
+
+# Weather page: GeoMet layers and times, colour tables, radar bins, ECCC alerts
+src/lib/weather/*.ts

@@ -1,6 +1,7 @@
 import {
   Beaker,
   CircleDollarSign,
+  CloudSun,
   CircleDot,
   Clock3,
   Compass,
@@ -103,6 +104,15 @@ const devEntries: DevEntry[] = [
       { label: 'Weather stations', href: '/dev/water-temperature?view=weather' },
       { label: 'Streamflow', href: '/dev/water-temperature?view=flow' },
     ],
+  },
+  {
+    title: 'Weather radar, lightning and alerts',
+    description:
+      'ECCC radar (rain and snow), lightning, GOES-West satellite and weather alerts, live from MSC GeoMet, with radar colour tables from wxtools.org or your own .pal file.',
+    href: '/dev/weather',
+    icon: CloudSun,
+    color: 'bg-sky-700',
+    label: '/dev/weather',
   },
   {
     title: 'BCER oil and gas wells',

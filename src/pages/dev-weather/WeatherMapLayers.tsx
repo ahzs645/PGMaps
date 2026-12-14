@@ -1,0 +1,158 @@
+import { useEffect, useState } from 'react'
+import { useMap } from '@/components/ui/map'
+import { MapFillLayer } from '@/components/ui/map-layers'
+import { MapHandoffNote, MapRasterHandoff, useMapLayerHandoff } from '@/components/ui/map-raster-handoff'
+import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
+import { belowAnchorMoves, firstSymbolLayerId } from '@/lib/layerGallery/order'
+import { ALERT_TYPE_LABEL, type AlertType } from '@/lib/weather/alerts'
+import { GEOMET_CREDIT, GEOMET_LAYERS, tileTemplate, type GeometLayerKey } from '@/lib/weather/geomet'
+import { RADAR_TILE_SIZE, radarTileUrl, type RadarLayerKey } from './radarTileProtocol'
+import type { AlertCollection } from './weatherData'
+
+/** One weather raster as asked for: which layer, at which of its times, in which colours. */
+export interface RasterRequest {
+  layer: GeometLayerKey
+  time: string
+  /** For radar only: a registered colour table's id, or null for GeoMet's own style. */
+  table?: string | null
+}
+
+const requestKey = (request: RasterRequest) => `${request.layer}|${request.time}|${request.table ?? ''}`
+
+function rasterTiles(request: RasterRequest): string {
+  const layer = GEOMET_LAYERS[request.layer]
+  if (request.table && (request.layer === 'radarRain' || request.layer === 'radarSnow'))
+    return radarTileUrl(request.layer as RadarLayerKey, request.time, request.table)
+  return tileTemplate(layer.name, { style: layer.style, time: request.time, size: RADAR_TILE_SIZE })
+}
+
+/** The first label layer of the basemap, kept as the style changes: weather draws under the labels. */
+function useLabelAnchor(): string | undefined {
+  const { map, isLoaded } = useMap()
+  const [anchor, setAnchor] = useState<string | undefined>()
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const read = () => setAnchor(firstSymbolLayerId(map.getStyle()?.layers ?? []))
+    read()
+    map.on('styledata', read)
+    return () => {
+      map.off('styledata', read)
+    }
+  }, [isLoaded, map])
+  return anchor
+}
+
+/** The weather rasters top first, each with its hand-off's second layer: lightning over radar over its range over satellite. */
+const STACK = ['weather-lightning', 'weather-radar', 'weather-coverage', 'weather-satellite'].flatMap((id) => [
+  id,
+  `${id}-handoff`,
+])
+
+/**
+ * Keeps the weather rasters in their order under the labels. Each layer is added under the labels
+ * as it arrives, so the latest frame or the last layer turned on would otherwise sit on top
+ * (satellite over radar). Runs on every style change and moves nothing once in order.
+ */
+function useWeatherStack(anchor: string | undefined) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded || !anchor) return
+    const order = () => {
+      const layers = map.getStyle()?.layers ?? []
+      for (const [layer, before] of belowAnchorMoves(layers, STACK, anchor)) map.moveLayer(layer, before)
+    }
+    order()
+    map.on('styledata', order)
+    return () => {
+      map.off('styledata', order)
+    }
+  }, [anchor, isLoaded, map])
+}
+
+/**
+ * A weather raster that steps through its times without a blank: each new frame loads behind the
+ * one on show and replaces it in one frame (the shared hand-off). Played faster than tiles arrive,
+ * it skips frames rather than stacking them.
+ */
+function WeatherRaster({ id, request, beforeId }: { id: string; request: RasterRequest | null; beforeId?: string }) {
+  const handoff = useMapLayerHandoff(id, request ? { key: requestKey(request), value: request } : null)
+  const layer = request ? GEOMET_LAYERS[request.layer] : null
+  return (
+    <>
+      <MapRasterHandoff
+        handoff={handoff}
+        opacity={layer?.opacity ?? 1}
+        layer={(value) => ({
+          tiles: [rasterTiles(value)],
+          tileSize: RADAR_TILE_SIZE,
+          attribution: GEOMET_CREDIT,
+          resampling: value.layer.startsWith('goes') ? 'linear' : 'nearest',
+          fadeDuration: 0,
+          beforeId,
+        })}
+      />
+      {id === 'weather-radar' && (
+        <MapHandoffNote handoff={handoff}>
+          Loading the next radar frame. The map still shows the previous one.
+        </MapHandoffNote>
+      )}
+    </>
+  )
+}
+
+const ALERT_FILL = ['get', 'colour'] as unknown as string
+
+export function WeatherMapLayers({
+  satellite,
+  coverage,
+  radar,
+  lightning,
+  alerts,
+  selectedAlertIds,
+  onAlertClick,
+}: {
+  satellite: RasterRequest | null
+  coverage: RasterRequest | null
+  radar: RasterRequest | null
+  lightning: RasterRequest | null
+  alerts: AlertCollection | null
+  selectedAlertIds: readonly string[]
+  onAlertClick: (id: string) => void
+}) {
+  const beforeId = useLabelAnchor()
+  useWeatherStack(beforeId)
+  return (
+    <>
+      {/* Bottom to top: satellite, the radar's no-data shading, radar, lightning, then alerts over the labels' base. */}
+      <WeatherRaster id="weather-satellite" request={satellite} beforeId={beforeId} />
+      <WeatherRaster id="weather-coverage" request={coverage} beforeId={beforeId} />
+      <WeatherRaster id="weather-radar" request={radar} beforeId={beforeId} />
+      <WeatherRaster id="weather-lightning" request={lightning} beforeId={beforeId} />
+      {alerts && (
+        <MapFillLayer
+          data={alerts}
+          fillColor={ALERT_FILL}
+          fillOpacity={0.18}
+          lineColor={ALERT_FILL}
+          lineWidth={1.6}
+          lineOpacity={0.9}
+          idProperty="id"
+          selectedIds={selectedAlertIds}
+          selectionColor="#0ea5e9"
+          selectionWidth={3}
+          onFeatureClick={(id) => onAlertClick(id)}
+          hoverHtml={(properties) =>
+            mapTooltipHtml({
+              title: String(properties.shortName ?? properties.name ?? 'Alert'),
+              subtitle: `${ALERT_TYPE_LABEL[(properties.type as AlertType) ?? 'other'] ?? 'Alert'} · ${String(properties.area ?? '')}`,
+              rows: [
+                ['Risk', properties.risk ? String(properties.risk) : 'not given'],
+                ['Status', String(properties.status ?? '')],
+              ],
+            })
+          }
+        />
+      )}
+    </>
+  )
+}
