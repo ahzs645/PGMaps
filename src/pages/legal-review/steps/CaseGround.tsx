@@ -1,5 +1,6 @@
 import { PitRecords } from './PitRecords'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Check, Pencil } from 'lucide-react'
 import * as Option from 'effect/Option'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { useOwnedRun } from '@/lib/state/web/hooks'
@@ -8,6 +9,7 @@ import { OfferBasis } from '@/components/legal/GroundOffers'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisclosureCard, DisclosureRow } from '@/components/ui/disclosure'
+import { StyledSelect } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
@@ -16,7 +18,10 @@ import { reviewedElsewhere, type CaseOffers, type FactOffer } from '@/lib/legal/
 import { asOfLines, failedByReason, groundReadDate } from '@/lib/legal/ground/groundRecord'
 import { plainQuestion } from '@/lib/legal/review/questionWording'
 import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
+import { formatValue } from '@/lib/legal/review/wording'
 import { splitQuestion } from '@/lib/legal/review/worklist'
+import { cn } from '@/lib/utils'
+import { releaseKey, type Scalar } from '../../../../packages/legal-rules/src/contract'
 import { caseFootprint, caseGroundState, type LegalCase } from '../reviewFile'
 import { caseGroundReadAtom, IDLE_GROUND_READ, type CaseGroundReadState } from '../state/ground'
 
@@ -28,33 +33,96 @@ export type ShapeCommands = (id: 'drawBlock' | 'importShapes', presentation?: Co
 
 const today = () => new Date().toISOString().slice(0, 10)
 
+/** The answer the case holds under an offer's release, if any. */
+const heldValue = (legalCase: LegalCase, item: FactOffer): Scalar | undefined =>
+  legalCase.review.sets[releaseKey(item.pack)]?.facts.find((f) => f.id === item.fact)?.value ?? undefined
+
 /**
- * One mapped answer on one row: the question (two lines at most; whole in its tooltip and under *Questions to answer*,
- * where the same offer sits), what the map shows, what that rests on behind the (i), and **Use**.
+ * One mapped answer on one row: the question (two lines at most; whole in its tooltip and under *Questions to
+ * answer*, where the same offer sits), what the map shows, and between that and its (i) the two things to do with it.
+ * The tick uses the map's answer, recording what it rests on. The pencil answers the question here with the reviewer's
+ * own choice, as answering it in the review does. Nothing is answered until one of them is pressed.
  */
-function OfferRow({ item, readOn, onUse }: { item: FactOffer; readOn?: string; onUse: () => void }) {
+function OfferRow({
+  item,
+  held,
+  readOn,
+  onUse,
+  onAnswer,
+}: {
+  item: FactOffer
+  /** The answer the case holds for this question, when it holds one. */
+  held: Scalar | undefined
+  readOn?: string
+  onUse: () => void
+  onAnswer: (value: Scalar | undefined) => void
+}) {
+  const [editing, setEditing] = useState(false)
   const offer = item.offer!
+  const fact = item.pack.facts.find((f) => f.id === item.fact)
   const ask = plainQuestion(item.pack.id, item.fact) ?? splitQuestion(item.label).ask
+  const choices =
+    fact?.type === 'boolean'
+      ? [
+          { value: 'true', label: 'Yes' },
+          { value: 'false', label: 'No' },
+        ]
+      : (fact?.choices ?? []).map((c) => ({ value: c, label: c }))
   return (
     <li className="flex items-center gap-2 py-1.5" data-testid={`case-offer-${item.fact}`}>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-foreground" title={ask}>
           {ask}
         </span>
-        {item.differs && <span className="block text-2xs text-warning">Your answer differs from the map</span>}
+        {item.differs && fact && held !== undefined && (
+          <span className="block text-2xs text-warning">You answered {formatValue(fact, held)}</span>
+        )}
       </span>
-      <span className="flex max-w-[55%] shrink-0 items-center gap-1">
-        <strong className="min-w-0 text-right text-foreground">{offer.shown}</strong>
-        <OfferBasis item={item} readOn={readOn} />
+      <span className="flex max-w-[60%] shrink-0 items-center gap-1">
+        {editing ? (
+          <StyledSelect
+            aria-label={`Your answer: ${ask}`}
+            className="h-7 w-40 text-xs"
+            value={held === undefined ? '' : String(held)}
+            options={[{ value: '', label: 'Not answered' }, ...choices]}
+            onValueChange={(v) => {
+              setEditing(false)
+              onAnswer(v === '' ? undefined : fact?.type === 'boolean' ? v === 'true' : v)
+            }}
+          />
+        ) : (
+          <strong className={cn('min-w-0 text-right', item.answered ? 'text-muted-foreground' : 'text-foreground')}>
+            {offer.shown}
+          </strong>
+        )}
         {item.answered ? (
           <Badge tone="neutral" size="sm">
             Used
           </Badge>
         ) : (
-          <Button size="2xs" variant="outline" onClick={onUse}>
-            {item.differs ? 'Use instead' : 'Use'}
+          <Button
+            size="icon-2xs"
+            variant="outline"
+            aria-label={item.differs ? 'Use the map’s answer instead' : 'Use this answer'}
+            title={item.differs ? 'Use the map’s answer instead' : 'Use this answer'}
+            onClick={onUse}
+          >
+            <Check className="size-3.5" aria-hidden="true" />
           </Button>
         )}
+        {choices.length > 0 && (
+          <Button
+            size="icon-2xs"
+            variant="ghost"
+            aria-label={editing ? 'Keep the answer as it is' : 'Answer differently'}
+            title={editing ? 'Keep the answer as it is' : 'Answer differently'}
+            aria-pressed={editing}
+            onClick={() => setEditing(!editing)}
+          >
+            <Pencil className="size-3.5" aria-hidden="true" />
+          </Button>
+        )}
+        <OfferBasis item={item} readOn={readOn} />
       </span>
     </li>
   )
@@ -131,6 +199,7 @@ export function CaseGround({
   onReference,
   onAnswer,
   onUse,
+  onOwnAnswer,
   onAddCase,
   shapeCommands,
 }: {
@@ -139,6 +208,8 @@ export function CaseGround({
   onReference: (key: string, value: string) => void
   offers: CaseOffers
   onUse: (item: FactOffer) => void
+  /** The reviewer's own answer to a question the map offers one for; `undefined` takes it back. */
+  onOwnAnswer: (item: FactOffer, value: Scalar | undefined) => void
   /** Adds a case in another scope on this case's shape and date. */
   onAddCase?: (scope: ReviewScopeId) => void
   /** Draw block and Import GeoJSON, offered while the case has no shape. */
@@ -348,8 +419,10 @@ export function CaseGround({
                         <OfferRow
                           key={`${item.pack.id}:${item.fact}`}
                           item={item}
+                          held={heldValue(legalCase, item)}
                           readOn={read!.readOn}
                           onUse={() => onUse(item)}
+                          onAnswer={(value) => onOwnAnswer(item, value)}
                         />
                       ))}
                     </ul>

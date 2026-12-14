@@ -43,7 +43,7 @@ test('a case with a shape reads the ground, is offered answers it takes only on 
     buffer: Buffer.from(JSON.stringify({ type: 'Feature', geometry: SHAPE, properties: { name: 'Shaped block' } })),
   })
   await page
-    .getByRole('tab', { name: /Review/ })
+    .getByRole('tab', { name: /Evidence/ })
     .first()
     .click()
   const ground = page.getByTestId('case-ground')
@@ -76,6 +76,7 @@ test('a case with a shape reads the ground, is offered answers it takes only on 
   const summary = page.getByTestId('legal-review-summary')
   const frame = summary.frameLocator('iframe')
   await expect(frame.locator('body')).toContainText(parcelUrl)
-  await expect(frame.locator('.status')).toContainText(/Not finished|Finished/)
+  // The standing is the paragraph the summary's document styles as its status (document-kit's class for the style).
+  await expect(frame.locator('.dk-ps-SummaryStatus')).toContainText(/Not finished|Finished/)
   await expect(frame.getByText(/Mapped on \d{4}-\d{2}-\d{2}/).first()).toBeVisible()
 })

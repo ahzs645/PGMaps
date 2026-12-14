@@ -85,7 +85,7 @@ test('the legal review tool opens every scenario as one review, each with its fi
     .getByRole('button', { name: /A view over Partial retention/ })
     .click()
   await page
-    .getByRole('tab', { name: /Review/ })
+    .getByRole('tab', { name: /Evidence/ })
     .first()
     .click()
   await expect(page.getByTestId('case-scenario')).toContainText('above Partial retention')
@@ -157,8 +157,13 @@ test('the review tool lists what is left to do, keeps an answered question in pl
   await expect(gaps.locator('[data-gap^="bc.land-status@"]')).toContainText('No stored release holds 2014-09-17')
   await review.getByRole('button', { name: 'Show everything' }).click()
 
-  // The Releases pane says the same of the same instruments, and moves a case to the release that holds its date.
-  const pane = page.getByTestId('legal-review-release-pane')
+  // The Releases step says the same of the same instruments, and moves a case to the release that holds its date.
+  // The review stays in view beside it.
+  await page
+    .getByRole('tab', { name: /Releases/ })
+    .first()
+    .click()
+  const pane = page.getByTestId('legal-review-releases')
   const instrumentCount = new Set(profile.blockReleases.map((release) => release.split('@')[0])).size
   await expect(pane.getByTestId('case-releases-summary')).toContainText(
     new RegExp(`\\d+ of ${instrumentCount} instruments read on this date · \\d+ rules not assessed`),

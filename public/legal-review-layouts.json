@@ -2,9 +2,9 @@
   {
     "id": "guided",
     "name": "Guided mode",
-    "description": "Work through the cases, their questions and the law each is read against in the sidebar, beside the map and the findings by case.",
+    "description": "The selected case’s review in the middle, with the cases, its evidence and its releases in the sidebar and the map beside it.",
     "icon": "panels",
-    "preset": "map-summary",
+    "preset": "review-map",
     "sidebar": "open",
     "panelFrame": {
       "background": "white",
@@ -29,7 +29,7 @@
     "name": "Ribbon",
     "description": "Find files, the review steps and the map's tools in a tabbed ribbon; each step's settings open beside the views.",
     "icon": "ribbon",
-    "preset": "map-summary",
+    "preset": "review-map",
     "sidebar": "collapsed",
     "panelFrame": {
       "background": "gray",
@@ -100,9 +100,9 @@
           ]
         },
         {
-          "label": "Review",
+          "label": "Evidence",
           "editor": "review",
-          "editorTitle": "Step 2 · Questions and findings",
+          "editorTitle": "Step 2 · Evidence for the case",
           "sections": [
             {
               "label": "Settings",

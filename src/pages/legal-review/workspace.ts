@@ -1,41 +1,28 @@
 import type { TileColumnSpec, TiledWorkspaceConfig } from '@/components/ui/tiled-workspace'
 
-/** The cases on the map, every case's findings in one table, and the releases the selected case reads. */
-export type ReviewPane = 'map' | 'summary' | 'packages'
-export type ReviewPreset = 'map-summary' | 'map' | 'summary' | 'packages'
+/**
+ * The selected case's review, which is the work, and the cases on the map beside it. Every case's counts are in the
+ * Cases list and the releases a case reads are step 3 and the review's own *Releases in use*: neither is a pane.
+ */
+export type ReviewPane = 'review' | 'map'
+export type ReviewPreset = 'review-map' | 'review-only' | 'map-only'
 
 export const REVIEW_WORKSPACE: TiledWorkspaceConfig<ReviewPane, ReviewPreset> = {
   namespace: 'legal-review',
-  defaultPreset: 'map-summary',
+  defaultPreset: 'review-map',
   panes: [
+    { id: 'review', label: 'Review' },
     { id: 'map', label: 'Map' },
-    { id: 'summary', label: 'Findings by case' },
-    { id: 'packages', label: 'Releases' },
   ],
   presets: [
-    {
-      id: 'map-summary',
-      label: 'Map · findings · releases',
-      hidden: [],
-      thumbnail: ['row-span-2', '', ''],
-    },
-    { id: 'map', label: 'Map only', hidden: ['summary', 'packages'], thumbnail: ['col-span-2 row-span-2'] },
-    { id: 'summary', label: 'Findings and releases', hidden: ['map'], thumbnail: ['col-span-2', 'col-span-2'] },
-    { id: 'packages', label: 'Releases only', hidden: ['map', 'summary'], thumbnail: ['col-span-2 row-span-2'] },
+    { id: 'review-map', label: 'Review · map', hidden: [], thumbnail: ['row-span-2', 'row-span-2'] },
+    { id: 'review-only', label: 'Review only', hidden: ['map'], thumbnail: ['col-span-2 row-span-2'] },
+    { id: 'map-only', label: 'Map only', hidden: ['review'], thumbnail: ['col-span-2 row-span-2'] },
   ],
 }
 
-/** Map | findings over releases: one tree in every preset, so the map stays mounted. */
+/** Review | map: one tree in every preset, so the map stays mounted. The review takes the wider share. */
 export const REVIEW_COLUMNS: TileColumnSpec<ReviewPane>[] = [
-  { id: 'map-column', label: 'map', size: 1.1, min: 280, panes: [{ id: 'map', label: 'map', min: 220 }] },
-  {
-    id: 'summary-column',
-    label: 'findings',
-    size: 1.2,
-    min: 320,
-    panes: [
-      { id: 'summary', label: 'findings by case', size: 1.1, min: 180 },
-      { id: 'packages', label: 'releases', size: 1.1, min: 200 },
-    ],
-  },
+  { id: 'review-column', label: 'review', size: 1.5, min: 360, panes: [{ id: 'review', label: 'review', min: 240 }] },
+  { id: 'cases-map-column', label: 'map', size: 1, min: 260, panes: [{ id: 'map', label: 'map', min: 220 }] },
 ]

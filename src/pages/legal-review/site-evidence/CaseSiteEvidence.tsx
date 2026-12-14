@@ -29,7 +29,7 @@ const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 })
 
 /**
  * The case measured against the pilot's census subdivision, for a cross-app review. Shown only for a case with an area
- * (`CaseReviewStep`), folded until the reviewer opens it; its row says what has been measured.
+ * (`CaseEvidenceStep`), folded until the reviewer opens it; its row says what has been measured.
  */
 export function CaseSiteEvidence({ legalCase }: { legalCase: LegalCase }) {
   const { scenario, shape } = legalCase

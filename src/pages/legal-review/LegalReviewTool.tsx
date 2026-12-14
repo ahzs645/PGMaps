@@ -35,9 +35,7 @@ import { sketchPolygon } from '@/lib/geo/mapSketch'
 import { defaults } from '@/lib/legal/library'
 import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { cn } from '@/lib/utils'
-import { CaseReleases } from './CaseReleases'
 import { ExportDialog } from './ExportDialog'
-import { FindingsTable } from './FindingsTable'
 import { REVIEW_STEPS, type ReviewCommand, type ReviewEditor } from './interface/commands'
 import {
   DEFAULT_REVIEW_HEADER_TOOLS,
@@ -66,7 +64,7 @@ import {
   updateCase,
   type ReviewFile,
 } from './reviewFile'
-import { CaseReviewStep } from './steps/CaseReviewStep'
+import { CaseEvidenceStep, CaseReviewPane } from './steps/CaseReviewStep'
 import { CasesStep } from './steps/CasesStep'
 import { ReleasesStep } from './steps/ReleasesStep'
 import {
@@ -344,7 +342,7 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
     collapsed,
     setCollapsed,
   } = useWorkspaceLayout(initialInterface, {
-    defaultPane: 'map' as ReviewPane,
+    defaultPane: 'review' as ReviewPane,
     storeInterface: reviewInterfaces.storeInterface,
   })
   const [choosingInterface, setChoosingInterface] = useState(false)
@@ -375,7 +373,9 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
     workspaceLayout.storageId,
     workspaceLayout.base,
   )
-  const [phonePane, setPhonePane] = useState<ReviewPane>('map')
+  const [phonePane, setPhonePane] = useState<ReviewPane>('review')
+  // On a phone the steps are a sheet over the views: asking for a case's review lowers it, each time it is asked.
+  const [sheetLowered, setSheetLowered] = useState(0)
   const selectLayout = (value: string, saved = savedLayouts) => {
     const next = resolveTileLayout(REVIEW_WORKSPACE, value, saved)
     setLayoutSelection(value)
@@ -495,11 +495,18 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
       </span>
     </div>
   )
-  /** A findings row's Review (or Enter): the case chosen and its review open. */
-  const openReview = (id: string) => {
-    setSelected(id)
+  /**
+   * A case's review brought forward: its evidence step beside it, and on a phone the sheet lowered onto the Review
+   * view. The review itself is always the main pane, so nothing has to be opened on a desktop.
+   */
+  const showReview = (id?: string) => {
+    if (id) setSelected(id)
     setCollapsed(false)
     selectWorkflow('review')
+    if (phone) {
+      setPhonePane('review')
+      setSheetLowered((n) => n + 1)
+    }
   }
   const InterfaceIcon = layoutIcons[active.icon]
   const interfaceSwitch = (surface: 'header' | 'toolbar') => (
@@ -662,6 +669,30 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
   const sideGuide = toolbar?.dock === 'side'
   const topChrome = toolbar && !sideGuide ? headerChrome : header
 
+  // --- The selected case, as its evidence step and its review pane both take it -----------------------
+  const changeReview = (id: string, review: ReviewFile['cases'][number]['review']) =>
+    setFile((f) => updateCase(f, id, { review }))
+  const groundProps = {
+    onReference: (id: string, key: string, value: string) => updatePitField(id, 'recordReferences', key, value),
+    onPitAnswer: (id: string, key: string, value: string) => updatePitField(id, 'pitAnswers', key, value),
+    shapeCommands: sidebarCommand,
+    onAddCase: (scope: ReviewScopeId) => {
+      if (!current?.shape) return
+      try {
+        const name = `${current.name} · ${REVIEW_SCOPES[scope].label.toLowerCase()}`
+        const made = addCase(file, scope, { library, shape: current.shape, date: current.review.date, name })
+        setFile(made.file)
+        setSelected(made.id)
+        inform(
+          `Added ${nameOf(made.file, made.id)} on the same shape and date. Read its ground under From the map.`,
+          made.file,
+        )
+      } catch (e) {
+        fail(e)
+      }
+    },
+  }
+
   // --- Steps -------------------------------------------------------------------------------------
   const stepStatus = (id: ReviewEditor): 'done' | 'current' | 'todo' => {
     const done = {
@@ -745,16 +776,16 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
                   })
                 }
               }}
-              onReview={() => selectWorkflow('review')}
+              onReview={() => showReview()}
               onTitle={(title) => setFile((f) => ({ ...f, title: title.slice(0, 200) || undefined }))}
               unavailable={UNAVAILABLE}
               scenariosOpen={scenariosOpen}
               onScenariosOpen={setScenariosOpen}
               onAddPit={() => {
-                if (addWells(bcReviewDay())) selectWorkflow('review')
+                if (addWells(bcReviewDay())) showReview()
               }}
               onAddScenario={(sc, date) => {
-                if (addScenario(sc, date)) selectWorkflow('review')
+                if (addScenario(sc, date)) showReview()
               }}
               onLoadAllScenarios={() => {
                 if (!confirmReplace()) return
@@ -768,16 +799,33 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
             />
           )}
           {s.id === 'review' && (
-            <CaseReviewStep
+            <CaseEvidenceStep
               legalCase={current}
               library={library}
-              onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
+              onChange={changeReview}
               scenario={caseScenario(current)}
               onReplay={replay}
-              onReference={(id, key, value) => updatePitField(id, 'recordReferences', key, value)}
-              onPitAnswer={(id, key, value) => updatePitField(id, 'pitAnswers', key, value)}
+              {...groundProps}
+            />
+          )}
+          {s.id === 'releases' && <ReleasesStep legalCase={current} library={library} onChange={changeReview} />}
+        </section>
+      ))}
+    </MapSidebarShell>
+  )
+
+  // --- Views -------------------------------------------------------------------------------------
+  const panes = {
+    review: (
+      <TilePane title="Review">
+        {() => (
+          // Keyed by the case, so another case's review starts at its top.
+          <div key={current?.id} className="min-h-0 flex-1 overflow-auto rounded-md" data-testid="legal-review-pane">
+            <CaseReviewPane
+              legalCase={current}
+              library={library}
+              onChange={changeReview}
               landscape={current ? landscapeOf(file, current, library) : undefined}
-              shapeCommands={sidebarCommand}
               caseIndex={current ? file.cases.findIndex((c) => c.id === current.id) : undefined}
               caseCount={file.cases.length}
               onStepCase={(delta) => {
@@ -786,42 +834,12 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
                 const next = file.cases[(idx + delta + file.cases.length) % file.cases.length]
                 if (next) setSelected(next.id)
               }}
-              onAddCase={(scope) => {
-                if (!current?.shape) return
-                try {
-                  const name = `${current.name} · ${REVIEW_SCOPES[scope].label.toLowerCase()}`
-                  const made = addCase(file, scope, {
-                    library,
-                    shape: current.shape,
-                    date: current.review.date,
-                    name,
-                  })
-                  setFile(made.file)
-                  setSelected(made.id)
-                  inform(
-                    `Added ${nameOf(made.file, made.id)} on the same shape and date. Read its ground under From the map.`,
-                    made.file,
-                  )
-                } catch (e) {
-                  fail(e)
-                }
-              }}
+              {...groundProps}
             />
-          )}
-          {s.id === 'releases' && (
-            <ReleasesStep
-              legalCase={current}
-              library={library}
-              onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
-            />
-          )}
-        </section>
-      ))}
-    </MapSidebarShell>
-  )
-
-  // --- Views -------------------------------------------------------------------------------------
-  const panes = {
+          </div>
+        )}
+      </TilePane>
+    ),
     map: (
       <TilePane title="Map · cases">
         {() => (
@@ -839,26 +857,12 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
         )}
       </TilePane>
     ),
-    summary: (
-      <TilePane title="Findings by case">
-        {() => <FindingsTable summaries={summaries} selected={selected} onSelect={setSelected} onOpen={openReview} />}
-      </TilePane>
-    ),
-    packages: (
-      <TilePane title={current ? `Releases · ${current.name}` : 'Releases'}>
-        {() => (
-          <div className="min-h-0 flex-1 overflow-auto rounded-md">
-            <CaseReleases
-              legalCase={current}
-              library={library}
-              onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
-              testId="legal-review-release-pane"
-            />
-          </div>
-        )}
-      </TilePane>
-    ),
   }
+  // The map is a pane only while it has something to show or to take: a case with a shape, a block being drawn, or
+  // an empty review, which starts by drawing or importing one. A review of cases without shapes gives it to the review.
+  const mapIdle = file.cases.length > 0 && !anyShape && !drawing
+  const hiddenNow =
+    mapIdle && !hiddenPanes.includes('review') ? [...new Set([...hiddenPanes, 'map' as const])] : hiddenPanes
   const body = (
     <MapSectionLayout
       className="bg-transparent"
@@ -866,10 +870,10 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
       disableSidebar={inRibbon}
       showDesktopSidebar={!collapsed}
       onToggleDesktopSidebar={() => setCollapsed(!collapsed)}
-      desktopSidebarWidth={420}
+      desktopSidebarWidth={400}
       mobileInitialSheetState="full"
-      mobileSnapTo={drawing ? 'collapsed' : 'full'}
-      mobileSnapKey={drawing ? 'drawing' : 'steps'}
+      mobileSnapTo={drawing || sheetLowered ? 'collapsed' : 'full'}
+      mobileSnapKey={drawing ? 'drawing' : sheetLowered ? `review-${sheetLowered}` : 'steps'}
       mobilePeekTitle="Legal review"
     >
       <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid="legal-review-workspace">
@@ -885,7 +889,7 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
         <div className="flex min-h-0 flex-1">
           <TiledWorkspace
             columns={REVIEW_COLUMNS}
-            hidden={phone ? [] : hiddenPanes}
+            hidden={phone ? [] : hiddenNow}
             focusedPane={phone ? phonePane : undefined}
             storageKey={(split) => tilePaneKey(REVIEW_WORKSPACE.namespace, workspaceLayout.storageId, split)}
             contents={panes}
