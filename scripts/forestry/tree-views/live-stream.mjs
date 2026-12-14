@@ -172,7 +172,7 @@ try {
   await page.getByRole('button', { name: 'Look from the road', exact: true }).click()
   const bar = page.getByRole('region', { name: 'Road view controls' })
   const panel = page.getByTestId('road-view-options')
-  const select = async (control, value) => {
+  const select = async (control, value, keepOpen = false) => {
     if (!(await panel.isVisible())) {
       const expand = bar.getByRole('button', { name: 'Show options', exact: true })
       if (await expand.isVisible()) await expand.dispatchEvent('click')
@@ -186,6 +186,7 @@ try {
     await combo.press('Enter')
     await page.getByRole('option', { name: value, exact: typeof value === 'string' }).press('Enter')
     await expect(combo).toHaveAttribute('aria-expanded', 'false', { timeout: 120000 })
+    if (keepOpen) return
     if (await panel.isVisible()) await bar.getByRole('button', { name: /^View options/ }).dispatchEvent('click')
     await expect(panel).toBeHidden({ timeout: 120000 })
   }
@@ -229,6 +230,38 @@ try {
   console.log('pose ready')
   if (engine === 'pgmaps') {
     result.poses = await nativeDrive(page, start, folder + '/' + name)
+  } else if (process.env.PGMAPS_TEST_MATERIALS === '1') {
+    // Check the live controls at the worker boundary. The Tree Lab landscape
+    // probe separately verifies pixels after a completed render.
+    await select('Renderer', renderers[engine])
+    await page.waitForFunction(() => window.treeProbe.lights.length > 0)
+    console.log(name, 'environment received')
+    const last = () => page.evaluate(() => window.treeProbe.lights.at(-1))
+    const original = await last()
+    const neutral = { canopyEV: 0, groundEV: 0, floor: null }
+    expect(original.forestLight).toEqual(neutral)
+    const floor = { litter: 0x67523a, moss: 0x49582e, cut: 0x835f3d }
+    const check = async (control, value, light) => {
+      console.log(name, control, value)
+      await select(control, value, true)
+      await expect
+        .poll(last, { timeout: 60000 })
+        .toMatchObject({
+          forestLight: light,
+          visibilityKm: original.visibilityKm,
+          look: original.look,
+          ground: original.ground,
+        })
+    }
+    await check('Forest floor', 'BC forest', { ...neutral, floor })
+    await check('Canopy light', '+1 EV', { canopyEV: 1, groundEV: 0, floor })
+    await check('Ground light', '-0.5 EV', { canopyEV: 1, groundEV: -0.5, floor })
+    await check('Canopy light', '0 EV', { ...neutral, groundEV: -0.5, floor })
+    await check('Ground light', '0 EV', { ...neutral, floor })
+    await check('Forest floor', 'Renderer default', neutral)
+    result.materials = await readProbe()
+    expect(result.materials.errors).toEqual([])
+    console.log(name, 'forest material messages and reset passed')
   } else {
     await select('Renderer', renderers[engine])
     console.log(`${name} engine selected`)

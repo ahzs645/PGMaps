@@ -4,6 +4,24 @@ In **View options → Trees**, select an external renderer and choose **Exposure
 
 The preset uses native PGMaps as the reference. It leaves native tree shading, tree placement, camera, sun direction and assessment calculations alone. A background figure keeps the lighting selected when queued. Its cache key includes the exposure for the engine drawing that figure.
 
+## BC forest floor and independent lighting
+
+In **View options → Trees**, choose Nanite, Worldgen or SmartImposter. Choose **Forest floor → BC forest** to use the same litter (`#67523a`), moss (`#49582e`) and fresh cut (`#835f3d`) colours. They are visual approximations. The engines keep their own textures, terrain masks, weather and shading. **Renderer default** restores each engine's original materials.
+
+Use **Canopy light** and **Ground light** to adjust surfaces independently. Each control has a range of −2 to +2 EV. One stop doubles or halves the material gain. Leave both at zero to use the normal lighting. Visibility controls haze. The whole-image exposure preset above still works alongside these settings. Queued figures keep the choices in effect when the job was created.
+
+### Tabor Mountain comparison
+
+These 440 × 440 captures use a synthetic hectare in Forest Tree Lab, with 310 mature trees, 156 shrub patches, 70 young conifers and 287 treated wood records. The camera, stand, sun and visibility are identical across the exported scenes. The native row shows Tree Lab’s reference pass. The road view’s native PGMaps shader is unchanged.
+
+![Tabor stand before and after the forest floor and Nanite crown changes](assets/forestry-tree-lighting/tabor-comparison.png)
+
+The old Nanite component path drew cones and rounded volumes. The new profiles use branching tiers or clumps scaled to the submitted dimensions. Batching the central hectare in a single tile reduced the frame from 53 draw calls to 41. The extra geometry increased submitted triangles from 434,738 to 856,850. These counters describe one frame in Chromium with SwiftShader. They do not establish an increase in hardware frame rate. Stands above 2,500 component records use compact geometry.
+
+![Neutral lighting, canopy raised by one stop and ground raised by one stop](assets/forestry-tree-lighting/tabor-lighting.png)
+
+The [measurements](assets/forestry-tree-lighting/tabor-measurements.json) record full-frame luma and affected pixels. Each external worker must report the requested exposure. A pixel counts as brighter when its average RGB increase exceeds eight levels plus its drift on reset. Pixels responding to both controls are counted separately. Native uses explicit surface tags and checks for any change. The SmartImposter comparison waits for 16 stationary samples per image.
+
 ## One pine stand at three times of day
 
 Compare each pair with the native value in the same column. A value closer to the native reading indicates a closer match in that strip of canopy.

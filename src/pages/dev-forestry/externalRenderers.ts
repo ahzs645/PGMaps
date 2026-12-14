@@ -260,6 +260,10 @@ export type EngineEnvironmentChoice = {
   windMs?: number
   /** Absolute manual stops, or the Tree Lab setting for whichever renderer draws this view. */
   exposureStops?: number | 'tree-lab'
+  /** Display-only material overrides, independent of weather and the camera exposure. */
+  canopyEV?: number
+  groundEV?: number
+  bcForestFloor?: boolean
   /** `via`: the consultants' convention (dark olive canopy, mirror lakes, little haze); `photo`: a photo's look. */
   look?: EngineLook
 }
@@ -276,6 +280,20 @@ export const TREE_LAB_EXPOSURE: Readonly<Record<RoadRendererId, number>> = {
   worldgen: -0.1,
   nanite: 0.5,
   smartimposter: -0.5,
+}
+
+// forest-light-v1 sends sRGB albedo swatches. The worker keeps its own
+// disturbance, cover, weather and shading masks. Tree Lab uses the same palette.
+export const BC_FOREST_FLOOR = { litter: 0x67523a, moss: 0x49582e, cut: 0x835f3d } as const
+
+function forestLightFor(choice: EngineEnvironmentChoice) {
+  const ev = (value?: number) =>
+    typeof value === 'number' && Number.isFinite(value) ? Math.max(-2, Math.min(2, value)) : 0
+  return {
+    canopyEV: ev(choice.canopyEV),
+    groundEV: ev(choice.groundEV),
+    floor: choice.bcForestFloor === true ? BC_FOREST_FLOOR : null,
+  }
 }
 
 function exposureFor(choice: EngineEnvironmentChoice, renderer: RoadRendererId) {
@@ -320,6 +338,7 @@ export function engineEnvironmentKey(choice: EngineEnvironmentChoice, renderer: 
     value.windMs ?? 0,
     exposureFor(choice, renderer) ?? 0,
     value.look ?? 'via',
+    ...(renderer === 'pgmaps' ? [] : [JSON.stringify(forestLightFor(choice))]),
   ].join(':')
 }
 
@@ -422,6 +441,7 @@ export type EngineEnvironment = {
    */
   windMs: number
   exposureStops?: number
+  forestLight?: ReturnType<typeof forestLightFor>
   /**
    * `via`: the convention of the consultants' renders (dark olive canopy ≈ #2a3a2a, crisp mirror lakes, haze only
    * past 8–10 km, a cloudless gradient sky). `photo`: a photograph's look (haze from `visibilityKm`, blue-grey far
@@ -515,6 +535,8 @@ export function engineEnvironment(
           : DEFAULT_ENGINE_ENVIRONMENT.cloudCover,
     windMs: Number.isFinite(choice.windMs) ? Math.min(20, Math.max(0, choice.windMs!)) : 0,
     ...(exposureStops === undefined ? {} : { exposureStops }),
+    // Send neutral values too, so a live environment update can clear prior overrides.
+    ...(renderer === 'pgmaps' ? {} : { forestLight: forestLightFor(choice) }),
     look: choice.look === 'photo' ? 'photo' : 'via',
     visibilityKm:
       Number.isFinite(choice.visibilityKm) && choice.visibilityKm > 0

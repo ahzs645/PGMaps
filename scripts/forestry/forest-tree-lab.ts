@@ -19,7 +19,25 @@ const archive = 'Forest-Tree-Lab-viewer.zip'
 const url = `https://github.com/ahzs645/forest-tree-lab/releases/download/${version}/${archive}`
 const directory = `tmp/forest-tree-lab/${version}`
 const cache = `${directory}/${archive}`
-const sources = { worldgen: 'threejs-worldgen', nanite: 'threejs-nanites', smartimposter: 'smartimposter-webgpu' }
+// The immutable viewer archive supplies the meshes. Runtime workers are built
+// from PGMaps submodules. Verify both ends of each tested pair independently.
+const sources = {
+  worldgen: {
+    source: 'threejs-worldgen',
+    viewer: '54c4419755a4c363faf133b77a520bee74f70c7e',
+    runtime: 'b56d57f373cc899ccd44e8d01387578f84f4a65a',
+  },
+  nanite: {
+    source: 'threejs-nanites',
+    viewer: '4164c73c541faaf5ba58bf46611cc576c9d8845c',
+    runtime: 'a9f99c5bdf2e4131091a5571e2b96b2bad3563a2',
+  },
+  smartimposter: {
+    source: 'smartimposter-webgpu',
+    viewer: '1fd5b5725ef49c3aa4fa5b022a271e8549995c5d',
+    runtime: '9014477077f718a89a961a17ee501f1cdf60db65',
+  },
+}
 const digest = (data: Uint8Array | string) => createHash('sha256').update(data).digest('hex')
 
 export function readRelease(bytes: Uint8Array) {
@@ -27,12 +45,12 @@ export function readRelease(bytes: Uint8Array) {
   const files = unzipSync(bytes, {
     filter: ({ name }) => name.startsWith('shared/bank/') || /^engines\/[^/]+\/engine\.json$/.test(name),
   })
-  for (const [engine, source] of Object.entries(sources)) {
+  for (const [engine, { source, viewer, runtime }] of Object.entries(sources)) {
     const stamp = JSON.parse(Buffer.from(files[`engines/${engine}/engine.json`]).toString())
     const pin = execFileSync('git', ['rev-parse', `:vendor/${source}`], { encoding: 'utf8' }).trim()
     assert.equal(stamp.id, engine)
-    // Compare base revisions only. In particular the viewer has a local Worldgen LOD trial.
-    assert.equal(stamp.commit, pin, `Forest Tree Lab and PGMaps disagree on the ${engine} base revision`)
+    assert.equal(stamp.commit, viewer, `Unexpected ${engine} revision in the Forest Tree Lab archive`)
+    assert.equal(pin, runtime, `Review the ${engine} runtime against the pinned Forest Tree Lab models`)
   }
   const file = (name: string) => Buffer.from(files['shared/bank/' + name])
   const index = JSON.parse(file('index.json').toString())

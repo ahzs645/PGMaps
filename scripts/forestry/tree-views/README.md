@@ -13,7 +13,7 @@ The first command caches `Forest-Tree-Lab-viewer.zip` in `tmp/forest-tree-lab/v0
 
 - Native PGMaps still generates its meshes and foliage in the browser. The build checks both variants of all 29 drawings, their species, crown proportions, indexed geometry, colours and the spray sheet against the release. The app downloads no new models.
 - SmartImposter reads the 38 corresponding meshes and the spray sheet directly from the verified bank. The landscape models and four third variants still come from PGMaps. The complete baker input including slot order must match one of two pinned byte hashes. Node 22 and 24 differ in the last decimal places of five local plants. All 62 models match at float32 precision. The worker bundle must match the exact bytes produced for that build.
-- Worldgen and Nanite keep their own geometry and consume the same species IDs and dimensions through the road scene. All three workers build from the PGMaps submodules. The check compares their base revisions with the release. The viewer's experimental Worldgen changes and its single-specimen adapters stay out of the road view.
+- Worldgen and Nanite keep their own geometry and consume the same species IDs and dimensions through the road scene. All three workers build from the PGMaps submodules. The check verifies the archive's original revisions and the compatible submodule commits separately in `forest-tree-lab.ts`. When updating a worker, check its model compatibility and update only its runtime revision. The archive digest and viewer revisions stay tied to that release. The viewer's experimental Worldgen changes and its single-specimen adapters stay out of the road view.
 
 The Pages build requires the pinned bank. A development checkout without a cache or an explicit archive can still build entirely from the native generator. Local model overrides are excluded from required builds. To upgrade, review the release, update the tag and digest in `scripts/forestry/forest-tree-lab.ts` together, reconcile any reported drawing or worker differences and repeat the road checks.
 
@@ -159,3 +159,16 @@ What they show:
 - **The frame costs no more than it did.** The three columns were taken an hour or more apart on a
   machine doing other work, so read them as "no slower", not as a speed-up.
 
+
+## Checking the forest materials
+
+Start the frozen server as above. The control check uses the real browser menus and records the environment messages PGMaps sends to each worker. It checks the BC forest floor, canopy and ground controls separately, then restores all three defaults.
+
+```sh
+for engine in nanite worldgen smartimposter
+do
+  PGMAPS_TREE_FIXTURE=1 PGMAPS_TEST_MATERIALS=1 npm run tree-lab:road -- "$engine" hill
+done
+```
+
+This mode stops at message delivery. Run the standard drive separately to check tile transitions. Use the [Tree Lab landscape probes](https://github.com/ahzs645/forest-tree-lab#comparing-forest-materials) to measure the rendered pixel response. See [the comparison](../../../docs/forestry-tree-lighting.md#bc-forest-floor-and-independent-lighting).

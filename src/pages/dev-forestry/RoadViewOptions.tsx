@@ -597,6 +597,45 @@ export function RoadViewOptions({
                       <option value={2}>+2 stops</option>
                     </StyledSelect>
                   </Row>
+                  {(['canopyEV', 'groundEV'] as const).map((field) => {
+                    const label = field === 'canopyEV' ? 'Canopy light' : 'Ground light'
+                    return (
+                      <Row key={field} label={label}>
+                        <StyledSelect
+                          aria-label={label}
+                          className={SELECT_CLASS}
+                          value={drive.engineEnvironment[field] ?? 0}
+                          onChange={(event) => setEnvironment({ [field]: Number(event.target.value) })}
+                        >
+                          {[-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2].map((ev) => (
+                            <option key={ev} value={ev}>
+                              {ev > 0 ? '+' : ''}
+                              {ev} EV
+                            </option>
+                          ))}
+                        </StyledSelect>
+                      </Row>
+                    )
+                  })}
+                  <Row
+                    label="Forest floor"
+                    info={
+                      <InfoTip label="About forest floor colours">
+                        BC forest uses the same colours for litter, moss and cut ground across renderers. Ground cover
+                        and shadows still depend on the renderer.
+                      </InfoTip>
+                    }
+                  >
+                    <StyledSelect
+                      aria-label="Forest floor"
+                      className={SELECT_CLASS}
+                      value={drive.engineEnvironment.bcForestFloor ? 'bc' : 'default'}
+                      onChange={(event) => setEnvironment({ bcForestFloor: event.target.value === 'bc' })}
+                    >
+                      <option value="default">Renderer default</option>
+                      <option value="bc">BC forest</option>
+                    </StyledSelect>
+                  </Row>
                   <Row label="Ground">
                     <StyledSelect
                       aria-label="Engine ground"

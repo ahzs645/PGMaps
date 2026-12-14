@@ -153,6 +153,34 @@ describe('an engine on a site of its own', () => {
 })
 
 describe('engine environment', () => {
+  it.each(['nanite', 'worldgen', 'smartimposter'] as const)(
+    'isolates %s material controls and resets them in place',
+    (id) => {
+      const when = new Date('2026-06-21T14:00:00Z')
+      const site = { lng: -122.75, lat: 53.9 }
+      const neutral = DEFAULT_ENGINE_ENVIRONMENT
+      const base = engineEnvironment(neutral, site, when, id)
+      expect(base.forestLight).toEqual({ canopyEV: 0, groundEV: 0, floor: null })
+      const choice = { ...neutral, canopyEV: -3, groundEV: 3, bcForestFloor: true }
+      expect(engineEnvironment(choice, site, when, id)).toEqual({
+        ...base,
+        forestLight: {
+          canopyEV: -2,
+          groundEV: 2,
+          floor: { litter: 0x67523a, moss: 0x49582e, cut: 0x835f3d },
+        },
+      })
+      expect(engineEnvironmentKey(choice, id)).toEqual(
+        engineEnvironmentKey({ ...choice, canopyEV: -2, groundEV: 2 }, id),
+      )
+      for (const change of [{ canopyEV: 1 }, { groundEV: -1 }, { bcForestFloor: true }])
+        expect(engineEnvironmentKey({ ...neutral, ...change }, id)).not.toEqual(engineEnvironmentKey(neutral, id))
+      expect(engineEnvironment({ ...neutral, canopyEV: NaN, groundEV: Infinity }, site, when, id)).toEqual(base)
+      expect(engineEnvironmentKey(choice)).toEqual(engineEnvironmentKey(neutral))
+      expect(engineEnvironment(choice, site, when)).not.toHaveProperty('forestLight')
+    },
+  )
+
   it.each([
     ['pgmaps', 0],
     ['worldgen', -0.1],
