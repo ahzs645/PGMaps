@@ -22,7 +22,14 @@ import { census, communityData } from '../src/maps/regions'
 import snapshot from '../src/maps/labInputs.generated'
 
 function source(level: AreaLevel): GeoJSON.Feature[] {
-  return JSON.parse(readFileSync(new URL('../../../public' + regions[level].file, import.meta.url), 'utf8')).features
+  // A standalone mobile checkout has the pinned scraper data, without the web build's public/data copies.
+  const file = regions[level].file
+    .replace('/data/boundaries/CityPG/', 'citypg/output-boundaries/CityPG/')
+    .replace('/data/boundaries/', 'bc/boundaries/output/')
+    .replace('/data/walkability/', 'walkability/output/')
+    .replace('/data/census/', 'census/output/')
+  const fixture = new URL('../../../vendor/bcdatamapper/datascrapers/' + file, import.meta.url)
+  return JSON.parse(readFileSync(fixture, 'utf8')).features
 }
 function local(features: GeoJSON.Feature[], rows: unknown[] = []): Reader {
   return {
