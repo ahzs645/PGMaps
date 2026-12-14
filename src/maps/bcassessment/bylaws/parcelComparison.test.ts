@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Shape } from '@/lib/geo/albersOverlay'
 import { compareParcelLayers, type ComparisonLayer } from './parcelComparison'
 import { parcelComparisonLink, readComparisonSelection } from './ParcelComparisonPanel'
-import { parcelReportHtml } from './parcelReport'
+import { writeHtml } from 'document-kit/html'
+import { parcelReportDocument, parcelReportHtml } from './parcelReport'
 import { parcelReviewItems } from './parcelReviewEvidence'
 
 function rect(from: number, to: number): Shape {
@@ -84,19 +85,29 @@ describe('dated parcel comparisons', () => {
     const review = parcelReviewItems('032592493', undefined)
     expect(review[0].nextEvidence).toContain('signed bylaw')
     expect(parcelReviewItems('032689306', undefined)[0].nextEvidence).toContain('registered subdivision plan')
-    const report = parcelReportHtml({
+    const input = {
       address: '<script>alert(1)</script>',
       pid: '032592493',
       share: 'https://example.com/compare',
       comparison: compareParcelLayers(parent, daughters, whole, null),
       review,
       clauses: [{ label: 'Bylaw 9436', url: 'https://example.com/bylaw#page=3' }],
-      maps: ['data:image/png;base64,test', ''],
+      maps: ['data:image/png;base64,test', ''] as [string, string],
       madeAt: 'December 9, 2026',
-    })
+    }
+    // The page as the download writes it: the report's document through document-kit's own HTML writer.
+    const report = parcelReportHtml({ writeHtml }, input)
     expect(report).not.toContain('<script>')
     expect(report).toContain('Next evidence')
     expect(report).toContain('bylaw#page=3')
-    expect(report).toContain('data:image/png')
+    expect(report).toContain('data:image/png;base64,test')
+    // One document in the shared report theme, the two observations side by side: only the first has a map here.
+    const document = parcelReportDocument(input)
+    expect(document.sections).toHaveLength(1)
+    const sides = document.sections[0].body.find((block) => block.type === 'table')
+    expect(sides?.type === 'table' && sides.rows[0].cells).toHaveLength(2)
+    expect(report.match(/<img /g)).toHaveLength(1)
+    expect(report).toContain('Open comparison in PGMaps')
+    expect(report).toContain('Mapped overlaps')
   })
 })

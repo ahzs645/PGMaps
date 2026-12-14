@@ -1,18 +1,43 @@
 /**
- * The review as a document to hand on: one page per case, read from the same worklist and standing
+ * The review as a document to hand on: one section per case, read from the same worklist and standing
  * the review shows (`caseWorklist`), laid out as screening tools that hand a result on lay theirs out
  * (a status line, what was reviewed, what to check and what to do, what applies, what is still open,
  * what was ruled out and why, every answer with what it rests on, and the limits). Nothing here
  * decides a rule: it prints what the evaluator found.
  *
- * DOM- and network-free.
+ * It is a document-kit document (`docs/document-kit.md`) in PGMaps' plain report theme
+ * (`@/lib/documentKit/blocks`): blocks as data, which the kit writes as the HTML page, the Word file
+ * and, from the Word file's layout, the PDF, and which the export brand's report look dresses
+ * (`src/branding/kitDocumentFiles.ts`, the browser side). Until 14 December 2026
+ * this module wrote an HTML string with a stylesheet of its own, which only a browser's print dialog
+ * could turn into a PDF and which no brand's table design reached.
+ *
+ * DOM- and network-free; only the kit's types are imported, and its HTML writer is passed in.
  */
+import type { Block, Document, Section } from 'document-kit'
 import { releaseKey, type Fact, type Pack } from '../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import { pitEvidence, pitRecordSources } from './gravelPit'
 import { pitHitGroups } from './pit/ground'
 import { pitAnswerLabel, pitSourceNote, PIT_CHECK_LABELS } from './pit/types'
-import { escapeHtml as h } from '@/lib/escapeHtml'
+import {
+  b,
+  br,
+  heading,
+  link,
+  linkLine,
+  list,
+  muted,
+  none,
+  p,
+  REPORT_BOX_RULE,
+  REPORT_MUTED as MUTED,
+  REPORT_SMALL as SMALL,
+  REPORT_THEME,
+  small,
+  t,
+  table,
+} from '@/lib/documentKit/blocks'
 import { failedByReason } from '@/lib/legal/ground/groundRecord'
 import { groundInstrument } from '@/lib/legal/groundInstruments'
 import { ACTIVITIES, LAND_STATUSES, PLAN_COVERAGE, PROPONENTS, TENURE_TYPES } from '@/lib/legal/review/approvalCase'
@@ -31,28 +56,19 @@ import {
   type ReviewFile,
 } from './reviewFile'
 
-const STYLE = `
-body { font: 10.5pt/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1a1a1a; margin: 0; background: #fff; }
-.case { max-width: 46rem; margin: 0 auto; padding: 2rem 2.25rem; break-after: page; }
-.case:last-child { break-after: auto; }
-h1 { font-size: 16pt; margin: 0 0 .15rem; }
-h3 { font-size: 10.5pt; margin: .9rem 0 .15rem; break-after: avoid; }
-p { margin: .4rem 0; }
-h2 { font-size: 11pt; margin: 1.4rem 0 .4rem; padding-bottom: .2rem; border-bottom: 1px solid #d4d4d4; }
-.meta { color: #555; margin: 0 0 .9rem; }
-.status { border: 1px solid #c9c9c9; border-radius: 6px; padding: .6rem .8rem; margin: .4rem 0 0; }
-.status strong { font-size: 11.5pt; }
-.status ol { margin: .35rem 0 0 1.1rem; padding: 0; }
-table { width: 100%; border-collapse: collapse; margin: .2rem 0; }
-th, td { text-align: left; vertical-align: top; padding: .3rem .4rem; border-bottom: 1px solid #e5e5e5; }
-th { font-weight: 600; color: #444; font-size: 9.5pt; }
-.muted { color: #666; }
-.small { font-size: 9pt; }
-ul.plain { list-style: none; margin: 0; padding: 0; }
-ul.plain li { padding: .15rem 0; }
-.none { color: #666; font-style: italic; }
-@page { margin: 14mm; }
-`
+/** The paragraph style of a case's status line: where the review stands, boxed, with what to do next. */
+export const STATUS_STYLE = 'SummaryStatus'
+const SUMMARY_STYLES: Document['styles'] = {
+  paragraph: [
+    {
+      id: STATUS_STYLE,
+      name: 'Summary status',
+      text: { before: 6, after: 8 },
+      borders: { top: REPORT_BOX_RULE, bottom: REPORT_BOX_RULE, left: REPORT_BOX_RULE, right: REPORT_BOX_RULE },
+      keepLinesTogether: true,
+    },
+  ],
+}
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const window = (p: Pack) => {
@@ -61,7 +77,7 @@ const window = (p: Pack) => {
 }
 const askOf = (pack: Pack, fact: Fact) => plainQuestion(pack.id, fact.id) ?? splitQuestion(fact.label).ask
 
-function pitCaseSection(c: LegalCase): string {
+function pitCaseBlocks(c: LegalCase): Block[] {
   const evidence = pitEvidence(c)
   const ground = caseGroundState(c)
   const mapDate =
@@ -70,53 +86,77 @@ function pitCaseSection(c: LegalCase): string {
       : ground.kind === 'stale'
         ? `Earlier map evidence requires a new lookup. ${ground.why}`
         : 'This footprint has no saved map read.'
-  const sections = [
-    `<h1>${h(c.name)}</h1><p class="meta">${h(caseScopeLabel(c))} · assessment date ${h(c.review.date)}</p>`,
-    c.note && `<p>${h(c.note)}</p>`,
-    `<p class="status"><strong>${h(evidence.ownership)}</strong><br>${evidence.outstanding} supporting records still needed.</p>`,
-    `<h2>Mapped evidence</h2><p>${h(mapDate)}</p>`,
-    ...evidence.layers.map(
-      (layer) =>
-        `<div><strong><a href="${h(layer.url)}">${h(layer.title)}</a></strong> · ${h(layer.status)}${layer.message ? `<br><span class="muted">${h(layer.message)}</span>` : ''}${pitHitGroups(
-          layer.hits,
-        )
-          .map(
-            (group) =>
-              `${group.label ? `<p class="small"><strong>${h(group.label)}</strong></p>` : ''}<ul>${group.hits.map((hit) => `<li>${h(hit.id)} · ${h(hit.description)}</li>`).join('')}</ul>`,
-          )
-          .join('')}</div>`,
-    ),
-    `<h2>Project checks</h2><p>Version ${h(evidence.checkVersion)}. ${h(pitSourceNote(c.review.date))}</p>`,
-    ...evidence.checks.map((check) => {
-      const inputs = (check.inputs ?? []).map(
-        (input) => `<li>${h(input.label)} · ${h(pitAnswerLabel(input, evidence.answers[input.id]))}</li>`,
-      )
-      const sources = check.sources.map((s) => `<a href="${h(s.url)}">${h(s.label)}</a>`)
-      return `<div data-pit-check="${h(check.id)}"><h3>${h(check.title)}</h3><p><strong>${h(PIT_CHECK_LABELS[check.status])}</strong> · ${h(check.detail)}</p>${inputs.length ? `<ul>${inputs.join('')}</ul>` : ''}<p class="small">${sources.join(' · ')}</p></div>`
+  return [
+    heading(1, c.name),
+    p(`${caseScopeLabel(c)} · assessment date ${c.review.date}`, { style: 'note' }),
+    ...(c.note ? [p(c.note)] : []),
+    p([b(evidence.ownership, { size: 11.5 }), br, t(`${evidence.outstanding} supporting records still needed.`)], {
+      style: STATUS_STYLE,
     }),
-    `<h2>Title and permit records · ${evidence.outstanding} still needed</h2><ul>${evidence.records.map((r) => `<li>${h(r.request)} · ${r.reference.trim() ? 'Reference recorded: ' + h(r.reference) : 'Still needed'}</li>`).join('')}</ul>`,
-    `<p class="small">${pitRecordSources.map((s) => `<a href="${h(s.url)}">${h(s.label)}</a>`).join(' · ')}</p>`,
-    evidence.otherReferences.length > 0 &&
-      `<h2>Other references saved for this footprint and date</h2><ul>${evidence.otherReferences.map((r) => `<li>${h(r.id)} · ${h(r.reference)}</li>`).join('')}</ul>`,
+    heading(2, 'Mapped evidence'),
+    p(mapDate),
+    ...evidence.layers.flatMap((layer): Block[] => [
+      p(
+        [
+          link(layer.title, layer.url, { bold: true }),
+          t(` · ${layer.status}`),
+          ...(layer.message ? [br, muted(layer.message)] : []),
+        ],
+        { spacing: { after: 2 } },
+      ),
+      ...pitHitGroups(layer.hits).flatMap((group): Block[] => [
+        ...(group.label ? [p(b(group.label, { size: SMALL }), { spacing: { after: 1 } })] : []),
+        list(group.hits.map((hit) => `${hit.id} · ${hit.description}`)),
+      ]),
+    ]),
+    heading(2, 'Project checks'),
+    p(`Version ${evidence.checkVersion}. ${pitSourceNote(c.review.date)}`),
+    ...evidence.checks.flatMap((check): Block[] => {
+      const inputs = (check.inputs ?? []).map(
+        (input) => `${input.label} · ${pitAnswerLabel(input, evidence.answers[input.id])}`,
+      )
+      return [
+        heading(3, check.title),
+        p([b(PIT_CHECK_LABELS[check.status]), t(` · ${check.detail}`)]),
+        ...(inputs.length ? [list(inputs)] : []),
+        p(linkLine(check.sources, { size: SMALL }), { style: 'small' }),
+      ]
+    }),
+    heading(2, `Title and permit records · ${evidence.outstanding} still needed`),
+    list(
+      evidence.records.map(
+        (r) => `${r.request} · ${r.reference.trim() ? 'Reference recorded: ' + r.reference : 'Still needed'}`,
+      ),
+    ),
+    p(linkLine(pitRecordSources, { size: SMALL }), { style: 'small' }),
+    ...(evidence.otherReferences.length
+      ? [
+          heading(2, 'Other references saved for this footprint and date'),
+          list(evidence.otherReferences.map((r) => `${r.id} · ${r.reference}`)),
+        ]
+      : []),
   ]
-  return `<section class="case" data-case="${h(c.id)}">${sections.filter(Boolean).join('\n')}</section>`
 }
 
-function caseSection(c: LegalCase, library: readonly Pack[]): string {
-  if (c.pitPart) return pitCaseSection(c)
+function caseBlocks(c: LegalCase, library: readonly Pack[]): Block[] {
+  if (c.pitPart) return pitCaseBlocks(c)
   const scope = REVIEW_SCOPES[c.scope]
   const read = caseWorklist(c, library)
-  const head = `<h1>${h(c.name)}</h1><p class="meta">${h(scope.label)} · legal assessment date ${h(c.review.date)}</p>`
+  const head: Block[] = [
+    heading(1, c.name),
+    p(`${scope.label} · legal assessment date ${c.review.date}`, { style: 'note' }),
+  ]
   if ('error' in read)
-    return `<section class="case">${head}<p class="status"><strong>Not evaluated</strong><br>${h(read.error)}</p></section>`
-  const { list, outcome } = read
+    return [...head, p([b('Not evaluated', { size: 11.5 }), br, t(read.error)], { style: STATUS_STYLE })]
+  const { list: work, outcome } = read
   const packs = casePacks(c, library)
-  const parts: string[] = [head]
+  const parts: Block[] = [...head]
 
+  // Where the review stands and what to do next, in one box.
   parts.push(
-    `<div class="status" data-outcome="${outcome.kind}"><strong>${h(outcome.headline)}</strong><ol>${outcome.next
-      .map((s) => `<li>${h(s)}</li>`)
-      .join('')}</ol></div>`,
+    p([b(outcome.headline, { size: 11.5 }), ...outcome.next.flatMap((step, i) => [br, t(`${i + 1}. ${step}`)])], {
+      style: STATUS_STYLE,
+    }),
   )
 
   // What was reviewed: the releases and their windows, the ground read, the reviewer's note.
@@ -137,14 +177,21 @@ function caseSection(c: LegalCase, library: readonly Pack[]): string {
         )
       : []
   parts.push(
-    `<h2>What was reviewed</h2><table><thead><tr><th>Instrument</th><th>Release</th><th>Its text covers</th></tr></thead><tbody>${packs
-      .map(
-        (p) =>
-          `<tr><td>${h(p.title)}</td><td>${h(p.version)}</td><td>${h(window(p))}${list.notAssessed.some((g) => g.gap.pack === p) ? ' <span class="muted">(not the case’s date)</span>' : ''}</td></tr>`,
-      )
-      .join('')}</tbody></table><p>${h(groundLine)}</p>${notRead.map((l) => `<p class="muted">${h(l)}</p>`).join('')}${
-      c.note ? `<p class="muted">${h(c.note)}</p>` : ''
-    }`,
+    heading(2, 'What was reviewed'),
+    table(
+      ['Instrument', 'Release', 'Its text covers'],
+      packs.map((pack) => [
+        pack.title,
+        pack.version,
+        work.notAssessed.some((g) => g.gap.pack === pack)
+          ? [t(window(pack)), muted(' (not the case’s date)')]
+          : window(pack),
+      ]),
+      [5, 2, 4],
+    ),
+    p(groundLine),
+    ...notRead.map((line) => p(muted(line))),
+    ...(c.note ? [p(muted(c.note))] : []),
   )
 
   const approval = c.review.approval
@@ -162,124 +209,170 @@ function caseSection(c: LegalCase, library: readonly Pack[]): string {
       .join(' · ')
     const route = approvalReview(approval, c.review.date, approvalFootprintOf(c))
     parts.push(
-      `<h2>Proponent and approval pathways</h2><p>${h(context || 'Case details pending')}</p><p>${route.confirm ? '<strong>Confirm authority.</strong> ' : ''}${h(route.notice)}</p>`,
-    )
-    parts.push(
+      heading(2, 'Proponent and approval pathways'),
+      p(context || 'Case details pending'),
+      p([...(route.confirm ? [b('Confirm authority. ')] : []), t(route.notice)]),
       ...route.steps.map((step) => {
         const record = approval.records?.[step.id]?.record
         const evidence =
           record &&
           [record.by, record.date, record.reference, record.area, record.conditions].filter(Boolean).join(' · ')
-        return `<p><strong>${h(step.title)}</strong> · ${h(step.authority)}<br>${h(step.status)}${evidence ? ` · ${h(evidence)}` : ''}${step.waitingOnConsent ? '<br>Consent to apply is still outstanding.' : ''}<br>${[
-          step.law,
-          step.matrix,
-        ]
-          .filter((s) => s !== undefined)
-          .map((s) => `<a href="${h(s.url)}">${h(s.label)}</a>`)
-          .join(' · ')}</p>`
+        const sources = [step.law, step.matrix].filter((s) => s !== undefined)
+        return p([
+          b(step.title),
+          t(` · ${step.authority}`),
+          br,
+          t(`${step.status}${evidence ? ` · ${evidence}` : ''}`),
+          ...(step.waitingOnConsent ? [br, t('Consent to apply is still outstanding.')] : []),
+          ...(sources.length ? [br, ...linkLine(sources)] : []),
+        ])
       }),
     )
   }
 
   // Rules to check: what each says and what to do, with any exception claimed.
-  parts.push(`<h2>Rules to check (${list.counts.raised})</h2>`)
+  parts.push(heading(2, `Rules to check (${work.counts.raised})`))
   parts.push(
-    list.raised.length
-      ? `<table><thead><tr><th>Rule</th><th>What it says</th><th>What to do</th></tr></thead><tbody>${list.raised
-          .map(({ pack, finding }) => {
+    work.raised.length
+      ? table(
+          ['Rule', 'What it says', 'What to do'],
+          work.raised.map(({ pack, finding }) => {
             const rule = pack.rules.find((r) => r.id === finding.rule)
             const exception = 'exception' in finding ? finding.exception : undefined
-            return `<tr><td><strong>${h(finding.title)}</strong><br><span class="small muted">${h(pack.title)} · ${h(finding.source.title)}, ${h(finding.provision)}</span></td><td>${h(rule?.finding ?? '')}${
-              exception
-                ? `<br><span class="small"><strong>${h(STANDING_WORDS[exception.standing])}:</strong> ${h(exception.label)} (${h(exception.provision)})</span>`
-                : ''
-            }</td><td>${(rule?.actions ?? []).map((a) => h(a.description)).join('<br>')}</td></tr>`
-          })
-          .join('')}</tbody></table>`
-      : `<p class="none">No rule is raised to check on the answers given.</p>`,
+            return [
+              [
+                b(finding.title),
+                br,
+                small(`${pack.title} · ${finding.source.title}, ${finding.provision}`, { color: MUTED }),
+              ],
+              [
+                t(rule?.finding ?? ''),
+                ...(exception
+                  ? [
+                      br,
+                      small(`${STANDING_WORDS[exception.standing]}:`, { bold: true }),
+                      small(` ${exception.label} (${exception.provision})`),
+                    ]
+                  : []),
+              ],
+              (rule?.actions ?? []).flatMap((a, i) => [...(i ? [br] : []), t(a.description)]),
+            ]
+          }),
+          [3, 4, 4],
+        )
+      : none('No rule is raised to check on the answers given.'),
   )
 
-  if (list.applies.length)
+  if (work.applies.length)
     parts.push(
-      `<h2>Laws that apply (${list.counts.applies})</h2><ul class="plain">${list.applies
-        .map(
-          ({ pack, finding, why }) =>
-            `<li><strong>${h(finding.title)}</strong> <span class="small muted">${h(pack.title)}, ${h(finding.provision)}</span><br><span class="small">${h(why)}</span></li>`,
-        )
-        .join('')}</ul>`,
+      heading(2, `Laws that apply (${work.counts.applies})`),
+      ...work.applies.map(({ pack, finding, why }) =>
+        p([b(finding.title), small(` ${pack.title}, ${finding.provision}`, { color: MUTED }), br, small(why)]),
+      ),
     )
 
-  if (list.counts.questions)
+  if (work.counts.questions)
     parts.push(
-      `<h2>Questions still open (${list.counts.questions})</h2><table><thead><tr><th>Question</th><th>Asked by</th><th>Rules waiting</th></tr></thead><tbody>${list.open
-        .flatMap((g) => g.questions)
-        .map(
-          (w) =>
-            `<tr><td>${h(askOf(w.pack, w.question.fact))}</td><td>${h(w.pack.title)}</td><td class="small">${h(
-              w.decides.map((d) => d.title).join('; '),
-            )}</td></tr>`,
-        )
-        .join('')}</tbody></table>`,
+      heading(2, `Questions still open (${work.counts.questions})`),
+      table(
+        ['Question', 'Asked by', 'Rules waiting'],
+        work.open
+          .flatMap((g) => g.questions)
+          .map((w) => [askOf(w.pack, w.question.fact), w.pack.title, small(w.decides.map((d) => d.title).join('; '))]),
+        [5, 3, 4],
+      ),
     )
 
-  if (list.notAssessed.length)
+  if (work.notAssessed.length)
     parts.push(
-      `<h2>Not assessed on ${h(c.review.date)} (${list.counts.notAssessed})</h2><ul class="plain">${list.notAssessed
-        .map(
-          ({ gap }) =>
-            `<li>${h(gap.pack.title)} ${h(gap.pack.version)}: ${plural(gap.rules, 'rule')}. Its text covers ${h(window(gap.pack))}. Not assessed is not the same as not applying.</li>`,
-        )
-        .join('')}</ul>`,
+      heading(2, `Not assessed on ${c.review.date} (${work.counts.notAssessed})`),
+      ...work.notAssessed.map(({ gap }) =>
+        p(
+          `${gap.pack.title} ${gap.pack.version}: ${plural(gap.rules, 'rule')}. Its text covers ${window(gap.pack)}. Not assessed is not the same as not applying.`,
+        ),
+      ),
     )
 
-  const settled = list.settled.flatMap(({ pack, findings }) => findings.map((f) => ({ pack, f })))
+  const settled = work.settled.flatMap(({ pack, findings }) => findings.map((f) => ({ pack, f })))
   parts.push(
-    `<h2>Ruled out on the answers given (${settled.length})</h2>${
-      settled.length
-        ? `<table><thead><tr><th>Rule</th><th>Instrument</th><th>Why</th></tr></thead><tbody>${settled
-            .map(
-              ({ pack, f }) =>
-                `<tr><td>${h(f.title)} <span class="small muted">${h(f.provision)}</span></td><td class="small">${h(pack.title)}</td><td class="small">${h(STATUS_WORDS[f.status])}</td></tr>`,
-            )
-            .join('')}</tbody></table>`
-        : '<p class="none">No rule is settled yet.</p>'
-    }`,
+    heading(2, `Ruled out on the answers given (${settled.length})`),
+    settled.length
+      ? table(
+          ['Rule', 'Instrument', 'Why'],
+          settled.map(({ pack, f }) => [
+            [t(f.title), small(` ${f.provision}`, { color: MUTED })],
+            small(pack.title),
+            small(STATUS_WORDS[f.status]),
+          ]),
+          [5, 3, 3],
+        )
+      : none('No rule is settled yet.'),
   )
 
   // Every answer, under the release that holds it, with what it rests on.
-  const answers = packs.flatMap((p) =>
-    (c.review.sets[releaseKey(p)]?.facts ?? []).flatMap((a) => {
-      const fact = p.facts.find((f) => f.id === a.id)
-      return fact ? [{ p, fact, a }] : []
+  const answers = packs.flatMap((pack) =>
+    (c.review.sets[releaseKey(pack)]?.facts ?? []).flatMap((a) => {
+      const fact = pack.facts.find((f) => f.id === a.id)
+      return fact ? [{ pack, fact, a }] : []
     }),
   )
   parts.push(
-    `<h2>Answers given (${answers.length})</h2>${
-      answers.length
-        ? `<table><thead><tr><th>Question</th><th>Answer</th><th>Rests on</th></tr></thead><tbody>${answers
-            .map(
-              ({ p, fact, a }) =>
-                `<tr><td>${h(askedAs(p.id, fact).replace(/:$/, ''))}<br><span class="small muted">${h(p.title)}</span></td><td>${h(formatValue(fact, a.value))}</td><td class="small">${h(a.evidence ?? '')}</td></tr>`,
-            )
-            .join('')}</tbody></table>`
-        : '<p class="none">No question has been answered.</p>'
-    }`,
+    heading(2, `Answers given (${answers.length})`),
+    answers.length
+      ? table(
+          ['Question', 'Answer', 'Rests on'],
+          answers.map(({ pack, fact, a }) => [
+            [t(askedAs(pack.id, fact).replace(/:$/, '')), br, small(pack.title, { color: MUTED })],
+            formatValue(fact, a.value),
+            small(a.evidence ?? ''),
+          ]),
+          [5, 2, 4],
+        )
+      : none('No question has been answered.'),
   )
 
   parts.push(
-    `<h2>Limits</h2><p class="small">The review is advisory: a raised rule asks for review and does not say the case fails, it decides no exception and it approves nothing. Each answer is the reviewer’s; an answer taken from the map rests on public layers as read on the date given, and nothing mapped is not proof that nothing is there. Rules of a release whose text does not cover the assessment date were not assessed.</p>`,
+    heading(2, 'Limits'),
+    p(
+      'The review is advisory: a raised rule asks for review and does not say the case fails, it decides no exception and it approves nothing. Each answer is the reviewer’s; an answer taken from the map rests on public layers as read on the date given, and nothing mapped is not proof that nothing is there. Rules of a release whose text does not cover the assessment date were not assessed.',
+      { style: 'small' },
+    ),
   )
-  return `<section class="case" data-case="${h(c.id)}">${parts.join('\n')}</section>`
+  return parts
 }
 
-/** The summary of `cases` (every case of the file by default) as one HTML document. */
-export function reviewSummaryHtml(
+/**
+ * The summary of `cases` (every case of the file by default) as one document: a section, and so a new page, for
+ * each case. The day it was made is a property of the file (`date`), never words on a page.
+ */
+export function reviewSummaryDocument(
   file: ReviewFile,
   library: readonly Pack[],
   { made, cases = file.cases }: { made: string; cases?: readonly LegalCase[] },
+): Document {
+  return {
+    metadata: {
+      title: file.title ?? 'Legal review',
+      description: `Legal review summary: ${plural(cases.length, 'case')}`,
+      custom: { date: made },
+    },
+    theme: REPORT_THEME,
+    styles: SUMMARY_STYLES,
+    sections: cases.map((c): Section => ({ body: caseBlocks(c, library) })),
+  }
+}
+
+/** What the summary's page needs of document-kit: its HTML writer (`document-kit/html`), passed in. */
+export interface SummaryHtmlKit {
+  writeHtml: (document: Document, options?: { responsive?: boolean; offline?: boolean }) => string
+}
+
+/** The summary as one self-contained HTML page, as the kit writes the document. */
+export function reviewSummaryHtml(
+  kit: SummaryHtmlKit,
+  file: ReviewFile,
+  library: readonly Pack[],
+  options: { made: string; cases?: readonly LegalCase[] },
 ): string {
-  const title = file.title ?? 'Legal review'
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h(title)}</title><meta name="date" content="${h(made)}"><meta name="description" content="Legal review summary: ${plural(cases.length, 'case')}"><style>${STYLE}</style></head><body>${cases
-    .map((c) => caseSection(c, library))
-    .join('\n')}</body></html>`
+  return kit.writeHtml(reviewSummaryDocument(file, library, options), { responsive: true })
 }

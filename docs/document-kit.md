@@ -40,6 +40,22 @@ build assets, not a data folder: they never move to another host and are not
 resolved through `withBase`. The kit fetches nothing itself; a face the build
 does not serve is drawn in Arimo and reported as a loss.
 
+### Plain reports
+
+A report that is headings, paragraphs, lists, tables and pictures is a kit document from the start, with no HTML or
+stylesheet of its own:
+
+| PGMaps file                                    | What it does                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/lib/documentKit/blocks.ts`                | The plain report theme (`REPORT_THEME`: Arial, letter, 0.75 inch margins) and the block model written out as plain data (`p`, `heading`, `list`, `table`, `link`…), so a module kept free of DOM and network access imports the kit's types alone. DOM- and network-free.                                                                                                |
+| `src/branding/kitDocumentFiles.ts`             | The browser side for any kit document: dressed in the export brand (`brandedDocument`, the brand's faces, the printed logo in each page's head, the brand's notice in its foot) and written as the HTML page (`kitDocumentHtml`, the kit's `writeHtml`), the Word file (`kitDocumentDocx`) and the PDF from the Word file's layout (`kitDocumentPdf`). Loaded on demand. |
+| `src/pages/legal-review/summaryReport.ts`      | The legal review's summary (`reviewSummaryDocument`): a section a case. Save & export previews and downloads its HTML and offers the Word file and the PDF.                                                                                                                                                                                                              |
+| `src/maps/bcassessment/bylaws/parcelReport.ts` | The bylaw screen's parcel report (`parcelReportDocument`): the two observations side by side with their maps as pictures, downloaded as HTML.                                                                                                                                                                                                                            |
+
+The HTML page's sheets do not overflow onto the next (`vendor/document-kit/docs/html.md`, **Known gaps**): a long
+section is one tall sheet on screen. Where pagination matters, the PDF is the file to hand on. A report that carries
+SVG drawings cannot move yet: the kit's pictures are PNG or JPEG.
+
 The PDF (`viaReport/pdf.ts`, jsPDF) stays the report's default format. The kit
 adds the Word file beside it; it replaces no writer PGMaps has.
 
