@@ -8,7 +8,9 @@ import { PlaybackControls } from '@/components/ui/playback-controls'
 import { ListHeader, ResultRow } from '@/components/ui/result-list'
 import { AppSelect } from '@/components/ui/select'
 import { ALERT_TYPE_LABEL, alertColour, type WeatherAlert } from '@/lib/weather/alerts'
+import { DATAMART_CREDIT } from '@/lib/weather/ecccSites'
 import { GEOMET_CREDIT } from '@/lib/weather/geomet'
+import { MOSAIC_CREDIT, NEXRAD_CREDIT } from '@/lib/weather/nexrad'
 import { WXTOOLS_TABLES, wxtoolsUrl } from '@/lib/weather/wxtoolsTables'
 import type { RadarLayerKey } from './radarTileProtocol'
 import { RADAR_ZR } from './radarTileProtocol'
@@ -38,7 +40,7 @@ export interface AlertGroup {
 }
 
 export interface WeatherSidebarProps {
-  layers: { radar: MapLayerSwitch[]; context: MapLayerSwitch[] }
+  layers: { radar: MapLayerSwitch[]; us: MapLayerSwitch[]; ground: MapLayerSwitch[]; context: MapLayerSwitch[] }
   radarKind: RadarLayerKey
   onRadarKind: (kind: RadarLayerKey) => void
   satelliteKind: SatelliteKey
@@ -61,6 +63,8 @@ export interface WeatherSidebarProps {
     error: string | null
     warning: string | null
   }
+  /** The per-site radar, station and forecast sections, shown for the sources that are on. */
+  sources?: ReactNode
   alerts: {
     shown: boolean
     groups: AlertGroup[]
@@ -198,13 +202,14 @@ export function WeatherSidebar({
   onSatelliteKind,
   timeline,
   colours,
+  sources,
   alerts,
 }: WeatherSidebarProps) {
   return (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
       title="Weather"
-      subtitle="ECCC radar, lightning, GOES-West satellite and weather alerts, live from MSC GeoMet, with radar colour tables from wxtools.org."
+      subtitle="ECCC radar, lightning, GOES-West satellite and alerts from MSC GeoMet, radar site scans from ECCC and NEXRAD, NOAA’s US mosaic, surface observations and city forecasts, with radar colour tables from wxtools.org."
       icon={CloudSun}
     >
       <SidebarSection title="Time" icon={Timer}>
@@ -232,6 +237,8 @@ export function WeatherSidebar({
         <div className="space-y-3">
           <ul>
             <LayerSwitchGroup name="Radar" icon={null} layers={layers.radar} />
+            <LayerSwitchGroup name="Radar sites and US radar" icon={null} layers={layers.us} />
+            <LayerSwitchGroup name="Observations and forecasts" icon={null} layers={layers.ground} />
             <LayerSwitchGroup name="Lightning, satellite and alerts" icon={null} layers={layers.context} />
           </ul>
           <Field label="Radar shows">
@@ -264,12 +271,15 @@ export function WeatherSidebar({
 
       <ColoursSection colours={colours} radarKind={radarKind} />
 
+      {sources}
+
       {alerts.shown && <AlertsSection alerts={alerts} />}
 
       <SidebarSection title="Sources">
         <p className="text-xs leading-5 text-muted-foreground">
-          {GEOMET_CREDIT}. Alerts from ECCC’s weather-alerts service (api.weather.gc.ca). Colour tables are read from
-          wxtools.org when chosen and credited to their authors; none is copied into PG Maps.
+          {GEOMET_CREDIT}. Alerts, surface observations (SWOB) and city forecasts from ECCC’s api.weather.gc.ca; radar
+          site images from {DATAMART_CREDIT}. {NEXRAD_CREDIT}; {MOSAIC_CREDIT}, from opengeo.ncep.noaa.gov. Colour
+          tables are read from wxtools.org when chosen and credited to their authors; none is copied into PG Maps.
         </p>
       </SidebarSection>
     </MapSidebarShell>

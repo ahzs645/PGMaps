@@ -234,9 +234,34 @@ fetches the tile in a bin-encoded style (`SLD_BODY`) and recolours it on the pag
 | Ben's BR → AWIPS | 6 | 0 | 0% | 0 |
 
 No frame was without the layer and no gesture frame was wholly empty. The first palette fetches
-the bin-encoded tiles while GeoMet's own colours stay up; any later palette recolours the 64
-decoded tiles it keeps (`RADAR_BINS_KEPT`) and asks GeoMet for nothing. The drag phase ended
-before the page had finished settling, so it measured one frame. Frame timings wait for a GPU run.
+the bin-encoded tiles while GeoMet's own colours stay up; any later palette recolours the
+decoded tiles it keeps (`RADAR_BINS_KEPT`: 64 then, 96 now) and asks GeoMet for nothing. The drag phase
+ended before the page had finished settling, so it measured one frame. Frame timings wait for a
+GPU run.
+
+**The timeline's neighbouring frames, warmed** (the same day, same setup). Once the map is still,
+the page loads the tiles of the frame after and the frame before for the view on show (the
+toolkit's `useTilePrefetch`; the palette's own reader, `warmRadarTile`, for `pgmaps-wxradar://`).
+The first build missed every time: it wrote `{bbox-epsg-3857}` to 3 decimals, MapLibre writes full
+precision, so no prefetched URL was ever asked for again. `tileBbox3857` now matches MapLibre's
+string exactly, and a test pins one read off a real request.
+
+| Step | Map idle after the step, before | After |
+| --- | --- | --- |
+| Previous frame 1 | 525 ms | 42 ms |
+| Previous frame 2 | 7,923 ms | 30 ms |
+| Previous frame 3 (a wxtools palette) | 3,058 ms | 45 ms |
+
+36 of the run's tile entries came from the cache (none before). The cost is about twice the GeoMet
+tile requests (166 entries against 82): each still view also loads two frames it may not show.
+
+**A NEXRAD site's scan** (`scripts/map-loading/setups/weather-nexrad.mjs` with
+`--center -122.5,48.2 --zoom 6.3 --journey none --layer weather-nexrad --host unidata-nexrad-level3`).
+One image (`MapImageLayer`), its codes decoded and gridded in a worker and coloured on the page.
+Over three runs, a change of product (velocity, then CC), two timeline steps and a change of site
+left no frame without the layer, at one or two bucket requests each (the day's listing and the
+file). Changing to CC left 4.7% of the view newly empty for about 0.1 s: CC covers less ground than
+velocity, so it is the picture changing, not a blank.
 
 ### Earlier measurements
 
@@ -300,7 +325,14 @@ Known gaps, so nobody assumes they are covered.
   CORS headers, so the browser reports it as a network failure, and MapLibre leaves that tile empty
   (seen on GOES-West tiles through the cloud container's proxy) until the time or the view changes.
   The radar's palette is a GET `SLD_BODY`: GeoMet refused URLs past about 8 KB (414) and has no POST,
-  so a palette's bins stay at 76 of 1 dBZ. A step of the timeline is not prefetched.
+  so a palette's bins stay at 76 of 1 dBZ.
+- **ECCC's radar only as GeoMet's rate mosaic and Datamart's pictures** (`/dev/weather`). ECCC
+  publishes no radial velocity or dual-polarisation product openly, and its per-site scans only as
+  GIFs with their own base map, without CORS headers: the page shows them beside the map as
+  `<img>`, not on it. Datamart also answers headless Chrome with 403, so the panel's images cannot
+  be checked by the harness; `curl` and a normal browser get them. US sites are decoded from NEXRAD
+  Level 3 instead; the scan is drawn on a flat ground range from the radar (no beam-height
+  correction).
 - **No shared grid reader for bounding-box vector reads.** The view window covers one read a view.
   Snapping to grid cells, caching by cell and aborting cells that leave the view (OpenLayers' tile
   loading strategy) would be the next building block; nothing in the app needs it yet.

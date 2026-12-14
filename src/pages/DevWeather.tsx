@@ -13,6 +13,7 @@ import { registerRadarTable, registerRadarTiles, type RadarLayerKey } from './de
 import { WeatherLegend } from './dev-weather/WeatherLegend'
 import { WeatherMapLayers, type RasterRequest } from './dev-weather/WeatherMapLayers'
 import { WeatherSidebar, type AlertGroup, type SatelliteKey, type TableChoice } from './dev-weather/WeatherSidebar'
+import { useWeatherSources } from './dev-weather/useWeatherSources'
 import { readTableFile, readWxtoolsTable, useGeometTimes, useWeatherAlerts } from './dev-weather/weatherData'
 
 /** Prince George, with most of BC in view. */
@@ -149,10 +150,36 @@ export default function DevWeather() {
   const lightningRequest = request('lightning', showLightning)
   const satelliteRequest = request(satelliteKey, showSatellite)
 
-  const timelineErrors = wanted.flatMap((key) => {
-    const error = times[key]?.error
-    return error ? [`${GEOMET_LAYERS[key].label}: ${error}`] : []
+  // NOAA, NEXRAD, ECCC's site images, stations and forecasts. Following the latest frame, a NEXRAD
+  // site follows its own latest scan.
+  const sources = useWeatherSources({ at, following: picked === null })
+
+  // The frames either side of the one on show, warmed for the view (the next first).
+  const prefetch = [frame + 1, frame - 1].flatMap((index) => {
+    const time = axis[index]
+    if (index < 0 || !time) return []
+    const near = (key: GeometLayerKey, shown: RasterRequest | null): RasterRequest[] => {
+      const nearTime = shown ? timeAtOrBefore(times[key]?.times ?? [], time) : null
+      return shown && nearTime && nearTime !== shown.time ? [{ ...shown, time: nearTime }] : []
+    }
+    const mosaicTime = sources.usMosaic ? timeAtOrBefore(sources.mosaicTimes ?? [], time) : null
+    return [
+      ...near(radarKind, radarRequest),
+      ...near('lightning', lightningRequest),
+      ...near(satelliteKey, satelliteRequest),
+      ...(sources.usMosaic && mosaicTime && mosaicTime !== sources.usMosaic.time
+        ? [{ ...sources.usMosaic, time: mosaicTime }]
+        : []),
+    ]
   })
+
+  const timelineErrors = [
+    ...wanted.flatMap((key) => {
+      const error = times[key]?.error
+      return error ? [`${GEOMET_LAYERS[key].label}: ${error}`] : []
+    }),
+    ...(sources.mosaicError ? [`US radar mosaic: ${sources.mosaicError}`] : []),
+  ]
 
   // Alerts
   const alerts = useWeatherAlerts(showAlerts)
@@ -228,6 +255,8 @@ export default function DevWeather() {
   const statusOf = (key: GeometLayerKey, shown: boolean) =>
     shown && times[key]?.loading && !times[key]?.times.length ? 'Loading…' : undefined
   const layers = {
+    us: sources.layers.us,
+    ground: sources.layers.ground,
     radar: [
       switchOf('radar', GEOMET_LAYERS[radarKind].label, GEOMET_LAYERS[radarKind].description, showRadar, setShowRadar, {
         status: statusOf(radarKind, showRadar),
@@ -297,6 +326,7 @@ export default function DevWeather() {
         },
         errors: timelineErrors,
       }}
+      sources={sources.sections}
       colours={{
         choice,
         onChoice: (next) => {
@@ -345,7 +375,12 @@ export default function DevWeather() {
             satellite={satelliteRequest}
             coverage={coverageRequest}
             radar={radarRequest}
+            usMosaic={sources.usMosaic}
             lightning={lightningRequest}
+            nexrad={sources.nexradScan}
+            nexradTable={tableShown?.table ?? null}
+            prefetch={prefetch}
+            points={sources.points}
             alerts={showAlerts ? alerts.data : null}
             selectedAlertIds={selectedFeatureIds}
             onAlertClick={onAlertClick}
@@ -356,6 +391,9 @@ export default function DevWeather() {
             tableName={tableShown?.name ?? ''}
             lightning={showLightning}
             alerts={showAlerts}
+            nexrad={sources.nexradKind ? { kind: sources.nexradKind, site: sources.nexradSite } : null}
+            usMosaic={sources.usMosaic !== null}
+            stations={sources.stationsShown}
           />
         </Map>
       </div>

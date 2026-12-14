@@ -11,8 +11,8 @@ import { RAIN_ZR, SNOW_ZR, binColours, binStyleSld, colourBins, decodeBins } fro
 
 export const RADAR_TILE_PROTOCOL = 'pgmaps-wxradar'
 export const RADAR_TILE_SIZE = 512
-/** Tiles of bins kept in memory: 256 KB each, so 64 is 16 MB, a few views of a loop. */
-export const RADAR_BINS_KEPT = 64
+/** Tiles of bins kept in memory: 256 KB each, so 96 is 24 MB, a few views of a loop and the frames warmed beside it. */
+export const RADAR_BINS_KEPT = 96
 
 export type RadarLayerKey = Extract<GeometLayerKey, 'radarRain' | 'radarSnow'>
 
@@ -67,20 +67,48 @@ async function readBins(layer: RadarLayerKey, time: string, z: number, x: number
   return decodeBins(context.getImageData(0, 0, canvas.width, canvas.height).data)
 }
 
-async function loadTile(params: { url: string }, abort: AbortController): Promise<{ data: ImageBitmap | null }> {
-  const match = TILE_PATH.exec(params.url)
-  if (!match) throw new Error(`Not a radar tile: ${params.url}`)
+function parseTileUrl(url: string) {
+  const match = TILE_PATH.exec(url)
+  if (!match) throw new Error(`Not a radar tile: ${url}`)
   const layer = match[1] as RadarLayerKey
   const time = decodeURIComponent(match[2])
   const [z, x, y] = match.slice(3, 6).map(Number)
-  const colours = tables.get(decodeURIComponent(match[6]))
-  if (!colours) throw new Error('The radar colour table is not loaded.')
-  const key = `${layer}/${time}/${z}/${x}/${y}`
-  let bins = kept.get(key)
-  if (!bins) {
-    bins = await readBins(layer, time, z, x, y, abort.signal)
-    keep(key, bins)
+  return { layer, time, z, x, y, table: decodeURIComponent(match[6]), key: `${layer}/${time}/${z}/${x}/${y}` }
+}
+
+/** Reads being made, so a tile the prefetch is reading is not read twice. */
+const reading = new Map<string, Promise<Uint8Array>>()
+
+async function binsOf(tile: ReturnType<typeof parseTileUrl>, signal: AbortSignal): Promise<Uint8Array> {
+  const known = kept.get(tile.key)
+  if (known) return known
+  const pending = reading.get(tile.key)
+  if (pending) {
+    // The other read may be aborted (a prefetch the view left behind): then this one reads for itself.
+    const shared = await pending.catch(() => null)
+    if (shared) return shared
   }
+  const read = readBins(tile.layer, tile.time, tile.z, tile.x, tile.y, signal)
+  reading.set(tile.key, read)
+  try {
+    const bins = await read
+    keep(tile.key, bins)
+    return bins
+  } finally {
+    if (reading.get(tile.key) === read) reading.delete(tile.key)
+  }
+}
+
+/** The prefetch's loader for this protocol's URLs: reads a tile's bins into the cache, colours nothing. */
+export async function warmRadarTile(url: string, signal: AbortSignal): Promise<void> {
+  await binsOf(parseTileUrl(url), signal)
+}
+
+async function loadTile(params: { url: string }, abort: AbortController): Promise<{ data: ImageBitmap | null }> {
+  const tile = parseTileUrl(params.url)
+  const colours = tables.get(tile.table)
+  if (!colours) throw new Error('The radar colour table is not loaded.')
+  const bins = await binsOf(tile, abort.signal)
   const start = performance.now()
   const rgba = colourBins(bins, colours.lut)
   performance.measure('pgmaps-wxradar-colour', { start, end: performance.now() })

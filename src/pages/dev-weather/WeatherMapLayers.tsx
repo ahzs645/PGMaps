@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMap } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { MapHandoffNote, MapRasterHandoff, useMapLayerHandoff } from '@/components/ui/map-raster-handoff'
@@ -6,12 +6,19 @@ import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { belowAnchorMoves, firstSymbolLayerId } from '@/lib/layerGallery/order'
 import { ALERT_TYPE_LABEL, type AlertType } from '@/lib/weather/alerts'
 import { GEOMET_CREDIT, GEOMET_LAYERS, tileTemplate, type GeometLayerKey } from '@/lib/weather/geomet'
-import { RADAR_TILE_SIZE, radarTileUrl, type RadarLayerKey } from './radarTileProtocol'
+import { fetchForCache, useTilePrefetch } from '@/components/ui/map-tile-prefetch'
+import type { ColourTable } from '@/lib/weather/colourTable'
+import { MOSAIC_CREDIT, mosaicTileTemplate } from '@/lib/weather/nexrad'
+import { NexradLayer } from './NexradLayer'
+import type { DecodedScan } from './nexradScan'
+import { RADAR_TILE_SIZE, radarTileUrl, warmRadarTile, type RadarLayerKey } from './radarTileProtocol'
 import type { AlertCollection } from './weatherData'
+import { WeatherPoints, type WeatherPointsProps } from './WeatherPoints'
 
 /** One weather raster as asked for: which layer, at which of its times, in which colours. */
 export interface RasterRequest {
-  layer: GeometLayerKey
+  /** A GeoMet layer, or NOAA's US reflectivity mosaic. */
+  layer: GeometLayerKey | 'usMosaic'
   time: string
   /** For radar only: a registered colour table's id, or null for GeoMet's own style. */
   table?: string | null
@@ -19,7 +26,8 @@ export interface RasterRequest {
 
 const requestKey = (request: RasterRequest) => `${request.layer}|${request.time}|${request.table ?? ''}`
 
-function rasterTiles(request: RasterRequest): string {
+export function rasterTiles(request: RasterRequest): string {
+  if (request.layer === 'usMosaic') return mosaicTileTemplate(request.time, RADAR_TILE_SIZE)
   const layer = GEOMET_LAYERS[request.layer]
   if (request.table && (request.layer === 'radarRain' || request.layer === 'radarSnow'))
     return radarTileUrl(request.layer as RadarLayerKey, request.time, request.table)
@@ -42,11 +50,18 @@ function useLabelAnchor(): string | undefined {
   return anchor
 }
 
-/** The weather rasters top first, each with its hand-off's second layer: lightning over radar over its range over satellite. */
-const STACK = ['weather-lightning', 'weather-radar', 'weather-coverage', 'weather-satellite'].flatMap((id) => [
-  id,
-  `${id}-handoff`,
-])
+/**
+ * The weather rasters top first, each with its hand-off's second layer: lightning, a NEXRAD site's
+ * scan, ECCC's radar, NOAA's US mosaic, the radar's range, satellite.
+ */
+const STACK = [
+  'weather-lightning',
+  'weather-nexrad',
+  'weather-radar',
+  'weather-usmosaic',
+  'weather-coverage',
+  'weather-satellite',
+].flatMap((id) => [id, `${id}-handoff`])
 
 /**
  * Keeps the weather rasters in their order under the labels. Each layer is added under the labels
@@ -76,16 +91,16 @@ function useWeatherStack(anchor: string | undefined) {
  */
 function WeatherRaster({ id, request, beforeId }: { id: string; request: RasterRequest | null; beforeId?: string }) {
   const handoff = useMapLayerHandoff(id, request ? { key: requestKey(request), value: request } : null)
-  const layer = request ? GEOMET_LAYERS[request.layer] : null
+  const opacity = !request ? 1 : request.layer === 'usMosaic' ? 0.8 : GEOMET_LAYERS[request.layer].opacity
   return (
     <>
       <MapRasterHandoff
         handoff={handoff}
-        opacity={layer?.opacity ?? 1}
+        opacity={opacity}
         layer={(value) => ({
           tiles: [rasterTiles(value)],
           tileSize: RADAR_TILE_SIZE,
-          attribution: GEOMET_CREDIT,
+          attribution: value.layer === 'usMosaic' ? MOSAIC_CREDIT : GEOMET_CREDIT,
           resampling: value.layer.startsWith('goes') ? 'linear' : 'nearest',
           fadeDuration: 0,
           beforeId,
@@ -102,11 +117,36 @@ function WeatherRaster({ id, request, beforeId }: { id: string; request: RasterR
 
 const ALERT_FILL = ['get', 'colour'] as unknown as string
 
+/** Loads a tile to warm: the radar protocol's own reader for its URLs, the browser's cache for the rest. */
+const warmTile = (url: string, signal: AbortSignal) =>
+  url.startsWith('http') ? fetchForCache(url, signal) : warmRadarTile(url, signal)
+
+/**
+ * Warms the timeline's neighbouring frames for the view on show (the next first, then the one
+ * before), so a step or the player finds them read. Only rasters that change with the frame.
+ */
+function PrefetchFrames({ requests }: { requests: RasterRequest[] }) {
+  const { map, isLoaded } = useMap()
+  const templates = useMemo(() => [...new Set(requests.map(rasterTiles))], [requests])
+  useTilePrefetch(isLoaded ? map : null, {
+    templates: templates.length ? templates : null,
+    tileSize: RADAR_TILE_SIZE,
+    maxTiles: 16,
+    load: warmTile,
+  })
+  return null
+}
+
 export function WeatherMapLayers({
   satellite,
   coverage,
   radar,
+  usMosaic,
   lightning,
+  nexrad,
+  nexradTable,
+  prefetch,
+  points,
   alerts,
   selectedAlertIds,
   onAlertClick,
@@ -114,7 +154,14 @@ export function WeatherMapLayers({
   satellite: RasterRequest | null
   coverage: RasterRequest | null
   radar: RasterRequest | null
+  usMosaic: RasterRequest | null
   lightning: RasterRequest | null
+  nexrad: (DecodedScan & { key: string }) | null
+  /** The page's radar colour table, which NEXRAD reflectivity takes too. */
+  nexradTable: ColourTable | null
+  /** The neighbouring frames to warm. */
+  prefetch: RasterRequest[]
+  points: WeatherPointsProps
   alerts: AlertCollection | null
   selectedAlertIds: readonly string[]
   onAlertClick: (id: string) => void
@@ -123,11 +170,14 @@ export function WeatherMapLayers({
   useWeatherStack(beforeId)
   return (
     <>
-      {/* Bottom to top: satellite, the radar's no-data shading, radar, lightning, then alerts over the labels' base. */}
+      {/* Bottom to top: satellite, the radar's no-data shading, the US mosaic, radar, a NEXRAD scan, lightning; alerts and points over the labels' base. */}
       <WeatherRaster id="weather-satellite" request={satellite} beforeId={beforeId} />
       <WeatherRaster id="weather-coverage" request={coverage} beforeId={beforeId} />
+      <WeatherRaster id="weather-usmosaic" request={usMosaic} beforeId={beforeId} />
       <WeatherRaster id="weather-radar" request={radar} beforeId={beforeId} />
+      <NexradLayer scan={nexrad} pageTable={nexradTable} beforeId={beforeId} />
       <WeatherRaster id="weather-lightning" request={lightning} beforeId={beforeId} />
+      <PrefetchFrames requests={prefetch} />
       {alerts && (
         <MapFillLayer
           data={alerts}
@@ -153,6 +203,7 @@ export function WeatherMapLayers({
           }
         />
       )}
+      <WeatherPoints {...points} />
     </>
   )
 }
