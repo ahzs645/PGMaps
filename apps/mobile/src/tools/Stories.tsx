@@ -144,7 +144,7 @@ export function Stories(props: ToolProps) {
       {saved ? (
         <DownloadedScene compact={textOnly} key={p.project} saved={saved} host={props} index={index} go={setIndex} />
       ) : null}
-      {value?.book && scene && snapshot ? (
+      {value?.book && !value.book.webOnly && scene && snapshot ? (
         <SceneControls
           compact={textOnly}
           key={p.project}
@@ -178,7 +178,11 @@ export function Stories(props: ToolProps) {
             <ListItem
               onPress={() => void Linking.openURL(props.href(p)).catch(() => Alert.alert('Cannot open project'))}
             >
-              {guide?.kind === 'index-preset' ? 'Open interactive preset on the web' : 'Open full project on the web'}
+              {value?.book?.webOnly
+                ? value.book.notice
+                : guide?.kind === 'index-preset'
+                  ? 'Open interactive preset on the web'
+                  : 'Open full project on the web'}
             </ListItem>
             {!props.isSaved(p) ? <ListItem onPress={() => props.save(p)}>Save to favourites</ListItem> : null}
           </FieldGroup.Section>

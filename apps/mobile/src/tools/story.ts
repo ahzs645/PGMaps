@@ -5,7 +5,7 @@ import { projectFile } from '../maps/projects'
 import type { Reader } from '../maps/source'
 
 import { linkedBook } from '../projects/documents'
-import { projectBook, factorWeights, type Package } from '../projects/book'
+import { projectBook, factorWeights, isGlobeProject, type Package } from '../projects/book'
 
 export async function readProject(r: Reader, p: Place) {
   const guide = p.facts?.guide
@@ -18,7 +18,7 @@ export async function readProject(r: Reader, p: Place) {
     data.slug !== p.project ||
     (guide && guide.kind !== data.kind) ||
     !Array.isArray(data.scenes) ||
-    (p.facts?.story && data.workspace?.type !== 'story-map')
+    (p.facts?.story && data.workspace?.type !== 'story-map' && !isGlobeProject(data))
   )
     throw Error('The guide does not match this project. Open the project on the web.')
   return {

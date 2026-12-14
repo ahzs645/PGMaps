@@ -110,7 +110,9 @@ it('reads native navigation for every catalogued story without trusting arbitrar
   for (const { catalog, file } of index.projects)
     if (catalog.kind === 'map-story') {
       const scenes = await chapters(r, { ...base, project: catalog.slug, facts: { story: file } })
-      expect(scenes.length, catalog.slug).toBe(catalog.sceneCount)
+      if (catalog.sceneCount === 0) {
+        expect(scenes, catalog.slug).toMatchObject([{ label: 'Overview', title: catalog.title, text: catalog.summary }])
+      } else expect(scenes.length, catalog.slug).toBe(catalog.sceneCount)
       expect(
         scenes.every((s) => typeof s.title === 'string' && typeof s.text === 'string'),
         catalog.slug,

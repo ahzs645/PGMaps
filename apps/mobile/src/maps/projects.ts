@@ -10,6 +10,7 @@ interface Entry {
     slug: string
     title: string
     kind: string
+    sceneCount?: number
     region: string
     summary: string
     updated: string
@@ -48,7 +49,7 @@ export async function projects(r: Reader): Promise<Dataset> {
       layer: recipe ? exampleLayer : (groups.get(c.kind) ?? c.kind),
       detail: [c.region, c.updated, c.summary, ...metrics, ...(recipe?.keywords ?? [])].filter(Boolean),
       facts: {
-        story: c.kind === 'map-story' ? file : undefined,
+        story: c.kind === 'map-story' && c.sceneCount !== 0 ? file : undefined,
         guide: {
           file,
           kind: c.kind,

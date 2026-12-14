@@ -41,7 +41,12 @@ export type Package = {
   summary: string
   scenes: Chapter[]
   layers: SceneBook['layers']
-  workspace?: ProjectStoryWorkspaceDef | Explorer | { type: 'area-explorer'; map: MapCenter; levels: AreaLevel[] }
+  workspace?:
+    | ProjectStoryWorkspaceDef
+    | Explorer
+    | { type: 'area-explorer'; map: MapCenter; levels: AreaLevel[] }
+    | { type: 'linked-maps'; schema: 'linked-maps-v1' }
+  globeMap?: { airports: unknown[] }
   portalMap?: Portal
   lab?: { boundaryLevel?: string; weights?: Record<string, number>; normalization?: string; aggregation?: string }
 }
@@ -52,6 +57,13 @@ export type Book = SceneBook & {
   views?: ViewChoice[]
   options?: { label: string; scene: Chapter }[][]
   notice?: string
+  webOnly?: boolean
+}
+
+export function isGlobeProject(p: Package) {
+  return (
+    p.kind === 'map-story' && !p.workspace && Array.isArray(p.globeMap?.airports) && p.globeMap.airports.length >= 2
+  )
 }
 
 export function chapterViews(book: Book, index: number): (ViewChoice & { scene?: Chapter })[] {
@@ -106,6 +118,16 @@ export function projectBook(p: Package): Book | undefined {
   const scenes = p.scenes.length
     ? p.scenes
     : [{ title: p.title, text: p.summary, label: 'Overview', visibleLayerIds: [], focus: '' }]
+  // These workspaces have an offline guide but no native scene layers to load or archive.
+  const linked = w?.type === 'linked-maps' && w.schema === 'linked-maps-v1'
+  if (linked || isGlobeProject(p))
+    return {
+      scenes,
+      layers: [],
+      workspace: { layers: [] },
+      webOnly: true,
+      notice: linked ? 'Open linked maps on the web' : 'Open the interactive globe on the web',
+    }
   if (w?.type === 'story-map')
     return {
       scenes,

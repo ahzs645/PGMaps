@@ -14,6 +14,13 @@ const dir = new URL('../../../public/data/projects/', import.meta.url)
 const entries: { file: string }[] = JSON.parse(readFileSync(new URL('index.json', dir), 'utf8')).projects
 const all: Package[] = entries.map((e) => JSON.parse(readFileSync(new URL(e.file, dir), 'utf8')))
 const find = (slug: string) => projectBook(all.find((p) => p.slug === slug)!)!
+it.each(['flight-paths', 'prince-george-census'])('opens %s as a guide with a web action and no empty map', (slug) => {
+  const book = find(slug)
+  expect(book.webOnly).toBe(true)
+  expect(book.notice).toContain('on the web')
+  expect(book.workspace.layers).toEqual([])
+  expect(chapterPosition(book, 0)).toBe('full')
+})
 it('resolves every project and chapter, including map actions, comparison sides, links and presets', () => {
   let maps = 0,
     weights = 0,
