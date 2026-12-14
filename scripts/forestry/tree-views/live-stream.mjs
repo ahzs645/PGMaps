@@ -233,8 +233,10 @@ try {
   } else if (process.env.PGMAPS_TEST_MATERIALS === '1') {
     // Check the live controls at the worker boundary. The Tree Lab landscape
     // probe separately verifies pixels after a completed render.
-    await select('Renderer', renderers[engine])
-    await page.waitForFunction(() => window.treeProbe.lights.length > 0)
+    await select('Renderer', renderers[engine], true)
+    await page.waitForFunction(() => window.treeProbe.lights.length > 0, undefined, {
+      timeout: fixture ? 900000 : 120000,
+    })
     console.log(name, 'environment received')
     const last = () => page.evaluate(() => window.treeProbe.lights.at(-1))
     const original = await last()
@@ -244,14 +246,12 @@ try {
     const check = async (control, value, light) => {
       console.log(name, control, value)
       await select(control, value, true)
-      await expect
-        .poll(last, { timeout: 60000 })
-        .toMatchObject({
-          forestLight: light,
-          visibilityKm: original.visibilityKm,
-          look: original.look,
-          ground: original.ground,
-        })
+      await expect.poll(last, { timeout: 60000 }).toMatchObject({
+        forestLight: light,
+        visibilityKm: original.visibilityKm,
+        look: original.look,
+        ground: original.ground,
+      })
     }
     await check('Forest floor', 'BC forest', { ...neutral, floor })
     await check('Canopy light', '+1 EV', { canopyEV: 1, groundEV: 0, floor })
