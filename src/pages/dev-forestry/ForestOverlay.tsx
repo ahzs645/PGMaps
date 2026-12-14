@@ -10,14 +10,9 @@ import {
   type TreeInstance,
   type ViewingGapTarget,
 } from './forest'
+import { loadTreeCards } from './compiledTreeCards'
 import { TREE_DRAWINGS, buildImpostorAtlas, drawingPalette } from './impostor'
-import {
-  BAKED_VARIANTS,
-  bakeClumpAtlas,
-  bakeImpostorAtlasInSteps,
-  bakedImpostorAtlas,
-  bakedTreeMesh,
-} from './impostorBake'
+import { BAKED_VARIANTS, bakeClumpAtlas, bakedImpostorAtlas, bakedTreeMesh } from './impostorBake'
 import { FIXED_TREE_SUN, createTreeLayer } from './treeLayer'
 import { forestPatchBatch } from './forestPatchBatches'
 import { detailedCrownBase } from './treeGeometry'
@@ -213,7 +208,7 @@ export function ForestOverlay(props: ForestOverlayProps) {
   useEffect(() => {
     if (style !== 'baked' || bakedTrees) return
     let cancelled = false
-    void bakeImpostorAtlasInSteps(() => new Promise((resolve) => setTimeout(resolve, 0))).then((made) => {
+    void loadTreeCards().then((made) => {
       if (!cancelled) setBakedTrees(made)
     })
     return () => {

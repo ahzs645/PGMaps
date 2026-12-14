@@ -25,7 +25,7 @@ const sources = {
   worldgen: {
     source: 'threejs-worldgen',
     viewer: '54c4419755a4c363faf133b77a520bee74f70c7e',
-    runtime: 'b56d57f373cc899ccd44e8d01387578f84f4a65a',
+    runtime: 'edd7706ff0e3715790ae864bcf1ce5644541e427',
   },
   nanite: {
     source: 'threejs-nanites',

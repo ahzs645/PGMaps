@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { transitionScore, caughtUp, checkExposureFrames } from './transition.mjs'
+import { poseRendered, transitionScore, caughtUp, checkExposureFrames } from './transition.mjs'
 const rgb = (v) => ({ width: 8, height: 8, channels: 4, data: new Uint8Array(256).fill(v) })
 const rect = { x: 0.5, y: 0, width: 0.5, height: 1 }
 test('counts only excursions inside the road view and localizes an exposed hole', () => {
@@ -50,4 +50,15 @@ test('checks visible exposure changes in both directions and a return to the ori
   assert.throws(() => checkExposureFrames({ ...frames, lab: rgb(80) }, -0.1), /Tree Lab/)
   assert.throws(() => checkExposureFrames({ ...frames, restored: rgb(76) }, -0.1), /reset/)
   assert.throws(() => checkExposureFrames({ ...frames, adjusted: rgb(80) }, -0.1), /Manual/)
+})
+
+test('camera movement and repeated stats cannot supply a settled GPU baseline', () => {
+  const sample = (time, completed) => ({ time, queue: { completed } })
+  const probe = { poseAt: 100, stats: [sample(90, 43), sample(101, 47), sample(105, 48), sample(106, 48)] }
+  assert.equal(poseRendered(probe, 95), false)
+  probe.stats.push(sample(107, 50))
+  assert.equal(poseRendered(probe, 95), true)
+  assert.equal(poseRendered(probe, 105), false)
+  probe.poseAt = 106
+  assert.equal(poseRendered(probe, 95), false)
 })

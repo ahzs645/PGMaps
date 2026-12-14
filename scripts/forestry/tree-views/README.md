@@ -1,5 +1,17 @@
 # Road view tree test views
 
+## Compiled native trees
+
+`npm run tree-lab:compile` bakes the native stopped-view meshes into colour and surface cards at eight bearings per variant. The usual dev and production builds run this step. The generated `src/pages/dev-forestry/treeCards.generated/index.json` records the species, drawing, variant, layout, triangle counts and SHA-256 digests. Keep the compiler and its source meshes together when comparing changes. Generated files stay out of Git. Restart Vite after regenerating them.
+
+With the PGMaps dev server running, check the decoded bytes and the corrupt-download fallback in Chromium.
+
+```sh
+PGMAPS_TEST_URL=http://127.0.0.1:5173 node scripts/forestry/tree-views/compiled.mjs
+```
+
+Use the actual Vite origin and set `CHROMIUM_PATH` for a non-default Chrome installation. The test starts two simultaneous requests in a fresh page for each path and checks that they share one download and the same atlas. It reports local elapsed times including transfer and decompression. Network latency and cache state affect the result. This check exercises Vite source modules. Run the road views below as a separate end-to-end check.
+
 ## Pinned Forest Tree Lab inputs
 
 PGMaps uses the [Forest Tree Lab v0.1.0 release](https://github.com/ahzs645/forest-tree-lab/releases/tag/v0.1.0) to check its generated stand and supply the shared SmartImposter models. From the repository root, run the following after installing the dependencies and initializing the renderer submodules.
@@ -54,7 +66,9 @@ Use `PGMAPS_TREE_SLOW_TILES=1` on a worker drive to hold the first replacement b
 
 For a clear sky from Worldgen's first frame, start Vite with `VITE_FORESTRY_WORLDGEN_URL='/engines/worldgen/pgmaps-engine.js?embed&cloudCover=0'`. The default road scene already requests zero cloud cover. This option also applies it during startup, before the worker receives that scene.
 
-The worker probe requires at least three timing samples before it records the drive. It waits for three more compositor samples on either side of the tile release and, for Worldgen and Nanite, two fresh queue reports. On software adapters that take several seconds per frame, use a slower drive such as `PGMAPS_TREE_DRIVE_MS=120000` so the recorder can sample each third of the movement. Allow up to 15 minutes for the fixture's first worker build on these machines.
+The worker probe requires at least three timing samples before it records the drive. It waits for three more compositor samples on either side of the tile release. Worldgen and Nanite must also advance by three GPU completions after the first queue report following the latest camera change. A report describes a new submission while its completion counter describes earlier work. Sampling too soon can compare the previous camera position to the final position and misclassify camera movement as a tile flash.
+
+Use `PGMAPS_TREE_DRIVE_MS=60000` for one kilometre at 60 km/h. On software adapters that take several seconds per frame, use a slower drive such as `PGMAPS_TREE_DRIVE_MS=150000` so the recorder can sample each third of the movement. The fixture allows 15 minutes for the first worker build. Set `PGMAPS_TREE_SLOW_GPU=1` with the fixture to allow up to 30 minutes for startup and eight minutes for GPU samples. This option preserves the requested drive duration, sample counts and visual limits.
 
 ## Checking the Tree Lab exposure preset
 

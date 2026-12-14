@@ -194,3 +194,6 @@ apps/mobile/modules/cable-layout/android/libs/
 
 # Compiled linked map project data.
 public/data/linked-maps/
+
+# Reproducible native tree atlas
+/src/pages/dev-forestry/treeCards.generated/

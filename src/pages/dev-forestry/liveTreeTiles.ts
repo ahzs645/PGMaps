@@ -218,16 +218,15 @@ export function createLiveTreeTiles(
       const wanted = treeTileCandidates(eye, bearing, fov, sent, heightAt, radius)
       const keys = new Set(wanted.map(cellKey))
       const remove = [...sent].filter((key) => !keys.has(key))
-      const add = wanted
-        .filter((cell) => !sent.has(cellKey(cell)))
-        .slice(0, 2)
-        .map(grow)
+      const missing = wanted.filter((cell) => !sent.has(cellKey(cell)))
+      const add = missing.slice(0, 2).map(grow)
       const transfer = add.map(({ data }) => data.slice())
       return add.length || remove.length
         ? {
             message: {
               type: 'pgmaps-tree-tiles',
               generation: scene.liveTreeTiles?.generation,
+              more: missing.length > add.length,
               fields: SCENE_TREE_FIELDS,
               species: PACKAGE_SPECIES_IDS,
               remove,

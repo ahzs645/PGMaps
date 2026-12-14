@@ -4,6 +4,10 @@ PGMaps builds one background scene from the road view's existing terrain and inv
 
 ## Tile selection and handoff
 
+The host sets `more` when the current camera still needs another batch. Worldgen draws the first cold batch immediately. For subsequent batches it holds the resident stand through the burst, then updates the detailed tiles and their occupancy mask together. It publishes on the final message, on capture or at the first frame after 750 ms, whichever comes first. A host that omits the flag commits each message. A tile reply acknowledges receipt and can precede the next visible swap.
+
+Native baked trees use the same species, two seeded meshes and eight bearings per mesh as the stopped view. The [build and browser test](../scripts/forestry/tree-views/README.md#compiled-native-trees) generate and verify a content-addressed atlas. The browser requests it only for the baked style. A missing, unverifiable or damaged download falls back to the same incremental rasterizer. The far clumps are assembled from that atlas. This leaves stand placement, crown widths and the pinned Forest Tree Lab inputs unchanged.
+
 - A live preview uses a fixed local east and north coordinate frame for the route. For road bounds up to 18 km across, the terrain extends 3 km past the route's widest side. Its posts are at least 15 m apart, with a cap of about 641 posts per side. Longer roads use a 6 km terrain window around the starting eye and can require a fresh background farther along the route. Tree tiles use one 256 m grid within each background scene.
 - PGMaps generates detailed trees from the native 4 m placement band and reuses its geographic patch seeds across tile boundaries. Each stem belongs to one tile. The placement inputs include vegetation inventory, harvest and retention, water and other clearings. Terrain seating in each worker uses the ground that worker draws.
 - Within 220 m, the tile queue favors proximity in every direction so nearby trees and useful shadow casters arrive first. Beyond that it requests detail within the camera's view plus 20° to each side, up to 625 m from the nearest tile edge. An elevation sample probe lowers the priority of tiles behind an apparent ridge. It is a scheduling hint so uncertain or partly visible tiles eventually arrive. An open valley keeps its far canopy and preferentially fills in the nearer visible slope.
@@ -39,6 +43,22 @@ node scripts/forestry/tree-views/live-stream.mjs smartimposter valley
 The probe outputs to `tmp/tree-streaming/`. It checks that the terrain generation holds while tile replies wait and that composited frames retain visible content. Inspect the saved images for continuity of the forest itself. Use worker completion telemetry separately for performance measurements, since screencast readback adds work.
 
 The [road test guide](../scripts/forestry/tree-views/README.md) covers the pinned Forest Tree Lab bank, the native PGMaps coverage and redraw check, and a repeatable offline landscape for all four renderers. The worker checks reject blank images, large flashes, lost graphics contexts and WebGPU errors. Keep fixture and live-service measurements separate.
+
+### Compiled atlas and handoff checks on 14 December 2026
+
+Chromium on a four-core Linux runner used SwiftShader. The hill fixture moved from 1.05 km to 2.05 km. Both native screenshots matched the previous build byte for byte, including the views with 22,625 and 28,912 trees. All workers acknowledged 14 of 14 tile batches with one scene build. The drive recordings measure the handoff after holding back tree details. Hardware performance and frame pacing still need a GPU run.
+
+| Worker | Drive duration | Composited frames | Worst flash share |
+| --- | ---: | ---: | ---: |
+| Worldgen | 60 s | 56 | 0.040% |
+| Nanite | 150 s | 54 | 0.034% |
+| SmartImposter | 150 s | 92 | 1.427% |
+
+The first 60-second Worldgen measurement counted 10.12% against a frame from an earlier camera position. Its worst frame matched the held fallback of an earlier slow run to within 0.06 intensity levels on average. Waiting for three new GPU completions at the final camera position on each side of the handoff resolved the mismatch. The flash limit remained below 10%. The close fallback can still show coarse trunks before detailed tiles arrive.
+
+Two builds produced the same 7,973,977-byte native atlas and source manifest. Across three fresh-page browser trials without other renderers running, the median local load and verification took 632 ms. Recovering from a damaged download and baking locally took 5,240 ms. Both paths produced identical colour and surface planes. A slower network can change the cost of the first load.
+
+The [separate Tree Lab comparison](https://github.com/ahzs645/forest-tree-lab/blob/0d0d177bb250bc7e19b9597c968e5971a93dd860/docs/compiled-trees.md) covers the experimental TreeGen conifers. The road view still consumes the calibrated release.
 
 ### Results on the Apple M4 Pro
 
