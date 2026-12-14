@@ -70,6 +70,7 @@ const DevTransit = lazy(() => import('@/pages/DevTransit'))
 const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
 const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
 const Projects = lazy(() => import('@/pages/Projects'))
+const FlightPaths = lazy(() => import('../packages/geo-toolkit/examples/toolkit-consumer/src/FlightProject'))
 const DevWaterTemperature = lazy(() => import('@/pages/DevWaterTemperature'))
 const DevBcer = lazy(() => import('@/pages/DevBcer'))
 const AqMapSection = lazy(() => import('@/maps/aqmap').then((m) => ({ default: m.AqMapSection })))
@@ -149,6 +150,14 @@ function Application() {
             <Route path="/socioeconomic" element={<CensusRedirect />} />
             <Route path="/parks" element={<Navigate to="/pgdata?tab=parks" replace />} />
             <Route path="/projects" element={<Projects />} />
+            <Route
+              path="/projects/flight-paths"
+              element={
+                <div className="h-full pt-[calc(env(safe-area-inset-top)+3.5rem)] md:pt-0 [&_.flights]:min-h-full [&_.flight-body]:min-h-[calc(100dvh-3.5rem-68px)]">
+                  <FlightPaths />
+                </div>
+              }
+            />
             <Route path="/projects/:projectSlug" element={<Projects />} />
             {/* Projects graduated from the dev library; old links keep working. */}
             <Route path="/dev/projects" element={<LegacyRedirect to="/projects" />} />
